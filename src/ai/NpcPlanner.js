@@ -25,7 +25,9 @@ export class NpcPlanner {
       let collision = false;
       for (let step = 1; step <= this.config.lookaheadSteps; step++) {
         const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
-        const blend = Math.min(1, time / (this.config.lookaheadSeconds * 0.45));
+        const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
+        const activeTime = Math.max(0, time - reactionDelay);
+        const blend = Math.min(1, activeTime / (this.config.lookaheadSeconds * 0.45));
         const lateral = current + (target - current) * blend;
         const ownDistance = state.racer.distance + state.racer.physics.speed * time;
         if (Math.abs(lateral) > half) cost += this.config.offroadPenalty;
@@ -67,7 +69,7 @@ export class NpcPlanner {
     }
     return {
       targetOffset: best ? best.targetOffset : current,
-      brake: !anySafe && candidates.every(candidate => candidate.minTtc < this.config.minTtc),
+      brake: !anySafe,
       minTtc: best?.minTtc ?? Infinity
     };
   }

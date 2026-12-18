@@ -466,7 +466,7 @@ export class Game {
     const previous = this.distance;
     this.distance += this.physics.speed * dt;
     const miles = (this.distance - previous) / CONFIG.GAME.GAME_UNITS_PER_MILE;
-    this.score += miles * 1000 * (1 + 0.35 * result.ratio);
+    this.score += miles * CONFIG.SCORING.POINTS_PER_MILE * (1 + CONFIG.SCORING.SPEED_WEIGHT * result.ratio);
     this.time = Math.max(0, this.time - dt);
     const gateZ = this.nextMarker * CONFIG.GAME.MARKER_INTERVAL * CONFIG.GAME.GAME_UNITS_PER_MILE;
     if (previous < gateZ && this.distance >= gateZ) {

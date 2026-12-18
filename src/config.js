@@ -43,6 +43,7 @@ export const CONFIG = Object.freeze({
     CLOSE_CALL_WINDOW: 1.0,
     CAR_WIDTH: 2
   },
+  SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   DIFFICULTY,
   YOYO: {
     referenceTau: 15,

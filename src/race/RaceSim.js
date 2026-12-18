@@ -147,6 +147,14 @@ export class RaceSim {
     this.lastPickupInterval = interval;
 
     // Reserve an adjacent-lane traffic car at the pickup so its risk/reward route is always present.
+    // Keep the pickup lane clear while reserving an adjacent-lane traffic car for risk/reward.
+    const safeLanes = lanes.filter(candidate => candidate !== lane && candidate !== adjacentLane);
+    for (let i = 1; i < this.traffic.length; i++) {
+      const traffic = this.traffic[i];
+      if (Math.abs(traffic.z - z) < 38 && (traffic.lane === lane || traffic.lane === adjacentLane)) {
+        traffic.lane = safeLanes[seededInt(this.rng, 0, safeLanes.length - 1)];
+      }
+    }
     const obstacle = this.traffic[0];
     obstacle.z = z + 24;
     obstacle.prevZ = obstacle.z;

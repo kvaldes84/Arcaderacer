@@ -193,7 +193,7 @@ export class Track {
       this.buildings.setMatrixAt(i, this.dummy.matrix);
 
       this.dummy.position.set(x, y + (prop.type === 4 ? 2.5 : 0), prop.z);
-      this.dummy.scale.set(prop.type === 4 ? 0.18 : 0.001, prop.type === 4 ? 5 : 0.001, prop.type === 4 ? 0.18 : 0.001);
+      this.dummy.scale.set(prop.type === 4 ? 0.18 : 0.001, prop.type === 4 ? 1 : 0.001, prop.type === 4 ? 0.18 : 0.001);
       this.dummy.updateMatrix();
       this.signPoles.setMatrixAt(i, this.dummy.matrix);
 

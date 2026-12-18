@@ -93,7 +93,7 @@ export function createCar(color = 0xff315f, style = 0) {
     color: 0x10121d, transparent: true, opacity: 0.27, depthWrite: false
   }));
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.035;
+  shadow.position.y = 0.045;
   shadow.scale.set(1, 1.5, 1);
   root.add(shadow);
   root.userData = { wheels, body };
