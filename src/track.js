@@ -148,6 +148,20 @@ export class Track {
     this.updateProps();
   }
 
+  randomPropType() {
+    const random = Math.random();
+    const kind = CONFIG.ENVIRONMENTS[this.theme]?.prop || 'coast';
+    return kind === 'city'
+      ? (random < 0.45 ? 3 : random < 0.82 ? 4 : 5)
+      : kind === 'desert'
+        ? (random < 0.65 ? 5 : random < 0.85 ? 4 : 3)
+        : kind === 'forest'
+          ? (random < 0.75 ? 0 : random < 0.9 ? 1 : 5)
+          : kind === 'snow'
+            ? (random < 0.6 ? 0 : random < 0.8 ? 5 : 4)
+            : (random < 0.6 ? 0 : random < 0.8 ? 4 : 5);
+  }
+
   updateProps() {
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     for (let i = 0; i < this.props.length; i++) {
@@ -155,17 +169,7 @@ export class Track {
       if (prop.z < this.distance - 100) {
         prop.z += total;
         prop.offset = 15 + Math.random() * 48;
-        const random = Math.random();
-        const kind = CONFIG.ENVIRONMENTS[this.theme]?.prop || 'coast';
-        prop.type = kind === 'city'
-          ? (random < 0.45 ? 3 : random < 0.82 ? 4 : 5)
-          : kind === 'desert'
-            ? (random < 0.65 ? 5 : random < 0.85 ? 4 : 3)
-            : kind === 'forest'
-              ? (random < 0.75 ? 0 : random < 0.9 ? 1 : 5)
-              : kind === 'snow'
-                ? (random < 0.6 ? 0 : random < 0.8 ? 5 : 4)
-                : (random < 0.6 ? 0 : random < 0.8 ? 4 : 5);
+        prop.type = this.randomPropType();
       }
       const x = roadX(prop.z) + prop.side * prop.offset;
       const y = groundY(prop.z);
@@ -245,6 +249,28 @@ export class Track {
 
   setNextMarker(mile) {
     this.nextMarkerZ = mile * CONFIG.GAME.MARKER_INTERVAL * CONFIG.GAME.GAME_UNITS_PER_MILE;
+  }
+
+  reset(distance = 0) {
+    this.distance = distance;
+    const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
+    const cycleStart = Math.floor(distance / total) * total;
+    for (let i = 0; i < this.segments.length; i++) {
+      this.segments[i].start = cycleStart + i * C.SEGMENT_LENGTH;
+    }
+
+    // Re-seed the scenery ring around the new heat's start distance. Track.update()
+    // only advances segments and props, so a new heat must explicitly rewind them.
+    this.theme = -1;
+    const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
+    this.applyTheme(Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
+    for (let i = 0; i < this.props.length; i++) {
+      const prop = this.props[i];
+      prop.z = distance + 50 + i * 19;
+      prop.offset = 15 + Math.random() * 48;
+      prop.type = this.randomPropType();
+    }
+    this.update(distance);
   }
 
   update(distance) {

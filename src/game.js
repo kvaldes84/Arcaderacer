@@ -201,7 +201,7 @@ export class Game {
     this.time = this.raceSim.timeRules.START_TIME;
     this.nextMarker = 1;
     this.track.setNextMarker(1);
-    this.track.update(Math.max(0, this.distance));
+    this.track.reset(Math.max(0, this.distance));
     this.traffic.sync(this.raceSim.traffic, 0);
     this.effects.reset();
     this.pickupView.visible = false;
@@ -487,7 +487,7 @@ export class Game {
     this.time = CONFIG.GAME.START_TIME;
     this.nextMarker = 1;
     this.track.setNextMarker(1);
-    this.track.update(0);
+    this.track.reset(0);
     this.traffic.reset(0);
     this.effects.reset();
     this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);

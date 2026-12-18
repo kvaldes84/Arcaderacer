@@ -1,7 +1,7 @@
 export class Input {
  constructor(){this.keys=new Set();this.pointers=new Map();this.state={left:false,right:false,brake:false};this.bind();}
  bind(){
-  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'brake',KeyS:'brake'};
+  const map={ArrowLeft:'right',KeyA:'right',ArrowRight:'left',KeyD:'left',ArrowDown:'brake',KeyS:'brake'};
   window.addEventListener('keydown',e=>{if(map[e.code]){e.preventDefault();this.keys.add(map[e.code]);}});
   window.addEventListener('keyup',e=>{if(map[e.code]){e.preventDefault();this.keys.delete(map[e.code]);}});
   document.querySelectorAll('[data-control]').forEach(el=>{

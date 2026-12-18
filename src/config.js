@@ -9,9 +9,9 @@ const CAR_ROOT_GROUND_OFFSET = SURFACE_HALF_THICKNESS - (WHEEL_CENTER_Y - WHEEL_
 
 export const DIFFICULTY = Object.freeze({
   // EASY is 5, not 4, because the hard invariant below is D >= 5.
-  EASY: Object.freeze({ D: 5, closeCallGap: 0.40, yoyoAmplitude: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
-  NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, yoyoAmplitude: 0.10, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03 }),
-  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, yoyoAmplitude: 0.12, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03 })
+  EASY: Object.freeze({ D: 5, closeCallGap: 0.40, yoyoCatchup: 0.18, yoyoAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
+  NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, yoyoCatchup: 0.24, yoyoAheadPenalty: 0.12, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03 }),
+  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, yoyoCatchup: 0.30, yoyoAheadPenalty: 0.15, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03 })
 });
 
 export const CONFIG = Object.freeze({
@@ -52,12 +52,12 @@ export const CONFIG = Object.freeze({
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   DIFFICULTY,
   YOYO: {
-    referenceTau: 15, // EMA time constant for the reference racer's recent speed.
+    referenceTau: 4, // Faster EMA so catch-up responds within a race, not after most of a heat.
     filterTau: 0.5, // Low-pass time constant for NPC target speed.
     floorFrac: 0.8, // NPC target-speed floor as a fraction of player maximum speed.
-    capFrac: 1.0, // Hard cap: NPC target speed never exceeds the player's configured maximum.
-    behindBonus: 0.25, // Stronger catch-up target when an opponent falls well behind.
-    aheadPenalty: 0.05, // Small lead penalty; avoid creating an uncatchable gap.
+    capFrac: 1.28, // Temporary rubber-band speed ceiling for trailing opponents.
+    behindBonus: 0.24, // Normal-difficulty catch-up boost when an opponent trails.
+    aheadPenalty: 0.12, // Ease off opponents that build a substantial lead.
     updateHz: 10 // Update rubber-band targets ten times per second.
   },
   NPC: {
@@ -122,8 +122,8 @@ export const CONFIG = Object.freeze({
     COUNT: 8,
     MIN_SPEED: 24,
     MAX_SPEED: 51,
-    SPAWN_MIN: 100,
-    SPAWN_MAX: 650,
+    SPAWN_MIN: 350,
+    SPAWN_MAX: 850,
     COLLISION_DISTANCE: 5,
     COLLISION_LATERAL: 2.8, // Preserves the original game's conservative traffic-hit envelope.
     LANES: [-7, -2.5, 2.5, 7]
