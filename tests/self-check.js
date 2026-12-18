@@ -13,6 +13,39 @@ import { ScreenManager } from '../src/ui/ScreenManager.js';
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
 
+
+function checkPlayerSteeringAndNpcCatchup() {
+  const sim = new RaceSim({ seed: 0x51EE12 });
+  const player = sim.getPlayer();
+  assert.equal(player.lateral, 0, 'player starts centered at the front of the grid');
+  assert.ok(sim.racers.filter(racer => !racer.isPlayer).every(racer => racer.distance < player.distance),
+    'all opponents start behind the player');
+  sim.start();
+  for (let i = 0; i < 60; i++) sim.step(1 / 60, { left: true });
+  assert.ok(player.lateral < -1, 'left steering produces visible leftward road displacement');
+
+  // Reset a clean race with a stationary player and opponents at progressively larger gaps.
+  const chase = new RaceSim({ seed: 0x51EE13 });
+  const stoppedPlayer = chase.getPlayer();
+  stoppedPlayer.distance = 0;
+  stoppedPlayer.physics.speed = 0;
+  let gap = 18;
+  for (const npc of chase.racers.filter(racer => !racer.isPlayer)) {
+    npc.distance = -gap;
+    npc.physics.speed = 0;
+    gap += 12;
+  }
+  for (const traffic of chase.traffic) {
+    traffic.z = 10000;
+    traffic.prevZ = traffic.z;
+    traffic.speed = 0;
+  }
+  chase.start();
+  for (let i = 0; i < 600; i++) chase.step(1 / 60, { brake: true });
+  assert.ok(chase.racers.some(racer => !racer.isPlayer && racer.distance > stoppedPlayer.distance + 10),
+    'at least one opponent must catch and pass a stationary player');
+}
+
 function checkTimeEconomy() {
   const expectedRef = CONFIG.TIME.UNITS_PER_MILE /
     (CONFIG.CAR.MAX_SPEED * CONFIG.TIME.REFERENCE_SPEED_FRAC);
@@ -553,6 +586,7 @@ async function checkHeadlessFastForward() {
   console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
 }
 
+checkPlayerSteeringAndNpcCatchup();
 checkTimeEconomy();
 checkTimeBankLedger();
 checkEliminationSchedule();
@@ -571,4 +605,4 @@ checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
 checkUiMarkupAndMobileRules();
 await checkHeadlessFastForward();
-console.log('Full self-check passed: timing, ledger, eliminations, AI, collisions, pickups, cup, ground contact, UI, determinism and headless performance.');
+console.log('Full self-check passed: steering, NPC catch-up, timing, ledger, eliminations, AI, collisions, pickups, cup, ground contact, UI, determinism and headless performance.');
