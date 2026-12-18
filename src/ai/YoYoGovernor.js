@@ -44,11 +44,11 @@ export class YoYoGovernor {
   gapTerm(npc, reference) {
     const speed = Math.max(1, this.referenceAverage);
     const gapSeconds = (reference.distance - npc.distance) / speed;
-    if (gapSeconds >= 0.5) {
-      return clamp((gapSeconds - 0.5) / (4 - 0.5), 0, 1) * this.config.behindBonus;
+    if (gapSeconds >= 0.25) {
+      return clamp((gapSeconds - 0.25) / (2.5 - 0.25), 0, 1) * this.config.behindBonus;
     }
     const ahead = -gapSeconds;
-    return -clamp((ahead - 2.5) / (6 - 2.5), 0, 1) * this.config.aheadPenalty;
+    return -clamp((ahead - 1) / (3.5 - 1), 0, 1) * this.config.aheadPenalty;
   }
 
   targetFor(npc, reference) {
