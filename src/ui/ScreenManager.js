@@ -120,7 +120,7 @@ export class ScreenManager {
       cells: [ordinal(index + 1), entry.name, entry.total],
       highlight: entry.id === 'player'
     }));
-    this.showEvent('FINAL RESULT:', message, {
+    this.showEvent('Final Result:', message, {
       kicker: 'ELIMINATION CUP COMPLETE',
       buttonText: 'PLAY AGAIN',
       onContinue: onPlayAgain,

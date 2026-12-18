@@ -35,7 +35,7 @@ export class RaceDirector {
     this.resolving.add(marker);
     try {
       const alive = this.sim.racers.filter(racer => racer.alive);
-      if (alive.length <= 1) {
+      if (alive.length === 0) {
         this.finish();
         return;
       }
@@ -64,7 +64,9 @@ export class RaceDirector {
         marker,
         alive: this.sim.racers.filter(racer => racer.alive).length
       });
-      if (this.sim.racers.filter(racer => racer.alive).length <= 1) this.finish();
+      const remaining = this.sim.racers.filter(racer => racer.alive).length;
+      const finalMarker = this.sim.ruleset.aliveAfterMarker.length;
+      if (remaining === 0 || (marker >= finalMarker && remaining <= 1)) this.finish();
     } finally {
       this.resolving.delete(marker);
     }
@@ -99,7 +101,7 @@ export class RaceDirector {
     this.sim.events.emit('elimination', entry);
 
     const aliveCount = this.sim.racers.filter(item => item.alive).length;
-    if (aliveCount <= 1) {
+    if (aliveCount === 0) {
       this.finish();
       return;
     }

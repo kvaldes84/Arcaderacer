@@ -138,9 +138,10 @@ export const CONFIG = Object.freeze({
 export { RULESET };
 
 export function getTimeRules(difficulty = 'NORMAL') {
-  const preset = DIFFICULTY[difficulty] || DIFFICULTY.NORMAL;
-  const deficit = Math.max(CONFIG.TIME.MIN_MARKER_DEFICIT, preset.D);
-  if (deficit < CONFIG.TIME.MIN_MARKER_DEFICIT) {
+  const name = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
+  const preset = DIFFICULTY[name];
+  const deficit = name === 'NORMAL' ? CONFIG.TIME.MARKER_DEFICIT_D : preset.D;
+  if (!Number.isFinite(deficit) || deficit < CONFIG.TIME.MIN_MARKER_DEFICIT) {
     throw new Error('MARKER_DEFICIT_D must be at least ' + CONFIG.TIME.MIN_MARKER_DEFICIT);
   }
   return Object.freeze({

@@ -83,6 +83,26 @@ function checkSameSeedDeterminism() {
     'same seed and controls must produce same state');
 }
 
+async function checkHeadlessFastForward() {
+  const sim = new RaceSim({ seed: 0xFEEDBEEF });
+  sim.start();
+  for (const racer of sim.racers) {
+    if (!racer.isPlayer) racer.timeBank.seconds = 0.001;
+  }
+  sim.step(1 / 60, {});
+  const survivor = sim.aliveRacers()[0];
+  assert.ok(survivor?.isPlayer, 'player survives the forced NPC timer expiries');
+  assert.equal(sim.finished, false, 'one racer continues toward marker five');
+  survivor.timeBank.seconds = 1000;
+  const startedAt = performance.now();
+  const result = await sim.fastForward({ maxMsPerSlice: 6 });
+  const elapsedMs = performance.now() - startedAt;
+  assert.equal(sim.finished, true, 'headless simulation must finish');
+  assert.equal(result.winnerId, 'player', 'the sole survivor wins at marker five');
+  assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
+  console.log('Headless solo fast-forward:', elapsedMs.toFixed(1), 'ms.');
+}
+
 function checkHeadlessBoundary() {
   const pureFiles = [
     'src/race/RaceSim.js',
@@ -104,4 +124,5 @@ checkPointsAndTiebreak();
 checkMinimumDeficit();
 checkSameSeedDeterminism();
 checkHeadlessBoundary();
+await checkHeadlessFastForward();
 console.log('Self-check passed: elimination, timer rank, points/tiebreak, D floor, determinism, headless boundary.');
