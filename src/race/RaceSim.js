@@ -65,7 +65,14 @@ export class RaceSim {
         style: index % 3
       }))
     ];
-    const grid = shuffleSeeded(source, this.rng);
+    // Keep the player at the front of the starting grid and randomize only the NPC order.
+    // Randomizing the player into the last slot can put every opponent ahead, so none can
+    // visibly close on the player when the player slows or stops.
+    const playerEntry = source.find(entry => entry.isPlayer);
+    const npcEntries = source.filter(entry => !entry.isPlayer);
+    const grid = playerEntry
+      ? [playerEntry, ...shuffleSeeded(npcEntries, this.rng)]
+      : shuffleSeeded(source, this.rng);
     return grid.map((entry, slot) => {
       const isPlayer = !!entry.isPlayer;
       // CupState gives each NPC a persistent seed, so personality is stable across all three heats.
@@ -90,7 +97,7 @@ export class RaceSim {
           speedGain: 1.2
         },
         distance,
-        lateral: slot % 2 ? 4.5 : -4.5,
+        lateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5),
         alive: true,
         physics: new Physics(),
         timeBank: new TimeBank(entry.id, this.bonusLog),
