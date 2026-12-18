@@ -51,9 +51,12 @@ export class Physics {
       ? c.ACCELERATION
       : c.ACCELERATION * throttle - c.DRAG * (1 - throttle);
     this.speed += (acceleration - c.BRAKING * brake) * dt;
-    this.speed = clamp(this.speed, 0, c.MAX_SPEED);
+    const speedLimit = Number.isFinite(controls.maxSpeed)
+      ? Math.max(c.MAX_SPEED, controls.maxSpeed)
+      : c.MAX_SPEED;
+    this.speed = clamp(this.speed, 0, speedLimit);
 
-    const ratio = this.speed / c.MAX_SPEED;
+    const ratio = clamp(this.speed / c.MAX_SPEED, 0, 1);
     if (Math.abs(this.lateral) > CONFIG.ROAD.HALF_WIDTH - 0.5) {
       this.speed = Math.max(8, this.speed - c.OFFROAD_DRAG * dt);
     }
