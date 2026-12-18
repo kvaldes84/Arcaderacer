@@ -47,8 +47,8 @@ export class RaceSim {
     this.traffic = this.createTraffic();
     const yoyo = {
       ...CONFIG.YOYO,
-      behindBonus: this.difficultySettings.yoyoAmplitude,
-      aheadPenalty: this.difficultySettings.yoyoAmplitude
+      behindBonus: this.difficultySettings.yoyoCatchup,
+      aheadPenalty: this.difficultySettings.yoyoAheadPenalty
     };
     this.governor = new YoYoGovernor(yoyo);
     this.director = new RaceDirector(this);
