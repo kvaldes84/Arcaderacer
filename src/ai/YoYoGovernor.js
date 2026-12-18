@@ -57,8 +57,10 @@ export class YoYoGovernor {
       this.maxSpeed * this.config.floorFrac,
       this.maxSpeed * this.config.capFrac
     );
-    const previous = this.filtered.get(npc.id) ?? npc.physics.speed;
-    const alpha = 1 - Math.exp(-0.1 / this.config.filterTau);
+    const minimum = this.maxSpeed * this.config.floorFrac;
+    const maximum = this.maxSpeed * this.config.capFrac;
+    const previous = this.filtered.get(npc.id) ?? clamp(npc.physics.speed, minimum, maximum);
+    const alpha = 1 - Math.exp(-(1 / this.config.updateHz) / this.config.filterTau);
     const filtered = previous + (raw - previous) * alpha;
     this.filtered.set(npc.id, filtered);
     return filtered;

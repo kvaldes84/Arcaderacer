@@ -1,4 +1,5 @@
 import { createTable, ordinal } from './tables.js';
+import { RULESET } from '../rules/ruleset.js';
 
 export class ScreenManager {
   constructor() {
@@ -42,7 +43,7 @@ export class ScreenManager {
 
   showCountdown(heat, value) {
     this.hideAll();
-    this.countdownLabel.textContent = 'HEAT ' + heat + ' / 3';
+    this.countdownLabel.textContent = 'HEAT ' + heat + ' / ' + RULESET.heats;
     this.countdownValue.textContent = value;
     this.countdown.classList.remove('hidden');
   }
@@ -102,7 +103,7 @@ export class ScreenManager {
       ],
       highlight: entry.id === 'player'
     }));
-    this.showEvent('CUP POINTS', 'After heat ' + heatNumber + ' of 3.', {
+    this.showEvent('CUP POINTS', 'After heat ' + heatNumber + ' of ' + RULESET.heats + '.', {
       kicker: 'CUMULATIVE STANDINGS',
       buttonText: 'NEXT',
       onContinue: onNext,
@@ -122,7 +123,7 @@ export class ScreenManager {
     }));
     this.showEvent('Final Result:', message, {
       kicker: 'ELIMINATION CUP COMPLETE',
-      buttonText: 'PLAY AGAIN',
+      buttonText: 'Play again',
       onContinue: onPlayAgain,
       buttonEnabled: true
     });

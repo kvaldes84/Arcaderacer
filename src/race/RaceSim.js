@@ -39,6 +39,7 @@ export class RaceSim {
     this.pickup = null;
     this.pickupSerial = 0;
     this.lastPickupInterval = 0;
+    this.pickupCandidates = [];
     this.pairContactAt = new Map();
     this.governorTimer = 0;
     this.governorTargets = new Map();
@@ -67,9 +68,13 @@ export class RaceSim {
     const grid = shuffleSeeded(source, this.rng);
     return grid.map((entry, slot) => {
       const isPlayer = !!entry.isPlayer;
-      const reactionDelay = seededRange(this.rng, 0.15, 0.35);
-      const skillOffset = seededRange(this.rng, this.difficultySettings.skillMin, this.difficultySettings.skillMax);
-      const risk = clamp(this.difficultySettings.npcRisk + seededRange(this.rng, -0.07, 0.07), 0.2, 0.6);
+      // CupState gives each NPC a persistent seed, so personality is stable across all three heats.
+      const profileRng = !isPlayer && Number.isFinite(entry.skillSeed)
+        ? createRng(Math.floor(entry.skillSeed * 0x100000000) >>> 0)
+        : this.rng;
+      const reactionDelay = seededRange(profileRng, 0.15, 0.35);
+      const skillOffset = seededRange(profileRng, this.difficultySettings.skillMin, this.difficultySettings.skillMax);
+      const risk = clamp(this.difficultySettings.npcRisk + seededRange(profileRng, -0.07, 0.07), 0.2, 0.6);
       const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0);
       const racer = {
         id: entry.id,
@@ -93,6 +98,7 @@ export class RaceSim {
         closeCallCount: 0,
         closeCallsThisInterval: 0,
         closeCallVehicles: new Set(),
+        contactedVehicles: new Set(),
         lastCloseCallAt: -Infinity,
         lastContactAt: -Infinity,
         lastTrafficContact: null,
@@ -151,7 +157,8 @@ export class RaceSim {
     const safeLanes = lanes.filter(candidate => candidate !== lane && candidate !== adjacentLane);
     for (let i = 1; i < this.traffic.length; i++) {
       const traffic = this.traffic[i];
-      if (Math.abs(traffic.z - z) < 38 && (traffic.lane === lane || traffic.lane === adjacentLane)) {
+      if (Math.abs(traffic.z - z) < CONFIG.TIME.PICKUP_CLEAR_RADIUS &&
+          (traffic.lane === lane || traffic.lane === adjacentLane)) {
         traffic.lane = safeLanes[seededInt(this.rng, 0, safeLanes.length - 1)];
       }
     }
@@ -190,24 +197,37 @@ export class RaceSim {
     const racerX = this.roadXAt(racer.distance) + racer.lateral;
     const trafficX = this.roadXAt(traffic.z) + traffic.lane;
     if (Math.abs(racerX - trafficX) >= CONFIG.TRAFFIC.COLLISION_LATERAL) return false;
-    if (!racer.physics.collide()) return false;
+    const appliedImpact = racer.physics.collide();
+    // Any physical touch resets close-call eligibility, even while the impact penalty is cooling down.
     racer.lastContactAt = this.clock;
     racer.lastTrafficContact = traffic.id;
-    this.events.emit('trafficCollision', {
-      racerId: racer.id,
-      trafficId: traffic.id,
-      distance: racer.distance,
-      lateral: racer.lateral
-    });
+    racer.contactedVehicles.add(traffic.id);
+    if (appliedImpact) {
+      this.events.emit('trafficCollision', {
+        racerId: racer.id,
+        trafficId: traffic.id,
+        distance: racer.distance,
+        lateral: racer.lateral
+      });
+    }
     traffic.z = racer.distance - 8;
     traffic.prevZ = traffic.z;
     return true;
   }
 
-  checkCloseCall(racer, traffic, previousGap) {
+  checkCloseCall(racer, traffic, previousGap, dt) {
     const currentGap = traffic.z - racer.distance;
-    const passed = previousGap > 0 && currentGap <= 0;
-    if (!passed) return;
+    const relativeTravel = previousGap - currentGap;
+    const crossingFraction = relativeTravel > 0 ? previousGap / relativeTravel : Infinity;
+    const passTime = crossingFraction * dt;
+    const passedWithinWindow =
+      previousGap > 0 &&
+      currentGap <= 0 &&
+      crossingFraction >= 0 &&
+      crossingFraction <= 1 &&
+      passTime <= CONFIG.TIME.CLOSE_CALL_WINDOW;
+    if (!passedWithinWindow) return false;
+
     const racerX = this.roadXAt(racer.distance) + racer.lateral;
     const trafficX = this.roadXAt(traffic.z) + traffic.lane;
     const sideGap = Math.abs(racerX - trafficX) - CONFIG.TIME.CAR_WIDTH;
@@ -222,8 +242,11 @@ export class RaceSim {
       this.clock - racer.lastContactAt >= CONFIG.TIME.CLOSE_CALL_CONTACT_LOCKOUT &&
       this.clock - racer.lastCloseCallAt >= CONFIG.TIME.CLOSE_CALL_COOLDOWN &&
       racer.closeCallsThisInterval < CONFIG.TIME.CLOSE_CALL_MAX_PER_INTERVAL &&
-      !racer.closeCallVehicles.has(traffic.id);
-    if (!eligible) return;
+      !racer.closeCallVehicles.has(traffic.id) &&
+      !racer.contactedVehicles.has(traffic.id);
+    if (!eligible) return false;
+
+    // This is a true positive body-edge gap. Treat it as a near miss, not as a traffic impact.
     racer.closeCallVehicles.add(traffic.id);
     racer.lastCloseCallAt = this.clock;
     racer.closeCallsThisInterval++;
@@ -235,22 +258,39 @@ export class RaceSim {
       seconds: CONFIG.TIME.CLOSE_CALL_SECONDS,
       total: racer.closeCallCount
     });
+    return true;
   }
 
-  checkPickup(racer, previousDistance) {
+  checkPickup(racer, previousDistance, previousLateral) {
     const pickup = this.pickup;
     if (!pickup?.active) return;
-    const crossed = previousDistance <= pickup.z && racer.distance >= pickup.z;
-    if (!crossed || Math.abs(racer.lateral - pickup.lane) > 1.35) return;
+    const advance = racer.distance - previousDistance;
+    if (advance <= 0 || previousDistance > pickup.z || racer.distance < pickup.z) return;
+    const fraction = (pickup.z - previousDistance) / advance;
+    const lateralAtPickup = previousLateral + (racer.lateral - previousLateral) * fraction;
+    if (Math.abs(lateralAtPickup - pickup.lane) > CONFIG.TIME.PICKUP_LATERAL_TOLERANCE) return;
+    // Resolve all touches after racer movement so the earliest crossing wins, independent of roster order.
+    this.pickupCandidates.push({ racer, fraction });
+  }
+
+  resolvePickupCandidates() {
+    const pickup = this.pickup;
+    if (!pickup?.active || !this.pickupCandidates.length) return;
+    let first = null;
+    for (let i = 0; i < this.pickupCandidates.length; i++) {
+      const candidate = this.pickupCandidates[i];
+      if (candidate.racer.alive && (!first || candidate.fraction < first.fraction)) first = candidate;
+    }
+    if (!first) return;
     pickup.active = false;
-    pickup.collectedBy = racer.id;
-    racer.pickupCount++;
-    racer.timeBank.addPickup(CONFIG.TIME.PICKUP_SECONDS, pickup.id);
+    pickup.collectedBy = first.racer.id;
+    first.racer.pickupCount++;
+    first.racer.timeBank.addPickup(CONFIG.TIME.PICKUP_SECONDS, pickup.id);
     this.events.emit('pickup', {
-      racerId: racer.id,
+      racerId: first.racer.id,
       pickupId: pickup.id,
       seconds: CONFIG.TIME.PICKUP_SECONDS,
-      total: racer.pickupCount,
+      total: first.racer.pickupCount,
       x: this.roadXAt(pickup.z) + pickup.lane,
       z: pickup.z
     });
@@ -275,11 +315,11 @@ export class RaceSim {
         if (Math.abs(xA - xB) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
         const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
         const last = this.pairContactAt.get(key) ?? -Infinity;
-        if (this.clock - last < 0.3) continue;
+        if (this.clock - last < CONFIG.NPC.racerContactCooldown) continue;
         this.pairContactAt.set(key, this.clock);
         const direction = Math.sign(xA - xB) || (a.id < b.id ? 1 : -1);
-        a.physics.addLateralNudge(direction * 2.5);
-        b.physics.addLateralNudge(-direction * 2.5);
+        a.physics.addLateralNudge(direction * CONFIG.NPC.racerContactNudge);
+        b.physics.addLateralNudge(-direction * CONFIG.NPC.racerContactNudge);
         a.lastContactAt = this.clock;
         b.lastContactAt = this.clock;
         this.events.emit('racerContact', {
@@ -309,10 +349,12 @@ export class RaceSim {
     }
 
     this.updateTraffic(dt);
+    this.pickupCandidates.length = 0;
     for (const racer of this.racers) {
       if (this.finished) break;
       if (!racer.alive) continue;
       racer.previousDistance = racer.distance;
+      const previousLateral = racer.lateral;
       racer.timeBank.elapse(dt);
       if (racer.timeBank.seconds <= 0) {
         this.director.eliminate(racer, 'TIME', null);
@@ -333,10 +375,10 @@ export class RaceSim {
 
       for (const traffic of this.traffic) {
         const previousGap = traffic.prevZ - previousDistance;
-        const hit = this.trafficContact(racer, traffic, previousDistance);
-        if (!hit) this.checkCloseCall(racer, traffic, previousGap);
+        const closeCall = this.checkCloseCall(racer, traffic, previousGap, dt);
+        if (!closeCall) this.trafficContact(racer, traffic, previousDistance);
       }
-      this.checkPickup(racer, previousDistance);
+      this.checkPickup(racer, previousDistance, previousLateral);
 
       while (racer.alive && !this.finished && racer.distance >= racer.nextMarker * this.unitsPerMile) {
         const marker = racer.nextMarker;
@@ -347,6 +389,7 @@ export class RaceSim {
       }
     }
 
+    this.resolvePickupCandidates();
     if (!this.finished) this.resolveRacerContacts();
     this.checkPickupExpiry();
     const player = this.getPlayer();
@@ -355,7 +398,14 @@ export class RaceSim {
       const alive = this.aliveRacers();
       this.nextMarker = alive.length ? Math.min(...alive.map(racer => racer.nextMarker)) : this.nextMarker;
     }
-    if (this.racers.every(racer => !racer.alive)) this.director.finish();
+    let anyAlive = false;
+    for (const racer of this.racers) {
+      if (racer.alive) {
+        anyAlive = true;
+        break;
+      }
+    }
+    if (!anyAlive) this.director.finish();
     return this.result;
   }
 
@@ -363,9 +413,10 @@ export class RaceSim {
     if (!this.started) this.start();
     const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const stepSeconds = 1 / 30;
+    const sliceBudget = Math.min(6, Math.max(1, maxMsPerSlice));
     while (!this.finished) {
       const sliceStart = now();
-      while (!this.finished && now() - sliceStart < maxMsPerSlice) {
+      while (!this.finished && now() - sliceStart < sliceBudget) {
         this.step(stepSeconds, {});
       }
       if (!this.finished) await new Promise(resolve => setTimeout(resolve, 0));

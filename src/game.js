@@ -44,7 +44,7 @@ export class Game {
     this.headlessRunning = false;
     this.lossReady = false;
     this.endScreenRemaining = 0;
-    this.countdownRemaining = 3;
+    this.countdownRemaining = CONFIG.GAME.COUNTDOWN_SECONDS;
     this.rankCandidate = 1;
     this.rankCandidateSince = 0;
     this.displayRank = 1;
@@ -141,34 +141,38 @@ export class Game {
 
   bindRaceEvents(sim) {
     sim.events.on('markerPassed', event => {
-      if (event.racerId !== 'player') return;
+      if (this.headlessRunning || event.racerId !== 'player') return;
       this.hud.showPopup('+' + event.timeBonus.toFixed(1) + ' SEC');
       this.audio.marker();
     });
     sim.events.on('pickup', event => {
-      if (event.racerId !== 'player') return;
+      if (this.headlessRunning || event.racerId !== 'player') return;
       this.hud.showPopup('+20 SEC');
       this.audio.pickup();
     });
     sim.events.on('closeCall', event => {
-      if (event.racerId !== 'player') return;
+      if (this.headlessRunning || event.racerId !== 'player') return;
       this.hud.showPopup('CLOSE CALL +2');
       this.audio.closeCall();
     });
     sim.events.on('trafficCollision', event => {
-      if (event.racerId !== 'player') return;
+      if (this.headlessRunning || event.racerId !== 'player') return;
       this.audio.crash();
       this.effects.emit(roadX(event.distance) + event.lateral, roadY(event.distance) + 0.8, event.distance);
     });
     sim.events.on('racerContact', event => {
+      if (this.headlessRunning) return;
       this.effects.spark(event.x, roadY(event.z) + 0.8, event.z);
       if (event.racerA === 'player' || event.racerB === 'player') this.audio.racerThud();
     });
     sim.events.on('elimination', event => {
+      if (this.headlessRunning) return;
       this.hud.showEliminationToast(event.id === 'player' ? 'ELIMINATED' : event.name + ' OUT');
       if (event.id === 'player') this.handlePlayerOut();
     });
-    sim.events.on('heatEnd', result => this.handleHeatEnd(result));
+    sim.events.on('heatEnd', result => {
+      if (!this.headlessRunning) this.handleHeatEnd(result);
+    });
   }
 
   beginHeat(heat) {
@@ -203,7 +207,7 @@ export class Game {
     this.pickupView.visible = false;
     this.syncRacerModels(0);
     this.chase.update(1 / 60, this.distance, this.physics.lateral, 0, 0);
-    this.countdownRemaining = 3;
+    this.countdownRemaining = CONFIG.GAME.COUNTDOWN_SECONDS;
     this.mode = 'countdown';
     this.hud.showCountdown(heat, '3');
     this.updateCupHud();
@@ -268,9 +272,10 @@ export class Game {
       const model = racer.isPlayer ? this.player : this.npcModels.get(racer.id);
       if (!model) continue;
       model.visible = racer.alive || racer.eliminationCause === 'WIN';
-      model.position.set(roadX(racer.distance) + racer.lateral, roadY(racer.distance) + 0.11, racer.distance);
+      model.position.set(roadX(racer.distance) + racer.lateral, roadY(racer.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, racer.distance);
       model.rotation.y = (roadX(racer.distance + 2) - roadX(racer.distance - 2)) / 4 +
         racer.physics.steer * 0.07 + racer.physics.spin * 0.08;
+      model.rotation.x = -(roadY(racer.distance + 1) - roadY(racer.distance - 1)) / 2;
       animateCar(model, racer.physics.speed, racer.physics.steer, dt);
     }
   }
@@ -288,7 +293,8 @@ export class Game {
       pickup.z
     );
     this.pickupView.rotation.z += dt * 0.8;
-    this.pickupView.rotation.y = Math.sin(this.raceSim.clock * 2) * 0.12;
+    // The camera is behind the pickup (negative Z), so face the clock toward it.
+    this.pickupView.rotation.y = Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12;
   }
 
   updateCupHud() {
@@ -320,6 +326,8 @@ export class Game {
       return;
     }
     const candidate = aheadCount + 1;
+    // Keep the rank valid when the denominator drops before the debounce settles.
+    if (this.displayRank > aliveCount) this.displayRank = aliveCount;
     if (candidate !== this.rankCandidate) {
       this.rankCandidate = candidate;
       this.rankCandidateSince = sim.clock;
@@ -349,7 +357,8 @@ export class Game {
         ' / close ' + racer.closeCallsThisInterval;
     });
     this.devOverlay.textContent = [
-      'DEV · D=' + sim.timeRules.MARKER_DEFICIT_D + ' (min 5)',
+      'DEV · T_ref ' + sim.timeRules.T_REF.toFixed(2) + 's · start ' + sim.timeRules.START_TIME.toFixed(2) + 's',
+      'D=' + sim.timeRules.MARKER_DEFICIT_D + 's (min ' + CONFIG.TIME.MIN_MARKER_DEFICIT + ') · marker +' + sim.timeRules.MARKER_BASE_BONUS.toFixed(2) + 's',
       'Interval ' + player.nextMarker + ' · remaining ' + player.timeBank.seconds.toFixed(2) + 's',
       'Earned marker ' + totals.marker.toFixed(1) + ' / pickup ' + totals.pickup.toFixed(1) +
         ' / close call ' + totals.closeCall.toFixed(1),
@@ -367,18 +376,26 @@ export class Game {
     this.headlessRunning = !this.raceSim.finished;
     this.hud.showCupEvent('Loss', 'The heat continues while the remaining racers finish.', {
       kicker: 'ELIMINATED',
-      showButton: false
+      buttonText: 'CONTINUE',
+      buttonEnabled: false,
+      showButton: true,
+      onContinue: () => this.showHeatRanking()
     });
 
     Promise.resolve().then(async () => {
-      if (this.raceSim && !this.raceSim.finished) {
-        await this.raceSim.fastForward({ maxMsPerSlice: 6 });
+      try {
+        if (this.raceSim && !this.raceSim.finished) {
+          await this.raceSim.fastForward({ maxMsPerSlice: 6 });
+        }
+      } catch (error) {
+        console.error('Headless heat completion failed; finalizing the current standings safely.', error);
+        if (this.raceSim && !this.raceSim.finished) this.raceSim.director.finish();
       }
       if (this.raceSim?.result && !this.heatRecorded) this.recordHeatResult(this.raceSim.result);
       this.headlessRunning = false;
       this.lossReady = true;
       this.mode = 'result';
-      this.endScreenRemaining = 2;
+      this.endScreenRemaining = CONFIG.GAME.RESULT_SCREEN_SECONDS;
       this.hud.enableCupEventButton('CONTINUE');
     });
   }
@@ -407,7 +424,7 @@ export class Game {
     if (this.mode === 'result' && this.lossReady) return;
     this.mode = 'result';
     this.lossReady = true;
-    this.endScreenRemaining = 2;
+    this.endScreenRemaining = CONFIG.GAME.RESULT_SCREEN_SECONDS;
     this.hud.showCupEvent('Win!', 'You were the last racer alive.', {
       kicker: 'HEAT ' + this.heatNumber + ' COMPLETE',
       buttonText: 'CONTINUE',
@@ -432,9 +449,23 @@ export class Game {
       this.beginHeat(this.cup.heats.length + 1);
       return;
     }
-    const standings = this.cup.getStandings();
+    const finalResult = this.cup.finish();
     this.mode = 'final-result';
-    this.hud.showFinalResult(standings, this.cup.getPlayerPlace(), () => this.beginNewCup());
+    this.hud.showFinalResult(finalResult.standings, finalResult.playerPlace, () => this.beginNewCup());
+  }
+
+  returnToTitle() {
+    this.input.clear();
+    this.cup = null;
+    this.raceSim = null;
+    this.playerOut = false;
+    this.headlessRunning = false;
+    this.lossReady = false;
+    this.pickupView.visible = false;
+    this.player.visible = false;
+    for (const model of this.npcModels.values()) model.visible = false;
+    this.mode = 'start';
+    this.hud.showStart();
   }
 
   startEndless() {
@@ -459,7 +490,8 @@ export class Game {
     this.track.update(0);
     this.traffic.reset(0);
     this.effects.reset();
-    this.player.position.set(roadX(0), roadY(0) + 0.11, 0);
+    this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);
+    this.player.visible = true;
     this.player.rotation.set(0, 0, 0);
     this.chase.update(1 / 60, 0, 0, 0, 0);
     this.hud.setPlacement(0, 0);
@@ -491,9 +523,10 @@ export class Game {
       this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
     }
     this.effects.update(dt);
-    this.player.position.set(roadX(this.distance) + this.physics.lateral, roadY(this.distance) + 0.11, this.distance);
+    this.player.position.set(roadX(this.distance) + this.physics.lateral, roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, this.distance);
     this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
       this.physics.steer * 0.07 + this.physics.spin * 0.08;
+    this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
     animateCar(this.player, this.physics.speed, this.physics.steer, dt);
     this.track.update(this.distance);
     this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);

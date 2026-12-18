@@ -78,7 +78,7 @@ export class Track {
 
     for (let i = 0; i < C.SEGMENT_COUNT; i++) {
       const group = new THREE.Group();
-      group.add(new THREE.Mesh(new THREE.BoxGeometry(C.WIDTH, 0.3, C.SEGMENT_LENGTH), material(0x41475f)));
+      group.add(new THREE.Mesh(new THREE.BoxGeometry(C.WIDTH, C.SURFACE_THICKNESS, C.SEGMENT_LENGTH), material(0x41475f)));
       const shoulders = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.34, C.SEGMENT_LENGTH), material(0xf1eee7), 2);
       const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.06, 5), material(0xffffff), 24);
       const edges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.05, C.SEGMENT_LENGTH), material(0xffffff), 2);
@@ -134,11 +134,11 @@ export class Track {
 
   buildProps() {
     const count = 180;
-    this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, 5, 5), material(0x79503b), count);
-    this.crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(4.5, 12, 5), material(0x168c75), count);
-    this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.5, 0), material(0x827c83), count);
+    this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, CONFIG.SCENERY.TREE_TRUNK_HEIGHT, 5), material(0x79503b), count);
+    this.crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(4.5, CONFIG.SCENERY.TREE_CROWN_HEIGHT, 5), material(0x168c75), count);
+    this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(CONFIG.SCENERY.ROCK_RADIUS, 0), material(0x827c83), count);
     this.buildings = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(0xd76b61), count);
-    this.signPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.12, 5, 5), material(0xece7df), count);
+    this.signPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.12, CONFIG.SCENERY.SIGN_POLE_HEIGHT, 5), material(0xece7df), count);
     this.signs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(0xffdf6b), count);
     this.scene.add(this.trunks, this.crowns, this.rocks, this.buildings, this.signPoles, this.signs);
     for (const mesh of [this.trunks, this.crowns, this.rocks, this.buildings, this.signPoles, this.signs]) mesh.frustumCulled = false;
@@ -171,34 +171,34 @@ export class Track {
       const y = groundY(prop.z);
       const tree = prop.type < 3;
 
-      this.dummy.position.set(x, y + (tree ? 2.5 : 0), prop.z);
+      this.dummy.position.set(x, y + (tree ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2 : 0), prop.z);
       this.dummy.scale.set(tree ? 1 : 0.001, tree ? 1 : 0.001, tree ? 1 : 0.001);
       this.dummy.updateMatrix();
       this.trunks.setMatrixAt(i, this.dummy.matrix);
 
-      this.dummy.position.set(x, y + (tree ? 9 : 0), prop.z);
+      this.dummy.position.set(x, y + (tree ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + (CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2) - 2 : 0), prop.z);
       this.dummy.scale.setScalar(tree ? 1 : 0.001);
       this.dummy.updateMatrix();
       this.crowns.setMatrixAt(i, this.dummy.matrix);
 
       // DodecahedronGeometry is centered on its origin; half-height is its radius.
-      this.dummy.position.set(x, y + (prop.type === 5 ? 2.5 : 0), prop.z);
+      this.dummy.position.set(x, y + (prop.type === 5 ? CONFIG.SCENERY.ROCK_RADIUS : 0), prop.z);
       this.dummy.scale.setScalar(prop.type === 5 ? 1 : 0.001);
       this.dummy.updateMatrix();
       this.rocks.setMatrixAt(i, this.dummy.matrix);
 
-      this.dummy.position.set(x, y + (prop.type === 3 ? 4 : 0), prop.z);
-      this.dummy.scale.set(prop.type === 3 ? 5 : 0.001, prop.type === 3 ? 8 : 0.001, prop.type === 3 ? 5 : 0.001);
+      this.dummy.position.set(x, y + (prop.type === 3 ? CONFIG.SCENERY.BUILDING_HEIGHT / 2 : 0), prop.z);
+      this.dummy.scale.set(prop.type === 3 ? 5 : 0.001, prop.type === 3 ? CONFIG.SCENERY.BUILDING_HEIGHT : 0.001, prop.type === 3 ? 5 : 0.001);
       this.dummy.updateMatrix();
       this.buildings.setMatrixAt(i, this.dummy.matrix);
 
-      this.dummy.position.set(x, y + (prop.type === 4 ? 2.5 : 0), prop.z);
+      this.dummy.position.set(x, y + (prop.type === 4 ? CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2 : 0), prop.z);
       this.dummy.scale.set(prop.type === 4 ? 0.18 : 0.001, prop.type === 4 ? 1 : 0.001, prop.type === 4 ? 0.18 : 0.001);
       this.dummy.updateMatrix();
       this.signPoles.setMatrixAt(i, this.dummy.matrix);
 
-      this.dummy.position.set(x, y + (prop.type === 4 ? 5 : 0), prop.z);
-      this.dummy.scale.set(prop.type === 4 ? 2.2 : 0.001, prop.type === 4 ? 1.3 : 0.001, prop.type === 4 ? 0.3 : 0.001);
+      this.dummy.position.set(x, y + (prop.type === 4 ? CONFIG.SCENERY.SIGN_POLE_HEIGHT : 0), prop.z);
+      this.dummy.scale.set(prop.type === 4 ? CONFIG.SCENERY.SIGN_WIDTH : 0.001, prop.type === 4 ? CONFIG.SCENERY.SIGN_HEIGHT : 0.001, prop.type === 4 ? CONFIG.SCENERY.SIGN_DEPTH : 0.001);
       this.dummy.updateMatrix();
       this.signs.setMatrixAt(i, this.dummy.matrix);
     }
@@ -262,6 +262,6 @@ export class Track {
     const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
     this.applyTheme(Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
     this.updateProps();
-    this.gate.position.set(roadX(this.nextMarkerZ), groundY(this.nextMarkerZ), this.nextMarkerZ);
+    this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
   }
 }
