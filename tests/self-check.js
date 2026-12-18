@@ -15,6 +15,30 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 
 
 function checkPlayerSteeringAndNpcCatchup() {
+  // At sustained player top speed, a trailing opponent must receive a real speed
+  // advantage and close the gap; stationary-player catch-up alone is insufficient.
+  const pace = new RaceSim({ seed: 0x51EE10 });
+  const pacePlayer = pace.getPlayer();
+  const paceNpc = pace.racers.find(racer => !racer.isPlayer);
+  for (const racer of pace.racers) if (racer !== pacePlayer && racer !== paceNpc) racer.alive = false;
+  pacePlayer.distance = 0;
+  pacePlayer.physics.speed = CONFIG.CAR.MAX_SPEED;
+  paceNpc.distance = -180;
+  paceNpc.physics.speed = 0;
+  for (const traffic of pace.traffic) {
+    traffic.z = 10000;
+    traffic.prevZ = traffic.z;
+    traffic.speed = 0;
+  }
+  pace.start();
+  const initialGap = pacePlayer.distance - paceNpc.distance;
+  for (let i = 0; i < 720; i++) pace.step(1 / 60, {});
+  const finalGap = pacePlayer.distance - paceNpc.distance;
+  assert.ok(finalGap < initialGap - 80,
+    'trailing NPC must close a meaningful gap while the player sustains top speed');
+  assert.ok(paceNpc.physics.speed > CONFIG.CAR.MAX_SPEED,
+    'trailing NPC must use temporary rubber-band speed above player top speed');
+
   const acceleration = new RaceSim({ seed: 0x51EE11 });
   acceleration.start();
   for (let i = 0; i < 60; i++) acceleration.step(1 / 60, {});
@@ -344,10 +368,23 @@ function checkYoYoReferenceAndLimits() {
   npc.distance = reference.distance + 500;
   npc.aiProfile = { skillOffset: 0.03 };
   npc.physics.speed = 0;
-  assert.equal(CONFIG.YOYO.capFrac, 1.0, 'NPC target-speed cap must not exceed player max speed');
+  assert.equal(CONFIG.YOYO.capFrac, 1.28, 'trailing NPCs receive a bounded 28% rubber-band ceiling');
   const target = governor.targetFor(npc, reference);
   assert.ok(target >= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.floorFrac);
   assert.ok(target <= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.capFrac);
+
+  reference.distance = 1000;
+  npc.distance = 700;
+  npc.aiProfile.skillOffset = 0;
+  npc.physics.speed = CONFIG.CAR.MAX_SPEED;
+  governor.referenceAverage = CONFIG.CAR.MAX_SPEED;
+  governor.filtered.delete(npc.id);
+  const boostedTarget = governor.targetFor(npc, reference);
+  assert.ok(boostedTarget > CONFIG.CAR.MAX_SPEED,
+    'a trailing NPC target must exceed player top speed');
+  npc.physics.update(1 / 60, { throttle: 1, maxSpeed: boostedTarget });
+  assert.ok(npc.physics.speed > CONFIG.CAR.MAX_SPEED,
+    'NPC physics must honor its temporary rubber-band speed ceiling');
 }
 
 function checkPersistentNpcIdentityAndSkill() {
@@ -451,6 +488,40 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(traffic, /roadY\(car\.z\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
   assert.match(vehicles, /wheel\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
   assert.doesNotMatch(traffic, /ROOT_GROUND_OFFSET1/);
+}
+
+function checkControlMappingTrackResetAndTrafficVisibility() {
+  const input = readFileSync('src/input.js', 'utf8');
+  assert.match(input, /ArrowLeft:'right',KeyA:'right',ArrowRight:'left',KeyD:'left'/,
+    'keyboard arrow and WASD steering map to the visually correct direction');
+
+  const track = readFileSync('src/track.js', 'utf8');
+  const game = readFileSync('src/game.js', 'utf8');
+  assert.match(track, /reset\(distance = 0\)/);
+  assert.match(track, /segment\.start = cycleStart \+ i \* C\.SEGMENT_LENGTH/);
+  assert.match(track, /prop\.z = distance \+ 50 \+ i \* 19/);
+  assert.match(game, /this\.track\.reset\(Math\.max\(0, this\.distance\)\)/,
+    'each new heat explicitly resets the road and scenery ring');
+  assert.match(game, /this\.track\.reset\(0\)/,
+    'returning to Endless mode resets the road and scenery ring');
+
+  assert.equal(CONFIG.TRAFFIC.SPAWN_MIN, 350);
+  assert.equal(CONFIG.TRAFFIC.SPAWN_MAX, 850);
+  const sim = new RaceSim({ seed: 0x717AFF1C });
+  const player = sim.getPlayer();
+  player.distance = 500;
+  for (const traffic of sim.traffic) {
+    assert.ok(traffic.z >= CONFIG.TRAFFIC.SPAWN_MIN && traffic.z <= CONFIG.TRAFFIC.SPAWN_MAX,
+      'initial traffic is spawned inside the forward visibility band');
+  }
+  const recycled = sim.traffic[0];
+  recycled.z = player.distance - 100;
+  recycled.prevZ = recycled.z;
+  sim.updateTraffic(1 / 60);
+  assert.ok(recycled.z >= player.distance + CONFIG.TRAFFIC.SPAWN_MIN,
+    'passed traffic is recycled ahead of the player camera');
+  assert.ok(recycled.z <= player.distance + CONFIG.TRAFFIC.SPAWN_MAX + 1,
+    'recycled traffic remains inside the configured forward visibility band');
 }
 
 function checkPureSimulationAndSeedDeterminism() {
@@ -595,6 +666,7 @@ async function checkHeadlessFastForward() {
 }
 
 checkPlayerSteeringAndNpcCatchup();
+checkControlMappingTrackResetAndTrafficVisibility();
 checkTimeEconomy();
 checkTimeBankLedger();
 checkEliminationSchedule();
