@@ -1,7 +1,7 @@
 export class Input {
- constructor(){this.keys=new Set();this.pointers=new Map();this.state={left:false,right:false,gas:false,brake:false};this.bind();}
+ constructor(){this.keys=new Set();this.pointers=new Map();this.state={left:false,right:false,brake:false};this.bind();}
  bind(){
-  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake'};
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'brake',KeyS:'brake'};
   window.addEventListener('keydown',e=>{if(map[e.code]){e.preventDefault();this.keys.add(map[e.code]);}});
   window.addEventListener('keyup',e=>{if(map[e.code]){e.preventDefault();this.keys.delete(map[e.code]);}});
   document.querySelectorAll('[data-control]').forEach(el=>{
@@ -18,8 +18,8 @@ export class Input {
   document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
   document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
  }
- refresh(){let left=this.keys.has('left'),right=this.keys.has('right'),gas=this.keys.has('gas'),brake=this.keys.has('brake');for(const value of this.pointers.values()){if(value==='left')left=true;else if(value==='right')right=true;else if(value==='gas')gas=true;else if(value==='brake')brake=true;}this.state.left=left;this.state.right=right;this.state.gas=gas;this.state.brake=brake;}
- pollGamepad(){const pads=navigator.getGamepads?.();if(!pads)return;let p=null;for(let i=0;i<pads.length;i++){if(pads[i]){p=pads[i];break;}}if(!p)return;const a=p.axes[0]||0;this.state.left||=a<-.25||!!p.buttons[14]?.pressed;this.state.right||=a>.25||!!p.buttons[15]?.pressed;this.state.gas||=!!p.buttons[7]?.pressed||!!p.buttons[0]?.pressed;this.state.brake||=!!p.buttons[6]?.pressed||!!p.buttons[1]?.pressed;}
+ refresh(){let left=this.keys.has('left'),right=this.keys.has('right'),brake=this.keys.has('brake');for(const value of this.pointers.values()){if(value==='left')left=true;else if(value==='right')right=true;else if(value==='brake')brake=true;}this.state.left=left;this.state.right=right;this.state.brake=brake;}
+ pollGamepad(){const pads=navigator.getGamepads?.();if(!pads)return;let p=null;for(let i=0;i<pads.length;i++){if(pads[i]){p=pads[i];break;}}if(!p)return;const a=p.axes[0]||0;this.state.left||=a<-.25||!!p.buttons[14]?.pressed;this.state.right||=a>.25||!!p.buttons[15]?.pressed;this.state.brake||=!!p.buttons[6]?.pressed||!!p.buttons[1]?.pressed;}
  update(){this.refresh();this.pollGamepad();return this.state;}
  clear(){this.keys.clear();this.pointers.clear();Object.keys(this.state).forEach(k=>this.state[k]=false);document.querySelectorAll('.active').forEach(e=>e.classList.remove('active'));}
 }
