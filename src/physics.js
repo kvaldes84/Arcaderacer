@@ -52,7 +52,7 @@ export class Physics {
       : c.ACCELERATION * throttle - c.DRAG * (1 - throttle);
     this.speed += (acceleration - c.BRAKING * brake) * dt;
     const speedLimit = Number.isFinite(controls.maxSpeed)
-      ? Math.max(c.MAX_SPEED, controls.maxSpeed)
+      ? Math.max(0, controls.maxSpeed)
       : c.MAX_SPEED;
     this.speed = clamp(this.speed, 0, speedLimit);
 
