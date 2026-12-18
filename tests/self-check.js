@@ -35,7 +35,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   for (let i = 0; i < 720; i++) pace.step(1 / 60, {});
   const finalGap = pacePlayer.distance - paceNpc.distance;
   assert.ok(finalGap < initialGap - 80,
-    'trailing NPC must close a meaningful gap while the player sustains top speed');
+    'trailing NPC must close a meaningful gap while the player sustains top speed; initial=' + initialGap.toFixed(1) + ', final=' + finalGap.toFixed(1) + ', npcSpeed=' + paceNpc.physics.speed.toFixed(1) + ', target=' + (pace.governorTargets.get(paceNpc.id) || 0).toFixed(1));
   assert.ok(paceNpc.physics.speed > CONFIG.CAR.MAX_SPEED,
     'trailing NPC must use temporary rubber-band speed above player top speed');
 
