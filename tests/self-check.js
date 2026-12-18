@@ -15,6 +15,12 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 
 
 function checkPlayerSteeringAndNpcCatchup() {
+  const acceleration = new RaceSim({ seed: 0x51EE11 });
+  acceleration.start();
+  for (let i = 0; i < 60; i++) acceleration.step(1 / 60, {});
+  assert.ok(acceleration.getPlayer().physics.speed > 0, 'player auto-accelerates from rest');
+  assert.ok(acceleration.getPlayer().distance > 0, 'player advances along the track without throttle input');
+
   const sim = new RaceSim({ seed: 0x51EE12 });
   const player = sim.getPlayer();
   assert.equal(player.lateral, 0, 'player starts centered at the front of the grid');
@@ -43,8 +49,8 @@ function checkPlayerSteeringAndNpcCatchup() {
   }
   chase.start();
   for (let i = 0; i < 600; i++) chase.step(1 / 60, { brake: true });
-  assert.ok(chase.racers.some(racer => !racer.isPlayer && racer.distance > stoppedPlayer.distance + 10),
-    'at least one opponent must catch and pass a stationary player');
+  assert.ok(chase.racers.filter(racer => !racer.isPlayer).every(racer => racer.distance > stoppedPlayer.distance + 10),
+    'all four opponents must catch and pass a stationary player');
 }
 
 function checkTimeEconomy() {
@@ -338,6 +344,7 @@ function checkYoYoReferenceAndLimits() {
   npc.distance = reference.distance + 500;
   npc.aiProfile = { skillOffset: 0.03 };
   npc.physics.speed = 0;
+  assert.equal(CONFIG.YOYO.capFrac, 1.0, 'NPC target-speed cap must not exceed player max speed');
   const target = governor.targetFor(npc, reference);
   assert.ok(target >= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.floorFrac);
   assert.ok(target <= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.capFrac);
