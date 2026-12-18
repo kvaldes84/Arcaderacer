@@ -42,7 +42,11 @@ export class NpcDriver {
       throttle = 0;
       brake = clamp((-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING, 0, 0.45);
     }
-    if (this.brake) brake = Math.max(brake, 0.25);
+    if (this.brake) {
+      // A panic-brake plan must override throttle; brake + full throttle still accelerates.
+      throttle = 0;
+      brake = Math.max(brake, CONFIG.NPC.panicBrake);
+    }
     this.controls.steer = steer;
     this.controls.throttle = throttle;
     this.controls.brake = brake;

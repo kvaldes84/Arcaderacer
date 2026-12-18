@@ -31,8 +31,9 @@ export class Traffic {
         this.spawn(car, false, distance);
         continue;
       }
-      car.model.position.set(roadX(car.z) + car.lane, roadY(car.z) + 0.111, car.z);
+      car.model.position.set(roadX(car.z) + car.lane, roadY(car.z) + CONFIG.CAR.ROOT_GROUND_OFFSET, car.z);
       car.model.rotation.y = (roadX(car.z + 2) - roadX(car.z - 2)) / 4;
+      car.model.rotation.x = -(roadY(car.z + 1) - roadY(car.z - 1)) / 2;
       const crossed = previousGap > 0 && currentGap <= 0;
       const near = Math.abs(currentGap) < CONFIG.TRAFFIC.COLLISION_DISTANCE;
       const playerX = roadX(distance) + lateral;
@@ -54,8 +55,9 @@ export class Traffic {
         continue;
       }
       model.visible = true;
-      model.position.set(roadX(record.z) + record.lane, roadY(record.z) + 0.11, record.z);
+      model.position.set(roadX(record.z) + record.lane, roadY(record.z) + CONFIG.CAR.ROOT_GROUND_OFFSET, record.z);
       model.rotation.y = (roadX(record.z + 2) - roadX(record.z - 2)) / 4;
+      model.rotation.x = -(roadY(record.z + 1) - roadY(record.z - 1)) / 2;
       animateCar(model, record.speed, 0, dt);
     }
   }

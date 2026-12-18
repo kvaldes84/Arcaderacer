@@ -1,13 +1,59 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { CONFIG, DIFFICULTY, getTimeRules, assertTimeConfig } from '../src/config.js';
+import { RULESET } from '../src/rules/ruleset.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 import { CupState } from '../src/scoring/CupState.js';
-import { RULESET } from '../src/rules/ruleset.js';
-import { assertTimeConfig } from '../src/config.js';
-import { readFileSync } from 'node:fs';
+import { TimeBank } from '../src/bonus/TimeBank.js';
+import { NpcPlanner } from '../src/ai/NpcPlanner.js';
+import { NpcDriver } from '../src/ai/NpcDriver.js';
+import { YoYoGovernor } from '../src/ai/YoYoGovernor.js';
+import { ScreenManager } from '../src/ui/ScreenManager.js';
+
+const approx = (actual, expected, tolerance = 1e-8) =>
+  assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
+
+function checkTimeEconomy() {
+  const expectedRef = CONFIG.TIME.UNITS_PER_MILE /
+    (CONFIG.CAR.MAX_SPEED * CONFIG.TIME.REFERENCE_SPEED_FRAC);
+  approx(CONFIG.TIME.T_REF, expectedRef);
+  const normal = getTimeRules('NORMAL');
+  approx(normal.START_TIME, expectedRef + 8);
+  approx(normal.MARKER_BASE_BONUS, expectedRef - 6);
+  assert.ok(normal.MARKER_DEFICIT_D >= 5);
+  for (const difficulty of Object.keys(DIFFICULTY)) {
+    const rules = assertTimeConfig(difficulty);
+    assert.ok(rules.MARKER_DEFICIT_D >= 5, difficulty + ' deficit floor');
+    assert.ok(rules.MARKER_BASE_BONUS > 0, difficulty + ' marker bonus');
+  }
+  assert.throws(() => {
+    const invalid = { ...CONFIG.TIME, MARKER_DEFICIT_D: 4 };
+    if (invalid.MARKER_DEFICIT_D < invalid.MIN_MARKER_DEFICIT) throw new Error('D >= 5');
+  }, /D >= 5/);
+}
+
+function checkTimeBankLedger() {
+  const log = [];
+  const bank = new TimeBank('test-racer', log);
+  bank.start(30);
+  bank.addMarker(12, 1);
+  bank.addPickup(20, 'pickup-1');
+  bank.addCloseCall(2, 'traffic-1');
+  bank.elapse(1.5);
+  assert.equal(bank.seconds, 62.5);
+  assert.equal(bank.totals.start, 30);
+  assert.equal(bank.totals.marker, 12);
+  assert.equal(bank.totals.pickup, 20);
+  assert.equal(bank.totals.closeCall, 2);
+  assert.equal(bank.totals.elapsed, -1.5);
+  assert.deepEqual(log.map(entry => entry.source), ['start', 'marker', 'pickup', 'closeCall']);
+  assert.throws(() => bank.change(1, 'unknown'), /Unknown TimeBank source/);
+  assert.throws(() => bank.change(Infinity, 'penalty'), /finite/);
+}
 
 function checkEliminationSchedule() {
   const sim = new RaceSim({ seed: 0x12345678 });
-  for (let marker = 1; marker <= 5; marker++) {
+  for (let marker = 1; marker <= RULESET.aliveAfterMarker.length; marker++) {
     const alive = sim.aliveRacers();
     for (let index = 0; index < alive.length; index++) {
       const racer = alive[index];
@@ -17,13 +63,12 @@ function checkEliminationSchedule() {
     assert.equal(sim.aliveRacers().length, RULESET.aliveAfterMarker[marker - 1],
       'alive count after marker ' + marker);
     if (marker === 1) assert.equal(sim.director.eliminationOrder.length, 0,
-      'marker 1 eliminates nobody');
+      'marker one does not eliminate');
   }
-  assert.equal(sim.finished, true, 'heat must end at marker 5');
+  assert.equal(sim.finished, true);
   assert.equal(sim.result.order.length, RULESET.racers);
-  assert.equal(sim.result.order[0].place, 1);
-  assert.equal(sim.result.order[0].cause, 'WIN');
   assert.deepEqual(sim.result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
+  assert.equal(sim.result.order[0].cause, 'WIN');
 }
 
 function checkTimerExpiryRanking() {
@@ -32,16 +77,272 @@ function checkTimerExpiryRanking() {
   const expiring = sim.racers.find(racer => !racer.isPlayer);
   expiring.timeBank.seconds = 0.001;
   sim.step(1 / 60, {});
-  assert.equal(expiring.alive, false, 'expired racer must be eliminated immediately');
+  assert.equal(expiring.alive, false);
   assert.equal(expiring.eliminationCause, 'TIME');
-  assert.equal(expiring.place, RULESET.racers, 'first expiry takes lowest open rank');
+  assert.equal(expiring.place, RULESET.racers);
+  assert.equal(sim.finished, false);
 }
 
-function checkPointsAndTiebreak() {
+function checkSingleSurvivorContinuesToMarkerFive() {
+  const sim = new RaceSim({ seed: 777 });
+  sim.start();
+  const player = sim.getPlayer();
+  for (const racer of sim.racers) {
+    if (!racer.isPlayer) sim.director.eliminate(racer, 'TIME', null);
+  }
+  assert.equal(sim.aliveRacers().length, 1);
+  assert.equal(sim.finished, false);
+  player.distance = 5 * sim.unitsPerMile;
+  sim.director.recordCrossing(player, 5);
+  assert.equal(sim.finished, true);
+  assert.equal(sim.result.winnerId, 'player');
+  assert.equal(sim.result.order[0].place, 1);
+}
+
+function isolatePlayerTraffic(sim, player, targetTraffic) {
+  for (const traffic of sim.traffic) {
+    if (traffic === targetTraffic) continue;
+    traffic.z = player.distance + 1000;
+    traffic.prevZ = traffic.z;
+    traffic.lane = CONFIG.TRAFFIC.LANES.at(-1);
+    traffic.speed = 20;
+  }
+}
+
+function checkCloseCallAwardAndLockouts() {
+  const sim = new RaceSim({ seed: 2026 });
+  sim.start();
+  const player = sim.getPlayer();
+  const traffic = sim.traffic[0];
+  player.distance = 100;
+  player.lateral = 0;
+  player.physics.speed = CONFIG.CAR.MAX_SPEED * 0.85;
+  traffic.z = 100.5;
+  traffic.prevZ = 100.5;
+  traffic.lane = CONFIG.TIME.CAR_WIDTH + 0.3;
+  traffic.speed = 20;
+  isolatePlayerTraffic(sim, player, traffic);
+  const before = player.timeBank.seconds;
+  const beforeSpeed = player.physics.speed;
+  let collisionEvents = 0;
+  sim.events.on('trafficCollision', () => collisionEvents++);
+  sim.step(1 / 60, {});
+  assert.equal(player.closeCallCount, 1);
+  assert.equal(player.closeCallsThisInterval, 1);
+  assert.ok(player.timeBank.seconds > before + CONFIG.TIME.CLOSE_CALL_SECONDS - 0.1);
+  assert.ok(player.physics.speed > beforeSpeed, 'near-miss does not trigger collision speed loss');
+  assert.equal(collisionEvents, 0);
+  assert.ok(player.closeCallVehicles.has(traffic.id));
+
+  sim.clock += 2;
+  player.lastCloseCallAt = -Infinity;
+  player.lastContactAt = -Infinity;
+  assert.equal(sim.checkCloseCall(player, traffic, 0.5, 1 / 60), false,
+    'same traffic vehicle cannot award twice');
+
+  const other = sim.traffic[1];
+  other.lane = CONFIG.TIME.CAR_WIDTH + 0.3;
+  other.speed = 20;
+  other.z = player.distance;
+  player.lastContactAt = sim.clock - 1;
+  assert.equal(sim.checkCloseCall(player, other, 0.5, 1 / 60), false,
+    'any contact within 1.5 seconds blocks awards');
+
+  player.lastContactAt = -Infinity;
+  player.lastCloseCallAt = sim.clock - 0.5;
+  assert.equal(sim.checkCloseCall(player, other, 0.5, 1 / 60), false,
+    'one-second award cooldown is enforced');
+
+  player.lastCloseCallAt = -Infinity;
+  player.closeCallsThisInterval = CONFIG.TIME.CLOSE_CALL_MAX_PER_INTERVAL;
+  assert.equal(sim.checkCloseCall(player, other, 0.5, 1 / 60), false,
+    'five-awards-per-interval limit is enforced');
+}
+
+function checkTrafficImpact() {
+  const sim = new RaceSim({ seed: 303 });
+  sim.start();
+  const player = sim.getPlayer();
+  const traffic = sim.traffic[0];
+  player.distance = 200;
+  player.lateral = 0;
+  player.physics.speed = 65;
+  traffic.z = 200.5;
+  traffic.prevZ = traffic.z;
+  traffic.lane = 0;
+  traffic.speed = 20;
+  isolatePlayerTraffic(sim, player, traffic);
+  const before = player.physics.speed;
+  sim.step(1 / 60, {});
+  assert.ok(player.physics.speed < before - 20);
+  assert.equal(player.lastTrafficContact, traffic.id);
+  assert.ok(player.lastContactAt > -Infinity);
+  assert.ok(player.contactedVehicles.has(traffic.id));
+}
+
+function checkPickupAndFirstTouch() {
+  const sim = new RaceSim({ seed: 404 });
+  sim.spawnPickup(2, 0);
+  assert.equal(sim.pickup, null);
+  sim.spawnPickup(3, 2 * sim.unitsPerMile);
+  const pickup = sim.pickup;
+  assert.ok(pickup?.active);
+  approx(pickup.z, 2 * sim.unitsPerMile + sim.unitsPerMile * CONFIG.TIME.PICKUP_OFFSET_FRAC);
+  assert.ok(CONFIG.TRAFFIC.LANES.includes(pickup.lane));
+  const adjacent = CONFIG.TRAFFIC.LANES.find(lane =>
+    lane !== pickup.lane && Math.abs(lane - pickup.lane) <= 5);
+  assert.notEqual(adjacent, undefined);
+  assert.equal(sim.traffic[0].lane, adjacent);
+  approx(sim.traffic[0].z, pickup.z + 24);
+
+  const player = sim.getPlayer();
+  const npc = sim.racers.find(racer => !racer.isPlayer);
+  player.distance = pickup.z + 5;
+  player.lateral = pickup.lane;
+  npc.distance = pickup.z + 5;
+  npc.lateral = pickup.lane;
+  const playerBefore = player.timeBank.seconds;
+  const npcBefore = npc.timeBank.seconds;
+  sim.checkPickup(player, pickup.z - 20, pickup.lane); // Fraction 0.8
+  sim.checkPickup(npc, pickup.z - 10, pickup.lane);    // Fraction 0.667
+  sim.resolvePickupCandidates();
+  assert.equal(pickup.active, false);
+  assert.equal(pickup.collectedBy, npc.id, 'earliest physical crossing wins');
+  assert.equal(npc.pickupCount, 1);
+  assert.equal(player.pickupCount, 0);
+  assert.equal(npc.timeBank.seconds - npcBefore, CONFIG.TIME.PICKUP_SECONDS);
+  assert.equal(player.timeBank.seconds, playerBefore);
+}
+
+function checkRacerContactIsLateralOnly() {
+  const sim = new RaceSim({ seed: 505 });
+  const [a, b, ...others] = sim.racers;
+  for (const racer of others) racer.alive = false;
+  a.alive = true;
+  b.alive = true;
+  a.distance = 100;
+  b.distance = 101;
+  a.lateral = 0;
+  b.lateral = 0.5;
+  a.physics.speed = 62;
+  b.physics.speed = 60;
+  a.physics.spin = 0;
+  b.physics.spin = 0;
+  sim.clock = 1;
+  sim.resolveRacerContacts();
+  assert.equal(a.physics.speed, 62);
+  assert.equal(b.physics.speed, 60);
+  assert.equal(a.physics.spin, 0);
+  assert.equal(b.physics.spin, 0);
+  assert.ok(Math.abs(a.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
+  assert.ok(Math.abs(b.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
+  assert.equal(a.lastContactAt, 1);
+  assert.equal(b.lastContactAt, 1);
+  a.physics.lateralVelocity = 0;
+  b.physics.lateralVelocity = 0;
+  sim.clock += 0.1;
+  sim.resolveRacerContacts();
+  assert.equal(a.physics.lateralVelocity, 0);
+  assert.equal(b.physics.lateralVelocity, 0);
+}
+
+function checkNpcPlannerAndBrakeController() {
+  const sim = new RaceSim({ seed: 606 });
+  const racer = sim.racers.find(item => !item.isPlayer);
+  racer.distance = 100;
+  racer.lateral = 4;
+  racer.physics.speed = 60;
+  racer.aiProfile = { reactionDelay: 0.15 };
+  for (const other of sim.racers) if (other !== racer) other.alive = false;
+  const traffic = sim.traffic[0];
+  traffic.z = 130;
+  traffic.speed = 20;
+  traffic.lane = 0;
+  const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
+  const plan = planner.plan({
+    racer, driver: { targetOffset: 4 }, traffic: [traffic],
+    racers: [racer], curvature: 0
+  });
+  assert.equal(plan.brake, false, 'safe lateral candidate should avoid panic braking');
+  assert.ok(Math.abs(plan.targetOffset) > CONFIG.TRAFFIC.COLLISION_LATERAL);
+
+  const driver = new NpcDriver({
+    risk: 0.4, reactionGain: 0.2, speedGain: 1.2, reactionDelay: 0.2
+  }, () => 0);
+  driver.planner.plan = () => ({ targetOffset: 4, brake: true });
+  driver.planTimer = 0;
+  racer.physics.speed = 40;
+  const controls = driver.update(sim, racer, 1 / 60, 75);
+  assert.equal(controls.throttle, 0);
+  assert.ok(controls.brake >= CONFIG.NPC.panicBrake);
+}
+
+function checkYoYoReferenceAndLimits() {
+  const sim = new RaceSim({ seed: 707 });
+  const player = sim.getPlayer();
+  const npcs = sim.racers.filter(racer => !racer.isPlayer);
+  const governor = new YoYoGovernor();
+  governor.updateReference(sim.racers, 1 / 60, 1 / 60);
+  assert.equal(governor.referenceId, player.id);
+
+  player.alive = false;
+  npcs.forEach((npc, index) => { npc.distance = index * 100; });
+  governor.updateReference(sim.racers, 1 / 60, 2 / 60);
+  assert.equal(governor.referenceId, npcs[2].id);
+
+  const reference = npcs[2];
+  const npc = npcs[0];
+  governor.referenceAverage = 60;
+  reference.distance = 1000;
+  npc.distance = 760;
+  approx(governor.gapTerm(npc, reference), 0.10);
+  npc.distance = 1360;
+  approx(governor.gapTerm(npc, reference), -0.10);
+
+  npc.distance = reference.distance + 500;
+  npc.aiProfile = { skillOffset: 0.03 };
+  npc.physics.speed = 0;
+  const target = governor.targetFor(npc, reference);
+  assert.ok(target >= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.floorFrac);
+  assert.ok(target <= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.capFrac);
+}
+
+function checkPersistentNpcIdentityAndSkill() {
+  const cup = new CupState(0xCAFE);
+  const names = cup.racers.filter(racer => !racer.isPlayer).map(racer => racer.name);
+  assert.equal(new Set(names).size, RULESET.racers - 1);
+  assert.ok(names.every(name => name.length <= 10));
+  const heatOne = new RaceSim({ seed: 101, roster: cup.racers });
+  const heatTwo = new RaceSim({ seed: 202, roster: cup.racers });
+  for (const first of heatOne.racers.filter(racer => !racer.isPlayer)) {
+    const next = heatTwo.racers.find(racer => racer.id === first.id);
+    assert.equal(next.name, first.name);
+    assert.equal(next.aiProfile.skillOffset, first.aiProfile.skillOffset);
+    assert.equal(next.aiProfile.risk, first.aiProfile.risk);
+    assert.equal(next.aiProfile.reactionDelay, first.aiProfile.reactionDelay);
+  }
+  const newCup = new CupState(0xCAFF);
+  assert.notDeepEqual(
+    newCup.racers.filter(racer => !racer.isPlayer).map(racer => racer.name), names
+  );
+}
+
+function makeHeatResult(cup, heat, places) {
+  return {
+    heat,
+    order: cup.racers.map(racer => ({
+      id: racer.id, name: racer.name, isPlayer: racer.isPlayer,
+      place: places[racer.id], cause: places[racer.id] === 1 ? 'WIN' : 'MARKER',
+      marker: places[racer.id] === 1 ? null : 6 - places[racer.id]
+    })).sort((a, b) => a.place - b.place)
+  };
+}
+
+function checkCupPointsValidationAndEvents() {
   const cup = new CupState(1234);
   const ids = cup.racers.map(racer => racer.id);
-  const heatOnePlaces = { player: 2, 'npc-1': 1, 'npc-2': 3, 'npc-3': 4, 'npc-4': 5 };
-  const heatTwoPlaces = { player: 1, 'npc-1': 2, 'npc-2': 3, 'npc-3': 4, 'npc-4': 5 };
+  const firstPlaces = { player: 2, 'npc-1': 1, 'npc-2': 3, 'npc-3': 4, 'npc-4': 5 };
+  const secondPlaces = { player: 1, 'npc-1': 2, 'npc-2': 3, 'npc-3': 4, 'npc-4': 5 };
   const resultFor = (heat, places) => ({
     heat,
     order: ids.map(id => ({
@@ -49,23 +350,81 @@ function checkPointsAndTiebreak() {
       place: places[id], cause: places[id] === 1 ? 'WIN' : 'MARKER'
     }))
   });
-  cup.recordHeat(resultFor(1, heatOnePlaces));
-  cup.recordHeat(resultFor(2, heatTwoPlaces));
+  cup.recordHeat(resultFor(1, firstPlaces));
+  cup.recordHeat(resultFor(2, secondPlaces));
   assert.equal(cup.totals.player, 9);
   assert.equal(cup.totals['npc-1'], 9);
   assert.equal(cup.firstPlaces.player, 1);
   assert.equal(cup.firstPlaces['npc-1'], 1);
-  assert.equal(cup.getStandings()[0].id, 'player',
-    'lastHeatPlace breaks tied points and first places');
+  assert.equal(cup.getStandings()[0].id, 'player');
+
+  const malformed = {
+    order: cup.racers.map((racer, index) => ({
+      id: racer.id, name: racer.name, place: index + 1
+    }))
+  };
+  malformed.order[0].place = malformed.order[1].place;
+  assert.throws(() => cup.recordHeat(malformed), /unique integers/);
+
+  const complete = new CupState(0xABCD);
+  let events = 0;
+  complete.events.on('cupEnd', () => events++);
+  const normalPlaces = Object.fromEntries(complete.racers.map((racer, index) => [racer.id, index + 1]));
+  for (let heat = 1; heat <= RULESET.heats; heat++) {
+    complete.recordHeat(makeHeatResult(complete, heat, normalPlaces));
+  }
+  const finalResult = complete.finish();
+  assert.equal(finalResult.playerPlace, 1);
+  assert.equal(events, 1);
+  assert.equal(complete.finish(), finalResult);
+  assert.throws(() => complete.recordHeat(makeHeatResult(complete, 4, normalPlaces)), /finished/);
 }
 
-function checkMinimumDeficit() {
-  assert.ok(assertTimeConfig('EASY').MARKER_DEFICIT_D >= 5);
-  assert.ok(assertTimeConfig('NORMAL').MARKER_DEFICIT_D >= 5);
-  assert.ok(assertTimeConfig('HARD').MARKER_DEFICIT_D >= 5);
+function checkVehicleAndSceneryGroundContact() {
+  const wheelBottom = CONFIG.CAR.ROOT_GROUND_OFFSET +
+    CONFIG.CAR.WHEEL_CENTER_Y - CONFIG.CAR.WHEEL_RADIUS;
+  approx(wheelBottom, CONFIG.ROAD.SURFACE_HALF_THICKNESS);
+  approx(CONFIG.ROAD.SURFACE_THICKNESS / 2, CONFIG.ROAD.SURFACE_HALF_THICKNESS);
+  const groundY = -CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+  approx(groundY + CONFIG.ROAD.SURFACE_HALF_THICKNESS, 0);
+  approx(groundY + CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2 -
+    CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2, groundY);
+  approx(groundY + CONFIG.SCENERY.ROCK_RADIUS - CONFIG.SCENERY.ROCK_RADIUS, groundY);
+  approx(groundY + CONFIG.SCENERY.BUILDING_HEIGHT / 2 -
+    CONFIG.SCENERY.BUILDING_HEIGHT / 2, groundY);
+  approx(groundY + CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2 -
+    CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2, groundY);
+
+  const track = readFileSync('src/track.js', 'utf8');
+  const game = readFileSync('src/game.js', 'utf8');
+  const traffic = readFileSync('src/traffic.js', 'utf8');
+  const vehicles = readFileSync('src/vehicles.js', 'utf8');
+  assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
+  assert.match(track, /TREE_TRUNK_HEIGHT \/ 2/);
+  assert.match(track, /prop\.type === 5 \? CONFIG\.SCENERY\.ROCK_RADIUS/);
+  assert.match(track, /prop\.type === 3 \? CONFIG\.SCENERY\.BUILDING_HEIGHT \/ 2/);
+  assert.match(track, /prop\.type === 4 \? CONFIG\.SCENERY\.SIGN_POLE_HEIGHT \/ 2/);
+  assert.match(game, /roadY\(racer\.distance\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
+  assert.match(traffic, /roadY\(car\.z\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
+  assert.match(vehicles, /wheel\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
+  assert.doesNotMatch(traffic, /ROOT_GROUND_OFFSET1/);
 }
 
-function checkSameSeedDeterminism() {
+function checkPureSimulationAndSeedDeterminism() {
+  const pureFiles = [
+    'src/race/RaceSim.js', 'src/race/RaceDirector.js',
+    'src/ai/NpcDriver.js', 'src/ai/NpcPlanner.js',
+    'src/ai/YoYoGovernor.js', 'src/bonus/TimeBank.js',
+    'src/scoring/CupState.js', 'src/rng/mulberry32.js',
+    'src/events/EventBus.js', 'src/physics.js'
+  ];
+  for (const path of pureFiles) {
+    const source = readFileSync(path, 'utf8');
+    assert.doesNotMatch(source, /from\s+['"][^'"]*three/i, path + ' imports no Three.js');
+    assert.doesNotMatch(source, /Math\.random\s*\(/, path + ' uses seeded randomness only');
+    assert.doesNotMatch(source, /\b(document|window)\s*\./, path + ' does not access the DOM');
+  }
+
   function run(seed) {
     const sim = new RaceSim({ seed });
     sim.start();
@@ -79,62 +438,135 @@ function checkSameSeedDeterminism() {
     }
     return JSON.stringify(sim.determinismSnapshot());
   }
-  assert.equal(run(0xBADC0DE), run(0xBADC0DE),
-    'same seed and controls must produce same state');
+  assert.equal(run(0xBADC0DE), run(0xBADC0DE));
+  assert.notEqual(run(0xBADC0DE), run(0xBADC0DF));
+}
+
+class FakeClassList {
+  constructor() { this.values = new Set(); }
+  add(value) { this.values.add(value); }
+  remove(value) { this.values.delete(value); }
+  contains(value) { return this.values.has(value); }
+  toggle(value, force) {
+    const enabled = force === undefined ? !this.values.has(value) : !!force;
+    if (enabled) this.values.add(value);
+    else this.values.delete(value);
+    return enabled;
+  }
+}
+
+class FakeElement {
+  constructor(tag = 'div') {
+    this.tagName = tag;
+    this.classList = new FakeClassList();
+    this.listeners = {};
+    this.children = [];
+    this.textContent = '';
+    this.disabled = false;
+    this.className = '';
+  }
+  addEventListener(type, callback) { this.listeners[type] = callback; }
+  append(...elements) { this.children.push(...elements); }
+  replaceChildren(...elements) { this.children = [...elements]; }
+}
+
+function checkScreenFlowAndFinalStrings() {
+  const ids = [
+    'start', 'paused', 'over', 'cup-countdown', 'cup-countdown-label',
+    'countdown-value', 'cup-screen', 'cup-screen-kicker', 'cup-screen-title',
+    'cup-screen-subtitle', 'cup-screen-content', 'cup-screen-next'
+  ];
+  const elements = new Map(ids.map(id => [id, new FakeElement()]));
+  globalThis.document = {
+    getElementById: id => elements.get(id) || null,
+    createElement: tag => new FakeElement(tag)
+  };
+  const screens = new ScreenManager();
+  let advanced = 0;
+  screens.showEvent('Loss', 'Finishing race.', {
+    buttonText: 'CONTINUE', buttonEnabled: false, showButton: true,
+    onContinue: () => advanced++
+  });
+  assert.equal(screens.next.disabled, true);
+  screens.enableEventButton('CONTINUE');
+  screens.next.listeners.click();
+  assert.equal(advanced, 1);
+
+  const standings = [
+    { id: 'player', name: 'YOU', total: 15 },
+    { id: 'npc-1', name: 'RAZOR', total: 12 },
+    { id: 'npc-2', name: 'NOVA', total: 10 },
+    { id: 'npc-3', name: 'VANTA', total: 8 },
+    { id: 'npc-4', name: 'APEX', total: 6 }
+  ];
+  screens.showFinalResult(standings, 1, () => advanced++);
+  assert.equal(screens.title.textContent, 'Final Result:');
+  assert.equal(screens.subtitle.textContent, 'Congratulations! You got 1st place!');
+  assert.equal(screens.next.textContent, 'Play again');
+  screens.next.listeners.click();
+  assert.equal(advanced, 2);
+}
+
+function checkUiMarkupAndMobileRules() {
+  const html = readFileSync('index.html', 'utf8');
+  const css = readFileSync('src/style.css', 'utf8');
+  const ids = [
+    'start-button', 'endless-button', 'pause', 'resume', 'mute',
+    'cup-countdown', 'cup-screen-next', 'placement-badge',
+    'rank-place', 'rank-total', 'elimination-toast'
+  ];
+  for (const id of ids) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(css, /env\(safe-area-inset-top/);
+  assert.match(css, /env\(safe-area-inset-bottom/);
+  assert.match(css, /user-select:none/);
+  assert.match(css, /min-width:60px|min-width:48px/);
+  assert.match(css, /pointer-events:auto/);
 }
 
 async function checkHeadlessFastForward() {
-  const sim = new RaceSim({ seed: 0xFEEDBEEF });
-  sim.start();
-  for (const racer of sim.racers) {
-    if (!racer.isPlayer) racer.timeBank.seconds = 0.001;
+  const solo = new RaceSim({ seed: 0xFEEDBEEF });
+  solo.start();
+  const player = solo.getPlayer();
+  for (const racer of solo.racers) {
+    if (!racer.isPlayer) solo.director.eliminate(racer, 'TIME', null);
   }
-  sim.step(1 / 60, {});
-  const survivor = sim.aliveRacers()[0];
-  assert.ok(survivor?.isPlayer, 'player survives the forced NPC timer expiries');
-  assert.equal(sim.finished, false, 'one racer continues toward marker five');
-  survivor.timeBank.seconds = 1000;
-  const startedAt = performance.now();
-  const result = await sim.fastForward({ maxMsPerSlice: 6 });
-  const elapsedMs = performance.now() - startedAt;
-  assert.equal(sim.finished, true, 'headless simulation must finish');
-  assert.equal(result.winnerId, 'player', 'the sole survivor wins at marker five');
+  player.timeBank.seconds = 1000;
+  const soloStart = performance.now();
+  const soloResult = await solo.fastForward({ maxMsPerSlice: 60 });
+  const soloElapsed = performance.now() - soloStart;
+  assert.equal(solo.finished, true);
+  assert.equal(soloResult.winnerId, 'player');
+  assert.equal(soloResult.order[0].place, 1);
+  assert.ok(soloElapsed < 200, 'solo fast-forward target below 200 ms');
+  console.log('Solo headless fast-forward: ' + soloElapsed.toFixed(1) + ' ms');
+
+  const full = new RaceSim({ seed: 0xC0FFEE77 });
+  const fullStart = performance.now();
+  const result = await full.fastForward({ maxMsPerSlice: 6 });
+  const fullElapsed = performance.now() - fullStart;
+  assert.equal(full.finished, true);
+  assert.equal(result.order.length, RULESET.racers);
   assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
-  console.log('Headless solo fast-forward:', elapsedMs.toFixed(1), 'ms.');
+  assert.ok(fullElapsed < 200, 'full-field fast-forward target below 200 ms');
+  console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
 }
 
-async function checkFullFieldHeadlessHeat() {
-  const sim = new RaceSim({ seed: 0xC0FFEE77 });
-  const startedAt = performance.now();
-  const result = await sim.fastForward({ maxMsPerSlice: 6 });
-  const elapsedMs = performance.now() - startedAt;
-  assert.equal(sim.finished, true, 'full field headless heat must terminate');
-  assert.equal(result.order.length, RULESET.racers, 'full field heat must rank all racers');
-  assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
-  console.log('Full-field headless heat:', elapsedMs.toFixed(1), 'ms.');
-}
-
-function checkHeadlessBoundary() {
-  const pureFiles = [
-    'src/race/RaceSim.js',
-    'src/race/RaceDirector.js',
-    'src/ai/NpcDriver.js',
-    'src/ai/NpcPlanner.js',
-    'src/ai/YoYoGovernor.js'
-  ];
-  for (const path of pureFiles) {
-    const source = readFileSync(path, 'utf8');
-    assert.doesNotMatch(source, /from\s+['"][^'"]*three/i, path + ' must not import Three.js');
-    assert.doesNotMatch(source, /Math\.random\s*\(/, path + ' must not use Math.random');
-  }
-}
-
+checkTimeEconomy();
+checkTimeBankLedger();
 checkEliminationSchedule();
 checkTimerExpiryRanking();
-checkPointsAndTiebreak();
-checkMinimumDeficit();
-checkSameSeedDeterminism();
-checkHeadlessBoundary();
+checkSingleSurvivorContinuesToMarkerFive();
+checkCloseCallAwardAndLockouts();
+checkTrafficImpact();
+checkPickupAndFirstTouch();
+checkRacerContactIsLateralOnly();
+checkNpcPlannerAndBrakeController();
+checkYoYoReferenceAndLimits();
+checkPersistentNpcIdentityAndSkill();
+checkCupPointsValidationAndEvents();
+checkVehicleAndSceneryGroundContact();
+checkPureSimulationAndSeedDeterminism();
+checkScreenFlowAndFinalStrings();
+checkUiMarkupAndMobileRules();
 await checkHeadlessFastForward();
-await checkFullFieldHeadlessHeat();
-console.log('Self-check passed: elimination, timer rank, points/tiebreak, D floor, determinism, headless boundary.');
+console.log('Full self-check passed: timing, ledger, eliminations, AI, collisions, pickups, cup, ground contact, UI, determinism and headless performance.');

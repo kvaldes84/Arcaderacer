@@ -2,57 +2,63 @@ import { RULESET } from './rules/ruleset.js';
 
 const UNITS_PER_MILE = 1609.34;
 const MAX_SPEED = 76;
-const T_REF = UNITS_PER_MILE / (MAX_SPEED * 0.8);
-const DEFAULT_DEFICIT = 6;
+const WHEEL_RADIUS = 0.39;
+const WHEEL_CENTER_Y = 0.43;
+const SURFACE_HALF_THICKNESS = 0.15;
+const CAR_ROOT_GROUND_OFFSET = SURFACE_HALF_THICKNESS - (WHEEL_CENTER_Y - WHEEL_RADIUS);
 
 export const DIFFICULTY = Object.freeze({
-  // The change request also listed EASY = 4, but that conflicts with its mandatory D >= 5 floor.
+  // EASY is 5, not 4, because the hard invariant below is D >= 5.
   EASY: Object.freeze({ D: 5, closeCallGap: 0.40, yoyoAmplitude: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
   NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, yoyoAmplitude: 0.10, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03 }),
   HARD: Object.freeze({ D: 8, closeCallGap: 0.30, yoyoAmplitude: 0.12, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03 })
 });
 
 export const CONFIG = Object.freeze({
-  MODE: 'ELIMINATION_CUP', // Set to 'ENDLESS' to use the original endless survival mode.
+  MODE: 'ELIMINATION_CUP', // Change to ENDLESS to use the original survival mode.
   GAME: {
-    START_TIME: 60,
-    MARKER_INTERVAL: 1,
-    MARKER_BONUS: 20,
+    START_TIME: 60, // Legacy ENDLESS starting timer in seconds.
+    MARKER_INTERVAL: 1, // Legacy ENDLESS marker spacing in miles.
+    MARKER_BONUS: 20, // Legacy ENDLESS bonus; Cup uses TIME.MARKER_BASE_BONUS.
     GAME_UNITS_PER_MILE: UNITS_PER_MILE,
+    COUNTDOWN_SECONDS: 3,
+    RESULT_SCREEN_SECONDS: 2,
     FIXED_STEP: 1 / 60,
     MAX_FRAME_DELTA: 0.1
   },
   TIME: {
     UNITS_PER_MILE,
-    REFERENCE_SPEED_FRAC: 0.8,
-    T_REF,
-    START_TIME: T_REF + 8,
-    MARKER_DEFICIT_D: DEFAULT_DEFICIT,
-    MIN_MARKER_DEFICIT: 5,
-    MARKER_BASE_BONUS: T_REF - DEFAULT_DEFICIT,
-    PICKUP_SECONDS: 20,
-    PICKUP_EVERY_NTH_INTERVAL: 3,
-    PICKUP_OFFSET_FRAC: 0.6,
-    CLOSE_CALL_SECONDS: 2,
-    CLOSE_CALL_MAX_GAP_CAR_WIDTHS: 0.35,
-    CLOSE_CALL_MIN_SPEED_FRAC: 0.6,
-    CLOSE_CALL_MIN_SPEED_ADVANTAGE: 0.15,
-    CLOSE_CALL_COOLDOWN: 1.0,
-    CLOSE_CALL_CONTACT_LOCKOUT: 1.5,
-    CLOSE_CALL_MAX_PER_INTERVAL: 5,
-    CLOSE_CALL_WINDOW: 1.0,
-    CAR_WIDTH: 2
+    REFERENCE_SPEED_FRAC: 0.8, // T_ref uses 80% of the player's configured maximum speed.
+    T_REF: UNITS_PER_MILE / (MAX_SPEED * 0.8),
+    START_TIME: UNITS_PER_MILE / (MAX_SPEED * 0.8) + 8, // T_ref + 8 seconds.
+    MARKER_DEFICIT_D: 6, // NORMAL deficit; difficulty presets override this value.
+    MIN_MARKER_DEFICIT: 5, // Hard invariant: no preset may fall below five seconds.
+    get MARKER_BASE_BONUS() { return this.T_REF - this.MARKER_DEFICIT_D; },
+    PICKUP_SECONDS: 20, // Time awarded to the first racer that reaches the shared pickup.
+    PICKUP_EVERY_NTH_INTERVAL: 3, // Spawn on intervals 3, 6, 9, ...
+    PICKUP_OFFSET_FRAC: 0.6, // Pickup distance from the beginning of its interval.
+    PICKUP_LATERAL_TOLERANCE: 1.35, // Half-width around the pickup lane used for collection.
+    PICKUP_CLEAR_RADIUS: 100, // Keep the pickup lane clear of nearby traffic at spawn time.
+    CLOSE_CALL_SECONDS: 2, // Time awarded per eligible near-miss pass.
+    CLOSE_CALL_MAX_GAP_CAR_WIDTHS: 0.35, // Maximum positive gap between vehicle body edges.
+    CLOSE_CALL_MIN_SPEED_FRAC: 0.6, // Racer must exceed 60% of maximum speed.
+    CLOSE_CALL_MIN_SPEED_ADVANTAGE: 0.15, // Racer must be at least 15% faster than traffic.
+    CLOSE_CALL_COOLDOWN: 1.0, // Minimum seconds between awards to the same racer.
+    CLOSE_CALL_CONTACT_LOCKOUT: 1.5, // No close-call award within this time after any contact.
+    CLOSE_CALL_MAX_PER_INTERVAL: 5, // Anti-farming limit: at most five awards per interval.
+    CLOSE_CALL_WINDOW: 1.0, // Passing event must occur within this swept-time window.
+    CAR_WIDTH: 2 // Vehicle body width in world units; used to calculate edge-to-edge gap.
   },
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   DIFFICULTY,
   YOYO: {
-    referenceTau: 15,
-    filterTau: 0.5,
-    floorFrac: 0.8,
-    capFrac: 1.0,
-    behindBonus: 0.10,
-    aheadPenalty: 0.10,
-    updateHz: 10
+    referenceTau: 15, // EMA time constant for the reference racer's recent speed.
+    filterTau: 0.5, // Low-pass time constant for NPC target speed.
+    floorFrac: 0.8, // NPC target-speed floor as a fraction of player maximum speed.
+    capFrac: 1.0, // Hard cap; values above 1 deliberately break equal-physics pacing.
+    behindBonus: 0.10, // Maximum target-speed bonus when sufficiently behind.
+    aheadPenalty: 0.10, // Maximum target-speed penalty when sufficiently ahead.
+    updateHz: 10 // Update rubber-band targets ten times per second.
   },
   NPC: {
     replanHz: 8,
@@ -62,12 +68,16 @@ export const CONFIG = Object.freeze({
     collisionWindow: 5,
     proximityWindow: 13,
     minTtc: 0.8,
+    ttcLateralMargin: 0.5,
     lateralPenalty: 1.2,
     hysteresis: 0.15,
     racingLinePenalty: 0.22,
     offroadPenalty: 5000,
     trafficCollisionPenalty: 10000,
-    racerSoftPenalty: 24
+    racerSoftPenalty: 24,
+    panicBrake: 0.45, // Minimum brake command when every candidate is unsafe.
+    racerContactCooldown: 0.3, // Per-pair soft-contact cooldown.
+    racerContactNudge: 2.5 // Maximum lateral separation impulse in m/s.
   },
   CAR: {
     ACCELERATION: 34,
@@ -79,7 +89,10 @@ export const CONFIG = Object.freeze({
     OFFROAD_DRAG: 35,
     COLLISION_SPEED_LOSS: 24,
     COLLISION_SPIN: 2.8,
-    LATERAL_GRIP: 8
+    LATERAL_GRIP: 8,
+    WHEEL_RADIUS,
+    WHEEL_CENTER_Y,
+    ROOT_GROUND_OFFSET: CAR_ROOT_GROUND_OFFSET
   },
   ROAD: {
     WIDTH: 22,
@@ -92,7 +105,18 @@ export const CONFIG = Object.freeze({
     HILL_B: 3,
     FOG_NEAR: 120,
     FOG_FAR: 1050,
-    SURFACE_HALF_THICKNESS: 0.15
+    SURFACE_HALF_THICKNESS,
+    SURFACE_THICKNESS: SURFACE_HALF_THICKNESS * 2
+  },
+  SCENERY: {
+    TREE_TRUNK_HEIGHT: 5,
+    TREE_CROWN_HEIGHT: 12,
+    ROCK_RADIUS: 2.5,
+    BUILDING_HEIGHT: 8,
+    SIGN_POLE_HEIGHT: 5,
+    SIGN_WIDTH: 2.2,
+    SIGN_HEIGHT: 1.3,
+    SIGN_DEPTH: 0.3
   },
   TRAFFIC: {
     COUNT: 8,
@@ -101,7 +125,7 @@ export const CONFIG = Object.freeze({
     SPAWN_MIN: 100,
     SPAWN_MAX: 650,
     COLLISION_DISTANCE: 5,
-    COLLISION_LATERAL: 2.8,
+    COLLISION_LATERAL: 2.8, // Preserves the original game's conservative traffic-hit envelope.
     LANES: [-7, -2.5, 2.5, 7]
   },
   CAMERA: {
@@ -145,16 +169,21 @@ export function getTimeRules(difficulty = 'NORMAL') {
     throw new Error('MARKER_DEFICIT_D must be at least ' + CONFIG.TIME.MIN_MARKER_DEFICIT);
   }
   return Object.freeze({
-    T_REF: CONFIG.TIME.UNITS_PER_MILE / (CONFIG.CAR.MAX_SPEED * CONFIG.TIME.REFERENCE_SPEED_FRAC),
-    START_TIME: CONFIG.TIME.UNITS_PER_MILE / (CONFIG.CAR.MAX_SPEED * CONFIG.TIME.REFERENCE_SPEED_FRAC) + 8,
+    T_REF: CONFIG.TIME.T_REF,
+    START_TIME: CONFIG.TIME.START_TIME,
     MARKER_DEFICIT_D: deficit,
-    MARKER_BASE_BONUS: CONFIG.TIME.UNITS_PER_MILE / (CONFIG.CAR.MAX_SPEED * CONFIG.TIME.REFERENCE_SPEED_FRAC) - deficit
+    MARKER_BASE_BONUS: CONFIG.TIME.T_REF - deficit
   });
 }
 
 export function assertTimeConfig(difficulty = 'NORMAL') {
   const rules = getTimeRules(difficulty);
-  if (rules.MARKER_DEFICIT_D < 5) throw new Error('D >= 5 is a required time-economy invariant');
+  if (rules.MARKER_DEFICIT_D < CONFIG.TIME.MIN_MARKER_DEFICIT) {
+    throw new Error('D >= ' + CONFIG.TIME.MIN_MARKER_DEFICIT + ' is a required time-economy invariant');
+  }
   if (rules.MARKER_BASE_BONUS <= 0) throw new Error('Marker bonus must remain positive');
   return rules;
 }
+
+// Fail during module initialization as well as when each heat constructs its RaceSim.
+assertTimeConfig('NORMAL');

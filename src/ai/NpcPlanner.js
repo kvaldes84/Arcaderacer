@@ -13,9 +13,8 @@ export class NpcPlanner {
     const half = CONFIG.ROAD.HALF_WIDTH - 1.35;
     const current = state.racer.lateral;
     const preferred = clamp(-Math.sign(state.curvature || 0) * 0.7, -1.2, 1.2);
-    const candidates = [];
-    let anySafe = false;
-    let best = null;
+    let bestAny = null;
+    let bestSafe = null;
     for (let i = 0; i < this.config.candidateCount; i++) {
       const target = -half + (2 * half * i) / (this.config.candidateCount - 1);
       let cost = Math.abs(target - current) * this.config.lateralPenalty;
@@ -43,9 +42,9 @@ export class NpcPlanner {
           } else if (Math.abs(longitudinal) < this.config.proximityWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2.2) {
             cost += (CONFIG.TRAFFIC.COLLISION_LATERAL + 2.2 - side) * this.risk * 5;
           }
-          if (longitudinal > 0) {
+          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
             const closing = state.racer.physics.speed - traffic.speed;
-            if (closing > 0) minTtc = Math.min(minTtc, longitudinal / closing);
+            if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
         }
         for (const other of state.racers) {
@@ -62,15 +61,15 @@ export class NpcPlanner {
         }
       }
       const safe = !collision && minTtc >= this.config.minTtc;
-      if (safe) anySafe = true;
-      const candidate = { targetOffset: target, cost, safe, minTtc };
-      candidates.push(candidate);
-      if (!best || candidate.cost < best.cost) best = candidate;
+      const candidate = { targetOffset: target, cost, minTtc };
+      if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
+      if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
+    const chosen = bestSafe || bestAny;
     return {
-      targetOffset: best ? best.targetOffset : current,
-      brake: !anySafe,
-      minTtc: best?.minTtc ?? Infinity
+      targetOffset: chosen ? chosen.targetOffset : current,
+      brake: !bestSafe,
+      minTtc: chosen?.minTtc ?? Infinity
     };
   }
 }

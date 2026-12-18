@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from './config.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const bodyGeo = new THREE.BufferGeometry();
@@ -17,9 +18,9 @@ cabinGeo.setAttribute('position', new THREE.Float32BufferAttribute([
 cabinGeo.setIndex([0,1,3,0,3,2,2,3,5,2,5,4,0,2,4,1,5,3,0,4,5,0,5,1]);
 cabinGeo.computeVertexNormals();
 
-const wheelGeo = new THREE.CylinderGeometry(0.39, 0.39, 0.3, 9);
+const wheelGeo = new THREE.CylinderGeometry(CONFIG.CAR.WHEEL_RADIUS, CONFIG.CAR.WHEEL_RADIUS, 0.3, 9);
 wheelGeo.rotateZ(Math.PI / 2);
-const hubGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.315, 8);
+const hubGeo = new THREE.CylinderGeometry(CONFIG.CAR.WHEEL_RADIUS * 0.385, CONFIG.CAR.WHEEL_RADIUS * 0.385, 0.315, 8);
 hubGeo.rotateZ(Math.PI / 2);
 const shadowGeo = new THREE.CircleGeometry(1.65, 16);
 const materialCache = new Map();
@@ -69,16 +70,21 @@ export function createCar(color = 0xff315f, style = 0) {
     part(body, cube, black, 0.52, 1.01, -1.55, 0.09, 0.27, 0.12);
   }
   if (style === 1) part(body, cube, sharedMaterial(color, 0.35), 0, 1.4, -0.2, 1.3, 0.08, 0.12);
+  if (style === 3) {
+    for (const side of [-1, 1]) {
+      part(body, cube, sharedMaterial(0xf4f0e5, 0.45), side * 0.985, 0.58, -0.15, 0.045, 0.09, 2.4);
+    }
+  }
 
   const wheels = [];
   for (const x of [-0.98, 0.98]) {
     for (const z of [-1.17, 1.15]) {
       const wheel = new THREE.Mesh(wheelGeo, black);
-      wheel.position.set(x, 0.43, z);
+      wheel.position.set(x, CONFIG.CAR.WHEEL_CENTER_Y, z);
       body.add(wheel);
       wheels.push(wheel);
       const hub = new THREE.Mesh(hubGeo, chrome);
-      hub.position.set(x, 0.43, z);
+      hub.position.set(x, CONFIG.CAR.WHEEL_CENTER_Y, z);
       hub.scale.set(0.5, 1, 1);
       body.add(hub);
     }
@@ -93,7 +99,7 @@ export function createCar(color = 0xff315f, style = 0) {
     color: 0x10121d, transparent: true, opacity: 0.27, depthWrite: false
   }));
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.045;
+  shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
   shadow.scale.set(1, 1.5, 1);
   root.add(shadow);
   root.userData = { wheels, body };
