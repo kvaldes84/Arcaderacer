@@ -15,6 +15,12 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 
 
 function checkPlayerSteeringAndNpcCatchup() {
+  const acceleration = new RaceSim({ seed: 0x51EE11 });
+  acceleration.start();
+  for (let i = 0; i < 60; i++) acceleration.step(1 / 60, {});
+  assert.ok(acceleration.getPlayer().physics.speed > 0, 'player auto-accelerates from rest');
+  assert.ok(acceleration.getPlayer().distance > 0, 'player advances along the track without throttle input');
+
   const sim = new RaceSim({ seed: 0x51EE12 });
   const player = sim.getPlayer();
   assert.equal(player.lateral, 0, 'player starts centered at the front of the grid');
