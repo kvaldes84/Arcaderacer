@@ -294,26 +294,32 @@ export class Game {
   updateCupHud() {
     if (!this.raceSim) return;
     const player = this.raceSim.getPlayer();
-    this.hud.update({
-      time: player.timeBank.seconds,
-      score: player.score || 0,
-      speed: player.physics.speed,
-      distance: Math.max(0, player.distance),
-      nextMarker: player.nextMarker,
-      markerInterval: 1,
-      unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
-    });
+    const state = this.hudState;
+    state.time = player.timeBank.seconds;
+    state.score = player.score || 0;
+    state.speed = player.physics.speed;
+    state.distance = Math.max(0, player.distance);
+    state.nextMarker = player.nextMarker;
+    state.markerInterval = 1;
+    state.unitsPerMile = CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.hud.update(state);
   }
 
   updatePlacement() {
     const sim = this.raceSim;
     const player = sim.getPlayer();
-    const alive = sim.aliveRacers().slice().sort((a, b) => b.distance - a.distance);
-    if (!alive.length || !player.alive) {
+    let aliveCount = 0;
+    let aheadCount = 0;
+    for (const racer of sim.racers) {
+      if (!racer.alive) continue;
+      aliveCount++;
+      if (racer.id !== 'player' && racer.distance > player.distance) aheadCount++;
+    }
+    if (!aliveCount || !player.alive) {
       this.hud.setPlacement(0, 0);
       return;
     }
-    const candidate = alive.findIndex(racer => racer.id === 'player') + 1;
+    const candidate = aheadCount + 1;
     if (candidate !== this.rankCandidate) {
       this.rankCandidate = candidate;
       this.rankCandidateSince = sim.clock;
@@ -322,8 +328,8 @@ export class Game {
     }
     const secondsToMarker = (player.nextMarker * CONFIG.TIME.UNITS_PER_MILE - player.distance) /
       Math.max(1, player.physics.speed);
-    const danger = this.displayRank === alive.length && secondsToMarker <= 8;
-    this.hud.setPlacement(this.displayRank, alive.length, danger);
+    const danger = this.displayRank === aliveCount && secondsToMarker <= 8;
+    this.hud.setPlacement(this.displayRank, aliveCount, danger);
   }
 
   updateDevOverlay() {

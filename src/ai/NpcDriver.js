@@ -11,6 +11,7 @@ export class NpcDriver {
     this.planTimer = phase;
     this.brake = false;
     this.lastTargetSpeed = CONFIG.CAR.MAX_SPEED * 0.8;
+    this.controls = { steer: 0, throttle: 1, brake: 0 };
   }
 
   update(sim, racer, dt, governorTarget) {
@@ -42,6 +43,9 @@ export class NpcDriver {
       brake = clamp((-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING, 0, 0.45);
     }
     if (this.brake) brake = Math.max(brake, 0.25);
-    return { steer, throttle, brake };
+    this.controls.steer = steer;
+    this.controls.throttle = throttle;
+    this.controls.brake = brake;
+    return this.controls;
   }
 }

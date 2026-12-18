@@ -10,13 +10,30 @@ export class YoYoGovernor {
     this.referenceId = null;
     this.lastUpdate = 0;
     this.filtered = new Map();
+    this.racerBuffer = [];
   }
 
   updateReference(racers, dt, elapsed) {
-    const alive = racers.filter(racer => racer.alive);
-    if (!alive.length) return;
-    const player = alive.find(racer => racer.isPlayer);
-    const ordered = alive.slice().sort((a, b) => a.distance - b.distance);
+    const ordered = this.racerBuffer;
+    ordered.length = 0;
+    let player = null;
+    for (const racer of racers) {
+      if (!racer.alive) continue;
+      ordered.push(racer);
+      if (racer.isPlayer) player = racer;
+    }
+    if (!ordered.length) return;
+    if (!player) {
+      for (let i = 1; i < ordered.length; i++) {
+        const value = ordered[i];
+        let j = i - 1;
+        while (j >= 0 && ordered[j].distance > value.distance) {
+          ordered[j + 1] = ordered[j];
+          j--;
+        }
+        ordered[j + 1] = value;
+      }
+    }
     const reference = player || ordered[Math.floor(ordered.length / 2)];
     this.referenceId = reference.id;
     const alpha = 1 - Math.exp(-Math.max(0, dt) / this.config.referenceTau);

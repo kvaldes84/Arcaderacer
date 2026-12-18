@@ -31,7 +31,7 @@ export class Traffic {
         this.spawn(car, false, distance);
         continue;
       }
-      car.model.position.set(roadX(car.z) + car.lane, roadY(car.z) + 0.11, car.z);
+      car.model.position.set(roadX(car.z) + car.lane, roadY(car.z) + 0.111, car.z);
       car.model.rotation.y = (roadX(car.z + 2) - roadX(car.z - 2)) / 4;
       const crossed = previousGap > 0 && currentGap <= 0;
       const near = Math.abs(currentGap) < CONFIG.TRAFFIC.COLLISION_DISTANCE;

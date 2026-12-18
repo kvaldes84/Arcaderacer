@@ -69,7 +69,7 @@ export class RaceSim {
       const isPlayer = !!entry.isPlayer;
       const reactionDelay = seededRange(this.rng, 0.15, 0.35);
       const skillOffset = seededRange(this.rng, this.difficultySettings.skillMin, this.difficultySettings.skillMax);
-      const risk = clamp(this.difficultySettings.npcRisk + seededRange(this.rng, -0.07, 0.07), 0.15, 0.7);
+      const risk = clamp(this.difficultySettings.npcRisk + seededRange(this.rng, -0.07, 0.07), 0.2, 0.6);
       const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0);
       const racer = {
         id: entry.id,
@@ -164,8 +164,11 @@ export class RaceSim {
   }
 
   updateTraffic(dt) {
-    const distances = this.aliveRacers().map(racer => racer.distance);
-    const minDistance = distances.length ? Math.min(...distances) : 0;
+    let minDistance = Infinity;
+    for (const racer of this.racers) {
+      if (racer.alive && racer.distance < minDistance) minDistance = racer.distance;
+    }
+    if (!Number.isFinite(minDistance)) minDistance = 0;
     for (const traffic of this.traffic) {
       traffic.prevZ = traffic.z;
       traffic.z += traffic.speed * dt;
@@ -260,10 +263,12 @@ export class RaceSim {
   }
 
   resolveRacerContacts() {
-    const alive = this.aliveRacers();
-    for (let i = 0; i < alive.length; i++) {
-      for (let j = i + 1; j < alive.length; j++) {
-        const a = alive[i], b = alive[j];
+    for (let i = 0; i < this.racers.length; i++) {
+      const a = this.racers[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < this.racers.length; j++) {
+        const b = this.racers[j];
+        if (!b.alive) continue;
         if (Math.abs(a.distance - b.distance) >= CONFIG.TRAFFIC.COLLISION_DISTANCE) continue;
         const xA = this.roadXAt(a.distance) + a.lateral;
         const xB = this.roadXAt(b.distance) + b.lateral;
