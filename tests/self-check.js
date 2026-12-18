@@ -189,8 +189,10 @@ function checkPickupAndFirstTouch() {
   assert.ok(pickup?.active);
   approx(pickup.z, 2 * sim.unitsPerMile + sim.unitsPerMile * CONFIG.TIME.PICKUP_OFFSET_FRAC);
   assert.ok(CONFIG.TRAFFIC.LANES.includes(pickup.lane));
-  const adjacent = CONFIG.TRAFFIC.LANES.find(lane =>
-    lane !== pickup.lane && Math.abs(lane - pickup.lane) <= 5);
+  const pickupLaneIndex = CONFIG.TRAFFIC.LANES.indexOf(pickup.lane);
+  const adjacent = CONFIG.TRAFFIC.LANES[
+    pickupLaneIndex === CONFIG.TRAFFIC.LANES.length - 1 ? pickupLaneIndex - 1 : pickupLaneIndex + 1
+  ];
   assert.notEqual(adjacent, undefined);
   assert.equal(sim.traffic[0].lane, adjacent);
   approx(sim.traffic[0].z, pickup.z + 24);
