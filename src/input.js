@@ -8,7 +8,7 @@ export class Input {
    el.draggable=false;
    el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,el.dataset.control);el.classList.add('active');this.refresh();});
    const release=e=>{if(!this.pointers.has(e.pointerId))return;this.pointers.delete(e.pointerId);el.classList.remove('active');this.refresh();};
-   el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('pointerleave',e=>{if(e.buttons===0)release(e);});el.addEventListener('lostpointercapture',release);
+   el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('pointerleave',release);el.addEventListener('lostpointercapture',release);
   });
   window.addEventListener('blur',()=>this.clear());
   document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear();});
