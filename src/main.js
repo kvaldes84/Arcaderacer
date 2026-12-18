@@ -5,8 +5,9 @@ import {Game} from './game.js';
 import {CONFIG} from './config.js';
 const container=document.getElementById('game');const renderer=new GameRenderer(container);const hud=new HUD();const input=new Input();const game=new Game(renderer,hud,input);const $=id=>document.getElementById(id);
 $('loading').style.display='none';
-$('start-button').addEventListener('click',async()=>{await game.start();last=performance.now();accumulator=0;});
-$('restart').addEventListener('click',async()=>{await game.start();last=performance.now();accumulator=0;});
+async function startGame(button){button.disabled=true;try{await game.start();last=performance.now();accumulator=0;}catch(error){console.error('Unable to start game:',error);let message=$('start-error');if(!message){message=document.createElement('p');message.id='start-error';message.setAttribute('role','alert');message.style.color='#ff9a9a';$('start').querySelector('div').append(message);}message.textContent='Unable to start. Check that audio is available, then try again.';}finally{button.disabled=false;}}
+$('start-button').addEventListener('click',()=>startGame($('start-button')));
+$('restart').addEventListener('click',()=>startGame($('restart')));
 $('pause').addEventListener('click',()=>{if(game.mode==='running')game.pause();else if(game.mode==='paused'){game.resume();last=performance.now();accumulator=0;}});
 $('resume').addEventListener('click',()=>{game.resume();last=performance.now();accumulator=0;});
 $('mute').addEventListener('click',()=>{game.audio.setMuted(!game.audio.muted);$('mute').setAttribute('aria-label',game.audio.muted?'Unmute audio':'Mute audio');game.audio.ui();});
