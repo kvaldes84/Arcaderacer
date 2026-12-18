@@ -331,9 +331,9 @@ function checkYoYoReferenceAndLimits() {
   governor.referenceAverage = 60;
   reference.distance = 1000;
   npc.distance = 760;
-  approx(governor.gapTerm(npc, reference), 0.10);
+  approx(governor.gapTerm(npc, reference), CONFIG.YOYO.behindBonus);
   npc.distance = 1360;
-  approx(governor.gapTerm(npc, reference), -0.10);
+  approx(governor.gapTerm(npc, reference), -CONFIG.YOYO.aheadPenalty);
 
   npc.distance = reference.distance + 500;
   npc.aiProfile = { skillOffset: 0.03 };
