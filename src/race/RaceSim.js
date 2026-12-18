@@ -181,16 +181,20 @@ export class RaceSim {
   }
 
   updateTraffic(dt) {
-    let minDistance = Infinity;
+    let leadingDistance = -Infinity;
     for (const racer of this.racers) {
-      if (racer.alive && racer.distance < minDistance) minDistance = racer.distance;
+      if (racer.alive && racer.distance > leadingDistance) leadingDistance = racer.distance;
     }
-    if (!Number.isFinite(minDistance)) minDistance = 0;
+    if (!Number.isFinite(leadingDistance)) leadingDistance = 0;
+    const player = this.getPlayer();
+    const viewDistance = player?.alive ? player.distance : leadingDistance;
     for (const traffic of this.traffic) {
       traffic.prevZ = traffic.z;
       traffic.z += traffic.speed * dt;
-      if (traffic.z < minDistance - 30) {
-        traffic.z = minDistance + seededRange(this.rng, CONFIG.TRAFFIC.SPAWN_MIN, CONFIG.TRAFFIC.SPAWN_MAX);
+      // Recycle against the camera's racer, not the rearmost NPC. Otherwise passed cars
+      // can remain behind the player and later pop back into view.
+      if (traffic.z < viewDistance - 30) {
+        traffic.z = viewDistance + seededRange(this.rng, CONFIG.TRAFFIC.SPAWN_MIN, CONFIG.TRAFFIC.SPAWN_MAX);
         traffic.prevZ = traffic.z;
         traffic.lane = CONFIG.TRAFFIC.LANES[seededInt(this.rng, 0, CONFIG.TRAFFIC.LANES.length - 1)];
         traffic.speed = seededRange(this.rng, CONFIG.TRAFFIC.MIN_SPEED, CONFIG.TRAFFIC.MAX_SPEED);
@@ -220,7 +224,9 @@ export class RaceSim {
         lateral: racer.lateral
       });
     }
-    traffic.z = racer.distance - 8;
+    const player = this.getPlayer();
+    const viewDistance = player?.alive ? player.distance : racer.distance;
+    traffic.z = viewDistance - 31;
     traffic.prevZ = traffic.z;
     return true;
   }
