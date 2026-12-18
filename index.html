@@ -4,26 +4,82 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#17203a">
-<title>Neon Run — Endless Arcade Racer</title>
+<title>Neon Run — Elimination Cup Racer</title>
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
 <div id="game">
   <div id="hud">
     <div class="top">
-      <div class="timer"><small>TIME</small><strong id="timer">60.0</strong></div>
-      <div class="score"><small>SCORE</small><strong id="score">000000</strong></div>
-      <div class="actions"><button id="mute" aria-label="Mute audio"><i class="mute-icon"></i></button><button id="pause" aria-label="Pause"><i class="pause-icon"></i></button></div>
+      <div class="timer"><small>TIME</small><strong id="timer">34.5</strong></div>
+      <div id="placement-badge" class="placement-badge hidden" aria-live="polite">
+        <strong id="rank-place">1ST</strong><small id="rank-total">/5</small>
+      </div>
+      <div class="score"><small>POINTS</small><strong id="score">000000</strong></div>
+      <div class="actions">
+        <button id="mute" aria-label="Mute audio"><i class="mute-icon"></i></button>
+        <button id="pause" aria-label="Pause"><i class="pause-icon"></i></button>
+      </div>
     </div>
     <div class="stats"><strong><span id="speed">0</span><small> MPH</small></strong><strong><span id="distance">0.00</span><small> MI</small></strong></div>
-    <div class="gate-progress"><small>NEXT TIME GATE</small><div><i id="progress"></i></div><b id="next-mile">1.00 MI</b></div>
+    <div class="gate-progress"><small>NEXT MARKER</small><div><i id="progress"></i></div><b id="next-mile">1.00 MI</b></div>
     <div id="popup"></div>
+    <div id="elimination-toast" aria-live="polite"></div>
   </div>
-  <div id="start" class="screen"><div><small>AN ENDLESS DRIVE</small><h1>NEON<br><em>RUN</em></h1><p>Drive fast. Reach the gates. Keep the clock alive.</p><b>60 SECONDS　•　+20 SECONDS PER GATE</b><button id="start-button">START</button><label>ARROWS / WASD OR TOUCH CONTROLS</label></div></div>
-  <div id="paused" class="screen hidden"><div><small>TAKE A BREATHER</small><h2>PAUSED</h2><button id="resume">RESUME</button></div></div>
-  <div id="over" class="screen hidden"><div><small>THE ROAD CAN WAIT</small><h2>TIME'S UP</h2><section><p>FINAL SCORE<strong id="final-score">0</strong></p><p>DISTANCE<strong id="final-distance">0.00 MI</strong></p><p>BEST SCORE<strong id="best-score">0</strong></p></section><button id="restart">DRIVE AGAIN</button></div></div>
-  <div id="touch-controls"><div class="steer"><button data-control="left" aria-label="Steer left"><i class="left"></i></button><button data-control="right" aria-label="Steer right"><i class="right"></i></button></div><div class="pedals"><button data-control="brake" aria-label="Brake"><i class="brake"></i></button></div></div>
+
+  <div id="start" class="screen">
+    <div>
+      <small>FIVE RACERS · THREE HEATS</small>
+      <h1>NEON<br><em>RUN</em></h1>
+      <p>Survive each marker. Stay ahead of the clock. Be the last racer alive.</p>
+      <b>20 SEC PICKUPS · +2 SEC CLOSE CALLS</b>
+      <button id="start-button">START CUP</button>
+      <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
+      <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
+    </div>
+  </div>
+
+  <div id="paused" class="screen hidden">
+    <div><small>TAKE A BREATHER</small><h2>PAUSED</h2><button id="resume">RESUME</button></div>
+  </div>
+
+  <div id="over" class="screen hidden">
+    <div>
+      <small>THE ROAD CAN WAIT</small><h2>TIME'S UP</h2>
+      <section>
+        <p>FINAL SCORE<strong id="final-score">0</strong></p>
+        <p>DISTANCE<strong id="final-distance">0.00 MI</strong></p>
+        <p>BEST SCORE<strong id="best-score">0</strong></p>
+      </section>
+      <button id="restart">DRIVE AGAIN</button>
+    </div>
+  </div>
+
+  <div id="cup-countdown" class="screen hidden" aria-live="assertive">
+    <div><small id="cup-countdown-label">HEAT 1 / 3</small><h2 id="countdown-value">3</h2></div>
+  </div>
+
+  <div id="cup-screen" class="screen hidden" role="dialog" aria-modal="true">
+    <div>
+      <small id="cup-screen-kicker">ELIMINATION CUP</small>
+      <h2 id="cup-screen-title">Win!</h2>
+      <p id="cup-screen-subtitle"></p>
+      <div id="cup-screen-content"></div>
+      <button id="cup-screen-next">CONTINUE</button>
+    </div>
+  </div>
+
+  <div id="touch-controls">
+    <div class="steer">
+      <button data-control="left" aria-label="Steer left"><i class="left"></i></button>
+      <button data-control="right" aria-label="Steer right"><i class="right"></i></button>
+    </div>
+    <div class="pedals"><button data-control="brake" aria-label="Brake"><i class="brake"></i></button></div>
+  </div>
+
+  <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
 <script type="module" src="./src/main.js"></script>
-</body></html>
+</body>
+</html>
