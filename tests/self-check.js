@@ -22,7 +22,8 @@ function checkPlayerSteeringAndNpcCatchup() {
     'all opponents start behind the player');
   sim.start();
   for (let i = 0; i < 60; i++) sim.step(1 / 60, { left: true });
-  assert.ok(player.lateral < -1, 'left steering produces visible leftward road displacement');
+  assert.ok(player.physics.lateral < -1, 'physics registers leftward steering');
+  assert.ok(player.lateral < -1, 'simulation/render coordinate follows leftward physics displacement');
 
   // Reset a clean race with a stationary player and opponents at progressively larger gaps.
   const chase = new RaceSim({ seed: 0x51EE13 });
