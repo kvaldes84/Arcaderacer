@@ -55,9 +55,9 @@ export const CONFIG = Object.freeze({
     referenceTau: 15, // EMA time constant for the reference racer's recent speed.
     filterTau: 0.5, // Low-pass time constant for NPC target speed.
     floorFrac: 0.8, // NPC target-speed floor as a fraction of player maximum speed.
-    capFrac: 1.0, // Hard cap; values above 1 deliberately break equal-physics pacing.
-    behindBonus: 0.10, // Maximum target-speed bonus when sufficiently behind.
-    aheadPenalty: 0.10, // Maximum target-speed penalty when sufficiently ahead.
+    capFrac: 1.2, // Allows trailing opponents to close even when the player sustains maximum speed.
+    behindBonus: 0.25, // Stronger catch-up target when an opponent falls well behind.
+    aheadPenalty: 0.05, // Small lead penalty; avoid creating an uncatchable gap.
     updateHz: 10 // Update rubber-band targets ten times per second.
   },
   NPC: {

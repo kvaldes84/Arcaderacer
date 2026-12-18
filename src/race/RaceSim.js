@@ -65,7 +65,14 @@ export class RaceSim {
         style: index % 3
       }))
     ];
-    const grid = shuffleSeeded(source, this.rng);
+    // Keep the player at the front of the starting grid and randomize only the NPC order.
+    // Randomizing the player into the last slot can put every opponent ahead, so none can
+    // visibly close on the player when the player slows or stops.
+    const playerEntry = source.find(entry => entry.isPlayer);
+    const npcEntries = source.filter(entry => !entry.isPlayer);
+    const grid = playerEntry
+      ? [playerEntry, ...shuffleSeeded(npcEntries, this.rng)]
+      : shuffleSeeded(source, this.rng);
     return grid.map((entry, slot) => {
       const isPlayer = !!entry.isPlayer;
       // CupState gives each NPC a persistent seed, so personality is stable across all three heats.
@@ -90,7 +97,7 @@ export class RaceSim {
           speedGain: 1.2
         },
         distance,
-        lateral: slot % 2 ? 4.5 : -4.5,
+        lateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5),
         alive: true,
         physics: new Physics(),
         timeBank: new TimeBank(entry.id, this.bonusLog),
@@ -109,6 +116,9 @@ export class RaceSim {
         eliminationMarker: null,
         previousDistance: distance
       };
+      // Physics owns lateral movement; initialize it from the grid slot so the rendered
+      // racer and collision/planning state begin at the same lateral coordinate.
+      racer.physics.lateral = racer.lateral;
       if (!isPlayer) {
         racer.driver = new NpcDriver(racer.aiProfile, this.roadXAt, (slot % 4) * 0.025 + reactionDelay);
       }
@@ -368,6 +378,8 @@ export class RaceSim {
       }
 
       racer.physics.update(dt, controls);
+      // Keep the simulation/render-facing lateral coordinate synchronized with physics.
+      racer.lateral = racer.physics.lateral;
       const previousDistance = racer.distance;
       racer.distance += racer.physics.speed * dt;
       const scoreDelta = (racer.distance - previousDistance) / this.unitsPerMile;
