@@ -113,7 +113,7 @@ export class RaceDirector {
     const alive = this.sim.racers.filter(racer => racer.alive).sort((a, b) => b.distance - a.distance);
     if (alive.length) {
       const winner = alive[0];
-      winner.alive = false;
+      // The heat is finished, but the champion remains the sole living racer in the result state.
       winner.place = 1;
       winner.eliminationCause = 'WIN';
       this.sim.winnerId = winner.id;
