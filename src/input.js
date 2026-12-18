@@ -1,0 +1,25 @@
+export class Input {
+ constructor(){this.keys=new Set();this.pointers=new Map();this.state={left:false,right:false,gas:false,brake:false};this.bind();}
+ bind(){
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake'};
+  window.addEventListener('keydown',e=>{if(map[e.code]){e.preventDefault();this.keys.add(map[e.code]);}});
+  window.addEventListener('keyup',e=>{if(map[e.code]){e.preventDefault();this.keys.delete(map[e.code]);}});
+  document.querySelectorAll('[data-control]').forEach(el=>{
+   el.draggable=false;
+   el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,el.dataset.control);el.classList.add('active');this.refresh();});
+   const release=e=>{if(!this.pointers.has(e.pointerId))return;this.pointers.delete(e.pointerId);el.classList.remove('active');this.refresh();};
+   el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
+  });
+  window.addEventListener('blur',()=>this.clear());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear();});
+  window.addEventListener('contextmenu',e=>e.preventDefault());
+  document.addEventListener('dragstart',e=>e.preventDefault());
+  let last=0;document.addEventListener('touchend',e=>{const n=performance.now();if(n-last<300)e.preventDefault();last=n;},{passive:false});
+  document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+  document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+ }
+ refresh(){for(const k of Object.keys(this.state))this.state[k]=this.keys.has(k)||Array.from(this.pointers.values()).includes(k);}
+ pollGamepad(){const pads=navigator.getGamepads?.();if(!pads)return;const p=Array.from(pads).find(Boolean);if(!p)return;const a=p.axes[0]||0;this.state.left||=a<-.25||!!p.buttons[14]?.pressed;this.state.right||=a>.25||!!p.buttons[15]?.pressed;this.state.gas||=!!p.buttons[7]?.pressed||!!p.buttons[0]?.pressed;this.state.brake||=!!p.buttons[6]?.pressed||!!p.buttons[1]?.pressed;}
+ update(){this.refresh();this.pollGamepad();return this.state;}
+ clear(){this.keys.clear();this.pointers.clear();Object.keys(this.state).forEach(k=>this.state[k]=false);document.querySelectorAll('.active').forEach(e=>e.classList.remove('active'));}
+}
