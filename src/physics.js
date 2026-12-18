@@ -40,7 +40,7 @@ export class Physics {
     const c = CONFIG.CAR;
     const target = typeof controls.steer === 'number'
       ? clamp(controls.steer, -1, 1)
-      : Number(!!controls.left) - Number(!!controls.right);
+      : Number(!!controls.right) - Number(!!controls.left);
     this.steer = damp(this.steer, target, 8, dt);
 
     const throttle = controls.throttle === undefined ? 1 : clamp(controls.throttle, 0, 1);
