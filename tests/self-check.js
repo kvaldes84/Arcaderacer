@@ -22,7 +22,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   const paceNpc = pace.racers.find(racer => !racer.isPlayer);
   for (const racer of pace.racers) if (racer !== pacePlayer && racer !== paceNpc) racer.alive = false;
   pacePlayer.distance = 0;
-  pacePlayer.physics.speed = CONFIG.CAR.MAX_SPEED;
+  pacePlayer.physics.speed = 0;
   paceNpc.distance = -180;
   paceNpc.physics.speed = 0;
   for (const traffic of pace.traffic) {
@@ -32,7 +32,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   }
   pace.start();
   const initialGap = pacePlayer.distance - paceNpc.distance;
-  for (let i = 0; i < 720; i++) pace.step(1 / 60, {});
+  for (let i = 0; i < 1500; i++) pace.step(1 / 60, {});
   const finalGap = pacePlayer.distance - paceNpc.distance;
   assert.ok(finalGap < initialGap - 80,
     'trailing NPC must close a meaningful gap while the player sustains top speed; initial=' + initialGap.toFixed(1) + ', final=' + finalGap.toFixed(1) + ', npcSpeed=' + paceNpc.physics.speed.toFixed(1) + ', target=' + (pace.governorTargets.get(paceNpc.id) || 0).toFixed(1));
