@@ -2,27 +2,32 @@ name: Source validation
 
 on:
   push:
-    branches: [main, fix/mobile-performance-collisions]
+    branches: [main, feature/elimination-cup-ground-contact]
   pull_request:
     branches: [main]
 
 jobs:
-  syntax-and-imports:
+  syntax-and-self-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Check JavaScript syntax
         run: |
-          for file in src/*.js vendor/*.js; do
-            node --check "$file"
-          done
+          find src tests vendor -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Verify local module imports
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import path from 'node:path';
-          const files = [...fs.readdirSync('src').filter(x => x.endsWith('.js')).map(x => path.join('src', x)),
-                         ...fs.readdirSync('vendor').filter(x => x.endsWith('.js')).map(x => path.join('vendor', x))];
+          const collect = (directory) => fs.readdirSync(directory, { withFileTypes: true })
+            .flatMap(entry => {
+              const full = path.join(directory, entry.name);
+              return entry.isDirectory() ? collect(full) : (full.endsWith('.js') ? [full] : []);
+            });
+          const files = [...collect('src'), ...collect('tests'), ...collect('vendor')];
           const missing = [];
           for (const file of files) {
             const source = fs.readFileSync(file, 'utf8');
@@ -39,3 +44,5 @@ jobs:
           }
           console.log('All local module imports resolve.');
           NODE
+      - name: Run headless self-check
+        run: npm test

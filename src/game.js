@@ -1,24 +1,555 @@
 import * as THREE from '../vendor/three.module.js';
-import {CONFIG} from './config.js';
-import {Track,roadX,roadY} from './track.js';
-import {createCar,animateCar} from './vehicles.js';
-import {Traffic} from './traffic.js';
-import {Physics} from './physics.js';
-import {ChaseCamera} from './camera.js';
-import {Effects} from './effects.js';
-import {AudioEngine} from './audio.js';
-export class Game{
- constructor(renderer,hud,input){this.r=renderer;this.hud=hud;this.input=input;this.scene=renderer.scene;this.camera=renderer.camera;this.track=new Track(this.scene);this.player=createCar(CONFIG.COLORS.PLAYER,0);this.scene.add(this.player);this.traffic=new Traffic(this.scene);this.physics=new Physics();this.chase=new ChaseCamera(this.camera);this.effects=new Effects(this.scene);this.audio=new AudioEngine();this.mode='start';this.distance=0;this.score=0;this.time=CONFIG.GAME.START_TIME;this.nextMarker=1;this.best=0;this.lastControls={};this.onCollision=()=>this.collision();this.hudState={time:0,score:0,speed:0,distance:0,nextMarker:1,markerInterval:CONFIG.GAME.MARKER_INTERVAL,unitsPerMile:CONFIG.GAME.GAME_UNITS_PER_MILE};try{this.best=Number(localStorage.getItem('neon-run-best')||0);if(!Number.isFinite(this.best))this.best=0;}catch{this.best=0;}this.track.setNextMarker(1);this.track.update(0);this.updateHud();}
- async start(){await this.audio.start();this.audio.ui();this.reset();this.mode='running';this.hud.hideScreens();}
- reset(){this.physics.reset();this.distance=0;this.score=0;this.time=CONFIG.GAME.START_TIME;this.nextMarker=1;this.track.setNextMarker(1);this.track.update(0);this.traffic.reset(0);this.effects.reset();this.player.position.set(roadX(0),roadY(0),0);this.player.rotation.set(0,0,0);this.chase.update(1/60,0,0,0,0);this.updateHud();}
- pause(){if(this.mode!=='running')return;this.mode='paused';this.input.clear();this.hud.showPaused();}
- resume(){if(this.mode!=='paused')return;this.mode='running';this.hud.hidePaused();}
- collision(){if(this.physics.collide())this.audio.crash();}
- update(dt){if(this.mode!=='running')return;const controls=this.input.update();const result=this.physics.update(dt,controls);const previous=this.distance;this.distance+=this.physics.speed*dt;const miles=(this.distance-previous)/CONFIG.GAME.GAME_UNITS_PER_MILE;this.score+=miles*CONFIG.SCORING.POINTS_PER_MILE*(1+CONFIG.SCORING.SPEED_WEIGHT*result.ratio);this.time=Math.max(0,this.time-dt);
- const gateZ=this.nextMarker*CONFIG.GAME.MARKER_INTERVAL*CONFIG.GAME.GAME_UNITS_PER_MILE;if(previous<gateZ&&this.distance>=gateZ){if(Math.abs(this.physics.lateral)<CONFIG.ROAD.HALF_WIDTH-1){this.time+=CONFIG.GAME.MARKER_BONUS;this.hud.showPopup('+'+CONFIG.GAME.MARKER_BONUS+' SEC');this.audio.marker();}else this.hud.showPopup('GATE MISSED');this.nextMarker++;this.track.setNextMarker(this.nextMarker);}
- this.traffic.update(dt,this.distance,this.physics.lateral,this.onCollision);
- if(result.offroad&&Math.random()<.65)this.effects.emit(this.player.position.x,this.player.position.y+.5,this.distance-2);
- this.effects.update(dt);this.player.position.set(roadX(this.distance)+this.physics.lateral,roadY(this.distance)+.12,this.distance);this.player.rotation.y=(roadX(this.distance+2)-roadX(this.distance-2))/4+this.physics.steer*.07+this.physics.spin*.08;animateCar(this.player,this.physics.speed,this.physics.steer,dt);this.track.update(this.distance);this.chase.update(dt,this.distance,this.physics.lateral,this.physics.steer,this.physics.speed);this.audio.engine(this.physics.speed);this.updateHud();if(this.time<=0)this.end();}
- updateHud(){const h=this.hudState;h.time=this.time;h.score=this.score;h.speed=this.physics.speed;h.distance=this.distance;h.nextMarker=this.nextMarker;this.hud.update(h);}
- end(){if(this.mode!=='running')return;this.mode='over';this.input.clear();const miles=this.distance/CONFIG.GAME.GAME_UNITS_PER_MILE;this.best=Math.max(this.best,Math.floor(this.score));try{localStorage.setItem('neon-run-best',String(this.best));}catch{}this.hud.showGameOver(this.score,miles,this.best);}
+import { CONFIG, RULESET } from './config.js';
+import { Track, roadX, roadY } from './track.js';
+import { createCar, animateCar } from './vehicles.js';
+import { Traffic } from './traffic.js';
+import { Physics } from './physics.js';
+import { ChaseCamera } from './camera.js';
+import { Effects } from './effects.js';
+import { AudioEngine } from './audio.js';
+import { RaceSim } from './race/RaceSim.js';
+import { CupState } from './scoring/CupState.js';
+
+export class Game {
+  constructor(renderer, hud, input) {
+    this.r = renderer;
+    this.hud = hud;
+    this.input = input;
+    this.scene = renderer.scene;
+    this.camera = renderer.camera;
+    this.track = new Track(this.scene);
+    this.player = createCar(CONFIG.COLORS.PLAYER, 0);
+    this.scene.add(this.player);
+    this.traffic = new Traffic(this.scene);
+    this.physics = new Physics();
+    this.chase = new ChaseCamera(this.camera);
+    this.effects = new Effects(this.scene);
+    this.audio = new AudioEngine();
+
+    this.mode = 'start';
+    this.activeMode = CONFIG.MODE;
+    this.distance = 0;
+    this.score = 0;
+    this.time = CONFIG.GAME.START_TIME;
+    this.nextMarker = 1;
+    this.best = 0;
+    this.lastControls = {};
+    this.cup = null;
+    this.raceSim = null;
+    this.npcModels = new Map();
+    this.heatNumber = 1;
+    this.playerOut = false;
+    this.heatRecorded = false;
+    this.lastHeatResult = null;
+    this.headlessRunning = false;
+    this.lossReady = false;
+    this.endScreenRemaining = 0;
+    this.countdownRemaining = 3;
+    this.rankCandidate = 1;
+    this.rankCandidateSince = 0;
+    this.displayRank = 1;
+    this.pickupView = this.createPickupView();
+    this.devOverlay = document.getElementById('dev-overlay');
+    this.devEnabled = false;
+    this.hudState = {
+      time: this.time, score: 0, speed: 0, distance: 0,
+      nextMarker: 1, markerInterval: 1, unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
+    };
+
+    try {
+      this.best = Number(localStorage.getItem('neon-run-best') || 0);
+      if (!Number.isFinite(this.best)) this.best = 0;
+    } catch {
+      this.best = 0;
+    }
+
+    try {
+      this.devEnabled = new URLSearchParams(location.search).get('dev') === '1';
+    } catch {
+      this.devEnabled = false;
+    }
+    if (this.devOverlay) this.devOverlay.classList.toggle('hidden', !this.devEnabled);
+    window.addEventListener('keydown', event => {
+      if (event.code === 'Backquote' && !event.repeat) {
+        this.devEnabled = !this.devEnabled;
+        if (this.devOverlay) this.devOverlay.classList.toggle('hidden', !this.devEnabled);
+      }
+    });
+
+    this.track.setNextMarker(1);
+    this.track.update(0);
+    this.updateHud();
+  }
+
+  createPickupView() {
+    const group = new THREE.Group();
+    const glow = new THREE.MeshStandardMaterial({
+      color: 0x7fffe8, emissive: 0x19d7bf, emissiveIntensity: 2.4,
+      metalness: 0.18, roughness: 0.22
+    });
+    const faceMaterial = new THREE.MeshBasicMaterial({ color: 0xf6fff9 });
+    const darkMaterial = new THREE.MeshBasicMaterial({ color: 0x153b45 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.14, 8, 24), glow);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.72, 24), faceMaterial);
+    face.position.z = 0.035;
+    const handVertical = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.06), darkMaterial);
+    handVertical.position.set(0, 0.12, 0.07);
+    const handHorizontal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.06), darkMaterial);
+    handHorizontal.position.set(0.12, -0.02, 0.07);
+    group.add(ring, face, handVertical, handHorizontal);
+    group.visible = false;
+    this.scene.add(group);
+    return group;
+  }
+
+  async start(modeOverride = this.activeMode) {
+    await this.audio.start();
+    this.audio.ui();
+    this.activeMode = modeOverride === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+    if (this.activeMode === 'ENDLESS') {
+      this.startEndless();
+      return;
+    }
+    this.beginNewCup();
+  }
+
+  setMode(mode) {
+    this.activeMode = mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+  }
+
+  beginNewCup() {
+    const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
+    this.cup = new CupState(seed, RULESET);
+    this.ensureNpcModels();
+    this.heatNumber = 1;
+    this.beginHeat(1);
+  }
+
+  ensureNpcModels() {
+    if (!this.cup) return;
+    for (const racer of this.cup.racers) {
+      if (racer.isPlayer) continue;
+      let model = this.npcModels.get(racer.id);
+      if (!model) {
+        model = createCar(racer.livery, racer.style);
+        this.scene.add(model);
+        this.npcModels.set(racer.id, model);
+      }
+      model.visible = false;
+    }
+  }
+
+  bindRaceEvents(sim) {
+    sim.events.on('markerPassed', event => {
+      if (event.racerId !== 'player') return;
+      this.hud.showPopup('+' + event.timeBonus.toFixed(1) + ' SEC');
+      this.audio.marker();
+    });
+    sim.events.on('pickup', event => {
+      if (event.racerId !== 'player') return;
+      this.hud.showPopup('+20 SEC');
+      this.audio.pickup();
+    });
+    sim.events.on('closeCall', event => {
+      if (event.racerId !== 'player') return;
+      this.hud.showPopup('CLOSE CALL +2');
+      this.audio.closeCall();
+    });
+    sim.events.on('trafficCollision', event => {
+      if (event.racerId !== 'player') return;
+      this.audio.crash();
+      this.effects.emit(roadX(event.distance) + event.lateral, roadY(event.distance) + 0.8, event.distance);
+    });
+    sim.events.on('racerContact', event => {
+      this.effects.spark(event.x, roadY(event.z) + 0.8, event.z);
+      if (event.racerA === 'player' || event.racerB === 'player') this.audio.racerThud();
+    });
+    sim.events.on('elimination', event => {
+      this.hud.showEliminationToast(event.id === 'player' ? 'ELIMINATED' : event.name + ' OUT');
+      if (event.id === 'player') this.handlePlayerOut();
+    });
+    sim.events.on('heatEnd', result => this.handleHeatEnd(result));
+  }
+
+  beginHeat(heat) {
+    this.heatNumber = heat;
+    this.playerOut = false;
+    this.heatRecorded = false;
+    this.lastHeatResult = null;
+    this.headlessRunning = false;
+    this.lossReady = false;
+    this.rankCandidate = 1;
+    this.rankCandidateSince = 0;
+    this.displayRank = 1;
+    const seed = (this.cup.seed + Math.imul(heat, 0x9e3779b9)) >>> 0;
+    this.raceSim = new RaceSim({
+      seed,
+      heat,
+      roster: this.cup.racers,
+      difficulty: 'NORMAL',
+      ruleset: RULESET,
+      roadXAt: roadX
+    });
+    this.bindRaceEvents(this.raceSim);
+    this.physics = this.raceSim.getPlayer().physics;
+    this.distance = this.raceSim.getPlayer().distance;
+    this.score = 0;
+    this.time = this.raceSim.timeRules.START_TIME;
+    this.nextMarker = 1;
+    this.track.setNextMarker(1);
+    this.track.update(Math.max(0, this.distance));
+    this.traffic.sync(this.raceSim.traffic, 0);
+    this.effects.reset();
+    this.pickupView.visible = false;
+    this.syncRacerModels(0);
+    this.chase.update(1 / 60, this.distance, this.physics.lateral, 0, 0);
+    this.countdownRemaining = 3;
+    this.mode = 'countdown';
+    this.hud.showCountdown(heat, '3');
+    this.updateCupHud();
+  }
+
+  update(dt) {
+    if (this.mode === 'countdown') {
+      this.countdownRemaining -= dt;
+      const value = Math.max(1, Math.ceil(this.countdownRemaining));
+      this.hud.updateCountdown(String(value));
+      if (this.countdownRemaining <= 0) {
+        this.raceSim.start();
+        this.mode = 'running';
+        this.hud.hideScreens();
+        this.audio.go();
+      }
+      return;
+    }
+
+    if (this.mode === 'running') {
+      if (this.activeMode === 'ENDLESS') this.updateEndless(dt);
+      else this.updateCup(dt);
+      return;
+    }
+
+    if (this.mode === 'result' && this.lossReady) {
+      this.endScreenRemaining -= dt;
+      if (this.endScreenRemaining <= 0) this.showHeatRanking();
+    }
+  }
+
+  updateCup(dt) {
+    const controls = this.input.update();
+    this.raceSim.step(dt, controls);
+    if (this.mode !== 'running') return;
+
+    const player = this.raceSim.getPlayer();
+    this.physics = player.physics;
+    this.distance = player.distance;
+    this.score = player.score || 0;
+    this.time = player.timeBank.seconds;
+    this.nextMarker = player.nextMarker;
+    this.track.setNextMarker(player.nextMarker);
+    this.track.update(Math.max(0, this.distance));
+    this.traffic.sync(this.raceSim.traffic, dt);
+    this.syncRacerModels(dt);
+    this.updatePickupView(dt);
+    if (player.alive && player.physics.result.offroad && Math.random() < 0.65) {
+      this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
+    }
+    this.effects.update(dt);
+    this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed);
+    this.audio.engine(player.physics.speed);
+    this.updateCupHud();
+    this.updatePlacement();
+    this.updateDevOverlay();
+  }
+
+  syncRacerModels(dt) {
+    if (!this.raceSim) return;
+    for (const racer of this.raceSim.racers) {
+      const model = racer.isPlayer ? this.player : this.npcModels.get(racer.id);
+      if (!model) continue;
+      model.visible = racer.alive || racer.eliminationCause === 'WIN';
+      model.position.set(roadX(racer.distance) + racer.lateral, roadY(racer.distance) + 0.11, racer.distance);
+      model.rotation.y = (roadX(racer.distance + 2) - roadX(racer.distance - 2)) / 4 +
+        racer.physics.steer * 0.07 + racer.physics.spin * 0.08;
+      animateCar(model, racer.physics.speed, racer.physics.steer, dt);
+    }
+  }
+
+  updatePickupView(dt) {
+    const pickup = this.raceSim?.pickup;
+    if (!pickup?.active) {
+      this.pickupView.visible = false;
+      return;
+    }
+    this.pickupView.visible = true;
+    this.pickupView.position.set(
+      roadX(pickup.z) + pickup.lane,
+      roadY(pickup.z) + 1.65,
+      pickup.z
+    );
+    this.pickupView.rotation.z += dt * 0.8;
+    this.pickupView.rotation.y = Math.sin(this.raceSim.clock * 2) * 0.12;
+  }
+
+  updateCupHud() {
+    if (!this.raceSim) return;
+    const player = this.raceSim.getPlayer();
+    const state = this.hudState;
+    state.time = player.timeBank.seconds;
+    state.score = player.score || 0;
+    state.speed = player.physics.speed;
+    state.distance = Math.max(0, player.distance);
+    state.nextMarker = player.nextMarker;
+    state.markerInterval = 1;
+    state.unitsPerMile = CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.hud.update(state);
+  }
+
+  updatePlacement() {
+    const sim = this.raceSim;
+    const player = sim.getPlayer();
+    let aliveCount = 0;
+    let aheadCount = 0;
+    for (const racer of sim.racers) {
+      if (!racer.alive) continue;
+      aliveCount++;
+      if (racer.id !== 'player' && racer.distance > player.distance) aheadCount++;
+    }
+    if (!aliveCount || !player.alive) {
+      this.hud.setPlacement(0, 0);
+      return;
+    }
+    const candidate = aheadCount + 1;
+    if (candidate !== this.rankCandidate) {
+      this.rankCandidate = candidate;
+      this.rankCandidateSince = sim.clock;
+    } else if (candidate !== this.displayRank && sim.clock - this.rankCandidateSince >= 0.25) {
+      this.displayRank = candidate;
+    }
+    const secondsToMarker = (player.nextMarker * CONFIG.TIME.UNITS_PER_MILE - player.distance) /
+      Math.max(1, player.physics.speed);
+    const danger = this.displayRank === aliveCount && secondsToMarker <= 8;
+    this.hud.setPlacement(this.displayRank, aliveCount, danger);
+  }
+
+  updateDevOverlay() {
+    if (!this.devEnabled || !this.devOverlay || !this.raceSim) return;
+    const sim = this.raceSim;
+    const player = sim.getPlayer();
+    const alive = sim.aliveRacers().slice().sort((a, b) => b.distance - a.distance);
+    const rank = alive.findIndex(racer => racer.id === 'player') + 1;
+    const totals = player.timeBank.totals;
+    const rows = sim.racers.filter(racer => !racer.isPlayer).map(racer => {
+      const target = sim.governorTargets.get(racer.id) || 0;
+      const reference = sim.racers.find(item => item.id === sim.governor.referenceId);
+      const gap = reference ? (reference.distance - racer.distance) / Math.max(1, sim.governor.referenceAverage) : 0;
+      const term = reference ? sim.governor.gapTerm(racer, reference) : 0;
+      return racer.name + ' gap ' + gap.toFixed(2) + 's / term ' +
+        (term * 100).toFixed(1) + '% / target ' + target.toFixed(1) +
+        ' / close ' + racer.closeCallsThisInterval;
+    });
+    this.devOverlay.textContent = [
+      'DEV · D=' + sim.timeRules.MARKER_DEFICIT_D + ' (min 5)',
+      'Interval ' + player.nextMarker + ' · remaining ' + player.timeBank.seconds.toFixed(2) + 's',
+      'Earned marker ' + totals.marker.toFixed(1) + ' / pickup ' + totals.pickup.toFixed(1) +
+        ' / close call ' + totals.closeCall.toFixed(1),
+      'Rank ' + rank + '/' + alive.length + ' · player close calls ' + player.closeCallsThisInterval,
+      ...rows
+    ].join('\n');
+  }
+
+  handlePlayerOut() {
+    if (this.playerOut) return;
+    this.playerOut = true;
+    this.input.clear();
+    this.mode = 'loss';
+    this.lossReady = false;
+    this.headlessRunning = !this.raceSim.finished;
+    this.hud.showCupEvent('Loss', 'The heat continues while the remaining racers finish.', {
+      kicker: 'ELIMINATED',
+      showButton: false
+    });
+
+    Promise.resolve().then(async () => {
+      if (this.raceSim && !this.raceSim.finished) {
+        await this.raceSim.fastForward({ maxMsPerSlice: 6 });
+      }
+      if (this.raceSim?.result && !this.heatRecorded) this.recordHeatResult(this.raceSim.result);
+      this.headlessRunning = false;
+      this.lossReady = true;
+      this.mode = 'result';
+      this.endScreenRemaining = 2;
+      this.hud.enableCupEventButton('CONTINUE');
+    });
+  }
+
+  recordHeatResult(result) {
+    if (this.heatRecorded || !this.cup) return;
+    this.cup.recordHeat(result);
+    this.heatRecorded = true;
+    this.lastHeatResult = result;
+  }
+
+  handleHeatEnd(result) {
+    this.recordHeatResult(result);
+    if (this.playerOut) {
+      this.lossReady = true;
+      return;
+    }
+    if (result.winnerId === 'player') {
+      this.showWin();
+    } else {
+      this.handlePlayerOut();
+    }
+  }
+
+  showWin() {
+    if (this.mode === 'result' && this.lossReady) return;
+    this.mode = 'result';
+    this.lossReady = true;
+    this.endScreenRemaining = 2;
+    this.hud.showCupEvent('Win!', 'You were the last racer alive.', {
+      kicker: 'HEAT ' + this.heatNumber + ' COMPLETE',
+      buttonText: 'CONTINUE',
+      onContinue: () => this.showHeatRanking()
+    });
+  }
+
+  showHeatRanking() {
+    if (!this.lastHeatResult && this.raceSim?.result) this.recordHeatResult(this.raceSim.result);
+    if (!this.lastHeatResult) return;
+    this.mode = 'heat-ranking';
+    this.hud.showHeatRanking(this.lastHeatResult, () => this.showCupPoints());
+  }
+
+  showCupPoints() {
+    this.mode = 'cup-points';
+    this.hud.showCupPoints(this.cup.getStandings(), this.heatNumber, () => this.afterCupPoints());
+  }
+
+  afterCupPoints() {
+    if (this.cup.heats.length < RULESET.heats) {
+      this.beginHeat(this.cup.heats.length + 1);
+      return;
+    }
+    const standings = this.cup.getStandings();
+    this.mode = 'final-result';
+    this.hud.showFinalResult(standings, this.cup.getPlayerPlace(), () => this.beginNewCup());
+  }
+
+  startEndless() {
+    this.activeMode = 'ENDLESS';
+    this.cup = null;
+    this.raceSim = null;
+    for (const model of this.npcModels.values()) model.visible = false;
+    this.pickupView.visible = false;
+    this.physics = new Physics();
+    this.resetEndless();
+    this.mode = 'running';
+    this.hud.hideScreens();
+  }
+
+  resetEndless() {
+    this.physics.reset();
+    this.distance = 0;
+    this.score = 0;
+    this.time = CONFIG.GAME.START_TIME;
+    this.nextMarker = 1;
+    this.track.setNextMarker(1);
+    this.track.update(0);
+    this.traffic.reset(0);
+    this.effects.reset();
+    this.player.position.set(roadX(0), roadY(0) + 0.11, 0);
+    this.player.rotation.set(0, 0, 0);
+    this.chase.update(1 / 60, 0, 0, 0, 0);
+    this.hud.setPlacement(0, 0);
+    this.updateHud();
+  }
+
+  updateEndless(dt) {
+    const controls = this.input.update();
+    const result = this.physics.update(dt, controls);
+    const previous = this.distance;
+    this.distance += this.physics.speed * dt;
+    const miles = (this.distance - previous) / CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.score += miles * CONFIG.SCORING.POINTS_PER_MILE * (1 + CONFIG.SCORING.SPEED_WEIGHT * result.ratio);
+    this.time = Math.max(0, this.time - dt);
+    const gateZ = this.nextMarker * CONFIG.GAME.MARKER_INTERVAL * CONFIG.GAME.GAME_UNITS_PER_MILE;
+    if (previous < gateZ && this.distance >= gateZ) {
+      if (Math.abs(this.physics.lateral) < CONFIG.ROAD.HALF_WIDTH - 1) {
+        this.time += CONFIG.GAME.MARKER_BONUS;
+        this.hud.showPopup('+' + CONFIG.GAME.MARKER_BONUS + ' SEC');
+        this.audio.marker();
+      } else {
+        this.hud.showPopup('GATE MISSED');
+      }
+      this.nextMarker++;
+      this.track.setNextMarker(this.nextMarker);
+    }
+    this.traffic.update(dt, this.distance, this.physics.lateral, () => this.collision());
+    if (result.offroad && Math.random() < 0.65) {
+      this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
+    }
+    this.effects.update(dt);
+    this.player.position.set(roadX(this.distance) + this.physics.lateral, roadY(this.distance) + 0.11, this.distance);
+    this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
+      this.physics.steer * 0.07 + this.physics.spin * 0.08;
+    animateCar(this.player, this.physics.speed, this.physics.steer, dt);
+    this.track.update(this.distance);
+    this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
+    this.audio.engine(this.physics.speed);
+    this.updateHud();
+    if (this.time <= 0) this.end();
+  }
+
+  updateHud() {
+    this.hud.update(this.hudState = {
+      time: this.time,
+      score: this.score,
+      speed: this.physics.speed,
+      distance: this.distance,
+      nextMarker: this.nextMarker,
+      markerInterval: CONFIG.GAME.MARKER_INTERVAL,
+      unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
+    });
+  }
+
+  collision() {
+    if (this.physics.collide()) this.audio.crash();
+  }
+
+  pause() {
+    if (this.mode !== 'running') return;
+    this.mode = 'paused';
+    this.input.clear();
+    this.hud.showPaused();
+  }
+
+  resume() {
+    if (this.mode !== 'paused') return;
+    this.mode = 'running';
+    this.hud.hidePaused();
+  }
+
+  end() {
+    if (this.mode !== 'running') return;
+    this.mode = 'over';
+    this.input.clear();
+    const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.best = Math.max(this.best, Math.floor(this.score));
+    try {
+      localStorage.setItem('neon-run-best', String(this.best));
+    } catch {
+      // Storage is optional; the run remains playable without it.
+    }
+    this.hud.showGameOver(this.score, miles, this.best);
+  }
+
+  shouldTick() {
+    return this.mode === 'countdown' || this.mode === 'running' || this.mode === 'result';
+  }
+
+  shouldRender() {
+    return !this.headlessRunning;
+  }
 }

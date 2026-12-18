@@ -1,8 +1,71 @@
-import * as THREE from '../vendor/three.module.js';
-import {CONFIG} from './config.js';
-export class Physics{
- constructor(){this.speed=0;this.lateral=0;this.steer=0;this.spin=0;this.cooldown=0;this.result={ratio:0,offroad:false};}
- reset(){this.speed=0;this.lateral=0;this.steer=0;this.spin=0;this.cooldown=0;}
- collide(){if(this.cooldown>0)return false;this.cooldown=.9;this.speed=Math.max(8,this.speed-CONFIG.CAR.COLLISION_SPEED_LOSS);this.spin=(this.lateral>=0?1:-1)*CONFIG.CAR.COLLISION_SPIN;this.lateral+=Math.sign(this.lateral||1)*1.4;return true;}
- update(dt,controls){const c=CONFIG.CAR;const target=Number(controls.left)-Number(controls.right);this.steer=THREE.MathUtils.damp(this.steer,target,8,dt);const ratio=this.speed/c.MAX_SPEED;this.speed+=c.ACCELERATION*dt;if(controls.brake)this.speed-=c.BRAKING*dt;this.speed=THREE.MathUtils.clamp(this.speed,0,c.MAX_SPEED);if(Math.abs(this.lateral)>CONFIG.ROAD.HALF_WIDTH-.5)this.speed=Math.max(8,this.speed-c.OFFROAD_DRAG*dt);this.lateral+=this.steer*c.STEERING*(1-ratio*(1-c.HIGH_SPEED_STEERING))*dt+this.spin*dt;this.lateral=THREE.MathUtils.damp(this.lateral,this.lateral*.94,c.LATERAL_GRIP,dt);this.spin=THREE.MathUtils.damp(this.spin,0,3.5,dt);this.cooldown=Math.max(0,this.cooldown-dt);this.result.ratio=ratio;this.result.offroad=Math.abs(this.lateral)>CONFIG.ROAD.HALF_WIDTH-.5;return this.result;}
+import { CONFIG } from './config.js';
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
+
+export class Physics {
+  constructor() {
+    this.speed = 0;
+    this.lateral = 0;
+    this.steer = 0;
+    this.spin = 0;
+    this.lateralVelocity = 0;
+    this.cooldown = 0;
+    this.result = { ratio: 0, offroad: false };
+  }
+
+  reset() {
+    this.speed = 0;
+    this.lateral = 0;
+    this.steer = 0;
+    this.spin = 0;
+    this.lateralVelocity = 0;
+    this.cooldown = 0;
+  }
+
+  collide() {
+    if (this.cooldown > 0) return false;
+    this.cooldown = 0.9;
+    this.speed = Math.max(8, this.speed - CONFIG.CAR.COLLISION_SPEED_LOSS);
+    this.spin = (this.lateral >= 0 ? 1 : -1) * CONFIG.CAR.COLLISION_SPIN;
+    this.lateral += Math.sign(this.lateral || 1) * 1.4;
+    return true;
+  }
+
+  addLateralNudge(metersPerSecond) {
+    this.lateralVelocity = clamp(this.lateralVelocity + metersPerSecond, -2.5, 2.5);
+  }
+
+  update(dt, controls = {}) {
+    const c = CONFIG.CAR;
+    const target = typeof controls.steer === 'number'
+      ? clamp(controls.steer, -1, 1)
+      : Number(!!controls.left) - Number(!!controls.right);
+    this.steer = damp(this.steer, target, 8, dt);
+
+    const throttle = controls.throttle === undefined ? 1 : clamp(controls.throttle, 0, 1);
+    const brake = typeof controls.brake === 'number'
+      ? clamp(controls.brake, 0, 1)
+      : (controls.brake ? 1 : 0);
+    const acceleration = controls.throttle === undefined
+      ? c.ACCELERATION
+      : c.ACCELERATION * throttle - c.DRAG * (1 - throttle);
+    this.speed += (acceleration - c.BRAKING * brake) * dt;
+    this.speed = clamp(this.speed, 0, c.MAX_SPEED);
+
+    const ratio = this.speed / c.MAX_SPEED;
+    if (Math.abs(this.lateral) > CONFIG.ROAD.HALF_WIDTH - 0.5) {
+      this.speed = Math.max(8, this.speed - c.OFFROAD_DRAG * dt);
+    }
+    const lateralAcceleration = this.steer * c.STEERING * (1 - ratio * (1 - c.HIGH_SPEED_STEERING));
+    this.lateral += (lateralAcceleration + this.spin + this.lateralVelocity) * dt;
+    this.lateral = damp(this.lateral, this.lateral * 0.94, c.LATERAL_GRIP, dt);
+    this.lateralVelocity = damp(this.lateralVelocity, 0, 9, dt);
+    this.spin = damp(this.spin, 0, 3.5, dt);
+    this.cooldown = Math.max(0, this.cooldown - dt);
+
+    this.result.ratio = ratio;
+    this.result.offroad = Math.abs(this.lateral) > CONFIG.ROAD.HALF_WIDTH - 0.5;
+    return this.result;
+  }
 }

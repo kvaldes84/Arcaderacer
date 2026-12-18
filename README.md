@@ -1,54 +1,49 @@
-# NEON RUN — Endless Arcade Racer
+# NEON RUN — Elimination Cup Racer
 
-Static, asset-free procedural 3D arcade racing game. Three.js r180 is vendored locally; the game makes no runtime network requests.
+Static, asset-free procedural 3D racing game. Three.js r180 is vendored locally; the game makes no runtime network requests or downloaded asset requests.
 
-## Files
-- index.html — application shell
-- src/config.js — gameplay, scoring, rendering, and environment tuning
-- src/main.js — entry point and fixed-step animation loop
-- src/game.js — game state, timer, scoring, checkpoints, and lifecycle
-- src/renderer.js — WebGL2 renderer, lights, resize, adaptive resolution
-- src/input.js — keyboard, gamepad, and multi-touch pointer controls
-- src/track.js — endless recycled road, environment themes, props, and gates
-- src/vehicles.js — procedural vehicle geometry and animation
-- src/traffic.js — pooled traffic and collisions
-- src/physics.js — driving model
-- src/camera.js — chase camera
-- src/effects.js — pooled off-road dust
-- src/audio.js — synthesized audio
-- src/hud.js — HUD and screens
-- src/style.css — responsive interface and touch controls
-- vendor/three.module.js and vendor/three.core.js — pinned Three.js r180 runtime
+## Modes
+
+- ELIMINATION_CUP is the default (CONFIG.MODE). Five racers compete across three heats. Each heat has five one-mile markers; the last racer to reach each marker is eliminated at markers 2–5. The final survivor wins the heat. Cup points are 5/4/3/2/1.
+- ENDLESS remains available from the title screen and can also be selected by setting CONFIG.MODE to ENDLESS.
+
+NPC names and per-heat grid positions are seeded. NPC names persist through a cup and are regenerated for a new cup.
 
 ## Run locally
-Use any static HTTP server. For example, from the repository root:
+
+Serve the repository over HTTP; do not open index.html using file://.
 
     python -m http.server 8000
 
-Then open http://localhost:8000. Do not open the HTML file directly with file://; ES modules require an HTTP origin.
-
-## GitHub Pages deployment
-1. Open repository Settings → Pages.
-2. Select Deploy from a branch.
-3. Choose main and /(root), then Save.
-4. Wait for the Pages deployment and open the published URL.
-
-No build step, CDN, backend, or GitHub Actions workflow is required.
+Then open http://localhost:8000.
 
 ## Controls
-Keyboard: arrows or WASD. Up/W accelerates, Down/S brakes, Left/A and Right/D steer.
-Touch: left/right steering and gas/brake pedals; simultaneous pointer inputs are supported.
-Gamepad: left stick/D-pad steers, A accelerates, B brakes, triggers accelerate/brake.
+
+Keyboard: Left/Right or A/D to steer; Down/S to brake. The car accelerates automatically.
+Touch: left/right steering and brake. Buttons support simultaneous pointer input.
+Gamepad: left stick/D-pad steers; B brakes.
 Pause and mute are available in the HUD.
 
-## Tune the game
-Edit src/config.js. START_TIME, MARKER_INTERVAL, MARKER_BONUS, and GAME_UNITS_PER_MILE control the timer and checkpoint system. SCORING contains the single score formula configuration. CAR controls handling, ROAD controls track geometry, TRAFFIC controls traffic, CAMERA controls the chase camera, RENDER controls pixel ratio and adaptive scaling.
+## Configuration
 
-## Gameplay rules
-There is no finish line, lap count, level selection, fuel, shop, upgrades, account, advertising, or multiplayer. The countdown reaching zero is the only game-over condition. Traffic impacts and off-road driving reduce speed but do not end a run. Every successfully crossed mile gate adds the configured time bonus.
+Edit src/config.js. It retains the original GAME, SCORING, CAR, ROAD, TRAFFIC, CAMERA, RENDER, EFFECTS, ENVIRONMENTS and COLORS keys, and adds TIME, YOYO, NPC and DIFFICULTY.
 
-## Assets and audio
-All game geometry is generated in JavaScript. The sky gradient is generated with a runtime canvas. Audio is synthesized with Web Audio after the start gesture. There are no downloaded images, models, textures, fonts, or audio files.
+src/rules/ruleset.js contains the data-driven elimination and cup-scoring rules. src/race/RaceSim.js contains the DOM-free simulation. src/bonus/TimeBank.js is the single time-change ledger. src/ai/ contains NPC pacing and lateral planning. ?dev=1 or the backtick key opens the calibration overlay.
 
-## Performance notes
-The project uses a fixed simulation step, clamped frame delta, recycled road segments, instanced scenery, pooled traffic and dust, no real-time shadow maps, capped device pixel ratio, and adaptive resolution. Performance still needs profiling on target phones; a 60 FPS guarantee is not claimed.
+The requested EASY preset was specified as D=4 in one place but also constrained by a hard D>=5 invariant. The implementation uses D=5 for EASY so the startup assertion remains valid.
+
+## Tests
+
+Run the headless rule and determinism checks with:
+
+    npm test
+
+The GitHub Actions workflow also checks JavaScript syntax and local module imports. These checks do not replace browser, visual, or mobile-device testing.
+
+## Rendering and assets
+
+Road, scenery, pickups, vehicles and UI effects are generated procedurally. Three.js r180 is included under vendor/. Audio is synthesized with Web Audio after the start gesture. No external fonts, models, textures, images or audio are loaded.
+
+## Performance
+
+The game uses a fixed-step simulation, pooled effects, instanced scenery and traffic, shared NPC vehicle geometry/materials, adaptive render resolution and a non-rendering loss fast-forward. Target-phone profiling remains necessary; 60 FPS is not guaranteed.

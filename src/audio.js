@@ -1,10 +1,99 @@
-export class AudioEngine{
- constructor(){this.context=null;this.master=null;this.osc=null;this.gain=null;this.muted=false;}
- async start(){if(this.context){if(this.context.state==='suspended')await this.context.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;this.context=new AC();this.master=this.context.createGain();this.master.gain.value=this.muted?0:.24;this.master.connect(this.context.destination);this.osc=this.context.createOscillator();this.osc.type='sawtooth';this.gain=this.context.createGain();this.gain.gain.value=.001;const filter=this.context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=650;this.osc.connect(filter);filter.connect(this.gain);this.gain.connect(this.master);this.osc.start();}
- engine(speed){if(!this.context)return;const now=this.context.currentTime;this.osc.frequency.setTargetAtTime(55+speed*2.2,now,.08);this.gain.gain.setTargetAtTime(.012+speed/76*.045,now,.1);}
- tone(freq,duration,type='sine',volume=.25){if(!this.context)return;const now=this.context.currentTime,o=this.context.createOscillator(),g=this.context.createGain();o.type=type;o.frequency.setValueAtTime(freq,now);g.gain.setValueAtTime(volume,now);g.gain.exponentialRampToValueAtTime(.001,now+duration);o.connect(g);g.connect(this.master);o.start(now);o.stop(now+duration);}
- marker(){this.tone(880,.15);setTimeout(()=>this.tone(1320,.22),90);}
- crash(){this.tone(75,.22,'sawtooth',.3);this.tone(48,.3,'triangle',.22);}
- ui(){this.tone(620,.08,'sine',.12);}
- setMuted(v){this.muted=v;if(this.master&&this.context)this.master.gain.setTargetAtTime(v?0:.24,this.context.currentTime,.04);}
+export class AudioEngine {
+  constructor() {
+    this.context = null;
+    this.master = null;
+    this.osc = null;
+    this.gain = null;
+    this.muted = false;
+  }
+
+  async start() {
+    if (this.context) {
+      if (this.context.state === 'suspended') await this.context.resume();
+      return;
+    }
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    this.context = new AudioContextClass();
+    this.master = this.context.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.24;
+    this.master.connect(this.context.destination);
+    this.osc = this.context.createOscillator();
+    this.osc.type = 'sawtooth';
+    this.gain = this.context.createGain();
+    this.gain.gain.value = 0.001;
+    const filter = this.context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 650;
+    this.osc.connect(filter);
+    filter.connect(this.gain);
+    this.gain.connect(this.master);
+    this.osc.start();
+  }
+
+  engine(speed) {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.osc.frequency.setTargetAtTime(55 + speed * 2.2, now, 0.08);
+    this.gain.gain.setTargetAtTime(0.012 + speed / 76 * 0.045, now, 0.1);
+  }
+
+  tone(freq, duration, type = 'sine', volume = 0.25) {
+    if (!this.context || !this.master) return;
+    const now = this.context.currentTime;
+    const oscillator = this.context.createOscillator();
+    const gain = this.context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(this.master);
+    oscillator.start();
+    oscillator.stop(now + duration);
+  }
+
+  marker() {
+    this.tone(880, 0.15);
+    setTimeout(() => this.tone(1320, 0.22), 90);
+  }
+
+  pickup() {
+    this.tone(1046, 0.10, 'sine', 0.22);
+    this.tone(1568, 0.20, 'triangle', 0.16);
+  }
+
+  closeCall() {
+    this.tone(740, 0.08, 'triangle', 0.18);
+    this.tone(980, 0.12, 'sine', 0.16);
+  }
+
+  racerThud() {
+    this.tone(118, 0.10, 'triangle', 0.18);
+  }
+
+  countdown() {
+    this.tone(520, 0.12, 'sine', 0.14);
+  }
+
+  go() {
+    this.tone(880, 0.2, 'sine', 0.2);
+    this.tone(1320, 0.22, 'triangle', 0.18);
+  }
+
+  crash() {
+    this.tone(75, 0.22, 'sawtooth', 0.3);
+    this.tone(48, 0.3, 'triangle', 0.22);
+  }
+
+  ui() {
+    this.tone(620, 0.08, 'sine', 0.12);
+  }
+
+  setMuted(value) {
+    this.muted = value;
+    if (this.master && this.context) {
+      this.master.gain.setTargetAtTime(value ? 0 : 0.24, this.context.currentTime, 0.04);
+    }
+  }
 }
