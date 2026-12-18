@@ -103,6 +103,17 @@ async function checkHeadlessFastForward() {
   console.log('Headless solo fast-forward:', elapsedMs.toFixed(1), 'ms.');
 }
 
+async function checkFullFieldHeadlessHeat() {
+  const sim = new RaceSim({ seed: 0xC0FFEE77 });
+  const startedAt = performance.now();
+  const result = await sim.fastForward({ maxMsPerSlice: 6 });
+  const elapsedMs = performance.now() - startedAt;
+  assert.equal(sim.finished, true, 'full field headless heat must terminate');
+  assert.equal(result.order.length, RULESET.racers, 'full field heat must rank all racers');
+  assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
+  console.log('Full-field headless heat:', elapsedMs.toFixed(1), 'ms.');
+}
+
 function checkHeadlessBoundary() {
   const pureFiles = [
     'src/race/RaceSim.js',
@@ -125,4 +136,5 @@ checkMinimumDeficit();
 checkSameSeedDeterminism();
 checkHeadlessBoundary();
 await checkHeadlessFastForward();
+await checkFullFieldHeadlessHeat();
 console.log('Self-check passed: elimination, timer rank, points/tiebreak, D floor, determinism, headless boundary.');
