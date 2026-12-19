@@ -22,6 +22,8 @@ assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fu
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
 assert.equal(packageJson.main, 'electron/main.cjs', 'Electron entry point should be configured');
 assert.ok(packageJson.build.files.includes('vendor/**/*'), 'Desktop package should include vendored Three.js');
+assert.ok(packageJson.build.files.includes('manifest.webmanifest'), 'Desktop package should include the linked manifest');
+assert.ok(packageJson.build.files.includes('icons/**/*'), 'Desktop package should include the linked app icon');
 assert.ok(packageJson.build.mac.target.some(item => item.target === 'dmg'), 'macOS DMG target should be configured');
 assert.ok(packageJson.build.win.target.some(item => item.target === 'nsis'), 'Windows installer target should be configured');
 
