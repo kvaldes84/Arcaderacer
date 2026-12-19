@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Neon Run — Elimination Cup Racer",
+  "short_name": "Neon Run",
+  "description": "Full-screen elimination cup racing game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#17203a",
+  "theme_color": "#17203a",
+  "icons": [
+    {
+      "src": "./icons/neon-run.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
