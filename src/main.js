@@ -71,6 +71,13 @@ window.addEventListener('blur', () => input.clear());
 
 function frame(now) {
   requestAnimationFrame(frame);
+}
+
+boot().catch(error => {
+  console.error('Unable to initialize Neon Run:', error);
+  const loading = document.getElementById('loading');
+  if (loading) loading.textContent = 'UNABLE TO INITIALIZE GAME — RELOAD TO TRY AGAIN';
+});
   const raw = Math.min((now - last) / 1000, CONFIG.GAME.MAX_FRAME_DELTA);
   last = now;
   if (game.shouldTick()) {
