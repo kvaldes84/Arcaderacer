@@ -15,6 +15,8 @@ assert.equal(manifest.start_url, './', 'PWA start URL should be relative for pro
 assert.ok(html.includes('rel="manifest"'), 'HTML should link the PWA manifest');
 assert.ok(html.includes('apple-mobile-web-app-capable'), 'HTML should include iOS home-screen metadata');
 assert.ok(entry.includes("navigator.serviceWorker.register('./service-worker.js')"), 'Game should register its service worker');
+assert.ok(entry.includes('await navigator.serviceWorker.ready'), 'Game should wait for worker control before importing modules');
+assert.ok(entry.includes("import('./renderer.js')"), 'Game modules should load after the service worker can cache them');
 assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should provide an offline navigation fallback');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
