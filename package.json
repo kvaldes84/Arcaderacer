@@ -26,7 +26,10 @@
       "src/**/*",
       "vendor/**/*",
       "electron/**/*",
-      "package.json"
+      "package.json",
+      "manifest.webmanifest",
+      "service-worker.js",
+      "icons/**/*"
     ],
     "directories": {
       "output": "release"
@@ -35,7 +38,10 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ],
       "category": "public.app-category.games",
@@ -48,7 +54,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "signAndEditExecutable": false
