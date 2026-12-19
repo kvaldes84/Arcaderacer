@@ -4,6 +4,10 @@ import { HUD } from './hud.js';
 import { Game } from './game.js';
 import { CONFIG } from './config.js';
 
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(error => console.warn('Offline cache unavailable:', error)));
+}
+
 const container = document.getElementById('game');
 const renderer = new GameRenderer(container);
 const hud = new HUD();
