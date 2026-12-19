@@ -1,9 +1,64 @@
 {
   "name": "neon-run",
+  "productName": "Neon Run",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "description": "Neon Run — Elimination Cup Racer",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
-    "test": "node tests/self-check.js"
+    "test": "node tests/self-check.js && node tests/app-shell-check.cjs",
+    "start": "electron .",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.arcaderacer.neonrun",
+    "productName": "Neon Run",
+    "asar": true,
+    "files": [
+      "index.html",
+      "src/**/*",
+      "vendor/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        }
+      ],
+      "category": "public.app-category.games",
+      "identity": null
+    },
+    "dmg": {
+      "sign": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
