@@ -47,3 +47,15 @@ Road, scenery, pickups, vehicles and UI effects are generated procedurally. Thre
 ## Performance
 
 The game uses a fixed-step simulation, pooled effects, instanced scenery and traffic, shared NPC vehicle geometry/materials, adaptive render resolution and a non-rendering loss fast-forward. Target-phone profiling remains necessary; 60 FPS is not guaranteed.
+
+
+## Installable app and desktop releases
+
+- **PWA:** open the GitHub Pages game over HTTPS and install/add it to the home screen. The app uses standalone/fullscreen display modes and caches same-origin game files for repeat/offline launches.
+- **Windows desktop:** download the `.exe` installer from the GitHub Releases page.
+- **macOS desktop:** download the `.dmg` from GitHub Releases. The release build is separate Intel and Apple Silicon installers.
+- Desktop builds package the game locally and launch in full-screen mode. Press **F11** (or **Esc**) to toggle desktop full-screen.
+- Installers are currently unsigned. Windows SmartScreen and macOS Gatekeeper may show first-run warnings; users must install only releases from this repository. Code signing/notarization can be configured later if signing credentials are obtained.
+- Tag a version as `v1.1.0` (or use the Desktop release workflow manually) to build and publish installers.
+
+The PWA and desktop packages share the same game source. Offline PWA use is limited to resources already cached by a previous online visit.
