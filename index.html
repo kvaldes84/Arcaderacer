@@ -84,8 +84,9 @@
 
   <div id="touch-controls">
     <div class="steer">
-      <button data-control="left" aria-label="Steer left"><i class="left"></i></button>
-      <button data-control="right" aria-label="Steer right"><i class="right"></i></button>
+      <div id="steering-pad" role="slider" aria-label="Progressive steering" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
+        <span class="steering-center"></span><span class="steering-thumb"></span>
+      </div>
     </div>
     <div class="pedals"><button data-control="brake" aria-label="Brake"><i class="brake"></i></button></div>
   </div>

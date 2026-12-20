@@ -10,7 +10,7 @@ import { NpcPlanner } from '../src/ai/NpcPlanner.js';
 import { NpcDriver } from '../src/ai/NpcDriver.js';
 import { YoYoGovernor } from '../src/ai/YoYoGovernor.js';
 import { ScreenManager } from '../src/ui/ScreenManager.js';
-import { mapPhysicalControl } from '../src/input.js';
+import { mapPhysicalControl, normalizeTouchSteer } from '../src/input.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -609,8 +609,18 @@ function checkPhysicalSteeringMapping() {
     'a physical right press must map to the negative world axis seen on the right side of the screen');
   assert.equal(mapPhysicalControl('brake'), 'brake',
     'non-directional controls must remain unchanged');
+  approx(normalizeTouchSteer(50, 0, 100), 0);
+  approx(normalizeTouchSteer(0, 0, 100), 1);
+  approx(normalizeTouchSteer(100, 0, 100), -1);
+  approx(normalizeTouchSteer(48, 0, 100), 0, 1e-8);
+  assert.equal(normalizeTouchSteer(10, 0, 0), 0);
+  assert.equal(normalizeTouchSteer(NaN, 0, 100), 0);
 
   const input = readFileSync('src/input.js', 'utf8');
+  assert.match(input, /normalizeTouchSteer\(e\.clientX,pad\.getBoundingClientRect\(\)\.left,pad\.clientWidth\)/,
+    'touch pad maps horizontal drag to normalized analog steering');
+  assert.match(input, /this\.analogSteer!==null\?this\.analogSteer/,
+    'touch analog steering takes priority while the pad is held');
   assert.match(input, /pointers\.set\(e\.pointerId,\{control:mapPhysicalControl\(el\.dataset\.control\),element:el\}\)/,
     'touch buttons must use the physical steering conversion');
   assert.match(input, /this\.state\[mapPhysicalControl\('left'\)\]/,
@@ -769,6 +779,8 @@ function checkUiMarkupAndMobileRules() {
   assert.match(css, /user-select:none/);
   assert.match(css, /min-width:60px|min-width:48px/);
   assert.match(css, /pointer-events:auto/);
+  assert.match(html, /id="steering-pad"/);
+  assert.match(css, /#steering-pad/);
 }
 
 async function checkHeadlessFastForward() {

@@ -64,6 +64,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #touch-controls{position:absolute;z-index:6;inset:0;pointer-events:none}
 .steer,.pedals{position:absolute;bottom:calc(20px + var(--sb));display:flex;gap:12px;pointer-events:auto}
 .steer{left:18px}
+#steering-pad{position:relative;width:clamp(150px,38vw,230px);height:clamp(60px,13vw,82px);min-height:60px;border:1px solid #ffffff70;border-radius:40px;background:#10152b88;backdrop-filter:blur(5px);pointer-events:auto;overflow:hidden}
+#steering-pad.active{border-color:var(--cyan);background:#10152bcc}
+.steering-center{position:absolute;left:50%;top:18%;height:64%;border-left:1px dashed #ffffff66}
+.steering-thumb{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#51f2e76b;box-shadow:0 0 12px #51f2e755;pointer-events:none}
 .pedals{right:18px;align-items:flex-end}
 #touch-controls button{width:clamp(60px,13vw,82px);height:clamp(60px,13vw,82px);min-width:60px;min-height:60px;border:1px solid #ffffff70;border-radius:50%;background:#10152b88;backdrop-filter:blur(5px);display:grid;place-items:center;pointer-events:auto}
 #touch-controls button.active{background:#51f2e76b;border-color:var(--cyan)}
