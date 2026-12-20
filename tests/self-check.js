@@ -177,7 +177,7 @@ function checkLockedInStateMachine() {
   assert.equal(gridLeader.lockedIn, undefined, 'leader is not seeded into Pending');
   assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
   assert.equal(gridPlayer.lockedIn.pendingBy, gridLeader.id);
-  assert.equal(gridTail.lockedIn.pendingBy, gridPlayer.id, 'each trailing vehicle tracks the nearest car ahead');
+  assert.equal(gridTail.lockedIn.pendingBy, gridLeader.id, 'grid catch-up remains pending until the field leader is re-passed');
   gridPlayer.distance = 1;
   gridController.update([gridLeader, gridPlayer, gridTail], 1 / 60, 1 / 60);
   assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE, 're-passing the grid target cancels seeded Pending');
