@@ -114,7 +114,7 @@ export class LockedInSystem {
     state.activeElapsed = 0;
     state.bonusPP = 0;
     state.collisionClock = clock;
-    if (wasActive) this.telemetry[racer.isPlayer ? 'player' : 'npc'].collisionExits++;
+    if (wasActive) {\n      const telemetry = this.telemetry[racer.isPlayer ? 'player' : 'npc'];\n      telemetry.collisionExits++;\n      telemetry.durationTotal += state.modeDuration;\n    }
     this.events?.emit('lockedInCollisionExit', { racerId: racer.id, clock });
   }
 
