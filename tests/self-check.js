@@ -134,16 +134,18 @@ function checkPlayerSteeringAndNpcCatchup() {
     'a sufficiently trailing rival can target, but not exceed, the common top speed');
 
   const acceleration = new RaceSim({ seed: 0x51EE11 });
+  const accelerationStart = acceleration.getPlayer().distance;
   acceleration.start();
   for (let i = 0; i < 60; i++) acceleration.step(1 / 60, {});
   assert.ok(acceleration.getPlayer().physics.speed > 0, 'player auto-accelerates from rest');
-  assert.ok(acceleration.getPlayer().distance > 0, 'player advances along the track without throttle input');
+  assert.ok(acceleration.getPlayer().distance > accelerationStart,
+    'player advances from the back-grid starting position without throttle input');
 
   const sim = new RaceSim({ seed: 0x51EE12 });
   const player = sim.getPlayer();
-  assert.equal(player.lateral, 0, 'player starts centered at the front of the grid');
-  assert.ok(sim.racers.filter(racer => !racer.isPlayer).every(racer => racer.distance < player.distance),
-    'all opponents start behind the player');
+  assert.equal(player.lateral, 0, 'player starts centered at the back of the grid');
+  assert.ok(sim.racers.filter(racer => !racer.isPlayer).every(racer => racer.distance > player.distance),
+    'all opponents start ahead of the player');
   sim.start();
   for (let i = 0; i < 60; i++) sim.step(1 / 60, { left: true });
   assert.ok(player.physics.lateral < -1, 'physics registers leftward steering');
@@ -599,6 +601,68 @@ function checkNpcPassingCommitment() {
     passTargetId: null, passOffset: null }, traffic: [traffic], racers: [racer], curvature: 0 });
   assert.equal(clear.passTargetId, null,
     'planner releases the pass after the target is no longer ahead');
+}
+
+function checkNpcPlannerAvoidsTrafficAndRacerConflict() {
+  const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
+  const npc = {
+    id: 'npc-conflict', alive: true, distance: 100, lateral: 0,
+    physics: { speed: 70 }, aiProfile: { reactionDelay: 0 }
+  };
+  const traffic = { id: 'traffic-block', z: 155, speed: 25, lane: 0 };
+  const rival = {
+    id: 'rival-block', alive: true, distance: 152, lateral: 4.5,
+    physics: { speed: 62 }
+  };
+  const plan = planner.plan({
+    racer: npc, driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [traffic], racers: [npc, rival], curvature: 0
+  });
+  assert.notEqual(plan.targetOffset, 0,
+    'NPC avoids the blocked center lane when slower traffic and a rival constrain nearby paths');
+  assert.equal(plan.brake, false,
+    'NPC selects a viable safe lane rather than braking while a safe route remains');
+}
+
+function checkNpcDefensivePositioningAndPersonalities() {
+  const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
+  const npc = {
+    id: 'npc-defender', alive: true, distance: 140, lateral: 0,
+    physics: { speed: 68 }, aiProfile: { reactionDelay: 0, personality: 'defensive' }
+  };
+  const player = {
+    id: 'player', isPlayer: true, alive: true, distance: 100, lateral: -6.5,
+    physics: { speed: 78 }
+  };
+  const driver = { targetOffset: 0, passTargetId: null, passOffset: null };
+  const defensive = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
+  assert.equal(defensive.defending, true,
+    'NPC recognizes a faster player closing from behind inside its defensive lookback');
+  assert.ok(defensive.targetOffset < 0,
+    'defensive NPC shades toward the player line to discourage an easy pass');
+  player.distance = 40;
+  const distant = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
+  assert.equal(distant.defending, false,
+    'NPC does not defend against a player outside its lookback window');
+  player.distance = 100;
+  player.physics.speed = 60;
+  const notClosing = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
+  assert.equal(notClosing.defending, false,
+    'NPC does not defend when the player is not closing');
+  const cup = new CupState(0xDEFACE);
+  const sim = new RaceSim({ seed: 303, roster: cup.racers });
+  assert.ok(sim.racers.findIndex(item => item.isPlayer) === sim.racers.length - 1,
+    'player starts behind all NPC opponents');
+  assert.ok(sim.racers.filter(item => !item.isPlayer).every(item => item.distance > sim.getPlayer().distance),
+    'every NPC starts ahead of the player');
+  const profiles = sim.racers.filter(item => !item.isPlayer).map(item => item.aiProfile.personality);
+  assert.ok(profiles.every(name => ['cautious', 'balanced', 'aggressive', 'defensive'].includes(name)),
+    'each NPC receives a recognized personality profile');
+  const nextHeat = new RaceSim({ seed: 404, roster: cup.racers });
+  for (const item of sim.racers.filter(item => !item.isPlayer)) {
+    assert.equal(nextHeat.racers.find(other => other.id === item.id).aiProfile.personality,
+      item.aiProfile.personality, 'NPC personality remains stable across heats');
+  }
 }
 
 function checkPersistentNpcIdentityAndSkill() {
@@ -1068,6 +1132,8 @@ checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkNpcPassingCommitment();
 checkNpcTrafficPathingRegression();
+checkNpcDefensivePositioningAndPersonalities();
+checkNpcPlannerAvoidsTrafficAndRacerConflict();
 checkSpeedDisplayCalibration();
 checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();

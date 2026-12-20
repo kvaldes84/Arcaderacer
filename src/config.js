@@ -86,7 +86,11 @@ export const CONFIG = Object.freeze({
     passTriggerRange: 3.2, // Only commit when slower traffic materially blocks the current path.
     passClearance: 3.5, // Minimum lateral center separation for the passing line.
     passCommitGap: 14, // Keep the passing commitment until the target is safely behind.
-    passCommitPenalty: 18 // Discourage switching sides once a pass is committed.
+    passCommitPenalty: 18, // Discourage switching sides once a pass is committed.
+    defenseLookback: 54, // Defend only against a player close enough to mount a credible challenge.
+    defenseClosingSpeed: 1.5, // Ignore a player who is not gaining on the NPC.
+    defenseOffset: 1.2, // Position just inside the player's current line, without attempting contact.
+    defensePenalty: 2.4 // Strong enough to influence line choice, subordinate to collision safety.
   },
   CAR: {
     ACCELERATION: 34,
