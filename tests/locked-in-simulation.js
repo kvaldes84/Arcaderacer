@@ -81,7 +81,12 @@ function choosePlayerControls(sim, profile, step, rng) {
       nearestThreat = Math.min(nearestThreat, gap);
     }
   }
-  return { steer, brake: nearestThreat < (expert ? 10 : 8) ? (expert ? 0.35 : 0.25) : 0 };
+  if (expert) {
+    // Clean expert: hold a stable line and brake early for a blocked lane.
+    // Rivals may pass, which exercises Locked In without relying on risky weaving.
+    return { steer: 0, brake: nearestThreat < 18 ? 0.65 : nearestThreat < 26 ? 0.3 : 0 };
+  }
+  return { steer, brake: nearestThreat < 8 ? 0.25 : 0 };
 }
 
 function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = false) {
