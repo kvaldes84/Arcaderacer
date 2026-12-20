@@ -142,11 +142,28 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           delayedRival = sim.racers.find(racer => racer.alive && racer !== player) || null;
         }
         if (delayedRival) {
-          // The held-back rival passes physically while the player is slowed by the impact.
+          // Keep the recovery test to one impact and one physical pass. The rival
+          // passes in an adjacent lane while the player is still speed-limited.
+          player.physics.lateral = 0;
+          player.physics.lateralVelocity = 0;
+          player.lateral = 0;
+          player.physics.barrierCooldown = 100;
           delayedRival.distance = player.distance - 3;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.cooldown = 0;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
+          delayedRival.physics.lateral = 3;
+          delayedRival.physics.lateralVelocity = 0;
+          delayedRival.lateral = 3;
+          delayedRival.physics.barrierCooldown = 100;
+          let aheadOffset = 100;
+          for (const rival of sim.racers) {
+            if (!rival.alive || rival === player || rival === delayedRival) continue;
+            rival.distance = player.distance + aheadOffset;
+            rival.previousDistance = rival.distance;
+            rival.physics.barrierCooldown = 100;
+            aheadOffset += 40;
+          }
         }
         collisionInjected = true;
       }
