@@ -88,6 +88,35 @@ export class NpcPlanner {
       const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
       projectedTraffic.push(projectFrame(time));
     }
+    const sweptSegmentsByFrame = projectedTraffic.slice(1).map((frame, frameIndex) => {
+      const previousFrame = projectedTraffic[frameIndex];
+      const segments = [];
+      const collect = (priorItems, nextItems) => {
+        for (let index = 0; index < nextItems.length; index++) {
+          const prior = priorItems[index];
+          const next = nextItems[index];
+          if (!prior || !next) continue;
+          const longitudinalRange = intervalWithin(
+            prior.longitudinal, next.longitudinal, this.config.collisionWindow
+          );
+          if (!longitudinalRange) continue;
+          const delta = next.longitudinal - prior.longitudinal;
+          const crossing = prior.longitudinal > 0 && delta < -1e-9
+            ? prior.longitudinal / -delta : null;
+          segments.push({
+            priorX: prior.x,
+            nextX: next.x,
+            priorLongitudinal: prior.longitudinal,
+            nextLongitudinal: next.longitudinal,
+            longitudinalRange,
+            crossing: crossing !== null && crossing >= 0 && crossing <= 1 ? crossing : null
+          });
+        }
+      };
+      collect(previousFrame.traffic, frame.traffic);
+      collect(previousFrame.racers, frame.racers);
+      return segments;
+    });
     let bestAny = null;
     let bestSafe = null;
     for (let i = 0; i < this.config.candidateCount; i++) {
@@ -109,6 +138,7 @@ export class NpcPlanner {
       let minTtc = Infinity;
       let collision = false;
       let previous = null;
+      let frameIndex = 0;
       for (const frame of projectedTraffic) {
         const { time } = frame;
         const activeTime = Math.max(0, time - reactionDelay);
@@ -150,45 +180,37 @@ export class NpcPlanner {
             (this.config.lookaheadSeconds * 0.45));
           const previousLateral = current + (target - current) * previousBlend;
           const previousOwnX = previous.ownRoadX + previousLateral;
-          const sweptCheck = (priorItems, currentItems, lateralMargin, penalty) => {
-            for (let index = 0; index < currentItems.length; index++) {
-              const prior = priorItems[index];
-              const next = currentItems[index];
-              if (!prior || !next) continue;
-              const priorSide = prior.x - previousOwnX;
-              const nextSide = next.x - ownX;
-              const overlap = sweptOverlap(
-                prior.longitudinal, next.longitudinal,
-                priorSide, nextSide,
-                this.config.collisionWindow,
-                lateralMargin
-              );
-              if (overlap) {
+          const segments = sweptSegmentsByFrame[frameIndex - 1];
+          for (const segment of segments) {
+            const sideStart = segment.priorX - previousOwnX;
+            const sideEnd = segment.nextX - ownX;
+            const lateralRange = intervalWithin(
+              sideStart, sideEnd, CONFIG.TRAFFIC.COLLISION_LATERAL
+            );
+            if (lateralRange) {
+              const low = Math.max(segment.longitudinalRange[0], lateralRange[0]);
+              const high = Math.min(segment.longitudinalRange[1], lateralRange[1]);
+              if (low < high) {
                 collision = true;
-                const mid = (overlap[0] + overlap[1]) * 0.5;
-                const closestLongitudinal = Math.abs(prior.longitudinal +
-                  (next.longitudinal - prior.longitudinal) * mid);
-                cost += penalty * (1 - Math.min(1, closestLongitudinal / this.config.collisionWindow));
-              }
-              const longitudinalDelta = next.longitudinal - prior.longitudinal;
-              if (prior.longitudinal > 0 && longitudinalDelta < -1e-9) {
-                const crossing = prior.longitudinal / -longitudinalDelta;
-                if (crossing >= 0 && crossing <= 1) {
-                  const sideAtCrossing = priorSide + (nextSide - priorSide) * crossing;
-                  if (Math.abs(sideAtCrossing) < lateralMargin + this.config.ttcLateralMargin) {
-                    const crossingTime = previous.time + (time - previous.time) * crossing;
-                    minTtc = Math.min(minTtc, crossingTime);
-                  }
-                }
+                const mid = (low + high) * 0.5;
+                const closestLongitudinal = Math.abs(segment.priorLongitudinal +
+                  (segment.nextLongitudinal - segment.priorLongitudinal) * mid);
+                cost += this.config.trafficCollisionPenalty *
+                  (1 - Math.min(1, closestLongitudinal / this.config.collisionWindow));
               }
             }
-          };
-          sweptCheck(previous.traffic, frame.traffic,
-            CONFIG.TRAFFIC.COLLISION_LATERAL, this.config.trafficCollisionPenalty);
-          sweptCheck(previous.racers, frame.racers,
-            CONFIG.TRAFFIC.COLLISION_LATERAL, this.config.trafficCollisionPenalty);
+            if (segment.crossing !== null) {
+              const sideAtCrossing = sideStart + (sideEnd - sideStart) * segment.crossing;
+              if (Math.abs(sideAtCrossing) <
+                  CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+                const crossingTime = previous.time + (time - previous.time) * segment.crossing;
+                minTtc = Math.min(minTtc, crossingTime);
+              }
+            }
+          }
         }
         previous = frame;
+        frameIndex++;
       }
       const safe = !collision && minTtc >= this.config.minTtc;
       const candidate = { targetOffset: target, cost, minTtc };
