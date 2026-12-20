@@ -46,6 +46,7 @@ export class LockedInController {
     for (let i = 0; i < racers.length; i++) {
       if (!racers[i].lockedIn) racers[i].lockedIn = this.createState();
     }
+    if (!this.config.enabled) return;
     let last = null;
     for (let i = 0; i < racers.length; i++) {
       const racer = racers[i];
