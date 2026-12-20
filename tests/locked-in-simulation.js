@@ -65,6 +65,7 @@ function choosePlayerControls(sim, profile, step, rng) {
 }
 
 function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) {
+  let delayedRival = null;
   const difficulty = profile === 'novice' ? 'EASY' : profile === 'expert' ? 'HARD' : 'NORMAL';
   const sim = new RaceSim({
     seed,
@@ -105,6 +106,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
+    if (profile === 'novice' && enabled && !collisionInjected && delayedRival?.alive) delayedRival.physics.speed = 40;
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     sim.step(DT, controls);
     if (profile === 'novice' && enabled && !collisionInjected) {
