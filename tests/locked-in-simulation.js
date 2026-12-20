@@ -119,6 +119,38 @@ function runRace(seed, enabled, profile = null) {
   };
 }
 
+function summarizeLockedIn(results) {
+  const output = {};
+  for (const group of ['player', 'npc']) {
+    let activations = 0;
+    let durationTotal = 0;
+    let collisionExits = 0;
+    let bonusSeconds = 0;
+    let finishPositionTotal = 0;
+    let finishCount = 0;
+    for (const race of results) {
+      const metrics = race.lockedIn?.[group];
+      if (!metrics) continue;
+      activations += metrics.activationCount;
+      durationTotal += metrics.averageDuration * metrics.activationCount;
+      collisionExits += metrics.collisionExitRate * metrics.activationCount;
+      bonusSeconds += metrics.averageBonusPP * metrics.averageDuration * metrics.activationCount;
+      if (metrics.averageFinishPosition !== null) {
+        finishPositionTotal += metrics.averageFinishPosition;
+        finishCount++;
+      }
+    }
+    output[group] = {
+      activationCount: activations,
+      averageDuration: activations ? durationTotal / activations : 0,
+      collisionExitRate: activations ? collisionExits / activations : 0,
+      averageBonusPP: durationTotal ? bonusSeconds / durationTotal : 0,
+      averageFinishPosition: finishCount ? finishPositionTotal / finishCount : null
+    };
+  }
+  return output;
+}
+
 function summarizeAi(results) {
   const winsByStart = [1, 2, 3, 4, 5].map(position => ({
     position,
@@ -130,7 +162,8 @@ function summarizeAi(results) {
     averageGap: results.reduce((sum, race) => sum + race.avgFieldGap, 0) / results.length,
     maximumGap: Math.max(...results.map(race => race.maxFieldGap)),
     winnerSpread: Math.max(...winsByStart.map(item => item.wins)) -
-      Math.min(...winsByStart.map(item => item.wins))
+      Math.min(...winsByStart.map(item => item.wins)),
+    lockedInTelemetry: summarizeLockedIn(results)
   };
 }
 
@@ -142,7 +175,8 @@ function summarizePlayer(results) {
     averageGap: results.reduce((sum, race) => sum + race.playerAvgGap, 0) / results.length,
     maximumGap: Math.max(...results.map(race => race.playerMaxGap)),
     leadShare: results.reduce((sum, race) => sum + race.leadShare, 0) / results.length,
-    within300mShare: results.reduce((sum, race) => sum + race.withinGapShare, 0) / results.length
+    within300mShare: results.reduce((sum, race) => sum + race.withinGapShare, 0) / results.length,
+    lockedInTelemetry: summarizeLockedIn(results)
   };
 }
 
