@@ -122,7 +122,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         if (delayedRival?.alive) {
           // Keep the re-pass physically simulated but tightly controlled: a rival
           // is placed just behind the slowed player and then runs at the 100% cap.
-          delayedRival.distance = player.distance - 20;
+          delayedRival.distance = player.distance - 3;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
         }
