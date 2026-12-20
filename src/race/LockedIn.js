@@ -247,8 +247,6 @@ export class LockedInController {
       this.metrics.totalDuration += state.activeDuration;
       this.metrics.totalBonusSeconds += state.totalBonusSeconds;
       this.metrics.samples++;
-      state.activeDuration = 0;
-      state.totalBonusSeconds = 0;
     }
   }
 
