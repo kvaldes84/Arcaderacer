@@ -213,6 +213,7 @@ export class Game {
       heat,
       roster: this.cup.racers,
       difficulty: this.difficulty,
+      equalBaseline: this.lockedInDebug.enabled,
       ruleset: RULESET,
       roadXAt: roadX
     });
