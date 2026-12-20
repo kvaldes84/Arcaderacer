@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-export class YoYoGovernor {
+export class RacePaceGovernor {
   constructor(config = CONFIG.YOYO, maxSpeed = CONFIG.CAR.MAX_SPEED) {
     this.config = config;
     this.maxSpeed = maxSpeed;
@@ -52,13 +52,13 @@ export class YoYoGovernor {
   }
 
   targetFor(npc, reference) {
+    const minimum = this.maxSpeed * this.config.floorFrac;
+    const maximum = Math.min(this.maxSpeed, this.maxSpeed * this.config.capFrac);
     const raw = clamp(
       this.referenceAverage * (1 + npc.aiProfile.skillOffset + this.gapTerm(npc, reference)),
-      this.maxSpeed * this.config.floorFrac,
-      this.maxSpeed * this.config.capFrac
+      minimum,
+      maximum
     );
-    const minimum = this.maxSpeed * this.config.floorFrac;
-    const maximum = this.maxSpeed * this.config.capFrac;
     const previous = this.filtered.get(npc.id) ?? clamp(npc.physics.speed, minimum, maximum);
     const alpha = 1 - Math.exp(-(1 / this.config.updateHz) / this.config.filterTau);
     const filtered = previous + (raw - previous) * alpha;
@@ -70,3 +70,6 @@ export class YoYoGovernor {
     this.filtered.delete(id);
   }
 }
+
+// Backward-compatible export for older imports; race pacing replaces the former yo-yo boost.
+export { RacePaceGovernor as YoYoGovernor };
