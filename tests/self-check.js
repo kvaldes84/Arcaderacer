@@ -588,6 +588,15 @@ function checkSweptTrafficCollision() {
     'near-miss envelope adds only a small body-edge clearance');
 }
 
+function checkPickupSpawnWithEmptyTrafficPool() {
+  const sim = new RaceSim({ seed: 0xBEEF });
+  sim.traffic.length = 0;
+  assert.doesNotThrow(() => sim.spawnPickup(CONFIG.TIME.PICKUP_EVERY_NTH_INTERVAL, 0),
+    'pickup scheduling must tolerate a temporarily empty traffic pool');
+  assert.equal(sim.pickup, null,
+    'no pickup is advertised when its required adjacent-lane obstacle is unavailable');
+}
+
 function checkPickupAndFirstTouch() {
   const sim = new RaceSim({ seed: 404 });
   sim.spawnPickup(2, 0);
@@ -1484,6 +1493,7 @@ checkCloseCallAwardAndLockouts();
 checkStoppedPlayerNearMiss();
 checkTrafficImpact();
 checkSweptTrafficCollision();
+checkPickupSpawnWithEmptyTrafficPool();
 checkPickupAndFirstTouch();
 checkRacerContactIsPhysical();
 checkNpcLaunchHoldsGridLanesUntilFirstPlan();
