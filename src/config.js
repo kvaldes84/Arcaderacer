@@ -89,7 +89,7 @@ export const CONFIG = Object.freeze({
     DRAG: 8,
     MAX_SPEED,
     STEERING: 19,
-    HIGH_SPEED_STEERING: 0.66,
+    HIGH_SPEED_STEERING: 0.5,
     OFFROAD_DRAG: 35,
     COLLISION_SPEED_LOSS: 24,
     COLLISION_SPIN: 2.8,
