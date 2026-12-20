@@ -13,6 +13,20 @@ export class NpcPlanner {
     const half = CONFIG.ROAD.HALF_WIDTH - 1.35;
     const current = state.racer.lateral;
     const preferred = clamp(-Math.sign(state.curvature || 0) * 0.7, -1.2, 1.2);
+    const obstacles = [
+      ...state.traffic.map(item => ({ id: item.id, distance: item.z, speed: item.speed, lateral: item.lane })),
+      ...state.racers.filter(item => item.alive && item.id !== state.racer.id)
+        .map(item => ({ id: item.id, distance: item.distance, speed: item.physics.speed, lateral: item.lateral }))
+    ];
+    const committed = state.driver.passTargetId
+      ? obstacles.find(item => item.id === state.driver.passTargetId)
+      : null;
+    const target = committed || obstacles
+      .filter(item => item.distance > state.racer.distance &&
+        item.distance - state.racer.distance < this.config.passLookahead &&
+        state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
+        Math.abs(item.lateral - current) < 5.5)
+      .sort((a, b) => a.distance - b.distance)[0] || null;
     let bestAny = null;
     let bestSafe = null;
     for (let i = 0; i < this.config.candidateCount; i++) {
@@ -20,6 +34,14 @@ export class NpcPlanner {
       let cost = Math.abs(target - current) * this.config.lateralPenalty;
       cost += Math.abs(target - state.driver.targetOffset) * this.config.hysteresis;
       cost += Math.abs(target - preferred) * this.config.racingLinePenalty;
+      if (committed && Number.isFinite(state.driver.passOffset)) {
+        cost += Math.abs(target - state.driver.passOffset) * this.config.passCommitPenalty;
+      }
+      if (target && target.distance > state.racer.distance &&
+          target.distance - state.racer.distance < this.config.passLookahead) {
+        const passClear = Math.abs(target - target.lateral) >= this.config.passClearance;
+        if (!passClear) cost += this.config.trafficCollisionPenalty * 0.08;
+      }
       let minTtc = Infinity;
       let collision = false;
       for (let step = 1; step <= this.config.lookaheadSteps; step++) {
@@ -69,7 +91,10 @@ export class NpcPlanner {
     return {
       targetOffset: chosen ? chosen.targetOffset : current,
       brake: !bestSafe,
-      minTtc: chosen?.minTtc ?? Infinity
+      minTtc: chosen?.minTtc ?? Infinity,
+      passTargetId: target?.id ?? null,
+      passOffset: target ? (committed && Number.isFinite(state.driver.passOffset)
+        ? state.driver.passOffset : chosen?.targetOffset ?? current) : null
     };
   }
 }
