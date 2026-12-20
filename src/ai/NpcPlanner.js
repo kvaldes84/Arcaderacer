@@ -59,7 +59,8 @@ export class NpcPlanner {
           const otherZ = item.distance + item.physics.speed * time;
           return {
             longitudinal: otherZ - ownDistance,
-            x: this.roadXAt(otherZ) + item.lateral
+            x: this.roadXAt(otherZ) + item.lateral,
+            speed: item.physics.speed
           };
         });
       projectedTraffic.push({ time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame });
@@ -110,9 +111,14 @@ export class NpcPlanner {
           const { longitudinal } = obstacle;
           const side = Math.abs(obstacle.x - ownX);
           if (Math.abs(longitudinal) < this.config.collisionWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
-            cost += this.config.racerSoftPenalty * (1 - Math.abs(longitudinal) / this.config.collisionWindow);
+            collision = true;
+            cost += this.config.trafficCollisionPenalty * (1 - Math.abs(longitudinal) / this.config.collisionWindow);
           } else if (Math.abs(longitudinal) < this.config.proximityWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2) {
             cost += this.config.racerSoftPenalty * 0.15;
+          }
+          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+            const closing = state.racer.physics.speed - obstacle.speed;
+            if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
         }
       }
