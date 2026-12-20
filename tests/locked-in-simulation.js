@@ -153,6 +153,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           delayedRival.distance = player.distance - 8;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.cooldown = 0;
+          delayedRival.lockedInCollision = false;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
           delayedRival.physics.lateral = 5.5;
           delayedRival.physics.lateralVelocity = 0;
