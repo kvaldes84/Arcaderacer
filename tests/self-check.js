@@ -48,6 +48,23 @@ function checkLockedInStateMachine() {
   assert.equal(controller.capFor(player), 8);
   assert.equal(controller.capFor(closestAhead), 5);
 
+  // Only the last two grid starters receive the anti-stall candidate;
+  // the other racers qualify through actual passes during the race.
+  const seededGridController = new LockedInController(tuning, 5);
+  const seededGrid = [
+    { id: 'grid-leader', alive: true, distance: 100, previousDistance: 100 },
+    { id: 'grid-2', alive: true, distance: 90, previousDistance: 90 },
+    { id: 'grid-3', alive: true, distance: 80, previousDistance: 80 },
+    { id: 'grid-4', alive: true, distance: 70, previousDistance: 70 },
+    { id: 'grid-last', alive: true, distance: 60, previousDistance: 60 }
+  ];
+  seededGridController.beginGrid(seededGrid, 0);
+  assert.equal(seededGrid[0].lockedIn.passCandidateId, null);
+  assert.equal(seededGrid[1].lockedIn.passCandidateId, null);
+  assert.equal(seededGrid[2].lockedIn.passCandidateId, null);
+  assert.equal(seededGrid[3].lockedIn.passCandidateId, 'grid-3');
+  assert.equal(seededGrid[4].lockedIn.passCandidateId, 'grid-4');
+
   // Initial grid order is confirmed for 0.5 seconds, then the full Pending delay.
   controller.beginGrid([player, closestAhead, fartherAhead], 0);
   assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.IDLE);
@@ -76,6 +93,33 @@ function checkLockedInStateMachine() {
   assert.equal(controller.bonusFor(player), 0);
   controller.update([player, closestAhead, fartherAhead], 1 / 60, 11);
   assert.equal(player.lockedIn.bonusPP, 0, 'outside-window stored bonus resets to prevent sandbagging');
+
+  // A different rival who passes during Pending becomes the target and
+  // restarts the clean Pending interval.
+  const retargetController = new LockedInController(tuning, 5);
+  const retargetPlayer = {
+    id: 'retarget-player', isPlayer: true, alive: true,
+    previousDistance: 100, distance: 100, lateral: 0,
+    physics: { speed: 40 }, lockedIn: retargetController.createState()
+  };
+  const originalPasser = {
+    id: 'original-passer', isPlayer: false, alive: true,
+    previousDistance: 110, distance: 110, lateral: 5,
+    physics: { speed: 40 }, lockedIn: retargetController.createState()
+  };
+  const newPasser = {
+    id: 'new-passer', isPlayer: false, alive: true,
+    previousDistance: 99, distance: 101, lateral: -5,
+    physics: { speed: 40 }, lockedIn: retargetController.createState()
+  };
+  const retargetRacers = [retargetPlayer, originalPasser, newPasser];
+  retargetController.setRacers(retargetRacers);
+  retargetController.startPending(retargetPlayer.lockedIn, originalPasser.id, 1);
+  retargetPlayer.lockedIn.pendingRemaining = 1;
+  retargetController.update(retargetRacers, 1 / 60, 1.0167);
+  assert.equal(retargetPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
+  assert.equal(retargetPlayer.lockedIn.pendingBy, newPasser.id);
+  approx(retargetPlayer.lockedIn.pendingRemaining, 3);
 
   // A fresh pass needs to remain ahead for 0.5 seconds before Pending begins.
   const passController = new LockedInController(tuning, 5);
