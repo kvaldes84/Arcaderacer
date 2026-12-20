@@ -1,5 +1,6 @@
 import { RaceSim } from '../src/race/RaceSim.js';
 import { createRng } from '../src/rng/mulberry32.js';
+import { CONFIG } from '../src/config.js';
 
 const DT = 1 / 30;
 const MAX_STEPS = 24000;
@@ -81,6 +82,11 @@ function runRace(seed, enabled, profile = null) {
     for (let i = 0; i < grid.length; i++) {
       grid[i].distance = positions[i];
       grid[i].previousDistance = positions[i];
+    }
+    if (enabled) {
+      // The first rear rival supplies the qualifying pass; the second remains
+      // close enough to re-pass after the scripted collision slows the player.
+      npcs[2].physics.speed = CONFIG.CAR.MAX_SPEED;
     }
   }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
