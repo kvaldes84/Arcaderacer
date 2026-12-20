@@ -92,6 +92,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       // close enough to pass during cooldown after the scripted collision.
       player.physics.speed = 40;
       npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
+      delayedRival = npcs[3];
+      delayedRival.physics.speed = 40;
     }
   }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
