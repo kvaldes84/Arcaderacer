@@ -548,7 +548,12 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /roadX\(worldZ\) - centerX/);
   assert.match(track, /roadY\(worldZ\) - centerY/);
   assert.match(track, /segment\.roadMesh\.geometry = createRoadGeometry\(segment\.start\)/);
-  assert.match(track, /segment\.detailGroup\.rotation\.y/);
+  assert.match(track, /function createRoadsideGeometry\(startZ, offsetX, width, height, offsetY\)/);
+  assert.match(track, /createRoadsideGeometry\(segment\.start, offsetX, width, height, offsetY\)/);
+  assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.strips/);
+  assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.barrierPosts/);
+  assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.dashes/);
+  assert.doesNotMatch(track, /segment\.detailGroup\.rotation\.y/);
   assert.match(track, /segment\.group\.rotation\.set\(0, 0, 0\)/);
   assert.match(track, /const barriers = new THREE\.InstancedMesh/);
   assert.match(track, /const barrierPosts = new THREE\.InstancedMesh/);
