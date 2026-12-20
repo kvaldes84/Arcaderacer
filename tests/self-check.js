@@ -23,10 +23,10 @@ function checkLockedInStateMachine() {
   const tuning = {
     enabled: true, seedGridPending: true, pendingSeconds: 3, collisionCooldownSeconds: 6,
     stepSeconds: 5, initialBonusPP: 1, stepBonusPP: 1, playerCapPP: 8,
-    npcCaps: { EASY: 2, NORMAL: 3, HARD: 3 },
+    npcCaps: { EASY: 2, NORMAL: 4, HARD: 3 },
     maxGap: 300, taperStartGap: 8, taperFullGap: 65, taperCurve: 1, decayPPPerSecond: 1
   };
-  const controller = new LockedInController(tuning, 3);
+  const controller = new LockedInController(tuning, 4);
   const player = {
     id: 'player', isPlayer: true, alive: true,
     previousDistance: 110, distance: 110, lockedIn: controller.createState()
@@ -70,7 +70,7 @@ function checkLockedInStateMachine() {
   controller.config.taperCurve = 2;
   assert.ok(controller.gapFactor(36.5) < defaultGapFactor, 'higher taper exponent reduces mid-range gap effect');
   controller.config.taperCurve = 1;
-  assert.equal(controller.capFor(rival), 3, 'normal-difficulty NPC cap is separately lower than the player cap');
+  assert.equal(controller.capFor(rival), 4, 'normal-difficulty NPC cap is separately lower than the player cap');
 
   // Leaving the qualifying window clears stored charge, preventing sandbagging.
   rival.distance = 410;
