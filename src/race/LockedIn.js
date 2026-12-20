@@ -39,34 +39,45 @@ export class LockedInController {
   }
 
   beginGrid(racers, clock = 0) {
-    // Narrow anti-stall exception: only the last-place starter receives the
-    // initial Pending period. All other vehicles require a recorded pass.
+    // Narrow anti-stall exception: only the last two starters receive an
+    // initial Pending window. Everyone else requires a recorded pass.
     this._clock = clock;
     this.setRacers(racers);
     for (let i = 0; i < racers.length; i++) {
       if (!racers[i].lockedIn) racers[i].lockedIn = this.createState();
     }
-    if (!this.config.enabled || !this.config.seedGridPending) return;
+    if (!this.config.enabled) return;
     let last = null;
+    let secondLast = null;
     for (let i = 0; i < racers.length; i++) {
       const racer = racers[i];
-      if (racer.alive && (!last || racer.distance < last.distance)) last = racer;
+      if (!racer.alive) continue;
+      if (!last || racer.distance < last.distance) {
+        secondLast = last;
+        last = racer;
+      } else if (!secondLast || racer.distance < secondLast.distance) {
+        secondLast = racer;
+      }
     }
-    if (!last) return;
-    let target = null;
-    for (let i = 0; i < racers.length; i++) {
-      const racer = racers[i];
-      if (!racer.alive || racer === last || racer.distance <= last.distance) continue;
-      if (!target || racer.distance < target.distance) target = racer;
+    const seedCount = Math.min(this.config.gridCatchupCount || 0, secondLast ? 2 : 1);
+    for (let rank = 0; rank < seedCount; rank++) {
+      const racer = rank === 0 ? last : secondLast;
+      if (!racer) continue;
+      let target = null;
+      for (let i = 0; i < racers.length; i++) {
+        const candidate = racers[i];
+        if (!candidate.alive || candidate === racer || candidate.distance <= racer.distance) continue;
+        if (!target || candidate.distance < target.distance) target = candidate;
+      }
+      if (!target) continue;
+      const state = racer.lockedIn;
+      state.mode = LOCKED_IN_STATE.PENDING;
+      state.pendingBy = target.id;
+      state.pendingRemaining = this.config.pendingSeconds;
+      state.pendingStartedAt = clock;
+      state.bonusPP = 0;
+      state.stepRemaining = this.config.stepSeconds;
     }
-    if (!target) return;
-    const state = last.lockedIn;
-    state.mode = LOCKED_IN_STATE.PENDING;
-    state.pendingBy = target.id;
-    state.pendingRemaining = this.config.pendingSeconds;
-    state.pendingStartedAt = clock;
-    state.bonusPP = 0;
-    state.stepRemaining = this.config.stepSeconds;
   }
 
   createState() {
