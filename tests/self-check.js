@@ -559,6 +559,9 @@ function checkTrafficImpact() {
   // not a new penalty/crash event and must not restart Locked In recovery.
   player.lockedInCollision = false;
   player.physics.cooldown = 1;
+  traffic.z = player.distance + 0.5;
+  traffic.prevZ = traffic.z;
+  traffic.lane = player.lateral;
   const noPenalty = sim.trafficContact(player, traffic, player.distance, player.lateral);
   assert.equal(noPenalty, true, 'the repeated overlap is still detected physically');
   assert.equal(player.lockedInCollision, false,
