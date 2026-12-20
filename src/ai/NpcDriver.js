@@ -10,6 +10,8 @@ export class NpcDriver {
     this.targetOffset = 0;
     this.planTimer = phase;
     this.brake = false;
+    this.passTargetId = null;
+    this.passOffset = null;
     this.lastTargetSpeed = CONFIG.CAR.MAX_SPEED * 0.8;
     this.controls = { steer: 0, throttle: 1, brake: 0, maxSpeed: CONFIG.CAR.MAX_SPEED };
   }
@@ -27,6 +29,16 @@ export class NpcDriver {
       });
       this.targetOffset = plan.targetOffset;
       this.brake = plan.brake;
+      this.passTargetId = plan.passTargetId;
+      this.passOffset = plan.passOffset;
+      if (this.passTargetId) {
+        const target = [...sim.traffic, ...sim.racers].find(item => item.id === this.passTargetId);
+        const targetDistance = target ? (target.z ?? target.distance) : Infinity;
+        if (!target || targetDistance < racer.distance - CONFIG.NPC.passCommitGap) {
+          this.passTargetId = null;
+          this.passOffset = null;
+        }
+      }
       this.planTimer += 1 / CONFIG.NPC.replanHz;
       if (this.planTimer <= 0) this.planTimer = 1 / CONFIG.NPC.replanHz;
     }
