@@ -86,8 +86,11 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       grid[i].previousDistance = positions[i];
     }
     if (enabled) {
-      // Start below top speed so the nearest rear rival completes the qualifying pass.
+      // A faster first rear rival passes to qualify the player; a second remains
+      // close enough to pass during cooldown after the scripted collision.
       player.physics.speed = 40;
+      npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
+      npcs[2].physics.speed = CONFIG.CAR.MAX_SPEED;
     }
   }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
