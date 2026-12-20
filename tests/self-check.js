@@ -139,6 +139,16 @@ function checkLockedInStateMachine() {
   assert.equal(a.lockedIn.mode, LOCKED_IN_STATE.IDLE);
   assert.equal(a.lockedIn.bonusPP, 0);
 
+  const repeatedPass = new LockedInController(tuning, 3);
+  const activeState = repeatedPass.createState();
+  activeState.mode = LOCKED_IN_STATE.ACTIVE;
+  activeState.bonusPP = 2;
+  repeatedPass.passed(player, rival, activeState);
+  assert.equal(activeState.mode, LOCKED_IN_STATE.ACTIVE,
+    'a later pass does not downgrade an already-active vehicle to Pending');
+  assert.equal(activeState.bonusPP, 2,
+    'a later pass does not erase an already-earned active bonus');
+
   // Losing first place while Decaying starts the normal Pending delay immediately.
   const regain = new LockedInController(tuning, 3);
   const formerLeader = {
