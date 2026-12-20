@@ -64,6 +64,20 @@ export const CONFIG = Object.freeze({
     aheadPenalty: 0.12, // Leading rivals ease off slightly so the player can contest the lead.
     updateHz: 10 // Update race-pacing targets ten times per second.
   },
+  LOCKED_IN: {
+    enabledByDefault: false,
+    pendingSeconds: 3,
+    collisionCooldownSeconds: 6,
+    basePP: 1,
+    stepSeconds: 5,
+    stepPP: 1,
+    playerCapPP: 8,
+    npcCapPP: Object.freeze({ EASY: 3, NORMAL: 4, HARD: 5 }),
+    maxGap: 320,
+    taperDistance: 24,
+    taperCurve: 1.4,
+    decayPPPerSecond: 1
+  },
   NPC: {
     replanHz: 10,
     candidateCount: 9,
