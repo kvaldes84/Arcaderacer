@@ -150,7 +150,7 @@ export class LockedInController {
       Math.max(0.001, this.config.taperFullGap - this.config.taperStartGap),
       0, 1
     );
-    return smoothstep(normalized);
+    return Math.pow(smoothstep(normalized), this.config.taperCurve ?? 1);
   }
 
   update(racers, dt, clock) {
