@@ -104,12 +104,15 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     player.physics.spin = 0;
     player.physics.barrierCooldown = 100;
     player.lateral = 0;
+    for (let i = 0; i < npcs.length; i++) {
+      const laneOffset = player.lateral + (i % 2 === 0 ? 2.5 : 5.5);
+      npcs[i].physics.lateral = laneOffset;
+      npcs[i].physics.lateralVelocity = 0;
+      npcs[i].lateral = laneOffset;
+      npcs[i].driver.targetOffset = laneOffset;
+      npcs[i].driver.planTimer = 100;
+    }
     npcs[0].physics.speed = CONFIG.CAR.MAX_SPEED;
-    npcs[0].physics.lateral = player.lateral + 2.5;
-    npcs[0].physics.lateralVelocity = 0;
-    npcs[0].lateral = player.lateral + 2.5;
-    npcs[0].driver.targetOffset = player.lateral + 2.5;
-    npcs[0].driver.planTimer = 100;
     npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
     delayedRival = npcs[3];
     delayedRival.physics.speed = 40;
