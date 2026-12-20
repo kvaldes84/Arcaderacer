@@ -126,6 +126,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   assert.ok(finalGap >= initialGap - 2, 'equal-speed clean racers must not create an artificial catch-up speed advantage');
 
   pace.governor.referenceAverage = CONFIG.CAR.MAX_SPEED * 0.8;
+  paceNpc.aiProfile.skillOffset = 0.03;
   paceNpc.distance = pacePlayer.distance - 500;
   pace.governor.filtered.delete(paceNpc.id);
   assert.equal(pace.governor.targetFor(paceNpc, pacePlayer), CONFIG.CAR.MAX_SPEED,
