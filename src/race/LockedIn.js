@@ -10,7 +10,7 @@ export const LOCKED_IN_STATE = Object.freeze({
 
 export class LockedInController {
   constructor(config, npcCap = config.npcCaps.NORMAL) {
-    this.config = config;
+    this.config = { ...config };
     this.npcCap = npcCap;
     this.metrics = {
       activations: 0,
@@ -125,14 +125,27 @@ export class LockedInController {
   beginGrid(racers, clock = 0) {
     if (this._racers !== racers) this.setRacers(racers);
     this._clock = clock;
-    if (!this.config.enabled) return;
+    if (!this.config.enabled || !this.config.seedGridPending) return;
 
-    // A vehicle that starts behind another vehicle has already been behind it
-    // from the opening grid. Confirm that relationship for 0.5 seconds before
-    // starting the normal three-second Pending timer.
+    // Anti-stall exception: only the configured last starters get an opening
+    // pass candidate. It still requires 0.5 seconds of stable lead, then runs
+    // the normal Pending timer and the global five-second race-start grace.
+    let last = null;
+    let secondLast = null;
     for (let i = 0; i < racers.length; i++) {
       const racer = racers[i];
       if (!racer.alive) continue;
+      if (!last || this.isAhead(last, racer)) {
+        secondLast = last;
+        last = racer;
+      } else if (!secondLast || this.isAhead(secondLast, racer)) {
+        secondLast = racer;
+      }
+    }
+    const seedCount = Math.min(this.config.gridCatchupCount || 0, secondLast ? 2 : 1);
+    for (let rank = 0; rank < seedCount; rank++) {
+      const racer = rank === 0 ? last : secondLast;
+      if (!racer) continue;
       const ahead = this.directlyAheadRacer(racer);
       if (!ahead) continue;
       const state = racer.lockedIn;
@@ -162,7 +175,17 @@ export class LockedInController {
   }
 
   passed(racer, other, state = racer.lockedIn) {
-    if (!state || state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.PENDING) return;
+    if (!state || state.mode === LOCKED_IN_STATE.ACTIVE) return;
+    if (state.mode === LOCKED_IN_STATE.PENDING) {
+      // If a different rival becomes the car directly ahead during Pending,
+      // track that new passer and restart the clean three-second interval.
+      if (state.pendingBy !== other.id) {
+        state.pendingBy = other.id;
+        state.pendingRemaining = this.config.pendingSeconds;
+        state.pendingStartedAt = this._clock;
+      }
+      return;
+    }
     if (state.passCandidateId) {
       const current = this.findAliveRacer(state.passCandidateId);
       if (current && this.isAhead(current, racer) && !this.isAhead(current, other)) return;
