@@ -18,3 +18,5 @@ jobs:
         run: find src tests electron -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
       - name: Run game and app-shell regression checks
         run: npm test
+      - name: Run paired 100-race Locked In simulation
+        run: npm run test:locked-in-sim
