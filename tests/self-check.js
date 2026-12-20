@@ -441,8 +441,12 @@ function checkRacerContactIsPhysical() {
     b.alive = true;
     a.distance = aDistance;
     b.distance = bDistance;
+    a.previousDistance = aDistance;
+    b.previousDistance = bDistance;
     a.lateral = 0;
     b.lateral = 0.5;
+    a.previousLateral = 0;
+    b.previousLateral = 0.5;
     a.physics.speed = 62;
     b.physics.speed = 60;
     a.physics.spin = 0;
