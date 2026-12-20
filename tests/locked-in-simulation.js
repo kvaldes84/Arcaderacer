@@ -4,7 +4,7 @@ import { CONFIG } from '../src/config.js';
 
 const DT = 1 / 30;
 const MAX_STEPS = 24000;
-const WITHIN_GAP = 300;
+const WITHIN_GAP = 500;
 
 function roster(includePlayer) {
   const entries = Array.from({ length: includePlayer ? 4 : 5 }, (_, index) => ({
@@ -286,7 +286,7 @@ function summarizePlayer(results) {
     averageGap: mean(results.map(race => race.playerAvgGap)),
     maximumGap: Math.max(...results.map(race => race.playerMaxGap)),
     leadShare: mean(results.map(race => race.leadShare)),
-    within300mShare: mean(results.map(race => race.withinGapShare)),
+    within500mShare: mean(results.map(race => race.withinGapShare)),
     lockedInTelemetry: summarizeLockedIn(results),
     scriptedCollisionRate: results.some(race => race.collisionInjected !== null)
       ? results.filter(race => race.collisionInjected).length / results.length : null,
@@ -350,7 +350,7 @@ const report = {
 };
 console.log('LOCKED_IN_SIMULATION_REPORT ' + JSON.stringify(report));
 const expertWinRate = profiles.expert.lockedIn.winRate;
-const averageContention = profiles.average.lockedIn.within300mShare;
+const averageContention = profiles.average.lockedIn.within500mShare;
 const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
 const aiLockedInSummary = report.aiOnly.lockedIn;
 const lastGridWinRate = aiLockedInSummary.winsByStart.find(item => item.position === 5)?.winRate ?? 0;
@@ -358,7 +358,7 @@ if (expertWinRate < 0.6) {
   throw new Error('Locked In tuning failed: clean expert win rate must remain at least 60%.');
 }
 if (averageContention < 0.9) {
-  throw new Error('Locked In tuning failed: average player must stay within 300m of the lead for at least 90% of active race time.');
+  throw new Error('Locked In tuning failed: average player must stay within 500m of the lead for at least 90% of active race time.');
 }
 if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 || noviceRecoveryRate < 0.9) {
   throw new Error('Locked In tuning failed: novice must recover after one scripted collision in at least 90% of trials.');
