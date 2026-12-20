@@ -672,6 +672,15 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
   assert.match(vehicles, /pivot\.userData\.front/);
   assert.match(vehicles, /pivot\.userData\.tire\.rotation\.x/);
+  assert.match(vehicles, /const fenderGeo = new THREE\.TorusGeometry/);
+  assert.match(vehicles, /root\.add\(steeringPivot\)/,
+    'wheel assemblies are independent of sprung body motion');
+  assert.match(vehicles, /motion\.phase \+= safeDt/,
+    'suspension animation is time-step based');
+  assert.match(vehicles, /const lateralLoad = THREE\.MathUtils\.clamp/,
+    'body roll responds to speed-weighted steering load');
+  assert.match(vehicles, /const acceleration = safeDt > 0/,
+    'body pitch responds to longitudinal acceleration');
   assert.match(vehicles, /VEHICLE_PROFILES/);
   assert.match(vehicles, /profile\.body/);
   assert.doesNotMatch(traffic, /ROOT_GROUND_OFFSET1/);
