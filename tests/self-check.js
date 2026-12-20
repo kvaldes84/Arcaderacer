@@ -20,6 +20,31 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 
 
 
+
+function checkLockedInEqualBaselineFlag() {
+  const legacy = new RaceSim({ seed: 0x1234, equalBaseline: false });
+  const equal = new RaceSim({ seed: 0x1234, equalBaseline: true });
+  assert.equal(legacy.governor.config.floorFrac, CONFIG.RACE_PACING.floorFrac);
+  assert.equal(equal.governor.config.floorFrac, 1);
+  assert.equal(equal.governor.config.capFrac, 1);
+  const leader = equal.racers[0];
+  leader.physics.speed = 30;
+  equal.governor.referenceAverage = 30;
+  for (const racer of equal.racers) {
+    if (racer.isPlayer) continue;
+    const target = equal.governor.targetFor(racer, leader);
+    approx(target, CONFIG.CAR.MAX_SPEED,
+      'flag-on NPC target is the shared 100% top speed');
+  }
+  const legacyNpc = legacy.racers.find(racer => !racer.isPlayer);
+  const legacyLeader = legacy.racers.find(racer => racer.isPlayer);
+  legacy.governor.referenceAverage = 30;
+  const legacyTarget = legacy.governor.targetFor(legacyNpc, legacyLeader);
+  approx(legacyTarget, CONFIG.CAR.MAX_SPEED * CONFIG.RACE_PACING.floorFrac);
+  const game = readFileSync('src/game.js', 'utf8');
+  assert.match(game, /equalBaseline: this\.lockedInDebug\.enabled/);
+}
+
 function checkLockedInStageOneScaffolding() {
   assert.equal(LOCKED_IN_CONFIG.pendingSeconds, 3);
   assert.equal(LOCKED_IN_CONFIG.collisionCooldownSeconds, 6);
@@ -1282,6 +1307,7 @@ async function checkHeadlessFastForward() {
   console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
 }
 
+checkLockedInEqualBaselineFlag();
 checkLockedInStageOneScaffolding();
 checkArcadeLateralDynamics();
 checkSpeedSensitiveSteering();
