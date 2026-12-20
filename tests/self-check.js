@@ -668,10 +668,10 @@ function checkLockedInStateMachine() {
   assert.equal(collisionTrailer.lockedIn.bonusPP, 0,
     'collision immediately resets the active bonus');
   collisionSystem.onPass(collisionLeader, collisionTrailer, 10);
-  collisionSystem.update([collisionLeader, collisionTrailer], 6, 15);
+  collisionSystem.update([collisionLeader, collisionTrailer], 5.9, 15.9);
   assert.equal(collisionTrailer.lockedIn.state, 'Cooldown',
     'cooldown does not expire before six full seconds');
-  collisionSystem.update([collisionLeader, collisionTrailer], 1, 16);
+  collisionSystem.update([collisionLeader, collisionTrailer], 0.1, 16);
   assert.equal(collisionTrailer.lockedIn.state, 'Active',
     'a fresh pass during cooldown permits re-entry exactly when the six-second penalty expires');
 
