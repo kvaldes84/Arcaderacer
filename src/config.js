@@ -58,6 +58,7 @@ export const CONFIG = Object.freeze({
     enabled: false,
     seedGridPending: true,
     pendingSeconds: 3,
+    gridCatchupCount: 2,
     collisionCooldownSeconds: 6,
     stepSeconds: 5,
     initialBonusPP: 1,
