@@ -254,7 +254,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     leadShare: profile ? leadSteps / Math.max(1, playerMeasurementSteps) : null,
     withinGapShare: profile ? withinSteps / Math.max(1, playerMeasurementSteps) : null,
     within300GapShare: profile ? within300Steps / Math.max(1, playerMeasurementSteps) : null,
-    withinBonusWindowShare: profile ? withinBonusWindowSteps / Math.max(1, playerMeasurementSteps) : null,
+    withinMaxGapOfLeaderShare: profile ? withinBonusWindowSteps / Math.max(1, playerMeasurementSteps) : null,
     collisionInjected: profile === 'novice' && enabled ? collisionInjected : null,
     collisionRecovered: profile === 'novice' && enabled ? collisionRecovered : null,
     recoveryPassObserved: profile === 'novice' && enabled ? recoveryPassObserved : null,
@@ -328,7 +328,7 @@ function summarizePlayer(results) {
     leadShare: mean(results.map(race => race.leadShare)),
     within500mShare: mean(results.map(race => race.withinGapShare)),
     within300mShare: mean(results.map(race => race.within300GapShare)),
-    within500mBonusWindowShare: mean(results.map(race => race.withinBonusWindowShare)),
+    withinMaxGapOfLeaderShare: mean(results.map(race => race.withinMaxGapOfLeaderShare)),
     lockedInTelemetry: summarizeLockedIn(results),
     scriptedCollisionRate: results.some(race => race.collisionInjected !== null)
       ? results.filter(race => race.collisionInjected).length / results.length : null,
@@ -398,7 +398,7 @@ const report = {
 };
 console.log('LOCKED_IN_SIMULATION_REPORT ' + JSON.stringify(report));
 const expertWinRate = profiles.expert.lockedIn.winRate;
-const averageContention = profiles.average.lockedIn.within500mBonusWindowShare;
+const averageContention = profiles.average.lockedIn.withinMaxGapOfLeaderShare;
 const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
 const aiLockedInSummary = report.aiOnly.lockedIn;
 const lastGridWinRate = aiLockedInSummary.winsByStart.find(item => item.position === 5)?.winRate ?? 0;
