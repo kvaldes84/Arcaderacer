@@ -77,6 +77,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   // The novice recovery scenario starts second: one opponent ahead and three behind.
   // This tests recovery after a pass without changing the game's normal player-last grid.
   if (profile === 'novice') {
+    // Isolate the single scripted vehicle impact from unrelated traffic contacts.
+    sim.traffic.length = 0;
     const player = sim.getPlayer();
     const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
     const grid = [npcs[0], player, npcs[1], npcs[2], npcs[3]];
@@ -110,6 +112,11 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   while (!sim.finished && steps < MAX_STEPS) {
     if (profile === 'novice' && enabled && collisionInjected && delayedRival?.alive) delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
+    if (profile === 'novice' && collisionInjected) {
+      controls.steer = 0;
+      controls.brake = 0;
+      controls.throttle = 1;
+    }
     sim.step(DT, controls);
     if (profile === 'novice' && enabled && !collisionInjected) {
       const player = sim.getPlayer();
