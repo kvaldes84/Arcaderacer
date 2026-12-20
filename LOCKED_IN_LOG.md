@@ -105,7 +105,7 @@
 - Need explicit confirmation of any external replay/multiplayer/online leaderboard service, if one exists outside the repository.
 - Need lowest-spec device for Stage 6 profiling.
 - Need explicit user testing of equal baseline and gameplay state transitions.
-- Telemetry is currently emitted in the heat result and developer console; no server-side telemetry collector exists in the current repository.
+- Telemetry is stored in each heat result and logged to the browser console when developer mode is active; no server-side telemetry collector exists in the current repository.
 
 ## Rollback notes
 - Current work is isolated on `feature/locked-in-spec-alignment`, branched from PR #45's then-current head. It is not merged and has not been deployed to production.
