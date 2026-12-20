@@ -181,7 +181,7 @@ export class NpcPlanner {
             (this.config.lookaheadSeconds * 0.45));
           const previousLateral = current + (target - current) * previousBlend;
           const previousOwnX = previous.ownRoadX + previousLateral;
-          const segments = sweptSegmentsByFrame[frameIndex - 1];
+          const segments = sweptSegmentsByFrame[frameIndex];
           for (const segment of segments) {
             const sideStart = segment.priorX - previousOwnX;
             const sideEnd = segment.nextX - ownX;
