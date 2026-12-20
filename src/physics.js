@@ -85,10 +85,10 @@ export class Physics {
       const outwardSpeed = (this.lateralVelocity + this.spin) * side;
       this.lateral = side * barrierLimit;
       if (outwardSpeed > 0) {
+        this.barrierImpactSerial++;
         if (this.barrierCooldown <= 0) {
           this.speed = Math.max(8, this.speed - c.BARRIER_IMPACT_SPEED_LOSS);
           this.barrierCooldown = c.BARRIER_IMPACT_COOLDOWN;
-          this.barrierImpactSerial++;
         }
         this.lateralVelocity = -side * Math.max(3, Math.abs(outwardSpeed) * 0.35);
         this.spin = -side * c.BARRIER_IMPACT_SPIN;
