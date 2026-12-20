@@ -29,6 +29,12 @@ export class Game {
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
     this.difficulty = 'NORMAL';
+    this.lockedInEnabled = CONFIG.LOCKED_IN.enabledByDefault;
+    try {
+      const savedLockedIn = localStorage.getItem('neon-run-locked-in');
+      if (savedLockedIn === 'true') this.lockedInEnabled = true;
+      else if (savedLockedIn === 'false') this.lockedInEnabled = false;
+    } catch {}
     this.distance = 0;
     this.score = 0;
     this.time = CONFIG.GAME.START_TIME;
@@ -197,7 +203,8 @@ export class Game {
       roster: this.cup.racers,
       difficulty: this.difficulty,
       ruleset: RULESET,
-      roadXAt: roadX
+      roadXAt: roadX,
+      lockedInEnabled: this.lockedInEnabled
     });
     this.bindRaceEvents(this.raceSim);
     this.physics = this.raceSim.getPlayer().physics;
