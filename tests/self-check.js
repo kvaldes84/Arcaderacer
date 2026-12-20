@@ -601,6 +601,43 @@ function checkNpcPassingCommitment() {
     'planner releases the pass after the target is no longer ahead');
 }
 
+function checkNpcDefensivePositioningAndPersonalities() {
+  const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
+  const npc = {
+    id: 'npc-defender', alive: true, distance: 140, lateral: 0,
+    physics: { speed: 68 }, aiProfile: { reactionDelay: 0, personality: 'defensive' }
+  };
+  const player = {
+    id: 'player', isPlayer: true, alive: true, distance: 100, lateral: -4.5,
+    physics: { speed: 78 }
+  };
+  const driver = { targetOffset: 0, passTargetId: null, passOffset: null };
+  const defensive = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
+  assert.equal(defensive.defending, true,
+    'NPC recognizes a faster player closing from behind inside its defensive lookback');
+  assert.ok(defensive.targetOffset < 0,
+    'defensive NPC shades toward the player line to discourage an easy pass');
+  player.distance = 40;
+  const distant = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
+  assert.equal(distant.defending, false,
+    'NPC does not defend against a player outside its lookback window');
+  player.distance = 100;
+  player.physics.speed = 60;
+  const notClosing = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
+  assert.equal(notClosing.defending, false,
+    'NPC does not defend when the player is not closing');
+  const cup = new CupState(0xDEFACE);
+  const sim = new RaceSim({ seed: 303, roster: cup.racers });
+  const profiles = sim.racers.filter(item => !item.isPlayer).map(item => item.aiProfile.personality);
+  assert.ok(profiles.every(name => ['cautious', 'balanced', 'aggressive', 'defensive'].includes(name)),
+    'each NPC receives a recognized personality profile');
+  const nextHeat = new RaceSim({ seed: 404, roster: cup.racers });
+  for (const item of sim.racers.filter(item => !item.isPlayer)) {
+    assert.equal(nextHeat.racers.find(other => other.id === item.id).aiProfile.personality,
+      item.aiProfile.personality, 'NPC personality remains stable across heats');
+  }
+}
+
 function checkPersistentNpcIdentityAndSkill() {
   const cup = new CupState(0xCAFE);
   const names = cup.racers.filter(racer => !racer.isPlayer).map(racer => racer.name);
@@ -1068,6 +1105,7 @@ checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkNpcPassingCommitment();
 checkNpcTrafficPathingRegression();
+checkNpcDefensivePositioningAndPersonalities();
 checkSpeedDisplayCalibration();
 checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();
