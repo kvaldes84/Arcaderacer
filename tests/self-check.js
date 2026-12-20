@@ -661,6 +661,20 @@ function checkNpcDefensivePositioningAndPersonalities() {
   const notClosing = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
   assert.equal(notClosing.defending, false,
     'NPC does not defend when the player is not closing');
+
+  // The preferred blocking line is occupied by slower traffic. The NPC must
+  // abandon that defensive line and select a safe route rather than ram traffic.
+  player.physics.speed = 78;
+  const blockingTraffic = { id: 'traffic-on-block-line', z: 150, speed: 25, lane: -5.7 };
+  const trafficAware = planner.plan({
+    racer: npc, driver, traffic: [blockingTraffic], racers: [npc, player], curvature: 0
+  });
+  assert.equal(trafficAware.brake, false,
+    'NPC chooses another viable line when traffic occupies its preferred blocking lane');
+  assert.ok(Math.abs(trafficAware.targetOffset - blockingTraffic.lane) >=
+    CONFIG.TRAFFIC.COLLISION_LATERAL + planner.config.ttcLateralMargin,
+    'defensive positioning yields to traffic collision and time-to-collision risk');
+
   const cup = new CupState(0xDEFACE);
   const sim = new RaceSim({ seed: 303, roster: cup.racers });
   assert.ok(sim.racers.findIndex(item => item.isPlayer) === sim.racers.length - 1,
