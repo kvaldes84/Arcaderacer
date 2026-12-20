@@ -154,6 +154,7 @@ function checkLockedInStateMachine() {
   assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
 
   // Runtime disable clears active state; debug controls operate on authoritative per-racer state.
+  passController.setEnabled(false);
   assert.equal(passController.force('trailing'), false, 'force is unavailable while the feature is disabled');
   passController.setEnabled(true);
   assert.equal(passController.force('trailing'), true);
@@ -1404,6 +1405,8 @@ function checkUiMarkupAndMobileRules() {
   assert.match(html, /id="locked-in-toggle"/, 'settings expose the runtime Locked In flag');
   assert.match(html, /id="reduced-motion-toggle"/, 'settings expose the reduced-motion option');
   assert.match(html, /id="locked-in-indicator"/, 'player HUD has a non-color-only Locked In indicator');
+  assert.match(game, /data-locked-in-action="force"/, 'debug overlay can force Locked In on a selected vehicle');
+  assert.match(game, /data-locked-in-action="reset"/, 'debug overlay can reset Locked In on a selected vehicle');
   assert.match(html, /id="locked-in-fx"/, 'peripheral Locked In effects are isolated from the road UI');
   assert.match(game, /setDifficulty\(difficulty\)/);
   assert.match(game, /setLockedInEnabled\(enabled\)/);
