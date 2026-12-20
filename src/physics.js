@@ -12,6 +12,7 @@ export class Physics {
     this.lateralVelocity = 0;
     this.cooldown = 0;
     this.barrierCooldown = 0;
+    this.barrierImpactSerial = 0;
     this.result = { ratio: 0, offroad: false };
   }
 
@@ -23,6 +24,7 @@ export class Physics {
     this.lateralVelocity = 0;
     this.cooldown = 0;
     this.barrierCooldown = 0;
+    this.barrierImpactSerial = 0;
   }
 
   collide() {
@@ -86,6 +88,7 @@ export class Physics {
         if (this.barrierCooldown <= 0) {
           this.speed = Math.max(8, this.speed - c.BARRIER_IMPACT_SPEED_LOSS);
           this.barrierCooldown = c.BARRIER_IMPACT_COOLDOWN;
+          this.barrierImpactSerial++;
         }
         this.lateralVelocity = -side * Math.max(3, Math.abs(outwardSpeed) * 0.35);
         this.spin = -side * c.BARRIER_IMPACT_SPIN;
