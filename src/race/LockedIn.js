@@ -260,7 +260,7 @@ export class LockedInController {
           continue;
         }
         if (state.pendingStartedAt !== clock) state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
-        if (state.pendingRemaining <= 0 && aheadGap < Infinity) {
+        if (state.pendingRemaining <= 0) {
           this.activate(racer, state, clock);
         }
       } else if (state.mode === LOCKED_IN_STATE.ACTIVE) {
