@@ -79,7 +79,12 @@ export const CONFIG = Object.freeze({
     racerSoftPenalty: 24,
     panicBrake: 0.45, // Minimum brake command when every candidate is unsafe.
     racerContactCooldown: 0.3, // Per-pair soft-contact cooldown.
-    racerContactNudge: 2.5 // Maximum lateral separation impulse in m/s.
+    racerContactNudge: 2.5, // Maximum lateral separation impulse in m/s.
+    passLookahead: 58, // Detect slower traffic early enough to complete a pass.
+    passSpeedDelta: 1.5, // Ignore vehicles that are not meaningfully slower.
+    passClearance: 3.5, // Minimum lateral center separation for the passing line.
+    passCommitGap: 14, // Keep the passing commitment until the target is safely behind.
+    passCommitPenalty: 18 // Discourage switching sides once a pass is committed.
   },
   CAR: {
     ACCELERATION: 34,
