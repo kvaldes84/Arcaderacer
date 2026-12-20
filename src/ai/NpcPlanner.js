@@ -21,7 +21,7 @@ export class NpcPlanner {
     const committed = state.driver.passTargetId
       ? obstacles.find(item => item.id === state.driver.passTargetId)
       : null;
-    const target = committed || obstacles
+    const passTarget = committed || obstacles
       .filter(item => item.distance > state.racer.distance &&
         item.distance - state.racer.distance < this.config.passLookahead &&
         state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
@@ -37,9 +37,9 @@ export class NpcPlanner {
       if (committed && Number.isFinite(state.driver.passOffset)) {
         cost += Math.abs(target - state.driver.passOffset) * this.config.passCommitPenalty;
       }
-      if (target && target.distance > state.racer.distance &&
-          target.distance - state.racer.distance < this.config.passLookahead) {
-        const passClear = Math.abs(target - target.lateral) >= this.config.passClearance;
+      if (passTarget && passTarget.distance > state.racer.distance &&
+          passTarget.distance - state.racer.distance < this.config.passLookahead) {
+        const passClear = Math.abs(target - passTarget.lateral) >= this.config.passClearance;
         if (!passClear) cost += this.config.trafficCollisionPenalty * 0.08;
       }
       let minTtc = Infinity;
@@ -92,8 +92,8 @@ export class NpcPlanner {
       targetOffset: chosen ? chosen.targetOffset : current,
       brake: !bestSafe,
       minTtc: chosen?.minTtc ?? Infinity,
-      passTargetId: target?.id ?? null,
-      passOffset: target ? (committed && Number.isFinite(state.driver.passOffset)
+      passTargetId: passTarget?.id ?? null,
+      passOffset: passTarget ? (committed && Number.isFinite(state.driver.passOffset)
         ? state.driver.passOffset : chosen?.targetOffset ?? current) : null
     };
   }
