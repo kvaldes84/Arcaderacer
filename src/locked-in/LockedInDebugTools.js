@@ -74,6 +74,21 @@ export class LockedInDebugTools {
     state.debugForced = false;
   }
 
+  recordActivation() { this.telemetry.activationCount++; }
+
+  recordExit(reason, durationSeconds = 0) {
+    if (reason === 'collision') this.telemetry.collisionExits++;
+    this.telemetry.durationTotal += Math.max(0, durationSeconds);
+  }
+
+  recordBonus(value) { this.telemetry.bonusTotal += Math.max(0, value); }
+
+  recordFinishImpact(isPlayer, positionDelta) {
+    const key = isPlayer ? 'player' : 'npc';
+    this.telemetry.finishPositionImpact[key] += Number(positionDelta) || 0;
+    this.telemetry.finishPositionImpact.samples++;
+  }
+
   snapshot(racerId) {
     return this.states.get(racerId) || null;
   }
