@@ -292,7 +292,7 @@ export class Game {
     }
     this.effects.update(dt);
     this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed);
-    this.audio.engine(player.physics.speed);
+    this.audio.engine(player.physics.speed, this.lockedInEnabled ? this.raceSim.lockedIn.bonusFor(player) : 0);
     this.updateCupHud();
     this.updatePlacement();
     this.updateDevOverlay();
