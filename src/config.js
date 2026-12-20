@@ -67,7 +67,7 @@ export const CONFIG = Object.freeze({
     npcCaps: { EASY: 1, NORMAL: 5, HARD: 2 },
     maxGap: 500,
     bumperClearance: 4.2,
-    taperStartGap: 0,
+    taperStartGap: 4,
     taperFullGap: 20,
     taperCurve: 0.5,
     decayPPPerSecond: 1
