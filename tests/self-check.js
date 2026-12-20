@@ -667,6 +667,8 @@ function checkRacerContactIsPhysical() {
   assert.equal(rearEnd.a.lastContactAt, 1);
   assert.equal(rearEnd.b.lastContactAt, -Infinity,
     'rear-end contact lockout applies only to the car doing the ramming');
+  assert.equal(rearEnd.a.lockedInCollision, true, 'rammer exits Locked In on vehicle contact');
+  assert.equal(rearEnd.b.lockedInCollision, true, 'vehicle hit from behind also exits Locked In without a speed penalty');
 
   const reversedOrder = makePair(101, 100);
   reversedOrder.sim.resolveRacerContacts();
