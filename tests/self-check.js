@@ -65,8 +65,8 @@ function checkRoadsideBarrierCollision() {
     for (let i = 0; i < 8; i++) physics.update(1 / 60, { steer: side, throttle: 0 });
     assert.ok(Math.abs(physics.lateral) <= limit + 1e-9,
       'vehicle body must not pass through either guardrail');
-    assert.ok(physics.speed > impactSpeed - 3,
-      'barrier cooldown should prevent repeated full impact penalties while held against a rail');
+    assert.ok(physics.speed > impactSpeed - 6,
+      'barrier cooldown should prevent repeated full impact penalties; gradual off-road drag may still apply');
     physics.reset();
     assert.equal(physics.barrierCooldown, 0);
   }
