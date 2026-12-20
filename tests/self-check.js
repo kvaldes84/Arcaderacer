@@ -195,7 +195,7 @@ function checkLockedInStateMachine() {
     'the player starts Pending because the grid places rivals ahead');
   const npc = sim.racers.find(racer => !racer.isPlayer);
   const target = CONFIG.CAR.MAX_SPEED * 1.04;
-  npc.driver.update(sim, npc, 1 / 60, target);
+  npc.driver.update(sim, npc, 1 / 60, target, target);
   assert.equal(npc.driver.controls.maxSpeed, target,
     'NPC driver accepts a temporary speed ceiling above the shared 100% baseline');
   sim.setLockedInEnabled(false);
