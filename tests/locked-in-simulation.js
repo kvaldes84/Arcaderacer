@@ -138,7 +138,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       // full throttle. The paired no-bonus baseline uses the same inputs.
       controls.steer = 0;
       controls.brake = 0;
-      controls.throttle = sim.clock - collisionInjectedAt < 2 ? 0.55 : 1;
+      controls.throttle = sim.clock - collisionInjectedAt < 1 ? 0 : 1;
     }
     sim.step(DT, controls);
     if (profile === 'novice' && !collisionInjected) {
