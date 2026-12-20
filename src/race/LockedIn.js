@@ -230,11 +230,33 @@ export class LockedInController {
     this._racers = racers;
   }
 
+  setEnabled(enabled) {
+    this.config.enabled = !!enabled;
+    if (!enabled) {
+      for (const racer of this._racers || []) {
+        if (racer.lockedIn) racer.lockedIn = this.createState();
+        racer.lockedInCollision = false;
+      }
+    }
+  }
+
+  finalize(racers) {
+    for (const racer of racers) {
+      const state = racer.lockedIn;
+      if (!state || state.activeDuration <= 0) continue;
+      this.metrics.totalDuration += state.activeDuration;
+      this.metrics.totalBonusSeconds += state.totalBonusSeconds;
+      this.metrics.samples++;
+      state.activeDuration = 0;
+      state.totalBonusSeconds = 0;
+    }
+  }
+
   snapshot() {
     const averageDuration = this.metrics.activations
       ? this.metrics.totalDuration / this.metrics.activations : 0;
-    const averageBonus = this.metrics.samples
-      ? this.metrics.totalBonusSeconds / this.metrics.samples : 0;
+    const averageBonus = this.metrics.totalDuration
+      ? this.metrics.totalBonusSeconds / this.metrics.totalDuration : 0;
     return { ...this.metrics, averageDuration, averageBonus };
   }
 }
