@@ -133,7 +133,7 @@ export class RaceSim {
       // racer and collision/planning state begin at the same lateral coordinate.
       racer.physics.lateral = racer.lateral;
       if (!isPlayer) {
-        racer.driver = new NpcDriver(racer.aiProfile, this.roadXAt, (slot % 4) * 0.025 + reactionDelay);
+        racer.driver = new NpcDriver(racer.aiProfile, this.roadXAt, (slot % 4) * 0.025 + reactionDelay, racer.lateral);
       }
       return racer;
     });
