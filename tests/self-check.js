@@ -482,7 +482,7 @@ function checkRacerContactIsPhysical() {
   const swept = makePair(100, 108);
   swept.a.previousDistance = 100;
   swept.b.previousDistance = 108;
-  swept.a.distance = 116;
+  swept.a.distance = 108;
   swept.b.distance = 100;
   swept.a.previousLateral = -4;
   swept.b.previousLateral = 0;
@@ -495,7 +495,7 @@ function checkRacerContactIsPhysical() {
   const separatedWindows = makePair(100, 108);
   separatedWindows.a.previousDistance = 100;
   separatedWindows.b.previousDistance = 108;
-  separatedWindows.a.distance = 116;
+  separatedWindows.a.distance = 108;
   separatedWindows.b.distance = 100;
   separatedWindows.a.previousLateral = -4;
   separatedWindows.b.previousLateral = 0;
