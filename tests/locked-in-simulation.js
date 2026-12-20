@@ -186,7 +186,8 @@ function summarizeLockedIn(results) {
 function summarizeAi(results) {
   const winsByStart = [1, 2, 3, 4, 5].map(position => ({
     position,
-    wins: results.filter(race => race.winnerStartPosition === position).length
+    wins: results.filter(race => race.winnerStartPosition === position).length,
+    winRate: results.filter(race => race.winnerStartPosition === position).length / results.length
   }));
   return {
     races: results.length,
