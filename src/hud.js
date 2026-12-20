@@ -1,4 +1,9 @@
 import { ScreenManager } from './ui/ScreenManager.js';
+import { CONFIG } from './config.js';
+
+export function speedToDisplayMph(speed, unitsPerMile) {
+  return Math.round(speed * 3600 / unitsPerMile * CONFIG.HUD.SPEED_DISPLAY_SCALE);
+}
 
 export class HUD {
   constructor() {
@@ -28,7 +33,7 @@ export class HUD {
     this.timer.textContent = Math.max(0, time).toFixed(1);
     this.timer.classList.toggle('critical', time < 10);
     this.score.textContent = Math.floor(score).toString().padStart(6, '0');
-    this.speed.textContent = Math.round(speed * 3600 / unitsPerMile);
+    this.speed.textContent = speedToDisplayMph(speed, unitsPerMile);
     this.distance.textContent = Math.max(0, miles).toFixed(2);
     const progress = Math.max(0, Math.min(1, (miles - (nextMarker - 1) * markerInterval) / markerInterval));
     this.progress.style.width = (progress * 100) + '%';
