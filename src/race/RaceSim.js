@@ -10,6 +10,16 @@ import { RaceDirector } from './RaceDirector.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+const intervalWithin = (start, end, limit) => {
+  const delta = end - start;
+  if (Math.abs(delta) < 1e-9) return Math.abs(start) < limit ? [0, 1] : null;
+  const a = (-limit - start) / delta;
+  const b = (limit - start) / delta;
+  const low = Math.max(0, Math.min(a, b));
+  const high = Math.min(1, Math.max(a, b));
+  return low < high ? [low, high] : null;
+};
+
 export class RaceSim {
   constructor({
     seed = 1,
@@ -116,7 +126,8 @@ export class RaceSim {
         eliminatedAt: null,
         eliminationCause: null,
         eliminationMarker: null,
-        previousDistance: distance
+        previousDistance: distance,
+        previousLateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5)
       };
       // Physics owns lateral movement; initialize it from the grid slot so the rendered
       // racer and collision/planning state begin at the same lateral coordinate.
@@ -338,18 +349,45 @@ export class RaceSim {
       for (let j = i + 1; j < this.racers.length; j++) {
         const b = this.racers[j];
         if (!b.alive) continue;
-        if (Math.abs(a.distance - b.distance) >= CONFIG.TRAFFIC.COLLISION_DISTANCE) continue;
-        const xA = this.roadXAt(a.distance) + a.lateral;
-        const xB = this.roadXAt(b.distance) + b.lateral;
-        if (Math.abs(xA - xB) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
+
+        // Resolve contact over the full fixed-step motion, not only at its endpoint.
+        // This catches cars that cross between frames while avoiding contacts whose
+        // longitudinal and lateral overlap happen at different times.
+        const aPreviousDistance = Number.isFinite(a.previousDistance) ? a.previousDistance : a.distance;
+        const bPreviousDistance = Number.isFinite(b.previousDistance) ? b.previousDistance : b.distance;
+        const aPreviousLateral = Number.isFinite(a.previousLateral) ? a.previousLateral : a.lateral;
+        const bPreviousLateral = Number.isFinite(b.previousLateral) ? b.previousLateral : b.lateral;
+        const previousLongitudinal = aPreviousDistance - bPreviousDistance;
+        const currentLongitudinal = a.distance - b.distance;
+        const longitudinalRange = intervalWithin(
+          previousLongitudinal, currentLongitudinal, CONFIG.TRAFFIC.COLLISION_DISTANCE
+        );
+        if (!longitudinalRange) continue;
+
+        const previousSide = this.roadXAt(aPreviousDistance) + aPreviousLateral -
+          this.roadXAt(bPreviousDistance) - bPreviousLateral;
+        const currentSide = this.roadXAt(a.distance) + a.lateral -
+          this.roadXAt(b.distance) - b.lateral;
+        const sideDelta = currentSide - previousSide;
+        const [low, high] = longitudinalRange;
+        let contactFraction;
+        if (Math.abs(sideDelta) < 1e-9) {
+          contactFraction = (low + high) * 0.5;
+        } else {
+          contactFraction = clamp(-previousSide / sideDelta, low, high);
+        }
+        const contactSide = previousSide + sideDelta * contactFraction;
+        if (Math.abs(contactSide) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
+
         const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
         const last = this.pairContactAt.get(key) ?? -Infinity;
         if (this.clock - last < CONFIG.NPC.racerContactCooldown) continue;
         this.pairContactAt.set(key, this.clock);
-        const direction = Math.sign(xA - xB) || (a.id < b.id ? 1 : -1);
+        const direction = Math.sign(contactSide) || (a.id < b.id ? 1 : -1);
         // A clear rear-end contact penalizes the car doing the ramming, not the
         // leading car being hit. Side-by-side contact remains a shared incident.
-        const longitudinalGap = a.distance - b.distance;
+        const longitudinalGap = previousLongitudinal +
+          (currentLongitudinal - previousLongitudinal) * contactFraction;
         const rearRacer = Math.abs(longitudinalGap) > 0.5
           ? (longitudinalGap < 0 ? a : b)
           : null;
@@ -361,9 +399,15 @@ export class RaceSim {
           racer.physics.addLateralNudge(side * CONFIG.NPC.racerContactNudge);
           racer.lastContactAt = this.clock;
         }
+        const aZ = aPreviousDistance + (a.distance - aPreviousDistance) * contactFraction;
+        const bZ = bPreviousDistance + (b.distance - bPreviousDistance) * contactFraction;
+        const aX = this.roadXAt(aZ) + aPreviousLateral +
+          (a.lateral - aPreviousLateral) * contactFraction;
+        const bX = this.roadXAt(bZ) + bPreviousLateral +
+          (b.lateral - bPreviousLateral) * contactFraction;
         this.events.emit('racerContact', {
-          racerA: a.id, racerB: b.id, x: (xA + xB) * 0.5,
-          z: (a.distance + b.distance) * 0.5, nudge: CONFIG.NPC.racerContactNudge,
+          racerA: a.id, racerB: b.id, x: (aX + bX) * 0.5,
+          z: (aZ + bZ) * 0.5, nudge: CONFIG.NPC.racerContactNudge,
           rearRacerId: rearRacer?.id ?? null,
           impactA, impactB
         });
@@ -396,6 +440,7 @@ export class RaceSim {
       if (!racer.alive) continue;
       racer.previousDistance = racer.distance;
       const previousLateral = racer.lateral;
+      racer.previousLateral = previousLateral;
       racer.timeBank.elapse(dt);
       if (racer.timeBank.seconds <= 0) {
         this.director.eliminate(racer, 'TIME', null);
