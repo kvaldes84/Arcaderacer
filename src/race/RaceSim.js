@@ -481,8 +481,9 @@ export class RaceSim {
           ? CONFIG.CAR.MAX_SPEED
           : this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
         const bonusPP = this.lockedInEnabled ? this.lockedIn.bonusFor(racer) : 0;
-        // All NPCs share the 100% hard speed ceiling. The pace governor still selects
-        // the target; Locked In adds its effective bonus to that target and ceiling.
+        // Feature-on mode gives NPCs the same 100% baseline target as the player.
+        // Locked In adds its effective bonus to target and ceiling; feature-off
+        // mode restores the legacy pace-governor target.
         const speedLimit = CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100);
         const target = this.lockedInEnabled
           ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
