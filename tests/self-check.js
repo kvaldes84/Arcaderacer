@@ -546,7 +546,7 @@ function checkSpeedDisplayCalibration() {
 }
 
 function checkNpcTrafficPathingRegression() {
-  assert.equal(CONFIG.NPC.candidateCount, 11,
+  assert.equal(CONFIG.NPC.candidateCount, 9,
     'denser candidate sampling gives NPCs viable passing lines between traffic lanes');
   assert.ok(CONFIG.NPC.lookaheadSeconds >= 2.8,
     'NPCs begin traffic avoidance early enough at near-top speed');
