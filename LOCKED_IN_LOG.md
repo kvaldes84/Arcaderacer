@@ -40,11 +40,11 @@
 - Implemented on feature/locked-in-stage1: runtime feature toggle (default OFF, localStorage persistence, URL override), tuning defaults, optional-feature flags, telemetry counters, and per-vehicle debug display with Force/Reset controls.
 - Debug Force/Reset only changes the diagnostic record; it intentionally does not change vehicle speed or simulate gameplay until Stage 3.
 - Automated validation: both GitHub Actions checks passed (syntax-and-self-check and validate) on commit c53e84e2b8588da4ed3e735610300bdd33e05f75.
-- Gate 1 preview URL is prepared from immutable commit `21a0032cf09b02b97319a892dc4d97d23bc63549` using raw.githack's CDN route. The embedded browsing tool could not verify that third-party host, so the user must confirm the preview opens. The branch is unmerged and production was not touched.
+- The first preview exposed a usability defect: the developer overlay was empty before a race existed, and its visibility depended on a URL query parameter that preview hosts can rewrite. Fixed on the current Stage 1 branch by always enabling the overlay in this isolated preview, rendering an initial ready state before Start Cup, and keeping the panel compact and above the menu. The embedded browsing tool could not verify that third-party host, so the user must confirm the preview opens. The branch is unmerged and production was not touched.
 - Found existing open PR #45 (feature/locked-in-catchup), which contains a separate, much larger Locked In implementation. It was left untouched pending a spec audit; it includes an AI simulation test script that the new spec explicitly excludes from balance decisions.
 - Telemetry scaffold fields: activation count, duration total, collision exits, bonus total, and finish-position impact samples by player/NPC.
 - Debug state records expose state, bonus, gap factor, time-to-next-step, and force/reset controls. These are not authoritative simulation state until Stage 3.
-- Test status: both GitHub Actions checks passed; user-visible Gate 1 confirmation remains pending.
+- Test status: the original Gate 1 checks passed. The overlay visibility fix now requires its own GitHub Actions rerun; Gate 1 remains pending.
 
 ## Test results
 - Baseline test suite not yet run in this session.
