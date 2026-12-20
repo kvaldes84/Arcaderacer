@@ -292,7 +292,8 @@ export class Game {
       this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
     }
     this.effects.update(dt);
-    const lockedInActive = this.lockedInEnabled && ['Active', 'Decaying'].includes(player.lockedIn?.mode);
+    const lockedInMode = player.lockedIn?.mode;
+    const lockedInActive = this.lockedInEnabled && (lockedInMode === 'Active' || lockedInMode === 'Decaying');
     this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed, lockedInActive);
     this.audio.engine(player.physics.speed, this.lockedInEnabled ? this.raceSim.lockedIn.bonusFor(player) : 0);
     this.updateCupHud();
@@ -346,7 +347,7 @@ export class Game {
     state.lockedInBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
     state.lockedInEnabled = this.lockedInEnabled;
     this.hud.update(state);
-    const active = this.lockedInEnabled && ['Active', 'Decaying'].includes(state.lockedInMode);
+    const active = this.lockedInEnabled && (state.lockedInMode === 'Active' || state.lockedInMode === 'Decaying');
     document.getElementById('game').classList.toggle('locked-in-active', active);
     const indicator = document.getElementById('locked-in-indicator');
     if (indicator) {
@@ -423,7 +424,8 @@ export class Game {
         ' / close call ' + totals.closeCall.toFixed(1),
       'Rank ' + rank + '/' + alive.length + ' · player close calls ' + player.closeCallsThisInterval,
       ...rows
-    ].join('\n');
+    ].join('
+');
   }
 
   handlePlayerOut() {
