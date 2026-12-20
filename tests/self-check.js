@@ -33,7 +33,6 @@ function checkLockedInStateMachine() {
   controller.setRacers([player, rival]);
 
   approx(controller.gapFactor(0), 0);
-  approx(controller.gapFactor(0), 0);
   approx(controller.gapFactor(20), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap + 1), 0);
