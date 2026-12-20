@@ -139,7 +139,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         }
         if (delayedRival) {
           // The held-back rival passes physically while the player is slowed by the impact.
-          delayedRival.distance = player.distance - 20;
+          delayedRival.distance = player.distance - 3;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.cooldown = 0;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
