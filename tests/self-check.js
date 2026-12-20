@@ -129,7 +129,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   paceNpc.aiProfile.skillOffset = 0.03;
   paceNpc.distance = pacePlayer.distance - 500;
   pace.governor.filtered.delete(paceNpc.id);
-  approx(pace.governor.targetFor(paceNpc, pacePlayer), CONFIG.CAR.MAX_SPEED,
+  assert.ok(Math.abs(pace.governor.targetFor(paceNpc, pacePlayer) - CONFIG.CAR.MAX_SPEED) <= 1e-8,
     'a sufficiently trailing rival can target, but not exceed, the common top speed');
 
   const acceleration = new RaceSim({ seed: 0x51EE11 });
@@ -525,7 +525,7 @@ function checkYoYoReferenceAndLimits() {
   npc.physics.speed = CONFIG.CAR.MAX_SPEED;
   governor.referenceAverage = CONFIG.CAR.MAX_SPEED;
   governor.filtered.delete(npc.id);
-  approx(governor.targetFor(npc, reference), CONFIG.CAR.MAX_SPEED,
+  assert.ok(Math.abs(governor.targetFor(npc, reference) - CONFIG.CAR.MAX_SPEED) <= 1e-8,
     'a trailing NPC may reach but never exceed player top speed');
   npc.physics.update(1 / 60, { throttle: 1, maxSpeed: CONFIG.CAR.MAX_SPEED });
   assert.ok(npc.physics.speed <= CONFIG.CAR.MAX_SPEED, 'NPC physics enforces the common vehicle top speed');
