@@ -63,7 +63,7 @@ export const CONFIG = Object.freeze({
     initialBonusPP: 1,
     stepBonusPP: 1,
     playerCapPP: 8,
-    npcCaps: { EASY: 1, NORMAL: 2, HARD: 3 },
+    npcCaps: { EASY: 2, NORMAL: 3, HARD: 4 },
     maxGap: 300,
     taperStartGap: 8,
     taperFullGap: 65,
