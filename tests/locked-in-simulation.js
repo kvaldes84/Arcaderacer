@@ -301,7 +301,7 @@ const report = {
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
     profiles: ['novice', 'average', 'expert'],
-    noviceRecoveryScenario: 'second-place start, one scripted collision, traffic cleared after impact, and a controlled physical re-pass',
+    noviceRecoveryScenario: 'traffic-free second-place recovery trial with one scripted collision and a controlled physical re-pass',
     fixedStepSeconds: DT,
     qualifyingGapMeters: WITHIN_GAP,
     maxStepsPerRace: MAX_STEPS
