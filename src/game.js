@@ -130,6 +130,7 @@ export class Game {
 
   setLockedInEnabled(enabled) {
     this.lockedInEnabled = !!enabled;
+    if (this.raceSim) this.raceSim.setLockedInEnabled(this.lockedInEnabled);
     try { localStorage.setItem('neon-run-locked-in', String(this.lockedInEnabled)); } catch {}
   }
 
