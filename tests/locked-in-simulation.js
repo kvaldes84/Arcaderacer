@@ -64,13 +64,14 @@ function choosePlayerControls(sim, profile, step, rng) {
   return { steer, brake: nearestThreat < (profile === 'expert' ? 5 : 8) ? 0.25 : 0 };
 }
 
-function runRace(seed, enabled, profile = null) {
+function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) {
   const difficulty = profile === 'novice' ? 'EASY' : profile === 'expert' ? 'HARD' : 'NORMAL';
   const sim = new RaceSim({
     seed,
     roster: roster(!!profile),
     difficulty,
-    lockedInEnabled: enabled
+    lockedInEnabled: enabled,
+    fullSpeedNpcBaseline
   });
   // The novice recovery scenario starts mid-pack: two opponents ahead and two behind.
   // This tests recovery after a pass without changing the game's normal player-last grid.
@@ -87,6 +88,7 @@ function runRace(seed, enabled, profile = null) {
       // The first rear rival supplies the qualifying pass; the second remains
       // close enough to re-pass after the scripted collision slows the player.
       npcs[2].physics.speed = CONFIG.CAR.MAX_SPEED;
+      sim.getPlayer().physics.speed = 40;
     }
   }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
@@ -108,8 +110,8 @@ function runRace(seed, enabled, profile = null) {
     sim.step(DT, controls);
     if (profile === 'novice' && enabled && !collisionInjected) {
       const player = sim.getPlayer();
-      const hasRivalBehind = sim.racers.some(racer => racer.alive && racer !== player && racer.distance < player.distance);
-      if (player.lockedIn?.mode === 'Active' && hasRivalBehind) {
+      const hasPasserAhead = sim.racers.some(racer => racer.alive && racer !== player && racer.distance > player.distance);
+      if (player.lockedIn?.mode === 'Active' && hasPasserAhead) {
         // One controlled impact after activation; a later rival pass must re-qualify the player.
         player.lockedInCollision = true;
         player.physics.collide();
@@ -227,35 +229,44 @@ function summarizePlayer(results) {
   };
 }
 
-const aiBaseline = [];
+const aiLegacy97 = [];
+const aiFullSpeed = [];
 const aiLockedIn = [];
 for (let seed = 0xA110; seed < 0xA110 + 100; seed++) {
-  aiBaseline.push(runRace(seed, false));
-  aiLockedIn.push(runRace(seed, true));
+  aiLegacy97.push(runRace(seed, false, null, false));
+  aiFullSpeed.push(runRace(seed, false, null, true));
+  aiLockedIn.push(runRace(seed, true, null, true));
 }
 
 const profiles = {};
 for (const profile of ['novice', 'average', 'expert']) {
-  const baseline = [];
+  const legacy = [];
+  const fullSpeed = [];
   const enabled = [];
   for (let i = 0; i < 20; i++) {
     const seed = 0xC000 + i * 17;
-    baseline.push(runRace(seed, false, profile));
-    enabled.push(runRace(seed, true, profile));
+    legacy.push(runRace(seed, false, profile, false));
+    fullSpeed.push(runRace(seed, false, profile, true));
+    enabled.push(runRace(seed, true, profile, true));
   }
-  const before = summarizePlayer(baseline);
+  const before = summarizePlayer(legacy);
+  const baseline100 = summarizePlayer(fullSpeed);
   const after = summarizePlayer(enabled);
   profiles[profile] = {
-    before,
-    after,
-    finishPositionImprovement: before.averageFinish - after.averageFinish,
-    winRateChange: after.winRate - before.winRate
+    legacy97: before,
+    fullSpeed100: baseline100,
+    lockedIn: after,
+    baselineSpeedImpact: baseline100.winRate - before.winRate,
+    lockedInImpact: after.winRate - baseline100.winRate,
+    finishPositionImprovement: baseline100.averageFinish - after.averageFinish,
+    winRateChange: after.winRate - baseline100.winRate
   };
 }
 
 const report = {
   methodology: {
     aiOnlyRacesPerConfiguration: 100,
+    aiConfigurations: ['legacy 97% pacing', '100% NPC baseline without Locked In', '100% NPC baseline with Locked In'],
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
     profiles: ['novice', 'average', 'expert'],
@@ -265,7 +276,8 @@ const report = {
     maxStepsPerRace: MAX_STEPS
   },
   aiOnly: {
-    legacy97Percent: summarizeAi(aiBaseline),
+    legacy97Percent: summarizeAi(aiLegacy97),
+    fullSpeed100Percent: summarizeAi(aiFullSpeed),
     lockedIn: summarizeAi(aiLockedIn)
   },
   playerProfiles: profiles
