@@ -17,8 +17,22 @@ export class LockedInController {
       activations: 0, totalDuration: 0, collisionExits: 0,
       totalBonusSeconds: 0, samples: 0, playerActivations: 0, npcActivations: 0,
       playerCollisionExits: 0, npcCollisionExits: 0,
-      playerFinishBonus: 0, npcFinishBonus: 0
+      playerFinishBonus: 0, npcFinishBonus: 0,\n      playerDuration: 0, npcDuration: 0,\n      playerBonusSeconds: 0, npcBonusSeconds: 0,\n      playerFinishPositionTotal: 0, npcFinishPositionTotal: 0,\n      playerFinishCount: 0, npcFinishCount: 0
     };
+  }
+
+  recordSessionMetrics(racer, state) {
+    const metrics = this.metrics;
+    metrics.totalDuration += state.activeDuration;
+    metrics.totalBonusSeconds += state.totalBonusSeconds;
+    metrics.samples++;
+    if (racer.isPlayer) {
+      metrics.playerDuration += state.activeDuration;
+      metrics.playerBonusSeconds += state.totalBonusSeconds;
+    } else {
+      metrics.npcDuration += state.activeDuration;
+      metrics.npcBonusSeconds += state.totalBonusSeconds;
+    }
   }
 
   createState() {
@@ -55,9 +69,7 @@ export class LockedInController {
     if (state.mode === LOCKED_IN_STATE.DECAYING) {
       // Losing first place starts the standard three-second re-entry immediately;
       // the previous leader does not have to finish decaying before Pending begins.
-      this.metrics.totalDuration += state.activeDuration;
-      this.metrics.totalBonusSeconds += state.totalBonusSeconds;
-      this.metrics.samples++;
+      this.recordSessionMetrics(racer, state);
       state.mode = LOCKED_IN_STATE.PENDING;
       state.pendingBy = other.id;
       state.pendingRemaining = this.config.pendingSeconds;
@@ -100,9 +112,7 @@ export class LockedInController {
     if (state.mode === LOCKED_IN_STATE.COOLDOWN) return;
     const wasActive = state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING;
     if (state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING) {
-      this.metrics.totalDuration += state.activeDuration;
-      this.metrics.totalBonusSeconds += state.totalBonusSeconds;
-      this.metrics.samples++;
+      this.recordSessionMetrics(racer, state);
       this.metrics.collisionExits++;
       if (racer.isPlayer) this.metrics.playerCollisionExits++;
       else this.metrics.npcCollisionExits++;
@@ -215,9 +225,7 @@ export class LockedInController {
         state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
         state.totalBonusSeconds += state.bonusPP * dt;
         if (state.bonusPP <= 1e-9) {
-          this.metrics.totalDuration += state.activeDuration;
-          this.metrics.totalBonusSeconds += state.totalBonusSeconds;
-          this.metrics.samples++;
+          this.recordSessionMetrics(racer, state);
           state.mode = state.pendingBy ? LOCKED_IN_STATE.PENDING : LOCKED_IN_STATE.IDLE;
           state.pendingRemaining = state.pendingBy ? this.config.pendingSeconds : 0;
           state.bonusPP = 0;
@@ -261,10 +269,14 @@ export class LockedInController {
   finalize(racers) {
     for (const racer of racers) {
       const state = racer.lockedIn;
-      if (!state || state.activeDuration <= 0) continue;
-      this.metrics.totalDuration += state.activeDuration;
-      this.metrics.totalBonusSeconds += state.totalBonusSeconds;
-      this.metrics.samples++;
+      if (state && state.activeDuration > 0) this.recordSessionMetrics(racer, state);
+      if (racer.isPlayer) {
+        this.metrics.playerFinishPositionTotal += racer.place || racers.length;
+        this.metrics.playerFinishCount++;
+      } else {
+        this.metrics.npcFinishPositionTotal += racer.place || racers.length;
+        this.metrics.npcFinishCount++;
+      }
     }
   }
 
@@ -273,6 +285,21 @@ export class LockedInController {
       ? this.metrics.totalDuration / this.metrics.activations : 0;
     const averageBonus = this.metrics.totalDuration
       ? this.metrics.totalBonusSeconds / this.metrics.totalDuration : 0;
-    return { ...this.metrics, averageDuration, averageBonus };
+    const group = (isPlayer) => {
+      const activations = isPlayer ? this.metrics.playerActivations : this.metrics.npcActivations;
+      const duration = isPlayer ? this.metrics.playerDuration : this.metrics.npcDuration;
+      const bonusSeconds = isPlayer ? this.metrics.playerBonusSeconds : this.metrics.npcBonusSeconds;
+      const collisionExits = isPlayer ? this.metrics.playerCollisionExits : this.metrics.npcCollisionExits;
+      const finishTotal = isPlayer ? this.metrics.playerFinishPositionTotal : this.metrics.npcFinishPositionTotal;
+      const finishCount = isPlayer ? this.metrics.playerFinishCount : this.metrics.npcFinishCount;
+      return {
+        activationCount: activations,
+        averageDuration: activations ? duration / activations : 0,
+        collisionExitRate: activations ? collisionExits / activations : 0,
+        averageBonusPP: duration ? bonusSeconds / duration : 0,
+        averageFinishPosition: finishCount ? finishTotal / finishCount : null
+      };
+    };
+    return { ...this.metrics, averageDuration, averageBonus, player: group(true), npc: group(false) };
   }
 }
