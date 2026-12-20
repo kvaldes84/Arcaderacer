@@ -1232,7 +1232,7 @@ function checkPureSimulationAndSeedDeterminism() {
   const pureFiles = [
     'src/race/RaceSim.js', 'src/race/RaceDirector.js',
     'src/ai/NpcDriver.js', 'src/ai/NpcPlanner.js',
-    'src/ai/YoYoGovernor.js', 'src/bonus/TimeBank.js',
+    'src/ai/YoYoGovernor.js', 'src/race/LockedIn.js', 'src/bonus/TimeBank.js',
     'src/scoring/CupState.js', 'src/rng/mulberry32.js',
     'src/events/EventBus.js', 'src/physics.js'
   ];
@@ -1373,6 +1373,14 @@ async function checkHeadlessFastForward() {
   assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
   assert.ok(fullElapsed < 200, 'full-field fast-forward target below 200 ms');
   console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
+
+  const lockedInRace = new RaceSim({ seed: 0x10CCED77, lockedInEnabled: true });
+  const lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
+  assert.equal(lockedInRace.finished, true, 'a full race completes with Locked In enabled');
+  assert.equal(lockedInResult.order.length, RULESET.racers);
+  assert.ok(lockedInResult.lockedIn, 'full-race result includes Locked In telemetry');
+  assert.equal(lockedInResult.lockedInRacers.length, RULESET.racers,
+    'per-racer Locked In telemetry is preserved through race finalization');
 }
 
 checkLockedInStateMachine();
