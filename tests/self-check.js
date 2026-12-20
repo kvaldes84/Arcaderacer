@@ -97,8 +97,9 @@ function checkLockedInStateMachine() {
   controller.update([player, rival], 1 / 60, 208.0167);
   assert.equal(player.lockedIn.qualifiedAfterCooldown, true);
   controller.update([player, rival], 6, 214.0167);
-  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.PENDING);
-  approx(player.lockedIn.pendingRemaining, 3);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
+    'a pass during the six-second collision penalty re-enters immediately when the penalty ends');
+  assert.equal(player.lockedIn.bonusPP, 1);
 
   // Re-passing the same rival cancels Pending.
   const cancel = new LockedInController(tuning, 4);
