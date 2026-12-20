@@ -67,7 +67,7 @@ export const CONFIG = Object.freeze({
     replanHz: 10,
     candidateCount: 9,
     lookaheadSeconds: 2.8,
-    lookaheadSteps: 10,
+    lookaheadSteps: 8,
     collisionWindow: 5,
     proximityWindow: 13,
     minTtc: 0.8,
