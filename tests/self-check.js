@@ -557,7 +557,7 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /segment\.group\.rotation\.set\(0, 0, 0\)/);
   assert.match(track, /const barriers = \[-C\.BARRIER_CENTER, C\.BARRIER_CENTER\]\.map\(x =>/);
   assert.match(track, /const barrierPosts = new THREE\.InstancedMesh/);
-  assert.match(track, /barriers, barrierPosts/);
+  assert.match(track, /barriers, strips, barrierPosts/);
   assert.match(track, /TREE_TRUNK_HEIGHT \/ 2/);
   assert.match(track, /prop\.type === 5 \? CONFIG\.SCENERY\.ROCK_RADIUS/);
   assert.match(track, /prop\.type === 3 \? CONFIG\.SCENERY\.BUILDING_HEIGHT \/ 2/);
