@@ -243,12 +243,14 @@ export class RaceSim {
 
   checkCloseCall(racer, traffic, previousGap, dt, previousDistance = racer.distance - racer.physics.speed * dt, previousLateral = racer.lateral) {
     const currentGap = traffic.z - racer.distance;
-    const relativeTravel = previousGap - currentGap;
-    const crossingFraction = relativeTravel > 0 ? previousGap / relativeTravel : Infinity;
+    const gapChange = currentGap - previousGap;
+    // A near miss is a pass in either direction: traffic may overtake a stopped
+    // player, or the player may overtake traffic.
+    const crossingFraction = gapChange !== 0 ? clamp(-previousGap / gapChange, 0, 1) : Infinity;
     const passTime = crossingFraction * dt;
     const passedWithinWindow =
-      previousGap > 0 &&
-      currentGap <= 0 &&
+      previousGap * currentGap <= 0 &&
+      previousGap !== currentGap &&
       crossingFraction >= 0 &&
       crossingFraction <= 1 &&
       passTime <= CONFIG.TIME.CLOSE_CALL_WINDOW;
@@ -260,13 +262,9 @@ export class RaceSim {
     const racerX = this.roadXAt(racerZ) + racerSide;
     const trafficX = this.roadXAt(trafficZ) + traffic.lane;
     const sideGap = Math.abs(racerX - trafficX) - CONFIG.TIME.CAR_WIDTH;
-    const maxGap = CONFIG.TIME.CLOSE_CALL_MAX_GAP_CAR_WIDTHS *
-      CONFIG.TIME.CAR_WIDTH * (this.difficultySettings.closeCallGap / 0.35);
     const eligible =
       sideGap > 0 &&
-      sideGap < maxGap &&
-      racer.physics.speed > CONFIG.CAR.MAX_SPEED * CONFIG.TIME.CLOSE_CALL_MIN_SPEED_FRAC &&
-      racer.physics.speed > traffic.speed * (1 + CONFIG.TIME.CLOSE_CALL_MIN_SPEED_ADVANTAGE) &&
+      sideGap <= CONFIG.TIME.CLOSE_CALL_CLEARANCE &&
       Math.abs(racer.lateral) < CONFIG.ROAD.HALF_WIDTH - 1 &&
       this.clock - racer.lastContactAt >= CONFIG.TIME.CLOSE_CALL_CONTACT_LOCKOUT &&
       this.clock - racer.lastCloseCallAt >= CONFIG.TIME.CLOSE_CALL_COOLDOWN &&
@@ -347,13 +345,17 @@ export class RaceSim {
         if (this.clock - last < CONFIG.NPC.racerContactCooldown) continue;
         this.pairContactAt.set(key, this.clock);
         const direction = Math.sign(xA - xB) || (a.id < b.id ? 1 : -1);
+        // Opponent contact is physical, not merely an avoidance nudge.
+        const impactA = a.physics.collide();
+        const impactB = b.physics.collide();
         a.physics.addLateralNudge(direction * CONFIG.NPC.racerContactNudge);
         b.physics.addLateralNudge(-direction * CONFIG.NPC.racerContactNudge);
         a.lastContactAt = this.clock;
         b.lastContactAt = this.clock;
         this.events.emit('racerContact', {
           racerA: a.id, racerB: b.id, x: (xA + xB) * 0.5,
-          z: (a.distance + b.distance) * 0.5, nudge: 2.5
+          z: (a.distance + b.distance) * 0.5, nudge: 2.5,
+          impactA, impactB
         });
       }
     }
