@@ -10,7 +10,7 @@ export const LOCKED_IN_STATE = Object.freeze({
 
 export class LockedInController {
   constructor(config, npcCap = config.npcCaps.NORMAL) {
-    this.config = config;
+    this.config = { ...config };
     this.npcCap = npcCap;
     this.metrics = {
       activations: 0, totalDuration: 0, collisionExits: 0,
