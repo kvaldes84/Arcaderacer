@@ -260,7 +260,7 @@ export class RaceSim {
     const appliedImpact = racer.physics.collide();
     // Any physical touch resets close-call eligibility, even while the impact penalty is cooling down.
     racer.lastContactAt = this.clock;
-    racer.lockedInCollision = true;
+    if (appliedImpact) racer.lockedInCollision = true;
     racer.lastTrafficContact = traffic.id;
     racer.contactedVehicles.add(traffic.id);
     if (appliedImpact) {
@@ -483,7 +483,9 @@ export class RaceSim {
         const bonusPP = this.lockedInEnabled ? this.lockedIn.bonusFor(racer) : 0;
         // Locked In enables a true 100% NPC baseline, then adds the effective
         // bonus to both target and hard cap. Turning it off restores legacy pacing.
-        const speedLimit = CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100);
+        const speedLimit = this.lockedInEnabled
+          ? CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100)
+          : Math.min(CONFIG.CAR.MAX_SPEED, legacyTarget);
         const target = this.lockedInEnabled
           ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
           : legacyTarget;
