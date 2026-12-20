@@ -93,6 +93,15 @@ function checkRoadsideBarrierCollision() {
 
   const track = readFileSync('src/track.js', 'utf8');
   assert.match(track, /createPairedRoadsideGeometry\(startZ, C\.BARRIER_CENTER, C\.BARRIER_THICKNESS/);
+  assert.match(track, /createAsphaltTexture\(\)/, 'road surface uses a repeating asphalt grain texture');
+  assert.match(track, /setAttribute\('uv'/, 'road geometry supplies texture coordinates');
+  assert.match(track, /new THREE\.InstancedMesh\(new THREE\.IcosahedronGeometry\(4\.1, 1\)/,
+    'scenery includes a broadleaf tree crown variant');
+  assert.match(track, /this\.crowns = \[/, 'scenery supports multiple tree silhouettes');
+  assert.match(track, /this\.shrubs = new THREE\.InstancedMesh/,
+    'scenery includes low shrub clusters');
+  assert.match(track, /for \(const laneOffset of \[-4\.75, 0, 4\.75\]\)/,
+    'road markings divide all four lanes');
 }
 
 function checkPlayerSteeringAndNpcCatchup() {
@@ -630,7 +639,7 @@ function checkVehicleAndSceneryGroundContact() {
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
   assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
   assert.match(track, /function createRoadGeometry\(startZ\)/);
-  assert.match(track, /material\(0x41475f, false\)/);
+  assert.match(track, /road: new THREE\.MeshStandardMaterial\(\{ color: 0x41475f, map: createAsphaltTexture\(\)/);
   assert.match(track, /ROAD_CURVE_STEP = 4/);
   assert.match(track, /roadX\(worldZ\) - centerX/);
   assert.match(track, /roadY\(worldZ\) - centerY/);
