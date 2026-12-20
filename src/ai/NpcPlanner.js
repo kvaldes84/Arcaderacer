@@ -83,13 +83,14 @@ export class NpcPlanner {
       });
       return { time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame };
     };
-    projectedTraffic.push(projectFrame(0));
+    const initialFrame = projectFrame(0);
     for (let step = 1; step <= this.config.lookaheadSteps; step++) {
       const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
       projectedTraffic.push(projectFrame(time));
     }
-    const sweptSegmentsByFrame = projectedTraffic.slice(1).map((frame, frameIndex) => {
-      const previousFrame = projectedTraffic[frameIndex];
+    const sweptFrames = [initialFrame, ...projectedTraffic];
+    const sweptSegmentsByFrame = projectedTraffic.map((frame, frameIndex) => {
+      const previousFrame = sweptFrames[frameIndex];
       const segments = [];
       const collect = (priorItems, nextItems) => {
         for (let index = 0; index < nextItems.length; index++) {
@@ -137,7 +138,7 @@ export class NpcPlanner {
       }
       let minTtc = Infinity;
       let collision = false;
-      let previous = null;
+      let previous = initialFrame;
       let frameIndex = 0;
       for (const frame of projectedTraffic) {
         const { time } = frame;
@@ -184,20 +185,22 @@ export class NpcPlanner {
           for (const segment of segments) {
             const sideStart = segment.priorX - previousOwnX;
             const sideEnd = segment.nextX - ownX;
-            const lateralRange = intervalWithin(
-              sideStart, sideEnd, CONFIG.TRAFFIC.COLLISION_LATERAL
-            );
-            if (lateralRange) {
-              const low = Math.max(segment.longitudinalRange[0], lateralRange[0]);
-              const high = Math.min(segment.longitudinalRange[1], lateralRange[1]);
-              if (low < high) {
-                collision = true;
-                const mid = (low + high) * 0.5;
-                const closestLongitudinal = Math.abs(segment.priorLongitudinal +
-                  (segment.nextLongitudinal - segment.priorLongitudinal) * mid);
-                cost += this.config.trafficCollisionPenalty *
-                  (1 - Math.min(1, closestLongitudinal / this.config.collisionWindow));
-              }
+            const longLow = segment.longitudinalRange[0];
+            const longHigh = segment.longitudinalRange[1];
+            const sideAtLow = sideStart + (sideEnd - sideStart) * longLow;
+            const sideAtHigh = sideStart + (sideEnd - sideStart) * longHigh;
+            const minSide = Math.min(sideAtLow, sideAtHigh);
+            const maxSide = Math.max(sideAtLow, sideAtHigh);
+            if (minSide < CONFIG.TRAFFIC.COLLISION_LATERAL &&
+                maxSide > -CONFIG.TRAFFIC.COLLISION_LATERAL) {
+              collision = true;
+              const longAtLow = segment.priorLongitudinal +
+                (segment.nextLongitudinal - segment.priorLongitudinal) * longLow;
+              const longAtHigh = segment.priorLongitudinal +
+                (segment.nextLongitudinal - segment.priorLongitudinal) * longHigh;
+              const closestLongitudinal = Math.min(Math.abs(longAtLow), Math.abs(longAtHigh));
+              cost += this.config.trafficCollisionPenalty *
+                (1 - Math.min(1, closestLongitudinal / this.config.collisionWindow));
             }
             if (segment.crossing !== null) {
               const sideAtCrossing = sideStart + (sideEnd - sideStart) * segment.crossing;
