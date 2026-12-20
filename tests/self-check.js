@@ -707,11 +707,13 @@ class FakeControl extends FakeEventTarget {
 function checkPointerReleaseRecovery() {
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
+  const previousNavigator = globalThis.navigator;
   const win = new FakeEventTarget();
   const controls = [
     new FakeControl('left'), new FakeControl('right'), new FakeControl('brake')
   ];
   globalThis.window = win;
+  globalThis.navigator = { getGamepads: () => null };
   globalThis.document = {
     hidden: false,
     querySelectorAll: selector => selector === '[data-control]' ? controls : [],
@@ -757,6 +759,7 @@ function checkPointerReleaseRecovery() {
   } finally {
     globalThis.window = previousWindow;
     globalThis.document = previousDocument;
+    globalThis.navigator = previousNavigator;
   }
 }
 
