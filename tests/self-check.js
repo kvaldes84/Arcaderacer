@@ -125,7 +125,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   assert.ok(paceNpc.physics.speed <= CONFIG.CAR.MAX_SPEED + 1e-6, 'NPC speed must never exceed the shared player top speed');
   assert.ok(finalGap >= initialGap - 2, 'equal-speed clean racers must not create an artificial catch-up speed advantage');
 
-  pace.governor.referenceAverage = CONFIG.CAR.MAX_SPEED * 0.65;
+  pace.governor.referenceAverage = CONFIG.CAR.MAX_SPEED * 0.8;
   paceNpc.distance = pacePlayer.distance - 500;
   pace.governor.filtered.delete(paceNpc.id);
   assert.equal(pace.governor.targetFor(paceNpc, pacePlayer), CONFIG.CAR.MAX_SPEED,
