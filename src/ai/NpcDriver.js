@@ -45,7 +45,7 @@ export class NpcDriver {
 
     const steer = clamp((this.targetOffset - racer.lateral) * this.profile.reactionGain, -1, 1);
     const speedError = governorTarget - racer.physics.speed;
-    const desiredAcceleration = clamp(speedError * this.profile.speedGain, -CONFIG.CAR.BRAKING * 0.45, CONFIG.CAR.ACCELERATION * 0.7);
+    const desiredAcceleration = clamp(speedError * this.profile.speedGain, -CONFIG.CAR.BRAKING * 0.45, CONFIG.CAR.ACCELERATION);
     let throttle = 1;
     let brake = 0;
     if (desiredAcceleration >= 0) {
