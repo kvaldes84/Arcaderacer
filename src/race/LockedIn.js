@@ -210,8 +210,10 @@ export class LockedInController {
           }
         }
       } else if (state.mode === LOCKED_IN_STATE.DECAYING) {
+        state.activeDuration += dt;
         state.decayRemaining += dt;
-        state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);\n        state.totalBonusSeconds += state.bonusPP * dt;
+        state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
+        state.totalBonusSeconds += state.bonusPP * dt;
         if (state.bonusPP <= 1e-9) {
           this.metrics.totalDuration += state.activeDuration;
           this.metrics.totalBonusSeconds += state.totalBonusSeconds;
