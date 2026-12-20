@@ -236,8 +236,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       if (!racer.alive) continue;
       let nearestAheadGap = Infinity;
       for (const other of sim.racers) {
-        if (other.alive && other.distance > racer.distance) {
-          nearestAheadGap = Math.min(nearestAheadGap, other.distance - racer.distance);
+        if (other.alive && other.distance > racer.distance &&
+            Math.abs((other.lateral ?? 0) - (racer.lateral ?? 0)) <= CONFIG.LOCKED_IN.gapLateralWindow) {
+          nearestAheadGap = Math.min(nearestAheadGap,
+            Math.max(0, other.distance - racer.distance - CONFIG.LOCKED_IN.bumperClearance));
         }
       }
       if (Number.isFinite(nearestAheadGap)) {
