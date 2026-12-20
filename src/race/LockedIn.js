@@ -46,7 +46,7 @@ export class LockedInController {
     for (let i = 0; i < racers.length; i++) {
       if (!racers[i].lockedIn) racers[i].lockedIn = this.createState();
     }
-    if (!this.config.enabled || !this.config.seedGridPending) return;
+    if (!this.config.enabled) return;
     let last = null;
     let secondLast = null;
     for (let i = 0; i < racers.length; i++) {
