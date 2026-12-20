@@ -69,7 +69,7 @@ export const CONFIG = Object.freeze({
     bumperClearance: 4.2,
     taperStartGap: 0,
     taperFullGap: 20,
-    taperCurve: 0.5,
+    taperCurve: 0.35,
     decayPPPerSecond: 1
   },
   RACE_PACING: {
