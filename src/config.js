@@ -51,7 +51,7 @@ export const CONFIG = Object.freeze({
     CLOSE_CALL_CONTACT_LOCKOUT: 1.5, // No close-call award within this time after any contact.
     CLOSE_CALL_MAX_PER_INTERVAL: 5, // Anti-farming limit: at most five awards per interval.
     CLOSE_CALL_WINDOW: 1.0, // Passing event must occur within this swept-time window.
-    CAR_WIDTH: 2 // Vehicle body width in world units; used to calculate edge-to-edge gap.
+    CAR_WIDTH: 2.15 // Maximum modeled body width; used for edge-to-edge near-miss checks.
   },
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   DIFFICULTY,
@@ -136,8 +136,8 @@ export const CONFIG = Object.freeze({
     MAX_SPEED: 51,
     SPAWN_MIN: 350,
     SPAWN_MAX: 850,
-    COLLISION_DISTANCE: 5,
-    COLLISION_LATERAL: 2.8, // Preserves the original game's conservative traffic-hit envelope.
+    COLLISION_DISTANCE: 4.2, // Approximate combined half-length of the longest car bodies.
+    COLLISION_LATERAL: 2.15, // Covers the widest body profiles without overlapping the near-miss band.
     LANES: [-7, -2.5, 2.5, 7]
   },
   CAMERA: {
