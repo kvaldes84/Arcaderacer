@@ -87,6 +87,7 @@ export const CONFIG = Object.freeze({
     passClearance: 3.5, // Minimum lateral center separation for the passing line.
     passCommitGap: 14, // Keep the passing commitment until the target is safely behind.
     passCommitPenalty: 18, // Discourage switching sides once a pass is committed.
+    passCoordinationPenalty: 90, // Yield a nearby passing corridor already committed by another NPC.
     defenseLookback: 54, // Defend only against a player close enough to mount a credible challenge.
     defenseClosingSpeed: 1.5, // Ignore a player who is not gaining on the NPC.
     defenseOffset: 1.2, // Position just inside the player's current line, without attempting contact.
