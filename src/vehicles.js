@@ -130,7 +130,7 @@ export function createCar(color = 0xff315f, style = 0) {
       const hub = new THREE.Mesh(hubGeo, chrome);
       hub.scale.set(0.5, 1, 1);
       tire.add(hub);
-      const rim = new THREE.Mesh(rimGeo, black);
+      const rim = new THREE.Mesh(rimGeo, chrome);
       rim.position.x = x < 0 ? -0.158 : 0.158;
       tire.add(rim);
       steeringPivot.userData = { tire, front: z === frontZ };
