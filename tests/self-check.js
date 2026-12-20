@@ -23,7 +23,7 @@ function checkLockedInStateMachine() {
   const tuning = {
     enabled: true, pendingSeconds: 3, collisionCooldownSeconds: 6,
     stepSeconds: 5, initialBonusPP: 1, stepBonusPP: 1, playerCapPP: 8,
-    npcCaps: { EASY: 3, NORMAL: 4, HARD: 5 },
+    npcCaps: { EASY: 2, NORMAL: 3, HARD: 4 },
     maxGap: 300, taperStartGap: 8, taperFullGap: 65, decayPPPerSecond: 1
   };
   const controller = new LockedInController(tuning, 4);
@@ -66,7 +66,7 @@ function checkLockedInStateMachine() {
   for (let i = 0; i < 30; i++) controller.update([player, rival], 5, 9.1 + i * 5);
   assert.equal(player.lockedIn.bonusPP, 8, 'player bonus cannot exceed the hard 8 pp cap');
   assert.equal(controller.bonusFor(player), 8, 'full gap factor applies inside the qualifying window');
-  assert.equal(controller.capFor(rival), 4, 'NPC cap is separately lower than the player cap');
+  assert.equal(controller.capFor(rival), 3, 'NPC cap is separately lower than the player cap');
 
   // Leaving the qualifying window clears stored charge, preventing sandbagging.
   rival.distance = 410;
