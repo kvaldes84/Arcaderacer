@@ -418,11 +418,14 @@ export class RaceSim {
         const affected = rearRacer ? [rearRacer] : [a, b];
         const impactA = affected.includes(a) ? a.physics.collide() : false;
         const impactB = affected.includes(b) ? b.physics.collide() : false;
+        // Both vehicles were involved in a collision, so both lose Locked In.
+        // Rear-end speed loss and lateral impulse still apply only to the rammer.
+        a.lockedInCollision = true;
+        b.lockedInCollision = true;
         for (const racer of affected) {
           const side = racer === a ? direction : -direction;
           racer.physics.addLateralNudge(side * CONFIG.NPC.racerContactNudge);
           racer.lastContactAt = this.clock;
-          racer.lockedInCollision = true;
         }
         const aZ = aPreviousDistance + (a.distance - aPreviousDistance) * contactFraction;
         const bZ = bPreviousDistance + (b.distance - bPreviousDistance) * contactFraction;
