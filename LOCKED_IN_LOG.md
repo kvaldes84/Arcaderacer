@@ -35,6 +35,13 @@
 - Build/deploy: GitHub Actions source validation and GitHub Pages deployment are configured; actual lowest-spec device and deployment state to be checked in later stages.
 - No code changed on main.
 
+### Stage 2 — Equal baseline (technical)
+- Prepared on feature/locked-in-stage2; no merge or deployment.
+- RaceSim accepts an explicit equalBaseline option. When enabled, NPC pacing floor becomes 1.0, making the NPC target speed clamp exactly to the shared 100% maximum. When disabled, the existing 0.97 floor is retained.
+- Game passes the runtime feature flag into RaceSim at each heat start. A toggle change takes effect on the next heat/race; this is documented to avoid changing physics mid-heat.
+- Added regression coverage for flag-on 100% NPC targets and flag-off 97% floor.
+- Test status: pending CI. This work is separate from the Gate 1 branch and must not be merged/deployed before Gate 1 passes.
+
 ### Stage 1 — Flag, config, and debug tools
 - Work branch: feature/locked-in-stage1.
 - Implemented on feature/locked-in-stage1: runtime feature toggle (default OFF, localStorage persistence, URL override), tuning defaults, optional-feature flags, telemetry counters, and per-vehicle debug display with Force/Reset controls.
@@ -61,4 +68,4 @@
 - Removing the Stage 1 branch or disabling the feature flag restores the existing game behavior; no baseline speed code is changed in this stage.
 
 ## Next step
-- Stage 1 implementation and CI are complete; establish safe preview access for Gate 1. Stage 2 baseline work is being prepared on a separate branch.
+- Stage 1 implementation and CI are complete; establish safe preview access for Gate 1. Stage 2 equal-baseline patch is prepared separately and awaiting Gate 1.
