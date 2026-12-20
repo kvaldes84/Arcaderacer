@@ -98,6 +98,8 @@ function checkRoadsideBarrierCollision() {
   assert.match(track, /new THREE\.InstancedMesh\(new THREE\.IcosahedronGeometry\(4\.1, 1\)/,
     'scenery includes a broadleaf tree crown variant');
   assert.match(track, /this\.crowns = \[/, 'scenery supports multiple tree silhouettes');
+  assert.match(track, /prop\.type === 1 \? CONFIG\.SCENERY\.TREE_TRUNK_HEIGHT \+ 2\.8/,
+    'broadleaf crowns overlap the trunk top so no visible gap remains');
   assert.match(track, /this\.shrubs = new THREE\.InstancedMesh/,
     'scenery includes low shrub clusters');
   assert.match(track, /for \(const laneOffset of \[-4\.75, 0, 4\.75\]\)/,
