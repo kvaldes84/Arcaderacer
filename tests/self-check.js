@@ -474,6 +474,33 @@ function checkRacerContactIsPhysical() {
   sideBySide.sim.resolveRacerContacts();
   assert.ok(sideBySide.a.physics.speed < 62 && sideBySide.b.physics.speed < 60,
     'side-by-side contact remains a shared collision rather than a rear-end exemption');
+
+  const swept = makePair(100, 108);
+  swept.a.previousDistance = 100;
+  swept.b.previousDistance = 108;
+  swept.a.distance = 116;
+  swept.b.distance = 100;
+  swept.a.previousLateral = -4;
+  swept.b.previousLateral = 0;
+  swept.a.lateral = 4;
+  swept.b.lateral = 0;
+  swept.sim.resolveRacerContacts();
+  assert.ok(swept.a.physics.speed < 62 && swept.b.physics.speed < 60,
+    'a crossing between fixed-step endpoints is detected when longitudinal and lateral overlap coincide');
+
+  const separatedWindows = makePair(100, 108);
+  separatedWindows.a.previousDistance = 100;
+  separatedWindows.b.previousDistance = 108;
+  separatedWindows.a.distance = 116;
+  separatedWindows.b.distance = 100;
+  separatedWindows.a.previousLateral = -4;
+  separatedWindows.b.previousLateral = 0;
+  separatedWindows.a.lateral = -8;
+  separatedWindows.b.lateral = 0;
+  separatedWindows.sim.resolveRacerContacts();
+  assert.equal(separatedWindows.a.physics.speed, 62,
+    'longitudinal crossing alone must not create a collision when lateral paths remain separate');
+  assert.equal(separatedWindows.b.physics.speed, 60);
 }
 
 function checkNpcPlannerAndBrakeController() {
