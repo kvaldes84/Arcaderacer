@@ -363,7 +363,7 @@ export class Game {
       lockedInFx.style.opacity = active ? String(0.18 + intensity * 0.42) : '0';
     }
     if (active && state.lockedInBonusPP > 0) {
-      this.wispTimer = (this.wispTimer || 0) - 1 / 60;
+      this.wispTimer = (this.wispTimer || 0) - dt;
       if (this.wispTimer <= 0) {
         const intensity = Math.max(0, Math.min(1, state.lockedInBonusPP / CONFIG.LOCKED_IN.playerCapPP));
         this.effects.emitWisp(this.player.position.x, this.player.position.y + 0.55, this.distance - 2, intensity);
