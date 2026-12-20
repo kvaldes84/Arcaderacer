@@ -455,7 +455,7 @@ export class RaceSim {
     return this.result;
   }
 
-  async fastForward({ maxMsPerSlice = 6 } = {}) {
+  async fastForward({ maxMsPerSlice = 6, yieldControl = () => new Promise(resolve => setTimeout(resolve, 0)) } = {}) {
     if (!this.started) this.start();
     const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const stepSeconds = 1 / 30;
@@ -465,7 +465,7 @@ export class RaceSim {
       while (!this.finished && now() - sliceStart < sliceBudget) {
         this.step(stepSeconds, {});
       }
-      if (!this.finished) await new Promise(resolve => setTimeout(resolve, 0));
+      if (!this.finished) await yieldControl();
     }
     return this.result;
   }
