@@ -39,12 +39,26 @@ export class LockedInController {
   }
 
   beginGrid(racers, clock = 0) {
-    // Starting grid order is not an on-track pass. Vehicles qualify only
-    // after the race simulation records an actual overtake.
+    // The player starts behind the field, so seed trailing grid positions as
+    // Pending; otherwise the player cannot qualify until first overtaking.
+    // Each vehicle is tied to the car immediately ahead and can cancel by re-passing it.
     this._clock = clock;
     this.setRacers(racers);
-    for (let i = 0; i < racers.length; i++) {
-      if (!racers[i].lockedIn) racers[i].lockedIn = this.createState();
+    const ordered = racers.filter(racer => racer.alive)
+      .slice().sort((a, b) => b.distance - a.distance);
+    for (let i = 0; i < ordered.length; i++) {
+      const racer = ordered[i];
+      const state = racer.lockedIn || this.createState();
+      racer.lockedIn = state;
+      state.mode = i === 0 ? LOCKED_IN_STATE.IDLE : LOCKED_IN_STATE.PENDING;
+      state.pendingBy = i === 0 ? null : ordered[i - 1].id;
+      state.pendingRemaining = i === 0 ? 0 : this.config.pendingSeconds;
+      state.pendingStartedAt = clock;
+      state.bonusPP = 0;
+      state.stepRemaining = this.config.stepSeconds;
+      state.activeDuration = 0;
+      state.decayRemaining = 0;
+      state.qualifiedAfterCooldown = false;
     }
   }
 
@@ -81,8 +95,15 @@ export class LockedInController {
       state.qualifiedAfterCooldown = true;
       return;
     }
-    if (state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.PENDING) {
-      // A later pass does not restart an already-qualified mode or its clean timer.
+    if (state.mode === LOCKED_IN_STATE.ACTIVE) return;
+    if (state.mode === LOCKED_IN_STATE.PENDING) {
+      // A different rival passing during Pending becomes the re-pass target
+      // and restarts the clean three-second interval.
+      if (state.pendingBy !== other.id) {
+        state.pendingBy = other.id;
+        state.pendingRemaining = this.config.pendingSeconds;
+        state.pendingStartedAt = this._clock;
+      }
       return;
     }
     if (state.mode === LOCKED_IN_STATE.DECAYING) {
