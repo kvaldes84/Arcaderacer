@@ -3,7 +3,22 @@ async function boot() {
   // same-origin modules and vendored Three.js files can be cached on first launch.
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {
-      await navigator.serviceWorker.register('./service-worker.js');
+      const registration = await navigator.serviceWorker.register('./service-worker.js', {
+        updateViaCache: 'none'
+      });
+      await registration.update();
+      const updatedWorker = registration.installing || registration.waiting;
+      if (updatedWorker) {
+        await new Promise(resolve => {
+          if (updatedWorker.state === 'activated' || updatedWorker.state === 'redundant') {
+            resolve();
+            return;
+          }
+          updatedWorker.addEventListener('statechange', () => {
+            if (updatedWorker.state === 'activated' || updatedWorker.state === 'redundant') resolve();
+          });
+        });
+      }
       await navigator.serviceWorker.ready;
     } catch (error) {
       console.warn('Offline cache unavailable:', error);
