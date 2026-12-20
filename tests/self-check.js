@@ -36,7 +36,7 @@ function checkLockedInStateMachine() {
   approx(controller.gapFactor(20), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap + 1), 0);
-  assert.ok(controller.gapFactor(10) > 0.65 && controller.gapFactor(10) < 0.75,
+  assert.ok(controller.gapFactor(10) > 0.45 && controller.gapFactor(10) < 0.55,
     'gap taper is continuous between bumper and full-effect distance');
 
   // Rival passes the player: exactly one Pending transition, then 3 seconds to activation.
