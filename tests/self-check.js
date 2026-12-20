@@ -204,20 +204,19 @@ function checkLockedInStateMachine() {
     'losing first place exits Decaying and enters Pending immediately');
   approx(formerLeader.lockedIn.pendingRemaining, 3);
 
-  // Grid order seeds Pending for each trailing vehicle; the leader remains Idle.
+  // Grid order alone does not qualify a vehicle; only an actual pass does.
   const gridController = new LockedInController(tuning, 2);
   const gridLeader = { id: 'grid-leader', isPlayer: false, alive: true, previousDistance: 0, distance: 0 };
   const gridPlayer = { id: 'grid-player', isPlayer: true, alive: true, previousDistance: -3, distance: -3 };
   const gridTail = { id: 'grid-tail', isPlayer: false, alive: true, previousDistance: -6, distance: -6 };
   gridController.beginGrid([gridLeader, gridPlayer, gridTail], 0);
-  assert.equal(gridLeader.lockedIn, undefined, 'leader is not seeded into Pending');
-  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
+  assert.equal(gridLeader.lockedIn.mode, LOCKED_IN_STATE.IDLE);
+  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE);
+  assert.equal(gridTail.lockedIn.mode, LOCKED_IN_STATE.IDLE);
+  gridController.passed(gridPlayer, gridLeader, gridPlayer.lockedIn);
+  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING,
+    'a recorded on-track pass enters Pending');
   assert.equal(gridPlayer.lockedIn.pendingBy, gridLeader.id);
-  assert.equal(gridTail.lockedIn.pendingBy, gridLeader.id, 'grid catch-up remains pending until the field leader is re-passed');
-  gridPlayer.distance = 1;
-  gridController.update([gridLeader, gridPlayer, gridTail], 1 / 60, 1 / 60);
-  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE, 're-passing the grid target cancels seeded Pending');
-  assert.equal(gridLeader.lockedIn.mode, LOCKED_IN_STATE.PENDING, 'the vehicle passed on track enters Pending');
 
   // Runtime disable is a safe reset and can be toggled without replacing the simulation.
   cancel.setEnabled(false);
