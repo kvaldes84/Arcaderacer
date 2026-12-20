@@ -130,7 +130,6 @@ export class Game {
 
   setLockedInEnabled(enabled) {
     this.lockedInEnabled = !!enabled;
-    if (this.raceSim) this.raceSim.setLockedInEnabled(this.lockedInEnabled);
     try { localStorage.setItem('neon-run-locked-in', String(this.lockedInEnabled)); } catch {}
   }
 
@@ -293,9 +292,10 @@ export class Game {
     }
     this.effects.update(dt);
     const lockedInMode = player.lockedIn?.mode;
-    const lockedInActive = this.lockedInEnabled && (lockedInMode === 'Active' || lockedInMode === 'Decaying');
+    const currentHeatLockedIn = !!this.raceSim?.lockedInEnabled;
+    const lockedInActive = currentHeatLockedIn && (lockedInMode === 'Active' || lockedInMode === 'Decaying');
     this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed, lockedInActive);
-    this.audio.engine(player.physics.speed, this.lockedInEnabled ? (player.lockedIn?.bonusPP || 0) : 0);
+    this.audio.engine(player.physics.speed, currentHeatLockedIn ? (player.lockedIn?.bonusPP || 0) : 0);
     this.updateCupHud();
     this.updatePlacement();
     this.updateDevOverlay();
@@ -346,9 +346,10 @@ export class Game {
     state.lockedInMode = player.lockedIn?.mode || 'Idle';
     state.lockedInBonusPP = player.lockedIn?.bonusPP || 0;
     state.lockedInAppliedBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
-    state.lockedInEnabled = this.lockedInEnabled;
+    const currentHeatLockedIn = !!this.raceSim?.lockedInEnabled;
+    state.lockedInEnabled = currentHeatLockedIn;
     this.hud.update(state);
-    const active = this.lockedInEnabled && (state.lockedInMode === 'Active' || state.lockedInMode === 'Decaying');
+    const active = currentHeatLockedIn && (state.lockedInMode === 'Active' || state.lockedInMode === 'Decaying');
     document.getElementById('game').classList.toggle('locked-in-active', active);
     const indicator = document.getElementById('locked-in-indicator');
     if (indicator) {
