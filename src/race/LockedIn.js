@@ -39,28 +39,33 @@ export class LockedInController {
   }
 
   beginGrid(racers, clock = 0) {
-    // The player starts behind the field, so seed trailing grid positions as
-    // Pending; otherwise the player cannot qualify until first overtaking.
-    // Each vehicle is tied to the car immediately ahead and can cancel by re-passing it.
+    // Narrow anti-stall exception: only the last-place starter receives the
+    // initial Pending window. All other vehicles require a recorded pass.
     this._clock = clock;
     this.setRacers(racers);
-    if (!this.config.enabled || !this.config.seedGridPending) return;
-    const ordered = racers.filter(racer => racer.alive)
-      .slice().sort((a, b) => b.distance - a.distance);
-    for (let i = 0; i < ordered.length; i++) {
-      const racer = ordered[i];
-      const state = racer.lockedIn || this.createState();
-      racer.lockedIn = state;
-      state.mode = i === 0 ? LOCKED_IN_STATE.IDLE : LOCKED_IN_STATE.PENDING;
-      state.pendingBy = i === 0 ? null : ordered[i - 1].id;
-      state.pendingRemaining = i === 0 ? 0 : this.config.pendingSeconds;
-      state.pendingStartedAt = clock;
-      state.bonusPP = 0;
-      state.stepRemaining = this.config.stepSeconds;
-      state.activeDuration = 0;
-      state.decayRemaining = 0;
-      state.qualifiedAfterCooldown = false;
+    for (let i = 0; i < racers.length; i++) {
+      if (!racers[i].lockedIn) racers[i].lockedIn = this.createState();
     }
+    let last = null;
+    for (let i = 0; i < racers.length; i++) {
+      const racer = racers[i];
+      if (racer.alive && (!last || racer.distance < last.distance)) last = racer;
+    }
+    if (!last) return;
+    let target = null;
+    for (let i = 0; i < racers.length; i++) {
+      const racer = racers[i];
+      if (!racer.alive || racer === last || racer.distance <= last.distance) continue;
+      if (!target || racer.distance < target.distance) target = racer;
+    }
+    if (!target) return;
+    const state = last.lockedIn;
+    state.mode = LOCKED_IN_STATE.PENDING;
+    state.pendingBy = target.id;
+    state.pendingRemaining = this.config.pendingSeconds;
+    state.pendingStartedAt = clock;
+    state.bonusPP = 0;
+    state.stepRemaining = this.config.stepSeconds;
   }
 
   createState() {
