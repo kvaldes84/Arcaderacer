@@ -82,6 +82,8 @@ export class Track {
       const shoulders = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.34, C.SEGMENT_LENGTH), material(0xf1eee7), 2);
       const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.06, 5), material(0xffffff), 24);
       const edges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.05, C.SEGMENT_LENGTH), material(0xffffff), 2);
+      const barriers = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 0.24, C.SEGMENT_LENGTH), material(0x9aa5ad), 2);
+      const barrierPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 1.05, 0.22), material(0x68737c), 24);
       const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.045, 7), material(0xf6f1d8), 16);
       let k = 0;
       for (const x of [-11.6, 11.6]) {
@@ -104,6 +106,20 @@ export class Track {
         edges.setMatrixAt(k++, this.dummy.matrix);
       }
       k = 0;
+      for (const x of [-12.65, 12.65]) {
+        this.dummy.position.set(x, 1.02, 0);
+        this.dummy.updateMatrix();
+        barriers.setMatrixAt(k++, this.dummy.matrix);
+      }
+      k = 0;
+      for (const x of [-12.65, 12.65]) {
+        for (let j = 0; j < 12; j++) {
+          this.dummy.position.set(x, 0.68, -55 + j * 10);
+          this.dummy.updateMatrix();
+          barrierPosts.setMatrixAt(k++, this.dummy.matrix);
+        }
+      }
+      k = 0;
       for (const x of [-3.3, 3.3]) {
         for (let j = 0; j < 8; j++) {
           this.dummy.position.set(x, 0.2, -53 + j * 16);
@@ -111,7 +127,7 @@ export class Track {
           dashes.setMatrixAt(k++, this.dummy.matrix);
         }
       }
-      for (const mesh of [shoulders, strips, edges, dashes]) {
+      for (const mesh of [shoulders, strips, edges, barriers, barrierPosts, dashes]) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingSphere();
         group.add(mesh);
