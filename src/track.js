@@ -57,6 +57,55 @@ function createRoadGeometry(startZ) {
   return geometry;
 }
 
+function createRoadsideGeometry(startZ, offsetX, width, height, offsetY) {
+  const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
+  const centerZ = startZ + C.SEGMENT_LENGTH / 2;
+  const centerX = roadX(centerZ);
+  const centerY = roadY(centerZ);
+  const positions = new Float32Array((rows + 1) * 4 * 3);
+  const indices = [];
+
+  for (let row = 0; row <= rows; row++) {
+    const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
+    const x = roadX(worldZ) - centerX + offsetX;
+    const y = roadY(worldZ) - centerY + offsetY;
+    const z = worldZ - centerZ;
+    positions.set([
+      x - width / 2, y + height / 2, z,
+      x + width / 2, y + height / 2, z,
+      x - width / 2, y - height / 2, z,
+      x + width / 2, y - height / 2, z
+    ], row * 12);
+    if (row === rows) continue;
+    const a = row * 4, b = (row + 1) * 4;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+    indices.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
+    indices.push(a, a + 2, b, a + 2, b + 2, b);
+    indices.push(a + 1, b + 1, a + 3, a + 3, b + 1, b + 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function setRoadAlignedInstance(mesh, index, worldZ, centerX, centerY, centerZ, offsetX, offsetY) {
+  const angle = Math.atan2(roadX(worldZ + 1) - roadX(worldZ - 1), 2);
+  const pitch = -Math.atan2(roadY(worldZ + 1) - roadY(worldZ - 1), 2);
+  const rotation = new THREE.Euler(pitch, angle, 0, 'YXZ');
+  const quaternion = new THREE.Quaternion().setFromEuler(rotation);
+  this.dummy.position.set(
+    roadX(worldZ) - centerX + offsetX,
+    roadY(worldZ) - centerY + offsetY,
+    worldZ - centerZ
+  );
+  this.dummy.quaternion.copy(quaternion);
+  this.dummy.scale.set(1, 1, 1);
+  this.dummy.updateMatrix();
+  mesh.setMatrixAt(index, this.dummy.matrix);
+}
+
 const material = (color, flatShading = true) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading });
 
 export class Track {
@@ -125,61 +174,25 @@ export class Track {
       group.add(roadMesh);
       const detailGroup = new THREE.Group();
       group.add(detailGroup);
-      const shoulders = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.34, C.SEGMENT_LENGTH), material(0xf1eee7), 2);
+      const shoulders = [-11.6, 11.6].map(x =>
+        new THREE.Mesh(createRoadsideGeometry(i * C.SEGMENT_LENGTH, x, 1.5, 0.34, 0.02), material(0xf1eee7, false)));
       const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.06, 5), material(0xffffff), 24);
-      const edges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.05, C.SEGMENT_LENGTH), material(0xffffff), 2);
-      const barriers = new THREE.InstancedMesh(new THREE.BoxGeometry(C.BARRIER_THICKNESS, 0.24, C.SEGMENT_LENGTH), material(0x9aa5ad), 2);
+      const edges = [-9.8, 9.8].map(x =>
+        new THREE.Mesh(createRoadsideGeometry(i * C.SEGMENT_LENGTH, x, 0.16, 0.05, 0.2), material(0xffffff, false)));
+      const barriers = [-C.BARRIER_CENTER, C.BARRIER_CENTER].map(x =>
+        new THREE.Mesh(createRoadsideGeometry(i * C.SEGMENT_LENGTH, x, C.BARRIER_THICKNESS, 0.24, 1.02), material(0x9aa5ad, false)));
       const barrierPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 1.05, 0.22), material(0x68737c), 24);
       const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.045, 7), material(0xf6f1d8), 16);
-      let k = 0;
-      for (const x of [-11.6, 11.6]) {
-        this.dummy.position.set(x, 0.02, 0);
-        this.dummy.scale.set(1, 1, 1);
-        this.dummy.updateMatrix();
-        shoulders.setMatrixAt(k++, this.dummy.matrix);
-        for (let j = 0; j < 12; j++) {
-          this.dummy.position.set(x, 0.22, -60 + j * 10);
-          this.dummy.updateMatrix();
-          const index = (x > 0 ? 12 : 0) + j;
-          strips.setMatrixAt(index, this.dummy.matrix);
-          strips.setColorAt(index, new THREE.Color(j % 2 ? 0xf5eee0 : 0xf04e64));
-        }
-      }
-      k = 0;
-      for (const x of [-9.8, 9.8]) {
-        this.dummy.position.set(x, 0.2, 0);
-        this.dummy.updateMatrix();
-        edges.setMatrixAt(k++, this.dummy.matrix);
-      }
-      k = 0;
-      for (const x of [-C.BARRIER_CENTER, C.BARRIER_CENTER]) {
-        this.dummy.position.set(x, 1.02, 0);
-        this.dummy.updateMatrix();
-        barriers.setMatrixAt(k++, this.dummy.matrix);
-      }
-      k = 0;
-      for (const x of [-12.65, 12.65]) {
-        for (let j = 0; j < 12; j++) {
-          this.dummy.position.set(x, 0.68, -55 + j * 10);
-          this.dummy.updateMatrix();
-          barrierPosts.setMatrixAt(k++, this.dummy.matrix);
-        }
-      }
-      k = 0;
-      for (const x of [-3.3, 3.3]) {
-        for (let j = 0; j < 8; j++) {
-          this.dummy.position.set(x, 0.2, -53 + j * 16);
-          this.dummy.updateMatrix();
-          dashes.setMatrixAt(k++, this.dummy.matrix);
-        }
-      }
-      for (const mesh of [shoulders, strips, edges, barriers, barrierPosts, dashes]) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere();
-        detailGroup.add(mesh);
-      }
+      for (const mesh of [...shoulders, ...edges, ...barriers]) detailGroup.add(mesh);
+      detailGroup.add(strips, barrierPosts, dashes);
+      strips.instanceMatrix.needsUpdate = true;
+      barrierPosts.instanceMatrix.needsUpdate = true;
+      dashes.instanceMatrix.needsUpdate = true;
+      strips.computeBoundingSphere();
+      barrierPosts.computeBoundingSphere();
+      dashes.computeBoundingSphere();
       this.scene.add(group);
-      this.segments.push({ group, detailGroup, roadMesh, start: i * C.SEGMENT_LENGTH });
+      this.segments.push({ group, detailGroup, roadMesh, shoulders, edges, barriers, strips, barrierPosts, dashes, start: i * C.SEGMENT_LENGTH });
     }
   }
 
@@ -347,10 +360,49 @@ export class Track {
         previousGeometry.dispose();
       }
       const z = segment.start + C.SEGMENT_LENGTH / 2;
-      segment.group.position.set(roadX(z), roadY(z), z);
+      const centerX = roadX(z), centerY = roadY(z);
+      segment.group.position.set(centerX, centerY, z);
       segment.group.rotation.set(0, 0, 0);
-      segment.detailGroup.rotation.y = (roadX(z + 2) - roadX(z - 2)) / 4;
-      segment.detailGroup.rotation.x = -(roadY(z + 1) - roadY(z - 1)) / 2;
+      if (segment.start !== previousStart) {
+        for (let side = 0; side < 2; side++) {
+          const sign = side === 0 ? -1 : 1;
+          for (const [mesh, offsetX, width, height, offsetY] of [
+            [segment.shoulders[side], sign * 11.6, 1.5, 0.34, 0.02],
+            [segment.edges[side], sign * 9.8, 0.16, 0.05, 0.2],
+            [segment.barriers[side], sign * C.BARRIER_CENTER, C.BARRIER_THICKNESS, 0.24, 1.02]
+          ]) {
+            const oldGeometry = mesh.geometry;
+            mesh.geometry = createRoadsideGeometry(segment.start, offsetX, width, height, offsetY);
+            oldGeometry.dispose();
+          }
+        }
+      }
+      let index = 0;
+      for (const sign of [-1, 1]) {
+        for (let j = 0; j < 12; j++) {
+          const worldZ = segment.start + C.SEGMENT_LENGTH / 2 - 60 + j * 10;
+          setRoadAlignedInstance.call(this, segment.strips, index, worldZ, centerX, centerY, z, sign * 11.6, 0.22);
+          segment.strips.setColorAt(index, new THREE.Color(j % 2 ? 0xf5eee0 : 0xf04e64));
+          index++;
+        }
+      }
+      segment.strips.instanceMatrix.needsUpdate = true;
+      index = 0;
+      for (const sign of [-1, 1]) {
+        for (let j = 0; j < 12; j++) {
+          const worldZ = segment.start + C.SEGMENT_LENGTH / 2 - 55 + j * 10;
+          setRoadAlignedInstance.call(this, segment.barrierPosts, index++, worldZ, centerX, centerY, z, sign * C.BARRIER_CENTER, 0.68);
+        }
+      }
+      segment.barrierPosts.instanceMatrix.needsUpdate = true;
+      index = 0;
+      for (const sign of [-1, 1]) {
+        for (let j = 0; j < 8; j++) {
+          const worldZ = segment.start + C.SEGMENT_LENGTH / 2 - 53 + j * 16;
+          setRoadAlignedInstance.call(this, segment.dashes, index++, worldZ, centerX, centerY, z, sign * 3.3, 0.2);
+        }
+      }
+      segment.dashes.instanceMatrix.needsUpdate = true;
     }
     this.updateGround();
     this.horizon.position.z = distance;
