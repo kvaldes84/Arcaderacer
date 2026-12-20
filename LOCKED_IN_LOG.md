@@ -41,7 +41,7 @@
 - Game passes the runtime feature flag into RaceSim at each heat start. A toggle change takes effect on the next heat/race; this is documented to avoid changing physics mid-heat.
 - Added regression coverage for flag-on 100% NPC targets and flag-off 97% floor.
 - Added a focused regression test for flag-on target speed and flag-off legacy floor; corrected the assertion before finalizing.
-- Test status: source changes committed; GitHub Actions checks have not yet appeared for this branch. Do not treat Stage 2 as validated. This work is separate from the Gate 1 branch and must not be merged/deployed before Gate 1 passes.
+- Test status: both GitHub Actions checks passed (syntax/self-check and application validation) on Stage 2 branch head `da85deb4a729c1e2b4d9c325b503fc555b4aa0b9`. User Gate 2 remains queued until Gate 1 passes. This work is separate from the Gate 1 branch and must not be merged/deployed before Gate 1 passes.
 
 ### Stage 1 — Flag, config, and debug tools
 - Work branch: feature/locked-in-stage1.
@@ -69,4 +69,4 @@
 - Removing the Stage 1 branch or disabling the feature flag restores the existing game behavior; no baseline speed code is changed in this stage.
 
 ## Next step
-- Stage 1 implementation and CI are complete; establish safe preview access for Gate 1. Stage 2 equal-baseline patch is prepared separately and awaiting Gate 1.
+- Stage 1 implementation and CI are complete; Gate 1 is awaiting user verification on the immutable preview. Stage 2 implementation and CI are complete on its separate draft branch; wait for Gate 1 before presenting Gate 2.
