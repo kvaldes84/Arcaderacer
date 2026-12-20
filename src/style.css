@@ -110,3 +110,4 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 
 /* Keep menu controls eligible for native mobile tap activation. */
 .screen button,.screen select{touch-action:manipulation}
+\n.setting-toggle{display:flex!important;align-items:center;justify-content:center;gap:10px;min-height:42px;margin-top:12px!important;font-size:11px!important;letter-spacing:1.2px!important;color:#fff!important;pointer-events:auto}.setting-toggle input{width:20px;height:20px;accent-color:#51f2e7;touch-action:manipulation;pointer-events:auto}#locked-in-description{max-width:300px;margin:2px 0 12px!important;font-size:10px!important;line-height:1.4;color:#bfc9dd!important}\n
