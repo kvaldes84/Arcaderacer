@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class RacePaceGovernor {
-  constructor(config = CONFIG.YOYO, maxSpeed = CONFIG.CAR.MAX_SPEED) {
+  constructor(config = CONFIG.RACE_PACING, maxSpeed = CONFIG.CAR.MAX_SPEED) {
     this.config = config;
     this.maxSpeed = maxSpeed;
     this.referenceAverage = maxSpeed * 0.8;
