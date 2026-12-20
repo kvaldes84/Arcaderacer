@@ -34,35 +34,49 @@ function choosePlayerControls(sim, profile, step, rng) {
     };
   }
 
-  const horizon = profile === 'expert' ? 150 : 72;
-  const laneChoices = profile === 'expert' ? [-7, -3.5, 0, 3.5, 7] : [-5, 0, 5];
+  const expert = profile === 'expert';
+  const horizon = expert ? 220 : 90;
+  const laneChoices = expert ? [-7, -3.5, 0, 3.5, 7] : [-5, 0, 5];
   let bestLane = laneChoices[1];
   let bestScore = Infinity;
   for (const lane of laneChoices) {
-    let score = Math.abs(lane - player.lateral) * (profile === 'expert' ? 0.12 : 0.18);
+    let score = Math.abs(lane - player.lateral) * (expert ? 0.08 : 0.18);
     for (const traffic of sim.traffic) {
       const gap = traffic.z - player.distance;
       if (gap < -8 || gap > horizon) continue;
       const side = Math.abs(traffic.lane - lane);
-      if (side < (profile === 'expert' ? 4.8 : 4.4)) score += (profile === 'expert' ? 58 : 22) / Math.max(5, gap + 8);
+      if (side < (expert ? 5.2 : 4.4)) {
+        score += (expert ? 110 : 22) / Math.max(6, gap + 12);
+      }
     }
     for (const rival of sim.racers) {
       if (!rival.alive || rival.isPlayer) continue;
-      const gap = Math.abs(rival.distance - player.distance);
-      if (gap < (profile === 'expert' ? 55 : 38) && Math.abs(rival.lateral - lane) < (profile === 'expert' ? 4.4 : 3.8)) {
-        score += (profile === 'expert' ? 38 : 15) / Math.max(4, gap);
+      const gap = rival.distance - player.distance;
+      const side = Math.abs(rival.lateral - lane);
+      if (gap > -25 && gap < horizon && side < (expert ? 5.2 : 3.8)) {
+        score += (expert ? 150 : 15) / Math.max(8, gap + 30);
+        if (Math.abs(gap) < 12) score += expert ? 80 : 12;
       }
     }
-    score += (profile === 'expert' ? 0.002 : 0.004) * Math.abs(lane);
+    score += (expert ? 0.002 : 0.004) * Math.abs(lane);
     if (score < bestScore) { bestScore = score; bestLane = lane; }
   }
-  const steer = Math.max(-1, Math.min(1, (bestLane - player.lateral) * (profile === 'expert' ? 0.22 : 0.16)));
-  const nearestThreat = sim.traffic.reduce((nearest, traffic) => {
+  const steer = Math.max(-1, Math.min(1, (bestLane - player.lateral) * (expert ? 0.3 : 0.16)));
+  let nearestThreat = Infinity;
+  for (const traffic of sim.traffic) {
     const gap = traffic.z - player.distance;
-    if (gap < 0 || gap > 15 || Math.abs(traffic.lane - player.lateral) > 3.4) return nearest;
-    return Math.min(nearest, gap);
-  }, Infinity);
-  return { steer, brake: nearestThreat < (profile === 'expert' ? 5 : 8) ? 0.25 : 0 };
+    if (gap >= 0 && gap < 18 && Math.abs(traffic.lane - player.lateral) < 4.2) {
+      nearestThreat = Math.min(nearestThreat, gap);
+    }
+  }
+  for (const rival of sim.racers) {
+    if (!rival.alive || rival.isPlayer) continue;
+    const gap = rival.distance - player.distance;
+    if (gap >= 0 && gap < 18 && Math.abs(rival.lateral - player.lateral) < 4.2) {
+      nearestThreat = Math.min(nearestThreat, gap);
+    }
+  }
+  return { steer, brake: nearestThreat < (expert ? 9 : 8) ? (expert ? 0.4 : 0.25) : 0 };
 }
 
 function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) {
