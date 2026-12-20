@@ -148,10 +148,11 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     }
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     if (profile === 'novice' && !collisionInjected) {
-      // Keep the pre-impact novice trial clean so the one scripted collision is isolated.
+      // Keep the player behind the held grid leader until Pending expires, so
+      // the scripted impact occurs after a real Locked In activation.
       controls.steer = 0;
       controls.brake = 0;
-      controls.throttle = 1;
+      controls.throttle = sim.clock < CONFIG.LOCKED_IN.pendingSeconds ? 0 : 1;
     }
     if (profile === 'novice' && collisionInjected) {
       // Model a brief novice throttle hesitation after impact, then return to
