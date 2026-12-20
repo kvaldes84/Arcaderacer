@@ -207,17 +207,15 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
             rival.distance = player.distance + aheadOffset;
             rival.previousDistance = rival.distance;
             rival.physics.barrierCooldown = 100;
-            if (!directAheadAssigned) {
-              // Keep one genuine same-lane target ahead; the re-pass rival stays
-              // in an adjacent lane and must not mask this vehicle's gap.
-              rival.lateral = player.lateral;
-              rival.previousLateral = player.lateral;
-              rival.physics.lateral = player.lateral;
-              rival.physics.lateralVelocity = 0;
-              rival.driver.targetOffset = player.lateral;
-              rival.driver.planTimer = 100;
-              directAheadAssigned = true;
-            }
+            // Keep every ahead rival in a parallel corridor: inside the Locked In
+            // gap window but outside the physical-contact threshold.
+            rival.lateral = player.lateral + 2.5;
+            rival.previousLateral = rival.lateral;
+            rival.physics.lateral = rival.lateral;
+            rival.physics.lateralVelocity = 0;
+            rival.driver.targetOffset = rival.lateral;
+            rival.driver.planTimer = 100;
+            if (!directAheadAssigned) directAheadAssigned = true;
             aheadOffset += 25;
           }
         }
