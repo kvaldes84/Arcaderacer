@@ -174,6 +174,20 @@ export class LockedInController {
     state.lastCollisionAt = clock;
   }
 
+  nearestAheadGap(racer) {
+    let nearestGap = Infinity;
+    const lateralWindow = this.config.gapLateralWindow ?? 4;
+    const bumperClearance = this.config.bumperClearance || 0;
+    const racerLateral = racer.lateral ?? 0;
+    for (const other of this._racers || []) {
+      if (!other.alive || other === racer || other.distance <= racer.distance) continue;
+      if (Math.abs((other.lateral ?? 0) - racerLateral) > lateralWindow) continue;
+      const gap = Math.max(0, other.distance - racer.distance - bumperClearance);
+      nearestGap = Math.min(nearestGap, gap);
+    }
+    return nearestGap;
+  }
+
   gapFactor(gap) {
     if (!(gap > 0) || gap > this.config.maxGap) return 0;
     const normalized = clamp(
@@ -235,15 +249,7 @@ export class LockedInController {
         continue;
       }
 
-      let aheadGap = Infinity;
-      if (leader && leader !== racer) {
-        for (let j = 0; j < racers.length; j++) {
-          const candidate = racers[j];
-          if (!candidate.alive || candidate.distance <= racer.distance) continue;
-          const gap = Math.max(0, candidate.distance - racer.distance - (this.config.bumperClearance || 0));
-          if (gap < aheadGap) aheadGap = gap;
-        }
-      }
+      const aheadGap = this.nearestAheadGap(racer);
 
       if (state.mode === LOCKED_IN_STATE.PENDING) {
         const passedRacer = this.findAliveRacer(state.pendingBy);
@@ -302,13 +308,7 @@ export class LockedInController {
     const state = racer.lockedIn;
     if (!this.config.enabled || !state ||
         (state.mode !== LOCKED_IN_STATE.ACTIVE && state.mode !== LOCKED_IN_STATE.DECAYING)) return 0;
-    let nearestGap = Infinity;
-    for (const other of this._racers || []) {
-      if (other.alive && other.distance > racer.distance) {
-        nearestGap = Math.min(nearestGap, Math.max(0, other.distance - racer.distance - (this.config.bumperClearance || 0)));
-      }
-    }
-    return state.bonusPP * this.gapFactor(nearestGap);
+    return state.bonusPP * this.gapFactor(this.nearestAheadGap(racer));
   }
 
   findAliveRacer(id) {
