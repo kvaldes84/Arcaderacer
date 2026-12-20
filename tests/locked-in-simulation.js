@@ -184,11 +184,23 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           // Keep the remaining field at plausible, recoverable gaps instead of
           // teleporting every rival 100+ metres ahead of the player.
           let aheadOffset = 20;
+          let directAheadAssigned = false;
           for (const rival of sim.racers) {
             if (!rival.alive || rival === player || rival === delayedRival) continue;
             rival.distance = player.distance + aheadOffset;
             rival.previousDistance = rival.distance;
             rival.physics.barrierCooldown = 100;
+            if (!directAheadAssigned) {
+              // Keep one genuine same-lane target ahead; the re-pass rival stays
+              // in an adjacent lane and must not mask this vehicle's gap.
+              rival.lateral = player.lateral;
+              rival.previousLateral = player.lateral;
+              rival.physics.lateral = player.lateral;
+              rival.physics.lateralVelocity = 0;
+              rival.driver.targetOffset = player.lateral;
+              rival.driver.planTimer = 100;
+              directAheadAssigned = true;
+            }
             aheadOffset += 25;
           }
         }
