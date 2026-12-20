@@ -70,6 +70,8 @@ function checkLockedInStateMachine() {
   // A gap beyond six seconds removes the applied bonus and stored charge.
   closestAhead.distance = player.distance + 280;
   closestAhead.previousDistance = closestAhead.distance;
+  fartherAhead.distance = player.distance + 500;
+  fartherAhead.previousDistance = fartherAhead.distance;
   assert.ok(controller.gapSeconds(player) > 6);
   assert.equal(controller.bonusFor(player), 0);
   controller.update([player, closestAhead, fartherAhead], 1 / 60, 11);
