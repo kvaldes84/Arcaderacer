@@ -57,7 +57,8 @@ export const CONFIG = Object.freeze({
   RACE_PACING: {
     referenceTau: 4, // Faster EMA so catch-up responds within a race, not after most of a heat.
     filterTau: 0.5, // Low-pass time constant for NPC target speed.
-    floorFrac: 1.0, // Enabled Locked In baseline: every vehicle starts with the full top-speed ceiling.\n    legacyFloorFrac: 0.97, // Rollback baseline retained when Locked In is disabled.
+    floorFrac: 1.0, // Enabled Locked In baseline: every vehicle starts with the full top-speed ceiling.
+    legacyFloorFrac: 0.97, // Rollback baseline retained when Locked In is disabled.
     capFrac: 1.0, // Hard fairness ceiling: NPCs share the player's maximum speed.
     behindBonus: 0.24, // Trailing rivals may target the shared top speed, never exceed it.
     aheadPenalty: 0.12, // Leading rivals ease off slightly so the player can contest the lead.
