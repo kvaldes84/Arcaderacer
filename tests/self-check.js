@@ -1499,8 +1499,7 @@ async function checkHeadlessFastForward() {
 
   const lockedInSamples = [];
   for (let sample = 0; sample < 3; sample++) {
-    const lockedInRace = new RaceSim({ seed: 0x10CCED77 });
-    lockedInRace.setLockedInEnabled(true);
+    const lockedInRace = new RaceSim({ seed: 0x10CCED77, lockedInEnabled: true });
     const lockedInStart = performance.now();
     const lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
     lockedInSamples.push(performance.now() - lockedInStart);
