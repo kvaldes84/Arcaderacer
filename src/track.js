@@ -330,7 +330,7 @@ export class Track {
       this.trunks.setMatrixAt(i, this.dummy.matrix);
 
       const crownY = prop.type === 1 ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + 2.8 :
-        prop.type === 2 ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + 7.2 :
+        prop.type === 2 ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + (CONFIG.SCENERY.TREE_CROWN_HEIGHT * 1.25 * 0.88 / 2) - 1.3 :
           CONFIG.SCENERY.TREE_TRUNK_HEIGHT + (CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2) - 2;
       for (let crownType = 0; crownType < this.crowns.length; crownType++) {
         const active = prop.type === crownType;
