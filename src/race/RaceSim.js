@@ -164,6 +164,7 @@ export class RaceSim {
   start() {
     if (this.started) return;
     for (const racer of this.racers) racer.timeBank.start(this.timeRules.START_TIME);
+    if (this.lockedInEnabled) this.lockedIn.beginGrid(this.racers, this.clock);
     this.started = true;
   }
 
@@ -178,6 +179,7 @@ export class RaceSim {
   setLockedInEnabled(enabled) {
     this.lockedInEnabled = !!enabled;
     this.lockedIn.setEnabled(this.lockedInEnabled);
+    if (this.lockedInEnabled && this.started) this.lockedIn.beginGrid(this.racers, this.clock);
   }
 
   spawnPickup(interval, startDistance) {
