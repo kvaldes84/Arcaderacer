@@ -115,6 +115,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let playerMeasurementSteps = 0;
   let collisionInjected = false;
   let collisionRecovered = false;
+  let activationCountAtCollision = null;
   let recoveryPassObserved = false;
   let recoveryCooldownCompleted = false;
 
@@ -139,6 +140,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       if (player.lockedIn?.mode === 'Active' && hasPasserAhead) {
         // One controlled impact after activation; clear prior contact cooldown so
         // this scripted impact always applies the intended 24 m/s speed loss.
+        activationCountAtCollision = player.lockedInActivationCount || 0;
         player.physics.cooldown = 0;
         player.physics.speed = CONFIG.CAR.MAX_SPEED;
         player.lockedInCollision = true;
@@ -186,7 +188,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       if (recoveryState?.mode === 'Cooldown' && recoveryState.qualifiedAfterCooldown) recoveryPassObserved = true;
       if (recoveryState?.mode !== 'Cooldown') recoveryCooldownCompleted = true;
     }
-    if (collisionInjected && (sim.getPlayer().lockedInActivationCount || 0) >= 2) collisionRecovered = true;
+    if (collisionInjected && recoveryPassObserved && recoveryCooldownCompleted &&
+        (sim.getPlayer().lockedInActivationCount || 0) > activationCountAtCollision) collisionRecovered = true;
     let leader = -Infinity;
     let last = Infinity;
     for (const racer of sim.racers) {
