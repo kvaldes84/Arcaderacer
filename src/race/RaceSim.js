@@ -7,6 +7,7 @@ import { Physics } from '../physics.js';
 import { NpcDriver } from '../ai/NpcDriver.js';
 import { RacePaceGovernor } from '../ai/YoYoGovernor.js';
 import { RaceDirector } from './RaceDirector.js';
+import { LockedInController } from './LockedIn.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -26,6 +27,7 @@ export class RaceSim {
     heat = 1,
     roster = null,
     difficulty = 'NORMAL',
+    lockedInEnabled = false,
     ruleset = RULESET,
     roadXAt = () => 0
   } = {}) {
@@ -35,6 +37,7 @@ export class RaceSim {
     this.ruleset = ruleset;
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
     this.difficultySettings = DIFFICULTY[this.difficulty];
+    this.lockedInEnabled = !!lockedInEnabled;
     this.timeRules = assertTimeConfig(this.difficulty);
     this.unitsPerMile = CONFIG.TIME.UNITS_PER_MILE;
     this.roadXAt = roadXAt;
@@ -61,6 +64,8 @@ export class RaceSim {
       aheadPenalty: this.difficultySettings.pacingAheadPenalty
     };
     this.governor = new RacePaceGovernor(pacingConfig);
+    this.lockedIn = new LockedInController({ ...CONFIG.LOCKED_IN, enabled: this.lockedInEnabled }, CONFIG.LOCKED_IN.npcCaps[this.difficulty]);
+    this.lockedIn.setRacers(this.racers);
     this.director = new RaceDirector(this);
   }
 
@@ -127,7 +132,9 @@ export class RaceSim {
         eliminationCause: null,
         eliminationMarker: null,
         previousDistance: distance,
-        previousLateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5)
+        previousLateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5),
+        lockedIn: null,
+        lockedInCollision: false
       };
       // Physics owns lateral movement; initialize it from the grid slot so the rendered
       // racer and collision/planning state begin at the same lateral coordinate.
@@ -237,6 +244,7 @@ export class RaceSim {
     const appliedImpact = racer.physics.collide();
     // Any physical touch resets close-call eligibility, even while the impact penalty is cooling down.
     racer.lastContactAt = this.clock;
+    racer.lockedInCollision = true;
     racer.lastTrafficContact = traffic.id;
     racer.contactedVehicles.add(traffic.id);
     if (appliedImpact) {
@@ -398,6 +406,7 @@ export class RaceSim {
           const side = racer === a ? direction : -direction;
           racer.physics.addLateralNudge(side * CONFIG.NPC.racerContactNudge);
           racer.lastContactAt = this.clock;
+          racer.lockedInCollision = true;
         }
         const aZ = aPreviousDistance + (a.distance - aPreviousDistance) * contactFraction;
         const bZ = bPreviousDistance + (b.distance - bPreviousDistance) * contactFraction;
@@ -449,11 +458,18 @@ export class RaceSim {
 
       let controls = playerControls;
       if (!racer.isPlayer) {
-        const target = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
+        const legacyTarget = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
+        const target = this.lockedInEnabled
+          ? CONFIG.CAR.MAX_SPEED * (1 + this.lockedIn.bonusFor(racer) / 100)
+          : legacyTarget;
         controls = racer.driver.update(this, racer, dt, target);
+      } else if (this.lockedInEnabled) {
+        controls = { ...playerControls, maxSpeed: CONFIG.CAR.MAX_SPEED * (1 + this.lockedIn.bonusFor(racer) / 100) };
       }
 
+      const barrierImpactSerial = racer.physics.barrierImpactSerial;
       racer.physics.update(dt, controls);
+      if (racer.physics.barrierImpactSerial !== barrierImpactSerial) racer.lockedInCollision = true;
       // Keep the simulation/render-facing lateral coordinate synchronized with physics.
       racer.lateral = racer.physics.lateral;
       const previousDistance = racer.distance;
@@ -482,6 +498,7 @@ export class RaceSim {
 
     this.resolvePickupCandidates();
     if (!this.finished) this.resolveRacerContacts();
+    if (this.lockedInEnabled && !this.finished) this.lockedIn.update(this.racers, dt, this.clock);
     this.checkPickupExpiry();
     const player = this.getPlayer();
     if (player) this.nextMarker = player.nextMarker;
