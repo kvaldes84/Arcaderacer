@@ -204,6 +204,7 @@ export class LockedInController {
 
   update(racers, dt, clock) {
     if (!this.config.enabled || dt <= 0) return;
+    if (this._racers !== racers) this.setRacers(racers);
     this._clock = clock;
     for (let i = 0; i < racers.length; i++) {
       const racer = racers[i];
@@ -239,7 +240,7 @@ export class LockedInController {
       if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
         if (state.cooldownStartedAt !== clock) state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
         if (state.cooldownRemaining <= 0) {
-          const passedRacer = findAliveRacer(racers, state.pendingBy);
+          const passedRacer = this.findAliveRacer(state.pendingBy);
           if (state.qualifiedAfterCooldown && passedRacer && passedRacer.distance > racer.distance) {
             this.activate(racer, state, clock);
           } else {
@@ -326,8 +327,14 @@ export class LockedInController {
     return state.bonusPP * this.gapFactor(nearestGap);
   }
 
+  findAliveRacer(id) {
+    const racer = this._racerById?.get(id);
+    return racer && racer.alive ? racer : null;
+  }
+
   setRacers(racers) {
     this._racers = racers;
+    this._racerById = new Map(racers.map(racer => [racer.id, racer]));
   }
 
   setEnabled(enabled) {
