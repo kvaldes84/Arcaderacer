@@ -468,6 +468,7 @@ const report = {
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
     profiles: ['novice', 'average', 'expert'],
+    profileDifficulties: { novice: 'EASY', average: 'NORMAL', expert: 'NORMAL' },
     noviceRecoveryScenario: 'traffic-free second-to-last recovery trial with an initial trailing-rival pass, one scripted active-session collision, and one adjacent-lane post-cooldown re-pass',
     fixedStepSeconds: DT,
     contentionGapMeters: WITHIN_GAP,
