@@ -212,17 +212,19 @@ export class LockedInController {
         if (racer === leader) {
           state.mode = LOCKED_IN_STATE.DECAYING;
           state.decayRemaining = 0;
-        } else if (aheadGap > this.config.maxGap) {
-          // Clear stored charge outside the window to prevent deliberate sandbagging.
-          state.bonusPP = 0;
-          state.stepRemaining = this.config.stepSeconds;
         } else {
           state.activeDuration += dt;
-          state.totalBonusSeconds += state.bonusPP * dt;
-          state.stepRemaining -= dt;
-          while (state.stepRemaining <= 1e-9) {
-            state.bonusPP = Math.min(this.capFor(racer), state.bonusPP + this.config.stepBonusPP);
-            state.stepRemaining += this.config.stepSeconds;
+          if (aheadGap > this.config.maxGap) {
+            // Clear stored charge outside the window to prevent deliberate sandbagging.
+            state.bonusPP = 0;
+            state.stepRemaining = this.config.stepSeconds;
+          } else {
+            state.totalBonusSeconds += state.bonusPP * dt;
+            state.stepRemaining -= dt;
+            while (state.stepRemaining <= 1e-9) {
+              state.bonusPP = Math.min(this.capFor(racer), state.bonusPP + this.config.stepBonusPP);
+              state.stepRemaining += this.config.stepSeconds;
+            }
           }
         }
       } else if (state.mode === LOCKED_IN_STATE.DECAYING) {
