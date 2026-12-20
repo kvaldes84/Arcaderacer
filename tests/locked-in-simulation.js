@@ -134,7 +134,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         player.physics.collide();
         // Isolate one collision; further traffic impacts would correctly restart cooldown.
         sim.traffic.length = 0;
-        if (delayedRival?.alive) {
+        if (!delayedRival?.alive) {
+          delayedRival = sim.racers.find(racer => racer.alive && racer !== player) || null;
+        }
+        if (delayedRival) {
           // The held-back rival passes physically while the player is slowed by the impact.
           delayedRival.distance = player.distance - 20;
           delayedRival.previousDistance = delayedRival.distance;
