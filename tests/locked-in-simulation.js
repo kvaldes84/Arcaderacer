@@ -79,7 +79,7 @@ function choosePlayerControls(sim, profile, step, rng) {
   return { steer, brake: nearestThreat < (expert ? 9 : 8) ? (expert ? 0.4 : 0.25) : 0 };
 }
 
-function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) {
+function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = false) {
   let delayedRival = null;
   let gridLeader = null;
   const difficulty = profile === 'novice' ? 'EASY' : profile === 'expert' ? 'HARD' : 'NORMAL';
@@ -428,7 +428,7 @@ const aiLockedIn = [];
 for (let seed = 0xA110; seed < 0xA110 + 100; seed++) {
   aiLegacy97.push(runRace(seed, false, null, false));
   aiFullSpeed.push(runRace(seed, false, null, true));
-  aiLockedIn.push(runRace(seed, true, null, true));
+  aiLockedIn.push(runRace(seed, true, null, false));
 }
 
 const profiles = {};
@@ -440,7 +440,7 @@ for (const profile of ['novice', 'average', 'expert']) {
     const seed = 0xC000 + i * 17;
     legacy.push(runRace(seed, false, profile, false));
     fullSpeed.push(runRace(seed, false, profile, true));
-    enabled.push(runRace(seed, true, profile, true));
+    enabled.push(runRace(seed, true, profile, false));
   }
   const before = summarizePlayer(legacy);
   const baseline100 = summarizePlayer(fullSpeed);
