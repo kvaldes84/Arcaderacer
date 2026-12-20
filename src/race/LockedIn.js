@@ -49,22 +49,13 @@ export class LockedInController {
     }
     for (let i = 0; i < racers.length; i++) {
       const racer = racers[i];
-      if (!racer.alive || racer === leader) continue;
-      let nearestAhead = null;
-      let nearestGap = Infinity;
-      for (let j = 0; j < racers.length; j++) {
-        const candidate = racers[j];
-        if (!candidate.alive || candidate === racer || candidate.distance <= racer.distance) continue;
-        const gap = candidate.distance - racer.distance;
-        if (gap < nearestGap) {
-          nearestGap = gap;
-          nearestAhead = candidate;
-        }
-      }
-      if (!nearestAhead) continue;
+      if (!racer.alive || racer === leader || !leader || leader.distance <= racer.distance) continue;
+      // The grid is not a sequence of on-track passes. Treat the field leader as
+      // the initial pass target so overtaking one nearby starter does not cancel
+      // catch-up while the racer is still chasing the leader.
       const state = racer.lockedIn || (racer.lockedIn = this.createState());
       state.mode = LOCKED_IN_STATE.PENDING;
-      state.pendingBy = nearestAhead.id;
+      state.pendingBy = leader.id;
       state.pendingRemaining = this.config.pendingSeconds;
       state.pendingStartedAt = clock;
       state.bonusPP = 0;
