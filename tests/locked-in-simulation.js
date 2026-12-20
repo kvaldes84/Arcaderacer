@@ -300,7 +300,11 @@ function summarizePlayer(results) {
     scriptedCollisionRate: results.some(race => race.collisionInjected !== null)
       ? results.filter(race => race.collisionInjected).length / results.length : null,
     collisionRecoveryRate: results.some(race => race.collisionRecovered !== null)
-      ? results.filter(race => race.collisionRecovered).length / results.length : null
+      ? results.filter(race => race.collisionRecovered).length / results.length : null,
+    recoveryPassObservedRate: results.some(race => race.recoveryPassObserved !== null)
+      ? results.filter(race => race.recoveryPassObserved).length / results.length : null,
+    recoveryCooldownCompletedRate: results.some(race => race.recoveryCooldownCompleted !== null)
+      ? results.filter(race => race.recoveryCooldownCompleted).length / results.length : null
   };
 }
 
