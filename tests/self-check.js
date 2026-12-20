@@ -93,6 +93,15 @@ function checkRoadsideBarrierCollision() {
 
   const track = readFileSync('src/track.js', 'utf8');
   assert.match(track, /createPairedRoadsideGeometry\(startZ, C\.BARRIER_CENTER, C\.BARRIER_THICKNESS/);
+  assert.match(track, /createAsphaltTexture\(\)/, 'road surface uses a repeating asphalt grain texture');
+  assert.match(track, /setAttribute\('uv'/, 'road geometry supplies texture coordinates');
+  assert.match(track, /new THREE\.InstancedMesh\(new THREE\.IcosahedronGeometry\(4\.1, 1\)/,
+    'scenery includes a broadleaf tree crown variant');
+  assert.match(track, /this\.crowns = \[/, 'scenery supports multiple tree silhouettes');
+  assert.match(track, /this\.shrubs = new THREE\.InstancedMesh/,
+    'scenery includes low shrub clusters');
+  assert.match(track, /for \(const laneOffset of \[-4\.75, 0, 4\.75\]\)/,
+    'road markings divide all four lanes');
 }
 
 function checkPlayerSteeringAndNpcCatchup() {
