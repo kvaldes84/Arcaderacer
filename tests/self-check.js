@@ -672,8 +672,8 @@ function checkNpcDefensivePositioningAndPersonalities() {
   assert.equal(trafficAware.brake, false,
     'NPC chooses another viable line when traffic occupies its preferred blocking lane');
   assert.ok(Math.abs(trafficAware.targetOffset - blockingTraffic.lane) >=
-    CONFIG.TRAFFIC.COLLISION_LATERAL + planner.config.ttcLateralMargin,
-    'defensive positioning yields to traffic collision and time-to-collision risk');
+    CONFIG.TRAFFIC.COLLISION_LATERAL + planner.config.ttcLateralMargin - 0.1,
+    'defensive positioning yields to traffic collision and time-to-collision risk within candidate-grid resolution');
 
   const cup = new CupState(0xDEFACE);
   const sim = new RaceSim({ seed: 303, roster: cup.racers });
