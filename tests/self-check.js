@@ -433,35 +433,47 @@ function checkPickupAndFirstTouch() {
 }
 
 function checkRacerContactIsPhysical() {
-  const sim = new RaceSim({ seed: 505 });
-  const [a, b, ...others] = sim.racers;
-  for (const racer of others) racer.alive = false;
-  a.alive = true;
-  b.alive = true;
-  a.distance = 100;
-  b.distance = 101;
-  a.lateral = 0;
-  b.lateral = 0.5;
-  a.physics.speed = 62;
-  b.physics.speed = 60;
-  a.physics.spin = 0;
-  b.physics.spin = 0;
-  sim.clock = 1;
-  sim.resolveRacerContacts();
-  assert.ok(a.physics.speed < 62, 'first racer receives a physical impact penalty');
-  assert.ok(b.physics.speed < 60, 'second racer receives a physical impact penalty');
-  assert.notEqual(a.physics.spin, 0);
-  assert.notEqual(b.physics.spin, 0);
-  assert.ok(Math.abs(a.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
-  assert.ok(Math.abs(b.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
-  assert.equal(a.lastContactAt, 1);
-  assert.equal(b.lastContactAt, 1);
-  a.physics.lateralVelocity = 0;
-  b.physics.lateralVelocity = 0;
-  sim.clock += 0.1;
-  sim.resolveRacerContacts();
-  assert.equal(a.physics.lateralVelocity, 0);
-  assert.equal(b.physics.lateralVelocity, 0);
+  const makePair = (aDistance, bDistance) => {
+    const sim = new RaceSim({ seed: 505 });
+    const [a, b, ...others] = sim.racers;
+    for (const racer of others) racer.alive = false;
+    a.alive = true;
+    b.alive = true;
+    a.distance = aDistance;
+    b.distance = bDistance;
+    a.lateral = 0;
+    b.lateral = 0.5;
+    a.physics.speed = 62;
+    b.physics.speed = 60;
+    a.physics.spin = 0;
+    b.physics.spin = 0;
+    sim.clock = 1;
+    return { sim, a, b };
+  };
+
+  const rearEnd = makePair(100, 101);
+  rearEnd.sim.resolveRacerContacts();
+  assert.ok(rearEnd.a.physics.speed < 62, 'rear car receives the rear-end impact penalty');
+  assert.equal(rearEnd.b.physics.speed, 60, 'leading car keeps its speed when hit from behind');
+  assert.notEqual(rearEnd.a.physics.spin, 0);
+  assert.equal(rearEnd.b.physics.spin, 0, 'leading car is not spun by a rear-end hit');
+  assert.ok(Math.abs(rearEnd.a.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
+  assert.equal(rearEnd.b.physics.lateralVelocity, 0, 'leading car receives no rear-end lateral impulse');
+  assert.equal(rearEnd.a.lastContactAt, 1);
+  assert.equal(rearEnd.b.lastContactAt, -Infinity,
+    'rear-end contact lockout applies only to the car doing the ramming');
+
+  const reversedOrder = makePair(101, 100);
+  reversedOrder.sim.resolveRacerContacts();
+  assert.equal(reversedOrder.a.physics.speed, 62,
+    'roster order does not penalize the leading car');
+  assert.ok(reversedOrder.b.physics.speed < 60,
+    'the trailing car is penalized even when it appears later in the roster');
+
+  const sideBySide = makePair(100, 100);
+  sideBySide.sim.resolveRacerContacts();
+  assert.ok(sideBySide.a.physics.speed < 62 && sideBySide.b.physics.speed < 60,
+    'side-by-side contact remains a shared collision rather than a rear-end exemption');
 }
 
 function checkNpcPlannerAndBrakeController() {
@@ -649,6 +661,28 @@ function checkNpcDefensivePositioningAndPersonalities() {
   const notClosing = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
   assert.equal(notClosing.defending, false,
     'NPC does not defend when the player is not closing');
+
+  // The preferred blocking line is occupied by slower traffic. The NPC must
+  // abandon that defensive line and select a safe route rather than ram traffic.
+  player.physics.speed = 78;
+  const blockingTraffic = { id: 'traffic-on-block-line', z: 185, speed: 25, lane: -5.7 };
+  const encounterTime = (blockingTraffic.z - npc.distance) / (npc.physics.speed - blockingTraffic.speed);
+  const encounterBlend = Math.min(1, encounterTime / (planner.config.lookaheadSeconds * 0.45));
+  const defensiveLateralAtEncounter = npc.lateral +
+    (defensive.targetOffset - npc.lateral) * encounterBlend;
+  assert.ok(Math.abs(defensiveLateralAtEncounter - blockingTraffic.lane) <
+    CONFIG.TRAFFIC.COLLISION_LATERAL,
+  'test traffic actually intersects the predicted defensive path at the encounter point');
+  const trafficAware = planner.plan({
+    racer: npc, driver, traffic: [blockingTraffic], racers: [npc, player], curvature: 0
+  });
+  assert.equal(trafficAware.brake, false,
+    'NPC chooses another viable line when traffic occupies its preferred blocking lane');
+  assert.notEqual(trafficAware.targetOffset, defensive.targetOffset,
+    'NPC abandons its preferred defensive line when traffic makes that line unsafe');
+  assert.ok(trafficAware.minTtc >= planner.config.minTtc,
+    'NPC selects a line that meets the planner time-to-collision safety threshold');
+
   const cup = new CupState(0xDEFACE);
   const sim = new RaceSim({ seed: 303, roster: cup.racers });
   assert.ok(sim.racers.findIndex(item => item.isPlayer) === sim.racers.length - 1,
