@@ -182,10 +182,14 @@ export class LockedInController {
       if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
         if (state.cooldownStartedAt !== clock) state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
         if (state.cooldownRemaining <= 0) {
-          if (state.qualifiedAfterCooldown && state.pendingBy) {
+          const passedRacer = state.pendingBy
+            ? racers.find(candidate => candidate.alive && candidate.id === state.pendingBy)
+            : null;
+          if (state.qualifiedAfterCooldown && passedRacer && passedRacer.distance > racer.distance) {
             this.activate(racer, state, clock);
           } else {
             state.mode = LOCKED_IN_STATE.IDLE;
+            state.pendingBy = null;
           }
           state.qualifiedAfterCooldown = false;
         }
@@ -204,6 +208,15 @@ export class LockedInController {
       }
 
       if (state.mode === LOCKED_IN_STATE.PENDING) {
+        const passedRacer = state.pendingBy
+          ? racers.find(candidate => candidate.alive && candidate.id === state.pendingBy)
+          : null;
+        if (!passedRacer || passedRacer.distance <= racer.distance) {
+          state.mode = LOCKED_IN_STATE.IDLE;
+          state.pendingBy = null;
+          state.pendingRemaining = 0;
+          continue;
+        }
         if (state.pendingStartedAt !== clock) state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
         if (state.pendingRemaining <= 0 && aheadGap < Infinity) {
           this.activate(racer, state, clock);
