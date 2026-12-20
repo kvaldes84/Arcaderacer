@@ -27,7 +27,7 @@ export class RaceSim {
     heat = 1,
     roster = null,
     difficulty = 'NORMAL',
-    lockedInEnabled = false,
+    lockedInEnabled = CONFIG.LOCKED_IN.enabled,
     fullSpeedNpcBaseline = false,
     ruleset = RULESET,
     roadXAt = () => 0
