@@ -80,6 +80,10 @@ export class LockedInController {
       state.qualifiedAfterCooldown = true;
       return;
     }
+    if (state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.PENDING) {
+      // A later pass does not restart an already-qualified mode or its clean timer.
+      return;
+    }
     if (state.mode === LOCKED_IN_STATE.DECAYING) {
       // Losing first place starts the standard three-second re-entry immediately;
       // the previous leader does not have to finish decaying before Pending begins.
