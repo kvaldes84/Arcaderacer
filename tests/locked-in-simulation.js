@@ -301,4 +301,20 @@ const report = {
   },
   playerProfiles: profiles
 };
+const expertWinRate = profiles.expert.lockedIn.winRate;
+const averageContention = profiles.average.lockedIn.within300mShare;
+const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
+const aiLockedInSummary = report.aiOnly.lockedIn;
+if (expertWinRate < 0.6) {
+  throw new Error('Locked In tuning failed: clean expert win rate must remain at least 60%.');
+}
+if (averageContention < 0.9) {
+  throw new Error('Locked In tuning failed: average player must stay within 300m of the lead for at least 90% of active race time.');
+}
+if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 || noviceRecoveryRate < 0.9) {
+  throw new Error('Locked In tuning failed: novice must recover after one scripted collision in at least 90% of trials.');
+}
+if (aiLockedInSummary.averageGap > 100 || aiLockedInSummary.maximumGap > 400 || aiLockedInSummary.winnerSpread > 30) {
+  throw new Error('Locked In tuning failed: AI-only field spread exceeds the runaway-opponent guardrails.');
+}
 console.log('LOCKED_IN_SIMULATION_REPORT ' + JSON.stringify(report));
