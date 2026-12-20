@@ -148,6 +148,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       // completes, so every paired trial reaches the same collision checkpoint.
       gridLeader.physics.speed = CONFIG.CAR.MAX_SPEED;
       sim.governorTargets.set(gridLeader.id, CONFIG.CAR.MAX_SPEED);
+      for (let i = 1; i < 3; i++) {
+        npcs[i].physics.speed = 40;
+        sim.governorTargets.set(npcs[i].id, 40);
+      }
     }
     if (profile === 'novice' && delayedRival?.alive) {
       delayedRival.physics.speed = collisionInjected ? CONFIG.CAR.MAX_SPEED : 40;
@@ -460,7 +464,7 @@ if (profiles.novice.lockedIn.averageGap > profiles.novice.fullSpeed100.averageGa
   throw new Error('Locked In tuning failed: novice must reduce the average gap by at least 10% after the same scripted collision versus the 100% baseline.');
 }
 if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 ||
-    profiles.novice.lockedIn.lockedInTelemetry.player.collisionExitRate < 0.45 ||
+    (profiles.novice.lockedIn.lockedInTelemetry.player.collisionExitRate < 0.45 || profiles.novice.lockedIn.lockedInTelemetry.player.collisionExitRate > 0.65) ||
     noviceRecoveryRate < 0.9 || profiles.novice.lockedIn.within300mShare < 0.9) {
   throw new Error('Locked In tuning failed: novice must re-enter and remain within 300m after one scripted collision in at least 90% of trials.');
 }
