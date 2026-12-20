@@ -67,6 +67,7 @@ function choosePlayerControls(sim, profile, step, rng) {
 
 function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) {
   let delayedRival = null;
+  let gridLeader = null;
   const difficulty = profile === 'novice' ? 'EASY' : profile === 'expert' ? 'HARD' : 'NORMAL';
   const sim = new RaceSim({
     seed,
@@ -88,7 +89,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     }
     const player = sim.getPlayer();
     const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
-    const grid = [npcs[0], player, npcs[1], npcs[2], npcs[3]];
+    gridLeader = npcs[0];
+    const grid = [gridLeader, player, npcs[1], npcs[2], npcs[3]];
     const positions = [0, -3, -6, -9, -12];
     for (let i = 0; i < grid.length; i++) {
       grid[i].distance = positions[i];
@@ -134,6 +136,12 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
+    if (profile === 'novice' && !collisionInjected && gridLeader?.alive) {
+      // Hold the seeded leader ahead until the player's initial Pending timer
+      // completes, so every paired trial reaches the same collision checkpoint.
+      gridLeader.physics.speed = CONFIG.CAR.MAX_SPEED;
+      sim.governorTargets.set(gridLeader.id, CONFIG.CAR.MAX_SPEED);
+    }
     if (profile === 'novice' && delayedRival?.alive) {
       delayedRival.physics.speed = collisionInjected ? CONFIG.CAR.MAX_SPEED : 40;
       if (collisionInjected) sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
@@ -150,7 +158,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       // full throttle. The paired no-bonus baseline uses the same inputs.
       controls.steer = 0;
       controls.brake = 0;
-      controls.throttle = sim.clock - collisionInjectedAt < 1 ? 0 : 1;
+      controls.throttle = sim.clock - collisionInjectedAt < 2 ? 0 : 1;
     }
     sim.step(DT, controls);
     if (profile === 'novice' && !collisionInjected) {
