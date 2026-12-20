@@ -480,9 +480,10 @@ export class RaceSim {
         // same 100% top-speed ceiling as the player. Locked In adds pp on top.
         const speedLimit = CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100);
         const lockedInMode = racer.lockedIn?.mode;
-        const target = this.lockedInEnabled &&
-          (lockedInMode === 'Active' || lockedInMode === 'Decaying')
-          ? speedLimit
+        // The shared 100% ceiling is independent of the pace target. The
+        // governor still manages race position; Locked In adds pp to that target.
+        const target = this.lockedInEnabled
+          ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
           : this.fullSpeedNpcBaseline ? CONFIG.CAR.MAX_SPEED : legacyTarget;
         controls = racer.driver.update(this, racer, dt, target, speedLimit);
       } else if (this.lockedInEnabled) {
