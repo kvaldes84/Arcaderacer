@@ -66,11 +66,9 @@ export class Game {
       this.best = 0;
     }
 
-    try {
-      this.devEnabled = new URLSearchParams(location.search).get('dev') === '1';
-    } catch {
-      this.devEnabled = false;
-    }
+    // This is the isolated Stage 1 preview branch, so keep diagnostics visible
+    // even when a preview host drops or rewrites the ?dev=1 query parameter.
+    this.devEnabled = true;
     if (this.devOverlay) {
       this.devOverlay.classList.toggle('hidden', !this.devEnabled);
       this.devOverlay.addEventListener('click', event => {
@@ -93,6 +91,8 @@ export class Game {
         if (this.devOverlay) this.devOverlay.classList.toggle('hidden', !this.devEnabled);
       }
     });
+
+    this.updateDevOverlay();
 
     this.track.setNextMarker(1);
     this.track.update(0);
@@ -363,7 +363,16 @@ export class Game {
   }
 
   updateDevOverlay() {
-    if (!this.devEnabled || !this.devOverlay || !this.raceSim) return;
+    if (!this.devEnabled || !this.devOverlay) return;
+    if (!this.raceSim) {
+      this.devOverlay.innerHTML =
+        '<div class="locked-in-debug-head"><strong>LOCKED IN · STAGE 1 DEBUG</strong>' +
+        '<label><input id="locked-in-flag" type="checkbox" ' +
+        (this.lockedInDebug.enabled ? 'checked' : '') + '> Feature enabled (runtime)</label></div>' +
+        '<div class="locked-in-debug-note">Developer overlay is active. Start Cup to inspect all five racers and use their Force / Reset controls.</div>' +
+        '<div class="locked-in-debug-telemetry">Diagnostics ready · no race is running.</div>';
+      return;
+    }
     const sim = this.raceSim;
     const player = sim.getPlayer();
     const alive = sim.aliveRacers().slice().sort((a, b) => b.distance - a.distance);
