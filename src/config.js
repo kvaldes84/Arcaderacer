@@ -66,6 +66,7 @@ export const CONFIG = Object.freeze({
     maxGap: 300,
     taperStartGap: 8,
     taperFullGap: 65,
+    taperCurve: 1,
     decayPPPerSecond: 1
   },
   RACE_PACING: {
