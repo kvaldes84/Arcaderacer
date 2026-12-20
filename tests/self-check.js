@@ -1244,6 +1244,12 @@ function checkUiMarkupAndMobileRules() {
   const game = readFileSync('src/game.js', 'utf8');
   const main = readFileSync('src/main.js', 'utf8');
   assert.match(game, /setDifficulty\(difficulty\)/);
+  assert.match(game, /this\.devEnabled = true;/,
+    'the isolated Stage 1 preview always exposes developer diagnostics, regardless of preview URL rewriting');
+  assert.match(game, /if \(!this\.raceSim\) \{[\s\S]*?no race is running/,
+    'developer overlay renders a visible ready state before Start Cup is pressed');
+  assert.match(css, /#dev-overlay \{[^}]*z-index:30[^}]*pointer-events:auto/,
+    'developer overlay sits above start/menu screens and accepts control input');
   assert.match(game, /difficulty: this\.difficulty/);
   assert.match(main, /game\.setDifficulty\(\$\('difficulty'\)\.value\)/);
   assert.match(css, /env\(safe-area-inset-top/);
