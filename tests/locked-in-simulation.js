@@ -151,8 +151,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
     if (profile === 'novice' && !collisionInjected && gridLeader?.alive) {
-      // Hold the seeded leader ahead until the player's initial Pending timer
-      // completes, so every paired trial reaches the same collision checkpoint.
+      // Hold the field leader ahead while the trailing rival passes the player and
+      // the resulting three-second Pending timer completes.
       gridLeader.physics.speed = CONFIG.CAR.MAX_SPEED;
       sim.governorTargets.set(gridLeader.id, CONFIG.CAR.MAX_SPEED);
     }
@@ -450,7 +450,7 @@ const report = {
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
     profiles: ['novice', 'average', 'expert'],
-    noviceRecoveryScenario: 'traffic-free second-to-last recovery trial with a three-second launch hold, one scripted active-session collision, and one adjacent-lane physical re-pass',
+    noviceRecoveryScenario: 'traffic-free second-to-last recovery trial with an initial trailing-rival pass, one scripted active-session collision, and one adjacent-lane post-cooldown re-pass',
     fixedStepSeconds: DT,
     contentionGapMeters: WITHIN_GAP,
     bonusWindowMeters: BONUS_WINDOW,
