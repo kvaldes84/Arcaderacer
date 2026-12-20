@@ -101,6 +101,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     player.physics.speed = 40;
     player.physics.lateral = 0;
     player.physics.lateralVelocity = 0;
+    player.physics.steer = 0;
     player.physics.spin = 0;
     player.physics.barrierCooldown = 100;
     player.lateral = 0;
@@ -108,6 +109,9 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       const laneOffset = player.lateral + (i % 2 === 0 ? 2.5 : 5.5);
       npcs[i].physics.lateral = laneOffset;
       npcs[i].physics.lateralVelocity = 0;
+      npcs[i].physics.steer = 0;
+      npcs[i].physics.spin = 0;
+      npcs[i].physics.barrierCooldown = 100;
       npcs[i].lateral = laneOffset;
       npcs[i].driver.targetOffset = laneOffset;
       npcs[i].driver.planTimer = 100;
@@ -187,6 +191,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           // passes in an adjacent lane while the player is still speed-limited.
           player.physics.lateral = 0;
           player.physics.lateralVelocity = 0;
+          player.physics.steer = 0;
           player.physics.spin = 0;
           player.lateral = 0;
           player.physics.barrierCooldown = 100;
