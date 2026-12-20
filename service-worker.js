@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neon-run-shell-v4';
+const CACHE_NAME = 'neon-run-shell-v3';
 const APP_SHELL = [
   './',
   './index.html',
