@@ -292,7 +292,8 @@ export class Game {
       this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
     }
     this.effects.update(dt);
-    this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed);
+    const lockedInActive = this.lockedInEnabled && ['Active', 'Decaying'].includes(player.lockedIn?.mode);
+    this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed, lockedInActive);
     this.audio.engine(player.physics.speed, this.lockedInEnabled ? this.raceSim.lockedIn.bonusFor(player) : 0);
     this.updateCupHud();
     this.updatePlacement();
@@ -421,7 +422,8 @@ export class Game {
         ' / close call ' + totals.closeCall.toFixed(1),
       'Rank ' + rank + '/' + alive.length + ' · player close calls ' + player.closeCallsThisInterval,
       ...rows
-    ].join('\n');
+    ].join('
+');
   }
 
   handlePlayerOut() {
