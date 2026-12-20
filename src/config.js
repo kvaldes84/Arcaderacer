@@ -13,9 +13,9 @@ const ROAD_BARRIER_LIMIT = ROAD_BARRIER_CENTER - ROAD_BARRIER_THICKNESS / 2 - CA
 
 export const DIFFICULTY = Object.freeze({
   // EASY is 5, not 4, because the hard invariant below is D >= 5.
-  EASY: Object.freeze({ D: 5, closeCallGap: 0.40, yoyoCatchup: 0.18, yoyoAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
-  NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, yoyoCatchup: 0.24, yoyoAheadPenalty: 0.12, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03 }),
-  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, yoyoCatchup: 0.30, yoyoAheadPenalty: 0.15, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03 })
+  EASY: Object.freeze({ D: 5, closeCallGap: 0.40, pacingCatchup: 0.18, pacingAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
+  NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, pacingCatchup: 0.24, pacingAheadPenalty: 0.12, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03 }),
+  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, pacingCatchup: 0.30, pacingAheadPenalty: 0.15, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03 })
 });
 
 export const CONFIG = Object.freeze({
@@ -53,14 +53,14 @@ export const CONFIG = Object.freeze({
   },
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   DIFFICULTY,
-  YOYO: {
+  RACE_PACING: {
     referenceTau: 4, // Faster EMA so catch-up responds within a race, not after most of a heat.
     filterTau: 0.5, // Low-pass time constant for NPC target speed.
-    floorFrac: 0.8, // NPC target-speed floor as a fraction of player maximum speed.
-    capFrac: 1.28, // Temporary rubber-band speed ceiling for trailing opponents.
-    behindBonus: 0.24, // Normal-difficulty catch-up boost when an opponent trails.
-    aheadPenalty: 0.12, // Ease off opponents that build a substantial lead.
-    updateHz: 10 // Update rubber-band targets ten times per second.
+    floorFrac: 0.88, // Pacing floor; driver targets never exceed the shared vehicle top speed.
+    capFrac: 1.0, // Hard fairness ceiling: NPCs share the player's maximum speed.
+    behindBonus: 0.24, // Trailing rivals may target the shared top speed, never exceed it.
+    aheadPenalty: 0.12, // Leading rivals ease off slightly so the player can contest the lead.
+    updateHz: 10 // Update race-pacing targets ten times per second.
   },
   NPC: {
     replanHz: 8,

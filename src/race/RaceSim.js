@@ -5,7 +5,7 @@ import { EventBus } from '../events/EventBus.js';
 import { TimeBank } from '../bonus/TimeBank.js';
 import { Physics } from '../physics.js';
 import { NpcDriver } from '../ai/NpcDriver.js';
-import { YoYoGovernor } from '../ai/YoYoGovernor.js';
+import { RacePaceGovernor } from '../ai/YoYoGovernor.js';
 import { RaceDirector } from './RaceDirector.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -45,12 +45,12 @@ export class RaceSim {
     this.governorTargets = new Map();
     this.racers = this.createRacers(roster);
     this.traffic = this.createTraffic();
-    const yoyo = {
-      ...CONFIG.YOYO,
-      behindBonus: this.difficultySettings.yoyoCatchup,
-      aheadPenalty: this.difficultySettings.yoyoAheadPenalty
+    const pacingConfig = {
+      ...CONFIG.RACE_PACING,
+      behindBonus: this.difficultySettings.pacingCatchup,
+      aheadPenalty: this.difficultySettings.pacingAheadPenalty
     };
-    this.governor = new YoYoGovernor(yoyo);
+    this.governor = new RacePaceGovernor(pacingConfig);
     this.director = new RaceDirector(this);
   }
 
@@ -375,8 +375,8 @@ export class RaceSim {
           if (racer.alive && !racer.isPlayer) this.governorTargets.set(racer.id, this.governor.targetFor(racer, reference));
         }
       }
-      this.governorTimer += 1 / CONFIG.YOYO.updateHz;
-      if (this.governorTimer <= 0) this.governorTimer = 1 / CONFIG.YOYO.updateHz;
+      this.governorTimer += 1 / CONFIG.RACE_PACING.updateHz;
+      if (this.governorTimer <= 0) this.governorTimer = 1 / CONFIG.RACE_PACING.updateHz;
     }
 
     this.updateTraffic(dt);
@@ -394,7 +394,7 @@ export class RaceSim {
 
       let controls = playerControls;
       if (!racer.isPlayer) {
-        const target = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED * 0.8;
+        const target = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
         controls = racer.driver.update(this, racer, dt, target);
       }
 

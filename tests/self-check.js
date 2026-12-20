@@ -8,7 +8,7 @@ import { CupState } from '../src/scoring/CupState.js';
 import { TimeBank } from '../src/bonus/TimeBank.js';
 import { NpcPlanner } from '../src/ai/NpcPlanner.js';
 import { NpcDriver } from '../src/ai/NpcDriver.js';
-import { YoYoGovernor } from '../src/ai/YoYoGovernor.js';
+import { RacePaceGovernor } from '../src/ai/YoYoGovernor.js';
 import { ScreenManager } from '../src/ui/ScreenManager.js';
 import { mapPhysicalControl, Input } from '../src/input.js';
 
@@ -109,29 +109,28 @@ function checkRoadsideBarrierCollision() {
 }
 
 function checkPlayerSteeringAndNpcCatchup() {
-  // At sustained player top speed, a trailing opponent must receive a real speed
-  // advantage and close the gap; stationary-player catch-up alone is insufficient.
   const pace = new RaceSim({ seed: 0x51EE10 });
   const pacePlayer = pace.getPlayer();
   const paceNpc = pace.racers.find(racer => !racer.isPlayer);
   for (const racer of pace.racers) if (racer !== pacePlayer && racer !== paceNpc) racer.alive = false;
   pacePlayer.distance = 0;
-  pacePlayer.physics.speed = 0;
+  pacePlayer.physics.speed = CONFIG.CAR.MAX_SPEED;
   paceNpc.distance = -180;
-  paceNpc.physics.speed = 0;
-  for (const traffic of pace.traffic) {
-    traffic.z = 10000;
-    traffic.prevZ = traffic.z;
-    traffic.speed = 0;
-  }
+  paceNpc.physics.speed = CONFIG.CAR.MAX_SPEED;
+  for (const traffic of pace.traffic) { traffic.z = 10000; traffic.prevZ = traffic.z; traffic.speed = 0; }
   pace.start();
   const initialGap = pacePlayer.distance - paceNpc.distance;
   for (let i = 0; i < 1500; i++) pace.step(1 / 60, {});
   const finalGap = pacePlayer.distance - paceNpc.distance;
-  assert.ok(finalGap < initialGap - 80,
-    'trailing NPC must close a meaningful gap while the player sustains top speed; initial=' + initialGap.toFixed(1) + ', final=' + finalGap.toFixed(1) + ', npcSpeed=' + paceNpc.physics.speed.toFixed(1) + ', target=' + (pace.governorTargets.get(paceNpc.id) || 0).toFixed(1));
-  assert.ok(paceNpc.physics.speed > CONFIG.CAR.MAX_SPEED,
-    'trailing NPC must use temporary rubber-band speed above player top speed');
+  assert.ok(paceNpc.physics.speed <= CONFIG.CAR.MAX_SPEED + 1e-6, 'NPC speed must never exceed the shared player top speed');
+  assert.ok(finalGap >= initialGap - 2, 'equal-speed clean racers must not create an artificial catch-up speed advantage');
+
+  pace.governor.referenceAverage = CONFIG.CAR.MAX_SPEED * 0.8;
+  paceNpc.aiProfile.skillOffset = 0.03;
+  paceNpc.distance = pacePlayer.distance - 500;
+  pace.governor.filtered.delete(paceNpc.id);
+  assert.ok(Math.abs(pace.governor.targetFor(paceNpc, pacePlayer) - CONFIG.CAR.MAX_SPEED) <= 1e-8,
+    'a sufficiently trailing rival can target, but not exceed, the common top speed');
 
   const acceleration = new RaceSim({ seed: 0x51EE11 });
   acceleration.start();
@@ -149,26 +148,14 @@ function checkPlayerSteeringAndNpcCatchup() {
   assert.ok(player.physics.lateral < -1, 'physics registers leftward steering');
   assert.ok(player.lateral < -1, 'simulation/render coordinate follows leftward physics displacement');
 
-  // Reset a clean race with a stationary player and opponents at progressively larger gaps.
   const chase = new RaceSim({ seed: 0x51EE13 });
-  const stoppedPlayer = chase.getPlayer();
-  stoppedPlayer.distance = 0;
-  stoppedPlayer.physics.speed = 0;
-  let gap = 18;
-  for (const npc of chase.racers.filter(racer => !racer.isPlayer)) {
-    npc.distance = -gap;
-    npc.physics.speed = 0;
-    gap += 12;
-  }
-  for (const traffic of chase.traffic) {
-    traffic.z = 10000;
-    traffic.prevZ = traffic.z;
-    traffic.speed = 0;
-  }
-  chase.start();
-  for (let i = 0; i < 600; i++) chase.step(1 / 60, { brake: true });
-  assert.ok(chase.racers.filter(racer => !racer.isPlayer).every(racer => racer.distance > stoppedPlayer.distance + 10),
-    'all four opponents must catch and pass a stationary player');
+  const chasePlayer = chase.getPlayer();
+  const chaseNpc = chase.racers.find(racer => !racer.isPlayer);
+  chasePlayer.physics.speed = CONFIG.CAR.MAX_SPEED;
+  chaseNpc.distance = chasePlayer.distance + 300;
+  chase.governor.referenceAverage = CONFIG.CAR.MAX_SPEED;
+  assert.ok(chase.governor.targetFor(chaseNpc, chasePlayer) < CONFIG.CAR.MAX_SPEED,
+    'an established NPC leader should ease pace so the player can contest the lead');
 }
 
 function checkTimeEconomy() {
@@ -509,31 +496,28 @@ function checkYoYoReferenceAndLimits() {
   const sim = new RaceSim({ seed: 707 });
   const player = sim.getPlayer();
   const npcs = sim.racers.filter(racer => !racer.isPlayer);
-  const governor = new YoYoGovernor();
+  const governor = new RacePaceGovernor();
   governor.updateReference(sim.racers, 1 / 60, 1 / 60);
   assert.equal(governor.referenceId, player.id);
-
   player.alive = false;
   npcs.forEach((npc, index) => { npc.distance = index * 100; });
   governor.updateReference(sim.racers, 1 / 60, 2 / 60);
   assert.equal(governor.referenceId, npcs[2].id);
 
-  const reference = npcs[2];
-  const npc = npcs[0];
+  const reference = npcs[2], npc = npcs[0];
   governor.referenceAverage = 60;
   reference.distance = 1000;
   npc.distance = 760;
-  approx(governor.gapTerm(npc, reference), CONFIG.YOYO.behindBonus);
+  approx(governor.gapTerm(npc, reference), CONFIG.RACE_PACING.behindBonus);
   npc.distance = 1360;
-  approx(governor.gapTerm(npc, reference), -CONFIG.YOYO.aheadPenalty);
+  approx(governor.gapTerm(npc, reference), -CONFIG.RACE_PACING.aheadPenalty);
 
-  npc.distance = reference.distance + 500;
+  npc.distance = reference.distance - 500;
   npc.aiProfile = { skillOffset: 0.03 };
   npc.physics.speed = 0;
-  assert.equal(CONFIG.YOYO.capFrac, 1.28, 'trailing NPCs receive a bounded 28% rubber-band ceiling');
   const target = governor.targetFor(npc, reference);
-  assert.ok(target >= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.floorFrac);
-  assert.ok(target <= CONFIG.CAR.MAX_SPEED * CONFIG.YOYO.capFrac);
+  assert.ok(target >= CONFIG.CAR.MAX_SPEED * CONFIG.RACE_PACING.floorFrac);
+  assert.ok(target <= CONFIG.CAR.MAX_SPEED, 'race pacing enforces the shared top-speed ceiling');
 
   reference.distance = 1000;
   npc.distance = 700;
@@ -541,12 +525,10 @@ function checkYoYoReferenceAndLimits() {
   npc.physics.speed = CONFIG.CAR.MAX_SPEED;
   governor.referenceAverage = CONFIG.CAR.MAX_SPEED;
   governor.filtered.delete(npc.id);
-  const boostedTarget = governor.targetFor(npc, reference);
-  assert.ok(boostedTarget > CONFIG.CAR.MAX_SPEED,
-    'a trailing NPC target must exceed player top speed');
-  npc.physics.update(1 / 60, { throttle: 1, maxSpeed: boostedTarget });
-  assert.ok(npc.physics.speed > CONFIG.CAR.MAX_SPEED,
-    'NPC physics must honor its temporary rubber-band speed ceiling');
+  assert.ok(Math.abs(governor.targetFor(npc, reference) - CONFIG.CAR.MAX_SPEED) <= 1e-8,
+    'a trailing NPC may reach but never exceed player top speed');
+  npc.physics.update(1 / 60, { throttle: 1, maxSpeed: CONFIG.CAR.MAX_SPEED });
+  assert.ok(npc.physics.speed <= CONFIG.CAR.MAX_SPEED, 'NPC physics enforces the common vehicle top speed');
 }
 
 function checkPersistentNpcIdentityAndSkill() {
