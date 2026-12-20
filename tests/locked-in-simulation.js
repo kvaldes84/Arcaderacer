@@ -121,6 +121,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let collisionRecovered = false;
   let activationCountAtCollision = null;
   let recoveryPassObserved = false;
+  let recoveryCooldownEntered = false;
+  let recoveryCooldownStartClock = null;
   let recoveryCooldownCompleted = false;
 
   sim.start();
@@ -141,9 +143,11 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     if (profile === 'novice' && !collisionInjected) {
       const player = sim.getPlayer();
       const hasPasserAhead = sim.racers.some(racer => racer.alive && racer !== player && racer.distance > player.distance);
-      if (sim.clock >= 3 && hasPasserAhead) {
-        // One controlled impact after the race has begun; clear prior contact cooldown so
-        // this scripted impact always applies the intended 24 m/s speed loss.
+      const playerReadyForImpact = !enabled ||
+        (player.lockedIn?.mode === 'Active' && (player.lockedInActivationCount || 0) > 0);
+      if (sim.clock >= 3 && hasPasserAhead && playerReadyForImpact) {
+        // One controlled impact after Locked In has genuinely activated; clear prior
+        // contact cooldown so the scripted impact applies the intended speed loss.
         activationCountAtCollision = player.lockedInActivationCount || 0;
         player.physics.cooldown = 0;
         player.physics.speed = CONFIG.CAR.MAX_SPEED;
@@ -191,8 +195,16 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     }
     if (collisionInjected && enabled) {
       const recoveryState = sim.getPlayer().lockedIn;
-      if (recoveryState?.mode === 'Cooldown' && recoveryState.qualifiedAfterCooldown) recoveryPassObserved = true;
-      if (recoveryState?.mode !== 'Cooldown') recoveryCooldownCompleted = true;
+      if (recoveryState?.mode === 'Cooldown') {
+        recoveryCooldownEntered = true;
+        if (recoveryCooldownStartClock === null) {
+          recoveryCooldownStartClock = recoveryState.cooldownStartedAt ?? sim.clock;
+        }
+        if (recoveryState.qualifiedAfterCooldown) recoveryPassObserved = true;
+      } else if (recoveryCooldownEntered && recoveryCooldownStartClock !== null &&
+          sim.clock - recoveryCooldownStartClock >= CONFIG.LOCKED_IN.collisionCooldownSeconds - DT) {
+        recoveryCooldownCompleted = true;
+      }
     }
     if (collisionInjected && recoveryPassObserved && recoveryCooldownCompleted &&
         (sim.getPlayer().lockedInActivationCount || 0) > activationCountAtCollision) collisionRecovered = true;
@@ -412,6 +424,7 @@ if (profiles.novice.finishPositionImprovement < 0.25) {
   throw new Error('Locked In tuning failed: novice must improve average finish position after the same scripted collision versus the 100% baseline.');
 }
 if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 ||
+    profiles.novice.lockedIn.lockedInTelemetry.player.collisionExitRate < 0.45 ||
     noviceRecoveryRate < 0.9 || profiles.novice.lockedIn.within300mShare < 0.9) {
   throw new Error('Locked In tuning failed: novice must re-enter and remain within 300m after one scripted collision in at least 90% of trials.');
 }
