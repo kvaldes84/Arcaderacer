@@ -7,6 +7,7 @@ import { Physics } from '../physics.js';
 import { NpcDriver } from '../ai/NpcDriver.js';
 import { RacePaceGovernor } from '../ai/YoYoGovernor.js';
 import { RaceDirector } from './RaceDirector.js';
+import { LockedInSystem } from './LockedInSystem.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -27,7 +28,8 @@ export class RaceSim {
     roster = null,
     difficulty = 'NORMAL',
     ruleset = RULESET,
-    roadXAt = () => 0
+    roadXAt = () => 0,
+    lockedInEnabled = false
   } = {}) {
     this.seed = seed >>> 0;
     this.heat = heat;
@@ -53,12 +55,16 @@ export class RaceSim {
     this.pairContactAt = new Map();
     this.governorTimer = 0;
     this.governorTargets = new Map();
+    this.lockedInEnabled = !!lockedInEnabled;
     this.racers = this.createRacers(roster);
+    this.lockedInSystem = new LockedInSystem({ enabled: this.lockedInEnabled, difficulty: this.difficulty, events: this.events });
+    for (const racer of this.racers) this.lockedInSystem.initialize(racer);
     this.traffic = this.createTraffic();
     const pacingConfig = {
       ...CONFIG.RACE_PACING,
-      behindBonus: this.difficultySettings.pacingCatchup,
-      aheadPenalty: this.difficultySettings.pacingAheadPenalty
+      floorFrac: this.lockedInEnabled ? CONFIG.RACE_PACING.floorFrac : CONFIG.RACE_PACING.legacyFloorFrac,
+      behindBonus: this.lockedInEnabled ? 0 : this.difficultySettings.pacingCatchup,
+      aheadPenalty: this.lockedInEnabled ? 0 : this.difficultySettings.pacingAheadPenalty
     };
     this.governor = new RacePaceGovernor(pacingConfig);
     this.director = new RaceDirector(this);
@@ -237,6 +243,7 @@ export class RaceSim {
     const appliedImpact = racer.physics.collide();
     // Any physical touch resets close-call eligibility, even while the impact penalty is cooling down.
     racer.lastContactAt = this.clock;
+    this.lockedInSystem.onCollision(racer, this.clock);
     racer.lastTrafficContact = traffic.id;
     racer.contactedVehicles.add(traffic.id);
     if (appliedImpact) {
@@ -398,6 +405,7 @@ export class RaceSim {
           const side = racer === a ? direction : -direction;
           racer.physics.addLateralNudge(side * CONFIG.NPC.racerContactNudge);
           racer.lastContactAt = this.clock;
+          this.lockedInSystem.onCollision(racer, this.clock);
         }
         const aZ = aPreviousDistance + (a.distance - aPreviousDistance) * contactFraction;
         const bZ = bPreviousDistance + (b.distance - bPreviousDistance) * contactFraction;
@@ -411,6 +419,21 @@ export class RaceSim {
           rearRacerId: rearRacer?.id ?? null,
           impactA, impactB
         });
+      }
+    }
+  }
+
+  resolveRacerPasses() {
+    for (let i = 0; i < this.racers.length; i++) {
+      const a = this.racers[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < this.racers.length; j++) {
+        const b = this.racers[j];
+        if (!b.alive) continue;
+        const previousGap = a.previousDistance - b.previousDistance;
+        const currentGap = a.distance - b.distance;
+        if (previousGap > 0 && currentGap <= 0) this.lockedInSystem.onPass(b, a, this.clock);
+        else if (previousGap < 0 && currentGap >= 0) this.lockedInSystem.onPass(a, b, this.clock);
       }
     }
   }
@@ -450,10 +473,26 @@ export class RaceSim {
       let controls = playerControls;
       if (!racer.isPlayer) {
         const target = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
-        controls = racer.driver.update(this, racer, dt, target);
+        const effectiveTarget = this.lockedInEnabled
+          ? target * (1 + this.lockedInSystem.effectiveBonusPP(racer, this.racers) / 100)
+          : target;
+        controls = racer.driver.update(this, racer, dt, effectiveTarget);
+      } else if (this.lockedInEnabled) {
+        const buffer = racer.controlBuffer || (racer.controlBuffer = {});
+        buffer.left = playerControls.left;
+        buffer.right = playerControls.right;
+        buffer.steer = playerControls.steer;
+        buffer.throttle = playerControls.throttle;
+        buffer.brake = playerControls.brake;
+        buffer.maxSpeed = this.lockedInSystem.speedLimit(racer, this.racers);
+        controls = buffer;
       }
 
       racer.physics.update(dt, controls);
+      if (racer.physics.result.wallContact) {
+        racer.lastContactAt = this.clock;
+        this.lockedInSystem.onCollision(racer, this.clock);
+      }
       // Keep the simulation/render-facing lateral coordinate synchronized with physics.
       racer.lateral = racer.physics.lateral;
       const previousDistance = racer.distance;
@@ -482,6 +521,10 @@ export class RaceSim {
 
     this.resolvePickupCandidates();
     if (!this.finished) this.resolveRacerContacts();
+    if (!this.finished) {
+      this.resolveRacerPasses();
+      this.lockedInSystem.update(this.racers, dt, this.clock);
+    }
     this.checkPickupExpiry();
     const player = this.getPlayer();
     if (player) this.nextMarker = player.nextMarker;
@@ -497,6 +540,7 @@ export class RaceSim {
       }
     }
     if (!anyAlive) this.director.finish();
+    if (this.finished) this.lockedInSystem.recordFinish(this.racers);
     return this.result;
   }
 
@@ -525,7 +569,8 @@ export class RaceSim {
         alive: racer.alive,
         place: racer.place,
         closeCalls: racer.closeCallCount,
-        pickups: racer.pickupCount
+        pickups: racer.pickupCount,
+        lockedIn: racer.lockedIn ? { state: racer.lockedIn.state, bonusPP: Number(racer.lockedIn.bonusPP.toFixed(5)), activeElapsed: Number(racer.lockedIn.activeElapsed.toFixed(5)) } : null
       })),
       traffic: this.traffic.map(car => ({
         id: car.id, z: Number(car.z.toFixed(5)), lane: car.lane, speed: Number(car.speed.toFixed(5))
