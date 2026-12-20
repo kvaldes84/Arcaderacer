@@ -52,14 +52,14 @@
 ### PR #45 audit
 - PR #45 contained the majority of the feature implementation: controller, player/NPC speed-limit hooks, collision markers, result telemetry, player banner/audio/effects, reduced-motion setting, and extensive unit checks.
 - Gaps identified against current spec: meters and lateral-lane filtering instead of seconds/directly-ahead position; wrong gap window/taper; NPC caps below requested defaults; missing five-second grace and stable 0.5-second pass confirmation; collision flags set for non-penalized traffic contact/wall contact; debug overlay lacked authoritative per-racer controls; wisp timer used an unavailable `dt` in the HUD method.
-- PR #45 is left open and unmodified by this work. Spec alignment is developed in a separate stacked branch.
+- PR #45 is left open and unmodified by this work. Spec alignment is developed in a separate successor branch. Later owner edits through PR #45 head a302a01e52ab13d973108398b52be322cd586106 were reviewed: the no-lateral-gap approach is already superseded by our direct-ahead seconds logic; the two-starter grid exception and Pending retarget logic were incorporated; experimental NPC caps, hard-difficulty risk change, and AI-simulation helper changes were not adopted because they conflict with the user-defined cap defaults or rely on AI-only balance testing.
 - Previous PR's 100-race AI simulation harness and CI balance thresholds were explicitly removed. No AI-only balance simulations will be run.
 
 ### Stage 1 — Flag, config, and debug tools
 - Settings toggle remains OFF by default, persists per device, and applies at the next heat without redeployment.
 - Added authoritative per-racer Force/Reset controls to the existing developer overlay; overlay displays state, stored/effective bonus, gap seconds/factor, timer, and telemetry counters.
 - NPC-only accelerated race control is not exposed because the engine does not have an isolated NPC-only runner; the existing full-field completion path is not a safe diagnostic action.
-- Test gate: pending a preview build and user confirmation.
+- Test gate: implementation and automated checks are green; user confirmation remains pending a safe branch preview.
 
 ### Stage 2 — Equal baseline
 - With the flag ON, RaceSim sets the NPC baseline ceiling to 100%; the effective Locked In bonus can raise the cap above 100%.
@@ -71,12 +71,12 @@
 - Added 0.5-second pass confirmation, three-second Pending, five-second race grace, one-pp activation/stacking, caps, six-second collision cooldown, pass-required re-entry, leader decay, and anti-sandbag gap reset.
 - Corrected collision classification so traffic contacts count only when their speed penalty actually applies; wall rebounds count because they trigger the visible impact spin even during penalty cooldown; racer contacts also end the mode because they trigger the existing crash/spark response.
 - Added/updated focused unit checks for grid grace, pass confirmation, re-pass cancellation, stacking/caps, seconds gap scaling/window, collision cooldown/re-entry, leader decay, collision priority, and debug controls.
-- Automated validation: pending CI for current branch.
+- Automated validation: GitHub Actions syntax/self-check and application validation passed on commit 881d5ee1822a9d3f16156794e682c1935ef1a5d9.
 
 ### Stage 4 — Multi-car and edge cases
 - Controller chooses the nearest living racer ahead independent of lane, uses persistent tie ordering, and stores per-racer pass/collision state.
 - Racer-pair collision flags both involved cars; speed penalties remain governed by the existing rear-end collision model.
-- Remaining work: add explicit unit checks for simultaneous collisions and tie resolution; user will run full-race integration tests. No AI-only race simulation is used.
+- Added explicit unit checks for simultaneous collisions and tie resolution. User will run full-race integration tests. No AI-only race simulation is used.
 
 ### Stage 5 — Determinism, records, and data integrity
 - Not started. Inspect the existing local Cup/Endless record paths and check replay/multiplayer/save integrations; if absent, record and skip.
@@ -87,7 +87,7 @@
 ### Stage 7 — Player presentation
 - PR #45 supplies the player-only banner/sting, HUD indicator, edge vignette/peripheral blur/speed-lines, reduced-motion setting, engine-tone enhancement, collision break cue, pooled wisp particles, and camera shake reduction.
 - Fixed the HUD update-time argument and changed presentation intensity/audio to use the effective gap-scaled bonus so decay fades along with the effective boost. Corrected the peripheral overlay opacity to scale from zero linearly with the effective bonus rather than retaining a visible minimum glow during decay.
-- Remaining: user visual/audio confirmation and hazard-visibility check.
+- Remaining: user visual/audio confirmation and hazard-visibility check. Peripheral FX opacity now scales linearly from zero with effective bonus, eliminating the earlier nonzero glow floor during Decaying.
 
 ### Stage 8 — Staging and balance playtest
 - Not started. A safe branch preview is being set up; playtesting and balance feedback come from the user only.
@@ -109,10 +109,10 @@
 - Telemetry is stored in each heat result and logged to the browser console when developer mode is active; no server-side telemetry collector exists in the current repository.
 
 ## Rollback notes
-- Current work is isolated on `feature/locked-in-spec-alignment`, branched from PR #45's then-current head. It is not merged and has not been deployed to production.
+- Current work is isolated on `feature/locked-in-spec-alignment`, branched from PR #45's then-current head and reconciled manually with later owner edits. It is not merged and has not been deployed to production.
 - Original PR #45 remains open and unchanged; this branch is a spec-alignment successor.
 - Disabling the Settings toggle and starting a new heat restores legacy NPC pacing. Removing this branch restores the original `main` code.
 - Stage 1 and Stage 2 predecessor PRs (#47 and #48) are superseded and should be closed once this stacked implementation is validated.
 
 ## Next step
-- Finish explicit tie/collision edge tests, verify source checks through GitHub Actions, and publish a safe branch preview. Then present Gate 1 without merging or deploying to production.
+- Present Gate 1 on the immutable commit preview. Do not merge or deploy to production before the user passes.
