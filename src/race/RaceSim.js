@@ -82,6 +82,8 @@ export class RaceSim {
       const reactionDelay = seededRange(profileRng, 0.15, 0.35);
       const skillOffset = seededRange(profileRng, this.difficultySettings.skillMin, this.difficultySettings.skillMax);
       const risk = clamp(this.difficultySettings.npcRisk + seededRange(profileRng, -0.07, 0.07), 0.2, 0.6);
+      const personalities = ['cautious', 'balanced', 'aggressive', 'defensive'];
+      const personality = personalities[seededInt(profileRng, 0, personalities.length - 1)];
       const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0);
       const racer = {
         id: entry.id,
@@ -93,6 +95,7 @@ export class RaceSim {
           reactionDelay,
           skillOffset,
           risk,
+          personality,
           reactionGain: 0.18 + (1 - risk) * 0.08,
           speedGain: 1.8
         },
