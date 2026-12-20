@@ -91,7 +91,7 @@ function checkLockedInStateMachine() {
   controller.update([player, rival], 0.01, 207);
   assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.IDLE);
 
-  const repeatedCollision = new LockedInController(tuning, 3);
+  const repeatedCollision = new LockedInController(tuning, 4);
   const repeatedState = repeatedCollision.createState();
   repeatedCollision.collision(player, repeatedState, 0);
   repeatedState.qualifiedAfterCooldown = true;
