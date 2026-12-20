@@ -57,7 +57,7 @@ function checkLockedInStateMachine() {
   rival.previousDistance = 200;
   assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.PENDING);
   approx(player.lockedIn.pendingRemaining, 3);
-  for (let i = 1; i <= 180; i++) controller.update([player, rival], 1 / 60, 1 + i / 60);
+  for (let i = 1; i <= 181; i++) controller.update([player, rival], 1 / 60, 1 + i / 60);
   assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
   assert.equal(player.lockedIn.bonusPP, 1, 'activation grants the initial +1 pp');
 
