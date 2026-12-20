@@ -40,7 +40,7 @@ async function boot() {
   const game = new Game(renderer, hud, input);
   const $ = id => document.getElementById(id);
   const qualitySelect = $('graphics-quality');
-  const qualityDescription = $('quality-description');
+  const qualityDescription = $('quality-description');\n  const lockedInToggle = $('locked-in-toggle');\n  lockedInToggle.checked = game.lockedInEnabled;\n  lockedInToggle.addEventListener('change', () => game.setLockedInEnabled(lockedInToggle.checked));
   const qualityDescriptions = {
     AUTO: 'Automatically adjusts render resolution to maintain smooth performance.',
     HIGH: 'Uses full render resolution. Best image quality; may reduce frame rate on older phones.',
