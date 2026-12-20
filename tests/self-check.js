@@ -182,6 +182,43 @@ function checkLockedInStateMachine() {
 }
 
 
+
+function checkLockedInTieAndSimultaneousCollisionRules() {
+  const config = { ...CONFIG.LOCKED_IN, enabled: true };
+  const controller = new LockedInController(config, 5);
+  const makeRacer = (id, distance, previousDistance) => ({
+    id, name:id, alive:true, isPlayer:id==='player', distance, previousDistance,
+    lateral:0, physics:{speed:40}, lockedIn:controller.createState(),
+    lockedInCollision:false
+  });
+  const first = makeRacer('player', 100, 100);
+  const second = makeRacer('npc-1', 100, 100);
+  const third = makeRacer('npc-2', 90, 90);
+  controller.setRacers([first, second, third]);
+  assert.equal(controller.currentLeader(), first,
+    'equal-distance ties preserve the vehicle that already held the lead, then stable order');
+  second.previousDistance = 101;
+  assert.equal(controller.currentLeader(), second,
+    'a tied distance is awarded to the car that was ahead on the prior fixed step');
+
+  first.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
+  second.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
+  third.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
+  first.lockedIn.bonusPP = 2;
+  second.lockedIn.bonusPP = 3;
+  third.lockedIn.bonusPP = 4;
+  first.lockedInCollision = true;
+  second.lockedInCollision = true;
+  controller.update([first, second, third], 1/60, 1);
+  assert.equal(first.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
+  assert.equal(second.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
+  assert.equal(first.lockedIn.bonusPP, 0);
+  assert.equal(second.lockedIn.bonusPP, 0);
+  assert.equal(third.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
+    'simultaneous collisions reset only the vehicles actually involved');
+  assert.equal(third.lockedIn.bonusPP, 4);
+}
+
 function checkArcadeLateralDynamics() {
   const physics = new Physics();
   physics.speed = 60;
@@ -251,6 +288,8 @@ function checkRoadsideBarrierCollision() {
     for (let i = 0; i < 8; i++) physics.update(1 / 60, { steer: side, throttle: 0 });
     assert.ok(Math.abs(physics.lateral) <= limit + 1e-9,
       'vehicle body must not pass through either guardrail');
+    assert.equal(physics.barrierImpactSerial, 1,
+      'wall contacts during the barrier penalty cooldown are not new penalty collisions');
     assert.ok(physics.speed > impactSpeed - 6,
       'barrier cooldown should prevent repeated full impact penalties; gradual off-road drag may still apply');
     physics.reset();
@@ -495,7 +534,7 @@ function checkStoppedPlayerNearMiss() {
 }
 
 function checkTrafficImpact() {
-  const sim = new RaceSim({ seed: 303 });
+  const sim = new RaceSim({ seed: 303, lockedInEnabled: true });
   sim.start();
   const player = sim.getPlayer();
   const traffic = sim.traffic[0];
@@ -513,6 +552,17 @@ function checkTrafficImpact() {
   assert.equal(player.lastTrafficContact, traffic.id);
   assert.ok(player.lastContactAt > -Infinity);
   assert.ok(player.contactedVehicles.has(traffic.id));
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN,
+    'a traffic collision that applies a speed penalty exits Locked In');
+
+  // The same physical overlap during the existing physics collision cooldown is
+  // not a new penalty/crash event and must not restart Locked In recovery.
+  player.lockedInCollision = false;
+  player.physics.cooldown = 1;
+  const noPenalty = sim.trafficContact(player, traffic, player.distance, player.lateral);
+  assert.equal(noPenalty, true, 'the repeated overlap is still detected physically');
+  assert.equal(player.lockedInCollision, false,
+    'contact without a speed penalty does not qualify as a Locked In collision');
 }
 
 function checkSweptTrafficCollision() {
@@ -1445,6 +1495,7 @@ async function checkHeadlessFastForward() {
 }
 
 checkLockedInStateMachine();
+checkLockedInTieAndSimultaneousCollisionRules();
 checkLockedInNpcBaselineIs100Percent();
 checkArcadeLateralDynamics();
 checkSpeedSensitiveSteering();
