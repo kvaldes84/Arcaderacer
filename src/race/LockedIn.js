@@ -236,7 +236,7 @@ export class LockedInController {
             state.bonusPP = 0;
             state.stepRemaining = this.config.stepSeconds;
           } else {
-            state.totalBonusSeconds += state.bonusPP * dt;
+            state.totalBonusSeconds += state.bonusPP * this.gapFactor(aheadGap) * dt;
             state.stepRemaining -= dt;
             while (state.stepRemaining <= 1e-9) {
               state.bonusPP = Math.min(this.capFor(racer), state.bonusPP + this.config.stepBonusPP);
@@ -248,7 +248,7 @@ export class LockedInController {
         state.activeDuration += dt;
         state.decayRemaining += dt;
         state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
-        state.totalBonusSeconds += state.bonusPP * dt;
+        state.totalBonusSeconds += state.bonusPP * this.gapFactor(aheadGap) * dt;
         if (state.bonusPP <= 1e-9) {
           this.recordSessionMetrics(racer, state);
           state.mode = state.pendingBy ? LOCKED_IN_STATE.PENDING : LOCKED_IN_STATE.IDLE;
