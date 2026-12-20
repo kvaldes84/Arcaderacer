@@ -32,6 +32,7 @@ async function boot() {
   async function startGame(button, mode) {
     button.disabled = true;
     try {
+      if (mode !== 'ENDLESS') game.setDifficulty($('difficulty').value);
       await game.start(mode);
       last = performance.now();
       accumulator = 0;
