@@ -37,10 +37,14 @@
 
 ### Stage 1 — Flag, config, and debug tools
 - Work branch: feature/locked-in-stage1.
-- In progress. Scaffolding only; gameplay behavior unchanged.
+- Implemented on feature/locked-in-stage1: runtime feature toggle (default OFF, localStorage persistence, URL override), tuning defaults, optional-feature flags, telemetry counters, and per-vehicle debug display with Force/Reset controls.
+- Debug Force/Reset only changes the diagnostic record; it intentionally does not change vehicle speed or simulate gameplay until Stage 3.
+- Automated validation: both GitHub Actions checks passed (syntax-and-self-check and validate) on commit c53e84e2b8588da4ed3e735610300bdd33e05f75.
+- Gate 1 gameplay confirmation is blocked because the repository has no separate preview/staging deployment. The branch is unmerged and not deployed; production was not touched.
+- Found existing open PR #45 (feature/locked-in-catchup), which contains a separate, much larger Locked In implementation. It was left untouched pending a spec audit; it includes an AI simulation test script that the new spec explicitly excludes from balance decisions.
 - Telemetry scaffold fields: activation count, duration total, collision exits, bonus total, and finish-position impact samples by player/NPC.
 - Debug state records expose state, bonus, gap factor, time-to-next-step, and force/reset controls. These are not authoritative simulation state until Stage 3.
-- Test status: pending automated validation and user gate.
+- Test status: automated checks passed; user-visible game gate remains pending a safe preview route.
 
 ## Test results
 - Baseline test suite not yet run in this session.
@@ -50,10 +54,11 @@
 - Need identify lowest-spec target device before Stage 6.
 - Fast-forward support is full-field only; no isolated NPC-only runner currently exists.
 - Need confirm actual GitHub Pages workflow/deployment target before release stages.
+- Gate 1 requires a safe preview URL; current workflows validate PRs but do not publish PR previews.
 
 ## Rollback notes
 - Stage 1 is isolated on feature/locked-in-stage1. Do not merge or deploy before Gate 1 passes.
 - Removing the Stage 1 branch or disabling the feature flag restores the existing game behavior; no baseline speed code is changed in this stage.
 
 ## Next step
-- Complete Stage 1 feature flag, tuning config, telemetry/debug scaffolding, automated checks, and present Gate 1.
+- Stage 1 implementation and CI are complete; establish safe preview access for Gate 1. Stage 2 baseline work is being prepared on a separate branch.
