@@ -33,10 +33,10 @@
 ## Decisions and assumptions
 - Existing PR #45 was used as the primary implementation base because it already covered state management, vehicle speed limits, collision hooks, telemetry results, player presentation, and reduced-motion settings. Rather than overwrite the actively changing PR branch, work continues on `feature/locked-in-spec-alignment`, based on PR #45's then-current head commit `7de2f5cc4a7dda2014bfc7bdbb8f247177c32805`.
 - The new spec supersedes the previous PR's meter-based gap taper, same-lane gap corridor, difficulty-scaled low NPC caps, and immediate crossover-to-Pending behavior.
-- The specification defines Passed as another car having been ahead for at least 0.5 seconds. Assumption: a stable opening-grid order also qualifies after 0.5 seconds; Pending then runs its normal three seconds, but the five-second race grace still prevents an early activation. If this is not the intended interpretation, revise before Gate 3 approval.
+- The specification defines Passed as another car having been ahead for at least 0.5 seconds. Adopted the latest PR #45 anti-stall adjustment: only the configured last two opening-grid starters receive an initial candidate; each still needs 0.5 seconds of stable lead, then the normal three-second Pending and five-second grace. Other vehicles qualify through actual passes. This preserves the user's later PR edits while limiting the special case.
 - "Vehicle directly ahead" is interpreted as the nearest living racer ahead in longitudinal race position, independent of lateral lane. Gap factor uses the requesting vehicle's current speed.
 - Ties are resolved using the previous fixed-step race order; stable roster order is only the final fallback when both current and prior positions tie.
-- NPC speed caps default to 5 pp at each difficulty until playtesting provides a reason to tune difficulty differences. The values are separately configurable.
+- NPC speed caps default to 5 pp at each difficulty until user playtesting provides a reason to tune difficulty differences. The values are separately configurable; later AI-simulation-driven experimental values in PR #45 were not adopted.
 - Existing race engine only supports full-field headless fast-forward used after player elimination. No separate isolated NPC-only racer mode exists. No NPC-only fast-forward debug action is exposed; AI-only balance simulations and win-rate targets have been removed from CI and will not be used for tuning.
 - The synthesized game audio has an engine layer but no separate ambient bed, so the existing engine tone is made clearer with the effective bonus; there is no ambient layer to lower.
 - Player presentation is intentionally player-only. NPCs receive the speed mechanics but no screen/HUD/audio effects; their wisps remain unused.
@@ -67,7 +67,7 @@
 - Test gate: pending user confirmation after Stage 1.
 
 ### Stage 3 — Core state machine and speed logic
-- Replaced meter/lane gap math with direct-ahead seconds calculation and the specified linear taper.
+- Incorporated later PR #45 owner changes for two-starter anti-stall seeding and retargeting Pending to a different rival that passes. Replaced meter/lane gap math with direct-ahead seconds calculation and the specified linear taper.
 - Added 0.5-second pass confirmation, three-second Pending, five-second race grace, one-pp activation/stacking, caps, six-second collision cooldown, pass-required re-entry, leader decay, and anti-sandbag gap reset.
 - Corrected collision classification so traffic contacts count only when their speed penalty actually applies; wall rebounds count because they trigger the visible impact spin even during penalty cooldown; racer contacts also end the mode because they trigger the existing crash/spark response.
 - Added/updated focused unit checks for grid grace, pass confirmation, re-pass cancellation, stacking/caps, seconds gap scaling/window, collision cooldown/re-entry, leader decay, collision priority, and debug controls.
