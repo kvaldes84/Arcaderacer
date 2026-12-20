@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { CONFIG, RULESET } from './config.js';
+import { CONFIG, RULESET, DIFFICULTY } from './config.js';
 import { Track, roadX, roadY } from './track.js';
 import { createCar, animateCar } from './vehicles.js';
 import { Traffic } from './traffic.js';
@@ -28,6 +28,7 @@ export class Game {
 
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
+    this.difficulty = 'NORMAL';
     this.distance = 0;
     this.score = 0;
     this.time = CONFIG.GAME.START_TIME;
@@ -117,6 +118,10 @@ export class Game {
     this.activeMode = mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
   }
 
+  setDifficulty(difficulty) {
+    this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
+  }
+
   beginNewCup() {
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.cup = new CupState(seed, RULESET);
@@ -190,7 +195,7 @@ export class Game {
       seed,
       heat,
       roster: this.cup.racers,
-      difficulty: 'NORMAL',
+      difficulty: this.difficulty,
       ruleset: RULESET,
       roadXAt: roadX
     });
