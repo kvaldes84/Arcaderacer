@@ -40,7 +40,7 @@ export class LockedInController {
 
   beginGrid(racers, clock = 0) {
     // Narrow anti-stall exception: only the last-place starter receives the
-    // initial Pending window. All other vehicles require a recorded pass.
+    // initial Pending period. All other vehicles require a recorded pass.
     this._clock = clock;
     this.setRacers(racers);
     for (let i = 0; i < racers.length; i++) {
@@ -283,7 +283,7 @@ export class LockedInController {
         } else {
           state.activeDuration += dt;
           if (aheadGap > this.config.maxGap) {
-            // Clear stored charge outside the window to prevent deliberate sandbagging.
+            // Clear stored charge outside the qualifying gap to prevent deliberate sandbagging.
             state.bonusPP = 0;
             state.stepRemaining = this.config.stepSeconds;
           } else {
