@@ -20,7 +20,7 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 
 
 function checkLockedInStateMachine() {
-  const tuning = { ...CONFIG.LOCKED_IN, enabled: true, seedGridPending: true };
+  const tuning = { ...CONFIG.LOCKED_IN, enabled: true };
   const controller = new LockedInController(tuning, CONFIG.LOCKED_IN.npcCaps.NORMAL);
   const player = {
     id: 'player', isPlayer: true, alive: true,
@@ -70,6 +70,7 @@ function checkLockedInStateMachine() {
     lockedIn: noCorridorController.createState()
   };
   noCorridorController.beginGrid([noCorridorPlayer, noCorridorLeader], 0);
+  noCorridorController.passed(noCorridorPlayer, noCorridorLeader, noCorridorPlayer.lockedIn);
   for (let i = 1; i <= Math.ceil(CONFIG.LOCKED_IN.pendingSeconds / (1 / 60)) + 1; i++) {
     noCorridorController.update([noCorridorPlayer, noCorridorLeader], 1 / 60, i / 60);
   }
