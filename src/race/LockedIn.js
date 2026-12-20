@@ -53,7 +53,20 @@ export class LockedInController {
       return;
     }
     if (state.mode === LOCKED_IN_STATE.DECAYING) {
+      // Losing first place starts the standard three-second re-entry immediately;
+      // the previous leader does not have to finish decaying before Pending begins.
+      this.metrics.totalDuration += state.activeDuration;
+      this.metrics.totalBonusSeconds += state.totalBonusSeconds;
+      this.metrics.samples++;
+      state.mode = LOCKED_IN_STATE.PENDING;
       state.pendingBy = other.id;
+      state.pendingRemaining = this.config.pendingSeconds;
+      state.pendingStartedAt = this._clock;
+      state.bonusPP = 0;
+      state.stepRemaining = this.config.stepSeconds;
+      state.activeDuration = 0;
+      state.totalBonusSeconds = 0;
+      state.decayRemaining = 0;
       return;
     }
     state.mode = LOCKED_IN_STATE.PENDING;
@@ -198,7 +211,7 @@ export class LockedInController {
         }
       } else if (state.mode === LOCKED_IN_STATE.DECAYING) {
         state.decayRemaining += dt;
-        state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
+        state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);\n        state.totalBonusSeconds += state.bonusPP * dt;
         if (state.bonusPP <= 1e-9) {
           this.metrics.totalDuration += state.activeDuration;
           this.metrics.totalBonusSeconds += state.totalBonusSeconds;
