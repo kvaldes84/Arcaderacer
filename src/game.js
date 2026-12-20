@@ -344,7 +344,8 @@ export class Game {
     state.markerInterval = 1;
     state.unitsPerMile = CONFIG.GAME.GAME_UNITS_PER_MILE;
     state.lockedInMode = player.lockedIn?.mode || 'Idle';
-    state.lockedInBonusPP = player.lockedIn?.bonusPP || 0;\n    state.lockedInAppliedBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
+    state.lockedInBonusPP = player.lockedIn?.bonusPP || 0;
+    state.lockedInAppliedBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
     state.lockedInEnabled = this.lockedInEnabled;
     this.hud.update(state);
     const active = this.lockedInEnabled && (state.lockedInMode === 'Active' || state.lockedInMode === 'Decaying');
@@ -352,7 +353,8 @@ export class Game {
     const indicator = document.getElementById('locked-in-indicator');
     if (indicator) {
       indicator.classList.toggle('hidden', !active);
-      const label = state.lockedInMode === 'Decaying' ? 'LOCKED IN · DECAYING +' : 'LOCKED IN +';\n      indicator.textContent = label + state.lockedInBonusPP.toFixed(1) + '%';
+      const label = state.lockedInMode === 'Decaying' ? 'LOCKED IN · DECAYING +' : 'LOCKED IN +';
+      indicator.textContent = label + state.lockedInBonusPP.toFixed(1) + '%';
     }
     const lockedInFx = document.getElementById('locked-in-fx');
     if (lockedInFx) {
@@ -424,7 +426,8 @@ export class Game {
         ' / close call ' + totals.closeCall.toFixed(1),
       'Rank ' + rank + '/' + alive.length + ' · player close calls ' + player.closeCallsThisInterval,
       ...rows
-    ].join('\n');
+    ].join('
+');
   }
 
   handlePlayerOut() {
