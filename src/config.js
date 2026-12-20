@@ -65,7 +65,7 @@ export const CONFIG = Object.freeze({
     stepBonusPP: 1,
     playerCapPP: 8,
     // Hard AI has stronger skill/risk settings, so its lower catch-up cap preserves expert wins.
-    npcCaps: { EASY: 1, NORMAL: 6, HARD: 1 },
+    npcCaps: { EASY: 1, NORMAL: 7, HARD: 0.75 },
     maxGap: 500,
     bumperClearance: 4.2,
     gapLateralWindow: 5,
