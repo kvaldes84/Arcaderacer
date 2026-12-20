@@ -1,0 +1,233 @@
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const smoothstep = value => value * value * (3 - 2 * value);
+
+export const LOCKED_IN_STATE = Object.freeze({
+  IDLE: 'Idle',
+  PENDING: 'Pending',
+  ACTIVE: 'Active',
+  DECAYING: 'Decaying',
+  COOLDOWN: 'Cooldown'
+});
+
+export class LockedInController {
+  constructor(config, npcCap = config.npcCaps.NORMAL) {
+    this.config = config;
+    this.npcCap = npcCap;
+    this.metrics = {
+      activations: 0, totalDuration: 0, collisionExits: 0,
+      totalBonusSeconds: 0, samples: 0, playerActivations: 0, npcActivations: 0,
+      playerCollisionExits: 0, npcCollisionExits: 0,
+      playerFinishBonus: 0, npcFinishBonus: 0
+    };
+  }
+
+  createState() {
+    return {
+      mode: LOCKED_IN_STATE.IDLE, pendingBy: null, pendingRemaining: 0,
+      cooldownRemaining: 0, qualifiedAfterCooldown: false,
+      bonusPP: 0, stepRemaining: this.config.stepSeconds,
+      activeDuration: 0, decayRemaining: 0, totalBonusSeconds: 0
+    };
+  }
+
+  passed(racer, other, state) {
+    if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
+      state.pendingBy = other.id;
+      state.qualifiedAfterCooldown = true;
+      return;
+    }
+    if (state.mode === LOCKED_IN_STATE.DECAYING) {
+      state.pendingBy = other.id;
+      return;
+    }
+    state.mode = LOCKED_IN_STATE.PENDING;
+    state.pendingBy = other.id;
+    state.pendingRemaining = this.config.pendingSeconds;
+    state.bonusPP = 0;
+    state.stepRemaining = this.config.stepSeconds;
+    state.activeDuration = 0;
+  }
+
+  repassed(racer, other, state) {
+    if (state.pendingBy !== other.id) return;
+    if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
+      state.qualifiedAfterCooldown = false;
+      state.pendingBy = null;
+      return;
+    }
+    if (state.mode === LOCKED_IN_STATE.DECAYING) {
+      state.pendingBy = null;
+      return;
+    }
+    if (state.mode === LOCKED_IN_STATE.PENDING) {
+      state.mode = LOCKED_IN_STATE.IDLE;
+      state.pendingBy = null;
+      state.pendingRemaining = 0;
+    }
+  }
+
+  collision(racer, state, clock) {
+    if (state.mode === LOCKED_IN_STATE.COOLDOWN) return;
+    if (state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING) {
+      this.metrics.collisionExits++;
+      if (racer.isPlayer) this.metrics.playerCollisionExits++;
+      else this.metrics.npcCollisionExits++;
+    }
+    state.mode = LOCKED_IN_STATE.COOLDOWN;
+    state.pendingBy = null;
+    state.pendingRemaining = 0;
+    state.cooldownRemaining = this.config.collisionCooldownSeconds;
+    state.qualifiedAfterCooldown = false;
+    state.bonusPP = 0;
+    state.stepRemaining = this.config.stepSeconds;
+    state.activeDuration = 0;
+    state.decayRemaining = 0;
+    state.lastCollisionAt = clock;
+  }
+
+  gapFactor(gap) {
+    if (!(gap > 0) || gap > this.config.maxGap) return 0;
+    const normalized = clamp(
+      (gap - this.config.taperStartGap) /
+      Math.max(0.001, this.config.taperFullGap - this.config.taperStartGap),
+      0, 1
+    );
+    return smoothstep(normalized);
+  }
+
+  update(racers, dt, clock) {
+    if (!this.config.enabled || dt <= 0) return;
+    for (let i = 0; i < racers.length; i++) {
+      const racer = racers[i];
+      if (!racer.alive) continue;
+      const state = racer.lockedIn || (racer.lockedIn = this.createState());
+      if (racer.lockedInCollision) {
+        racer.lockedInCollision = false;
+        this.collision(racer, state, clock);
+      }
+    }
+
+    // Detect order changes once per fixed step. Previous positions are retained by RaceSim.
+    for (let i = 0; i < racers.length; i++) {
+      const a = racers[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < racers.length; j++) {
+        const b = racers[j];
+        if (!b.alive) continue;
+        const before = a.previousDistance - b.previousDistance;
+        const after = a.distance - b.distance;
+        if (before > 0 && after <= 0) this.passed(a, b, a.lockedIn);
+        else if (before < 0 && after >= 0) this.repassed(a, b, a.lockedIn);
+        if (before < 0 && after >= 0) this.passed(b, a, b.lockedIn);
+        else if (before > 0 && after <= 0) this.repassed(b, a, b.lockedIn);
+      }
+    }
+
+    let leader = null;
+    for (const racer of racers) {
+      if (racer.alive && (!leader || racer.distance > leader.distance)) leader = racer;
+    }
+
+    for (const racer of racers) {
+      if (!racer.alive) continue;
+      const state = racer.lockedIn || (racer.lockedIn = this.createState());
+      if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
+        state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
+        if (state.cooldownRemaining <= 0) {
+          if (state.qualifiedAfterCooldown && state.pendingBy) {
+            state.mode = LOCKED_IN_STATE.PENDING;
+            state.pendingRemaining = this.config.pendingSeconds;
+          } else {
+            state.mode = LOCKED_IN_STATE.IDLE;
+          }
+          state.qualifiedAfterCooldown = false;
+        }
+        continue;
+      }
+
+      const aheadGap = leader && leader !== racer
+        ? racers.reduce((nearest, candidate) => {
+          if (!candidate.alive || candidate.distance <= racer.distance) return nearest;
+          const gap = candidate.distance - racer.distance;
+          return gap < nearest ? gap : nearest;
+        }, Infinity)
+        : Infinity;
+
+      if (state.mode === LOCKED_IN_STATE.PENDING) {
+        state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
+        if (state.pendingRemaining <= 0 && aheadGap < Infinity) {
+          state.mode = LOCKED_IN_STATE.ACTIVE;
+          state.bonusPP = Math.min(this.capFor(racer), this.config.initialBonusPP);
+          state.stepRemaining = this.config.stepSeconds;
+          state.activeDuration = 0;
+          this.metrics.activations++;
+          if (racer.isPlayer) this.metrics.playerActivations++;
+          else this.metrics.npcActivations++;
+          racer.lockedInActivatedAt = clock;
+          racer.lockedInActivationCount = (racer.lockedInActivationCount || 0) + 1;
+          racer.lockedInActivationPlace = racer.place;
+          racer.lockedInFinishBonus = 0;
+          racer.lockedInWasActive = true;
+          racer.lockedInActivationEvent = true;
+        }
+      } else if (state.mode === LOCKED_IN_STATE.ACTIVE) {
+        if (racer === leader) {
+          state.mode = LOCKED_IN_STATE.DECAYING;
+          state.decayRemaining = 0;
+        } else if (aheadGap > this.config.maxGap) {
+          // Clear stored charge outside the window to prevent deliberate sandbagging.
+          state.bonusPP = 0;
+          state.stepRemaining = this.config.stepSeconds;
+        } else {
+          state.activeDuration += dt;
+          state.totalBonusSeconds += state.bonusPP * dt;
+          state.stepRemaining -= dt;
+          while (state.stepRemaining <= 1e-9) {
+            state.bonusPP = Math.min(this.capFor(racer), state.bonusPP + this.config.stepBonusPP);
+            state.stepRemaining += this.config.stepSeconds;
+          }
+        }
+      } else if (state.mode === LOCKED_IN_STATE.DECAYING) {
+        state.decayRemaining += dt;
+        state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
+        if (state.bonusPP <= 1e-9) {
+          this.metrics.totalDuration += state.activeDuration;
+          this.metrics.totalBonusSeconds += state.totalBonusSeconds;
+          this.metrics.samples++;
+          state.mode = state.pendingBy ? LOCKED_IN_STATE.PENDING : LOCKED_IN_STATE.IDLE;
+          state.pendingRemaining = state.pendingBy ? this.config.pendingSeconds : 0;
+          state.bonusPP = 0;
+          state.activeDuration = 0;
+          state.totalBonusSeconds = 0;
+        }
+      }
+    }
+  }
+
+  capFor(racer) {
+    return racer.isPlayer ? this.config.playerCapPP : this.npcCap;
+  }
+
+  bonusFor(racer) {
+    const state = racer.lockedIn;
+    if (!this.config.enabled || !state ||
+        (state.mode !== LOCKED_IN_STATE.ACTIVE && state.mode !== LOCKED_IN_STATE.DECAYING)) return 0;
+    let nearestGap = Infinity;
+    for (const other of this._racers || []) {
+      if (other.alive && other.distance > racer.distance) nearestGap = Math.min(nearestGap, other.distance - racer.distance);
+    }
+    return state.bonusPP * this.gapFactor(nearestGap);
+  }
+
+  setRacers(racers) {
+    this._racers = racers;
+  }
+
+  snapshot() {
+    const averageDuration = this.metrics.activations
+      ? this.metrics.totalDuration / this.metrics.activations : 0;
+    const averageBonus = this.metrics.samples
+      ? this.metrics.totalBonusSeconds / this.metrics.samples : 0;
+    return { ...this.metrics, averageDuration, averageBonus };
+  }
+}
