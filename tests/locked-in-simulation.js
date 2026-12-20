@@ -462,6 +462,13 @@ for (const profile of ['novice', 'average', 'expert']) {
   };
 }
 
+for (const profile of Object.values(profiles)) {
+  const telemetry = profile.lockedIn.lockedInTelemetry.player;
+  telemetry.collisionExitCount = Math.round(telemetry.activationCount * telemetry.collisionExitRate);
+  telemetry.collisionExitRatePerRace = profile.lockedIn.races
+    ? telemetry.collisionExitCount / profile.lockedIn.races
+    : 0;
+}
 const report = {
   methodology: {
     aiOnlyRacesPerConfiguration: 100,
@@ -489,9 +496,10 @@ const averageContention = profiles.average.lockedIn.withinMaxGapOfLeaderShare;
 const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
 const aiLockedInSummary = report.aiOnly.lockedIn;
 const lastGridWinRate = aiLockedInSummary.winsByStart.find(item => item.position === 5)?.winRate ?? 0;
-const expertCollisionExitRate = profiles.expert.lockedIn.lockedInTelemetry.player.collisionExitRate;
-if (expertCollisionExitRate > 0.5) {
-  throw new Error('Locked In tuning failed: clean expert collision-exit rate must remain at or below 50%.');
+const expertCollisionExitRatePerRace =
+  profiles.expert.lockedIn.lockedInTelemetry.player.collisionExitRatePerRace;
+if (expertCollisionExitRatePerRace > 0.2) {
+  throw new Error('Locked In tuning failed: clean expert collision exits must affect no more than 20% of races.');
 }
 if (expertWinRate < 0.5) {
   throw new Error('Locked In tuning failed: clean expert must win a majority of races.');
