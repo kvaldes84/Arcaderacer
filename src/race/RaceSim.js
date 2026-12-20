@@ -28,7 +28,7 @@ export class RaceSim {
     roster = null,
     difficulty = 'NORMAL',
     lockedInEnabled = CONFIG.LOCKED_IN.enabled,
-    fullSpeedNpcBaseline = false,
+    fullSpeedNpcBaseline = lockedInEnabled,
     ruleset = RULESET,
     roadXAt = () => 0
   } = {}) {
@@ -178,7 +178,7 @@ export class RaceSim {
 
   setLockedInEnabled(enabled) {
     this.lockedInEnabled = !!enabled;
-    this.fullSpeedNpcBaseline = false;
+    this.fullSpeedNpcBaseline = this.lockedInEnabled;
     this.lockedIn.setEnabled(this.lockedInEnabled);
     if (this.lockedInEnabled && this.started) this.lockedIn.beginGrid(this.racers, this.clock);
   }
