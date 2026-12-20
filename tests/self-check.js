@@ -10,7 +10,7 @@ import { NpcPlanner } from '../src/ai/NpcPlanner.js';
 import { NpcDriver } from '../src/ai/NpcDriver.js';
 import { YoYoGovernor } from '../src/ai/YoYoGovernor.js';
 import { ScreenManager } from '../src/ui/ScreenManager.js';
-import { mapPhysicalControl } from '../src/input.js';
+import { mapPhysicalControl, Input } from '../src/input.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -677,6 +677,93 @@ function checkVehicleAndSceneryGroundContact() {
   assert.doesNotMatch(traffic, /ROOT_GROUND_OFFSET1/);
 }
 
+class FakeEventTarget {
+  constructor() { this.listeners = new Map(); this.captured = new Set(); }
+  addEventListener(type, callback) {
+    if (!this.listeners.has(type)) this.listeners.set(type, []);
+    this.listeners.get(type).push(callback);
+  }
+  dispatch(type, event = {}) {
+    for (const callback of this.listeners.get(type) || []) callback({
+      type, pointerId: 1, preventDefault() {}, ...event
+    });
+  }
+  setPointerCapture(id) { this.captured.add(id); }
+  hasPointerCapture(id) { return this.captured.has(id); }
+  releasePointerCapture(id) {
+    this.captured.delete(id);
+    this.dispatch('lostpointercapture', { pointerId: id });
+  }
+}
+class FakeControl extends FakeEventTarget {
+  constructor(control) {
+    super();
+    this.dataset = { control };
+    this.draggable = true;
+    this.classList = new FakeClassList();
+  }
+}
+
+function checkPointerReleaseRecovery() {
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const previousNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const win = new FakeEventTarget();
+  const controls = [
+    new FakeControl('left'), new FakeControl('right'), new FakeControl('brake')
+  ];
+  globalThis.window = win;
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => null } });
+  globalThis.document = {
+    hidden: false,
+    querySelectorAll: selector => selector === '[data-control]' ? controls : [],
+    addEventListener: win.addEventListener.bind(win)
+  };
+  try {
+    const input = new Input();
+    const [left, right] = controls;
+    left.dispatch('pointerdown', { pointerId: 11 });
+    assert.equal(input.update().right, true,
+      'captured physical left control maps to the existing steering direction');
+    left.dispatch('pointerleave', { pointerId: 11 });
+    assert.equal(input.update().right, true,
+      'leaving the button does not interrupt a captured held pointer');
+
+    left.dispatch('pointerdown', { pointerId: 12 });
+    win.dispatch('pointerup', { pointerId: 11 });
+    assert.equal(left.classList.contains('active'), true,
+      'one pointer release does not clear another pointer on the same button');
+    assert.equal(input.update().right, true,
+      'remaining pointer continues to hold the control');
+    win.dispatch('pointerup', { pointerId: 12 });
+    assert.equal(left.classList.contains('active'), false);
+    assert.equal(input.update().right, false,
+      'window-level pointerup releases a pointer even outside its element');
+
+    right.dispatch('pointerdown', { pointerId: 13 });
+    right.dispatch('pointercancel', { pointerId: 13 });
+    assert.equal(input.update().left, false,
+      'pointercancel releases the active control');
+
+    left.dispatch('pointerdown', { pointerId: 14 });
+    win.dispatch('blur');
+    assert.equal(input.update().right, false,
+      'window blur clears all held pointers');
+    assert.equal(left.classList.contains('active'), false);
+
+    win.dispatch('keydown', { code: 'ArrowLeft' });
+    assert.equal(input.update().right, true,
+      'keyboard steering remains functional after pointer cleanup');
+    win.dispatch('keyup', { code: 'ArrowLeft' });
+    assert.equal(input.update().right, false);
+  } finally {
+    globalThis.window = previousWindow;
+    globalThis.document = previousDocument;
+    if (previousNavigatorDescriptor) Object.defineProperty(globalThis, 'navigator', previousNavigatorDescriptor);
+    else delete globalThis.navigator;
+  }
+}
+
 function checkPhysicalSteeringMapping() {
   assert.equal(mapPhysicalControl('left'), 'right',
     'a physical left press must map to the positive world axis seen on the left side of the screen');
@@ -879,6 +966,7 @@ checkSpeedSensitiveSteering();
 checkRoadsideBarrierCollision();
 checkPlayerSteeringAndNpcCatchup();
 checkPhysicalSteeringMapping();
+checkPointerReleaseRecovery();
 checkControlMappingTrackResetAndTrafficVisibility();
 checkTimeEconomy();
 checkTimeBankLedger();
