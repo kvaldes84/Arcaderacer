@@ -48,7 +48,7 @@ function checkLockedInStateMachine() {
     lockedIn: { ...corridorController.createState(), mode: LOCKED_IN_STATE.ACTIVE, bonusPP: 4 }
   };
   const adjacentRival = {
-    id: 'adjacent-rival', isPlayer: false, alive: true, lateral: 3.5, distance: 103,
+    id: 'adjacent-rival', isPlayer: false, alive: true, lateral: 6, distance: 103,
     lockedIn: corridorController.createState()
   };
   const directRival = {
