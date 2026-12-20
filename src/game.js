@@ -181,9 +181,6 @@ export class Game {
       if (this.headlessRunning || event.racerId !== 'player') return;
       this.audio.lockedInBreak();
     });
-    sim.events.on('lockedInTelemetry', telemetry => {
-      if (!this.headlessRunning && this.devEnabled) console.info('Locked In telemetry', telemetry);
-    });
     sim.events.on('markerPassed', event => {
       if (this.headlessRunning || event.racerId !== 'player') return;
       this.hud.showPopup('+' + event.timeBonus.toFixed(1) + ' SEC');
@@ -497,6 +494,7 @@ export class Game {
 
   recordHeatResult(result) {
     if (this.heatRecorded || !this.cup) return;
+    if (this.devEnabled && result.lockedIn) console.info('Locked In telemetry', result.lockedIn);
     this.cup.recordHeat(result);
     this.heatRecorded = true;
     this.lastHeatResult = result;
