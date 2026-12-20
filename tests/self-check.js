@@ -433,35 +433,47 @@ function checkPickupAndFirstTouch() {
 }
 
 function checkRacerContactIsPhysical() {
-  const sim = new RaceSim({ seed: 505 });
-  const [a, b, ...others] = sim.racers;
-  for (const racer of others) racer.alive = false;
-  a.alive = true;
-  b.alive = true;
-  a.distance = 100;
-  b.distance = 101;
-  a.lateral = 0;
-  b.lateral = 0.5;
-  a.physics.speed = 62;
-  b.physics.speed = 60;
-  a.physics.spin = 0;
-  b.physics.spin = 0;
-  sim.clock = 1;
-  sim.resolveRacerContacts();
-  assert.ok(a.physics.speed < 62, 'first racer receives a physical impact penalty');
-  assert.ok(b.physics.speed < 60, 'second racer receives a physical impact penalty');
-  assert.notEqual(a.physics.spin, 0);
-  assert.notEqual(b.physics.spin, 0);
-  assert.ok(Math.abs(a.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
-  assert.ok(Math.abs(b.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
-  assert.equal(a.lastContactAt, 1);
-  assert.equal(b.lastContactAt, 1);
-  a.physics.lateralVelocity = 0;
-  b.physics.lateralVelocity = 0;
-  sim.clock += 0.1;
-  sim.resolveRacerContacts();
-  assert.equal(a.physics.lateralVelocity, 0);
-  assert.equal(b.physics.lateralVelocity, 0);
+  const makePair = (aDistance, bDistance) => {
+    const sim = new RaceSim({ seed: 505 });
+    const [a, b, ...others] = sim.racers;
+    for (const racer of others) racer.alive = false;
+    a.alive = true;
+    b.alive = true;
+    a.distance = aDistance;
+    b.distance = bDistance;
+    a.lateral = 0;
+    b.lateral = 0.5;
+    a.physics.speed = 62;
+    b.physics.speed = 60;
+    a.physics.spin = 0;
+    b.physics.spin = 0;
+    sim.clock = 1;
+    return { sim, a, b };
+  };
+
+  const rearEnd = makePair(100, 101);
+  rearEnd.sim.resolveRacerContacts();
+  assert.ok(rearEnd.a.physics.speed < 62, 'rear car receives the rear-end impact penalty');
+  assert.equal(rearEnd.b.physics.speed, 60, 'leading car keeps its speed when hit from behind');
+  assert.notEqual(rearEnd.a.physics.spin, 0);
+  assert.equal(rearEnd.b.physics.spin, 0, 'leading car is not spun by a rear-end hit');
+  assert.ok(Math.abs(rearEnd.a.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
+  assert.equal(rearEnd.b.physics.lateralVelocity, 0, 'leading car receives no rear-end lateral impulse');
+  assert.equal(rearEnd.a.lastContactAt, 1);
+  assert.equal(rearEnd.b.lastContactAt, -Infinity,
+    'rear-end contact lockout applies only to the car doing the ramming');
+
+  const reversedOrder = makePair(101, 100);
+  reversedOrder.sim.resolveRacerContacts();
+  assert.equal(reversedOrder.a.physics.speed, 62,
+    'roster order does not penalize the leading car');
+  assert.ok(reversedOrder.b.physics.speed < 60,
+    'the trailing car is penalized even when it appears later in the roster');
+
+  const sideBySide = makePair(100, 100);
+  sideBySide.sim.resolveRacerContacts();
+  assert.ok(sideBySide.a.physics.speed < 62 && sideBySide.b.physics.speed < 60,
+    'side-by-side contact remains a shared collision rather than a rear-end exemption');
 }
 
 function checkNpcPlannerAndBrakeController() {
