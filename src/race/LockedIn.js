@@ -396,6 +396,8 @@ export class LockedInController {
       } else if (state.mode === LOCKED_IN_STATE.DECAYING) {
         state.activeDuration += dt;
         state.decayRemaining += dt;
+        const decayGap = this.gapSeconds(racer);
+        state.totalBonusSeconds += state.bonusPP * this.gapFactor(decayGap) * dt;
         state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
         if (state.bonusPP <= 1e-9) {
           this.recordSessionMetrics(racer, state);
