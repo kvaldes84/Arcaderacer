@@ -4,6 +4,7 @@ export class AudioEngine {
     this.master = null;
     this.osc = null;
     this.gain = null;
+    this.filter = null;
     this.muted = false;
   }
 
@@ -23,6 +24,7 @@ export class AudioEngine {
     this.gain = this.context.createGain();
     this.gain.gain.value = 0.001;
     const filter = this.context.createBiquadFilter();
+    this.filter = filter;
     filter.type = 'lowpass';
     filter.frequency.value = 650;
     this.osc.connect(filter);
@@ -31,11 +33,24 @@ export class AudioEngine {
     this.osc.start();
   }
 
-  engine(speed) {
+  engine(speed, lockedInBonusPP = 0) {
     if (!this.context) return;
     const now = this.context.currentTime;
-    this.osc.frequency.setTargetAtTime(55 + speed * 2.2, now, 0.08);
-    this.gain.gain.setTargetAtTime(0.012 + speed / 76 * 0.045, now, 0.1);
+    const intensity = Math.max(0, Math.min(1, lockedInBonusPP / 8));
+    this.osc.frequency.setTargetAtTime(55 + speed * 2.2 + intensity * 10, now, 0.08);
+    this.gain.gain.setTargetAtTime((0.012 + speed / 76 * 0.045) * (1 + intensity * 0.12), now, 0.1);
+    if (this.filter) this.filter.frequency.setTargetAtTime(650 + intensity * 260, now, 0.12);
+  }
+
+  lockedInStart() {
+    this.tone(660, 0.11, 'triangle', 0.14);
+    this.tone(990, 0.16, 'sine', 0.17);
+    this.tone(1320, 0.2, 'triangle', 0.13);
+  }
+
+  lockedInBreak() {
+    this.tone(190, 0.12, 'sawtooth', 0.2);
+    this.tone(92, 0.2, 'triangle', 0.16);
   }
 
   tone(freq, duration, type = 'sine', volume = 0.25) {
