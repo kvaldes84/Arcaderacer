@@ -83,6 +83,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     // Isolate the scripted recovery case from traffic/pickup contacts without
     // breaking RaceSim's invariant that its traffic pool contains a pickup obstacle.
     sim.spawnPickup = () => {};
+    // Isolate exactly one scripted impact; vehicle-contact behavior is covered by separate race tests.
+    sim.resolveRacerContacts = () => {};
     for (const traffic of sim.traffic) {
       traffic.z = 1e6;
       traffic.prevZ = traffic.z;
