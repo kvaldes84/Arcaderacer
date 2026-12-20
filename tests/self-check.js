@@ -531,6 +531,35 @@ function checkYoYoReferenceAndLimits() {
   assert.ok(npc.physics.speed <= CONFIG.CAR.MAX_SPEED, 'NPC physics enforces the common vehicle top speed');
 }
 
+function checkNpcPassingCommitment() {
+  const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
+  const racer = {
+    id: 'npc-pass-test', alive: true, distance: 100, lateral: 0,
+    physics: { speed: 60 }, aiProfile: { reactionDelay: 0 }
+  };
+  const traffic = { id: 'slow-traffic-test', z: 132, speed: 30, lane: 0 };
+  const driver = { targetOffset: 0, passTargetId: null, passOffset: null };
+  const first = planner.plan({ racer, driver, traffic: [traffic], racers: [racer], curvature: 0 });
+  assert.equal(first.passTargetId, traffic.id,
+    'planner identifies a slower vehicle inside its passing lookahead');
+  assert.ok(Math.abs(first.targetOffset - traffic.lane) >= CONFIG.NPC.passClearance,
+    'planner selects a passing line clear of the slower vehicle');
+  driver.passTargetId = first.passTargetId;
+  driver.passOffset = first.passOffset;
+  driver.targetOffset = first.targetOffset;
+  traffic.lane = first.targetOffset;
+  const committed = planner.plan({ racer, driver, traffic: [traffic], racers: [racer], curvature: 0 });
+  assert.equal(committed.passTargetId, traffic.id,
+    'planner retains the same target throughout the maneuver');
+  assert.equal(committed.passOffset, first.passOffset,
+    'planner preserves the selected passing side rather than oscillating');
+  traffic.z = 70;
+  const clear = planner.plan({ racer, driver: { targetOffset: driver.targetOffset,
+    passTargetId: null, passOffset: null }, traffic: [traffic], racers: [racer], curvature: 0 });
+  assert.equal(clear.passTargetId, null,
+    'planner releases the pass after the target is no longer ahead');
+}
+
 function checkPersistentNpcIdentityAndSkill() {
   const cup = new CupState(0xCAFE);
   const names = cup.racers.filter(racer => !racer.isPlayer).map(racer => racer.name);
@@ -996,6 +1025,7 @@ checkPickupAndFirstTouch();
 checkRacerContactIsPhysical();
 checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
+checkNpcPassingCommitment();
 checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();
 checkVehicleAndSceneryGroundContact();
