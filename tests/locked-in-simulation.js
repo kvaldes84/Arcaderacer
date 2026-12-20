@@ -148,7 +148,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           player.physics.lateralVelocity = 0;
           player.lateral = 0;
           player.physics.barrierCooldown = 100;
-          delayedRival.distance = player.distance - 3;
+          delayedRival.distance = player.distance - 8;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.cooldown = 0;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
