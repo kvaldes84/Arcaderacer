@@ -97,6 +97,11 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     // Use the same starting speeds and delayed rival in every novice
     // configuration so the collision comparison is paired and fair.
     player.physics.speed = 40;
+    player.physics.lateral = 0;
+    player.physics.lateralVelocity = 0;
+    player.physics.spin = 0;
+    player.physics.barrierCooldown = 100;
+    player.lateral = 0;
     npcs[0].physics.speed = CONFIG.CAR.MAX_SPEED;
     npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
     delayedRival = npcs[3];
@@ -134,6 +139,12 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       if (collisionInjected) sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
     }
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
+    if (profile === 'novice' && !collisionInjected) {
+      // Keep the pre-impact novice trial clean so the one scripted collision is isolated.
+      controls.steer = 0;
+      controls.brake = 0;
+      controls.throttle = 1;
+    }
     if (profile === 'novice' && collisionInjected) {
       // Model a brief novice throttle hesitation after impact, then return to
       // full throttle. The paired no-bonus baseline uses the same inputs.
