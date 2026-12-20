@@ -128,6 +128,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         player.physics.speed = CONFIG.CAR.MAX_SPEED;
         player.lockedInCollision = true;
         player.physics.collide();
+        // Isolate one collision; further traffic impacts would correctly restart cooldown.
+        sim.traffic.length = 0;
         delayedRival = null;
         let nearestBehindGap = Infinity;
         for (const rival of sim.racers) {
@@ -139,9 +141,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           }
         }
         if (delayedRival) {
-          // Place the trailing rival far enough behind that its pass is detected
-          // on a later fixed step, after the collision frame has been resolved.
-          delayedRival.distance = player.distance - 20;
+          // Place the trailing rival close enough to pass before the player recovers speed.
+          delayedRival.distance = player.distance - 3;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.cooldown = 0;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
@@ -306,7 +307,7 @@ const report = {
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
     profiles: ['novice', 'average', 'expert'],
-    noviceRecoveryScenario: 'second-place start with three rivals behind, one scripted collision followed by a controlled physical re-pass',
+    noviceRecoveryScenario: 'second-place start, one scripted collision, traffic cleared after impact, and a controlled physical re-pass',
     fixedStepSeconds: DT,
     qualifyingGapMeters: WITHIN_GAP,
     maxStepsPerRace: MAX_STEPS
