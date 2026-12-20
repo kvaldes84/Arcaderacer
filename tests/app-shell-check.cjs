@@ -9,6 +9,7 @@ const html = read('index.html');
 const packageJson = JSON.parse(read('package.json'));
 const worker = read('service-worker.js');
 const renderer = read('src/renderer.js');
+const input = read('src/input.js');
 const entry = read('src/main.js');
 
 assert.equal(manifest.display, 'fullscreen', 'PWA should request fullscreen display');
@@ -18,6 +19,9 @@ assert.ok(html.includes('apple-mobile-web-app-capable'), 'HTML should include iO
 assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated settings screen');
 assert.ok(html.includes('id="graphics-quality"'), 'Settings should expose graphics quality');
 assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settings"'), 'Settings should be reachable before and during a race');
+assert.ok(entry.includes("$('open-settings').addEventListener('click'"), 'Title settings button should respond to click events');
+assert.ok(entry.includes("$('pause-settings').addEventListener('click'"), 'Pause settings button should respond to click events');
+assert.ok(!input.includes("document.addEventListener('touchend'"), 'Global touchend cancellation must not suppress synthesized mobile button clicks');
 assert.ok(entry.includes("renderer.setQuality(savedQuality)"), 'Saved graphics quality should be applied at startup');
 assert.ok(entry.includes("localStorage.setItem('neon-run-quality', quality)"), 'Graphics quality choice should persist');
 assert.ok(entry.includes("navigator.serviceWorker.register('./service-worker.js', {"), 'Game should register its service worker with explicit update behavior');
