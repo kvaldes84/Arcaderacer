@@ -44,14 +44,12 @@ export const CONFIG = Object.freeze({
     PICKUP_LATERAL_TOLERANCE: 1.35, // Half-width around the pickup lane used for collection.
     PICKUP_CLEAR_RADIUS: 100, // Keep the pickup lane clear of nearby traffic at spawn time.
     CLOSE_CALL_SECONDS: 2, // Time awarded per eligible near-miss pass.
-    CLOSE_CALL_MAX_GAP_CAR_WIDTHS: 0.35, // Maximum positive gap between vehicle body edges.
-    CLOSE_CALL_MIN_SPEED_FRAC: 0.6, // Racer must exceed 60% of maximum speed.
-    CLOSE_CALL_MIN_SPEED_ADVANTAGE: 0.15, // Racer must be at least 15% faster than traffic.
+    CLOSE_CALL_CLEARANCE: 0.3, // Maximum additional body-edge clearance for a rewarded near miss.
     CLOSE_CALL_COOLDOWN: 1.0, // Minimum seconds between awards to the same racer.
     CLOSE_CALL_CONTACT_LOCKOUT: 1.5, // No close-call award within this time after any contact.
     CLOSE_CALL_MAX_PER_INTERVAL: 5, // Anti-farming limit: at most five awards per interval.
     CLOSE_CALL_WINDOW: 1.0, // Passing event must occur within this swept-time window.
-    CAR_WIDTH: 2 // Vehicle body width in world units; used to calculate edge-to-edge gap.
+    CAR_WIDTH: 2.15 // Maximum modeled body width; used for edge-to-edge near-miss checks.
   },
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   DIFFICULTY,
@@ -136,8 +134,8 @@ export const CONFIG = Object.freeze({
     MAX_SPEED: 51,
     SPAWN_MIN: 350,
     SPAWN_MAX: 850,
-    COLLISION_DISTANCE: 5,
-    COLLISION_LATERAL: 2.8, // Preserves the original game's conservative traffic-hit envelope.
+    COLLISION_DISTANCE: 4.2, // Approximate combined half-length of the longest car bodies.
+    COLLISION_LATERAL: 2.15, // Covers the widest body profiles without overlapping the near-miss band.
     LANES: [-7, -2.5, 2.5, 7]
   },
   CAMERA: {

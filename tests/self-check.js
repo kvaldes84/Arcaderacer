@@ -264,7 +264,7 @@ function checkCloseCallAwardAndLockouts() {
   player.physics.speed = CONFIG.CAR.MAX_SPEED * 0.85;
   traffic.z = 100.5;
   traffic.prevZ = 100.5;
-  traffic.lane = CONFIG.TIME.CAR_WIDTH + 0.3;
+  traffic.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
   traffic.speed = 20;
   isolatePlayerTraffic(sim, player, traffic);
   const before = player.timeBank.seconds;
@@ -286,7 +286,7 @@ function checkCloseCallAwardAndLockouts() {
     'same traffic vehicle cannot award twice');
 
   const other = sim.traffic[1];
-  other.lane = CONFIG.TIME.CAR_WIDTH + 0.3;
+  other.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
   other.speed = 20;
   other.z = player.distance;
   player.lastContactAt = sim.clock - 1;
@@ -302,6 +302,28 @@ function checkCloseCallAwardAndLockouts() {
   player.closeCallsThisInterval = CONFIG.TIME.CLOSE_CALL_MAX_PER_INTERVAL;
   assert.equal(sim.checkCloseCall(player, other, 0.5, 1 / 60), false,
     'five-awards-per-interval limit is enforced');
+}
+
+function checkStoppedPlayerNearMiss() {
+  const sim = new RaceSim({ seed: 2027 });
+  sim.start();
+  const player = sim.getPlayer();
+  const traffic = sim.traffic[0];
+  player.distance = 100;
+  player.lateral = 0;
+  player.physics.lateral = 0;
+  player.physics.speed = 0;
+  traffic.z = 99.5;
+  traffic.prevZ = 99.5;
+  traffic.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
+  traffic.speed = 60;
+  isolatePlayerTraffic(sim, player, traffic);
+  sim.step(1 / 60, { brake: true });
+  assert.equal(player.closeCallCount, 1,
+    'traffic overtaking a stationary player within the body-edge clearance earns a near-miss reward');
+  assert.ok(player.timeBank.totals.closeCall >= CONFIG.TIME.CLOSE_CALL_SECONDS);
+  assert.equal(player.lastTrafficContact, null,
+    'a close pass does not register as a physical collision');
 }
 
 function checkTrafficImpact() {
@@ -323,6 +345,52 @@ function checkTrafficImpact() {
   assert.equal(player.lastTrafficContact, traffic.id);
   assert.ok(player.lastContactAt > -Infinity);
   assert.ok(player.contactedVehicles.has(traffic.id));
+}
+
+function checkSweptTrafficCollision() {
+  const makeSim = () => new RaceSim({
+    seed: 909,
+    roadXAt: z => 0.001 * z * z
+  });
+  const runCrossing = (previousGap, currentGap, lane = 0) => {
+    const sim = makeSim();
+    const player = sim.getPlayer();
+    const traffic = sim.traffic[0];
+    player.distance = 200 + (previousGap > 0 ? 0 : 8);
+    player.lateral = 0;
+    player.physics.lateral = 0;
+    player.physics.speed = 60;
+    const previousDistance = previousGap > 0 ? 200 : 200;
+    player.distance = previousGap > 0 ? 200 : 200;
+    traffic.prevZ = previousDistance + previousGap;
+    traffic.z = player.distance + currentGap;
+    traffic.lane = lane;
+    traffic.speed = 30;
+    const collided = sim.trafficContact(player, traffic, previousDistance, 0);
+    return { sim, player, traffic, collided };
+  };
+
+  const playerPassesTraffic = runCrossing(4, -4);
+  assert.equal(playerPassesTraffic.collided, true,
+    'player overtaking traffic is detected across the fixed step');
+  assert.ok(playerPassesTraffic.player.physics.speed < 60);
+
+  const trafficPassesPlayer = runCrossing(-4, 4);
+  assert.equal(trafficPassesPlayer.collided, true,
+    'traffic overtaking the player is detected across the fixed step');
+
+  const adjacentLane = runCrossing(4, -4, 2.3);
+  assert.equal(adjacentLane.collided, false,
+    'a near-miss lane separation is not treated as physical contact');
+
+  const longitudinallySeparated = runCrossing(4.3, 4.3);
+  assert.equal(longitudinallySeparated.collided, false,
+    'vehicles outside the longitudinal body envelope do not collide');
+
+  assert.equal(CONFIG.TRAFFIC.COLLISION_LATERAL, CONFIG.TIME.CAR_WIDTH,
+    'collision and near-miss lateral envelopes share the modeled body width');
+  assert.ok(CONFIG.TIME.CLOSE_CALL_CLEARANCE > 0 && CONFIG.TIME.CLOSE_CALL_CLEARANCE < 0.5,
+    'near-miss envelope adds only a small body-edge clearance');
 }
 
 function checkPickupAndFirstTouch() {
@@ -361,7 +429,7 @@ function checkPickupAndFirstTouch() {
   assert.equal(player.timeBank.seconds, playerBefore);
 }
 
-function checkRacerContactIsLateralOnly() {
+function checkRacerContactIsPhysical() {
   const sim = new RaceSim({ seed: 505 });
   const [a, b, ...others] = sim.racers;
   for (const racer of others) racer.alive = false;
@@ -377,10 +445,10 @@ function checkRacerContactIsLateralOnly() {
   b.physics.spin = 0;
   sim.clock = 1;
   sim.resolveRacerContacts();
-  assert.equal(a.physics.speed, 62);
-  assert.equal(b.physics.speed, 60);
-  assert.equal(a.physics.spin, 0);
-  assert.equal(b.physics.spin, 0);
+  assert.ok(a.physics.speed < 62, 'first racer receives a physical impact penalty');
+  assert.ok(b.physics.speed < 60, 'second racer receives a physical impact penalty');
+  assert.notEqual(a.physics.spin, 0);
+  assert.notEqual(b.physics.spin, 0);
   assert.ok(Math.abs(a.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
   assert.ok(Math.abs(b.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
   assert.equal(a.lastContactAt, 1);
@@ -818,9 +886,11 @@ checkEliminationSchedule();
 checkTimerExpiryRanking();
 checkSingleSurvivorContinuesToMarkerFive();
 checkCloseCallAwardAndLockouts();
+checkStoppedPlayerNearMiss();
 checkTrafficImpact();
+checkSweptTrafficCollision();
 checkPickupAndFirstTouch();
-checkRacerContactIsLateralOnly();
+checkRacerContactIsPhysical();
 checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkPersistentNpcIdentityAndSkill();
