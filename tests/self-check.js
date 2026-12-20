@@ -665,6 +665,22 @@ function checkNpcPlannerAvoidsTrafficAndRacerConflict() {
     'NPC avoids the blocked center lane when slower traffic and a rival constrain nearby paths');
   assert.equal(plan.brake, false,
     'NPC selects a viable safe lane rather than braking while a safe route remains');
+
+  const movingRival = {
+    id: 'rival-changing-lanes', alive: true, distance: 125, lateral: 5.5,
+    physics: { speed: 60, steer: -0.2, lateralVelocity: -2, spin: 0 }
+  };
+  const movingPlan = planner.plan({
+    racer: npc,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [],
+    racers: [npc, movingRival],
+    curvature: 0
+  });
+  assert.ok(movingPlan.targetOffset < -3,
+    'NPC avoids the center lane when a rival is predicted to move laterally into it');
+  assert.equal(movingPlan.brake, false,
+    'NPC uses the open alternative lane instead of panic braking around a moving rival');
 }
 
 function checkNpcSweptPathPrediction() {
