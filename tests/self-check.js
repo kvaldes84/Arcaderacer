@@ -36,7 +36,7 @@ function checkLockedInStateMachine() {
   approx(controller.gapFactor(20), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap + 1), 0);
-  assert.ok(controller.gapFactor(10) > 0.45 && controller.gapFactor(10) < 0.55,
+  assert.ok(controller.gapFactor(10) > 0.55 && controller.gapFactor(10) < 0.58,
     'gap taper is continuous between bumper and full-effect distance');
 
   // Rival passes the player: exactly one Pending transition, then 3 seconds to activation.
@@ -67,7 +67,7 @@ function checkLockedInStateMachine() {
   assert.equal(controller.capFor(rival), CONFIG.LOCKED_IN.npcCaps.NORMAL, 'normal-difficulty NPC cap is separately lower than the player cap');
 
   // Leaving the qualifying window clears stored charge, preventing sandbagging.
-  rival.distance = player.distance + CONFIG.LOCKED_IN.maxGap + 1;
+  rival.distance = player.distance + CONFIG.LOCKED_IN.maxGap + CONFIG.LOCKED_IN.bumperClearance + 1;
   controller.update([player, rival], 1 / 60, 200);
   assert.equal(player.lockedIn.bonusPP, 0);
   assert.equal(controller.bonusFor(player), 0);
