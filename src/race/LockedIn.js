@@ -200,12 +200,9 @@ export class LockedInController {
 
   nearestAheadGap(racer) {
     let nearestGap = Infinity;
-    const lateralWindow = this.config.gapLateralWindow ?? 4;
     const bumperClearance = this.config.bumperClearance || 0;
-    const racerLateral = racer.lateral ?? 0;
     for (const other of this._racers || []) {
       if (!other.alive || other === racer || other.distance <= racer.distance) continue;
-      if (Math.abs((other.lateral ?? 0) - racerLateral) > lateralWindow) continue;
       const gap = Math.max(0, other.distance - racer.distance - bumperClearance);
       nearestGap = Math.min(nearestGap, gap);
     }
