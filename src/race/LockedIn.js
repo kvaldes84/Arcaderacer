@@ -40,7 +40,7 @@ export class LockedInController {
 
   beginGrid(racers, clock = 0) {
     // Narrow anti-stall exception: only the last two starters receive an
-    // initial Pending window. Everyone else requires a recorded pass.
+    // initial Pending period. Everyone else requires a recorded pass.
     this._clock = clock;
     this.setRacers(racers);
     for (let i = 0; i < racers.length; i++) {
