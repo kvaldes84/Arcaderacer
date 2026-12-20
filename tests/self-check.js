@@ -1492,9 +1492,7 @@ async function checkHeadlessFastForward() {
   assert.ok(soloElapsed < 200, 'solo fast-forward target below 200 ms');
   console.log('Solo headless fast-forward: ' + soloElapsed.toFixed(1) + ' ms');
 
-  // Full-field AI-only race simulations were intentionally removed.
-  // Race balance and gameplay are verified by the user in staged test gates.
-  console.log('Solo headless fast-forward: ' + soloElapsed.toFixed(1) + ' ms');
+  // Full-field AI-only race simulations were intentionally removed; gameplay balance is user-tested.
 }
 
 checkLockedInStateMachine();
