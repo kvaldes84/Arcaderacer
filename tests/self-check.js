@@ -51,6 +51,10 @@ function checkLockedInStateMachine() {
   rival.previousDistance = 100;
   rival.distance = 100;
   controller.update([player, rival], 1 / 60, 1);
+  player.previousDistance = player.distance;
+  rival.previousDistance = rival.distance;
+  rival.distance = 200;
+  rival.previousDistance = 200;
   assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.PENDING);
   approx(player.lockedIn.pendingRemaining, 3);
   for (let i = 1; i <= 180; i++) controller.update([player, rival], 1 / 60, 1 + i / 60);
