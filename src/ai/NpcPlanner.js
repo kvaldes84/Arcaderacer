@@ -1,5 +1,15 @@
 import { CONFIG } from '../config.js';
 
+const intervalWithin = (start, end, limit) => {
+  const delta = end - start;
+  if (Math.abs(delta) < 1e-9) return Math.abs(start) < limit ? [0, 1] : null;
+  const a = (-limit - start) / delta;
+  const b = (limit - start) / delta;
+  const low = Math.max(0, Math.min(a, b));
+  const high = Math.min(1, Math.max(a, b));
+  return low < high ? [low, high] : null;
+};
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class NpcPlanner {
@@ -42,8 +52,8 @@ export class NpcPlanner {
     const projectedTraffic = [];
     const projectedRacers = [];
     const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
-    for (let step = 1; step <= this.config.lookaheadSteps; step++) {
-      const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
+    const otherRacers = state.racers.filter(item => item.alive && item.id !== state.racer.id);
+    const projectFrame = time => {
       const ownDistance = state.racer.distance + state.racer.physics.speed * time;
       const trafficFrame = state.traffic.map(item => {
         const otherZ = item.z + item.speed * time;
@@ -53,18 +63,51 @@ export class NpcPlanner {
           speed: item.speed
         };
       });
-      const racerFrame = state.racers
-        .filter(item => item.alive && item.id !== state.racer.id)
-        .map(item => {
-          const otherZ = item.distance + item.physics.speed * time;
-          return {
-            longitudinal: otherZ - ownDistance,
-            x: this.roadXAt(otherZ) + item.lateral,
-            speed: item.physics.speed
-          };
-        });
-      projectedTraffic.push({ time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame });
+      const racerFrame = otherRacers.map(item => {
+        const otherZ = item.distance + item.physics.speed * time;
+        return {
+          longitudinal: otherZ - ownDistance,
+          x: this.roadXAt(otherZ) + item.lateral,
+          speed: item.physics.speed
+        };
+      });
+      return { time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame };
+    };
+    const initialFrame = projectFrame(0);
+    for (let step = 1; step <= this.config.lookaheadSteps; step++) {
+      const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
+      projectedTraffic.push(projectFrame(time));
     }
+    const sweptFrames = [initialFrame, ...projectedTraffic];
+    const sweptSegmentsByFrame = projectedTraffic.map((frame, frameIndex) => {
+      const previousFrame = sweptFrames[frameIndex];
+      const segments = [];
+      const collect = (priorItems, nextItems) => {
+        for (let index = 0; index < nextItems.length; index++) {
+          const prior = priorItems[index];
+          const next = nextItems[index];
+          if (!prior || !next) continue;
+          const longitudinalRange = intervalWithin(
+            prior.longitudinal, next.longitudinal, this.config.collisionWindow
+          );
+          if (!longitudinalRange) continue;
+          const delta = next.longitudinal - prior.longitudinal;
+          const crossing = prior.longitudinal > 0 && delta < -1e-9
+            ? prior.longitudinal / -delta : null;
+          segments.push({
+            priorX: prior.x,
+            nextX: next.x,
+            priorLongitudinal: prior.longitudinal,
+            nextLongitudinal: next.longitudinal,
+            longitudinalRange,
+            crossing: crossing !== null && crossing >= 0 && crossing <= 1 ? crossing : null
+          });
+        }
+      };
+      collect(previousFrame.traffic, frame.traffic);
+      collect(previousFrame.racers, frame.racers);
+      return segments;
+    });
     let bestAny = null;
     let bestSafe = null;
     for (let i = 0; i < this.config.candidateCount; i++) {
@@ -85,6 +128,8 @@ export class NpcPlanner {
       }
       let minTtc = Infinity;
       let collision = false;
+      let previous = initialFrame;
+      let frameIndex = 0;
       for (const frame of projectedTraffic) {
         const { time } = frame;
         const activeTime = Math.max(0, time - reactionDelay);
@@ -121,6 +166,45 @@ export class NpcPlanner {
             if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
         }
+        if (previous) {
+          const previousBlend = Math.min(1, Math.max(0, previous.time - reactionDelay) /
+            (this.config.lookaheadSeconds * 0.45));
+          const previousLateral = current + (target - current) * previousBlend;
+          const previousOwnX = previous.ownRoadX + previousLateral;
+          const segments = sweptSegmentsByFrame[frameIndex];
+          for (const segment of segments) {
+            const sideStart = segment.priorX - previousOwnX;
+            const sideEnd = segment.nextX - ownX;
+            const longLow = segment.longitudinalRange[0];
+            const longHigh = segment.longitudinalRange[1];
+            const sideAtLow = sideStart + (sideEnd - sideStart) * longLow;
+            const sideAtHigh = sideStart + (sideEnd - sideStart) * longHigh;
+            const minSide = Math.min(sideAtLow, sideAtHigh);
+            const maxSide = Math.max(sideAtLow, sideAtHigh);
+            if (minSide < CONFIG.TRAFFIC.COLLISION_LATERAL &&
+                maxSide > -CONFIG.TRAFFIC.COLLISION_LATERAL) {
+              collision = true;
+              const longAtLow = segment.priorLongitudinal +
+                (segment.nextLongitudinal - segment.priorLongitudinal) * longLow;
+              const longAtHigh = segment.priorLongitudinal +
+                (segment.nextLongitudinal - segment.priorLongitudinal) * longHigh;
+              const closestLongitudinal = longAtLow * longAtHigh <= 0
+                ? 0 : Math.min(Math.abs(longAtLow), Math.abs(longAtHigh));
+              cost += this.config.trafficCollisionPenalty *
+                (1 - Math.min(1, closestLongitudinal / this.config.collisionWindow));
+            }
+            if (segment.crossing !== null) {
+              const sideAtCrossing = sideStart + (sideEnd - sideStart) * segment.crossing;
+              if (Math.abs(sideAtCrossing) <
+                  CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+                const crossingTime = previous.time + (time - previous.time) * segment.crossing;
+                minTtc = Math.min(minTtc, crossingTime);
+              }
+            }
+          }
+        }
+        previous = frame;
+        frameIndex++;
       }
       const safe = !collision && minTtc >= this.config.minTtc;
       const candidate = { targetOffset: target, cost, minTtc };

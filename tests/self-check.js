@@ -636,6 +636,33 @@ function checkNpcPlannerAvoidsTrafficAndRacerConflict() {
     'NPC selects a viable safe lane rather than braking while a safe route remains');
 }
 
+function checkNpcSweptPathPrediction() {
+  const planner = new NpcPlanner({
+    roadXAt: () => 0,
+    risk: 0.4,
+    config: { ...CONFIG.NPC, candidateCount: 3, lookaheadSteps: 2 }
+  });
+  const npc = {
+    id: 'npc-swept-test', alive: true, distance: 100, lateral: -9.65,
+    physics: { speed: 60 }, aiProfile: { reactionDelay: 0 }
+  };
+  // The longitudinal crossing and lateral path crossing both occur between
+  // the two sampled future frames: endpoint-only checks see no overlap.
+  const traffic = { id: 'fast-crossing-traffic', z: 125, speed: 20, lane: 0 };
+  const driver = {
+    targetOffset: 9.65,
+    passTargetId: traffic.id,
+    passOffset: 9.65
+  };
+  const plan = planner.plan({
+    racer: npc, driver, traffic: [traffic], racers: [npc], curvature: 0
+  });
+  assert.equal(plan.targetOffset, -9.65,
+    'swept prediction rejects a committed passing line that crosses traffic between snapshots');
+  assert.equal(plan.brake, false,
+    'NPC retains a clear alternative line without unnecessary panic braking');
+}
+
 function checkNpcDefensivePositioningAndPersonalities() {
   const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
   const npc = {
@@ -1167,6 +1194,7 @@ checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkNpcPassingCommitment();
 checkNpcTrafficPathingRegression();
+checkNpcSweptPathPrediction();
 checkNpcDefensivePositioningAndPersonalities();
 checkNpcPlannerAvoidsTrafficAndRacerConflict();
 checkSpeedDisplayCalibration();
