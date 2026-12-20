@@ -17,7 +17,7 @@ export class NpcDriver {
     this.controls = { steer: 0, throttle: 1, brake: 0, maxSpeed: CONFIG.CAR.MAX_SPEED };
   }
 
-  update(sim, racer, dt, governorTarget) {
+  update(sim, racer, dt, governorTarget, speedLimit = CONFIG.CAR.MAX_SPEED) {
     this.planTimer -= dt;
     if (this.planTimer <= 0) {
       const curvature = sim.roadXAt(racer.distance + 18) - 2 * sim.roadXAt(racer.distance) + sim.roadXAt(racer.distance - 18);
@@ -63,7 +63,7 @@ export class NpcDriver {
     this.controls.steer = steer;
     this.controls.throttle = throttle;
     this.controls.brake = brake;
-    this.controls.maxSpeed = Math.min(CONFIG.CAR.MAX_SPEED, governorTarget);
+    this.controls.maxSpeed = Math.max(0, speedLimit);
     return this.controls;
   }
 }

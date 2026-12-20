@@ -36,7 +36,7 @@ assert.ok(entry.includes("import('./renderer.js')"), 'Game modules should load a
 assert.ok(renderer.includes("this.qualityMode === 'LOW' ? 0.72 : 1"), 'Low quality should use a reduced render scale');
 assert.ok(renderer.includes("if (this.qualityMode !== 'AUTO') return"), 'Manual quality modes should not be overwritten by adaptive scaling');
 assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should provide an offline navigation fallback');
-assert.ok(worker.includes("neon-run-shell-v3"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v4"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');

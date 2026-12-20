@@ -7,6 +7,7 @@ import { Physics } from '../physics.js';
 import { NpcDriver } from '../ai/NpcDriver.js';
 import { RacePaceGovernor } from '../ai/YoYoGovernor.js';
 import { RaceDirector } from './RaceDirector.js';
+import { LockedInController } from './LockedIn.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -26,6 +27,8 @@ export class RaceSim {
     heat = 1,
     roster = null,
     difficulty = 'NORMAL',
+    lockedInEnabled = CONFIG.LOCKED_IN.enabled,
+    fullSpeedNpcBaseline = lockedInEnabled,
     ruleset = RULESET,
     roadXAt = () => 0
   } = {}) {
@@ -35,6 +38,8 @@ export class RaceSim {
     this.ruleset = ruleset;
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
     this.difficultySettings = DIFFICULTY[this.difficulty];
+    this.lockedInEnabled = !!lockedInEnabled;
+    this.fullSpeedNpcBaseline = !!fullSpeedNpcBaseline;
     this.timeRules = assertTimeConfig(this.difficulty);
     this.unitsPerMile = CONFIG.TIME.UNITS_PER_MILE;
     this.roadXAt = roadXAt;
@@ -61,6 +66,9 @@ export class RaceSim {
       aheadPenalty: this.difficultySettings.pacingAheadPenalty
     };
     this.governor = new RacePaceGovernor(pacingConfig);
+    this.lockedIn = new LockedInController({ ...CONFIG.LOCKED_IN, enabled: this.lockedInEnabled }, CONFIG.LOCKED_IN.npcCaps[this.difficulty]);
+    this.lockedIn.setRacers(this.racers);
+    this.playerLockedInControls = { left: false, right: false, brake: false, throttle: undefined, steer: undefined, maxSpeed: CONFIG.CAR.MAX_SPEED };
     this.director = new RaceDirector(this);
   }
 
@@ -127,7 +135,9 @@ export class RaceSim {
         eliminationCause: null,
         eliminationMarker: null,
         previousDistance: distance,
-        previousLateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5)
+        previousLateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5),
+        lockedIn: null,
+        lockedInCollision: false
       };
       // Physics owns lateral movement; initialize it from the grid slot so the rendered
       // racer and collision/planning state begin at the same lateral coordinate.
@@ -154,6 +164,7 @@ export class RaceSim {
   start() {
     if (this.started) return;
     for (const racer of this.racers) racer.timeBank.start(this.timeRules.START_TIME);
+    if (this.lockedInEnabled) this.lockedIn.beginGrid(this.racers, this.clock);
     this.started = true;
   }
 
@@ -163,6 +174,13 @@ export class RaceSim {
 
   getPlayer() {
     return this.racers.find(racer => racer.isPlayer);
+  }
+
+  setLockedInEnabled(enabled) {
+    this.lockedInEnabled = !!enabled;
+    this.fullSpeedNpcBaseline = this.lockedInEnabled;
+    this.lockedIn.setEnabled(this.lockedInEnabled);
+    if (this.lockedInEnabled && this.started) this.lockedIn.beginGrid(this.racers, this.clock);
   }
 
   spawnPickup(interval, startDistance) {
@@ -186,6 +204,11 @@ export class RaceSim {
       }
     }
     const obstacle = this.traffic[0];
+    if (!obstacle) {
+      // A depleted traffic pool must not crash a heat when a pickup interval is reached.
+      this.pickup = null;
+      return;
+    }
     obstacle.z = z + 24;
     obstacle.prevZ = obstacle.z;
     obstacle.lane = adjacentLane;
@@ -237,6 +260,7 @@ export class RaceSim {
     const appliedImpact = racer.physics.collide();
     // Any physical touch resets close-call eligibility, even while the impact penalty is cooling down.
     racer.lastContactAt = this.clock;
+    racer.lockedInCollision = true;
     racer.lastTrafficContact = traffic.id;
     racer.contactedVehicles.add(traffic.id);
     if (appliedImpact) {
@@ -394,6 +418,10 @@ export class RaceSim {
         const affected = rearRacer ? [rearRacer] : [a, b];
         const impactA = affected.includes(a) ? a.physics.collide() : false;
         const impactB = affected.includes(b) ? b.physics.collide() : false;
+        // Both vehicles were involved in a collision, so both lose Locked In.
+        // Rear-end speed loss and lateral impulse still apply only to the rammer.
+        a.lockedInCollision = true;
+        b.lockedInCollision = true;
         for (const racer of affected) {
           const side = racer === a ? direction : -direction;
           racer.physics.addLateralNudge(side * CONFIG.NPC.racerContactNudge);
@@ -449,11 +477,31 @@ export class RaceSim {
 
       let controls = playerControls;
       if (!racer.isPlayer) {
-        const target = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
-        controls = racer.driver.update(this, racer, dt, target);
+        const legacyTarget = this.fullSpeedNpcBaseline
+          ? CONFIG.CAR.MAX_SPEED
+          : this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
+        const bonusPP = this.lockedInEnabled ? this.lockedIn.bonusFor(racer) : 0;
+        // All NPCs share the 100% hard speed ceiling. The pace governor still selects
+        // the target; Locked In adds its effective bonus to that target and ceiling.
+        const speedLimit = CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100);
+        const target = this.lockedInEnabled
+          ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
+          : legacyTarget;
+        controls = racer.driver.update(this, racer, dt, target, speedLimit);
+      } else if (this.lockedInEnabled) {
+        const playerControlsTarget = this.playerLockedInControls;
+        playerControlsTarget.left = !!playerControls.left;
+        playerControlsTarget.right = !!playerControls.right;
+        playerControlsTarget.brake = playerControls.brake || false;
+        playerControlsTarget.throttle = playerControls.throttle;
+        playerControlsTarget.steer = playerControls.steer;
+        playerControlsTarget.maxSpeed = CONFIG.CAR.MAX_SPEED * (1 + this.lockedIn.bonusFor(racer) / 100);
+        controls = playerControlsTarget;
       }
 
+      const barrierImpactSerial = racer.physics.barrierImpactSerial;
       racer.physics.update(dt, controls);
+      if (racer.physics.barrierImpactSerial !== barrierImpactSerial) racer.lockedInCollision = true;
       // Keep the simulation/render-facing lateral coordinate synchronized with physics.
       racer.lateral = racer.physics.lateral;
       const previousDistance = racer.distance;
@@ -482,6 +530,21 @@ export class RaceSim {
 
     this.resolvePickupCandidates();
     if (!this.finished) this.resolveRacerContacts();
+    if (this.lockedInEnabled && !this.finished) {
+      this.lockedIn.update(this.racers, dt, this.clock);
+      for (const racer of this.racers) {
+        const state = racer.lockedIn;
+        if (!state) continue;
+        if (racer.lockedInActivationEvent) {
+          this.events.emit('lockedInStart', { racerId: racer.id, bonusPP: state.bonusPP });
+          racer.lockedInActivationEvent = false;
+        }
+        if (state.breakEvent) {
+          this.events.emit('lockedInBreak', { racerId: racer.id });
+          state.breakEvent = false;
+        }
+      }
+    }
     this.checkPickupExpiry();
     const player = this.getPlayer();
     if (player) this.nextMarker = player.nextMarker;
@@ -525,7 +588,8 @@ export class RaceSim {
         alive: racer.alive,
         place: racer.place,
         closeCalls: racer.closeCallCount,
-        pickups: racer.pickupCount
+        pickups: racer.pickupCount,
+        lockedIn: racer.lockedIn ? { mode: racer.lockedIn.mode, bonusPP: Number(racer.lockedIn.bonusPP.toFixed(5)), pendingRemaining: Number(racer.lockedIn.pendingRemaining.toFixed(5)), cooldownRemaining: Number(racer.lockedIn.cooldownRemaining.toFixed(5)), stepRemaining: Number(racer.lockedIn.stepRemaining.toFixed(5)) } : null
       })),
       traffic: this.traffic.map(car => ({
         id: car.id, z: Number(car.z.toFixed(5)), lane: car.lane, speed: Number(car.speed.toFixed(5))

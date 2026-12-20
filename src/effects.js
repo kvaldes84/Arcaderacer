@@ -8,6 +8,9 @@ export class Effects {
     this.sparkItems = Array.from({ length: 20 }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
     this.cursor = 0;
     this.sparkCursor = 0;
+    this.wispItems = Array.from({ length: 20 }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, strength: 0 }));
+    this.wispCursor = 0;
+    this.wispPositions = new Float32Array(this.wispItems.length * 3);
     this.positions = new Float32Array(count * 3);
     this.sparkPositions = new Float32Array(this.sparkItems.length * 3);
 
@@ -24,6 +27,13 @@ export class Effects {
       color: 0xffc15c, size: 1.8, transparent: true, opacity: 0.95, depthWrite: false
     }));
     scene.add(this.sparks);
+
+    this.wispGeometry = new THREE.BufferGeometry();
+    this.wispGeometry.setAttribute('position', new THREE.BufferAttribute(this.wispPositions, 3));
+    this.wisps = new THREE.Points(this.wispGeometry, new THREE.PointsMaterial({
+      color: 0x8ffaff, size: 1.6, transparent: true, opacity: 0.42, depthWrite: false
+    }));
+    scene.add(this.wisps);
   }
 
   emit(x, y, z) {
@@ -47,6 +57,19 @@ export class Effects {
     particle.vx = (Math.random() - 0.5) * 7;
     particle.vy = 1 + Math.random() * 5;
     particle.vz = (Math.random() - 0.5) * 5;
+  }
+
+  emitWisp(x, y, z, strength = 0.5) {
+    const particle = this.wispItems[this.wispCursor];
+    this.wispCursor = (this.wispCursor + 1) % this.wispItems.length;
+    particle.life = 0.38;
+    particle.x = x;
+    particle.y = y;
+    particle.z = z;
+    particle.vx = (this.wispCursor % 2 ? 1 : -1) * (0.8 + strength * 1.4);
+    particle.vy = 0.15 + strength * 0.25;
+    particle.vz = -5 - strength * 5;
+    particle.strength = strength;
   }
 
   update(dt) {
@@ -78,12 +101,27 @@ export class Effects {
       this.sparkPositions[index + 1] = particle.life > 0 ? particle.y : -10000;
       this.sparkPositions[index + 2] = particle.life > 0 ? particle.z : 0;
     }
+    for (let i = 0; i < this.wispItems.length; i++) {
+      const particle = this.wispItems[i];
+      if (particle.life > 0) {
+        particle.life -= dt;
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.z += particle.vz * dt;
+      }
+      const index = i * 3;
+      this.wispPositions[index] = particle.life > 0 ? particle.x : 0;
+      this.wispPositions[index + 1] = particle.life > 0 ? particle.y : -10000;
+      this.wispPositions[index + 2] = particle.life > 0 ? particle.z : 0;
+    }
     this.geometry.attributes.position.needsUpdate = true;
     this.sparkGeometry.attributes.position.needsUpdate = true;
+    this.wispGeometry.attributes.position.needsUpdate = true;
   }
 
   reset() {
     for (const particle of this.items) particle.life = 0;
     for (const particle of this.sparkItems) particle.life = 0;
+    for (const particle of this.wispItems) particle.life = 0;
   }
 }

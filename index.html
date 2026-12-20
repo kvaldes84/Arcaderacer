@@ -32,6 +32,8 @@
     <div class="gate-progress"><small>NEXT MARKER</small><div><i id="progress"></i></div><b id="next-mile">1.00 MI</b></div>
     <div id="popup"></div>
     <div id="elimination-toast" aria-live="polite"></div>
+    <div id="locked-in-indicator" class="locked-in-indicator hidden" role="status" aria-live="polite">LOCKED IN +1%</div>
+    <div id="locked-in-fx" aria-hidden="true"></div>
   </div>
 
   <div id="start" class="screen">
@@ -68,6 +70,10 @@
         <option value="LOW">LOW · PERFORMANCE</option>
       </select>
       <p id="quality-description">Automatically adjusts render resolution to maintain smooth performance.</p>
+      <label class="setting-toggle"><input id="locked-in-toggle" type="checkbox"> ENABLE LOCKED IN CATCH-UP</label>
+      <p class="setting-note">Equal vehicle top-speed baseline with temporary, collision-reset catch-up bonuses. Saved on this device; applies next heat.</p>
+      <label class="setting-toggle"><input id="reduced-motion-toggle" type="checkbox"> REDUCED MOTION</label>
+      <p class="setting-note">Removes peripheral blur and speed-line effects.</p>
       <button id="settings-back">BACK</button>
     </div>
   </div>
@@ -109,6 +115,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=3"></script>
+<script type="module" src="./src/main.js?v=4"></script>
 </body>
 </html>

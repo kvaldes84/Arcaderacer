@@ -52,8 +52,16 @@ async function boot() {
     if (['AUTO', 'HIGH', 'LOW'].includes(storedQuality)) savedQuality = storedQuality;
   } catch {}
   renderer.setQuality(savedQuality);
+  document.documentElement.classList.toggle('low-quality', savedQuality === 'LOW');
   qualitySelect.value = savedQuality;
   qualityDescription.textContent = qualityDescriptions[savedQuality];
+  const lockedInToggle = $('locked-in-toggle');
+  const reducedMotionToggle = $('reduced-motion-toggle');
+  lockedInToggle.checked = game.lockedInEnabled;
+  reducedMotionToggle.checked = game.reducedMotion;
+  game.setReducedMotion(game.reducedMotion);
+  lockedInToggle.addEventListener('change', () => game.setLockedInEnabled(lockedInToggle.checked));
+  reducedMotionToggle.addEventListener('change', () => game.setReducedMotion(reducedMotionToggle.checked));
   $('loading').style.display = 'none';
 
   let last = performance.now();
@@ -109,6 +117,7 @@ async function boot() {
   qualitySelect.addEventListener('change', () => {
     const quality = ['AUTO', 'HIGH', 'LOW'].includes(qualitySelect.value) ? qualitySelect.value : 'AUTO';
     renderer.setQuality(quality);
+    document.documentElement.classList.toggle('low-quality', quality === 'LOW');
     qualityDescription.textContent = qualityDescriptions[quality];
     try { localStorage.setItem('neon-run-quality', quality); } catch {}
   });

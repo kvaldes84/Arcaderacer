@@ -15,7 +15,7 @@ export const DIFFICULTY = Object.freeze({
   // EASY is 5, not 4, because the hard invariant below is D >= 5.
   EASY: Object.freeze({ D: 5, closeCallGap: 0.40, pacingCatchup: 0.18, pacingAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
   NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, pacingCatchup: 0.24, pacingAheadPenalty: 0.12, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03 }),
-  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, pacingCatchup: 0.30, pacingAheadPenalty: 0.15, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03 })
+  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, pacingCatchup: 0.30, pacingAheadPenalty: 0.15, npcRisk: 0.75, skillMin: -0.03, skillMax: 0.03 })
 });
 
 export const CONFIG = Object.freeze({
@@ -54,6 +54,25 @@ export const CONFIG = Object.freeze({
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.
   DIFFICULTY,
+  LOCKED_IN: {
+    enabled: false,
+    pendingSeconds: 3,
+    gridCatchupCount: 2,
+    collisionCooldownSeconds: 6,
+    stepSeconds: 5,
+    initialBonusPP: 1,
+    stepBonusPP: 1,
+    playerCapPP: 8,
+    // Hard AI has stronger skill/risk settings, so its lower catch-up cap preserves expert wins.
+    npcCaps: { EASY: 1, NORMAL: 7, HARD: 1 },
+    maxGap: 500,
+    bumperClearance: 4.2,
+    gapLateralWindow: 5,
+    taperStartGap: 0,
+    taperFullGap: 20,
+    taperCurve: 0.35,
+    decayPPPerSecond: 1
+  },
   RACE_PACING: {
     referenceTau: 4, // Faster EMA so catch-up responds within a race, not after most of a heat.
     filterTau: 0.5, // Low-pass time constant for NPC target speed.

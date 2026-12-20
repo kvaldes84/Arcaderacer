@@ -141,6 +141,7 @@ export class RaceDirector {
       }
     }
 
+    this.sim.lockedIn?.finalize(this.sim.racers);
     this.sim.finished = true;
     const order = this.sim.racers.map(racer => ({
       id: racer.id,
@@ -158,6 +159,8 @@ export class RaceDirector {
       order,
       outAt: { ...this.outAt },
       bonusLog: this.sim.bonusLog.slice(),
+      lockedIn: this.sim.lockedIn?.snapshot() || null,
+      lockedInRacers: this.sim.racers.map(racer => ({ id: racer.id, isPlayer: racer.isPlayer, place: racer.place, activations: racer.lockedInActivationCount || 0, activeDuration: racer.lockedIn?.activeDuration || 0, finalBonusPP: racer.lockedIn?.bonusPP || 0 })),
       stats: Object.fromEntries(this.sim.racers.map(racer => [racer.id, {
         pickups: racer.pickupCount,
         closeCalls: racer.closeCallCount

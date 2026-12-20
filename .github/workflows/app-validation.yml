@@ -18,3 +18,15 @@ jobs:
         run: find src tests electron -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
       - name: Run game and app-shell regression checks
         run: npm test
+      - name: Run paired 100-race Locked In simulation
+        run: |
+          set -o pipefail
+          npm run test:locked-in-sim | tee locked-in-simulation-report.txt
+          cat locked-in-simulation-report.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload simulation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: locked-in-simulation-report
+          path: locked-in-simulation-report.txt
+          if-no-files-found: ignore
