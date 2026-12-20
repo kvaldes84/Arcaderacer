@@ -12,7 +12,7 @@ export class Physics {
     this.lateralVelocity = 0;
     this.cooldown = 0;
     this.barrierCooldown = 0;
-    this.result = { ratio: 0, offroad: false };
+    this.result = { ratio: 0, offroad: false, wallContact: false };
   }
 
   reset() {
