@@ -42,6 +42,24 @@ function checkLockedInStateMachine() {
   assert.ok(taperMidpointFactor > 0 && taperMidpointFactor < 1,
     'gap taper is continuous between bumper and full-effect distance');
 
+  const corridorController = new LockedInController(tuning, CONFIG.LOCKED_IN.npcCaps.NORMAL);
+  const corridorPlayer = {
+    id: 'corridor-player', isPlayer: true, alive: true, lateral: 0, distance: 100,
+    lockedIn: { ...corridorController.createState(), mode: LOCKED_IN_STATE.ACTIVE, bonusPP: 4 }
+  };
+  const adjacentRival = {
+    id: 'adjacent-rival', isPlayer: false, alive: true, lateral: 5.5, distance: 103,
+    lockedIn: corridorController.createState()
+  };
+  const directRival = {
+    id: 'direct-rival', isPlayer: false, alive: true, lateral: 0,
+    distance: 100 + CONFIG.LOCKED_IN.bumperClearance + CONFIG.LOCKED_IN.taperFullGap,
+    lockedIn: corridorController.createState()
+  };
+  corridorController.setRacers([corridorPlayer, adjacentRival, directRival]);
+  assert.equal(corridorController.bonusFor(corridorPlayer), 4,
+    'an adjacent-lane rival does not suppress the bonus for the vehicle directly ahead');
+
   // Rival passes the player: exactly one Pending transition, then 3 seconds to activation.
   player.previousDistance = 110;
   player.distance = 99;
