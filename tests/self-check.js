@@ -190,6 +190,7 @@ function checkLockedInStateMachine() {
 
   const sim = new RaceSim({ seed: 0x10CCED, lockedInEnabled: true });
   assert.equal(sim.lockedInEnabled, true);
+  assert.equal(sim.fullSpeedNpcBaseline, true, 'enabling Locked In also enables the 100% NPC baseline');
   sim.start();
   assert.equal(sim.getPlayer().lockedIn.mode, LOCKED_IN_STATE.PENDING,
     'the player starts Pending because the grid places rivals ahead');
@@ -205,6 +206,7 @@ function checkLockedInStateMachine() {
     'RaceSim applies NPC Locked In bonus above the shared 100% speed ceiling');
   sim.setLockedInEnabled(false);
   assert.equal(sim.lockedIn.config.enabled, false);
+  assert.equal(sim.fullSpeedNpcBaseline, false, 'disabling Locked In restores the legacy 97% NPC baseline');
 }
 
 function checkArcadeLateralDynamics() {
