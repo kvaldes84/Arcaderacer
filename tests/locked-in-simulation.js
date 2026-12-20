@@ -107,6 +107,9 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let steps = 0;
   let gapSum = 0;
   let maxGap = 0;
+  let adjacentGapSum = 0;
+  let adjacentGapSamples = 0;
+  let maxAdjacentGap = 0;
   let leadSteps = 0;
   let withinSteps = 0;
   let within300Steps = 0;
@@ -203,6 +206,20 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     const fieldGap = Number.isFinite(leader - last) ? leader - last : 0;
     gapSum += fieldGap;
     maxGap = Math.max(maxGap, fieldGap);
+    for (const racer of sim.racers) {
+      if (!racer.alive) continue;
+      let nearestAheadGap = Infinity;
+      for (const other of sim.racers) {
+        if (other.alive && other.distance > racer.distance) {
+          nearestAheadGap = Math.min(nearestAheadGap, other.distance - racer.distance);
+        }
+      }
+      if (Number.isFinite(nearestAheadGap)) {
+        adjacentGapSum += nearestAheadGap;
+        adjacentGapSamples++;
+        maxAdjacentGap = Math.max(maxAdjacentGap, nearestAheadGap);
+      }
+    }
     if (profile) {
       const player = sim.getPlayer();
       // Measure contention only while the player is still racing; do not count
@@ -229,6 +246,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     winnerStartPosition: startPosition.get(winner.id),
     avgFieldGap: gapSum / Math.max(1, steps),
     maxFieldGap: maxGap,
+    averageAdjacentGap: adjacentGapSum / Math.max(1, adjacentGapSamples),
+    maximumAdjacentGap: maxAdjacentGap,
     playerPlace: profile ? sim.result.order.find(entry => entry.id === 'player').place : null,
     playerAvgGap: profile ? playerGapSum / Math.max(1, playerMeasurementSteps) : null,
     playerMaxGap: profile ? playerMaxGap : null,
@@ -287,6 +306,8 @@ function summarizeAi(results) {
     winsByStart,
     averageGap: results.reduce((sum, race) => sum + race.avgFieldGap, 0) / results.length,
     maximumGap: Math.max(...results.map(race => race.maxFieldGap)),
+    averageAdjacentGap: results.reduce((sum, race) => sum + race.averageAdjacentGap, 0) / results.length,
+    maximumAdjacentGap: Math.max(...results.map(race => race.maximumAdjacentGap)),
     winnerSpread: Math.max(...winsByStart.map(item => item.wins)) -
       Math.min(...winsByStart.map(item => item.wins)),
     lockedInTelemetry: summarizeLockedIn(results)
@@ -394,7 +415,7 @@ if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 ||
     noviceRecoveryRate < 0.9 || profiles.novice.lockedIn.within300mShare < 0.9) {
   throw new Error('Locked In tuning failed: novice must re-enter and remain within 300m after one scripted collision in at least 90% of trials.');
 }
-if (aiLockedInSummary.averageGap > 100 || aiLockedInSummary.maximumGap > CONFIG.LOCKED_IN.maxGap || aiLockedInSummary.winnerSpread > 40) {
+if (aiLockedInSummary.averageGap > 100 || aiLockedInSummary.maximumGap > CONFIG.LOCKED_IN.maxGap || aiLockedInSummary.averageAdjacentGap > 100 || aiLockedInSummary.maximumAdjacentGap > 400 || aiLockedInSummary.winnerSpread > 40) {
   throw new Error('Locked In tuning failed: AI-only field spread exceeds the runaway-opponent guardrails.');
 }
 if (lastGridWinRate < 0.05) {
