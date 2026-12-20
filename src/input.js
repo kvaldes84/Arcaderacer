@@ -23,7 +23,8 @@ export class Input {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear();});
   window.addEventListener('contextmenu',e=>e.preventDefault());
   document.addEventListener('dragstart',e=>e.preventDefault());
-  let last=0;document.addEventListener('touchend',e=>{const n=performance.now();if(n-last<300)e.preventDefault();last=n;},{passive:false});
+  // Do not cancel touchend: browsers synthesize click events for UI buttons
+  // after touch input, and preventDefault here can suppress rapid button taps.
   document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
   document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
  }
