@@ -92,8 +92,7 @@ function checkRoadsideBarrierCollision() {
   }
 
   const track = readFileSync('src/track.js', 'utf8');
-  assert.match(track, /const barriers = \[-C\.BARRIER_CENTER, C\.BARRIER_CENTER\]\.map\(x =>/);
-  assert.match(track, /\[-C\.BARRIER_CENTER, C\.BARRIER_CENTER\]/);
+  assert.match(track, /createPairedRoadsideGeometry\(startZ, C\.BARRIER_CENTER, C\.BARRIER_THICKNESS/);
 }
 
 function checkPlayerSteeringAndNpcCatchup() {
@@ -568,20 +567,28 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /roadX\(worldZ\) - centerX/);
   assert.match(track, /roadY\(worldZ\) - centerY/);
   assert.match(track, /segment\.roadMesh\.geometry = createRoadGeometry\(segment\.start\)/);
-  assert.match(track, /geometryStart: i \* C\.SEGMENT_LENGTH/);
+  assert.match(track, /const startZ = i \* C\.SEGMENT_LENGTH/);
+  assert.match(track, /geometryStart: startZ/);
   assert.match(track, /const segmentGeometryChanged = segment\.start !== segment\.geometryStart/);
   assert.match(track, /if \(segmentGeometryChanged \|\| !segment\.detailsInitialized\)/);
   assert.match(track, /for \(const mesh of roadMeshes\) mesh\.frustumCulled = false/);
   assert.match(track, /function createRoadsideGeometry\(startZ, offsetX, width, height, offsetY\)/);
-  assert.match(track, /createRoadsideGeometry\(segment\.start, offsetX, width, height, offsetY\)/);
+  assert.match(track, /function mergeRoadsideGeometries\(geometries\)/);
+  assert.match(track, /function createPairedRoadsideGeometry\(startZ, centerOffsetX, width, height, offsetY\)/);
+  assert.match(track, /this\.roadMaterials = \{/);
+  assert.match(track, /this\.roadDetailGeometries = \{/);
+  assert.match(track, /new THREE\.InstancedMesh\(this\.roadDetailGeometries\.strip/);
+  assert.match(track, /new THREE\.InstancedMesh\(this\.roadDetailGeometries\.post/);
+  assert.match(track, /new THREE\.InstancedMesh\(this\.roadDetailGeometries\.dash/);
+  assert.match(track, /detailGroup\.add\(shoulder, edge, barrier, strips, barrierPosts, dashes\)/);
+  assert.match(track, /const roadMeshes = \[roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes\]/);
+  assert.match(track, /createPairedRoadsideGeometry\(segment\.start, offsetX, width, height, offsetY\)/);
   assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.strips/);
   assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.barrierPosts/);
   assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.dashes/);
   assert.doesNotMatch(track, /segment\.detailGroup\.rotation\.y/);
   assert.match(track, /segment\.group\.rotation\.set\(0, 0, 0\)/);
-  assert.match(track, /const barriers = \[-C\.BARRIER_CENTER, C\.BARRIER_CENTER\]\.map\(x =>/);
   assert.match(track, /const barrierPosts = new THREE\.InstancedMesh/);
-  assert.match(track, /barriers, strips, barrierPosts/);
   assert.match(track, /detailsInitialized: false/);
   assert.match(track, /if \(segmentGeometryChanged \|\| !segment\.detailsInitialized\)/);
   assert.match(track, /segment\.strips\.instanceColor\.needsUpdate = true/);
