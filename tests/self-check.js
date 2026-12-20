@@ -514,7 +514,11 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /prop\.type === 4 \? CONFIG\.SCENERY\.SIGN_POLE_HEIGHT \/ 2/);
   assert.match(game, /roadY\(racer\.distance\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
   assert.match(traffic, /roadY\(car\.z\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
-  assert.match(vehicles, /wheel\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
+  assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
+  assert.match(vehicles, /pivot\.userData\.front/);
+  assert.match(vehicles, /pivot\.userData\.tire\.rotation\.x/);
+  assert.match(vehicles, /VEHICLE_PROFILES/);
+  assert.match(vehicles, /profile\.body/);
   assert.doesNotMatch(traffic, /ROOT_GROUND_OFFSET1/);
 }
 
