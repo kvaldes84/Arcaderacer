@@ -1,0 +1,117 @@
+# Locked In — Project Log
+
+## Active specification and defaults
+- Applies to Elimination Cup race vehicles (player and NPCs). Endless mode has no opponent-racer field and remains unchanged.
+- Feature flag: Settings > Enable Locked In Catch-up; stored per browser/device in localStorage key `neon-run-locked-in`. Default OFF. It takes effect on the next heat; no redeploy is required to toggle it.
+- Flag OFF: original NPC pacing path remains active, including the legacy 97% NPC floor.
+- Flag ON: player and NPCs share a 100% base top-speed ceiling. The Locked In bonus is top-speed-only and does not alter acceleration or collision slowdown.
+- State machine: Idle, Pending, Active, Decaying, Cooldown.
+- Pass confirmation: 0.5 seconds continuously behind the directly relevant vehicle; standard Pending delay: 3 seconds.
+- Race-start grace: 5 seconds. Grid order begins as a candidate relationship and must remain stable for 0.5 seconds before Pending begins.
+- Bonus: +1 percentage point at activation, then +1 pp for each five continuous collision-free seconds; player cap +8 pp; NPC cap +5 pp in EASY/NORMAL/HARD defaults (each difficulty cap is separately configurable).
+- Gap: distance to the closest vehicle ahead in race position divided by the vehicle's current speed. Effective bonus factor is linear: 0 at or below 0.5 seconds, ramps to 1.0 at 3 seconds, stays 1.0 from 3 through 6 seconds, and is 0 outside the 0–6 second catch-up window.
+- Leader: vehicle in first place cannot receive an effective bonus; ties preserve the car that was already ahead.
+- First place: a vehicle with stored bonus enters Decaying and loses 1 pp per second until zero. Losing first while decaying re-enters the standard pass-confirmation plus 3-second Pending path.
+- Collision: only contact causing the game's speed penalty or crash animation ends Locked In. Collision immediately clears the bonus and starts a six-second cooldown. A new pass must be confirmed; if it occurs during cooldown, activation follows as soon as cooldown ends; if it occurs after cooldown, the 0.5-second pass confirmation is followed by immediate re-entry (no extra 3 seconds).
+- Collision re-starting during Cooldown restarts the six-second timer.
+- Optional features are OFF and not implemented: slipstream, near-miss boost chips, hidden dynamic difficulty. NOS is out of scope.
+
+## Config tuning guide
+- `pendingSeconds`: increase to delay activation after a pass; decrease to activate sooner.
+- `collisionCooldownSeconds`: increase to lengthen post-impact recovery; decrease to shorten it.
+- `passConfirmationSeconds`: increase to require a more established pass; decrease to qualify sooner.
+- `stepSeconds`: increase to slow bonus stacking; decrease to stack faster.
+- `initialBonusPP` / `stepBonusPP`: increase to make each step stronger; decrease to weaken it.
+- `playerCapPP` / `npcCaps`: increase to permit a higher maximum bonus; decrease to limit it. NPC values are independently tunable by EASY/NORMAL/HARD.
+- `catchUpWindowSeconds`: increase to allow help at larger deficits; decrease to restrict help to nearer rivals.
+- `gapZeroBonusAtSeconds`: increase to suppress assistance until farther behind; decrease to make assistance begin closer to the vehicle ahead.
+- `gapFullBonusAtSeconds`: increase to require a larger gap before full assistance; decrease to reach full assistance sooner.
+- `raceStartGraceSeconds`: increase to delay activation after race start; decrease to allow earlier activation.
+- `decayPPPerSecond`: increase to shed bonus faster on taking first; decrease to retain it longer.
+- `enabled`: configuration default only; runtime setting in the game is the actual feature toggle.
+
+## Decisions and assumptions
+- Existing PR #45 was used as the primary implementation base because it already covered state management, vehicle speed limits, collision hooks, telemetry results, player presentation, and reduced-motion settings. Rather than overwrite the actively changing PR branch, work continues on `feature/locked-in-spec-alignment`, based on PR #45's then-current head commit `7de2f5cc4a7dda2014bfc7bdbb8f247177c32805`.
+- The new spec supersedes the previous PR's meter-based gap taper, same-lane gap corridor, difficulty-scaled low NPC caps, and immediate crossover-to-Pending behavior.
+- The specification defines Passed as another car having been ahead for at least 0.5 seconds. Assumption: a stable opening-grid order also qualifies after 0.5 seconds; Pending then runs its normal three seconds, but the five-second race grace still prevents an early activation. If this is not the intended interpretation, revise before Gate 3 approval.
+- "Vehicle directly ahead" is interpreted as the nearest living racer ahead in longitudinal race position, independent of lateral lane. Gap factor uses the requesting vehicle's current speed.
+- Ties are resolved using the previous fixed-step race order; stable roster order is only the final fallback when both current and prior positions tie.
+- NPC speed caps default to 5 pp at each difficulty until playtesting provides a reason to tune difficulty differences. The values are separately configurable.
+- Existing race engine only supports full-field headless fast-forward used after player elimination. No separate isolated NPC-only racer mode exists. No NPC-only fast-forward debug action is exposed; AI-only balance simulations and win-rate targets have been removed from CI and will not be used for tuning.
+- The synthesized game audio has an engine layer but no separate ambient bed, so the existing engine tone is made clearer with the effective bonus; there is no ambient layer to lower.
+- Player presentation is intentionally player-only. NPCs receive the speed mechanics but no screen/HUD/audio effects; their wisps remain unused.
+- No external multiplayer, replay, or online leaderboard integration was found in the current repository tree. Existing cup standings are held in game state; the Endless best score uses localStorage. Verify any external services with the owner at Stage 5.
+
+## Branch and stage history
+### Stage 0 — Intake
+- Repository: `kvaldes84/Arcaderacer`; default branch `main`; GitHub access includes repository write/admin permissions.
+- Architecture: browser JavaScript + vendored Three.js r180, deterministic fixed-step race simulation in `src/race/RaceSim.js`, five-racer Elimination Cup, PWA shell, and Electron desktop package.
+- CI: JavaScript syntax/import checks and `npm test` (self-check plus app-shell regression checks).
+- No source changes on main.
+
+### PR #45 audit
+- PR #45 contained the majority of the feature implementation: controller, player/NPC speed-limit hooks, collision markers, result telemetry, player banner/audio/effects, reduced-motion setting, and extensive unit checks.
+- Gaps identified against current spec: meters and lateral-lane filtering instead of seconds/directly-ahead position; wrong gap window/taper; NPC caps below requested defaults; missing five-second grace and stable 0.5-second pass confirmation; collision flags set for non-penalized traffic contact/wall contact; debug overlay lacked authoritative per-racer controls; wisp timer used an unavailable `dt` in the HUD method.
+- PR #45 is left open and unmodified by this work. Spec alignment is developed in a separate stacked branch.
+- Previous PR's 100-race AI simulation harness and CI balance thresholds were explicitly removed. No AI-only balance simulations will be run.
+
+### Stage 1 — Flag, config, and debug tools
+- Settings toggle remains OFF by default, persists per device, and applies at the next heat without redeployment.
+- Added authoritative per-racer Force/Reset controls to the existing developer overlay; overlay displays state, stored/effective bonus, gap seconds/factor, timer, and telemetry counters.
+- NPC-only accelerated race control is not exposed because the engine does not have an isolated NPC-only runner; the existing full-field completion path is not a safe diagnostic action.
+- Test gate: pending a preview build and user confirmation.
+
+### Stage 2 — Equal baseline
+- With the flag ON, RaceSim sets the NPC baseline ceiling to 100%; the effective Locked In bonus can raise the cap above 100%.
+- With the flag OFF, legacy NPC pace targets and 97% floor are retained.
+- Test gate: pending user confirmation after Stage 1.
+
+### Stage 3 — Core state machine and speed logic
+- Replaced meter/lane gap math with direct-ahead seconds calculation and the specified linear taper.
+- Added 0.5-second pass confirmation, three-second Pending, five-second race grace, one-pp activation/stacking, caps, six-second collision cooldown, pass-required re-entry, leader decay, and anti-sandbag gap reset.
+- Corrected collision classification so only penalized traffic impacts and barrier impacts are marked as a Locked In collision; racer contacts also end the mode because they trigger the existing crash/spark response.
+- Added/updated focused unit checks for grid grace, pass confirmation, re-pass cancellation, stacking/caps, seconds gap scaling/window, collision cooldown/re-entry, leader decay, collision priority, and debug controls.
+- Automated validation: pending CI for current branch.
+
+### Stage 4 — Multi-car and edge cases
+- Controller chooses the nearest living racer ahead independent of lane, uses persistent tie ordering, and stores per-racer pass/collision state.
+- Racer-pair collision flags both involved cars; speed penalties remain governed by the existing rear-end collision model.
+- Remaining work: add explicit unit checks for simultaneous collisions and tie resolution; user will run full-race integration tests. No AI-only race simulation is used.
+
+### Stage 5 — Determinism, records, and data integrity
+- Not started. Inspect the existing local Cup/Endless record paths and check replay/multiplayer/save integrations; if absent, record and skip.
+
+### Stage 6 — Performance
+- Not started. Need the user's lowest-spec target device; no frame-time/memory/allocation claims until measured.
+
+### Stage 7 — Player presentation
+- PR #45 supplies the player-only banner/sting, HUD indicator, edge vignette/peripheral blur/speed-lines, reduced-motion setting, engine-tone enhancement, collision break cue, pooled wisp particles, and camera shake reduction.
+- Fixed the HUD update-time argument and changed presentation intensity/audio to use the effective gap-scaled bonus so decay fades along with the effective boost.
+- Remaining: user visual/audio confirmation and hazard-visibility check.
+
+### Stage 8 — Staging and balance playtest
+- Not started. A safe branch preview is being set up; playtesting and balance feedback come from the user only.
+
+### Stage 9 — Production rollout
+- Not started. Production approval remains explicitly required.
+
+## Test results
+- Stage-alignment branch automated checks have not yet completed. Initial PR #45 syntax and base self-checks previously passed, while its separate 100-race simulation workflow failed; that workflow has now been removed.
+- No in-game behavior is considered user-verified until the applicable test gate is passed.
+
+## Open issues
+- Need CI result for current spec-alignment branch.
+- Need provide a safe preview URL that does not alter the production GitHub Pages site.
+- Need explicit confirmation of any external replay/multiplayer/online leaderboard service, if one exists outside the repository.
+- Need lowest-spec device for Stage 6 profiling.
+- Need explicit user testing of equal baseline and gameplay state transitions.
+- Telemetry is currently emitted in the heat result and developer console; no server-side telemetry collector exists in the current repository.
+
+## Rollback notes
+- Current work is isolated on `feature/locked-in-spec-alignment`, branched from PR #45's then-current head. It is not merged and has not been deployed to production.
+- Original PR #45 remains open and unchanged; this branch is a spec-alignment successor.
+- Disabling the Settings toggle and starting a new heat restores legacy NPC pacing. Removing this branch restores the original `main` code.
+- Stage 1 and Stage 2 predecessor PRs (#47 and #48) are superseded and should be closed once this stacked implementation is validated.
+
+## Next step
+- Finish explicit tie/collision edge tests, verify source checks through GitHub Actions, and publish a safe branch preview. Then present Gate 1 without merging or deploying to production.
