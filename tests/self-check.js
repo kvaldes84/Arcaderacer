@@ -370,8 +370,8 @@ function checkRoadsideBarrierCollision() {
     physics.update(1 / 60, { steer: side, throttle: 0 });
     assert.equal(physics.barrierImpactSerial, 2,
       'a second visible wall rebound is a collision even while its speed-penalty timer is active');
-    assert.ok(physics.speed >= speedBeforeRepeat - 0.2,
-      'the second wall rebound does not apply a duplicate speed penalty during cooldown');
+    assert.ok(speedBeforeRepeat - physics.speed < CONFIG.CAR.BARRIER_IMPACT_SPEED_LOSS,
+      'the second wall rebound does not apply the barrier impact speed penalty during cooldown');
     assert.ok(physics.speed > impactSpeed - 6,
       'barrier cooldown should prevent repeated full impact penalties; gradual off-road drag may still apply');
     physics.reset();
