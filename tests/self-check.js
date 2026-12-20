@@ -623,6 +623,17 @@ function checkCupPointsValidationAndEvents() {
 }
 
 function checkVehicleAndSceneryGroundContact() {
+  const trunkTop = CONFIG.SCENERY.TREE_TRUNK_HEIGHT;
+  const standardCrownBottom = CONFIG.SCENERY.TREE_TRUNK_HEIGHT +
+    CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2 - 2 -
+    CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2;
+  const broadleafCrownBottom = CONFIG.SCENERY.TREE_TRUNK_HEIGHT + 2.8 - 4.1 * 1.05;
+  const tallCrownHalfHeight = CONFIG.SCENERY.TREE_CROWN_HEIGHT * 1.25 * 0.88 / 2;
+  const tallCrownBottom = CONFIG.SCENERY.TREE_TRUNK_HEIGHT + tallCrownHalfHeight -
+    1.3 - tallCrownHalfHeight;
+  assert.ok(standardCrownBottom < trunkTop, 'standard conical crown overlaps its trunk');
+  assert.ok(broadleafCrownBottom < trunkTop, 'broadleaf crown overlaps its trunk');
+  assert.ok(tallCrownBottom < trunkTop, 'scaled tall conical crown overlaps its trunk');
   const wheelBottom = CONFIG.CAR.ROOT_GROUND_OFFSET +
     CONFIG.CAR.WHEEL_CENTER_Y - CONFIG.CAR.WHEEL_RADIUS;
   approx(wheelBottom, CONFIG.ROAD.SURFACE_HALF_THICKNESS);
