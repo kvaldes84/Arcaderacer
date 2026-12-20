@@ -44,9 +44,7 @@ export const CONFIG = Object.freeze({
     PICKUP_LATERAL_TOLERANCE: 1.35, // Half-width around the pickup lane used for collection.
     PICKUP_CLEAR_RADIUS: 100, // Keep the pickup lane clear of nearby traffic at spawn time.
     CLOSE_CALL_SECONDS: 2, // Time awarded per eligible near-miss pass.
-    CLOSE_CALL_MAX_GAP_CAR_WIDTHS: 0.35, // Maximum positive gap between vehicle body edges.
-    CLOSE_CALL_MIN_SPEED_FRAC: 0.6, // Racer must exceed 60% of maximum speed.
-    CLOSE_CALL_MIN_SPEED_ADVANTAGE: 0.15, // Racer must be at least 15% faster than traffic.
+    CLOSE_CALL_CLEARANCE: 0.3, // Maximum additional body-edge clearance for a rewarded near miss.
     CLOSE_CALL_COOLDOWN: 1.0, // Minimum seconds between awards to the same racer.
     CLOSE_CALL_CONTACT_LOCKOUT: 1.5, // No close-call award within this time after any contact.
     CLOSE_CALL_MAX_PER_INTERVAL: 5, // Anti-farming limit: at most five awards per interval.
