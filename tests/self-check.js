@@ -9,6 +9,7 @@ import { NpcPlanner } from '../src/ai/NpcPlanner.js';
 import { NpcDriver } from '../src/ai/NpcDriver.js';
 import { YoYoGovernor } from '../src/ai/YoYoGovernor.js';
 import { ScreenManager } from '../src/ui/ScreenManager.js';
+import { mapPhysicalControl } from '../src/input.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -490,6 +491,23 @@ function checkVehicleAndSceneryGroundContact() {
   assert.doesNotMatch(traffic, /ROOT_GROUND_OFFSET1/);
 }
 
+function checkPhysicalSteeringMapping() {
+  assert.equal(mapPhysicalControl('left'), 'right',
+    'a physical left press must map to the positive world axis seen on the left side of the screen');
+  assert.equal(mapPhysicalControl('right'), 'left',
+    'a physical right press must map to the negative world axis seen on the right side of the screen');
+  assert.equal(mapPhysicalControl('brake'), 'brake',
+    'non-directional controls must remain unchanged');
+
+  const input = readFileSync('src/input.js', 'utf8');
+  assert.match(input, /pointers\.set\(e\.pointerId,mapPhysicalControl\(el\.dataset\.control\)\)/,
+    'touch buttons must use the physical steering conversion');
+  assert.match(input, /this\.state\[mapPhysicalControl\('left'\)\]/,
+    'gamepad left input must use the same steering conversion');
+  assert.match(input, /this\.state\[mapPhysicalControl\('right'\)\]/,
+    'gamepad right input must use the same steering conversion');
+}
+
 function checkControlMappingTrackResetAndTrafficVisibility() {
   const input = readFileSync('src/input.js', 'utf8');
   assert.match(input, /ArrowLeft:'right',KeyA:'right',ArrowRight:'left',KeyD:'left'/,
@@ -666,6 +684,7 @@ async function checkHeadlessFastForward() {
 }
 
 checkPlayerSteeringAndNpcCatchup();
+checkPhysicalSteeringMapping();
 checkControlMappingTrackResetAndTrafficVisibility();
 checkTimeEconomy();
 checkTimeBankLedger();
