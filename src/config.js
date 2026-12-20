@@ -52,11 +52,12 @@ export const CONFIG = Object.freeze({
     CAR_WIDTH: 2.15 // Maximum modeled body width; used for edge-to-edge near-miss checks.
   },
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
+  HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.
   DIFFICULTY,
   RACE_PACING: {
     referenceTau: 4, // Faster EMA so catch-up responds within a race, not after most of a heat.
     filterTau: 0.5, // Low-pass time constant for NPC target speed.
-    floorFrac: 0.88, // Pacing floor; driver targets never exceed the shared vehicle top speed.
+    floorFrac: 0.97, // Keep NPCs close to player pace from launch; shared top-speed ceiling remains unchanged.
     capFrac: 1.0, // Hard fairness ceiling: NPCs share the player's maximum speed.
     behindBonus: 0.24, // Trailing rivals may target the shared top speed, never exceed it.
     aheadPenalty: 0.12, // Leading rivals ease off slightly so the player can contest the lead.
