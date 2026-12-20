@@ -18,6 +18,16 @@ export class NpcPlanner {
       ...state.racers.filter(item => item.alive && item.id !== state.racer.id)
         .map(item => ({ id: item.id, distance: item.distance, speed: item.physics.speed, lateral: item.lateral }))
     ];
+    const player = state.racers.find(item => item.isPlayer && item.alive);
+    const playerGap = player ? state.racer.distance - player.distance : Infinity;
+    const playerClosing = player ? player.physics.speed - state.racer.physics.speed : 0;
+    const personality = state.racer.aiProfile?.personality || 'balanced';
+    const defenseStrength = ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] || 0.65;
+    const defending = !!player && playerGap > 0 && playerGap < this.config.defenseLookback &&
+      playerClosing > this.config.defenseClosingSpeed;
+    const defenseTarget = defending
+      ? clamp(player.lateral + (player.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset), -half, half)
+      : null;
     const committed = state.driver.passTargetId
       ? obstacles.find(item => item.id === state.driver.passTargetId)
       : null;
@@ -61,6 +71,9 @@ export class NpcPlanner {
       let cost = Math.abs(target - current) * this.config.lateralPenalty;
       cost += Math.abs(target - state.driver.targetOffset) * this.config.hysteresis;
       cost += Math.abs(target - preferred) * this.config.racingLinePenalty;
+      if (defending && Number.isFinite(defenseTarget)) {
+        cost += Math.abs(target - defenseTarget) * this.config.defensePenalty * defenseStrength;
+      }
       if (committed && Number.isFinite(state.driver.passOffset)) {
         cost += Math.abs(target - state.driver.passOffset) * this.config.passCommitPenalty;
       }
@@ -114,6 +127,7 @@ export class NpcPlanner {
       brake: !bestSafe,
       minTtc: chosen?.minTtc ?? Infinity,
       passTargetId: passTarget?.id ?? null,
+      defending,
       passOffset: passTarget ? (committed && Number.isFinite(state.driver.passOffset)
         ? state.driver.passOffset : chosen?.targetOffset ?? current) : null
     };
