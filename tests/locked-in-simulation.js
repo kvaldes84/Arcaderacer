@@ -139,7 +139,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       const player = sim.getPlayer();
       const hasPasserAhead = sim.racers.some(racer => racer.alive && racer !== player && racer.distance > player.distance);
       if (sim.clock >= 3 && hasPasserAhead) {
-        // One controlled impact after activation; clear prior contact cooldown so
+        // One controlled impact after the race has begun; clear prior contact cooldown so
         // this scripted impact always applies the intended 24 m/s speed loss.
         activationCountAtCollision = player.lockedInActivationCount || 0;
         player.physics.cooldown = 0;
