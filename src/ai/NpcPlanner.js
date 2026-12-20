@@ -10,16 +10,6 @@ const intervalWithin = (start, end, limit) => {
   return low < high ? [low, high] : null;
 };
 
-const sweptOverlap = (longStart, longEnd, sideStart, sideEnd, longLimit, sideLimit) => {
-  const longitudinal = intervalWithin(longStart, longEnd, longLimit);
-  if (!longitudinal) return null;
-  const lateral = intervalWithin(sideStart, sideEnd, sideLimit);
-  if (!lateral) return null;
-  const low = Math.max(longitudinal[0], lateral[0]);
-  const high = Math.min(longitudinal[1], lateral[1]);
-  return low < high ? [low, high] : null;
-};
-
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class NpcPlanner {
