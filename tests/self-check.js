@@ -304,6 +304,28 @@ function checkCloseCallAwardAndLockouts() {
     'five-awards-per-interval limit is enforced');
 }
 
+function checkStoppedPlayerNearMiss() {
+  const sim = new RaceSim({ seed: 2027 });
+  sim.start();
+  const player = sim.getPlayer();
+  const traffic = sim.traffic[0];
+  player.distance = 100;
+  player.lateral = 0;
+  player.physics.lateral = 0;
+  player.physics.speed = 0;
+  traffic.z = 99.5;
+  traffic.prevZ = 99.5;
+  traffic.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
+  traffic.speed = 60;
+  isolatePlayerTraffic(sim, player, traffic);
+  sim.step(1 / 60, { brake: true });
+  assert.equal(player.closeCallCount, 1,
+    'traffic overtaking a stationary player within the body-edge clearance earns a near-miss reward');
+  assert.ok(player.timeBank.totals.closeCall >= CONFIG.TIME.CLOSE_CALL_SECONDS);
+  assert.equal(player.lastTrafficContact, null,
+    'a close pass does not register as a physical collision');
+}
+
 function checkTrafficImpact() {
   const sim = new RaceSim({ seed: 303 });
   sim.start();
@@ -864,6 +886,7 @@ checkEliminationSchedule();
 checkTimerExpiryRanking();
 checkSingleSurvivorContinuesToMarkerFive();
 checkCloseCallAwardAndLockouts();
+checkStoppedPlayerNearMiss();
 checkTrafficImpact();
 checkSweptTrafficCollision();
 checkPickupAndFirstTouch();
