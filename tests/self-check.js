@@ -669,6 +669,19 @@ function checkRacerContactIsPhysical() {
     'rear-end contact lockout applies only to the car doing the ramming');
   assert.equal(rearEnd.a.lockedInCollision, true, 'rammer exits Locked In on vehicle contact');
   assert.equal(rearEnd.b.lockedInCollision, true, 'vehicle hit from behind also exits Locked In without a speed penalty');
+  const rearEndController = new LockedInController(
+    { ...CONFIG.LOCKED_IN, enabled: true }, CONFIG.LOCKED_IN.npcCaps.NORMAL
+  );
+  rearEndController.setRacers([rearEnd.a, rearEnd.b]);
+  for (const racer of [rearEnd.a, rearEnd.b]) {
+    racer.lockedIn = rearEndController.createState();
+    racer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
+    racer.lockedIn.bonusPP = 2;
+  }
+  rearEndController.update([rearEnd.a, rearEnd.b], 1 / 60, 1);
+  assert.equal(rearEnd.a.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
+  assert.equal(rearEnd.b.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN,
+    'both cars leave Locked In after rear-end contact even though only the rammer loses speed');
 
   const reversedOrder = makePair(101, 100);
   reversedOrder.sim.resolveRacerContacts();
