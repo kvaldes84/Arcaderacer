@@ -121,11 +121,20 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         player.physics.speed = CONFIG.CAR.MAX_SPEED;
         player.lockedInCollision = true;
         player.physics.collide();
-        delayedRival = sim.racers.find(racer => racer.alive && racer !== player) || null;
+        delayedRival = null;
+        let nearestBehindGap = Infinity;
+        for (const rival of sim.racers) {
+          if (!rival.alive || rival === player || rival.distance >= player.distance) continue;
+          const gap = player.distance - rival.distance;
+          if (gap < nearestBehindGap) {
+            nearestBehindGap = gap;
+            delayedRival = rival;
+          }
+        }
         if (delayedRival) {
-          // Keep the re-pass physically simulated but deterministic: a surviving rival
-          // is placed just behind the slowed player and runs at the 100% cap.
-          delayedRival.distance = player.distance - 3;
+          // Place the trailing rival far enough behind that its pass is detected
+          // on a later fixed step, after the collision frame has been resolved.
+          delayedRival.distance = player.distance - 20;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.cooldown = 0;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
