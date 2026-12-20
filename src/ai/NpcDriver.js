@@ -50,7 +50,7 @@ export class NpcDriver {
     this.controls.steer = steer;
     this.controls.throttle = throttle;
     this.controls.brake = brake;
-    this.controls.maxSpeed = governorTarget;
+    this.controls.maxSpeed = Math.min(CONFIG.CAR.MAX_SPEED, governorTarget);
     return this.controls;
   }
 }
