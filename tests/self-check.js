@@ -91,6 +91,17 @@ function checkLockedInStateMachine() {
   controller.update([player, rival], 0.01, 207);
   assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.IDLE);
 
+  const repeatedCollision = new LockedInController(tuning, 3);
+  const repeatedState = repeatedCollision.createState();
+  repeatedCollision.collision(player, repeatedState, 0);
+  repeatedState.qualifiedAfterCooldown = true;
+  repeatedState.pendingBy = rival.id;
+  repeatedCollision.collision(player, repeatedState, 2);
+  assert.equal(repeatedState.cooldownRemaining, 6,
+    'a second collision restarts the six-second penalty from the latest impact');
+  assert.equal(repeatedState.qualifiedAfterCooldown, false,
+    'a repeated collision clears any earlier re-entry qualification');
+
   // A pass during cooldown qualifies only after cooldown expires; the normal Pending delay follows.
   player.lockedInCollision = true;
   controller.update([player, rival], 1 / 60, 208);
