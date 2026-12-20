@@ -21,6 +21,10 @@ assert.ok(html.includes('id="graphics-quality"'), 'Settings should expose graphi
 assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settings"'), 'Settings should be reachable before and during a race');
 assert.ok(entry.includes("$('open-settings').addEventListener('click'"), 'Title settings button should respond to click events');
 assert.ok(entry.includes("$('pause-settings').addEventListener('click'"), 'Pause settings button should respond to click events');
+assert.ok(entry.includes("button.addEventListener('touchend', event =>"), 'Settings controls should activate directly on mobile touchend');
+assert.ok(entry.includes("event.preventDefault();\n      action();"), 'Direct touch activation should suppress a duplicate synthesized click');
+assert.ok(entry.includes("bindSettingsButton('open-settings'") && entry.includes("bindSettingsButton('pause-settings'") && entry.includes("bindSettingsButton('settings-back'"), 'All settings navigation buttons should use the mobile activation path');
+assert.ok(read('src/style.css').includes('.screen button,.screen select{touch-action:manipulation}'), 'Menu controls should opt out of the game surface touch-action rule');
 assert.ok(!input.includes("document.addEventListener('touchend'"), 'Global touchend cancellation must not suppress synthesized mobile button clicks');
 assert.ok(entry.includes("renderer.setQuality(savedQuality)"), 'Saved graphics quality should be applied at startup');
 assert.ok(entry.includes("localStorage.setItem('neon-run-quality', quality)"), 'Graphics quality choice should persist');
