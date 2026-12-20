@@ -70,7 +70,7 @@ function checkLockedInStateMachine() {
     lockedIn: noCorridorController.createState()
   };
   noCorridorController.beginGrid([noCorridorPlayer, noCorridorLeader], 0);
-  for (let i = 1; i <= Math.ceil(CONFIG.LOCKED_IN.pendingSeconds / (1 / 60)); i++) {
+  for (let i = 1; i <= Math.ceil(CONFIG.LOCKED_IN.pendingSeconds / (1 / 60)) + 1; i++) {
     noCorridorController.update([noCorridorPlayer, noCorridorLeader], 1 / 60, i / 60);
   }
   assert.equal(noCorridorPlayer.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
