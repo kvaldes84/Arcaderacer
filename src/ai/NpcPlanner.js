@@ -27,6 +27,33 @@ export class NpcPlanner {
         state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
         Math.abs(item.lateral - current) < this.config.passTriggerRange)
       .sort((a, b) => a.distance - b.distance)[0] || null;
+    // Project obstacle positions once per prediction step, not once per candidate.
+    // This keeps the denser search affordable when the full field is active.
+    const projectedTraffic = [];
+    const projectedRacers = [];
+    const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
+    for (let step = 1; step <= this.config.lookaheadSteps; step++) {
+      const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
+      const ownDistance = state.racer.distance + state.racer.physics.speed * time;
+      const trafficFrame = state.traffic.map(item => {
+        const otherZ = item.z + item.speed * time;
+        return {
+          longitudinal: otherZ - ownDistance,
+          x: this.roadXAt(otherZ) + item.lane,
+          speed: item.speed
+        };
+      });
+      const racerFrame = state.racers
+        .filter(item => item.alive && item.id !== state.racer.id)
+        .map(item => {
+          const otherZ = item.distance + item.physics.speed * time;
+          return {
+            longitudinal: otherZ - ownDistance,
+            x: this.roadXAt(otherZ) + item.lateral
+          };
+        });
+      projectedTraffic.push({ time, traffic: trafficFrame, racers: racerFrame });
+    }
     let bestAny = null;
     let bestSafe = null;
     for (let i = 0; i < this.config.candidateCount; i++) {
@@ -44,20 +71,17 @@ export class NpcPlanner {
       }
       let minTtc = Infinity;
       let collision = false;
-      for (let step = 1; step <= this.config.lookaheadSteps; step++) {
-        const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
-        const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
+      for (const frame of projectedTraffic) {
+        const { time } = frame;
         const activeTime = Math.max(0, time - reactionDelay);
         const blend = Math.min(1, activeTime / (this.config.lookaheadSeconds * 0.45));
         const lateral = current + (target - current) * blend;
         const ownDistance = state.racer.distance + state.racer.physics.speed * time;
         if (Math.abs(lateral) > half) cost += this.config.offroadPenalty;
         const ownX = this.roadXAt(ownDistance) + lateral;
-        for (const traffic of state.traffic) {
-          const otherZ = traffic.z + traffic.speed * time;
-          const longitudinal = otherZ - ownDistance;
-          const otherX = this.roadXAt(otherZ) + traffic.lane;
-          const side = Math.abs(otherX - ownX);
+        for (const obstacle of frame.traffic) {
+          const { longitudinal } = obstacle;
+          const side = Math.abs(obstacle.x - ownX);
           if (Math.abs(longitudinal) < this.config.collisionWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
             collision = true;
             cost += this.config.trafficCollisionPenalty * (1 - Math.abs(longitudinal) / this.config.collisionWindow);
@@ -65,16 +89,13 @@ export class NpcPlanner {
             cost += (CONFIG.TRAFFIC.COLLISION_LATERAL + 2.2 - side) * this.risk * 5;
           }
           if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
-            const closing = state.racer.physics.speed - traffic.speed;
+            const closing = state.racer.physics.speed - obstacle.speed;
             if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
         }
-        for (const other of state.racers) {
-          if (!other.alive || other.id === state.racer.id) continue;
-          const otherZ = other.distance + other.physics.speed * time;
-          const longitudinal = otherZ - ownDistance;
-          const otherX = this.roadXAt(otherZ) + other.lateral;
-          const side = Math.abs(otherX - ownX);
+        for (const obstacle of frame.racers) {
+          const { longitudinal } = obstacle;
+          const side = Math.abs(obstacle.x - ownX);
           if (Math.abs(longitudinal) < this.config.collisionWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
             cost += this.config.racerSoftPenalty * (1 - Math.abs(longitudinal) / this.config.collisionWindow);
           } else if (Math.abs(longitudinal) < this.config.proximityWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2) {
