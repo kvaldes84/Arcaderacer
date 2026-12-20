@@ -120,6 +120,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   while (!sim.finished && steps < MAX_STEPS) {
     if (profile === 'novice' && enabled && delayedRival?.alive) {
       delayedRival.physics.speed = collisionInjected ? CONFIG.CAR.MAX_SPEED : 40;
+      if (collisionInjected) sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
     }
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     if (profile === 'novice' && collisionInjected) {
@@ -165,6 +166,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           delayedRival.driver.targetOffset = 5.5;
           delayedRival.driver.planTimer = 100;
           delayedRival.driver.brake = false;
+          sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
           let aheadOffset = 100;
           for (const rival of sim.racers) {
             if (!rival.alive || rival === player || rival === delayedRival) continue;
