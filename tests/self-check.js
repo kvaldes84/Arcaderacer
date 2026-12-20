@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { CONFIG, DIFFICULTY, getTimeRules, assertTimeConfig } from '../src/config.js';
 import { RULESET } from '../src/rules/ruleset.js';
 import { RaceSim } from '../src/race/RaceSim.js';
+import { Physics } from '../src/physics.js';
 import { CupState } from '../src/scoring/CupState.js';
 import { TimeBank } from '../src/bonus/TimeBank.js';
 import { NpcPlanner } from '../src/ai/NpcPlanner.js';
@@ -14,6 +15,32 @@ import { mapPhysicalControl } from '../src/input.js';
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
 
+
+function checkArcadeLateralDynamics() {
+  const physics = new Physics();
+  physics.speed = 60;
+  for (let i = 0; i < 60; i++) physics.update(1 / 60, { steer: -1 });
+  assert.ok(physics.lateral < -5,
+    'sustained left steering should build useful lateral movement');
+  assert.ok(physics.lateralVelocity < 0,
+    'left steering should build leftward lateral velocity');
+  assert.ok(Math.abs(physics.lateralVelocity) <= CONFIG.CAR.MAX_LATERAL_SPEED,
+    'lateral speed must remain within the configured handling envelope');
+
+  const releasedPosition = physics.lateral;
+  for (let i = 0; i < 60; i++) physics.update(1 / 60, { steer: 0 });
+  assert.ok(Math.abs(physics.lateralVelocity) < 0.02,
+    'lateral velocity should settle after steering is released');
+  assert.ok(physics.lateral < releasedPosition,
+    'the car should coast briefly after steering release rather than stop instantaneously');
+
+  const beforeReverse = physics.lateral;
+  for (let i = 0; i < 60; i++) physics.update(1 / 60, { steer: 1 });
+  assert.ok(physics.lateral > beforeReverse,
+    'steering reversal should progressively change lateral direction');
+  assert.ok(Number.isFinite(physics.lateral),
+    'lateral position must remain finite during sustained steering');
+}
 
 function checkPlayerSteeringAndNpcCatchup() {
   // At sustained player top speed, a trailing opponent must receive a real speed
@@ -683,6 +710,7 @@ async function checkHeadlessFastForward() {
   console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
 }
 
+checkArcadeLateralDynamics();
 checkPlayerSteeringAndNpcCatchup();
 checkPhysicalSteeringMapping();
 checkControlMappingTrackResetAndTrafficVisibility();
