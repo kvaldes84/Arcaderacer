@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { CONFIG, DIFFICULTY, getTimeRules, assertTimeConfig } from '../src/config.js';
 import { RULESET } from '../src/rules/ruleset.js';
 import { RaceSim } from '../src/race/RaceSim.js';
+import { LockedInSystem } from '../src/race/LockedInSystem.js';
 import { Physics } from '../src/physics.js';
 import { CupState } from '../src/scoring/CupState.js';
 import { TimeBank } from '../src/bonus/TimeBank.js';
@@ -600,6 +601,109 @@ function checkYoYoReferenceAndLimits() {
     'a trailing NPC may reach but never exceed player top speed');
   npc.physics.update(1 / 60, { throttle: 1, maxSpeed: CONFIG.CAR.MAX_SPEED });
   assert.ok(npc.physics.speed <= CONFIG.CAR.MAX_SPEED, 'NPC physics enforces the common vehicle top speed');
+}
+
+function checkLockedInStateMachine() {
+  const system = new LockedInSystem({ enabled: true, difficulty: 'NORMAL' });
+  const leader = { id: 'leader', isPlayer: false, alive: true, distance: 100 };
+  const trailer = { id: 'trailer', isPlayer: true, alive: true, distance: 80 };
+  system.initialize(leader);
+  system.initialize(trailer);
+
+  system.onPass(leader, trailer, 0);
+  assert.equal(trailer.lockedIn.state, 'Pending');
+  system.update([leader, trailer], 2.9, 2.9);
+  assert.equal(trailer.lockedIn.state, 'Pending',
+    'Pending requires the full three collision-free seconds');
+  system.update([leader, trailer], 0.1, 3);
+  assert.equal(trailer.lockedIn.state, 'Active');
+  assert.equal(trailer.lockedIn.bonusPP, 1,
+    'activation starts with the configured one-percentage-point bonus');
+  system.update([leader, trailer], 5, 8);
+  assert.equal(trailer.lockedIn.bonusPP, 2,
+    'one additional percentage point stacks after each five continuous seconds');
+
+  trailer.distance = 0;
+  leader.distance = CONFIG.LOCKED_IN.maxGap;
+  approx(system.effectiveBonusPP(trailer, [leader, trailer]), 2,
+    'full bonus applies at the configured maximum catch-up gap');
+  leader.distance = CONFIG.LOCKED_IN.taperDistance;
+  assert.equal(system.effectiveBonusPP(trailer, [leader, trailer]), 0,
+    'bonus tapers to zero at the leader bumper');
+  leader.distance = CONFIG.LOCKED_IN.maxGap + 1;
+  assert.equal(system.effectiveBonusPP(trailer, [leader, trailer]), 0,
+    'bonus cannot be farmed outside the maximum-gap window');
+
+  const npc = { id: 'npc-cap', isPlayer: false, alive: true, distance: 0 };
+  const npcLeader = { id: 'npc-leader', isPlayer: false, alive: true, distance: 100 };
+  system.initialize(npc);
+  system.initialize(npcLeader);
+  npc.lockedIn.state = 'Active';
+  system.update([npcLeader, npc], 50, 58);
+  assert.equal(npc.lockedIn.bonusPP, CONFIG.LOCKED_IN.npcCapPP.NORMAL,
+    'NPC bonus stacking respects the lower difficulty-specific cap');
+  assert.ok(npc.lockedIn.bonusPP < CONFIG.LOCKED_IN.playerCapPP);
+
+  const pendingSystem = new LockedInSystem({ enabled: true });
+  const first = { id: 'first', isPlayer: true, alive: true, distance: 100 };
+  const second = { id: 'second', isPlayer: false, alive: true, distance: 80 };
+  pendingSystem.initialize(first);
+  pendingSystem.initialize(second);
+  pendingSystem.onPass(first, second, 0);
+  pendingSystem.onPass(second, first, 0.5);
+  assert.equal(second.lockedIn.state, 'Idle',
+    're-passing the original target cancels Pending');
+
+  const collisionSystem = new LockedInSystem({ enabled: true });
+  const collisionLeader = { id: 'collision-leader', isPlayer: false, alive: true, distance: 100 };
+  const collisionTrailer = { id: 'collision-trailer', isPlayer: true, alive: true, distance: 80 };
+  collisionSystem.initialize(collisionLeader);
+  collisionSystem.initialize(collisionTrailer);
+  collisionSystem.onPass(collisionLeader, collisionTrailer, 0);
+  collisionSystem.update([collisionLeader, collisionTrailer], 3, 3);
+  collisionSystem.update([collisionLeader, collisionTrailer], 5, 8);
+  assert.equal(collisionTrailer.lockedIn.bonusPP, 2);
+  collisionSystem.onCollision(collisionTrailer, 9);
+  assert.equal(collisionTrailer.lockedIn.state, 'Cooldown');
+  assert.equal(collisionTrailer.lockedIn.bonusPP, 0,
+    'collision immediately resets the active bonus');
+  collisionSystem.onPass(collisionLeader, collisionTrailer, 10);
+  collisionSystem.update([collisionLeader, collisionTrailer], 6, 15);
+  assert.equal(collisionTrailer.lockedIn.state, 'Cooldown',
+    'cooldown does not expire before six full seconds');
+  collisionSystem.update([collisionLeader, collisionTrailer], 1, 16);
+  assert.equal(collisionTrailer.lockedIn.state, 'Active',
+    'a fresh pass during cooldown permits re-entry exactly when the six-second penalty expires');
+
+  const decaySystem = new LockedInSystem({ enabled: true });
+  const decayRacer = { id: 'decay-racer', isPlayer: true, alive: true, distance: 80 };
+  const decayLeader = { id: 'decay-leader', isPlayer: false, alive: true, distance: 100 };
+  decaySystem.initialize(decayRacer);
+  decaySystem.initialize(decayLeader);
+  decaySystem.onPass(decayLeader, decayRacer, 0);
+  decaySystem.update([decayRacer, decayLeader], 3, 3);
+  decaySystem.update([decayRacer, decayLeader], 5, 8);
+  assert.equal(decayRacer.lockedIn.bonusPP, 2);
+  decayRacer.distance = 120;
+  decayLeader.distance = 100;
+  decaySystem.update([decayRacer, decayLeader], 1, 9);
+  assert.equal(decayRacer.lockedIn.state, 'Decaying',
+    'taking first place begins bonus decay');
+  decaySystem.update([decayRacer, decayLeader], 1, 10);
+  assert.equal(decayRacer.lockedIn.bonusPP, 1);
+  decaySystem.update([decayRacer, decayLeader], 1, 11);
+  assert.equal(decayRacer.lockedIn.state, 'Idle');
+  assert.equal(decayRacer.lockedIn.bonusPP, 0,
+    'decay ends the mode when the bonus reaches zero');
+
+  const legacy = new RaceSim({ seed: 0x10CCED });
+  const enabled = new RaceSim({ seed: 0x10CCED, lockedInEnabled: true });
+  assert.equal(legacy.governor.config.floorFrac, CONFIG.RACE_PACING.legacyFloorFrac,
+    'disabled feature preserves the legacy 97% NPC baseline');
+  assert.equal(enabled.governor.config.floorFrac, 1,
+    'enabled feature gives NPCs the full 100% baseline');
+  assert.equal(legacy.lockedInEnabled, false);
+  assert.equal(enabled.lockedInEnabled, true);
 }
 
 function checkSpeedDisplayCalibration() {
@@ -1250,6 +1354,14 @@ async function checkHeadlessFastForward() {
   assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
   assert.ok(fullElapsed < 200, 'full-field fast-forward target below 200 ms');
   console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
+
+  const lockedInRace = new RaceSim({ seed: 0x10CCED, lockedInEnabled: true });
+  const lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
+  assert.equal(lockedInRace.finished, true,
+    'full-race integration completes with Locked In enabled');
+  assert.equal(lockedInResult.order.length, RULESET.racers);
+  assert.ok(lockedInRace.lockedInSystem.telemetrySnapshot().npc.finishCount === RULESET.racers - 1,
+    'Locked In telemetry records every NPC finish position');
 }
 
 checkArcadeLateralDynamics();
@@ -1271,6 +1383,7 @@ checkSweptTrafficCollision();
 checkPickupAndFirstTouch();
 checkRacerContactIsPhysical();
 checkNpcLaunchHoldsGridLanesUntilFirstPlan();
+checkLockedInStateMachine();
 checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkNpcPassingCommitment();
