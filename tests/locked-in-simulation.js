@@ -105,10 +105,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     player.physics.barrierCooldown = 100;
     player.lateral = 0;
     npcs[0].physics.speed = CONFIG.CAR.MAX_SPEED;
-    npcs[0].physics.lateral = player.lateral;
+    npcs[0].physics.lateral = player.lateral + 2.5;
     npcs[0].physics.lateralVelocity = 0;
-    npcs[0].lateral = player.lateral;
-    npcs[0].driver.targetOffset = player.lateral;
+    npcs[0].lateral = player.lateral + 2.5;
+    npcs[0].driver.targetOffset = player.lateral + 2.5;
     npcs[0].driver.planTimer = 100;
     npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
     delayedRival = npcs[3];
