@@ -1137,6 +1137,7 @@ async function checkHeadlessFastForward() {
   const fullStart = performance.now();
   const result = await full.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
   const fullElapsed = performance.now() - fullStart;
+  console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
   assert.equal(full.finished, true);
   assert.equal(result.order.length, RULESET.racers);
   assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
