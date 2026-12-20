@@ -69,6 +69,9 @@ export class LockedInController {
   collision(racer, state, clock) {
     if (state.mode === LOCKED_IN_STATE.COOLDOWN) return;
     if (state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING) {
+      this.metrics.totalDuration += state.activeDuration;
+      this.metrics.totalBonusSeconds += state.totalBonusSeconds;
+      this.metrics.samples++;
       this.metrics.collisionExits++;
       if (racer.isPlayer) this.metrics.playerCollisionExits++;
       else this.metrics.npcCollisionExits++;
@@ -101,10 +104,7 @@ export class LockedInController {
       const racer = racers[i];
       if (!racer.alive) continue;
       const state = racer.lockedIn || (racer.lockedIn = this.createState());
-      if (racer.lockedInCollision) {
-        racer.lockedInCollision = false;
-        this.collision(racer, state, clock);
-      }
+      if (racer.lockedInCollision) this.collision(racer, state, clock);
     }
 
     // Detect order changes once per fixed step. Previous positions are retained by RaceSim.
@@ -113,7 +113,7 @@ export class LockedInController {
       if (!a.alive) continue;
       for (let j = i + 1; j < racers.length; j++) {
         const b = racers[j];
-        if (!b.alive) continue;
+        if (!b.alive || a.lockedInCollision || b.lockedInCollision) continue;
         const before = a.previousDistance - b.previousDistance;
         const after = a.distance - b.distance;
         if (before > 0 && after <= 0) this.passed(a, b, a.lockedIn);
@@ -201,6 +201,7 @@ export class LockedInController {
           state.totalBonusSeconds = 0;
         }
       }
+      racer.lockedInCollision = false;
     }
   }
 
