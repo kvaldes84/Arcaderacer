@@ -508,6 +508,9 @@ function checkVehicleAndSceneryGroundContact() {
   const traffic = readFileSync('src/traffic.js', 'utf8');
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
   assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
+  assert.match(track, /const barriers = new THREE\.InstancedMesh/);
+  assert.match(track, /const barrierPosts = new THREE\.InstancedMesh/);
+  assert.match(track, /barriers, barrierPosts/);
   assert.match(track, /TREE_TRUNK_HEIGHT \/ 2/);
   assert.match(track, /prop\.type === 5 \? CONFIG\.SCENERY\.ROCK_RADIUS/);
   assert.match(track, /prop\.type === 3 \? CONFIG\.SCENERY\.BUILDING_HEIGHT \/ 2/);
