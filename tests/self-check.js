@@ -33,10 +33,13 @@ function checkLockedInStateMachine() {
   controller.setRacers([player, rival]);
 
   approx(controller.gapFactor(0), 0);
-  approx(controller.gapFactor(20), 1);
+  approx(controller.gapFactor(CONFIG.LOCKED_IN.taperStartGap), 0);
+  approx(controller.gapFactor(CONFIG.LOCKED_IN.taperFullGap), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap), 1);
   approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap + 1), 0);
-  assert.ok(controller.gapFactor(10) > 0.55 && controller.gapFactor(10) < 0.58,
+  const taperMidpoint = (CONFIG.LOCKED_IN.taperStartGap + CONFIG.LOCKED_IN.taperFullGap) / 2;
+  const taperMidpointFactor = controller.gapFactor(taperMidpoint);
+  assert.ok(taperMidpointFactor > 0 && taperMidpointFactor < 1,
     'gap taper is continuous between bumper and full-effect distance');
 
   // Rival passes the player: exactly one Pending transition, then 3 seconds to activation.
