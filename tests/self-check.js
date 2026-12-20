@@ -543,6 +543,7 @@ function checkVehicleAndSceneryGroundContact() {
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
   assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
   assert.match(track, /function createRoadGeometry\(startZ\)/);
+  assert.match(track, /material\(0x41475f, false\)/);
   assert.match(track, /ROAD_CURVE_STEP = 4/);
   assert.match(track, /roadX\(worldZ\) - centerX/);
   assert.match(track, /roadY\(worldZ\) - centerY/);
