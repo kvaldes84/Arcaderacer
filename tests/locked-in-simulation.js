@@ -234,6 +234,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     playerMaxGap: profile ? playerMaxGap : null,
     leadShare: profile ? leadSteps / Math.max(1, playerMeasurementSteps) : null,
     withinGapShare: profile ? withinSteps / Math.max(1, playerMeasurementSteps) : null,
+    within300GapShare: profile ? within300Steps / Math.max(1, playerMeasurementSteps) : null,
     withinBonusWindowShare: profile ? withinBonusWindowSteps / Math.max(1, playerMeasurementSteps) : null,
     collisionInjected: profile === 'novice' && enabled ? collisionInjected : null,
     collisionRecovered: profile === 'novice' && enabled ? collisionRecovered : null,
@@ -305,6 +306,7 @@ function summarizePlayer(results) {
     maximumGap: Math.max(...results.map(race => race.playerMaxGap)),
     leadShare: mean(results.map(race => race.leadShare)),
     within500mShare: mean(results.map(race => race.withinGapShare)),
+    within300mShare: mean(results.map(race => race.within300GapShare)),
     within300mBonusWindowShare: mean(results.map(race => race.withinBonusWindowShare)),
     lockedInTelemetry: summarizeLockedIn(results),
     scriptedCollisionRate: results.some(race => race.collisionInjected !== null)
