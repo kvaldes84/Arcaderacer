@@ -567,7 +567,8 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /roadX\(worldZ\) - centerX/);
   assert.match(track, /roadY\(worldZ\) - centerY/);
   assert.match(track, /segment\.roadMesh\.geometry = createRoadGeometry\(segment\.start\)/);
-  assert.match(track, /geometryStart: i \* C\.SEGMENT_LENGTH/);
+  assert.match(track, /const startZ = i \* C\.SEGMENT_LENGTH/);
+  assert.match(track, /geometryStart: startZ/);
   assert.match(track, /const segmentGeometryChanged = segment\.start !== segment\.geometryStart/);
   assert.match(track, /if \(segmentGeometryChanged \|\| !segment\.detailsInitialized\)/);
   assert.match(track, /for \(const mesh of roadMeshes\) mesh\.frustumCulled = false/);
