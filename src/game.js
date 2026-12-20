@@ -424,8 +424,7 @@ export class Game {
         ' / close call ' + totals.closeCall.toFixed(1),
       'Rank ' + rank + '/' + alive.length + ' · player close calls ' + player.closeCallsThisInterval,
       ...rows
-    ].join('
-');
+    ].join('\n');
   }
 
   handlePlayerOut() {
