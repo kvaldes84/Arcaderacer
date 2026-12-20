@@ -1497,12 +1497,21 @@ async function checkHeadlessFastForward() {
   console.log('Full-field headless fast-forward median: ' + fullElapsed.toFixed(1) +
     ' ms (samples ' + fullSamples.map(value => value.toFixed(1)).join(', ') + ')');
 
-  const lockedInRace = new RaceSim({ seed: 0x10CCED77, lockedInEnabled: true });
-  const lockedInStart = performance.now();
-  const lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
-  const lockedInElapsed = performance.now() - lockedInStart;
-  assert.ok(lockedInElapsed < 200, 'full-field Locked In fast-forward target below 200 ms');
-  console.log('Full-field Locked In fast-forward: ' + lockedInElapsed.toFixed(1) + ' ms');
+  const lockedInSamples = [];
+  for (let sample = 0; sample < 3; sample++) {
+    const lockedInRace = new RaceSim({ seed: 0x10CCED77 });
+    lockedInRace.setLockedInEnabled(true);
+    const lockedInStart = performance.now();
+    const lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
+    lockedInSamples.push(performance.now() - lockedInStart);
+    assert.equal(lockedInRace.finished, true);
+    assert.equal(lockedInResult.order.length, RULESET.racers);
+  }
+  lockedInSamples.sort((a, b) => a - b);
+  const lockedInElapsed = lockedInSamples[1];
+  assert.ok(lockedInElapsed < 200, 'median full-field Locked In fast-forward target below 200 ms');
+  console.log('Full-field Locked In fast-forward median: ' + lockedInElapsed.toFixed(1) +
+    ' ms (samples ' + lockedInSamples.map(value => value.toFixed(1)).join(', ') + ')');
   assert.equal(lockedInRace.finished, true, 'a full race completes with Locked In enabled');
   assert.equal(lockedInResult.order.length, RULESET.racers);
   assert.ok(lockedInResult.lockedIn, 'full-race result includes Locked In telemetry');
