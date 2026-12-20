@@ -48,12 +48,28 @@
       </select>
       <button id="start-button">START CUP</button>
       <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
+      <button id="open-settings" class="secondary-button">SETTINGS</button>
       <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
     </div>
   </div>
 
   <div id="paused" class="screen hidden">
-    <div><small>TAKE A BREATHER</small><h2>PAUSED</h2><button id="resume">RESUME</button></div>
+    <div><small>TAKE A BREATHER</small><h2>PAUSED</h2><button id="resume">RESUME</button><button id="pause-settings" class="secondary-button">SETTINGS</button></div>
+  </div>
+
+  <div id="settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div>
+      <small>GAME OPTIONS</small>
+      <h2 id="settings-title">SETTINGS</h2>
+      <label for="graphics-quality">GRAPHICS QUALITY</label>
+      <select id="graphics-quality" aria-label="Graphics quality">
+        <option value="AUTO" selected>AUTO · ADAPTIVE</option>
+        <option value="HIGH">HIGH · FULL RESOLUTION</option>
+        <option value="LOW">LOW · PERFORMANCE</option>
+      </select>
+      <p id="quality-description">Automatically adjusts render resolution to maintain smooth performance.</p>
+      <button id="settings-back">BACK</button>
+    </div>
   </div>
 
   <div id="over" class="screen hidden">

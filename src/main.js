@@ -39,6 +39,21 @@ async function boot() {
   const input = new Input();
   const game = new Game(renderer, hud, input);
   const $ = id => document.getElementById(id);
+  const qualitySelect = $('graphics-quality');
+  const qualityDescription = $('quality-description');
+  const qualityDescriptions = {
+    AUTO: 'Automatically adjusts render resolution to maintain smooth performance.',
+    HIGH: 'Uses full render resolution. Best image quality; may reduce frame rate on older phones.',
+    LOW: 'Uses reduced render resolution to prioritize frame rate and battery efficiency.'
+  };
+  let savedQuality = 'AUTO';
+  try {
+    const storedQuality = localStorage.getItem('neon-run-quality');
+    if (['AUTO', 'HIGH', 'LOW'].includes(storedQuality)) savedQuality = storedQuality;
+  } catch {}
+  renderer.setQuality(savedQuality);
+  qualitySelect.value = savedQuality;
+  qualityDescription.textContent = qualityDescriptions[savedQuality];
   $('loading').style.display = 'none';
 
   let last = performance.now();
@@ -66,6 +81,26 @@ async function boot() {
       button.disabled = false;
     }
   }
+
+  let settingsReturnScreen = 'start';
+  function openSettings(returnScreen) {
+    settingsReturnScreen = returnScreen;
+    $(returnScreen).classList.add('hidden');
+    $('settings').classList.remove('hidden');
+  }
+  function closeSettings() {
+    $('settings').classList.add('hidden');
+    $(settingsReturnScreen).classList.remove('hidden');
+  }
+  $('open-settings').addEventListener('click', () => openSettings('start'));
+  $('pause-settings').addEventListener('click', () => openSettings('paused'));
+  $('settings-back').addEventListener('click', closeSettings);
+  qualitySelect.addEventListener('change', () => {
+    const quality = ['AUTO', 'HIGH', 'LOW'].includes(qualitySelect.value) ? qualitySelect.value : 'AUTO';
+    renderer.setQuality(quality);
+    qualityDescription.textContent = qualityDescriptions[quality];
+    try { localStorage.setItem('neon-run-quality', quality); } catch {}
+  });
 
   $('start-button').addEventListener('click', () => startGame($('start-button'), CONFIG.MODE));
   $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
