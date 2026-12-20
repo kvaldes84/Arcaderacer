@@ -73,7 +73,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     lockedInEnabled: enabled,
     fullSpeedNpcBaseline
   });
-  // The novice recovery scenario starts mid-pack: two opponents ahead and two behind.
+  // The novice recovery scenario starts second: one opponent ahead and three behind.
   // This tests recovery after a pass without changing the game's normal player-last grid.
   if (profile === 'novice') {
     const player = sim.getPlayer();
