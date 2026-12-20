@@ -42,6 +42,40 @@ function checkArcadeLateralDynamics() {
     'lateral position must remain finite during sustained steering');
 }
 
+function checkRoadsideBarrierCollision() {
+  const limit = CONFIG.ROAD.BARRIER_LIMIT;
+  approx(limit,
+    CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - CONFIG.CAR.BODY_HALF_WIDTH);
+
+  for (const side of [-1, 1]) {
+    const physics = new Physics();
+    physics.speed = 60;
+    physics.lateral = side * (limit - 0.08);
+    physics.lateralVelocity = side * 13;
+    physics.update(1 / 60, { steer: side, throttle: 0 });
+    approx(physics.lateral, side * limit);
+    assert.ok(physics.speed < 50,
+      'guardrail impact should impose a noticeable speed penalty');
+    assert.ok(physics.lateralVelocity * side < 0,
+      'guardrail contact should redirect lateral motion back toward the road');
+    assert.ok(physics.spin * side < 0,
+      'guardrail contact should rotate the car away from the barrier');
+
+    const impactSpeed = physics.speed;
+    for (let i = 0; i < 8; i++) physics.update(1 / 60, { steer: side, throttle: 0 });
+    assert.ok(Math.abs(physics.lateral) <= limit + 1e-9,
+      'vehicle body must not pass through either guardrail');
+    assert.ok(physics.speed > impactSpeed - 6,
+      'barrier cooldown should prevent repeated full impact penalties; gradual off-road drag may still apply');
+    physics.reset();
+    assert.equal(physics.barrierCooldown, 0);
+  }
+
+  const track = readFileSync('src/track.js', 'utf8');
+  assert.match(track, /BoxGeometry\(C\.BARRIER_THICKNESS, 0\.24, C\.SEGMENT_LENGTH\)/);
+  assert.match(track, /\[-C\.BARRIER_CENTER, C\.BARRIER_CENTER\]/);
+}
+
 function checkPlayerSteeringAndNpcCatchup() {
   // At sustained player top speed, a trailing opponent must receive a real speed
   // advantage and close the gap; stationary-player catch-up alone is insufficient.
@@ -723,6 +757,7 @@ async function checkHeadlessFastForward() {
 }
 
 checkArcadeLateralDynamics();
+checkRoadsideBarrierCollision();
 checkPlayerSteeringAndNpcCatchup();
 checkPhysicalSteeringMapping();
 checkControlMappingTrackResetAndTrafficVisibility();

@@ -11,6 +11,7 @@ export class Physics {
     this.spin = 0;
     this.lateralVelocity = 0;
     this.cooldown = 0;
+    this.barrierCooldown = 0;
     this.result = { ratio: 0, offroad: false };
   }
 
@@ -21,6 +22,7 @@ export class Physics {
     this.spin = 0;
     this.lateralVelocity = 0;
     this.cooldown = 0;
+    this.barrierCooldown = 0;
   }
 
   collide() {
@@ -73,6 +75,22 @@ export class Physics {
     this.lateral += (this.lateralVelocity + this.spin) * dt;
     this.spin = damp(this.spin, 0, 3.5, dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
+    this.barrierCooldown = Math.max(0, this.barrierCooldown - dt);
+
+    const barrierLimit = CONFIG.ROAD.BARRIER_LIMIT;
+    if (Math.abs(this.lateral) > barrierLimit) {
+      const side = Math.sign(this.lateral);
+      const outwardSpeed = (this.lateralVelocity + this.spin) * side;
+      this.lateral = side * barrierLimit;
+      if (outwardSpeed > 0) {
+        if (this.barrierCooldown <= 0) {
+          this.speed = Math.max(8, this.speed - c.BARRIER_IMPACT_SPEED_LOSS);
+          this.barrierCooldown = c.BARRIER_IMPACT_COOLDOWN;
+        }
+        this.lateralVelocity = -side * Math.max(3, Math.abs(outwardSpeed) * 0.35);
+        this.spin = -side * c.BARRIER_IMPACT_SPIN;
+      }
+    }
 
     this.result.ratio = ratio;
     this.result.offroad = Math.abs(this.lateral) > CONFIG.ROAD.HALF_WIDTH - 0.5;
