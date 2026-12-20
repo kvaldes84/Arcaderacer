@@ -361,8 +361,9 @@ export class Game {
     if (active && state.lockedInBonusPP > 0) {
       this.wispTimer = (this.wispTimer || 0) - 1 / 60;
       if (this.wispTimer <= 0) {
-        this.effects.emitWisp(this.player.position.x, this.player.position.y + 0.55, this.distance - 2, state.lockedInBonusPP / 8);
-        this.wispTimer = 0.06;
+        const intensity = Math.max(0, Math.min(1, state.lockedInBonusPP / CONFIG.LOCKED_IN.playerCapPP));
+        this.effects.emitWisp(this.player.position.x, this.player.position.y + 0.55, this.distance - 2, intensity);
+        this.wispTimer = 0.12 - intensity * 0.07;
       }
     } else {
       this.wispTimer = 0;
