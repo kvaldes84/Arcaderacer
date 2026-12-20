@@ -113,7 +113,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 
 
 /* Locked In developer diagnostics (visible only with ?dev=1 or the backtick key). */
-#dev-overlay { z-index:30; position:absolute; left:10px; right:10px; top:10px; max-height:min(72vh,620px); overflow:auto; padding:12px; border:1px solid rgba(125,224,255,.5); border-radius:10px; background:rgba(5,12,25,.94); color:#eaf7ff; font:11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; pointer-events:auto; }
+#dev-overlay { z-index:30; position:absolute; left:10px; right:auto; top:calc(10px + var(--st)); width:min(360px,calc(100vw - 20px)); max-height:min(64vh,560px); overflow:auto; padding:12px; border:1px solid rgba(125,224,255,.5); border-radius:10px; background:rgba(5,12,25,.96); color:#eaf7ff; font:11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; pointer-events:auto; }
 #dev-overlay.hidden { display:none; }
 .locked-in-debug-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .locked-in-debug-head strong { color:#7de0ff; letter-spacing:.08em; }
