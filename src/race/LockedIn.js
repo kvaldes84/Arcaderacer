@@ -39,28 +39,10 @@ export class LockedInController {
   }
 
   beginGrid(racers, clock = 0) {
-    if (!this.config.enabled || !this.config.seedGridPending) return;
+    // Starting grid order is not an on-track pass. Vehicles qualify only
+    // after the race simulation records an actual overtake.
     this._clock = clock;
     this.setRacers(racers);
-    let leader = null;
-    for (let i = 0; i < racers.length; i++) {
-      const racer = racers[i];
-      if (racer.alive && (!leader || racer.distance > leader.distance)) leader = racer;
-    }
-    for (let i = 0; i < racers.length; i++) {
-      const racer = racers[i];
-      if (!racer.alive || racer === leader || !leader || leader.distance <= racer.distance) continue;
-      // The grid is not a sequence of on-track passes. Treat the field leader as
-      // the initial pass target so overtaking one nearby starter does not cancel
-      // catch-up while the racer is still chasing the leader.
-      const state = racer.lockedIn || (racer.lockedIn = this.createState());
-      state.mode = LOCKED_IN_STATE.PENDING;
-      state.pendingBy = leader.id;
-      state.pendingRemaining = this.config.pendingSeconds;
-      state.pendingStartedAt = clock;
-      state.bonusPP = 0;
-      state.stepRemaining = this.config.stepSeconds;
-    }
   }
 
   createState() {
