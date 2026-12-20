@@ -28,7 +28,7 @@ export class RaceSim {
     roster = null,
     difficulty = 'NORMAL',
     lockedInEnabled = CONFIG.LOCKED_IN.enabled,
-    fullSpeedNpcBaseline = lockedInEnabled,
+    fullSpeedNpcBaseline = false,
     ruleset = RULESET,
     roadXAt = () => 0
   } = {}) {
@@ -178,7 +178,7 @@ export class RaceSim {
 
   setLockedInEnabled(enabled) {
     this.lockedInEnabled = !!enabled;
-    this.fullSpeedNpcBaseline = this.lockedInEnabled;
+    this.fullSpeedNpcBaseline = false;
     this.lockedIn.setEnabled(this.lockedInEnabled);
     if (this.lockedInEnabled && this.started) this.lockedIn.beginGrid(this.racers, this.clock);
   }
@@ -481,8 +481,8 @@ export class RaceSim {
           ? CONFIG.CAR.MAX_SPEED
           : this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
         const bonusPP = this.lockedInEnabled ? this.lockedIn.bonusFor(racer) : 0;
-        // Locked In enables a true 100% NPC baseline, then adds the effective
-        // bonus to both target and hard cap. Turning it off restores legacy pacing.
+        // All NPCs share the 100% hard speed ceiling. The pace governor still selects
+        // the target; Locked In adds its effective bonus to that target and ceiling.
         const speedLimit = CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100);
         const target = this.lockedInEnabled
           ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
