@@ -1498,8 +1498,10 @@ async function checkHeadlessFastForward() {
     ' ms (samples ' + fullSamples.map(value => value.toFixed(1)).join(', ') + ')');
 
   const lockedInSamples = [];
+  let lockedInRace = null;
+  let lockedInResult = null;
   for (let sample = 0; sample < 3; sample++) {
-    const lockedInRace = new RaceSim({ seed: 0x10CCED77, lockedInEnabled: true });
+    lockedInRace = new RaceSim({ seed: 0x10CCED77, lockedInEnabled: true });
     const lockedInStart = performance.now();
     lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
     lockedInSamples.push(performance.now() - lockedInStart);
