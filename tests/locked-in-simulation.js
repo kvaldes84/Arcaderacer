@@ -169,6 +169,12 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       controls.brake = 0;
       controls.throttle = sim.clock < CONFIG.LOCKED_IN.pendingSeconds ? 0 : 1;
     }
+    if (profile === 'novice' && collisionInjected) {
+      // Isolate the one-impact recovery trial from later novice steering mistakes.
+      controls.steer = 0;
+      controls.brake = 0;
+      controls.throttle = 1;
+    }
     sim.step(DT, controls);
     if (profile === 'novice' && !collisionInjected) {
       const player = sim.getPlayer();
