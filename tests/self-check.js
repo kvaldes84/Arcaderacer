@@ -249,9 +249,10 @@ function checkLockedInNpcBaselineIs100Percent() {
   sim.start();
   const npc = sim.racers.find(racer => !racer.isPlayer && racer.alive);
   assert.ok(npc, 'a live NPC is available for the baseline speed test');
-  // Hold the pace governor at its 100% target to isolate the shared hard ceiling.
+  // Keep the legacy governor target at 97%; feature-enabled NPCs must still
+  // use the shared 100% baseline before applying any Locked In bonus.
   sim.governorTimer = 100;
-  sim.governorTargets.set(npc.id, CONFIG.CAR.MAX_SPEED);
+  sim.governorTargets.set(npc.id, CONFIG.CAR.MAX_SPEED * 0.97);
   let observed = null;
   const originalUpdate = npc.driver.update;
   npc.driver.update = function (simArg, racerArg, dt, targetSpeed, speedLimit) {
