@@ -202,15 +202,25 @@ export class RaceSim {
     }
   }
 
-  trafficContact(racer, traffic, previousDistance) {
+  trafficContact(racer, traffic, previousDistance, previousLateral = racer.lateral) {
     const previousGap = traffic.prevZ - previousDistance;
     const currentGap = traffic.z - racer.distance;
-    const crossed = previousGap >= 0 && currentGap <= 0;
-    const near = Math.abs(currentGap) < CONFIG.TRAFFIC.COLLISION_DISTANCE;
-    if (!crossed && !near) return false;
-    const racerX = this.roadXAt(racer.distance) + racer.lateral;
-    const trafficX = this.roadXAt(traffic.z) + traffic.lane;
+    const relativeGapChange = currentGap - previousGap;
+    // Find the point in this fixed step where the vehicles are longitudinally closest.
+    // This catches both passing directions and avoids relying on end-of-step positions.
+    const contactFraction = relativeGapChange === 0
+      ? 0
+      : clamp(-previousGap / relativeGapChange, 0, 1);
+    const closestGap = previousGap + relativeGapChange * contactFraction;
+    if (Math.abs(closestGap) >= CONFIG.TRAFFIC.COLLISION_DISTANCE) return false;
+
+    const racerZ = previousDistance + (racer.distance - previousDistance) * contactFraction;
+    const trafficZ = traffic.prevZ + (traffic.z - traffic.prevZ) * contactFraction;
+    const racerSide = previousLateral + (racer.lateral - previousLateral) * contactFraction;
+    const racerX = this.roadXAt(racerZ) + racerSide;
+    const trafficX = this.roadXAt(trafficZ) + traffic.lane;
     if (Math.abs(racerX - trafficX) >= CONFIG.TRAFFIC.COLLISION_LATERAL) return false;
+
     const appliedImpact = racer.physics.collide();
     // Any physical touch resets close-call eligibility, even while the impact penalty is cooling down.
     racer.lastContactAt = this.clock;
@@ -220,8 +230,8 @@ export class RaceSim {
       this.events.emit('trafficCollision', {
         racerId: racer.id,
         trafficId: traffic.id,
-        distance: racer.distance,
-        lateral: racer.lateral
+        distance: racerZ,
+        lateral: racerSide
       });
     }
     const player = this.getPlayer();
@@ -231,7 +241,7 @@ export class RaceSim {
     return true;
   }
 
-  checkCloseCall(racer, traffic, previousGap, dt) {
+  checkCloseCall(racer, traffic, previousGap, dt, previousDistance = racer.distance - racer.physics.speed * dt, previousLateral = racer.lateral) {
     const currentGap = traffic.z - racer.distance;
     const relativeTravel = previousGap - currentGap;
     const crossingFraction = relativeTravel > 0 ? previousGap / relativeTravel : Infinity;
@@ -244,8 +254,11 @@ export class RaceSim {
       passTime <= CONFIG.TIME.CLOSE_CALL_WINDOW;
     if (!passedWithinWindow) return false;
 
-    const racerX = this.roadXAt(racer.distance) + racer.lateral;
-    const trafficX = this.roadXAt(traffic.z) + traffic.lane;
+    const racerZ = previousDistance + (racer.distance - previousDistance) * crossingFraction;
+    const trafficZ = traffic.prevZ + (traffic.z - traffic.prevZ) * crossingFraction;
+    const racerSide = previousLateral + (racer.lateral - previousLateral) * crossingFraction;
+    const racerX = this.roadXAt(racerZ) + racerSide;
+    const trafficX = this.roadXAt(trafficZ) + traffic.lane;
     const sideGap = Math.abs(racerX - trafficX) - CONFIG.TIME.CAR_WIDTH;
     const maxGap = CONFIG.TIME.CLOSE_CALL_MAX_GAP_CAR_WIDTHS *
       CONFIG.TIME.CAR_WIDTH * (this.difficultySettings.closeCallGap / 0.35);
@@ -393,8 +406,11 @@ export class RaceSim {
 
       for (const traffic of this.traffic) {
         const previousGap = traffic.prevZ - previousDistance;
-        const closeCall = this.checkCloseCall(racer, traffic, previousGap, dt);
-        if (!closeCall) this.trafficContact(racer, traffic, previousDistance);
+        // Resolve physical overlap first so contact can never be scored as a near miss.
+        const contacted = this.trafficContact(racer, traffic, previousDistance, previousLateral);
+        if (!contacted) {
+          this.checkCloseCall(racer, traffic, previousGap, dt, previousDistance, previousLateral);
+        }
       }
       this.checkPickup(racer, previousDistance, previousLateral);
 
