@@ -54,6 +54,13 @@ async function boot() {
   renderer.setQuality(savedQuality);
   qualitySelect.value = savedQuality;
   qualityDescription.textContent = qualityDescriptions[savedQuality];
+  const lockedInToggle = $('locked-in-toggle');
+  const reducedMotionToggle = $('reduced-motion-toggle');
+  lockedInToggle.checked = game.lockedInEnabled;
+  reducedMotionToggle.checked = game.reducedMotion;
+  game.setReducedMotion(game.reducedMotion);
+  lockedInToggle.addEventListener('change', () => game.setLockedInEnabled(lockedInToggle.checked));
+  reducedMotionToggle.addEventListener('change', () => game.setReducedMotion(reducedMotionToggle.checked));
   $('loading').style.display = 'none';
 
   let last = performance.now();
