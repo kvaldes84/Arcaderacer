@@ -1,5 +1,13 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const smoothstep = value => value * value * (3 - 2 * value);\nconst findAliveRacer = (racers, id) => {\n  if (!id) return null;\n  for (let i = 0; i < racers.length; i++) {\n    const racer = racers[i];\n    if (racer.alive && racer.id === id) return racer;\n  }\n  return null;\n};
+const smoothstep = value => value * value * (3 - 2 * value);
+const findAliveRacer = (racers, id) => {
+  if (!id) return null;
+  for (let i = 0; i < racers.length; i++) {
+    const racer = racers[i];
+    if (racer.alive && racer.id === id) return racer;
+  }
+  return null;
+};
 
 export const LOCKED_IN_STATE = Object.freeze({
   IDLE: 'Idle',
@@ -182,9 +190,7 @@ export class LockedInController {
       if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
         if (state.cooldownStartedAt !== clock) state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
         if (state.cooldownRemaining <= 0) {
-          const passedRacer = state.pendingBy
-            ? racers.find(candidate => candidate.alive && candidate.id === state.pendingBy)
-            : null;
+          const passedRacer = findAliveRacer(racers, state.pendingBy);
           if (state.qualifiedAfterCooldown && passedRacer && passedRacer.distance > racer.distance) {
             this.activate(racer, state, clock);
           } else {
@@ -208,9 +214,7 @@ export class LockedInController {
       }
 
       if (state.mode === LOCKED_IN_STATE.PENDING) {
-        const passedRacer = state.pendingBy
-          ? racers.find(candidate => candidate.alive && candidate.id === state.pendingBy)
-          : null;
+        const passedRacer = findAliveRacer(racers, state.pendingBy);
         if (!passedRacer || passedRacer.distance <= racer.distance) {
           state.mode = LOCKED_IN_STATE.IDLE;
           state.pendingBy = null;
