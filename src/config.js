@@ -62,14 +62,13 @@ export const CONFIG = Object.freeze({
     initialBonusPP: 1,
     stepBonusPP: 1,
     playerCapPP: 8,
-    // Hard AI has stronger skill/risk settings, so its lower catch-up cap preserves expert wins.
-    npcCaps: { EASY: 1, NORMAL: 2, HARD: 1 },
-    maxGap: 500,
-    bumperClearance: 4.2,
-    gapLateralWindow: 2.5,
-    taperStartGap: 0,
-    taperFullGap: 20,
-    taperCurve: 0.35,
+    // Each difficulty has an independently tunable cap; the specified default is 5 pp.
+    npcCaps: { EASY: 5, NORMAL: 5, HARD: 5 },
+    passConfirmationSeconds: 0.5,
+    catchUpWindowSeconds: 6,
+    gapZeroBonusAtSeconds: 0.5,
+    gapFullBonusAtSeconds: 3,
+    raceStartGraceSeconds: 5,
     decayPPPerSecond: 1
   },
   RACE_PACING: {
