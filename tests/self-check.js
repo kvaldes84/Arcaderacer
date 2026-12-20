@@ -66,7 +66,7 @@ function checkLockedInStateMachine() {
     lockedIn: noCorridorController.createState()
   };
   const noCorridorLeader = {
-    id: 'no-corridor-leader', isPlayer: false, alive: true, distance: 0, lateral: 4.5,
+    id: 'no-corridor-leader', isPlayer: false, alive: true, distance: 0, lateral: 6,
     lockedIn: noCorridorController.createState()
   };
   noCorridorController.beginGrid([noCorridorPlayer, noCorridorLeader], 0);
