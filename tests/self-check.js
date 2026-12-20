@@ -289,7 +289,16 @@ function checkRoadsideBarrierCollision() {
     assert.ok(Math.abs(physics.lateral) <= limit + 1e-9,
       'vehicle body must not pass through either guardrail');
     assert.equal(physics.barrierImpactSerial, 1,
-      'wall contacts during the barrier penalty cooldown are not new penalty collisions');
+      'ordinary rebound travel does not create phantom wall impacts');
+    physics.lateral = side * limit;
+    physics.lateralVelocity = side * 5;
+    physics.spin = 0;
+    const speedBeforeRepeat = physics.speed;
+    physics.update(1 / 60, { steer: side, throttle: 0 });
+    assert.equal(physics.barrierImpactSerial, 2,
+      'a second visible wall rebound is a collision even while its speed-penalty timer is active');
+    assert.ok(physics.speed >= speedBeforeRepeat - 0.2,
+      'the second wall rebound does not apply a duplicate speed penalty during cooldown');
     assert.ok(physics.speed > impactSpeed - 6,
       'barrier cooldown should prevent repeated full impact penalties; gradual off-road drag may still apply');
     physics.reset();
