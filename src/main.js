@@ -92,9 +92,20 @@ async function boot() {
     $('settings').classList.add('hidden');
     $(settingsReturnScreen).classList.remove('hidden');
   }
-  $('open-settings').addEventListener('click', () => openSettings('start'));
-  $('pause-settings').addEventListener('click', () => openSettings('paused'));
-  $('settings-back').addEventListener('click', closeSettings);
+  // iOS Safari can fail to synthesize a click for controls inside a
+  // full-screen touch-action:none game surface. Activate settings directly
+  // on touchend, while retaining click for mouse, keyboard and assistive input.
+  function bindSettingsButton(id, action) {
+    const button = $(id);
+    button.addEventListener('click', action);
+    button.addEventListener('touchend', event => {
+      event.preventDefault();
+      action();
+    }, { passive: false });
+  }
+  bindSettingsButton('open-settings', () => openSettings('start'));
+  bindSettingsButton('pause-settings', () => openSettings('paused'));
+  bindSettingsButton('settings-back', closeSettings);
   qualitySelect.addEventListener('change', () => {
     const quality = ['AUTO', 'HIGH', 'LOW'].includes(qualitySelect.value) ? qualitySelect.value : 'AUTO';
     renderer.setQuality(quality);
