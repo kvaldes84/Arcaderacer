@@ -498,7 +498,21 @@ export class RaceSim {
 
     this.resolvePickupCandidates();
     if (!this.finished) this.resolveRacerContacts();
-    if (this.lockedInEnabled && !this.finished) this.lockedIn.update(this.racers, dt, this.clock);
+    if (this.lockedInEnabled && !this.finished) {
+      this.lockedIn.update(this.racers, dt, this.clock);
+      for (const racer of this.racers) {
+        const state = racer.lockedIn;
+        if (!state) continue;
+        if (racer.lockedInActivationEvent) {
+          this.events.emit('lockedInStart', { racerId: racer.id, bonusPP: state.bonusPP });
+          racer.lockedInActivationEvent = false;
+        }
+        if (state.breakEvent) {
+          this.events.emit('lockedInBreak', { racerId: racer.id });
+          state.breakEvent = false;
+        }
+      }
+    }
     this.checkPickupExpiry();
     const player = this.getPlayer();
     if (player) this.nextMarker = player.nextMarker;
