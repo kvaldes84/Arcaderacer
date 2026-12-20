@@ -77,7 +77,7 @@ function runRace(seed, enabled, profile = null) {
   if (profile === 'novice') {
     const player = sim.getPlayer();
     const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
-    const grid = [npcs[0], npcs[1], player, npcs[2], npcs[3]];
+    const grid = [npcs[0], player, npcs[1], npcs[2], npcs[3]];
     const positions = [0, -3, -9, -12, -18];
     for (let i = 0; i < grid.length; i++) {
       grid[i].distance = positions[i];
@@ -259,7 +259,7 @@ const report = {
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
     profiles: ['novice', 'average', 'expert'],
-    noviceRecoveryScenario: 'mid-pack start, one scripted collision after activation, natural re-pass required',
+    noviceRecoveryScenario: 'second-place start with three rivals behind, one scripted collision after activation, natural re-pass required',
     fixedStepSeconds: DT,
     qualifyingGapMeters: WITHIN_GAP,
     maxStepsPerRace: MAX_STEPS
