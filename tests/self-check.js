@@ -33,8 +33,7 @@ function checkLockedInEqualBaselineFlag() {
   for (const racer of equal.racers) {
     if (racer.isPlayer) continue;
     const target = equal.governor.targetFor(racer, leader);
-    approx(target, CONFIG.CAR.MAX_SPEED,
-      'flag-on NPC target is the shared 100% top speed');
+    approx(target, CONFIG.CAR.MAX_SPEED);
   }
   const legacyNpc = legacy.racers.find(racer => !racer.isPlayer);
   const legacyLeader = legacy.racers.find(racer => racer.isPlayer);
