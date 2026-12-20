@@ -1,5 +1,5 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const smoothstep = value => value * value * (3 - 2 * value);
+const smoothstep = value => value * value * (3 - 2 * value);\nconst findAliveRacer = (racers, id) => {\n  if (!id) return null;\n  for (let i = 0; i < racers.length; i++) {\n    const racer = racers[i];\n    if (racer.alive && racer.id === id) return racer;\n  }\n  return null;\n};
 
 export const LOCKED_IN_STATE = Object.freeze({
   IDLE: 'Idle',
