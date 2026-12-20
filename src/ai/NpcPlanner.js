@@ -25,7 +25,7 @@ export class NpcPlanner {
       .filter(item => item.distance > state.racer.distance &&
         item.distance - state.racer.distance < this.config.passLookahead &&
         state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
-        Math.abs(item.lateral - current) < 5.5)
+        Math.abs(item.lateral - current) < this.config.passTriggerRange)
       .sort((a, b) => a.distance - b.distance)[0] || null;
     let bestAny = null;
     let bestSafe = null;
@@ -40,7 +40,7 @@ export class NpcPlanner {
       if (passTarget && passTarget.distance > state.racer.distance &&
           passTarget.distance - state.racer.distance < this.config.passLookahead) {
         const passClear = Math.abs(target - passTarget.lateral) >= this.config.passClearance;
-        if (!passClear) cost += this.config.trafficCollisionPenalty * 0.08;
+        if (!passClear) cost += this.config.trafficCollisionPenalty * 0.35;
       }
       let minTtc = Infinity;
       let collision = false;
