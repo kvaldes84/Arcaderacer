@@ -58,6 +58,8 @@ export class LockedInController {
 
   activate(racer, state, clock) {
     state.mode = LOCKED_IN_STATE.ACTIVE;
+    state.pendingBy = null;
+    state.pendingRemaining = 0;
     state.bonusPP = Math.min(this.capFor(racer), this.config.initialBonusPP);
     state.stepRemaining = this.config.stepSeconds;
     state.activeDuration = 0;
