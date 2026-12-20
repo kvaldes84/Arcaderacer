@@ -432,7 +432,7 @@ const report = {
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
     profiles: ['novice', 'average', 'expert'],
-    noviceRecoveryScenario: 'traffic-free mid-pack recovery trial with one scripted collision, a one-second novice throttle hesitation, and one adjacent-lane physical re-pass',
+    noviceRecoveryScenario: 'traffic-free second-place recovery trial with a three-second launch hold, one scripted active-session collision, a two-second novice throttle hesitation, and one adjacent-lane physical re-pass',
     fixedStepSeconds: DT,
     contentionGapMeters: WITHIN_GAP,
     bonusWindowMeters: BONUS_WINDOW,
