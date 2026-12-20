@@ -86,7 +86,7 @@ function choosePlayerControls(sim, profile, step, rng) {
 function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = false) {
   let delayedRival = null;
   let gridLeader = null;
-  const difficulty = profile === 'novice' ? 'EASY' : profile === 'expert' ? 'HARD' : 'NORMAL';
+  const difficulty = profile === 'novice' ? 'EASY' : 'NORMAL';
   const sim = new RaceSim({
     seed,
     roster: roster(!!profile),
