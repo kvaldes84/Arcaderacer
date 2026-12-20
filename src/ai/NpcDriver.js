@@ -4,10 +4,11 @@ import { NpcPlanner } from './NpcPlanner.js';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class NpcDriver {
-  constructor(profile, roadXAt, phase = 0) {
+  constructor(profile, roadXAt, phase = 0, initialOffset = 0) {
     this.profile = profile;
     this.planner = new NpcPlanner({ roadXAt, risk: profile.risk });
-    this.targetOffset = 0;
+    // Hold the assigned grid lane until this driver's staggered first plan is ready.
+    this.targetOffset = initialOffset;
     this.planTimer = phase;
     this.brake = false;
     this.passTargetId = null;

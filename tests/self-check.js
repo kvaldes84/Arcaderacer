@@ -507,6 +507,23 @@ function checkRacerContactIsPhysical() {
   assert.equal(separatedWindows.b.physics.speed, 60);
 }
 
+function checkNpcLaunchHoldsGridLanesUntilFirstPlan() {
+  const sim = new RaceSim({ seed: 0x51A7 });
+  const npcs = sim.racers.filter(racer => !racer.isPlayer);
+  assert.ok(npcs.length > 0);
+  for (const racer of npcs) {
+    assert.equal(racer.driver.targetOffset, racer.lateral,
+      'NPC initial steering target matches its assigned grid lane');
+    assert.ok(racer.driver.planTimer > 1 / 60,
+      'staggered first planning delay leaves an initial launch interval');
+    const controls = racer.driver.update(sim, racer, 1 / 60, CONFIG.CAR.MAX_SPEED);
+    assert.equal(controls.steer, 0,
+      'NPC holds its grid lane rather than steering toward road center before its first plan');
+    assert.equal(racer.driver.targetOffset, racer.lateral,
+      'initial grid-lane target remains unchanged until the first plan');
+  }
+}
+
 function checkNpcPlannerAndBrakeController() {
   const sim = new RaceSim({ seed: 606 });
   const racer = sim.racers.find(item => !item.isPlayer);
@@ -1253,6 +1270,7 @@ checkTrafficImpact();
 checkSweptTrafficCollision();
 checkPickupAndFirstTouch();
 checkRacerContactIsPhysical();
+checkNpcLaunchHoldsGridLanesUntilFirstPlan();
 checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkNpcPassingCommitment();
