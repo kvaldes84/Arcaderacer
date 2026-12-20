@@ -681,6 +681,22 @@ function checkNpcPlannerAvoidsTrafficAndRacerConflict() {
     'NPC avoids the center lane when a rival is predicted to move laterally into it');
   assert.equal(movingPlan.brake, false,
     'NPC uses the open alternative lane instead of panic braking around a moving rival');
+  const committedRival = {
+    id: 'rival-reserving-pass', alive: true, distance: 118, lateral: 4.5,
+    physics: { speed: 64 }, driver: { passTargetId: 'traffic-other', passOffset: 4.825 }
+  };
+  const coordinated = planner.plan({
+    racer: npc,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [{ id: 'traffic-own-block', z: 155, speed: 25, lane: 0 }],
+    racers: [npc, committedRival],
+    curvature: 0
+  });
+  assert.ok(Math.abs(coordinated.targetOffset - committedRival.driver.passOffset) >=
+    CONFIG.NPC.passClearance - 0.01,
+    'NPC avoids a nearby rival\'s already-committed passing corridor when another safe gap is available');
+  assert.equal(coordinated.brake, false,
+    'coordination redirects the pass instead of causing unnecessary braking');
 }
 
 function checkNpcSweptPathPrediction() {

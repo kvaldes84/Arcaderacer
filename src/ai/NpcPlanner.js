@@ -142,6 +142,20 @@ export class NpcPlanner {
       if (committed && Number.isFinite(state.driver.passOffset)) {
         cost += Math.abs(target - state.driver.passOffset) * this.config.passCommitPenalty;
       }
+      // A nearby NPC that has committed to a pass owns that corridor briefly.
+      // This discourages converging on the same gap without reserving normal lines.
+      for (const rival of otherRacers) {
+        const rivalDriver = rival.driver;
+        if (!rivalDriver?.passTargetId || !Number.isFinite(rivalDriver.passOffset)) continue;
+        const longitudinalGap = rival.distance - state.racer.distance;
+        if (Math.abs(longitudinalGap) > this.config.passLookahead) continue;
+        const lateralGap = Math.abs(target - rivalDriver.passOffset);
+        if (lateralGap < this.config.passClearance) {
+          const proximity = 1 - lateralGap / this.config.passClearance;
+          const distanceWeight = 1 - Math.abs(longitudinalGap) / this.config.passLookahead;
+          cost += this.config.passCoordinationPenalty * proximity * distanceWeight;
+        }
+      }
       if (passTarget && passTarget.distance > state.racer.distance &&
           passTarget.distance - state.racer.distance < this.config.passLookahead) {
         const passClear = Math.abs(target - passTarget.lateral) >= this.config.passClearance;
