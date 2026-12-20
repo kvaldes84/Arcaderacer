@@ -123,7 +123,16 @@ export class LockedInController {
   }
 
   collision(racer, state, clock) {
-    if (state.mode === LOCKED_IN_STATE.COOLDOWN) return;
+    if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
+      // A further impact restarts the six-second penalty from the latest collision.
+      state.cooldownRemaining = this.config.collisionCooldownSeconds;
+      state.cooldownStartedAt = clock;
+      state.qualifiedAfterCooldown = false;
+      state.pendingBy = null;
+      state.bonusPP = 0;
+      state.lastCollisionAt = clock;
+      return;
+    }
     const wasActive = state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING;
     if (state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING) {
       this.recordSessionMetrics(racer, state);
