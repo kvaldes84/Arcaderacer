@@ -13,9 +13,9 @@ const ROAD_BARRIER_LIMIT = ROAD_BARRIER_CENTER - ROAD_BARRIER_THICKNESS / 2 - CA
 
 export const DIFFICULTY = Object.freeze({
   // EASY is 5, not 4, because the hard invariant below is D >= 5.
-  EASY: Object.freeze({ D: 5, closeCallGap: 0.40, pacingCatchup: 0.18, pacingAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02, lockedInNpcCapPP: 3 }),
-  NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, pacingCatchup: 0.24, pacingAheadPenalty: 0.12, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03, lockedInNpcCapPP: 4 }),
-  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, pacingCatchup: 0.30, pacingAheadPenalty: 0.15, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03, lockedInNpcCapPP: 5 })
+  EASY: Object.freeze({ D: 5, closeCallGap: 0.40, pacingCatchup: 0.18, pacingAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02, lockedInNpcCapPP: 2 }),
+  NORMAL: Object.freeze({ D: 6, closeCallGap: 0.35, pacingCatchup: 0.24, pacingAheadPenalty: 0.12, npcRisk: 0.40, skillMin: -0.03, skillMax: 0.03, lockedInNpcCapPP: 3 }),
+  HARD: Object.freeze({ D: 8, closeCallGap: 0.30, pacingCatchup: 0.30, pacingAheadPenalty: 0.15, npcRisk: 0.58, skillMin: -0.03, skillMax: 0.03, lockedInNpcCapPP: 4 })
 });
 
 export const CONFIG = Object.freeze({
@@ -62,7 +62,7 @@ export const CONFIG = Object.freeze({
     initialBonusPP: 1,
     stepBonusPP: 1,
     playerCapPP: 8,
-    npcCaps: { EASY: 3, NORMAL: 4, HARD: 5 },
+    npcCaps: { EASY: 2, NORMAL: 3, HARD: 4 },
     maxGap: 300,
     taperStartGap: 8,
     taperFullGap: 65,
