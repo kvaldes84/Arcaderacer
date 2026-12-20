@@ -264,7 +264,7 @@ function checkCloseCallAwardAndLockouts() {
   player.physics.speed = CONFIG.CAR.MAX_SPEED * 0.85;
   traffic.z = 100.5;
   traffic.prevZ = 100.5;
-  traffic.lane = CONFIG.TIME.CAR_WIDTH + 0.3;
+  traffic.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
   traffic.speed = 20;
   isolatePlayerTraffic(sim, player, traffic);
   const before = player.timeBank.seconds;
@@ -286,7 +286,7 @@ function checkCloseCallAwardAndLockouts() {
     'same traffic vehicle cannot award twice');
 
   const other = sim.traffic[1];
-  other.lane = CONFIG.TIME.CAR_WIDTH + 0.3;
+  other.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
   other.speed = 20;
   other.z = player.distance;
   player.lastContactAt = sim.clock - 1;
@@ -367,6 +367,8 @@ function checkSweptTrafficCollision() {
 
   assert.equal(CONFIG.TRAFFIC.COLLISION_LATERAL, CONFIG.TIME.CAR_WIDTH,
     'collision and near-miss lateral envelopes share the modeled body width');
+  assert.ok(CONFIG.TIME.CLOSE_CALL_CLEARANCE > 0 && CONFIG.TIME.CLOSE_CALL_CLEARANCE < 0.5,
+    'near-miss envelope adds only a small body-edge clearance');
 }
 
 function checkPickupAndFirstTouch() {
@@ -405,7 +407,7 @@ function checkPickupAndFirstTouch() {
   assert.equal(player.timeBank.seconds, playerBefore);
 }
 
-function checkRacerContactIsLateralOnly() {
+function checkRacerContactIsPhysical() {
   const sim = new RaceSim({ seed: 505 });
   const [a, b, ...others] = sim.racers;
   for (const racer of others) racer.alive = false;
@@ -421,10 +423,10 @@ function checkRacerContactIsLateralOnly() {
   b.physics.spin = 0;
   sim.clock = 1;
   sim.resolveRacerContacts();
-  assert.equal(a.physics.speed, 62);
-  assert.equal(b.physics.speed, 60);
-  assert.equal(a.physics.spin, 0);
-  assert.equal(b.physics.spin, 0);
+  assert.ok(a.physics.speed < 62, 'first racer receives a physical impact penalty');
+  assert.ok(b.physics.speed < 60, 'second racer receives a physical impact penalty');
+  assert.notEqual(a.physics.spin, 0);
+  assert.notEqual(b.physics.spin, 0);
   assert.ok(Math.abs(a.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
   assert.ok(Math.abs(b.physics.lateralVelocity) <= CONFIG.NPC.racerContactNudge);
   assert.equal(a.lastContactAt, 1);
@@ -865,7 +867,7 @@ checkCloseCallAwardAndLockouts();
 checkTrafficImpact();
 checkSweptTrafficCollision();
 checkPickupAndFirstTouch();
-checkRacerContactIsLateralOnly();
+checkRacerContactIsPhysical();
 checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkPersistentNpcIdentityAndSkill();
