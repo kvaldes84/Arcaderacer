@@ -45,12 +45,12 @@ export class RaceSim {
     this.governorTargets = new Map();
     this.racers = this.createRacers(roster);
     this.traffic = this.createTraffic();
-    const yoyo = {
+    const pacingConfig = {
       ...CONFIG.RACE_PACING,
       behindBonus: this.difficultySettings.pacingCatchup,
       aheadPenalty: this.difficultySettings.pacingAheadPenalty
     };
-    this.governor = new RacePaceGovernor(yoyo);
+    this.governor = new RacePaceGovernor(pacingConfig);
     this.director = new RaceDirector(this);
   }
 
