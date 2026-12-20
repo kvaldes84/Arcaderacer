@@ -28,6 +28,7 @@ export class RaceSim {
     roster = null,
     difficulty = 'NORMAL',
     lockedInEnabled = false,
+    fullSpeedNpcBaseline = false,
     ruleset = RULESET,
     roadXAt = () => 0
   } = {}) {
@@ -38,6 +39,7 @@ export class RaceSim {
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
     this.difficultySettings = DIFFICULTY[this.difficulty];
     this.lockedInEnabled = !!lockedInEnabled;
+    this.fullSpeedNpcBaseline = !!fullSpeedNpcBaseline;
     this.timeRules = assertTimeConfig(this.difficulty);
     this.unitsPerMile = CONFIG.TIME.UNITS_PER_MILE;
     this.roadXAt = roadXAt;
@@ -467,7 +469,7 @@ export class RaceSim {
         const legacyTarget = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
         const target = this.lockedInEnabled
           ? CONFIG.CAR.MAX_SPEED * (1 + this.lockedIn.bonusFor(racer) / 100)
-          : legacyTarget;
+          : this.fullSpeedNpcBaseline ? CONFIG.CAR.MAX_SPEED : legacyTarget;
         controls = racer.driver.update(this, racer, dt, target);
       } else if (this.lockedInEnabled) {
         const playerControlsTarget = this.playerLockedInControls;
