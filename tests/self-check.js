@@ -325,6 +325,50 @@ function checkTrafficImpact() {
   assert.ok(player.contactedVehicles.has(traffic.id));
 }
 
+function checkSweptTrafficCollision() {
+  const makeSim = () => new RaceSim({
+    seed: 909,
+    roadXAt: z => 0.001 * z * z
+  });
+  const runCrossing = (previousGap, currentGap, lane = 0) => {
+    const sim = makeSim();
+    const player = sim.getPlayer();
+    const traffic = sim.traffic[0];
+    player.distance = 200 + (previousGap > 0 ? 0 : 8);
+    player.lateral = 0;
+    player.physics.lateral = 0;
+    player.physics.speed = 60;
+    const previousDistance = previousGap > 0 ? 200 : 200;
+    player.distance = previousGap > 0 ? 200 : 200;
+    traffic.prevZ = previousDistance + previousGap;
+    traffic.z = player.distance + currentGap;
+    traffic.lane = lane;
+    traffic.speed = 30;
+    const collided = sim.trafficContact(player, traffic, previousDistance, 0);
+    return { sim, player, traffic, collided };
+  };
+
+  const playerPassesTraffic = runCrossing(4, -4);
+  assert.equal(playerPassesTraffic.collided, true,
+    'player overtaking traffic is detected across the fixed step');
+  assert.ok(playerPassesTraffic.player.physics.speed < 60);
+
+  const trafficPassesPlayer = runCrossing(-4, 4);
+  assert.equal(trafficPassesPlayer.collided, true,
+    'traffic overtaking the player is detected across the fixed step');
+
+  const adjacentLane = runCrossing(4, -4, 2.3);
+  assert.equal(adjacentLane.collided, false,
+    'a near-miss lane separation is not treated as physical contact');
+
+  const longitudinallySeparated = runCrossing(4.3, 4.3);
+  assert.equal(longitudinallySeparated.collided, false,
+    'vehicles outside the longitudinal body envelope do not collide');
+
+  assert.equal(CONFIG.TRAFFIC.COLLISION_LATERAL, CONFIG.TIME.CAR_WIDTH,
+    'collision and near-miss lateral envelopes share the modeled body width');
+}
+
 function checkPickupAndFirstTouch() {
   const sim = new RaceSim({ seed: 404 });
   sim.spawnPickup(2, 0);
@@ -819,6 +863,7 @@ checkTimerExpiryRanking();
 checkSingleSurvivorContinuesToMarkerFive();
 checkCloseCallAwardAndLockouts();
 checkTrafficImpact();
+checkSweptTrafficCollision();
 checkPickupAndFirstTouch();
 checkRacerContactIsLateralOnly();
 checkNpcPlannerAndBrakeController();
