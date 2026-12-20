@@ -350,6 +350,7 @@ for (const profile of ['novice', 'average', 'expert']) {
     baselineSpeedImpact: baseline100.winRate - before.winRate,
     lockedInImpact: after.winRate - baseline100.winRate,
     finishPositionImprovement: baseline100.averageFinish - after.averageFinish,
+    npcFinishPositionShift: after.averageNpcFinish - baseline100.averageNpcFinish,
     winRateChange: after.winRate - baseline100.winRate
   };
 }
