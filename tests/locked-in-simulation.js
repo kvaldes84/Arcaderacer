@@ -115,6 +115,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let playerMeasurementSteps = 0;
   let collisionInjected = false;
   let collisionRecovered = false;
+  let recoveryPassObserved = false;
+  let recoveryCooldownCompleted = false;
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
@@ -179,6 +181,11 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         collisionInjected = true;
       }
     }
+    if (collisionInjected) {
+      const recoveryState = sim.getPlayer().lockedIn;
+      if (recoveryState?.mode === 'Cooldown' && recoveryState.qualifiedAfterCooldown) recoveryPassObserved = true;
+      if (recoveryState?.mode !== 'Cooldown') recoveryCooldownCompleted = true;
+    }
     if (collisionInjected && (sim.getPlayer().lockedInActivationCount || 0) >= 2) collisionRecovered = true;
     let leader = -Infinity;
     let last = Infinity;
@@ -221,6 +228,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     withinGapShare: profile ? withinSteps / Math.max(1, playerMeasurementSteps) : null,
     collisionInjected: profile === 'novice' && enabled ? collisionInjected : null,
     collisionRecovered: profile === 'novice' && enabled ? collisionRecovered : null,
+    recoveryPassObserved: profile === 'novice' && enabled ? recoveryPassObserved : null,
+    recoveryCooldownCompleted: profile === 'novice' && enabled ? recoveryCooldownCompleted : null,
     lockedIn: sim.result.lockedIn
   };
 }
