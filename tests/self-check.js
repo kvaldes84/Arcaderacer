@@ -194,10 +194,15 @@ function checkLockedInStateMachine() {
   assert.equal(sim.getPlayer().lockedIn.mode, LOCKED_IN_STATE.PENDING,
     'the player starts Pending because the grid places rivals ahead');
   const npc = sim.racers.find(racer => !racer.isPlayer);
+  npc.distance = -100;
+  npc.previousDistance = -100;
+  npc.lockedIn = sim.lockedIn.createState();
+  npc.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
+  npc.lockedIn.bonusPP = 4;
   const target = CONFIG.CAR.MAX_SPEED * 1.04;
-  npc.driver.update(sim, npc, 1 / 60, target, target);
+  sim.step(1 / 60, {});
   assert.equal(npc.driver.controls.maxSpeed, target,
-    'NPC driver accepts a temporary speed ceiling above the shared 100% baseline');
+    'RaceSim applies NPC Locked In bonus above the shared 100% speed ceiling');
   sim.setLockedInEnabled(false);
   assert.equal(sim.lockedIn.config.enabled, false);
 }
