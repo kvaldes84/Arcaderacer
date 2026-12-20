@@ -542,6 +542,14 @@ function checkVehicleAndSceneryGroundContact() {
   const traffic = readFileSync('src/traffic.js', 'utf8');
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
   assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
+  assert.match(track, /function createRoadGeometry\(startZ\)/);
+  assert.match(track, /material\(0x41475f, false\)/);
+  assert.match(track, /ROAD_CURVE_STEP = 4/);
+  assert.match(track, /roadX\(worldZ\) - centerX/);
+  assert.match(track, /roadY\(worldZ\) - centerY/);
+  assert.match(track, /segment\.roadMesh\.geometry = createRoadGeometry\(segment\.start\)/);
+  assert.match(track, /segment\.detailGroup\.rotation\.y/);
+  assert.match(track, /segment\.group\.rotation\.set\(0, 0, 0\)/);
   assert.match(track, /const barriers = new THREE\.InstancedMesh/);
   assert.match(track, /const barrierPosts = new THREE\.InstancedMesh/);
   assert.match(track, /barriers, barrierPosts/);
