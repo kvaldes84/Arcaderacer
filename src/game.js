@@ -58,6 +58,16 @@ export class Game {
     this.pickupView = this.createPickupView();
     this.devOverlay = document.getElementById('dev-overlay');
     this.devEnabled = false;
+    if (this.devOverlay) {
+      this.devOverlay.addEventListener('click', event => {
+        const button = event.target.closest('[data-locked-in-action]');
+        if (!button || !this.raceSim?.lockedInEnabled) return;
+        const racerId = button.dataset.racerId;
+        if (button.dataset.lockedInAction === 'force') this.raceSim.lockedIn.force(racerId);
+        if (button.dataset.lockedInAction === 'reset') this.raceSim.lockedIn.reset(racerId);
+        this.updateDevOverlay();
+      });
+    }
     this.hudState = {
       time: this.time, score: 0, speed: 0, distance: 0,
       nextMarker: 1, markerInterval: 1, unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
@@ -170,6 +180,9 @@ export class Game {
     sim.events.on('lockedInBreak', event => {
       if (this.headlessRunning || event.racerId !== 'player') return;
       this.audio.lockedInBreak();
+    });
+    sim.events.on('lockedInTelemetry', telemetry => {
+      if (!this.headlessRunning && this.devEnabled) console.info('Locked In telemetry', telemetry);
     });
     sim.events.on('markerPassed', event => {
       if (this.headlessRunning || event.racerId !== 'player') return;
@@ -295,8 +308,8 @@ export class Game {
     const currentHeatLockedIn = !!this.raceSim?.lockedInEnabled;
     const lockedInActive = currentHeatLockedIn && (lockedInMode === 'Active' || lockedInMode === 'Decaying');
     this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed, lockedInActive);
-    this.audio.engine(player.physics.speed, currentHeatLockedIn ? (player.lockedIn?.bonusPP || 0) : 0);
-    this.updateCupHud();
+    this.audio.engine(player.physics.speed, currentHeatLockedIn ? (this.raceSim.lockedIn.bonusFor(player) || 0) : 0);
+    this.updateCupHud(dt);
     this.updatePlacement();
     this.updateDevOverlay();
   }
@@ -332,7 +345,7 @@ export class Game {
     this.pickupView.rotation.y = Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12;
   }
 
-  updateCupHud() {
+  updateCupHud(dt = 0) {
     if (!this.raceSim) return;
     const player = this.raceSim.getPlayer();
     const state = this.hudState;
@@ -410,24 +423,43 @@ export class Game {
     const alive = sim.aliveRacers().slice().sort((a, b) => b.distance - a.distance);
     const rank = alive.findIndex(racer => racer.id === 'player') + 1;
     const totals = player.timeBank.totals;
-    const rows = sim.racers.filter(racer => !racer.isPlayer).map(racer => {
-      const target = sim.governorTargets.get(racer.id) || 0;
-      const reference = sim.racers.find(item => item.id === sim.governor.referenceId);
-      const gap = reference ? (reference.distance - racer.distance) / Math.max(1, sim.governor.referenceAverage) : 0;
-      const term = reference ? sim.governor.gapTerm(racer, reference) : 0;
-      return racer.name + ' gap ' + gap.toFixed(2) + 's / term ' +
-        (term * 100).toFixed(1) + '% / target ' + target.toFixed(1) +
-        ' / close ' + racer.closeCallsThisInterval;
+    const rows = sim.racers.map(racer => {
+      const state = racer.lockedIn || sim.lockedIn.createState();
+      const gap = sim.lockedIn.gapSeconds(racer);
+      const factor = sim.lockedIn.gapFactor(gap);
+      const target = racer.isPlayer ? CONFIG.CAR.MAX_SPEED :
+        (sim.governorTargets.get(racer.id) || CONFIG.CAR.MAX_SPEED);
+      const stepTime = state.mode === 'Pending' ? state.pendingRemaining :
+        state.mode === 'Cooldown' ? state.cooldownRemaining : state.stepRemaining;
+      const safeName = String(racer.name).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+      return '<div class="locked-in-debug-row"><b>' + safeName +
+        (racer.isPlayer ? ' · PLAYER' : ' · NPC') + '</b>' +
+        '<span>' + state.mode + ' · +' + state.bonusPP.toFixed(1) +
+        ' pp · effective +' + sim.lockedIn.bonusFor(racer).toFixed(2) +
+        ' pp · gap ' + (Number.isFinite(gap) ? gap.toFixed(2) : '—') +
+        ' s · factor ' + factor.toFixed(2) + ' · next ' + stepTime.toFixed(2) + ' s</span>' +
+        '<span class="locked-in-debug-actions"><button type="button" data-locked-in-action="force" data-racer-id="' +
+        racer.id + '"' + (sim.lockedInEnabled ? '' : ' disabled') + '>Force</button>' +
+        '<button type="button" data-locked-in-action="reset" data-racer-id="' +
+        racer.id + '">Reset</button></span></div>';
     });
-    this.devOverlay.textContent = [
-      'DEV · T_ref ' + sim.timeRules.T_REF.toFixed(2) + 's · start ' + sim.timeRules.START_TIME.toFixed(2) + 's',
-      'D=' + sim.timeRules.MARKER_DEFICIT_D + 's (min ' + CONFIG.TIME.MIN_MARKER_DEFICIT + ') · marker +' + sim.timeRules.MARKER_BASE_BONUS.toFixed(2) + 's',
-      'Interval ' + player.nextMarker + ' · remaining ' + player.timeBank.seconds.toFixed(2) + 's',
-      'Earned marker ' + totals.marker.toFixed(1) + ' / pickup ' + totals.pickup.toFixed(1) +
-        ' / close call ' + totals.closeCall.toFixed(1),
-      'Rank ' + rank + '/' + alive.length + ' · player close calls ' + player.closeCallsThisInterval,
-      ...rows
-    ].join('\n');
+    const telemetry = sim.lockedIn.snapshot();
+    this.devOverlay.innerHTML =
+      '<div class="locked-in-debug-head"><strong>LOCKED IN · DEBUG</strong>' +
+      '<span>Feature ' + (sim.lockedInEnabled ? 'ON' : 'OFF') +
+      ' · next heat setting ' + (this.lockedInEnabled ? 'ON' : 'OFF') + '</span></div>' +
+      '<div class="locked-in-debug-note">Force/Reset act on the live race. NPC-only fast-forward is not available in this simulator.</div>' +
+      '<div class="locked-in-debug-rows">' + rows.join('') + '</div>' +
+      '<div class="locked-in-debug-telemetry">Activations ' + telemetry.activations +
+      ' · average duration ' + telemetry.averageDuration.toFixed(2) +
+      ' s · collision exits ' + telemetry.collisionExits +
+      ' · average effective bonus ' + telemetry.averageBonus.toFixed(2) + ' pp</div>' +
+      '<div class="locked-in-debug-legacy">Race T_ref ' + sim.timeRules.T_REF.toFixed(2) +
+      's · start ' + sim.timeRules.START_TIME.toFixed(2) + 's · D=' +
+      sim.timeRules.MARKER_DEFICIT_D + 's · marker +' + sim.timeRules.MARKER_BASE_BONUS.toFixed(2) +
+      's · rank ' + rank + '/' + alive.length + ' · time ' + player.timeBank.seconds.toFixed(2) +
+      's · earned marker/pickup/close ' + totals.marker.toFixed(1) + '/' +
+      totals.pickup.toFixed(1) + '/' + totals.closeCall.toFixed(1) + '</div>';
   }
 
   handlePlayerOut() {
