@@ -611,7 +611,7 @@ function checkPhysicalSteeringMapping() {
     'non-directional controls must remain unchanged');
 
   const input = readFileSync('src/input.js', 'utf8');
-  assert.match(input, /pointers\.set\(e\.pointerId,mapPhysicalControl\(el\.dataset\.control\)\)/,
+  assert.match(input, /pointers\.set\(e\.pointerId,\{control:mapPhysicalControl\(el\.dataset\.control\),element:el\}\)/,
     'touch buttons must use the physical steering conversion');
   assert.match(input, /this\.state\[mapPhysicalControl\('left'\)\]/,
     'gamepad left input must use the same steering conversion');
