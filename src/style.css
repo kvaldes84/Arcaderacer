@@ -118,7 +118,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #locked-in-fx::before,#locked-in-fx::after{content:"";position:absolute;inset:0;pointer-events:none}
 #locked-in-fx::before{background:radial-gradient(ellipse at center,transparent 48%,#8ffaff0c 70%,#8ffaff25 100%)}
 #locked-in-fx::after{backdrop-filter:blur(1.6px);-webkit-backdrop-filter:blur(1.6px);background:repeating-linear-gradient(105deg,transparent 0 46%,#a7ffff18 47%,transparent 48% 53%);mask-image:radial-gradient(ellipse at center,transparent 42%,#000 100%);-webkit-mask-image:radial-gradient(ellipse at center,transparent 42%,#000 100%)}
-#game.locked-in-active #locked-in-fx{opacity:1}
+#game.locked-in-active #locked-in-fx{opacity:1}\n#game.locked-in-active #locked-in-fx::after{animation:locked-in-lines .42s linear infinite}\n@keyframes locked-in-lines{from{background-position:0 0}to{background-position:0 48px}}
 .reduced-motion #locked-in-fx::after{display:none}
 .setting-toggle{display:flex!important;align-items:center;justify-content:center;gap:9px;min-height:34px;margin-top:12px!important;color:#e4eaf7!important;font-size:10px!important;letter-spacing:1px}
 .setting-toggle input{width:18px;height:18px;accent-color:#51f2e7;pointer-events:auto;touch-action:manipulation}
