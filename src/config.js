@@ -56,6 +56,7 @@ export const CONFIG = Object.freeze({
   DIFFICULTY,
   LOCKED_IN: {
     enabled: false,
+    seedGridPending: true,
     pendingSeconds: 3,
     collisionCooldownSeconds: 6,
     stepSeconds: 5,
