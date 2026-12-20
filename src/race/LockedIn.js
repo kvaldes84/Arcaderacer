@@ -17,7 +17,11 @@ export class LockedInController {
       activations: 0, totalDuration: 0, collisionExits: 0,
       totalBonusSeconds: 0, samples: 0, playerActivations: 0, npcActivations: 0,
       playerCollisionExits: 0, npcCollisionExits: 0,
-      playerFinishBonus: 0, npcFinishBonus: 0,\n      playerDuration: 0, npcDuration: 0,\n      playerBonusSeconds: 0, npcBonusSeconds: 0,\n      playerFinishPositionTotal: 0, npcFinishPositionTotal: 0,\n      playerFinishCount: 0, npcFinishCount: 0
+      playerFinishBonus: 0, npcFinishBonus: 0,
+      playerDuration: 0, npcDuration: 0,
+      playerBonusSeconds: 0, npcBonusSeconds: 0,
+      playerFinishPositionTotal: 0, npcFinishPositionTotal: 0,
+      playerFinishCount: 0, npcFinishCount: 0
     };
   }
 
