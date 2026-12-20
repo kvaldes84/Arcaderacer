@@ -244,6 +244,29 @@ function checkLockedInStateMachine() {
   assert.equal(sim.fullSpeedNpcBaseline, false, 'disabling Locked In restores the legacy 97% NPC baseline');
 }
 
+function checkLockedInNpcBaselineIs100Percent() {
+  const sim = new RaceSim({ seed: 0x100B451, lockedInEnabled: true });
+  sim.start();
+  const npc = sim.racers.find(racer => !racer.isPlayer && racer.alive);
+  assert.ok(npc, 'a live NPC is available for the baseline speed test');
+  let observed = null;
+  const originalUpdate = npc.driver.update;
+  npc.driver.update = function (simArg, racerArg, dt, targetSpeed, speedLimit) {
+    observed = { targetSpeed, speedLimit };
+    return originalUpdate.call(this, simArg, racerArg, dt, targetSpeed, speedLimit);
+  };
+
+  sim.lockedIn.bonusFor = () => 0;
+  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
+  approx(observed.targetSpeed, CONFIG.CAR.MAX_SPEED);
+  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED);
+
+  sim.lockedIn.bonusFor = () => 2;
+  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
+  approx(observed.targetSpeed, CONFIG.CAR.MAX_SPEED * 1.02);
+  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED * 1.02);
+}
+
 function checkArcadeLateralDynamics() {
   const physics = new Physics();
   physics.speed = 60;
@@ -1541,6 +1564,7 @@ async function checkHeadlessFastForward() {
 }
 
 checkLockedInStateMachine();
+checkLockedInNpcBaselineIs100Percent();
 checkArcadeLateralDynamics();
 checkSpeedSensitiveSteering();
 checkRoadsideBarrierCollision();
