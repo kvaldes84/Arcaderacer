@@ -76,6 +76,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     lockedInEnabled: enabled,
     fullSpeedNpcBaseline
   });
+  const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
   // The novice recovery scenario starts second: one opponent ahead and three behind.
   // This tests recovery after a pass without changing the game's normal player-last grid.
   if (profile === 'novice') {
@@ -88,7 +89,6 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       traffic.lane = 1e4;
     }
     const player = sim.getPlayer();
-    const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
     gridLeader = npcs[0];
     const grid = [gridLeader, player, npcs[1], npcs[2], npcs[3]];
     const positions = [0, -3, -6, -9, -12];
