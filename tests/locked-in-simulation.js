@@ -111,6 +111,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let maxGap = 0;
   let leadSteps = 0;
   let withinSteps = 0;
+  let within300Steps = 0;
   let withinBonusWindowSteps = 0;
   let playerGapSum = 0;
   let playerMaxGap = 0;
@@ -214,6 +215,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         playerMaxGap = Math.max(playerMaxGap, playerGap);
         if (playerGap <= 0.001) leadSteps++;
         if (playerGap <= WITHIN_GAP) withinSteps++;
+        if (playerGap <= 300) within300Steps++;
         if (playerGap <= BONUS_WINDOW) withinBonusWindowSteps++;
         playerMeasurementSteps++;
       }
