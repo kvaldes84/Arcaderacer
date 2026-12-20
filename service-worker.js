@@ -36,7 +36,7 @@ self.addEventListener('fetch', event => {
 
   // JavaScript modules must refresh after a Pages deployment. Keep an offline
   // copy, but prefer the network so an unchanged cache name cannot pin old game code.
-  if (request.destination === 'script' || /\\.m?js$/i.test(url.pathname)) {
+  if (request.destination === 'script') {
     event.respondWith(fetch(request).then(response => {
       if (response.ok && response.type === 'basic') {
         const copy = response.clone();
