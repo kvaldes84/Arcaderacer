@@ -228,3 +228,12 @@ export function assertTimeConfig(difficulty = 'NORMAL') {
 
 // Fail during module initialization as well as when each heat constructs its RaceSim.
 assertTimeConfig('NORMAL');
+
+
+// Optional features remain independently disabled; they are not part of the required Locked In patch.
+export const LOCKED_IN_OPTIONAL_FEATURES = Object.freeze({
+  slipstream: false,
+  nearMissBoostChips: false,
+  npcPersonalities: false,
+  hiddenDynamicDifficulty: false
+});
