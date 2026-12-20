@@ -1,14 +1,5 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const smoothstep = value => value * value * (3 - 2 * value);
-const findAliveRacer = (racers, id) => {
-  if (!id) return null;
-  for (let i = 0; i < racers.length; i++) {
-    const racer = racers[i];
-    if (racer.alive && racer.id === id) return racer;
-  }
-  return null;
-};
-
 export const LOCKED_IN_STATE = Object.freeze({
   IDLE: 'Idle',
   PENDING: 'Pending',
@@ -264,7 +255,7 @@ export class LockedInController {
       }
 
       if (state.mode === LOCKED_IN_STATE.PENDING) {
-        const passedRacer = findAliveRacer(racers, state.pendingBy);
+        const passedRacer = this.findAliveRacer(state.pendingBy);
         if (!passedRacer || passedRacer.distance <= racer.distance) {
           state.mode = LOCKED_IN_STATE.IDLE;
           state.pendingBy = null;
