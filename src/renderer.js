@@ -1,9 +1,77 @@
 import * as THREE from '../vendor/three.module.js';
-import {CONFIG} from './config.js';
-export class GameRenderer{
- constructor(container){this.container=container;this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV,innerWidth/innerHeight,.1,1800);this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.12;this.renderer.setClearColor(0x17203a);container.insertBefore(this.renderer.domElement,container.firstChild);this.scene.add(new THREE.HemisphereLight(0xc4e8ff,0x526044,2));const sun=new THREE.DirectionalLight(0xffedcc,2.1);sun.position.set(-100,180,120);this.scene.add(sun);this.scale=1;this.samples=0;this.elapsed=0;this.resize();window.addEventListener('resize',()=>this.resize());window.addEventListener('orientationchange',()=>this.resize());}
- resize(){const dpr=Math.min(devicePixelRatio||1,matchMedia('(max-width:800px)').matches?CONFIG.RENDER.MAX_DPR_MOBILE:CONFIG.RENDER.MAX_DPR_DESKTOP);this.renderer.setPixelRatio(dpr*this.scale);this.renderer.setSize(innerWidth,innerHeight,false);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();}
- adapt(frameMs,dt){this.samples+=frameMs;this.elapsed+=dt;if(this.elapsed<CONFIG.RENDER.ADAPT_INTERVAL)return;const avg=this.samples/Math.max(1,this.elapsed*60),previousScale=this.scale;if(avg>CONFIG.RENDER.TARGET_FRAME_MS*1.15)this.scale=Math.max(CONFIG.RENDER.MIN_SCALE,this.scale-.05);else if(avg<CONFIG.RENDER.TARGET_FRAME_MS*.78)this.scale=Math.min(CONFIG.RENDER.MAX_SCALE,this.scale+.025);this.samples=0;this.elapsed=0;if(Math.abs(this.scale-previousScale)>1e-6)this.resize();}
- render(){this.renderer.render(this.scene,this.camera);}
- dispose(){this.renderer.dispose();}
+import { CONFIG } from './config.js';
+
+export class GameRenderer {
+  constructor(container) {
+    this.container = container;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV, innerWidth / innerHeight, 0.1, 1800);
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.setClearColor(0x17203a);
+    container.insertBefore(this.renderer.domElement, container.firstChild);
+    this.scene.add(new THREE.HemisphereLight(0xc4e8ff, 0x526044, 2));
+    const sun = new THREE.DirectionalLight(0xffedcc, 2.1);
+    sun.position.set(-100, 180, 120);
+    this.scene.add(sun);
+    this.scale = 1;
+    this.qualityMode = 'AUTO';
+    this.samples = 0;
+    this.elapsed = 0;
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => this.resize());
+  }
+
+  setQuality(mode = 'AUTO') {
+    this.qualityMode = ['AUTO', 'HIGH', 'LOW'].includes(mode) ? mode : 'AUTO';
+    this.scale = this.qualityMode === 'LOW' ? 0.72 : 1;
+    this.samples = 0;
+    this.elapsed = 0;
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(
+      devicePixelRatio || 1,
+      matchMedia('(max-width:800px)').matches
+        ? CONFIG.RENDER.MAX_DPR_MOBILE
+        : CONFIG.RENDER.MAX_DPR_DESKTOP
+    );
+    this.renderer.setPixelRatio(dpr * this.scale);
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+  }
+
+  adapt(frameMs, dt) {
+    if (this.qualityMode !== 'AUTO') return;
+    this.samples += frameMs;
+    this.elapsed += dt;
+    if (this.elapsed < CONFIG.RENDER.ADAPT_INTERVAL) return;
+    const avg = this.samples / Math.max(1, this.elapsed * 60);
+    const previousScale = this.scale;
+    if (avg > CONFIG.RENDER.TARGET_FRAME_MS * 1.15) {
+      this.scale = Math.max(CONFIG.RENDER.MIN_SCALE, this.scale - 0.05);
+    } else if (avg < CONFIG.RENDER.TARGET_FRAME_MS * 0.78) {
+      this.scale = Math.min(CONFIG.RENDER.MAX_SCALE, this.scale + 0.025);
+    }
+    this.samples = 0;
+    this.elapsed = 0;
+    if (Math.abs(this.scale - previousScale) > 1e-6) this.resize();
+  }
+
+  render() {
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    this.renderer.dispose();
+  }
 }
