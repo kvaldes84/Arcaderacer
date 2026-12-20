@@ -69,7 +69,7 @@
 ### Stage 3 — Core state machine and speed logic
 - Replaced meter/lane gap math with direct-ahead seconds calculation and the specified linear taper.
 - Added 0.5-second pass confirmation, three-second Pending, five-second race grace, one-pp activation/stacking, caps, six-second collision cooldown, pass-required re-entry, leader decay, and anti-sandbag gap reset.
-- Corrected collision classification so only penalized traffic impacts and barrier impacts are marked as a Locked In collision; racer contacts also end the mode because they trigger the existing crash/spark response.
+- Corrected collision classification so traffic contacts count only when their speed penalty actually applies; wall rebounds count because they trigger the visible impact spin even during penalty cooldown; racer contacts also end the mode because they trigger the existing crash/spark response.
 - Added/updated focused unit checks for grid grace, pass confirmation, re-pass cancellation, stacking/caps, seconds gap scaling/window, collision cooldown/re-entry, leader decay, collision priority, and debug controls.
 - Automated validation: pending CI for current branch.
 
