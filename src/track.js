@@ -57,7 +57,7 @@ function createRoadGeometry(startZ) {
   return geometry;
 }
 
-const material = color => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
+const material = (color, flatShading = true) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading });
 
 export class Track {
   constructor(scene) {
@@ -121,7 +121,7 @@ export class Track {
 
     for (let i = 0; i < C.SEGMENT_COUNT; i++) {
       const group = new THREE.Group();
-      const roadMesh = new THREE.Mesh(createRoadGeometry(i * C.SEGMENT_LENGTH), material(0x41475f));
+      const roadMesh = new THREE.Mesh(createRoadGeometry(i * C.SEGMENT_LENGTH), material(0x41475f, false));
       group.add(roadMesh);
       const detailGroup = new THREE.Group();
       group.add(detailGroup);
