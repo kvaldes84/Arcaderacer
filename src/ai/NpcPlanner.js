@@ -52,7 +52,7 @@ export class NpcPlanner {
             x: this.roadXAt(otherZ) + item.lateral
           };
         });
-      projectedTraffic.push({ time, traffic: trafficFrame, racers: racerFrame });
+      projectedTraffic.push({ time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame });
     }
     let bestAny = null;
     let bestSafe = null;
@@ -78,7 +78,7 @@ export class NpcPlanner {
         const lateral = current + (target - current) * blend;
         const ownDistance = state.racer.distance + state.racer.physics.speed * time;
         if (Math.abs(lateral) > half) cost += this.config.offroadPenalty;
-        const ownX = this.roadXAt(ownDistance) + lateral;
+        const ownX = frame.ownRoadX + lateral;
         for (const obstacle of frame.traffic) {
           const { longitudinal } = obstacle;
           const side = Math.abs(obstacle.x - ownX);
