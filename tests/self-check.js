@@ -670,11 +670,16 @@ function checkUiMarkupAndMobileRules() {
   const html = readFileSync('index.html', 'utf8');
   const css = readFileSync('src/style.css', 'utf8');
   const ids = [
-    'start-button', 'endless-button', 'pause', 'resume', 'mute',
+    'start-button', 'endless-button', 'difficulty', 'pause', 'resume', 'mute',
     'cup-countdown', 'cup-screen-next', 'placement-badge',
     'rank-place', 'rank-total', 'elimination-toast'
   ];
   for (const id of ids) assert.match(html, new RegExp('id="' + id + '"'));
+  const game = readFileSync('src/game.js', 'utf8');
+  const main = readFileSync('src/main.js', 'utf8');
+  assert.match(game, /setDifficulty\(difficulty\)/);
+  assert.match(game, /difficulty: this\.difficulty/);
+  assert.match(main, /game\.setDifficulty\(\$\('difficulty'\)\.value\)/);
   assert.match(css, /env\(safe-area-inset-top/);
   assert.match(css, /env\(safe-area-inset-bottom/);
   assert.match(css, /user-select:none/);
