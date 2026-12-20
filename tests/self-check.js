@@ -26,7 +26,7 @@ function checkLockedInStateMachine() {
     npcCaps: { EASY: 2, NORMAL: 3, HARD: 4 },
     maxGap: 300, taperStartGap: 8, taperFullGap: 65, decayPPPerSecond: 1
   };
-  const controller = new LockedInController(tuning, 4);
+  const controller = new LockedInController(tuning, 3);
   const player = {
     id: 'player', isPlayer: true, alive: true,
     previousDistance: 110, distance: 110, lockedIn: controller.createState()
@@ -102,7 +102,7 @@ function checkLockedInStateMachine() {
   assert.equal(player.lockedIn.bonusPP, 1);
 
   // Re-passing the same rival cancels Pending.
-  const cancel = new LockedInController(tuning, 4);
+  const cancel = new LockedInController(tuning, 3);
   const a = { id: 'a', isPlayer: true, alive: true, previousDistance: 10, distance: 9, lockedIn: cancel.createState() };
   const b = { id: 'b', isPlayer: false, alive: true, previousDistance: 0, distance: 10, lockedIn: cancel.createState() };
   cancel.setRacers([a, b]);
@@ -125,7 +125,7 @@ function checkLockedInStateMachine() {
   assert.equal(a.lockedIn.bonusPP, 0);
 
   // Losing first place while Decaying starts the normal Pending delay immediately.
-  const regain = new LockedInController(tuning, 4);
+  const regain = new LockedInController(tuning, 3);
   const formerLeader = {
     id: 'former-leader', isPlayer: true, alive: true,
     previousDistance: 100, distance: 99, lockedIn: regain.createState()
