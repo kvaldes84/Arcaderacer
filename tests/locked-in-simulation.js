@@ -2,9 +2,10 @@ import { RaceSim } from '../src/race/RaceSim.js';
 import { createRng } from '../src/rng/mulberry32.js';
 import { CONFIG } from '../src/config.js';
 
-const DT = 1 / 30;
+const DT = CONFIG.GAME.FIXED_STEP;
 const MAX_STEPS = 24000;
 const WITHIN_GAP = 500;
+const BONUS_WINDOW = CONFIG.LOCKED_IN.maxGap;
 
 function roster(includePlayer) {
   const entries = Array.from({ length: includePlayer ? 4 : 5 }, (_, index) => ({
@@ -110,6 +111,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let maxGap = 0;
   let leadSteps = 0;
   let withinSteps = 0;
+  let withinBonusWindowSteps = 0;
   let playerGapSum = 0;
   let playerMaxGap = 0;
   let playerMeasurementSteps = 0;
@@ -210,6 +212,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         playerMaxGap = Math.max(playerMaxGap, playerGap);
         if (playerGap <= 0.001) leadSteps++;
         if (playerGap <= WITHIN_GAP) withinSteps++;
+        if (playerGap <= BONUS_WINDOW) withinBonusWindowSteps++;
         playerMeasurementSteps++;
       }
     }
@@ -229,6 +232,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     playerMaxGap: profile ? playerMaxGap : null,
     leadShare: profile ? leadSteps / Math.max(1, playerMeasurementSteps) : null,
     withinGapShare: profile ? withinSteps / Math.max(1, playerMeasurementSteps) : null,
+    withinBonusWindowShare: profile ? withinBonusWindowSteps / Math.max(1, playerMeasurementSteps) : null,
     collisionInjected: profile === 'novice' && enabled ? collisionInjected : null,
     collisionRecovered: profile === 'novice' && enabled ? collisionRecovered : null,
     recoveryPassObserved: profile === 'novice' && enabled ? recoveryPassObserved : null,
@@ -299,6 +303,7 @@ function summarizePlayer(results) {
     maximumGap: Math.max(...results.map(race => race.playerMaxGap)),
     leadShare: mean(results.map(race => race.leadShare)),
     within500mShare: mean(results.map(race => race.withinGapShare)),
+    within300mBonusWindowShare: mean(results.map(race => race.withinBonusWindowShare)),
     lockedInTelemetry: summarizeLockedIn(results),
     scriptedCollisionRate: results.some(race => race.collisionInjected !== null)
       ? results.filter(race => race.collisionInjected).length / results.length : null,
@@ -354,7 +359,8 @@ const report = {
     profiles: ['novice', 'average', 'expert'],
     noviceRecoveryScenario: 'traffic-free second-place recovery trial with one scripted collision and one adjacent-lane physical re-pass',
     fixedStepSeconds: DT,
-    qualifyingGapMeters: WITHIN_GAP,
+    contentionGapMeters: WITHIN_GAP,
+    bonusWindowMeters: BONUS_WINDOW,
     maxStepsPerRace: MAX_STEPS
   },
   aiOnly: {
