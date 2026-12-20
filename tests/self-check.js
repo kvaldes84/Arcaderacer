@@ -92,7 +92,7 @@ function checkRoadsideBarrierCollision() {
   }
 
   const track = readFileSync('src/track.js', 'utf8');
-  assert.match(track, /\[-C\.BARRIER_CENTER, C\.BARRIER_CENTER\]/);
+  assert.match(track, /createPairedRoadsideGeometry\(startZ, C\.BARRIER_CENTER, C\.BARRIER_THICKNESS/);
 }
 
 function checkPlayerSteeringAndNpcCatchup() {
