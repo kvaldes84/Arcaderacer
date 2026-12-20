@@ -240,7 +240,7 @@ export class LockedInController {
         for (let j = 0; j < racers.length; j++) {
           const candidate = racers[j];
           if (!candidate.alive || candidate.distance <= racer.distance) continue;
-          const gap = candidate.distance - racer.distance;
+          const gap = Math.max(0, candidate.distance - racer.distance - (this.config.bumperClearance || 0));
           if (gap < aheadGap) aheadGap = gap;
         }
       }
@@ -304,7 +304,9 @@ export class LockedInController {
         (state.mode !== LOCKED_IN_STATE.ACTIVE && state.mode !== LOCKED_IN_STATE.DECAYING)) return 0;
     let nearestGap = Infinity;
     for (const other of this._racers || []) {
-      if (other.alive && other.distance > racer.distance) nearestGap = Math.min(nearestGap, other.distance - racer.distance);
+      if (other.alive && other.distance > racer.distance) {
+        nearestGap = Math.min(nearestGap, Math.max(0, other.distance - racer.distance - (this.config.bumperClearance || 0)));
+      }
     }
     return state.bonusPP * this.gapFactor(nearestGap);
   }
