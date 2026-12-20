@@ -136,6 +136,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
+    if (profile === 'novice' && enabled && !collisionInjected && npcs[0]?.alive) {
+      npcs[0].physics.speed = CONFIG.CAR.MAX_SPEED;
+      sim.governorTargets.set(npcs[0].id, CONFIG.CAR.MAX_SPEED);
+    }
     if (profile === 'novice' && !collisionInjected && gridLeader?.alive) {
       // Hold the seeded leader ahead until the player's initial Pending timer
       // completes, so every paired trial reaches the same collision checkpoint.
