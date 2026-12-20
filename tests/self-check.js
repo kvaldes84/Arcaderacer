@@ -57,8 +57,8 @@ function checkLockedInStateMachine() {
     lockedIn: corridorController.createState()
   };
   corridorController.setRacers([corridorPlayer, adjacentRival, directRival]);
-  assert.equal(corridorController.bonusFor(corridorPlayer), 4,
-    'an adjacent-lane rival does not suppress the bonus for the vehicle directly ahead');
+  assert.equal(corridorController.bonusFor(corridorPlayer), 0,
+    'the nearest vehicle ahead determines the gap even when it is in another lane');
 
   const noCorridorController = new LockedInController(tuning, CONFIG.LOCKED_IN.npcCaps.NORMAL);
   const noCorridorPlayer = {
