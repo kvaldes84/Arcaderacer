@@ -124,6 +124,25 @@ function checkLockedInStateMachine() {
   assert.equal(a.lockedIn.mode, LOCKED_IN_STATE.IDLE);
   assert.equal(a.lockedIn.bonusPP, 0);
 
+  // Losing first place while Decaying starts the normal Pending delay immediately.
+  const regain = new LockedInController(tuning, 4);
+  const formerLeader = {
+    id: 'former-leader', isPlayer: true, alive: true,
+    previousDistance: 100, distance: 99, lockedIn: regain.createState()
+  };
+  const challenger = {
+    id: 'challenger', isPlayer: false, alive: true,
+    previousDistance: 99, distance: 100, lockedIn: regain.createState()
+  };
+  formerLeader.lockedIn.mode = LOCKED_IN_STATE.DECAYING;
+  formerLeader.lockedIn.bonusPP = 2;
+  formerLeader.lockedIn.activeDuration = 7;
+  regain.setRacers([formerLeader, challenger]);
+  regain.update([formerLeader, challenger], 1 / 60, 1);
+  assert.equal(formerLeader.lockedIn.mode, LOCKED_IN_STATE.PENDING,
+    'losing first place exits Decaying and enters Pending immediately');
+  approx(formerLeader.lockedIn.pendingRemaining, 3);
+
   // Runtime disable is a safe reset and can be toggled without replacing the simulation.
   cancel.setEnabled(false);
   assert.equal(cancel.config.enabled, false);
