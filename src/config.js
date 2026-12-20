@@ -60,7 +60,7 @@ export const CONFIG = Object.freeze({
     capFrac: 1.0, // Hard fairness ceiling: NPCs share the player's maximum speed.
     behindBonus: 0.24, // Trailing rivals may target the shared top speed, never exceed it.
     aheadPenalty: 0.12, // Leading rivals ease off slightly so the player can contest the lead.
-    updateHz: 10 // Update rubber-band targets ten times per second.
+    updateHz: 10 // Update race-pacing targets ten times per second.
   },
   NPC: {
     replanHz: 8,
