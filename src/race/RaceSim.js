@@ -204,6 +204,11 @@ export class RaceSim {
       }
     }
     const obstacle = this.traffic[0];
+    if (!obstacle) {
+      // A depleted traffic pool must not crash a heat when a pickup interval is reached.
+      this.pickup = null;
+      return;
+    }
     obstacle.z = z + 24;
     obstacle.prevZ = obstacle.z;
     obstacle.lane = adjacentLane;
