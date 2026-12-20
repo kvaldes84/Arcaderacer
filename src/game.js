@@ -295,7 +295,7 @@ export class Game {
     const lockedInMode = player.lockedIn?.mode;
     const lockedInActive = this.lockedInEnabled && (lockedInMode === 'Active' || lockedInMode === 'Decaying');
     this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed, lockedInActive);
-    this.audio.engine(player.physics.speed, this.lockedInEnabled ? this.raceSim.lockedIn.bonusFor(player) : 0);
+    this.audio.engine(player.physics.speed, this.lockedInEnabled ? (player.lockedIn?.bonusPP || 0) : 0);
     this.updateCupHud();
     this.updatePlacement();
     this.updateDevOverlay();
@@ -344,7 +344,7 @@ export class Game {
     state.markerInterval = 1;
     state.unitsPerMile = CONFIG.GAME.GAME_UNITS_PER_MILE;
     state.lockedInMode = player.lockedIn?.mode || 'Idle';
-    state.lockedInBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
+    state.lockedInBonusPP = player.lockedIn?.bonusPP || 0;\n    state.lockedInAppliedBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
     state.lockedInEnabled = this.lockedInEnabled;
     this.hud.update(state);
     const active = this.lockedInEnabled && (state.lockedInMode === 'Active' || state.lockedInMode === 'Decaying');
@@ -352,7 +352,7 @@ export class Game {
     const indicator = document.getElementById('locked-in-indicator');
     if (indicator) {
       indicator.classList.toggle('hidden', !active);
-      indicator.textContent = 'LOCKED IN +' + state.lockedInBonusPP.toFixed(1) + '%';
+      const label = state.lockedInMode === 'Decaying' ? 'LOCKED IN · DECAYING +' : 'LOCKED IN +';\n      indicator.textContent = label + state.lockedInBonusPP.toFixed(1) + '%';
     }
     const lockedInFx = document.getElementById('locked-in-fx');
     if (lockedInFx) {
