@@ -185,6 +185,33 @@ function checkLockedInStateMachine() {
 
 
 
+function checkLockedInNpcBaselineIs100Percent() {
+  const sim = new RaceSim({ seed: 0x100B451, lockedInEnabled: true });
+  sim.start();
+  const npc = sim.racers.find(racer => !racer.isPlayer && racer.alive);
+  assert.ok(npc, 'a live NPC is available for the baseline speed test');
+  // Even if the legacy governor has a 97% target, the feature uses the
+  // shared 100% base and only raises the ceiling when a real bonus applies.
+  sim.governorTimer = 100;
+  sim.governorTargets.set(npc.id, CONFIG.CAR.MAX_SPEED * 0.97);
+  let observed = null;
+  const originalUpdate = npc.driver.update;
+  npc.driver.update = function (simArg, racerArg, dt, targetSpeed, speedLimit) {
+    observed = { targetSpeed, speedLimit };
+    return originalUpdate.call(this, simArg, racerArg, dt, targetSpeed, speedLimit);
+  };
+
+  sim.lockedIn.bonusFor = () => 0;
+  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
+  approx(observed.targetSpeed, CONFIG.CAR.MAX_SPEED);
+  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED);
+
+  sim.lockedIn.bonusFor = () => 2;
+  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
+  approx(observed.targetSpeed, CONFIG.CAR.MAX_SPEED * 1.02);
+  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED * 1.02);
+}
+
 function checkLockedInTieAndSimultaneousCollisionRules() {
   const config = { ...CONFIG.LOCKED_IN, enabled: true };
   const controller = new LockedInController(config, 5);
