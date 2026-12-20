@@ -218,12 +218,10 @@ function checkLockedInStateMachine() {
   const gridTail = { id: 'grid-tail', isPlayer: false, alive: true, previousDistance: -6, distance: -6 };
   gridController.beginGrid([gridLeader, gridPlayer, gridTail], 0);
   assert.equal(gridLeader.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  assert.equal(gridTail.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  gridController.passed(gridPlayer, gridLeader, gridPlayer.lockedIn);
-  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING,
-    'a recorded on-track pass enters Pending');
+  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
+  assert.equal(gridTail.lockedIn.mode, LOCKED_IN_STATE.PENDING);
   assert.equal(gridPlayer.lockedIn.pendingBy, gridLeader.id);
+  assert.equal(gridTail.lockedIn.pendingBy, gridPlayer.id);
 
   // Runtime disable is a safe reset and can be toggled without replacing the simulation.
   cancel.setEnabled(false);
