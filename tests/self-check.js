@@ -60,6 +60,26 @@ function checkLockedInStateMachine() {
   assert.equal(corridorController.bonusFor(corridorPlayer), 4,
     'an adjacent-lane rival does not suppress the bonus for the vehicle directly ahead');
 
+  const noCorridorController = new LockedInController(tuning, CONFIG.LOCKED_IN.npcCaps.NORMAL);
+  const noCorridorPlayer = {
+    id: 'no-corridor-player', isPlayer: true, alive: true, distance: -3, lateral: 0,
+    lockedIn: noCorridorController.createState()
+  };
+  const noCorridorLeader = {
+    id: 'no-corridor-leader', isPlayer: false, alive: true, distance: 0, lateral: 4.5,
+    lockedIn: noCorridorController.createState()
+  };
+  noCorridorController.beginGrid([noCorridorPlayer, noCorridorLeader], 0);
+  for (let i = 1; i <= Math.ceil(CONFIG.LOCKED_IN.pendingSeconds / (1 / 60)); i++) {
+    noCorridorController.update([noCorridorPlayer, noCorridorLeader], 1 / 60, i / 60);
+  }
+  assert.equal(noCorridorPlayer.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
+    'Pending activates after three clean seconds even without a same-lane vehicle ahead');
+  noCorridorController.update([noCorridorPlayer, noCorridorLeader], 1 / 60,
+    (Math.ceil(CONFIG.LOCKED_IN.pendingSeconds / (1 / 60)) + 1) / 60);
+  assert.equal(noCorridorController.bonusFor(noCorridorPlayer), 0,
+    'no direct-ahead vehicle means no applied gap bonus until one enters the corridor');
+
   // Rival passes the player: exactly one Pending transition, then 3 seconds to activation.
   player.previousDistance = 110;
   player.distance = 99;
