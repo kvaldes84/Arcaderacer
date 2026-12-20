@@ -56,7 +56,9 @@ function choosePlayerControls(sim, profile, step, rng) {
       const side = Math.abs(rival.lateral - lane);
       if (gap > -40 && gap < horizon && side < (expert ? 5.2 : 3.8)) {
         score += (expert ? 190 : 15) / Math.max(8, gap + 30);
-        if (expert && side < 2.8 && Math.abs(gap) < 45) score += 260;
+        if (expert && side < 2.8 && Math.abs(gap) < 12) score += 260;
+        if (expert && gap > 10 && gap <= CONFIG.LOCKED_IN.maxGap &&
+            side <= CONFIG.LOCKED_IN.gapLateralWindow) score -= 8;
         if (Math.abs(gap) < 12) score += expert ? 110 : 12;
       }
     }
