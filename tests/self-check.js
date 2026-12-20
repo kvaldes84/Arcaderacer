@@ -62,17 +62,22 @@ function checkLockedInStateMachine() {
 
   const noCorridorController = new LockedInController(tuning, CONFIG.LOCKED_IN.npcCaps.NORMAL);
   const noCorridorPlayer = {
-    id: 'no-corridor-player', isPlayer: true, alive: true, distance: -3, lateral: 0,
+    id: 'no-corridor-player', isPlayer: true, alive: true,
+    previousDistance: -3, distance: -3, lateral: 0,
     lockedIn: noCorridorController.createState()
   };
   const noCorridorLeader = {
-    id: 'no-corridor-leader', isPlayer: false, alive: true, distance: 0, lateral: 6,
+    id: 'no-corridor-leader', isPlayer: false, alive: true,
+    previousDistance: 0, distance: 0, lateral: 6,
     lockedIn: noCorridorController.createState()
   };
-  noCorridorController.beginGrid([noCorridorPlayer, noCorridorLeader], 0);
+  const noCorridorRacers = [noCorridorPlayer, noCorridorLeader];
+  noCorridorController.beginGrid(noCorridorRacers, 0);
   noCorridorController.passed(noCorridorPlayer, noCorridorLeader, noCorridorPlayer.lockedIn);
+  assert.equal(noCorridorPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING,
+    'an actual pass starts Pending even when the passer is outside the gap corridor');
   for (let i = 1; i <= Math.ceil(CONFIG.LOCKED_IN.pendingSeconds / (1 / 60)) + 1; i++) {
-    noCorridorController.update([noCorridorPlayer, noCorridorLeader], 1 / 60, i / 60);
+    noCorridorController.update(noCorridorRacers, 1 / 60, i / 60);
   }
   assert.equal(noCorridorPlayer.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
     'Pending activates after three clean seconds even without a same-lane vehicle ahead');
