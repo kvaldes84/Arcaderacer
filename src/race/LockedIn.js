@@ -69,6 +69,7 @@ export class LockedInController {
 
   collision(racer, state, clock) {
     if (state.mode === LOCKED_IN_STATE.COOLDOWN) return;
+    const wasActive = state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING;
     if (state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING) {
       this.metrics.totalDuration += state.activeDuration;
       this.metrics.totalBonusSeconds += state.totalBonusSeconds;
@@ -82,7 +83,7 @@ export class LockedInController {
     state.pendingRemaining = 0;
     state.cooldownRemaining = this.config.collisionCooldownSeconds;
     state.cooldownStartedAt = clock;
-    state.breakEvent = state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING;
+    state.breakEvent = wasActive;
     state.qualifiedAfterCooldown = false;
     state.bonusPP = 0;
     state.stepRemaining = this.config.stepSeconds;
