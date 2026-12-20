@@ -185,10 +185,15 @@ export class Track {
       const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.045, 7), material(0xf6f1d8), 16);
       for (const mesh of [...shoulders, ...edges, ...barriers]) detailGroup.add(mesh);
       detailGroup.add(strips, barrierPosts, dashes);
+      // These curved meshes move as complete 120-unit segments. Avoid false
+      // negatives from per-mesh frustum bounds as the segment is repositioned.
+      const roadMeshes = [roadMesh, ...shoulders, ...edges, ...barriers, strips, barrierPosts, dashes];
+      for (const mesh of roadMeshes) mesh.frustumCulled = false;
       this.scene.add(group);
       this.segments.push({
         group, detailGroup, roadMesh, shoulders, edges, barriers, strips, barrierPosts, dashes,
         start: i * C.SEGMENT_LENGTH,
+        geometryStart: i * C.SEGMENT_LENGTH,
         detailsInitialized: false
       });
     }
@@ -350,19 +355,21 @@ export class Track {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     for (const segment of this.segments) {
-      const previousStart = segment.start;
       while (segment.start + C.SEGMENT_LENGTH < distance - C.SEGMENT_LENGTH) segment.start += total;
-      const recycled = segment.start !== previousStart;
-      if (recycled) {
+      // Track the start used to build the actual geometry, not just the value
+      // assigned by reset(). This catches resets that move start before update().
+      const segmentGeometryChanged = segment.start !== segment.geometryStart;
+      if (segmentGeometryChanged) {
         const previousGeometry = segment.roadMesh.geometry;
         segment.roadMesh.geometry = createRoadGeometry(segment.start);
         previousGeometry.dispose();
+        segment.geometryStart = segment.start;
       }
       const z = segment.start + C.SEGMENT_LENGTH / 2;
       const centerX = roadX(z), centerY = roadY(z);
       segment.group.position.set(centerX, centerY, z);
       segment.group.rotation.set(0, 0, 0);
-      if (recycled) {
+      if (segmentGeometryChanged) {
         for (let side = 0; side < 2; side++) {
           const sign = side === 0 ? -1 : 1;
           for (const [mesh, offsetX, width, height, offsetY] of [
@@ -378,7 +385,7 @@ export class Track {
       }
       // Instance bounds must be computed only after their transforms are populated.
       // Recompute on first setup and when a recycled segment receives new transforms.
-      if (recycled || !segment.detailsInitialized) {
+      if (segmentGeometryChanged || !segment.detailsInitialized) {
         let index = 0;
         for (const sign of [-1, 1]) {
           for (let j = 0; j < 12; j++) {

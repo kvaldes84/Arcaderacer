@@ -548,6 +548,10 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /roadX\(worldZ\) - centerX/);
   assert.match(track, /roadY\(worldZ\) - centerY/);
   assert.match(track, /segment\.roadMesh\.geometry = createRoadGeometry\(segment\.start\)/);
+  assert.match(track, /geometryStart: i \* C\.SEGMENT_LENGTH/);
+  assert.match(track, /const segmentGeometryChanged = segment\.start !== segment\.geometryStart/);
+  assert.match(track, /if \(segmentGeometryChanged \|\| !segment\.detailsInitialized\)/);
+  assert.match(track, /for \(const mesh of roadMeshes\) mesh\.frustumCulled = false/);
   assert.match(track, /function createRoadsideGeometry\(startZ, offsetX, width, height, offsetY\)/);
   assert.match(track, /createRoadsideGeometry\(segment\.start, offsetX, width, height, offsetY\)/);
   assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.strips/);
@@ -559,7 +563,7 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /const barrierPosts = new THREE\.InstancedMesh/);
   assert.match(track, /barriers, strips, barrierPosts/);
   assert.match(track, /detailsInitialized: false/);
-  assert.match(track, /if \(recycled \|\| !segment\.detailsInitialized\)/);
+  assert.match(track, /if \(segmentGeometryChanged \|\| !segment\.detailsInitialized\)/);
   assert.match(track, /segment\.strips\.instanceColor\.needsUpdate = true/);
   assert.match(track, /segment\.strips\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.barrierPosts\.computeBoundingSphere\(\)/);
