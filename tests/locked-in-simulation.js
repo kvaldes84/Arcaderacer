@@ -81,7 +81,6 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
     const grid = [npcs[0], player, npcs[1], npcs[2], npcs[3]];
     const positions = [0, -3, -6, -9, -12];
-    delayedRival = npcs[2];
     for (let i = 0; i < grid.length; i++) {
       grid[i].distance = positions[i];
       grid[i].previousDistance = positions[i];
@@ -122,11 +121,13 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         player.physics.speed = CONFIG.CAR.MAX_SPEED;
         player.lockedInCollision = true;
         player.physics.collide();
-        if (delayedRival?.alive) {
-          // Keep the re-pass physically simulated but tightly controlled: a rival
-          // is placed just behind the slowed player and then runs at the 100% cap.
+        delayedRival = sim.racers.find(racer => racer.alive && racer !== player) || null;
+        if (delayedRival) {
+          // Keep the re-pass physically simulated but deterministic: a surviving rival
+          // is placed just behind the slowed player and runs at the 100% cap.
           delayedRival.distance = player.distance - 3;
           delayedRival.previousDistance = delayedRival.distance;
+          delayedRival.physics.cooldown = 0;
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
         }
         collisionInjected = true;
