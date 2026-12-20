@@ -66,6 +66,10 @@ function checkLockedInStateMachine() {
   for (let i = 0; i < 30; i++) controller.update([player, rival], 5, 9.1 + i * 5);
   assert.equal(player.lockedIn.bonusPP, 8, 'player bonus cannot exceed the hard 8 pp cap');
   assert.equal(controller.bonusFor(player), 8, 'full gap factor applies inside the qualifying window');
+  const defaultGapFactor = controller.gapFactor(36.5);
+  controller.config.taperCurve = 2;
+  assert.ok(controller.gapFactor(36.5) < defaultGapFactor, 'higher taper exponent reduces mid-range gap effect');
+  controller.config.taperCurve = 1;
   assert.equal(controller.capFor(rival), 3, 'normal-difficulty NPC cap is separately lower than the player cap');
 
   // Leaving the qualifying window clears stored charge, preventing sandbagging.
