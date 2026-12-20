@@ -24,6 +24,7 @@ function createRoadGeometry(startZ) {
   const halfWidth = C.WIDTH / 2;
   const halfThickness = C.SURFACE_HALF_THICKNESS;
   const positions = new Float32Array((rows + 1) * 4 * 3);
+  const uvs = new Float32Array((rows + 1) * 4 * 2);
   const indices = [];
 
   for (let row = 0; row <= rows; row++) {
@@ -38,6 +39,8 @@ function createRoadGeometry(startZ) {
       localX - halfWidth, localY - halfThickness, localZ,
       localX + halfWidth, localY - halfThickness, localZ
     ], base);
+    const v = (worldZ - startZ) / 20;
+    uvs.set([0, v, 1, v, 0, v, 1, v], row * 8);
 
     if (row === rows) continue;
     const a = row * 4;
@@ -52,6 +55,7 @@ function createRoadGeometry(startZ) {
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
@@ -132,6 +136,30 @@ function setRoadAlignedInstance(mesh, index, worldZ, centerX, centerY, centerZ, 
   mesh.setMatrixAt(index, this.dummy.matrix);
 }
 
+function createAsphaltTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(128, 128);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const grain = 116 + Math.random() * 24;
+    image.data[i] = grain;
+    image.data[i + 1] = grain;
+    image.data[i + 2] = grain + 2;
+    image.data[i + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 6);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
 const material = (color, flatShading = true) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading });
 
 export class Track {
@@ -197,7 +225,7 @@ export class Track {
     // Reuse immutable materials and instanced base geometries across segments.
     // Combine each left/right pair into one mesh per material.
     this.roadMaterials = {
-      road: material(0x41475f, false),
+      road: new THREE.MeshStandardMaterial({ color: 0x41475f, map: createAsphaltTexture(), roughness: 0.96, metalness: 0, flatShading: false }),
       shoulder: material(0xf1eee7, false),
       edge: material(0xffffff, false),
       barrier: material(0x9aa5ad, false),
@@ -223,7 +251,7 @@ export class Track {
       const edge = new THREE.Mesh(createPairedRoadsideGeometry(startZ, 9.8, 0.16, 0.05, 0.2), this.roadMaterials.edge);
       const barrier = new THREE.Mesh(createPairedRoadsideGeometry(startZ, C.BARRIER_CENTER, C.BARRIER_THICKNESS, 0.24, 1.02), this.roadMaterials.barrier);
       const barrierPosts = new THREE.InstancedMesh(this.roadDetailGeometries.post, this.roadMaterials.post, 24);
-      const dashes = new THREE.InstancedMesh(this.roadDetailGeometries.dash, this.roadMaterials.dash, 16);
+      const dashes = new THREE.InstancedMesh(this.roadDetailGeometries.dash, this.roadMaterials.dash, 24);
       detailGroup.add(shoulder, edge, barrier, strips, barrierPosts, dashes);
       // Keep culling disabled for recycled curved segments; see regression coverage.
       const roadMeshes = [roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes];
@@ -250,13 +278,18 @@ export class Track {
   buildProps() {
     const count = 180;
     this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, CONFIG.SCENERY.TREE_TRUNK_HEIGHT, 5), material(0x79503b), count);
-    this.crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(4.5, CONFIG.SCENERY.TREE_CROWN_HEIGHT, 5), material(0x168c75), count);
+    this.crowns = [
+      new THREE.InstancedMesh(new THREE.ConeGeometry(4.5, CONFIG.SCENERY.TREE_CROWN_HEIGHT, 5), material(0x168c75), count),
+      new THREE.InstancedMesh(new THREE.IcosahedronGeometry(4.1, 1), material(0x168c75), count),
+      new THREE.InstancedMesh(new THREE.ConeGeometry(3.1, CONFIG.SCENERY.TREE_CROWN_HEIGHT * 1.25, 6), material(0x168c75), count)
+    ];
+    this.shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5, 0), material(0x168c75), count);
     this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(CONFIG.SCENERY.ROCK_RADIUS, 0), material(0x827c83), count);
     this.buildings = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(0xd76b61), count);
     this.signPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.12, CONFIG.SCENERY.SIGN_POLE_HEIGHT, 5), material(0xece7df), count);
     this.signs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(0xffdf6b), count);
-    this.scene.add(this.trunks, this.crowns, this.rocks, this.buildings, this.signPoles, this.signs);
-    for (const mesh of [this.trunks, this.crowns, this.rocks, this.buildings, this.signPoles, this.signs]) mesh.frustumCulled = false;
+    this.scene.add(this.trunks, ...this.crowns, this.shrubs, this.rocks, this.buildings, this.signPoles, this.signs);
+    for (const mesh of [this.trunks, ...this.crowns, this.shrubs, this.rocks, this.buildings, this.signPoles, this.signs]) mesh.frustumCulled = false;
     this.props = Array.from({ length: count }, (_, i) => ({
       z: 50 + i * 19, side: i % 2 ? 1 : -1, offset: 15 + Math.random() * 48, type: i % 6
     }));
@@ -267,14 +300,14 @@ export class Track {
     const random = Math.random();
     const kind = CONFIG.ENVIRONMENTS[this.theme]?.prop || 'coast';
     return kind === 'city'
-      ? (random < 0.45 ? 3 : random < 0.82 ? 4 : 5)
+      ? (random < 0.38 ? 3 : random < 0.68 ? 4 : random < 0.82 ? 5 : 6)
       : kind === 'desert'
-        ? (random < 0.65 ? 5 : random < 0.85 ? 4 : 3)
+        ? (random < 0.38 ? 5 : random < 0.58 ? 6 : random < 0.78 ? 4 : 3)
         : kind === 'forest'
-          ? (random < 0.75 ? 0 : random < 0.9 ? 1 : 5)
+          ? (random < 0.34 ? 0 : random < 0.58 ? 1 : random < 0.78 ? 2 : random < 0.9 ? 6 : 5)
           : kind === 'snow'
-            ? (random < 0.6 ? 0 : random < 0.8 ? 5 : 4)
-            : (random < 0.6 ? 0 : random < 0.8 ? 4 : 5);
+            ? (random < 0.36 ? 0 : random < 0.58 ? 2 : random < 0.78 ? 5 : 6)
+            : (random < 0.28 ? 0 : random < 0.48 ? 1 : random < 0.64 ? 2 : random < 0.82 ? 6 : 5);
   }
 
   updateProps() {
@@ -289,16 +322,28 @@ export class Track {
       const x = roadX(prop.z) + prop.side * prop.offset;
       const y = groundY(prop.z);
       const tree = prop.type < 3;
+      const shrub = prop.type === 6;
 
       this.dummy.position.set(x, y + (tree ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2 : 0), prop.z);
       this.dummy.scale.set(tree ? 1 : 0.001, tree ? 1 : 0.001, tree ? 1 : 0.001);
       this.dummy.updateMatrix();
       this.trunks.setMatrixAt(i, this.dummy.matrix);
 
-      this.dummy.position.set(x, y + (tree ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + (CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2) - 2 : 0), prop.z);
-      this.dummy.scale.setScalar(tree ? 1 : 0.001);
+      const crownY = prop.type === 1 ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + 5.4 :
+        prop.type === 2 ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + 7.2 :
+          CONFIG.SCENERY.TREE_TRUNK_HEIGHT + (CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2) - 2;
+      for (let crownType = 0; crownType < this.crowns.length; crownType++) {
+        const active = prop.type === crownType;
+        this.dummy.position.set(x, y + (active ? crownY : 0), prop.z);
+        this.dummy.scale.setScalar(active ? (crownType === 1 ? 1.05 : crownType === 2 ? 0.88 : 1) : 0.001);
+        this.dummy.updateMatrix();
+        this.crowns[crownType].setMatrixAt(i, this.dummy.matrix);
+      }
+
+      this.dummy.position.set(x, y + (shrub ? 1.1 : 0), prop.z);
+      this.dummy.scale.setScalar(shrub ? 1 : 0.001);
       this.dummy.updateMatrix();
-      this.crowns.setMatrixAt(i, this.dummy.matrix);
+      this.shrubs.setMatrixAt(i, this.dummy.matrix);
 
       // DodecahedronGeometry is centered on its origin; half-height is its radius.
       this.dummy.position.set(x, y + (prop.type === 5 ? CONFIG.SCENERY.ROCK_RADIUS : 0), prop.z);
@@ -321,7 +366,7 @@ export class Track {
       this.dummy.updateMatrix();
       this.signs.setMatrixAt(i, this.dummy.matrix);
     }
-    for (const mesh of [this.trunks, this.crowns, this.rocks, this.buildings, this.signPoles, this.signs]) {
+    for (const mesh of [this.trunks, ...this.crowns, this.shrubs, this.rocks, this.buildings, this.signPoles, this.signs]) {
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
@@ -358,7 +403,8 @@ export class Track {
     this.skyTexture.needsUpdate = true;
     this.ground.material.color.set(theme.ground);
     for (const segment of this.segments) segment.group.children[0].material.color.set(theme.road);
-    this.crowns.material.color.set(theme.trees);
+    for (const crown of this.crowns) crown.material.color.set(theme.trees);
+    this.shrubs.material.color.set(theme.trees);
     this.horizon.position.z = this.distance;
   }
 
@@ -442,10 +488,10 @@ export class Track {
         segment.barrierPosts.instanceMatrix.needsUpdate = true;
 
         index = 0;
-        for (const sign of [-1, 1]) {
+        for (const laneOffset of [-4.75, 0, 4.75]) {
           for (let j = 0; j < 8; j++) {
             const worldZ = segment.start + C.SEGMENT_LENGTH / 2 - 53 + j * 16;
-            setRoadAlignedInstance.call(this, segment.dashes, index++, worldZ, centerX, centerY, z, sign * 3.3, 0.2);
+            setRoadAlignedInstance.call(this, segment.dashes, index++, worldZ, centerX, centerY, z, laneOffset, 0.2);
           }
         }
         segment.dashes.instanceMatrix.needsUpdate = true;
