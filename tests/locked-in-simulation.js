@@ -125,7 +125,9 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     if (profile === 'novice' && collisionInjected) {
       controls.steer = 0;
       controls.brake = 0;
-      controls.throttle = 1;
+      // Keep the player collision-slowed until the required rival re-pass and
+      // six-second cooldown complete; then resume normal throttle.
+      controls.throttle = (sim.getPlayer().lockedInActivationCount || 0) >= 2 ? 1 : 0;
     }
     sim.step(DT, controls);
     if (profile === 'novice' && enabled && !collisionInjected) {
