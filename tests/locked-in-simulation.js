@@ -81,6 +81,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
     const grid = [npcs[0], player, npcs[1], npcs[2], npcs[3]];
     const positions = [0, -3, -6, -9, -12];
+    delayedRival = npcs[2];
     for (let i = 0; i < grid.length; i++) {
       grid[i].distance = positions[i];
       grid[i].previousDistance = positions[i];
@@ -90,7 +91,6 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       // close enough to pass during cooldown after the scripted collision.
       player.physics.speed = 40;
       npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
-      npcs[2].physics.speed = CONFIG.CAR.MAX_SPEED;
     }
   }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
@@ -109,7 +109,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
-    if (profile === 'novice' && enabled && !collisionInjected && delayedRival?.alive) delayedRival.physics.speed = 40;
+    if (profile === 'novice' && enabled && collisionInjected && delayedRival?.alive) delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     sim.step(DT, controls);
     if (profile === 'novice' && enabled && !collisionInjected) {
