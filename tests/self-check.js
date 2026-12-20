@@ -212,16 +212,15 @@ function checkLockedInStateMachine() {
     'losing first place exits Decaying and enters Pending immediately');
   approx(formerLeader.lockedIn.pendingRemaining, 3);
 
-  // Grid order alone does not qualify a vehicle; only an actual pass does.
+  // Only the last-place starter receives the anti-stall Pending exception.
   const gridController = new LockedInController(tuning, 2);
   const gridLeader = { id: 'grid-leader', isPlayer: false, alive: true, previousDistance: 0, distance: 0 };
   const gridPlayer = { id: 'grid-player', isPlayer: true, alive: true, previousDistance: -3, distance: -3 };
   const gridTail = { id: 'grid-tail', isPlayer: false, alive: true, previousDistance: -6, distance: -6 };
   gridController.beginGrid([gridLeader, gridPlayer, gridTail], 0);
   assert.equal(gridLeader.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
+  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE);
   assert.equal(gridTail.lockedIn.mode, LOCKED_IN_STATE.PENDING);
-  assert.equal(gridPlayer.lockedIn.pendingBy, gridLeader.id);
   assert.equal(gridTail.lockedIn.pendingBy, gridPlayer.id);
 
   // Runtime disable is a safe reset and can be toggled without replacing the simulation.
