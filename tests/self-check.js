@@ -12,10 +12,40 @@ import { RacePaceGovernor } from '../src/ai/YoYoGovernor.js';
 import { ScreenManager } from '../src/ui/ScreenManager.js';
 import { speedToDisplayMph } from '../src/hud.js';
 import { mapPhysicalControl, Input } from '../src/input.js';
+import { LOCKED_IN_CONFIG } from '../src/locked-in/config.js';
+import { LockedInDebugTools } from '../src/locked-in/LockedInDebugTools.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
 
+
+
+function checkLockedInStageOneScaffolding() {
+  assert.equal(LOCKED_IN_CONFIG.pendingSeconds, 3);
+  assert.equal(LOCKED_IN_CONFIG.collisionCooldownSeconds, 6);
+  assert.equal(LOCKED_IN_CONFIG.stepSeconds, 5);
+  assert.equal(LOCKED_IN_CONFIG.bonusStepPP, 1);
+  assert.equal(LOCKED_IN_CONFIG.playerBonusCapPP, 8);
+  assert.equal(LOCKED_IN_CONFIG.npcBonusCapPP.NORMAL, 5);
+  assert.equal(LOCKED_IN_CONFIG.catchUpWindowSeconds, 6);
+  assert.equal(LOCKED_IN_CONFIG.gapFullBonusAtSeconds, 3);
+  assert.equal(LOCKED_IN_CONFIG.gapZeroBonusAtSeconds, 0.5);
+  assert.equal(LOCKED_IN_CONFIG.leaderDecayPPPerSecond, 1);
+  assert.equal(LOCKED_IN_CONFIG.raceStartGraceSeconds, 5);
+  const tools = new LockedInDebugTools();
+  const racer = { id: 'npc-test' };
+  assert.equal(tools.stateFor(racer).state, 'Idle');
+  tools.force(racer.id);
+  assert.equal(tools.snapshot(racer.id).state, 'Active');
+  assert.equal(tools.snapshot(racer.id).bonus, 1);
+  tools.reset(racer.id);
+  assert.equal(tools.snapshot(racer.id).state, 'Idle');
+  assert.equal(tools.snapshot(racer.id).bonus, 0);
+  const game = readFileSync('src/game.js', 'utf8');
+  assert.match(game, /new LockedInDebugTools\(\)/);
+  assert.match(game, /data-locked-in-action="force"/);
+  assert.match(game, /data-locked-in-action="reset"/);
+}
 
 function checkArcadeLateralDynamics() {
   const physics = new Physics();
@@ -1252,6 +1282,7 @@ async function checkHeadlessFastForward() {
   console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
 }
 
+checkLockedInStageOneScaffolding();
 checkArcadeLateralDynamics();
 checkSpeedSensitiveSteering();
 checkRoadsideBarrierCollision();
