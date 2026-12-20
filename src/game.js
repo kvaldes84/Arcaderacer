@@ -128,6 +128,11 @@ export class Game {
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
   }
 
+  setLockedInEnabled(enabled) {
+    this.lockedInEnabled = !!enabled;
+    try { localStorage.setItem('neon-run-locked-in', String(this.lockedInEnabled)); } catch {}
+  }
+
   beginNewCup() {
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.cup = new CupState(seed, RULESET);
@@ -376,7 +381,8 @@ export class Game {
         ' / close call ' + totals.closeCall.toFixed(1),
       'Rank ' + rank + '/' + alive.length + ' · player close calls ' + player.closeCallsThisInterval,
       ...rows
-    ].join('\n');
+    ].join('
+');
   }
 
   handlePlayerOut() {
