@@ -60,10 +60,17 @@ export class Physics {
     if (Math.abs(this.lateral) > CONFIG.ROAD.HALF_WIDTH - 0.5) {
       this.speed = Math.max(8, this.speed - c.OFFROAD_DRAG * dt);
     }
-    const lateralAcceleration = this.steer * c.STEERING * (1 - ratio * (1 - c.HIGH_SPEED_STEERING));
-    this.lateral += (lateralAcceleration + this.spin + this.lateralVelocity) * dt;
-    this.lateral = damp(this.lateral, this.lateral * 0.94, c.LATERAL_GRIP, dt);
-    this.lateralVelocity = damp(this.lateralVelocity, 0, 9, dt);
+    // Steering commands lateral speed; grip controls how quickly the car builds or
+    // sheds that speed. This adds predictable weight transfer without changing the
+    // arcade steering envelope at normal racing speeds.
+    const requestedLateralSpeed = this.steer * c.STEERING *
+      (1 - ratio * (1 - c.HIGH_SPEED_STEERING));
+    const targetLateralSpeed = clamp(requestedLateralSpeed,
+      -c.MAX_LATERAL_SPEED, c.MAX_LATERAL_SPEED);
+    this.lateralVelocity = damp(
+      this.lateralVelocity, targetLateralSpeed, c.LATERAL_RESPONSE, dt
+    );
+    this.lateral += (this.lateralVelocity + this.spin) * dt;
     this.spin = damp(this.spin, 0, 3.5, dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
 
