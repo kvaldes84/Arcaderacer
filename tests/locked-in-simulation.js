@@ -251,7 +251,8 @@ const report = {
     aiOnlyRacesPerConfiguration: 100,
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
-    profiles: ['novice', 'average', 'expert'],\n    noviceRecoveryScenario: 'mid-pack start, one scripted collision after activation, natural re-pass required',
+    profiles: ['novice', 'average', 'expert'],
+    noviceRecoveryScenario: 'mid-pack start, one scripted collision after activation, natural re-pass required',
     fixedStepSeconds: DT,
     qualifyingGapMeters: WITHIN_GAP,
     maxStepsPerRace: MAX_STEPS
