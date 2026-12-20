@@ -121,7 +121,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     npcs[0].physics.speed = CONFIG.CAR.MAX_SPEED;
     npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
     delayedRival = npcs[3];
-    delayedRival.physics.speed = 40;
+    delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
+    sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
   }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
   const startPosition = new Map(starting.map((racer, index) => [racer.id, index + 1]));
@@ -156,8 +157,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       sim.governorTargets.set(gridLeader.id, CONFIG.CAR.MAX_SPEED);
     }
     if (profile === 'novice' && delayedRival?.alive) {
-      delayedRival.physics.speed = collisionInjected ? CONFIG.CAR.MAX_SPEED : 40;
-      if (collisionInjected) sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
+      delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
+      sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
     }
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     if (profile === 'novice' && !collisionInjected) {
