@@ -21,10 +21,14 @@ function roster(includePlayer) {
 function choosePlayerControls(sim, profile, step, rng) {
   const player = sim.getPlayer();
   if (profile === 'novice') {
-    const phase = step % 420;
+    // Beginner inputs: mild lane drift, delayed corrections, and occasional cautious braking.
+    const phase = step % 900;
+    let steer = Math.sin(step / 170) * 0.12;
+    if (phase >= 300 && phase < 315) steer += 0.24;
+    if (phase >= 650 && phase < 665) steer -= 0.22;
     return {
-      steer: phase < 95 ? -0.52 : phase > 260 && phase < 355 ? 0.52 : 0,
-      brake: phase > 198 && phase < 210 ? 0.35 : 0
+      steer: Math.max(-0.55, Math.min(0.55, steer)),
+      brake: phase >= 430 && phase < 440 ? 0.18 : 0
     };
   }
 
@@ -60,12 +64,25 @@ function choosePlayerControls(sim, profile, step, rng) {
 }
 
 function runRace(seed, enabled, profile = null) {
+  const difficulty = profile === 'novice' ? 'EASY' : profile === 'expert' ? 'HARD' : 'NORMAL';
   const sim = new RaceSim({
     seed,
     roster: roster(!!profile),
-    difficulty: 'NORMAL',
+    difficulty,
     lockedInEnabled: enabled
   });
+  // The novice recovery scenario starts mid-pack: two opponents ahead and two behind.
+  // This tests recovery after a pass without changing the game's normal player-last grid.
+  if (profile === 'novice') {
+    const player = sim.getPlayer();
+    const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
+    const grid = [npcs[0], npcs[1], player, npcs[2], npcs[3]];
+    const positions = [0, -3, -9, -12, -18];
+    for (let i = 0; i < grid.length; i++) {
+      grid[i].distance = positions[i];
+      grid[i].previousDistance = positions[i];
+    }
+  }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
   const startPosition = new Map(starting.map((racer, index) => [racer.id, index + 1]));
   const rng = createRng((seed ^ 0x5A17E) >>> 0);
@@ -76,11 +93,24 @@ function runRace(seed, enabled, profile = null) {
   let withinSteps = 0;
   let playerGapSum = 0;
   let playerMaxGap = 0;
+  let collisionInjected = false;
+  let collisionRecovered = false;
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     sim.step(DT, controls);
+    if (profile === 'novice' && enabled && !collisionInjected) {
+      const player = sim.getPlayer();
+      const hasRivalBehind = sim.racers.some(racer => racer.alive && racer !== player && racer.distance < player.distance);
+      if (player.lockedIn?.mode === 'Active' && hasRivalBehind) {
+        // One controlled impact after activation; a later rival pass must re-qualify the player.
+        player.lockedInCollision = true;
+        player.physics.collide();
+        collisionInjected = true;
+      }
+    }
+    if (collisionInjected && (sim.getPlayer().lockedInActivationCount || 0) >= 2) collisionRecovered = true;
     let leader = -Infinity;
     let last = Infinity;
     for (const racer of sim.racers) {
@@ -115,6 +145,8 @@ function runRace(seed, enabled, profile = null) {
     playerMaxGap: profile ? playerMaxGap : null,
     leadShare: profile ? leadSteps / Math.max(1, steps) : null,
     withinGapShare: profile ? withinSteps / Math.max(1, steps) : null,
+    collisionInjected: profile === 'novice' && enabled ? collisionInjected : null,
+    collisionRecovered: profile === 'novice' && enabled ? collisionRecovered : null,
     lockedIn: sim.result.lockedIn
   };
 }
@@ -168,15 +200,23 @@ function summarizeAi(results) {
 }
 
 function summarizePlayer(results) {
+  const npcFinishers = results.flatMap(race => race.order.filter(entry => !entry.isPlayer));
+  const mean = values => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
   return {
     races: results.length,
     winRate: results.filter(race => race.playerPlace === 1).length / results.length,
-    averageFinish: results.reduce((sum, race) => sum + race.playerPlace, 0) / results.length,
-    averageGap: results.reduce((sum, race) => sum + race.playerAvgGap, 0) / results.length,
+    averageFinish: mean(results.map(race => race.playerPlace)),
+    averageNpcFinish: mean(npcFinishers.map(entry => entry.place)),
+    npcWinRate: results.filter(race => race.order[0] && !race.order[0].isPlayer).length / results.length,
+    averageGap: mean(results.map(race => race.playerAvgGap)),
     maximumGap: Math.max(...results.map(race => race.playerMaxGap)),
-    leadShare: results.reduce((sum, race) => sum + race.leadShare, 0) / results.length,
-    within300mShare: results.reduce((sum, race) => sum + race.withinGapShare, 0) / results.length,
-    lockedInTelemetry: summarizeLockedIn(results)
+    leadShare: mean(results.map(race => race.leadShare)),
+    within300mShare: mean(results.map(race => race.withinGapShare)),
+    lockedInTelemetry: summarizeLockedIn(results),
+    scriptedCollisionRate: results.some(race => race.collisionInjected !== null)
+      ? results.filter(race => race.collisionInjected).length / results.length : null,
+    collisionRecoveryRate: results.some(race => race.collisionRecovered !== null)
+      ? results.filter(race => race.collisionRecovered).length / results.length : null
   };
 }
 
@@ -211,7 +251,7 @@ const report = {
     aiOnlyRacesPerConfiguration: 100,
     pairedSeeds: true,
     playerProfileRacesPerConfiguration: 20,
-    profiles: ['novice', 'average', 'expert'],
+    profiles: ['novice', 'average', 'expert'],\n    noviceRecoveryScenario: 'mid-pack start, one scripted collision after activation, natural re-pass required',
     fixedStepSeconds: DT,
     qualifyingGapMeters: WITHIN_GAP,
     maxStepsPerRace: MAX_STEPS
