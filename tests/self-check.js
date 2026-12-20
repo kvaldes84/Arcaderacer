@@ -1480,7 +1480,11 @@ async function checkHeadlessFastForward() {
     ' ms (samples ' + fullSamples.map(value => value.toFixed(1)).join(', ') + ')');
 
   const lockedInRace = new RaceSim({ seed: 0x10CCED77, lockedInEnabled: true });
+  const lockedInStart = performance.now();
   const lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
+  const lockedInElapsed = performance.now() - lockedInStart;
+  assert.ok(lockedInElapsed < 200, 'full-field Locked In fast-forward target below 200 ms');
+  console.log('Full-field Locked In fast-forward: ' + lockedInElapsed.toFixed(1) + ' ms');
   assert.equal(lockedInRace.finished, true, 'a full race completes with Locked In enabled');
   assert.equal(lockedInResult.order.length, RULESET.racers);
   assert.ok(lockedInResult.lockedIn, 'full-race result includes Locked In telemetry');
