@@ -372,7 +372,7 @@ const report = {
 };
 console.log('LOCKED_IN_SIMULATION_REPORT ' + JSON.stringify(report));
 const expertWinRate = profiles.expert.lockedIn.winRate;
-const averageContention = profiles.average.lockedIn.within500mShare;
+const averageContention = profiles.average.lockedIn.within300mBonusWindowShare;
 const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
 const aiLockedInSummary = report.aiOnly.lockedIn;
 const lastGridWinRate = aiLockedInSummary.winsByStart.find(item => item.position === 5)?.winRate ?? 0;
