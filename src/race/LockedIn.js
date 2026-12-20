@@ -44,6 +44,7 @@ export class LockedInController {
     // Each vehicle is tied to the car immediately ahead and can cancel by re-passing it.
     this._clock = clock;
     this.setRacers(racers);
+    if (!this.config.enabled || !this.config.seedGridPending) return;
     const ordered = racers.filter(racer => racer.alive)
       .slice().sort((a, b) => b.distance - a.distance);
     for (let i = 0; i < ordered.length; i++) {
