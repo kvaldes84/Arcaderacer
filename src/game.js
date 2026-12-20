@@ -29,6 +29,12 @@ export class Game {
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
     this.difficulty = 'NORMAL';
+    this.lockedInEnabled = false;
+    this.reducedMotion = false;
+    try {
+      this.lockedInEnabled = localStorage.getItem('neon-run-locked-in') === 'true';
+      this.reducedMotion = localStorage.getItem('neon-run-reduced-motion') === 'true';
+    } catch {}
     this.distance = 0;
     this.score = 0;
     this.time = CONFIG.GAME.START_TIME;
@@ -122,6 +128,17 @@ export class Game {
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
   }
 
+  setLockedInEnabled(enabled) {
+    this.lockedInEnabled = !!enabled;
+    try { localStorage.setItem('neon-run-locked-in', String(this.lockedInEnabled)); } catch {}
+  }
+
+  setReducedMotion(enabled) {
+    this.reducedMotion = !!enabled;
+    document.documentElement.classList.toggle('reduced-motion', this.reducedMotion);
+    try { localStorage.setItem('neon-run-reduced-motion', String(this.reducedMotion)); } catch {}
+  }
+
   beginNewCup() {
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.cup = new CupState(seed, RULESET);
@@ -145,6 +162,15 @@ export class Game {
   }
 
   bindRaceEvents(sim) {
+    sim.events.on('lockedInStart', event => {
+      if (this.headlessRunning || event.racerId !== 'player') return;
+      this.hud.showPopup('LOCKED IN!!');
+      this.audio.lockedInStart();
+    });
+    sim.events.on('lockedInBreak', event => {
+      if (this.headlessRunning || event.racerId !== 'player') return;
+      this.audio.lockedInBreak();
+    });
     sim.events.on('markerPassed', event => {
       if (this.headlessRunning || event.racerId !== 'player') return;
       this.hud.showPopup('+' + event.timeBonus.toFixed(1) + ' SEC');
@@ -196,6 +222,7 @@ export class Game {
       heat,
       roster: this.cup.racers,
       difficulty: this.difficulty,
+      lockedInEnabled: this.lockedInEnabled,
       ruleset: RULESET,
       roadXAt: roadX
     });
@@ -313,7 +340,26 @@ export class Game {
     state.nextMarker = player.nextMarker;
     state.markerInterval = 1;
     state.unitsPerMile = CONFIG.GAME.GAME_UNITS_PER_MILE;
+    state.lockedInMode = player.lockedIn?.mode || 'Idle';
+    state.lockedInBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
+    state.lockedInEnabled = this.lockedInEnabled;
     this.hud.update(state);
+    const active = this.lockedInEnabled && ['Active', 'Decaying'].includes(state.lockedInMode);
+    document.getElementById('game').classList.toggle('locked-in-active', active);
+    const indicator = document.getElementById('locked-in-indicator');
+    if (indicator) {
+      indicator.classList.toggle('hidden', !active);
+      indicator.textContent = 'LOCKED IN +' + state.lockedInBonusPP.toFixed(1) + '%';
+    }
+    if (active && state.lockedInBonusPP > 0) {
+      this.wispTimer = (this.wispTimer || 0) - 1 / 60;
+      if (this.wispTimer <= 0) {
+        this.effects.emitWisp(this.player.position.x, this.player.position.y + 0.55, this.distance - 2, state.lockedInBonusPP / 8);
+        this.wispTimer = 0.06;
+      }
+    } else {
+      this.wispTimer = 0;
+    }
   }
 
   updatePlacement() {
