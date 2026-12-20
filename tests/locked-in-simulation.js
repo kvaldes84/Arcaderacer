@@ -90,8 +90,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     }
     const player = sim.getPlayer();
     gridLeader = npcs[0];
-    const grid = [gridLeader, player, npcs[1], npcs[2], npcs[3]];
-    const positions = [0, -3, -6, -9, -12];
+    const grid = [npcs[2], npcs[1], gridLeader, player, npcs[3]];
+    const positions = [200, 100, 0, -3, -12];
     for (let i = 0; i < grid.length; i++) {
       grid[i].distance = positions[i];
       grid[i].previousDistance = positions[i];
@@ -152,10 +152,6 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       // completes, so every paired trial reaches the same collision checkpoint.
       gridLeader.physics.speed = CONFIG.CAR.MAX_SPEED;
       sim.governorTargets.set(gridLeader.id, CONFIG.CAR.MAX_SPEED);
-      for (let i = 1; i < 3; i++) {
-        npcs[i].physics.speed = 40;
-        sim.governorTargets.set(npcs[i].id, 40);
-      }
     }
     if (profile === 'novice' && delayedRival?.alive) {
       delayedRival.physics.speed = collisionInjected ? CONFIG.CAR.MAX_SPEED : 40;
