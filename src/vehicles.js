@@ -23,6 +23,10 @@ wheelGeo.rotateZ(Math.PI / 2);
 const hubGeo = new THREE.CylinderGeometry(CONFIG.CAR.WHEEL_RADIUS * 0.385, CONFIG.CAR.WHEEL_RADIUS * 0.385, 0.315, 10);
 hubGeo.rotateZ(Math.PI / 2);
 const shadowGeo = new THREE.CircleGeometry(1.65, 20);
+const fenderGeo = new THREE.TorusGeometry(CONFIG.CAR.WHEEL_RADIUS * 1.12, 0.065, 6, 18, Math.PI);
+fenderGeo.rotateY(Math.PI / 2);
+const rimGeo = new THREE.TorusGeometry(CONFIG.CAR.WHEEL_RADIUS * 0.39, 0.035, 6, 14);
+rimGeo.rotateY(Math.PI / 2);
 const materialCache = new Map();
 
 const VEHICLE_PROFILES = [
@@ -70,6 +74,16 @@ export function createCar(color = 0xff315f, style = 0) {
   body.add(shell);
   part(body, cube, dark, 0, 0.29, 1.91 * profile.body[2], 1.85 * profile.body[0], 0.19, 0.16);
   part(body, cube, chrome, 0, 0.62, 1.38, 1.5 * profile.body[0], 0.07, 0.5);
+  // Distinct front and rear fascia, side skirts and mirrors give each silhouette more depth.
+  part(body, cube, black, 0, 0.53, 1.94 * profile.body[2], 0.92 * profile.body[0], 0.13, 0.045);
+  part(body, cube, black, 0, 0.23, 2.00 * profile.body[2], 1.98 * profile.body[0], 0.075, 0.28);
+  part(body, cube, black, 0, 0.25, -1.98 * profile.body[2], 1.82 * profile.body[0], 0.11, 0.24);
+  for (const side of [-1, 1]) {
+    part(body, cube, black, side * 0.96 * profile.body[0], 0.35, -0.08,
+      0.13, 0.17, 2.55 * profile.body[2]);
+    part(body, cube, dark, side * 0.91 * profile.body[0], 1.02 * profile.roof, 0.42,
+      0.24, 0.13, 0.22);
+  }
   const cabin = new THREE.Mesh(cabinGeo, dark);
   cabin.scale.set(profile.cabin[0], profile.cabin[1] * profile.roof, profile.cabin[2]);
   body.add(cabin);
@@ -104,13 +118,21 @@ export function createCar(color = 0xff315f, style = 0) {
     for (const z of [rearZ, frontZ]) {
       const steeringPivot = new THREE.Group();
       steeringPivot.position.set(x, CONFIG.CAR.WHEEL_CENTER_Y, z);
-      body.add(steeringPivot);
+      // Wheels are mounted to the chassis root, not the sprung body, so body roll
+      // and suspension motion do not make the tires float or tilt with the shell.
+      root.add(steeringPivot);
+      const fender = new THREE.Mesh(fenderGeo, paint);
+      fender.position.set(x * 1.015, CONFIG.CAR.WHEEL_CENTER_Y, z);
+      body.add(fender);
 
       const tire = new THREE.Mesh(wheelGeo, black);
       steeringPivot.add(tire);
       const hub = new THREE.Mesh(hubGeo, chrome);
       hub.scale.set(0.5, 1, 1);
       tire.add(hub);
+      const rim = new THREE.Mesh(rimGeo, black);
+      rim.position.x = x < 0 ? -0.158 : 0.158;
+      tire.add(rim);
       steeringPivot.userData = { tire, front: z === frontZ };
       wheels.push(steeringPivot);
     }
@@ -129,18 +151,33 @@ export function createCar(color = 0xff315f, style = 0) {
   shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
   shadow.scale.set(1.05 * profile.track, 1.5 * profile.wheelbase, 1);
   root.add(shadow);
-  root.userData = { wheels, body, profile };
+  root.userData = {
+    wheels, body, profile,
+    motion: { phase: 0, lastSpeed: 0 }
+  };
   return root;
 }
 
 export function animateCar(car, speed, steer, dt) {
+  const safeDt = THREE.MathUtils.clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05);
+  const speedRatio = THREE.MathUtils.clamp(speed / CONFIG.CAR.MAX_SPEED, 0, 1);
   const steeringAngle = THREE.MathUtils.clamp(-steer * 0.32, -0.32, 0.32);
   for (const pivot of car.userData.wheels) {
     if (pivot.userData.front) {
-      pivot.rotation.y = THREE.MathUtils.damp(pivot.rotation.y, steeringAngle, 9, dt);
+      pivot.rotation.y = THREE.MathUtils.damp(pivot.rotation.y, steeringAngle, 9, safeDt);
     }
-    pivot.userData.tire.rotation.x -= speed * dt / Math.max(0.1, CONFIG.CAR.WHEEL_RADIUS);
+    pivot.userData.tire.rotation.x -= speed * safeDt / Math.max(0.1, CONFIG.CAR.WHEEL_RADIUS);
   }
-  car.userData.body.rotation.z = THREE.MathUtils.damp(car.userData.body.rotation.z, -steer * 0.14, 5, dt);
-  car.userData.body.rotation.x = THREE.MathUtils.damp(car.userData.body.rotation.x, -speed / 76 * 0.035, 4, dt);
+
+  const motion = car.userData.motion;
+  const acceleration = safeDt > 0 ? (speed - motion.lastSpeed) / safeDt : 0;
+  motion.lastSpeed = speed;
+  motion.phase += safeDt * (5 + speedRatio * 11);
+  const suspension = Math.sin(motion.phase) * 0.012 * speedRatio;
+  const body = car.userData.body;
+  body.position.y = THREE.MathUtils.damp(body.position.y, suspension, 11, safeDt);
+  const lateralLoad = THREE.MathUtils.clamp(steer * speedRatio, -1, 1);
+  const pitch = THREE.MathUtils.clamp(-acceleration * 0.0012, -0.045, 0.045);
+  body.rotation.z = THREE.MathUtils.damp(body.rotation.z, -lateralLoad * 0.085, 6, safeDt);
+  body.rotation.x = THREE.MathUtils.damp(body.rotation.x, pitch, 5, safeDt);
 }
