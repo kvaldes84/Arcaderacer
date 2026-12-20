@@ -110,7 +110,9 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
-    if (profile === 'novice' && enabled && collisionInjected && delayedRival?.alive) delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
+    if (profile === 'novice' && enabled && delayedRival?.alive) {
+      delayedRival.physics.speed = collisionInjected ? CONFIG.CAR.MAX_SPEED : 40;
+    }
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     if (profile === 'novice' && collisionInjected) {
       controls.steer = 0;
@@ -130,18 +132,8 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         player.physics.collide();
         // Isolate one collision; further traffic impacts would correctly restart cooldown.
         sim.traffic.length = 0;
-        delayedRival = null;
-        let nearestBehindGap = Infinity;
-        for (const rival of sim.racers) {
-          if (!rival.alive || rival === player || rival.distance >= player.distance) continue;
-          const gap = player.distance - rival.distance;
-          if (gap < nearestBehindGap) {
-            nearestBehindGap = gap;
-            delayedRival = rival;
-          }
-        }
-        if (delayedRival) {
-          // Place the trailing rival close enough to pass before the player recovers speed.
+        if (delayedRival?.alive) {
+          // The held-back rival passes physically while the player is slowed by the impact.
           delayedRival.distance = player.distance - 3;
           delayedRival.previousDistance = delayedRival.distance;
           delayedRival.physics.cooldown = 0;
