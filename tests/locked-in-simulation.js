@@ -246,7 +246,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = false) {
               // Keep one target inside the direct-ahead gap corridor but just
               // outside the physical-contact envelope, so recovery can be measured
               // without creating a second scripted collision.
-              const targetLateral = player.lateral + CONFIG.LOCKED_IN.gapLateralWindow;
+              const targetLateral = player.lateral + 2.5;
               rival.lateral = targetLateral;
               rival.previousLateral = targetLateral;
               rival.physics.lateral = targetLateral;
