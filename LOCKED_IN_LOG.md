@@ -14,7 +14,7 @@
 - First place: a vehicle with stored bonus enters Decaying and loses 1 pp per second until zero. Losing first while decaying re-enters the standard pass-confirmation plus 3-second Pending path.
 - Collision: only contact causing the game's speed penalty or crash animation ends Locked In. Collision immediately clears the bonus and starts a six-second cooldown. A new pass must be confirmed; if it occurs during cooldown, activation follows as soon as cooldown ends; if it occurs after cooldown, the 0.5-second pass confirmation is followed by immediate re-entry (no extra 3 seconds).
 - Collision re-starting during Cooldown restarts the six-second timer.
-- Optional features are OFF and not implemented: slipstream, near-miss boost chips, hidden dynamic difficulty. NOS is out of scope.
+- Optional feature flags are explicitly centralized and OFF: slipstream, near-miss boost chips, NPC personalities, hidden dynamic difficulty. NOS is out of scope.
 
 ## Config tuning guide
 - `pendingSeconds`: increase to delay activation after a pass; decrease to activate sooner.
@@ -86,7 +86,7 @@
 
 ### Stage 7 — Player presentation
 - PR #45 supplies the player-only banner/sting, HUD indicator, edge vignette/peripheral blur/speed-lines, reduced-motion setting, engine-tone enhancement, collision break cue, pooled wisp particles, and camera shake reduction.
-- Fixed the HUD update-time argument and changed presentation intensity/audio to use the effective gap-scaled bonus so decay fades along with the effective boost.
+- Fixed the HUD update-time argument and changed presentation intensity/audio to use the effective gap-scaled bonus so decay fades along with the effective boost. Corrected the peripheral overlay opacity to scale from zero linearly with the effective bonus rather than retaining a visible minimum glow during decay.
 - Remaining: user visual/audio confirmation and hazard-visibility check.
 
 ### Stage 8 — Staging and balance playtest
@@ -96,7 +96,8 @@
 - Not started. Production approval remains explicitly required.
 
 ## Test results
-- Stage-alignment branch automated checks have not yet completed. Initial PR #45 syntax and base self-checks previously passed, while its separate 100-race simulation workflow failed; that workflow has now been removed.
+- GitHub Actions passed both standard checks on commit 4c85799eb1655ea45db77da5aa03842ca9b79df8: JavaScript syntax and self-check, plus application and app-shell validation.
+- The previous PR #45 100-race AI simulation workflow is not included. The newest grid / Pending-target reconciliation and final presentation opacity adjustment were committed after that green run and require one final CI rerun.
 - No in-game behavior is considered user-verified until the applicable test gate is passed.
 
 ## Open issues
