@@ -20,13 +20,8 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 
 
 function checkLockedInStateMachine() {
-  const tuning = {
-    enabled: true, seedGridPending: true, pendingSeconds: 3, collisionCooldownSeconds: 6,
-    stepSeconds: 5, initialBonusPP: 1, stepBonusPP: 1, playerCapPP: 8,
-    npcCaps: { EASY: 2, NORMAL: 5, HARD: 3 },
-    maxGap: 300, taperStartGap: 8, taperFullGap: 65, taperCurve: 1, decayPPPerSecond: 1
-  };
-  const controller = new LockedInController(tuning, 4);
+  const tuning = { ...CONFIG.LOCKED_IN, enabled: true, seedGridPending: true };
+  const controller = new LockedInController(tuning, CONFIG.LOCKED_IN.npcCaps.NORMAL);
   const player = {
     id: 'player', isPlayer: true, alive: true,
     previousDistance: 110, distance: 110, lockedIn: controller.createState()
@@ -40,9 +35,9 @@ function checkLockedInStateMachine() {
   approx(controller.gapFactor(0), 0);
   approx(controller.gapFactor(0), 0);
   approx(controller.gapFactor(20), 1);
-  approx(controller.gapFactor(300), 1);
-  approx(controller.gapFactor(301), 0);
-  assert.ok(controller.gapFactor(10) > 0.45 && controller.gapFactor(10) < 0.55,
+  approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap), 1);
+  approx(controller.gapFactor(CONFIG.LOCKED_IN.maxGap + 1), 0);
+  assert.ok(controller.gapFactor(10) > 0.65 && controller.gapFactor(10) < 0.75,
     'gap taper is continuous between bumper and full-effect distance');
 
   // Rival passes the player: exactly one Pending transition, then 3 seconds to activation.
@@ -69,11 +64,11 @@ function checkLockedInStateMachine() {
   const defaultGapFactor = controller.gapFactor(10);
   controller.config.taperCurve = 2;
   assert.ok(controller.gapFactor(10) < defaultGapFactor, 'higher taper exponent reduces mid-range gap effect');
-  controller.config.taperCurve = 1;
-  assert.equal(controller.capFor(rival), 5, 'normal-difficulty NPC cap is separately lower than the player cap');
+  controller.config.taperCurve = tuning.taperCurve;
+  assert.equal(controller.capFor(rival), CONFIG.LOCKED_IN.npcCaps.NORMAL, 'normal-difficulty NPC cap is separately lower than the player cap');
 
   // Leaving the qualifying window clears stored charge, preventing sandbagging.
-  rival.distance = 410;
+  rival.distance = player.distance + CONFIG.LOCKED_IN.maxGap + 1;
   controller.update([player, rival], 1 / 60, 200);
   assert.equal(player.lockedIn.bonusPP, 0);
   assert.equal(controller.bonusFor(player), 0);
