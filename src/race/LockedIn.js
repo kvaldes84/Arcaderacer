@@ -43,6 +43,7 @@ export class LockedInController {
     state.mode = LOCKED_IN_STATE.PENDING;
     state.pendingBy = other.id;
     state.pendingRemaining = this.config.pendingSeconds;
+    state.pendingStartedAt = this._clock;
     state.bonusPP = 0;
     state.stepRemaining = this.config.stepSeconds;
     state.activeDuration = 0;
@@ -80,6 +81,8 @@ export class LockedInController {
     state.pendingBy = null;
     state.pendingRemaining = 0;
     state.cooldownRemaining = this.config.collisionCooldownSeconds;
+    state.cooldownStartedAt = clock;
+    state.breakEvent = state.mode === LOCKED_IN_STATE.ACTIVE || state.mode === LOCKED_IN_STATE.DECAYING;
     state.qualifiedAfterCooldown = false;
     state.bonusPP = 0;
     state.stepRemaining = this.config.stepSeconds;
@@ -100,6 +103,7 @@ export class LockedInController {
 
   update(racers, dt, clock) {
     if (!this.config.enabled || dt <= 0) return;
+    this._clock = clock;
     for (let i = 0; i < racers.length; i++) {
       const racer = racers[i];
       if (!racer.alive) continue;
@@ -132,7 +136,7 @@ export class LockedInController {
       if (!racer.alive) continue;
       const state = racer.lockedIn || (racer.lockedIn = this.createState());
       if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
-        state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
+        if (state.cooldownStartedAt !== clock) state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
         if (state.cooldownRemaining <= 0) {
           if (state.qualifiedAfterCooldown && state.pendingBy) {
             state.mode = LOCKED_IN_STATE.PENDING;
@@ -142,6 +146,7 @@ export class LockedInController {
           }
           state.qualifiedAfterCooldown = false;
         }
+        racer.lockedInCollision = false;
         continue;
       }
 
@@ -154,7 +159,7 @@ export class LockedInController {
         : Infinity;
 
       if (state.mode === LOCKED_IN_STATE.PENDING) {
-        state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
+        if (state.pendingStartedAt !== clock) state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
         if (state.pendingRemaining <= 0 && aheadGap < Infinity) {
           state.mode = LOCKED_IN_STATE.ACTIVE;
           state.bonusPP = Math.min(this.capFor(racer), this.config.initialBonusPP);
