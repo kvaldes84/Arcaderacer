@@ -1,6 +1,6 @@
 // Physics uses a world-space lateral axis opposite the driver's screen direction:
- // positive world X appears to the left from the chase camera. Convert physical
- // left/right inputs once so touch and gamepad match the keyboard controls.
+// positive world X appears to the left from the chase camera. Convert physical
+// left/right inputs once so touch and gamepad match the keyboard controls.
 export function mapPhysicalControl(control) {
   if (control === 'left') return 'right';
   if (control === 'right') return 'left';
