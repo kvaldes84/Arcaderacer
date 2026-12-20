@@ -94,7 +94,7 @@ export class RaceSim {
           skillOffset,
           risk,
           reactionGain: 0.18 + (1 - risk) * 0.08,
-          speedGain: 1.2
+          speedGain: 1.8
         },
         distance,
         lateral: isPlayer ? 0 : (slot % 2 ? 4.5 : -4.5),
