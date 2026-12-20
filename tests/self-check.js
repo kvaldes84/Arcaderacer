@@ -23,7 +23,7 @@ function checkLockedInStateMachine() {
   const tuning = {
     enabled: true, seedGridPending: true, pendingSeconds: 3, collisionCooldownSeconds: 6,
     stepSeconds: 5, initialBonusPP: 1, stepBonusPP: 1, playerCapPP: 8,
-    npcCaps: { EASY: 2, NORMAL: 3, HARD: 4 },
+    npcCaps: { EASY: 2, NORMAL: 3, HARD: 3 },
     maxGap: 300, taperStartGap: 8, taperFullGap: 65, taperCurve: 1, decayPPPerSecond: 1
   };
   const controller = new LockedInController(tuning, 3);
