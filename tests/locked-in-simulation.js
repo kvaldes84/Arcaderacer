@@ -35,27 +35,29 @@ function choosePlayerControls(sim, profile, step, rng) {
   }
 
   const expert = profile === 'expert';
-  const horizon = expert ? 220 : 90;
+  const horizon = expert ? 260 : 90;
   const laneChoices = expert ? [-7, -3.5, 0, 3.5, 7] : [-5, 0, 5];
   let bestLane = laneChoices[1];
   let bestScore = Infinity;
   for (const lane of laneChoices) {
-    let score = Math.abs(lane - player.lateral) * (expert ? 0.08 : 0.18);
+    let score = Math.abs(lane - player.lateral) * (expert ? 0.14 : 0.18);
     for (const traffic of sim.traffic) {
       const gap = traffic.z - player.distance;
       if (gap < -8 || gap > horizon) continue;
       const side = Math.abs(traffic.lane - lane);
       if (side < (expert ? 5.2 : 4.4)) {
-        score += (expert ? 110 : 22) / Math.max(6, gap + 12);
+        score += (expert ? 150 : 22) / Math.max(6, gap + 12);
+        if (expert && side < 2.8 && gap < 45) score += 260;
       }
     }
     for (const rival of sim.racers) {
       if (!rival.alive || rival.isPlayer) continue;
       const gap = rival.distance - player.distance;
       const side = Math.abs(rival.lateral - lane);
-      if (gap > -25 && gap < horizon && side < (expert ? 5.2 : 3.8)) {
-        score += (expert ? 150 : 15) / Math.max(8, gap + 30);
-        if (Math.abs(gap) < 12) score += expert ? 80 : 12;
+      if (gap > -40 && gap < horizon && side < (expert ? 5.2 : 3.8)) {
+        score += (expert ? 190 : 15) / Math.max(8, gap + 30);
+        if (expert && side < 2.8 && Math.abs(gap) < 45) score += 260;
+        if (Math.abs(gap) < 12) score += expert ? 110 : 12;
       }
     }
     score += (expert ? 0.002 : 0.004) * Math.abs(lane);
@@ -76,7 +78,7 @@ function choosePlayerControls(sim, profile, step, rng) {
       nearestThreat = Math.min(nearestThreat, gap);
     }
   }
-  return { steer, brake: nearestThreat < (expert ? 9 : 8) ? (expert ? 0.4 : 0.25) : 0 };
+  return { steer, brake: nearestThreat < (expert ? 13 : 8) ? (expert ? 0.5 : 0.25) : 0 };
 }
 
 function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = false) {
