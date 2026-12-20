@@ -347,16 +347,24 @@ export class RaceSim {
         if (this.clock - last < CONFIG.NPC.racerContactCooldown) continue;
         this.pairContactAt.set(key, this.clock);
         const direction = Math.sign(xA - xB) || (a.id < b.id ? 1 : -1);
-        // Opponent contact is physical, not merely an avoidance nudge.
-        const impactA = a.physics.collide();
-        const impactB = b.physics.collide();
-        a.physics.addLateralNudge(direction * CONFIG.NPC.racerContactNudge);
-        b.physics.addLateralNudge(-direction * CONFIG.NPC.racerContactNudge);
-        a.lastContactAt = this.clock;
-        b.lastContactAt = this.clock;
+        // A clear rear-end contact penalizes the car doing the ramming, not the
+        // leading car being hit. Side-by-side contact remains a shared incident.
+        const longitudinalGap = a.distance - b.distance;
+        const rearRacer = Math.abs(longitudinalGap) > 0.5
+          ? (longitudinalGap < 0 ? a : b)
+          : null;
+        const affected = rearRacer ? [rearRacer] : [a, b];
+        const impactA = affected.includes(a) ? a.physics.collide() : false;
+        const impactB = affected.includes(b) ? b.physics.collide() : false;
+        for (const racer of affected) {
+          const side = racer === a ? direction : -direction;
+          racer.physics.addLateralNudge(side * CONFIG.NPC.racerContactNudge);
+          racer.lastContactAt = this.clock;
+        }
         this.events.emit('racerContact', {
           racerA: a.id, racerB: b.id, x: (xA + xB) * 0.5,
-          z: (a.distance + b.distance) * 0.5, nudge: 2.5,
+          z: (a.distance + b.distance) * 0.5, nudge: CONFIG.NPC.racerContactNudge,
+          rearRacerId: rearRacer?.id ?? null,
           impactA, impactB
         });
       }
