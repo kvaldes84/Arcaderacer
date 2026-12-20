@@ -77,8 +77,14 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   // The novice recovery scenario starts second: one opponent ahead and three behind.
   // This tests recovery after a pass without changing the game's normal player-last grid.
   if (profile === 'novice') {
-    // Isolate the single scripted vehicle impact from unrelated traffic contacts.
-    sim.traffic.length = 0;
+    // Isolate the scripted recovery case from traffic/pickup contacts without
+    // breaking RaceSim's invariant that its traffic pool contains a pickup obstacle.
+    sim.spawnPickup = () => {};
+    for (const traffic of sim.traffic) {
+      traffic.z = 1e6;
+      traffic.prevZ = traffic.z;
+      traffic.lane = 1e4;
+    }
     const player = sim.getPlayer();
     const npcs = sim.racers.filter(racer => !racer.isPlayer).sort((a, b) => b.distance - a.distance);
     const grid = [npcs[0], player, npcs[1], npcs[2], npcs[3]];
@@ -132,8 +138,6 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         player.physics.speed = CONFIG.CAR.MAX_SPEED;
         player.lockedInCollision = true;
         player.physics.collide();
-        // Isolate one collision; further traffic impacts would correctly restart cooldown.
-        sim.traffic.length = 0;
         if (!delayedRival?.alive) {
           delayedRival = sim.racers.find(racer => racer.alive && racer !== player) || null;
         }
