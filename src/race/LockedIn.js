@@ -47,6 +47,40 @@ export class LockedInController {
     }
   }
 
+  beginGrid(racers, clock = 0) {
+    if (!this.config.enabled || !this.config.seedGridPending) return;
+    this._clock = clock;
+    this.setRacers(racers);
+    let leader = null;
+    for (let i = 0; i < racers.length; i++) {
+      const racer = racers[i];
+      if (racer.alive && (!leader || racer.distance > leader.distance)) leader = racer;
+    }
+    for (let i = 0; i < racers.length; i++) {
+      const racer = racers[i];
+      if (!racer.alive || racer === leader) continue;
+      let nearestAhead = null;
+      let nearestGap = Infinity;
+      for (let j = 0; j < racers.length; j++) {
+        const candidate = racers[j];
+        if (!candidate.alive || candidate === racer || candidate.distance <= racer.distance) continue;
+        const gap = candidate.distance - racer.distance;
+        if (gap < nearestGap) {
+          nearestGap = gap;
+          nearestAhead = candidate;
+        }
+      }
+      if (!nearestAhead) continue;
+      const state = racer.lockedIn || (racer.lockedIn = this.createState());
+      state.mode = LOCKED_IN_STATE.PENDING;
+      state.pendingBy = nearestAhead.id;
+      state.pendingRemaining = this.config.pendingSeconds;
+      state.pendingStartedAt = clock;
+      state.bonusPP = 0;
+      state.stepRemaining = this.config.stepSeconds;
+    }
+  }
+
   createState() {
     return {
       mode: LOCKED_IN_STATE.IDLE, pendingBy: null, pendingRemaining: 0,
