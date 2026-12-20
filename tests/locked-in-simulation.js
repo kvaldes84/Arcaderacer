@@ -201,7 +201,6 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           // Keep the remaining field at plausible, recoverable gaps instead of
           // teleporting every rival 100+ metres ahead of the player.
           let aheadOffset = 20;
-          let directAheadAssigned = false;
           for (const rival of sim.racers) {
             if (!rival.alive || rival === player || rival === delayedRival) continue;
             rival.distance = player.distance + aheadOffset;
@@ -215,7 +214,6 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
             rival.physics.lateralVelocity = 0;
             rival.driver.targetOffset = rival.lateral;
             rival.driver.planTimer = 100;
-            if (!directAheadAssigned) directAheadAssigned = true;
             aheadOffset += 25;
           }
         }
