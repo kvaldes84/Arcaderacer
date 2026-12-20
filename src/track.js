@@ -90,6 +90,32 @@ function createRoadsideGeometry(startZ, offsetX, width, height, offsetY) {
   return geometry;
 }
 
+function mergeRoadsideGeometries(geometries) {
+  const vertexCount = geometries.reduce((n, g) => n + g.attributes.position.count, 0);
+  const indexCount = geometries.reduce((n, g) => n + g.index.count, 0);
+  const positions = new Float32Array(vertexCount * 3);
+  const indices = new Uint32Array(indexCount);
+  let vertexOffset = 0, indexOffset = 0;
+  for (const geometry of geometries) {
+    positions.set(geometry.attributes.position.array, vertexOffset * 3);
+    const source = geometry.index.array;
+    for (let i = 0; i < source.length; i++) indices[indexOffset + i] = source[i] + vertexOffset;
+    vertexOffset += geometry.attributes.position.count;
+    indexOffset += source.length;
+    geometry.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  merged.computeVertexNormals();
+  return merged;
+}
+
+function createPairedRoadsideGeometry(startZ, centerOffsetX, width, height, offsetY) {
+  return mergeRoadsideGeometries([-1, 1].map(sign =>
+    createRoadsideGeometry(startZ, sign * centerOffsetX, width, height, offsetY)));
+}
+
 function setRoadAlignedInstance(mesh, index, worldZ, centerX, centerY, centerZ, offsetX, offsetY) {
   const angle = Math.atan2(roadX(worldZ + 1) - roadX(worldZ - 1), 2);
   const pitch = -Math.atan2(roadY(worldZ + 1) - roadY(worldZ - 1), 2);
@@ -168,33 +194,44 @@ export class Track {
     this.scene.add(this.ground);
     this.updateGround();
 
+    // Reuse immutable materials and instanced base geometries across segments.
+    // Combine each left/right pair into one mesh per material.
+    this.roadMaterials = {
+      road: material(0x41475f, false),
+      shoulder: material(0xf1eee7, false),
+      edge: material(0xffffff, false),
+      barrier: material(0x9aa5ad, false),
+      strip: material(0xffffff),
+      post: material(0x68737c),
+      dash: material(0xf6f1d8)
+    };
+    this.roadDetailGeometries = {
+      strip: new THREE.BoxGeometry(1.5, 0.06, 5),
+      post: new THREE.BoxGeometry(0.2, 1.05, 0.22),
+      dash: new THREE.BoxGeometry(0.14, 0.045, 7)
+    };
+
     for (let i = 0; i < C.SEGMENT_COUNT; i++) {
+      const startZ = i * C.SEGMENT_LENGTH;
       const group = new THREE.Group();
-      const roadMesh = new THREE.Mesh(createRoadGeometry(i * C.SEGMENT_LENGTH), material(0x41475f, false));
+      const roadMesh = new THREE.Mesh(createRoadGeometry(startZ), this.roadMaterials.road);
       group.add(roadMesh);
       const detailGroup = new THREE.Group();
       group.add(detailGroup);
-      const shoulders = [-11.6, 11.6].map(x =>
-        new THREE.Mesh(createRoadsideGeometry(i * C.SEGMENT_LENGTH, x, 1.5, 0.34, 0.02), material(0xf1eee7, false)));
-      const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.06, 5), material(0xffffff), 24);
-      const edges = [-9.8, 9.8].map(x =>
-        new THREE.Mesh(createRoadsideGeometry(i * C.SEGMENT_LENGTH, x, 0.16, 0.05, 0.2), material(0xffffff, false)));
-      const barriers = [-C.BARRIER_CENTER, C.BARRIER_CENTER].map(x =>
-        new THREE.Mesh(createRoadsideGeometry(i * C.SEGMENT_LENGTH, x, C.BARRIER_THICKNESS, 0.24, 1.02), material(0x9aa5ad, false)));
-      const barrierPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 1.05, 0.22), material(0x68737c), 24);
-      const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.045, 7), material(0xf6f1d8), 16);
-      for (const mesh of [...shoulders, ...edges, ...barriers]) detailGroup.add(mesh);
-      detailGroup.add(strips, barrierPosts, dashes);
-      // These curved meshes move as complete 120-unit segments. Avoid false
-      // negatives from per-mesh frustum bounds as the segment is repositioned.
-      const roadMeshes = [roadMesh, ...shoulders, ...edges, ...barriers, strips, barrierPosts, dashes];
+      const shoulder = new THREE.Mesh(createPairedRoadsideGeometry(startZ, 11.6, 1.5, 0.34, 0.02), this.roadMaterials.shoulder);
+      const strips = new THREE.InstancedMesh(this.roadDetailGeometries.strip, this.roadMaterials.strip, 24);
+      const edge = new THREE.Mesh(createPairedRoadsideGeometry(startZ, 9.8, 0.16, 0.05, 0.2), this.roadMaterials.edge);
+      const barrier = new THREE.Mesh(createPairedRoadsideGeometry(startZ, C.BARRIER_CENTER, C.BARRIER_THICKNESS, 0.24, 1.02), this.roadMaterials.barrier);
+      const barrierPosts = new THREE.InstancedMesh(this.roadDetailGeometries.post, this.roadMaterials.post, 24);
+      const dashes = new THREE.InstancedMesh(this.roadDetailGeometries.dash, this.roadMaterials.dash, 16);
+      detailGroup.add(shoulder, edge, barrier, strips, barrierPosts, dashes);
+      // Keep culling disabled for recycled curved segments; see regression coverage.
+      const roadMeshes = [roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes];
       for (const mesh of roadMeshes) mesh.frustumCulled = false;
       this.scene.add(group);
       this.segments.push({
-        group, detailGroup, roadMesh, shoulders, edges, barriers, strips, barrierPosts, dashes,
-        start: i * C.SEGMENT_LENGTH,
-        geometryStart: i * C.SEGMENT_LENGTH,
-        detailsInitialized: false
+        group, detailGroup, roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes,
+        start: startZ, geometryStart: startZ, detailsInitialized: false
       });
     }
   }
@@ -370,17 +407,14 @@ export class Track {
       segment.group.position.set(centerX, centerY, z);
       segment.group.rotation.set(0, 0, 0);
       if (segmentGeometryChanged) {
-        for (let side = 0; side < 2; side++) {
-          const sign = side === 0 ? -1 : 1;
-          for (const [mesh, offsetX, width, height, offsetY] of [
-            [segment.shoulders[side], sign * 11.6, 1.5, 0.34, 0.02],
-            [segment.edges[side], sign * 9.8, 0.16, 0.05, 0.2],
-            [segment.barriers[side], sign * C.BARRIER_CENTER, C.BARRIER_THICKNESS, 0.24, 1.02]
-          ]) {
-            const oldGeometry = mesh.geometry;
-            mesh.geometry = createRoadsideGeometry(segment.start, offsetX, width, height, offsetY);
-            oldGeometry.dispose();
-          }
+        for (const [mesh, offsetX, width, height, offsetY] of [
+          [segment.shoulder, 11.6, 1.5, 0.34, 0.02],
+          [segment.edge, 9.8, 0.16, 0.05, 0.2],
+          [segment.barrier, C.BARRIER_CENTER, C.BARRIER_THICKNESS, 0.24, 1.02]
+        ]) {
+          const oldGeometry = mesh.geometry;
+          mesh.geometry = createPairedRoadsideGeometry(segment.start, offsetX, width, height, offsetY);
+          oldGeometry.dispose();
         }
       }
       // Instance bounds must be computed only after their transforms are populated.
