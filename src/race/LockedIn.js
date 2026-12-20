@@ -193,13 +193,15 @@ export class LockedInController {
         continue;
       }
 
-      const aheadGap = leader && leader !== racer
-        ? racers.reduce((nearest, candidate) => {
-          if (!candidate.alive || candidate.distance <= racer.distance) return nearest;
+      let aheadGap = Infinity;
+      if (leader && leader !== racer) {
+        for (let j = 0; j < racers.length; j++) {
+          const candidate = racers[j];
+          if (!candidate.alive || candidate.distance <= racer.distance) continue;
           const gap = candidate.distance - racer.distance;
-          return gap < nearest ? gap : nearest;
-        }, Infinity)
-        : Infinity;
+          if (gap < aheadGap) aheadGap = gap;
+        }
+      }
 
       if (state.mode === LOCKED_IN_STATE.PENDING) {
         if (state.pendingStartedAt !== clock) state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
