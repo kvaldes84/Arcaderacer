@@ -473,8 +473,10 @@ export class RaceSim {
         // Preserve the race governor's pacing decisions, but give every NPC the
         // same 100% top-speed ceiling as the player. Locked In adds pp on top.
         const speedLimit = CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100);
-        const target = this.lockedInEnabled
-          ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
+        const lockedInMode = racer.lockedIn?.mode;
+        const target = this.lockedInEnabled &&
+          (lockedInMode === 'Active' || lockedInMode === 'Decaying')
+          ? speedLimit
           : this.fullSpeedNpcBaseline ? CONFIG.CAR.MAX_SPEED : legacyTarget;
         controls = racer.driver.update(this, racer, dt, target, speedLimit);
       } else if (this.lockedInEnabled) {
