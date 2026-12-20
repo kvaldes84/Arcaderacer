@@ -301,6 +301,7 @@ const report = {
   },
   playerProfiles: profiles
 };
+console.log('LOCKED_IN_SIMULATION_REPORT ' + JSON.stringify(report));
 const expertWinRate = profiles.expert.lockedIn.winRate;
 const averageContention = profiles.average.lockedIn.within300mShare;
 const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
@@ -317,4 +318,4 @@ if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 || noviceRecoveryRate <
 if (aiLockedInSummary.averageGap > 100 || aiLockedInSummary.maximumGap > 400 || aiLockedInSummary.winnerSpread > 30) {
   throw new Error('Locked In tuning failed: AI-only field spread exceeds the runaway-opponent guardrails.');
 }
-console.log('LOCKED_IN_SIMULATION_REPORT ' + JSON.stringify(report));
+
