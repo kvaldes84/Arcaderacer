@@ -40,7 +40,8 @@
 - RaceSim accepts an explicit equalBaseline option. When enabled, NPC pacing floor becomes 1.0, making the NPC target speed clamp exactly to the shared 100% maximum. When disabled, the existing 0.97 floor is retained.
 - Game passes the runtime feature flag into RaceSim at each heat start. A toggle change takes effect on the next heat/race; this is documented to avoid changing physics mid-heat.
 - Added regression coverage for flag-on 100% NPC targets and flag-off 97% floor.
-- Test status: pending CI. This work is separate from the Gate 1 branch and must not be merged/deployed before Gate 1 passes.
+- Added a focused regression test for flag-on target speed and flag-off legacy floor; corrected the assertion before finalizing.
+- Test status: source changes committed; GitHub Actions checks have not yet appeared for this branch. Do not treat Stage 2 as validated. This work is separate from the Gate 1 branch and must not be merged/deployed before Gate 1 passes.
 
 ### Stage 1 — Flag, config, and debug tools
 - Work branch: feature/locked-in-stage1.
