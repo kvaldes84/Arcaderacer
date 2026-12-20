@@ -72,7 +72,7 @@ function checkLockedInStateMachine() {
   // Leaving the qualifying window clears stored charge, preventing sandbagging.
   rival.distance = player.distance + CONFIG.LOCKED_IN.maxGap + CONFIG.LOCKED_IN.bumperClearance + 1;
   controller.update([player, rival], 1 / 60, 200);
-  assert.equal(player.lockedIn.bonusPP, 0);
+  assert.equal(player.lockedIn.bonusPP, 0, `outside-window charge reset (mode=${player.lockedIn.mode}, gap=${rival.distance - player.distance}, max=${controller.config.maxGap}, clearance=${controller.config.bumperClearance})`);
   assert.equal(controller.bonusFor(player), 0);
   rival.distance = 150;
 
