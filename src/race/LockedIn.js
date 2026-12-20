@@ -30,6 +30,22 @@ export class LockedInController {
     };
   }
 
+  activate(racer, state, clock) {
+    state.mode = LOCKED_IN_STATE.ACTIVE;
+    state.bonusPP = Math.min(this.capFor(racer), this.config.initialBonusPP);
+    state.stepRemaining = this.config.stepSeconds;
+    state.activeDuration = 0;
+    this.metrics.activations++;
+    if (racer.isPlayer) this.metrics.playerActivations++;
+    else this.metrics.npcActivations++;
+    racer.lockedInActivatedAt = clock;
+    racer.lockedInActivationCount = (racer.lockedInActivationCount || 0) + 1;
+    racer.lockedInActivationPlace = racer.place;
+    racer.lockedInFinishBonus = 0;
+    racer.lockedInWasActive = true;
+    racer.lockedInActivationEvent = true;
+  }
+
   passed(racer, other, state) {
     if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
       state.pendingBy = other.id;
@@ -140,8 +156,7 @@ export class LockedInController {
         if (state.cooldownStartedAt !== clock) state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
         if (state.cooldownRemaining <= 0) {
           if (state.qualifiedAfterCooldown && state.pendingBy) {
-            state.mode = LOCKED_IN_STATE.PENDING;
-            state.pendingRemaining = this.config.pendingSeconds;
+            this.activate(racer, state, clock);
           } else {
             state.mode = LOCKED_IN_STATE.IDLE;
           }
@@ -162,19 +177,7 @@ export class LockedInController {
       if (state.mode === LOCKED_IN_STATE.PENDING) {
         if (state.pendingStartedAt !== clock) state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
         if (state.pendingRemaining <= 0 && aheadGap < Infinity) {
-          state.mode = LOCKED_IN_STATE.ACTIVE;
-          state.bonusPP = Math.min(this.capFor(racer), this.config.initialBonusPP);
-          state.stepRemaining = this.config.stepSeconds;
-          state.activeDuration = 0;
-          this.metrics.activations++;
-          if (racer.isPlayer) this.metrics.playerActivations++;
-          else this.metrics.npcActivations++;
-          racer.lockedInActivatedAt = clock;
-          racer.lockedInActivationCount = (racer.lockedInActivationCount || 0) + 1;
-          racer.lockedInActivationPlace = racer.place;
-          racer.lockedInFinishBonus = 0;
-          racer.lockedInWasActive = true;
-          racer.lockedInActivationEvent = true;
+          this.activate(racer, state, clock);
         }
       } else if (state.mode === LOCKED_IN_STATE.ACTIVE) {
         if (racer === leader) {
