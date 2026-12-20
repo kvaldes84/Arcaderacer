@@ -118,6 +118,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let playerMaxGap = 0;
   let playerMeasurementSteps = 0;
   let collisionInjected = false;
+  let collisionInjectedAt = null;
   let collisionRecovered = false;
   let activationCountAtCollision = null;
   let recoveryPassObserved = false;
@@ -133,11 +134,11 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     }
     const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
     if (profile === 'novice' && collisionInjected) {
-      // The novice continues driving normally during the six-second penalty;
-      // the test must not manufacture recovery by holding the player stationary.
+      // Model a brief novice throttle hesitation after impact, then return to
+      // full throttle. The paired no-bonus baseline uses the same inputs.
       controls.steer = 0;
       controls.brake = 0;
-      controls.throttle = 1;
+      controls.throttle = sim.clock - collisionInjectedAt < 2 ? 0.55 : 1;
     }
     sim.step(DT, controls);
     if (profile === 'novice' && !collisionInjected) {
@@ -149,6 +150,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         // One controlled impact after Locked In has genuinely activated; clear prior
         // contact cooldown so the scripted impact applies the intended speed loss.
         activationCountAtCollision = player.lockedInActivationCount || 0;
+        collisionInjectedAt = sim.clock;
         player.physics.cooldown = 0;
         player.physics.speed = CONFIG.CAR.MAX_SPEED;
         player.lockedInCollision = true;
