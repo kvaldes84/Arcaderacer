@@ -477,15 +477,16 @@ export class RaceSim {
 
       let controls = playerControls;
       if (!racer.isPlayer) {
-        const legacyTarget = this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
+        const legacyTarget = this.fullSpeedNpcBaseline
+          ? CONFIG.CAR.MAX_SPEED
+          : this.governorTargets.get(racer.id) ?? CONFIG.CAR.MAX_SPEED;
         const bonusPP = this.lockedInEnabled ? this.lockedIn.bonusFor(racer) : 0;
-        // Preserve the race governor's position-based pacing while giving every
-        // NPC the same 100% hard speed ceiling as the player. Locked In adds pp
-        // to the target and ceiling; disabling it restores the legacy 97% floor.
+        // Locked In enables a true 100% NPC baseline, then adds the effective
+        // bonus to both target and hard cap. Turning it off restores legacy pacing.
         const speedLimit = CONFIG.CAR.MAX_SPEED * (1 + bonusPP / 100);
         const target = this.lockedInEnabled
           ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
-          : this.fullSpeedNpcBaseline ? CONFIG.CAR.MAX_SPEED : legacyTarget;
+          : legacyTarget;
         controls = racer.driver.update(this, racer, dt, target, speedLimit);
       } else if (this.lockedInEnabled) {
         const playerControlsTarget = this.playerLockedInControls;
