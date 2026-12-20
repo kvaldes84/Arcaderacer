@@ -1,0 +1,191 @@
+import { RaceSim } from '../src/race/RaceSim.js';
+import { createRng } from '../src/rng/mulberry32.js';
+
+const DT = 1 / 30;
+const MAX_STEPS = 24000;
+const WITHIN_GAP = 300;
+
+function roster(includePlayer) {
+  const entries = Array.from({ length: includePlayer ? 4 : 5 }, (_, index) => ({
+    id: 'npc-' + (index + 1),
+    name: 'AI-' + (index + 1),
+    isPlayer: false,
+    skillSeed: (index + 1) / 8,
+    livery: 0x3f9eff,
+    style: index % 3
+  }));
+  if (includePlayer) entries.push({ id: 'player', name: 'YOU', isPlayer: true, livery: 0xff315f, style: 0 });
+  return entries;
+}
+
+function choosePlayerControls(sim, profile, step, rng) {
+  const player = sim.getPlayer();
+  if (profile === 'novice') {
+    const phase = step % 420;
+    return {
+      steer: phase < 95 ? -0.52 : phase > 260 && phase < 355 ? 0.52 : 0,
+      brake: phase > 198 && phase < 210 ? 0.35 : 0
+    };
+  }
+
+  const horizon = profile === 'expert' ? 115 : 72;
+  const laneChoices = [-5, 0, 5];
+  let bestLane = laneChoices[1];
+  let bestScore = Infinity;
+  for (const lane of laneChoices) {
+    let score = Math.abs(lane - player.lateral) * (profile === 'expert' ? 0.12 : 0.18);
+    for (const traffic of sim.traffic) {
+      const gap = traffic.z - player.distance;
+      if (gap < -8 || gap > horizon) continue;
+      const side = Math.abs(traffic.lane - lane);
+      if (side < 4.4) score += (profile === 'expert' ? 34 : 22) / Math.max(5, gap + 8);
+    }
+    for (const rival of sim.racers) {
+      if (!rival.alive || rival.isPlayer) continue;
+      const gap = Math.abs(rival.distance - player.distance);
+      if (gap < 38 && Math.abs(rival.lateral - lane) < 3.8) {
+        score += (profile === 'expert' ? 24 : 15) / Math.max(4, gap);
+      }
+    }
+    score += (profile === 'expert' ? 0.002 : 0.004) * Math.abs(lane);
+    if (score < bestScore) { bestScore = score; bestLane = lane; }
+  }
+  const steer = Math.max(-1, Math.min(1, (bestLane - player.lateral) * (profile === 'expert' ? 0.22 : 0.16)));
+  const nearestThreat = sim.traffic.reduce((nearest, traffic) => {
+    const gap = traffic.z - player.distance;
+    if (gap < 0 || gap > 15 || Math.abs(traffic.lane - player.lateral) > 3.4) return nearest;
+    return Math.min(nearest, gap);
+  }, Infinity);
+  return { steer, brake: nearestThreat < (profile === 'expert' ? 5 : 8) ? 0.25 : 0 };
+}
+
+function runRace(seed, enabled, profile = null) {
+  const sim = new RaceSim({
+    seed,
+    roster: roster(!!profile),
+    difficulty: 'NORMAL',
+    lockedInEnabled: enabled
+  });
+  const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
+  const startPosition = new Map(starting.map((racer, index) => [racer.id, index + 1]));
+  const rng = createRng((seed ^ 0x5A17E) >>> 0);
+  let steps = 0;
+  let gapSum = 0;
+  let maxGap = 0;
+  let leadSteps = 0;
+  let withinSteps = 0;
+  let playerGapSum = 0;
+  let playerMaxGap = 0;
+
+  sim.start();
+  while (!sim.finished && steps < MAX_STEPS) {
+    const controls = profile ? choosePlayerControls(sim, profile, steps, rng) : {};
+    sim.step(DT, controls);
+    let leader = -Infinity;
+    let last = Infinity;
+    for (const racer of sim.racers) {
+      if (!racer.alive) continue;
+      leader = Math.max(leader, racer.distance);
+      last = Math.min(last, racer.distance);
+    }
+    const fieldGap = Number.isFinite(leader - last) ? leader - last : 0;
+    gapSum += fieldGap;
+    maxGap = Math.max(maxGap, fieldGap);
+    if (profile) {
+      const player = sim.getPlayer();
+      const playerGap = Math.max(0, leader - player.distance);
+      playerGapSum += playerGap;
+      playerMaxGap = Math.max(playerMaxGap, playerGap);
+      if (playerGap <= 0.001) leadSteps++;
+      if (playerGap <= WITHIN_GAP) withinSteps++;
+    }
+    steps++;
+  }
+  if (!sim.finished) sim.director.finish();
+  const winner = sim.result.order[0];
+  return {
+    seed, enabled, profile, steps,
+    order: sim.result.order,
+    winnerId: winner.id,
+    winnerStartPosition: startPosition.get(winner.id),
+    avgFieldGap: gapSum / Math.max(1, steps),
+    maxFieldGap: maxGap,
+    playerPlace: profile ? sim.result.order.find(entry => entry.id === 'player').place : null,
+    playerAvgGap: profile ? playerGapSum / Math.max(1, steps) : null,
+    playerMaxGap: profile ? playerMaxGap : null,
+    leadShare: profile ? leadSteps / Math.max(1, steps) : null,
+    withinGapShare: profile ? withinSteps / Math.max(1, steps) : null,
+    lockedIn: sim.result.lockedIn
+  };
+}
+
+function summarizeAi(results) {
+  const winsByStart = [1, 2, 3, 4, 5].map(position => ({
+    position,
+    wins: results.filter(race => race.winnerStartPosition === position).length
+  }));
+  return {
+    races: results.length,
+    winsByStart,
+    averageGap: results.reduce((sum, race) => sum + race.avgFieldGap, 0) / results.length,
+    maximumGap: Math.max(...results.map(race => race.maxFieldGap)),
+    winnerSpread: Math.max(...winsByStart.map(item => item.wins)) -
+      Math.min(...winsByStart.map(item => item.wins))
+  };
+}
+
+function summarizePlayer(results) {
+  return {
+    races: results.length,
+    winRate: results.filter(race => race.playerPlace === 1).length / results.length,
+    averageFinish: results.reduce((sum, race) => sum + race.playerPlace, 0) / results.length,
+    averageGap: results.reduce((sum, race) => sum + race.playerAvgGap, 0) / results.length,
+    maximumGap: Math.max(...results.map(race => race.playerMaxGap)),
+    leadShare: results.reduce((sum, race) => sum + race.leadShare, 0) / results.length,
+    within300mShare: results.reduce((sum, race) => sum + race.withinGapShare, 0) / results.length
+  };
+}
+
+const aiBaseline = [];
+const aiLockedIn = [];
+for (let seed = 0xA110; seed < 0xA110 + 100; seed++) {
+  aiBaseline.push(runRace(seed, false));
+  aiLockedIn.push(runRace(seed, true));
+}
+
+const profiles = {};
+for (const profile of ['novice', 'average', 'expert']) {
+  const baseline = [];
+  const enabled = [];
+  for (let i = 0; i < 20; i++) {
+    const seed = 0xC000 + i * 17;
+    baseline.push(runRace(seed, false, profile));
+    enabled.push(runRace(seed, true, profile));
+  }
+  const before = summarizePlayer(baseline);
+  const after = summarizePlayer(enabled);
+  profiles[profile] = {
+    before,
+    after,
+    finishPositionImprovement: before.averageFinish - after.averageFinish,
+    winRateChange: after.winRate - before.winRate
+  };
+}
+
+const report = {
+  methodology: {
+    aiOnlyRacesPerConfiguration: 100,
+    pairedSeeds: true,
+    playerProfileRacesPerConfiguration: 20,
+    profiles: ['novice', 'average', 'expert'],
+    fixedStepSeconds: DT,
+    qualifyingGapMeters: WITHIN_GAP,
+    maxStepsPerRace: MAX_STEPS
+  },
+  aiOnly: {
+    legacy97Percent: summarizeAi(aiBaseline),
+    lockedIn: summarizeAi(aiLockedIn)
+  },
+  playerProfiles: profiles
+};
+console.log('LOCKED_IN_SIMULATION_REPORT ' + JSON.stringify(report));
