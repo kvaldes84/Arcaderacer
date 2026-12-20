@@ -26,6 +26,7 @@ export class RaceSim {
     heat = 1,
     roster = null,
     difficulty = 'NORMAL',
+    equalBaseline = false,
     ruleset = RULESET,
     roadXAt = () => 0
   } = {}) {
@@ -57,6 +58,7 @@ export class RaceSim {
     this.traffic = this.createTraffic();
     const pacingConfig = {
       ...CONFIG.RACE_PACING,
+      floorFrac: equalBaseline ? 1 : CONFIG.RACE_PACING.floorFrac,
       behindBonus: this.difficultySettings.pacingCatchup,
       aheadPenalty: this.difficultySettings.pacingAheadPenalty
     };
