@@ -344,7 +344,7 @@ export class Game {
     state.markerInterval = 1;
     state.unitsPerMile = CONFIG.GAME.GAME_UNITS_PER_MILE;
     state.lockedInMode = player.lockedIn?.mode || 'Idle';
-    state.lockedInBonusPP = player.lockedIn?.bonusPP || 0;
+    state.lockedInBonusPP = this.raceSim.lockedIn?.bonusFor(player) || 0;
     state.lockedInAppliedBonusPP = player.lockedIn ? this.raceSim.lockedIn.bonusFor(player) : 0;
     const currentHeatLockedIn = !!this.raceSim?.lockedInEnabled;
     state.lockedInEnabled = currentHeatLockedIn;
