@@ -56,6 +56,7 @@ export const CONFIG = Object.freeze({
   DIFFICULTY,
   LOCKED_IN: {
     enabled: false,
+    seedGridPending: true,
     pendingSeconds: 3,
     collisionCooldownSeconds: 6,
     stepSeconds: 5,
@@ -66,7 +67,7 @@ export const CONFIG = Object.freeze({
     npcCaps: { EASY: 1, NORMAL: 5, HARD: 2 },
     maxGap: 500,
     bumperClearance: 4.2,
-    gapLateralWindow: 2.5,
+    gapLateralWindow: 5,
     taperStartGap: 0,
     taperFullGap: 20,
     taperCurve: 0.35,
