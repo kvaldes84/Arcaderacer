@@ -148,6 +148,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           // passes in an adjacent lane while the player is still speed-limited.
           player.physics.lateral = 0;
           player.physics.lateralVelocity = 0;
+          player.physics.spin = 0;
           player.lateral = 0;
           player.physics.barrierCooldown = 100;
           delayedRival.distance = player.distance - 8;
@@ -157,10 +158,13 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           delayedRival.physics.speed = CONFIG.CAR.MAX_SPEED;
           delayedRival.physics.lateral = 5.5;
           delayedRival.physics.lateralVelocity = 0;
+          delayedRival.physics.spin = 0;
           delayedRival.lateral = 5.5;
           delayedRival.previousLateral = 5.5;
-          delayedRival.lateral = 3;
           delayedRival.physics.barrierCooldown = 100;
+          delayedRival.driver.targetOffset = 5.5;
+          delayedRival.driver.planTimer = 100;
+          delayedRival.driver.brake = false;
           let aheadOffset = 100;
           for (const rival of sim.racers) {
             if (!rival.alive || rival === player || rival === delayedRival) continue;
