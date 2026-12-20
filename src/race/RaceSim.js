@@ -66,6 +66,7 @@ export class RaceSim {
     this.governor = new RacePaceGovernor(pacingConfig);
     this.lockedIn = new LockedInController({ ...CONFIG.LOCKED_IN, enabled: this.lockedInEnabled }, CONFIG.LOCKED_IN.npcCaps[this.difficulty]);
     this.lockedIn.setRacers(this.racers);
+    this.playerLockedInControls = { left: false, right: false, brake: false, throttle: undefined, steer: undefined, maxSpeed: CONFIG.CAR.MAX_SPEED };
     this.director = new RaceDirector(this);
   }
 
@@ -170,6 +171,11 @@ export class RaceSim {
 
   getPlayer() {
     return this.racers.find(racer => racer.isPlayer);
+  }
+
+  setLockedInEnabled(enabled) {
+    this.lockedInEnabled = !!enabled;
+    this.lockedIn.setEnabled(this.lockedInEnabled);
   }
 
   spawnPickup(interval, startDistance) {
@@ -464,7 +470,14 @@ export class RaceSim {
           : legacyTarget;
         controls = racer.driver.update(this, racer, dt, target);
       } else if (this.lockedInEnabled) {
-        controls = { ...playerControls, maxSpeed: CONFIG.CAR.MAX_SPEED * (1 + this.lockedIn.bonusFor(racer) / 100) };
+        const playerControlsTarget = this.playerLockedInControls;
+        playerControlsTarget.left = !!playerControls.left;
+        playerControlsTarget.right = !!playerControls.right;
+        playerControlsTarget.brake = playerControls.brake || false;
+        playerControlsTarget.throttle = playerControls.throttle;
+        playerControlsTarget.steer = playerControls.steer;
+        playerControlsTarget.maxSpeed = CONFIG.CAR.MAX_SPEED * (1 + this.lockedIn.bonusFor(racer) / 100);
+        controls = playerControlsTarget;
       }
 
       const barrierImpactSerial = racer.physics.barrierImpactSerial;
@@ -556,7 +569,8 @@ export class RaceSim {
         alive: racer.alive,
         place: racer.place,
         closeCalls: racer.closeCallCount,
-        pickups: racer.pickupCount
+        pickups: racer.pickupCount,
+        lockedIn: racer.lockedIn ? { mode: racer.lockedIn.mode, bonusPP: Number(racer.lockedIn.bonusPP.toFixed(5)), pendingRemaining: Number(racer.lockedIn.pendingRemaining.toFixed(5)), cooldownRemaining: Number(racer.lockedIn.cooldownRemaining.toFixed(5)), stepRemaining: Number(racer.lockedIn.stepRemaining.toFixed(5)) } : null
       })),
       traffic: this.traffic.map(car => ({
         id: car.id, z: Number(car.z.toFixed(5)), lane: car.lane, speed: Number(car.speed.toFixed(5))
