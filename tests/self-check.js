@@ -73,7 +73,7 @@ function checkLockedInStateMachine() {
     lockedIn: noCorridorController.createState()
   };
   const noCorridorRacers = [noCorridorPlayer, noCorridorLeader];
-  noCorridorController.beginGrid(noCorridorRacers, 0);
+  noCorridorController.setRacers(noCorridorRacers);
   noCorridorController.update(noCorridorRacers, 1 / 60, 0.1);
   assert.equal(noCorridorPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING,
     'an actual longitudinal pass starts Pending even when the passer is outside the gap corridor');
