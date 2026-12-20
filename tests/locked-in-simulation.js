@@ -35,19 +35,19 @@ function choosePlayerControls(sim, profile, step, rng) {
   }
 
   const expert = profile === 'expert';
-  const horizon = expert ? 260 : 90;
-  const laneChoices = expert ? [-7, -3.5, 0, 3.5, 7] : [-5, 0, 5];
+  const horizon = expert ? 180 : 90;
+  const laneChoices = expert ? [-5, -2.5, 0, 2.5, 5] : [-5, 0, 5];
   let bestLane = laneChoices[1];
   let bestScore = Infinity;
   for (const lane of laneChoices) {
-    let score = Math.abs(lane - player.lateral) * (expert ? 0.14 : 0.18);
+    let score = Math.abs(lane - player.lateral) * (expert ? 0.1 : 0.18);
     for (const traffic of sim.traffic) {
       const gap = traffic.z - player.distance;
       if (gap < -8 || gap > horizon) continue;
       const side = Math.abs(traffic.lane - lane);
       if (side < (expert ? 5.2 : 4.4)) {
-        score += (expert ? 150 : 22) / Math.max(6, gap + 12);
-        if (expert && side < 2.8 && gap < 45) score += 260;
+        score += (expert ? 180 : 22) / Math.max(6, gap + 12);
+        if (expert && side < 2.8 && gap < 45) score += 350;
       }
     }
     for (const rival of sim.racers) {
@@ -55,17 +55,17 @@ function choosePlayerControls(sim, profile, step, rng) {
       const gap = rival.distance - player.distance;
       const side = Math.abs(rival.lateral - lane);
       if (gap > -40 && gap < horizon && side < (expert ? 5.2 : 3.8)) {
-        score += (expert ? 190 : 15) / Math.max(8, gap + 30);
-        if (expert && side < 2.8 && Math.abs(gap) < 12) score += 260;
+        score += (expert ? 220 : 15) / Math.max(8, gap + 30);
+        if (expert && side < 2.8 && Math.abs(gap) < 12) score += 350;
         if (expert && gap > 10 && gap <= CONFIG.LOCKED_IN.maxGap &&
-            side <= CONFIG.LOCKED_IN.gapLateralWindow) score -= 8;
+            side <= CONFIG.LOCKED_IN.gapLateralWindow) score -= 2;
         if (Math.abs(gap) < 12) score += expert ? 110 : 12;
       }
     }
     score += (expert ? 0.002 : 0.004) * Math.abs(lane);
     if (score < bestScore) { bestScore = score; bestLane = lane; }
   }
-  const steer = Math.max(-1, Math.min(1, (bestLane - player.lateral) * (expert ? 0.3 : 0.16)));
+  const steer = Math.max(-1, Math.min(1, (bestLane - player.lateral) * (expert ? 0.22 : 0.16)));
   let nearestThreat = Infinity;
   for (const traffic of sim.traffic) {
     const gap = traffic.z - player.distance;
@@ -80,7 +80,7 @@ function choosePlayerControls(sim, profile, step, rng) {
       nearestThreat = Math.min(nearestThreat, gap);
     }
   }
-  return { steer, brake: nearestThreat < (expert ? 13 : 8) ? (expert ? 0.5 : 0.25) : 0 };
+  return { steer, brake: nearestThreat < (expert ? 10 : 8) ? (expert ? 0.35 : 0.25) : 0 };
 }
 
 function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = false) {
@@ -487,6 +487,10 @@ const averageContention = profiles.average.lockedIn.withinMaxGapOfLeaderShare;
 const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
 const aiLockedInSummary = report.aiOnly.lockedIn;
 const lastGridWinRate = aiLockedInSummary.winsByStart.find(item => item.position === 5)?.winRate ?? 0;
+const expertCollisionExitRate = profiles.expert.lockedIn.lockedInTelemetry.player.collisionExitRate;
+if (expertCollisionExitRate > 0.5) {
+  throw new Error('Locked In tuning failed: clean expert collision-exit rate must remain at or below 50%.');
+}
 if (expertWinRate < 0.5) {
   throw new Error('Locked In tuning failed: clean expert must win a majority of races.');
 }
