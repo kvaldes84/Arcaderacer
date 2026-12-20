@@ -10,6 +10,7 @@ import { NpcPlanner } from '../src/ai/NpcPlanner.js';
 import { NpcDriver } from '../src/ai/NpcDriver.js';
 import { RacePaceGovernor } from '../src/ai/YoYoGovernor.js';
 import { ScreenManager } from '../src/ui/ScreenManager.js';
+import { speedToDisplayMph } from '../src/hud.js';
 import { mapPhysicalControl, Input } from '../src/input.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
@@ -516,8 +517,16 @@ function checkYoYoReferenceAndLimits() {
   npc.aiProfile = { skillOffset: 0.03 };
   npc.physics.speed = 0;
   const target = governor.targetFor(npc, reference);
+  assert.ok(CONFIG.RACE_PACING.floorFrac >= 0.97,
+    'NPC pace floor keeps the opening speed within three percent of the player cap');
   assert.ok(target >= CONFIG.CAR.MAX_SPEED * CONFIG.RACE_PACING.floorFrac);
   assert.ok(target <= CONFIG.CAR.MAX_SPEED, 'race pacing enforces the shared top-speed ceiling');
+  const launchDriver = new NpcDriver({ reactionGain: 0.2, speedGain: 1.8 }, () => 0);
+  launchDriver.planTimer = 1;
+  npc.physics.speed = 0;
+  const launchControls = launchDriver.update({ traffic: [], racers: [npc], roadXAt: () => 0 }, npc, 1 / 60, CONFIG.CAR.MAX_SPEED * 0.97);
+  assert.equal(launchControls.throttle, 1,
+    'NPCs receive full launch acceleration instead of falling behind at the start');
 
   reference.distance = 1000;
   npc.distance = 700;
@@ -529,6 +538,11 @@ function checkYoYoReferenceAndLimits() {
     'a trailing NPC may reach but never exceed player top speed');
   npc.physics.update(1 / 60, { throttle: 1, maxSpeed: CONFIG.CAR.MAX_SPEED });
   assert.ok(npc.physics.speed <= CONFIG.CAR.MAX_SPEED, 'NPC physics enforces the common vehicle top speed');
+}
+
+function checkSpeedDisplayCalibration() {
+  assert.equal(speedToDisplayMph(CONFIG.CAR.MAX_SPEED, CONFIG.TIME.UNITS_PER_MILE), 94,
+    'the HUD should show about 94 mph at the current visually calibrated top speed');
 }
 
 function checkNpcPassingCommitment() {
@@ -1026,6 +1040,7 @@ checkRacerContactIsPhysical();
 checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkNpcPassingCommitment();
+checkSpeedDisplayCalibration();
 checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();
 checkVehicleAndSceneryGroundContact();
