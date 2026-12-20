@@ -173,13 +173,15 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           delayedRival.driver.planTimer = 100;
           delayedRival.driver.brake = false;
           sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
-          let aheadOffset = 100;
+          // Keep the remaining field at plausible, recoverable gaps instead of
+          // teleporting every rival 100+ metres ahead of the player.
+          let aheadOffset = 20;
           for (const rival of sim.racers) {
             if (!rival.alive || rival === player || rival === delayedRival) continue;
             rival.distance = player.distance + aheadOffset;
             rival.previousDistance = rival.distance;
             rival.physics.barrierCooldown = 100;
-            aheadOffset += 40;
+            aheadOffset += 25;
           }
         }
         collisionInjected = true;
