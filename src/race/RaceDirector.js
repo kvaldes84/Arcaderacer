@@ -167,6 +167,7 @@ export class RaceDirector {
       }])),
       winnerId: this.sim.winnerId
     };
+    this.sim.events.emit('lockedInTelemetry', this.sim.result.lockedIn);
     this.sim.events.emit('heatEnd', this.sim.result);
   }
 }
