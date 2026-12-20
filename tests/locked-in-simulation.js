@@ -306,6 +306,7 @@ const expertWinRate = profiles.expert.lockedIn.winRate;
 const averageContention = profiles.average.lockedIn.within300mShare;
 const noviceRecoveryRate = profiles.novice.lockedIn.collisionRecoveryRate;
 const aiLockedInSummary = report.aiOnly.lockedIn;
+const lastGridWinRate = aiLockedInSummary.winsByStart.find(item => item.position === 5)?.winRate ?? 0;
 if (expertWinRate < 0.6) {
   throw new Error('Locked In tuning failed: clean expert win rate must remain at least 60%.');
 }
@@ -317,5 +318,8 @@ if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 || noviceRecoveryRate <
 }
 if (aiLockedInSummary.averageGap > 100 || aiLockedInSummary.maximumGap > 400 || aiLockedInSummary.winnerSpread > 30) {
   throw new Error('Locked In tuning failed: AI-only field spread exceeds the runaway-opponent guardrails.');
+}
+if (lastGridWinRate < 0.05) {
+  throw new Error('Locked In tuning failed: last-place NPCs are not winning often enough to show viable recovery.');
 }
 
