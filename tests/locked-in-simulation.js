@@ -6,6 +6,7 @@ const DT = CONFIG.GAME.FIXED_STEP;
 const MAX_STEPS = 24000;
 const WITHIN_GAP = 500;
 const BONUS_WINDOW = CONFIG.LOCKED_IN.maxGap;
+const PLAYER_CONTROL_CORRIDOR = 4.5;
 
 function roster(includePlayer) {
   const entries = Array.from({ length: includePlayer ? 4 : 5 }, (_, index) => ({
@@ -58,7 +59,7 @@ function choosePlayerControls(sim, profile, step, rng) {
         score += (expert ? 220 : 15) / Math.max(8, gap + 30);
         if (expert && side < 2.8 && Math.abs(gap) < 12) score += 350;
         if (expert && gap > 10 && gap <= CONFIG.LOCKED_IN.maxGap &&
-            side <= CONFIG.LOCKED_IN.gapLateralWindow) score -= 2;
+            side <= PLAYER_CONTROL_CORRIDOR) score -= 2;
         if (Math.abs(gap) < 12) score += expert ? 110 : 12;
       }
     }
@@ -294,7 +295,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = false) {
       let nearestAheadGap = Infinity;
       for (const other of sim.racers) {
         if (other.alive && other.distance > racer.distance &&
-            Math.abs((other.lateral ?? 0) - (racer.lateral ?? 0)) <= CONFIG.LOCKED_IN.gapLateralWindow) {
+            Math.abs((other.lateral ?? 0) - (racer.lateral ?? 0)) <= PLAYER_CONTROL_CORRIDOR) {
           nearestAheadGap = Math.min(nearestAheadGap,
             Math.max(0, other.distance - racer.distance - CONFIG.LOCKED_IN.bumperClearance));
         }
