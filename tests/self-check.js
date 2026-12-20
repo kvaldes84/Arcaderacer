@@ -1355,7 +1355,15 @@ function checkUiMarkupAndMobileRules() {
   for (const id of ids) assert.match(html, new RegExp('id="' + id + '"'));
   const game = readFileSync('src/game.js', 'utf8');
   const main = readFileSync('src/main.js', 'utf8');
+  assert.match(html, /id="locked-in-toggle"/, 'settings expose the runtime Locked In flag');
+  assert.match(html, /id="reduced-motion-toggle"/, 'settings expose the reduced-motion option');
+  assert.match(html, /id="locked-in-indicator"/, 'player HUD has a non-color-only Locked In indicator');
+  assert.match(html, /id="locked-in-fx"/, 'peripheral Locked In effects are isolated from the road UI');
   assert.match(game, /setDifficulty\(difficulty\)/);
+  assert.match(game, /setLockedInEnabled\(enabled\)/);
+  assert.match(game, /setReducedMotion\(enabled\)/);
+  assert.match(main, /game\.setLockedInEnabled\(lockedInToggle\.checked\)/);
+  assert.match(main, /game\.setReducedMotion\(reducedMotionToggle\.checked\)/);
   assert.match(game, /difficulty: this\.difficulty/);
   assert.match(main, /game\.setDifficulty\(\$\('difficulty'\)\.value\)/);
   assert.match(css, /env\(safe-area-inset-top/);
