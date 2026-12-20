@@ -234,8 +234,8 @@ function checkLockedInStateMachine() {
   assert.equal(sim.lockedInEnabled, true);
   assert.equal(sim.fullSpeedNpcBaseline, true, 'enabling Locked In also enables the 100% NPC baseline');
   sim.start();
-  assert.equal(sim.getPlayer().lockedIn.mode, LOCKED_IN_STATE.IDLE,
-    'grid position alone does not qualify the player before an actual pass');
+  assert.equal(sim.getPlayer().lockedIn.mode, LOCKED_IN_STATE.PENDING,
+    'the player starts Pending because the game grid places rivals ahead');
   const npc = sim.racers.find(racer => !racer.isPlayer);
   npc.distance = -100;
   npc.previousDistance = -100;
