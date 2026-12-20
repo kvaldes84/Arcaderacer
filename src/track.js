@@ -14,6 +14,49 @@ export function roadY(z) {
 export function groundY(z) {
   return roadY(z) - C.SURFACE_HALF_THICKNESS;
 }
+const ROAD_CURVE_STEP = 4;
+
+function createRoadGeometry(startZ) {
+  const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
+  const centerZ = startZ + C.SEGMENT_LENGTH / 2;
+  const centerX = roadX(centerZ);
+  const centerY = roadY(centerZ);
+  const halfWidth = C.WIDTH / 2;
+  const halfThickness = C.SURFACE_HALF_THICKNESS;
+  const positions = new Float32Array((rows + 1) * 4 * 3);
+  const indices = [];
+
+  for (let row = 0; row <= rows; row++) {
+    const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
+    const localX = roadX(worldZ) - centerX;
+    const localY = roadY(worldZ) - centerY;
+    const localZ = worldZ - centerZ;
+    const base = row * 12;
+    positions.set([
+      localX - halfWidth, localY + halfThickness, localZ,
+      localX + halfWidth, localY + halfThickness, localZ,
+      localX - halfWidth, localY - halfThickness, localZ,
+      localX + halfWidth, localY - halfThickness, localZ
+    ], base);
+
+    if (row === rows) continue;
+    const a = row * 4;
+    const b = (row + 1) * 4;
+    // Top and underside.
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+    indices.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
+    // Left and right longitudinal faces.
+    indices.push(a, a + 2, b, a + 2, b + 2, b);
+    indices.push(a + 1, b + 1, a + 3, a + 3, b + 1, b + 3);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 const material = color => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
 
 export class Track {
@@ -78,7 +121,10 @@ export class Track {
 
     for (let i = 0; i < C.SEGMENT_COUNT; i++) {
       const group = new THREE.Group();
-      group.add(new THREE.Mesh(new THREE.BoxGeometry(C.WIDTH, C.SURFACE_THICKNESS, C.SEGMENT_LENGTH), material(0x41475f)));
+      const roadMesh = new THREE.Mesh(createRoadGeometry(i * C.SEGMENT_LENGTH), material(0x41475f));
+      group.add(roadMesh);
+      const detailGroup = new THREE.Group();
+      group.add(detailGroup);
       const shoulders = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.34, C.SEGMENT_LENGTH), material(0xf1eee7), 2);
       const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.06, 5), material(0xffffff), 24);
       const edges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.05, C.SEGMENT_LENGTH), material(0xffffff), 2);
@@ -130,10 +176,10 @@ export class Track {
       for (const mesh of [shoulders, strips, edges, barriers, barrierPosts, dashes]) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingSphere();
-        group.add(mesh);
+        detailGroup.add(mesh);
       }
       this.scene.add(group);
-      this.segments.push({ group, start: i * C.SEGMENT_LENGTH });
+      this.segments.push({ group, detailGroup, roadMesh, start: i * C.SEGMENT_LENGTH });
     }
   }
 
@@ -293,11 +339,18 @@ export class Track {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     for (const segment of this.segments) {
+      const previousStart = segment.start;
       while (segment.start + C.SEGMENT_LENGTH < distance - C.SEGMENT_LENGTH) segment.start += total;
+      if (segment.start !== previousStart) {
+        const previousGeometry = segment.roadMesh.geometry;
+        segment.roadMesh.geometry = createRoadGeometry(segment.start);
+        previousGeometry.dispose();
+      }
       const z = segment.start + C.SEGMENT_LENGTH / 2;
       segment.group.position.set(roadX(z), roadY(z), z);
-      segment.group.rotation.y = (roadX(z + 2) - roadX(z - 2)) / 4;
-      segment.group.rotation.x = -(roadY(z + 1) - roadY(z - 1)) / 2;
+      segment.group.rotation.set(0, 0, 0);
+      segment.detailGroup.rotation.y = (roadX(z + 2) - roadX(z - 2)) / 4;
+      segment.detailGroup.rotation.x = -(roadY(z + 1) - roadY(z - 1)) / 2;
     }
     this.updateGround();
     this.horizon.position.z = distance;
