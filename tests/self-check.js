@@ -1135,7 +1135,7 @@ async function checkHeadlessFastForward() {
 
   const full = new RaceSim({ seed: 0xC0FFEE77 });
   const fullStart = performance.now();
-  const result = await full.fastForward({ maxMsPerSlice: 6 });
+  const result = await full.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
   const fullElapsed = performance.now() - fullStart;
   assert.equal(full.finished, true);
   assert.equal(result.order.length, RULESET.racers);
