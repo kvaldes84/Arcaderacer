@@ -65,13 +65,12 @@ export class RaceSim {
         style: index % 3
       }))
     ];
-    // Keep the player at the front of the starting grid and randomize only the NPC order.
-    // Randomizing the player into the last slot can put every opponent ahead, so none can
-    // visibly close on the player when the player slows or stops.
+    // Start the player at the back of the grid, with all NPC opponents ahead.
+    // NPC order remains seeded and is randomized independently of the player's position.
     const playerEntry = source.find(entry => entry.isPlayer);
     const npcEntries = source.filter(entry => !entry.isPlayer);
     const grid = playerEntry
-      ? [playerEntry, ...shuffleSeeded(npcEntries, this.rng)]
+      ? [...shuffleSeeded(npcEntries, this.rng), playerEntry]
       : shuffleSeeded(source, this.rng);
     return grid.map((entry, slot) => {
       const isPlayer = !!entry.isPlayer;
