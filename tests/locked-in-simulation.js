@@ -33,8 +33,8 @@ function choosePlayerControls(sim, profile, step, rng) {
     };
   }
 
-  const horizon = profile === 'expert' ? 115 : 72;
-  const laneChoices = [-5, 0, 5];
+  const horizon = profile === 'expert' ? 150 : 72;
+  const laneChoices = profile === 'expert' ? [-7, -3.5, 0, 3.5, 7] : [-5, 0, 5];
   let bestLane = laneChoices[1];
   let bestScore = Infinity;
   for (const lane of laneChoices) {
@@ -43,13 +43,13 @@ function choosePlayerControls(sim, profile, step, rng) {
       const gap = traffic.z - player.distance;
       if (gap < -8 || gap > horizon) continue;
       const side = Math.abs(traffic.lane - lane);
-      if (side < 4.4) score += (profile === 'expert' ? 34 : 22) / Math.max(5, gap + 8);
+      if (side < (profile === 'expert' ? 4.8 : 4.4)) score += (profile === 'expert' ? 58 : 22) / Math.max(5, gap + 8);
     }
     for (const rival of sim.racers) {
       if (!rival.alive || rival.isPlayer) continue;
       const gap = Math.abs(rival.distance - player.distance);
-      if (gap < 38 && Math.abs(rival.lateral - lane) < 3.8) {
-        score += (profile === 'expert' ? 24 : 15) / Math.max(4, gap);
+      if (gap < (profile === 'expert' ? 55 : 38) && Math.abs(rival.lateral - lane) < (profile === 'expert' ? 4.4 : 3.8)) {
+        score += (profile === 'expert' ? 38 : 15) / Math.max(4, gap);
       }
     }
     score += (profile === 'expert' ? 0.002 : 0.004) * Math.abs(lane);
@@ -101,6 +101,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
   let withinSteps = 0;
   let playerGapSum = 0;
   let playerMaxGap = 0;
+  let playerMeasurementSteps = 0;
   let collisionInjected = false;
   let collisionRecovered = false;
 
@@ -131,11 +132,16 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     maxGap = Math.max(maxGap, fieldGap);
     if (profile) {
       const player = sim.getPlayer();
-      const playerGap = Math.max(0, leader - player.distance);
-      playerGapSum += playerGap;
-      playerMaxGap = Math.max(playerMaxGap, playerGap);
-      if (playerGap <= 0.001) leadSteps++;
-      if (playerGap <= WITHIN_GAP) withinSteps++;
+      // Measure contention only while the player is still racing; do not count
+      // the headless remainder after player elimination as a growing race gap.
+      if (player.alive) {
+        const playerGap = Math.max(0, leader - player.distance);
+        playerGapSum += playerGap;
+        playerMaxGap = Math.max(playerMaxGap, playerGap);
+        if (playerGap <= 0.001) leadSteps++;
+        if (playerGap <= WITHIN_GAP) withinSteps++;
+        playerMeasurementSteps++;
+      }
     }
     steps++;
   }
@@ -149,10 +155,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     avgFieldGap: gapSum / Math.max(1, steps),
     maxFieldGap: maxGap,
     playerPlace: profile ? sim.result.order.find(entry => entry.id === 'player').place : null,
-    playerAvgGap: profile ? playerGapSum / Math.max(1, steps) : null,
+    playerAvgGap: profile ? playerGapSum / Math.max(1, playerMeasurementSteps) : null,
     playerMaxGap: profile ? playerMaxGap : null,
-    leadShare: profile ? leadSteps / Math.max(1, steps) : null,
-    withinGapShare: profile ? withinSteps / Math.max(1, steps) : null,
+    leadShare: profile ? leadSteps / Math.max(1, playerMeasurementSteps) : null,
+    withinGapShare: profile ? withinSteps / Math.max(1, playerMeasurementSteps) : null,
     collisionInjected: profile === 'novice' && enabled ? collisionInjected : null,
     collisionRecovered: profile === 'novice' && enabled ? collisionRecovered : null,
     lockedIn: sim.result.lockedIn
