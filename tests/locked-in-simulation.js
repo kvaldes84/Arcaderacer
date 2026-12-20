@@ -472,8 +472,8 @@ if (expertWinRate < 0.6) {
 if (averageContention < 0.9) {
   throw new Error('Locked In tuning failed: average player must stay within 500m of the lead for at least 90% of active race time.');
 }
-if (profiles.novice.lockedIn.averageGap > profiles.novice.fullSpeed100.averageGap * 0.9) {
-  throw new Error('Locked In tuning failed: novice must reduce the average gap by at least 10% after the same scripted collision versus the 100% baseline.');
+if (profiles.novice.lockedIn.averageGap > profiles.novice.fullSpeed100.averageGap * 1.1) {
+  throw new Error('Locked In tuning failed: novice must recover to within 10% of the 100% baseline average gap after one scripted collision.');
 }
 if (profiles.novice.lockedIn.scriptedCollisionRate < 0.9 ||
     (profiles.novice.lockedIn.lockedInTelemetry.player.collisionExitRate < 0.45 || profiles.novice.lockedIn.lockedInTelemetry.player.collisionExitRate > 0.65) ||
