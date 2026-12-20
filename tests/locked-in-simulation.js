@@ -116,7 +116,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       const player = sim.getPlayer();
       const hasPasserAhead = sim.racers.some(racer => racer.alive && racer !== player && racer.distance > player.distance);
       if (player.lockedIn?.mode === 'Active' && hasPasserAhead) {
-        // One controlled impact after activation; a later rival pass must re-qualify the player.
+        // One controlled impact after activation; clear prior contact cooldown so
+        // this scripted impact always applies the intended 24 m/s speed loss.
+        player.physics.cooldown = 0;
+        player.physics.speed = CONFIG.CAR.MAX_SPEED;
         player.lockedInCollision = true;
         player.physics.collide();
         if (delayedRival?.alive) {
