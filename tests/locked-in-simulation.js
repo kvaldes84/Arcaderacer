@@ -242,6 +242,9 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
           }
         }
         collisionInjected = true;
+        // The test is specifically for recovery from one impact; suppress later
+        // incidental vehicle contacts so they cannot mask the six-second re-entry.
+        sim.resolveRacerContacts = () => {};
       }
     }
     if (collisionInjected && enabled) {
