@@ -609,9 +609,9 @@ function checkNpcPlannerAvoidsTrafficAndRacerConflict() {
     id: 'npc-conflict', alive: true, distance: 100, lateral: 0,
     physics: { speed: 70 }, aiProfile: { reactionDelay: 0 }
   };
-  const traffic = { id: 'traffic-block', z: 126, speed: 25, lane: 0 };
+  const traffic = { id: 'traffic-block', z: 155, speed: 25, lane: 0 };
   const rival = {
-    id: 'rival-block', alive: true, distance: 123, lateral: 4.5,
+    id: 'rival-block', alive: true, distance: 152, lateral: 4.5,
     physics: { speed: 62 }
   };
   const plan = planner.plan({
