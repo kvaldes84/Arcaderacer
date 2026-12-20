@@ -53,6 +53,25 @@ export class NpcPlanner {
     const projectedRacers = [];
     const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
     const otherRacers = state.racers.filter(item => item.alive && item.id !== state.racer.id);
+    const projectRacerLateral = (item, time) => {
+      const physics = item.physics;
+      const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
+      // Hold the rival's current filtered steering demand over the short forecast.
+      // Integrating the same damped lateral-velocity response used by Physics is
+      // materially better than freezing its lane during an active lane change.
+      const targetVelocity = clamp(
+        (physics.steer || 0) * CONFIG.CAR.STEERING *
+          (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
+        -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
+      );
+      const response = CONFIG.CAR.LATERAL_RESPONSE;
+      const velocityDecay = Math.exp(-response * time);
+      const spinDecay = Math.exp(-3.5 * time);
+      const lateral = item.lateral + targetVelocity * time +
+        ((physics.lateralVelocity || 0) - targetVelocity) * (1 - velocityDecay) / response +
+        (physics.spin || 0) * (1 - spinDecay) / 3.5;
+      return clamp(lateral, -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT);
+    };
     const projectFrame = time => {
       const ownDistance = state.racer.distance + state.racer.physics.speed * time;
       const trafficFrame = state.traffic.map(item => {
@@ -65,10 +84,12 @@ export class NpcPlanner {
       });
       const racerFrame = otherRacers.map(item => {
         const otherZ = item.distance + item.physics.speed * time;
+        const lateral = projectRacerLateral(item, time);
         return {
           longitudinal: otherZ - ownDistance,
-          x: this.roadXAt(otherZ) + item.lateral,
-          speed: item.physics.speed
+          x: this.roadXAt(otherZ) + lateral,
+          speed: item.physics.speed,
+          lateral
         };
       });
       return { time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame };
