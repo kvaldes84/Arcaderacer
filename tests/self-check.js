@@ -75,7 +75,7 @@ function checkLockedInStateMachine() {
   noCorridorController.setRacers(noCorridorRacers);
   noCorridorController.update(noCorridorRacers, 1 / 60, 0.1);
   assert.equal(noCorridorPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING,
-    'an actual longitudinal pass starts Pending even when the passer is outside the gap corridor');
+    'an actual longitudinal pass starts Pending even when the passer is in another lane');
   noCorridorPlayer.previousDistance = noCorridorPlayer.distance;
   noCorridorLeader.previousDistance = noCorridorLeader.distance;
   for (let i = 1; i <= Math.ceil(CONFIG.LOCKED_IN.pendingSeconds / (1 / 60)) + 1; i++) {
