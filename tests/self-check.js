@@ -42,6 +42,26 @@ function checkArcadeLateralDynamics() {
     'lateral position must remain finite during sustained steering');
 }
 
+function checkSpeedSensitiveSteering() {
+  const sustainedLateralSpeed = speed => {
+    const physics = new Physics();
+    physics.speed = speed;
+    for (let i = 0; i < 60; i++) {
+      physics.update(1 / 60, { steer: -1, throttle: 1, maxSpeed: speed });
+    }
+    return Math.abs(physics.lateralVelocity);
+  };
+  const lowSpeedLateral = sustainedLateralSpeed(10);
+  const highSpeedLateral = sustainedLateralSpeed(CONFIG.CAR.MAX_SPEED);
+  assert.equal(CONFIG.CAR.HIGH_SPEED_STEERING, 0.5);
+  assert.ok(highSpeedLateral < lowSpeedLateral * 0.8,
+    'full steering input should produce meaningfully less lateral speed at top speed');
+  assert.ok(highSpeedLateral > 8 && highSpeedLateral < 11,
+    'top-speed steering must retain useful control authority');
+  assert.ok(lowSpeedLateral > 12,
+    'low-speed steering must retain the existing responsive lateral envelope');
+}
+
 function checkRoadsideBarrierCollision() {
   const limit = CONFIG.ROAD.BARRIER_LIMIT;
   approx(limit,
@@ -780,6 +800,7 @@ async function checkHeadlessFastForward() {
 }
 
 checkArcadeLateralDynamics();
+checkSpeedSensitiveSteering();
 checkRoadsideBarrierCollision();
 checkPlayerSteeringAndNpcCatchup();
 checkPhysicalSteeringMapping();
