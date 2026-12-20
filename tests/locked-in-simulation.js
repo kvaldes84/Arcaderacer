@@ -94,14 +94,12 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       grid[i].distance = positions[i];
       grid[i].previousDistance = positions[i];
     }
-    if (enabled) {
-      // A faster first rear rival passes to qualify the player; a second remains
-      // close enough to pass during cooldown after the scripted collision.
-      player.physics.speed = 40;
-      npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
-      delayedRival = npcs[3];
-      delayedRival.physics.speed = 40;
-    }
+    // Use the same starting speeds and delayed rival in every novice
+    // configuration so the collision comparison is paired and fair.
+    player.physics.speed = 40;
+    npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
+    delayedRival = npcs[3];
+    delayedRival.physics.speed = 40;
   }
   const starting = sim.racers.slice().sort((a, b) => b.distance - a.distance);
   const startPosition = new Map(starting.map((racer, index) => [racer.id, index + 1]));
@@ -124,7 +122,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
 
   sim.start();
   while (!sim.finished && steps < MAX_STEPS) {
-    if (profile === 'novice' && enabled && delayedRival?.alive) {
+    if (profile === 'novice' && delayedRival?.alive) {
       delayedRival.physics.speed = collisionInjected ? CONFIG.CAR.MAX_SPEED : 40;
       if (collisionInjected) sim.governorTargets.set(delayedRival.id, CONFIG.CAR.MAX_SPEED);
     }
@@ -137,10 +135,10 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
       controls.throttle = 1;
     }
     sim.step(DT, controls);
-    if (profile === 'novice' && enabled && !collisionInjected) {
+    if (profile === 'novice' && !collisionInjected) {
       const player = sim.getPlayer();
       const hasPasserAhead = sim.racers.some(racer => racer.alive && racer !== player && racer.distance > player.distance);
-      if (player.lockedIn?.mode === 'Active' && hasPasserAhead) {
+      if (sim.clock >= 3 && hasPasserAhead) {
         // One controlled impact after activation; clear prior contact cooldown so
         // this scripted impact always applies the intended 24 m/s speed loss.
         activationCountAtCollision = player.lockedInActivationCount || 0;
@@ -188,7 +186,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
         collisionInjected = true;
       }
     }
-    if (collisionInjected) {
+    if (collisionInjected && enabled) {
       const recoveryState = sim.getPlayer().lockedIn;
       if (recoveryState?.mode === 'Cooldown' && recoveryState.qualifiedAfterCooldown) recoveryPassObserved = true;
       if (recoveryState?.mode !== 'Cooldown') recoveryCooldownCompleted = true;
