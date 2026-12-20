@@ -210,9 +210,9 @@ function checkLockedInStateMachine() {
   const gridPlayer = { id: 'grid-player', isPlayer: true, alive: true, previousDistance: -3, distance: -3 };
   const gridTail = { id: 'grid-tail', isPlayer: false, alive: true, previousDistance: -6, distance: -6 };
   gridController.beginGrid([gridLeader, gridPlayer, gridTail], 0);
-  assert.equal(gridLeader.lockedIn, undefined);
-  assert.equal(gridPlayer.lockedIn, undefined);
-  assert.equal(gridTail.lockedIn, undefined);
+  assert.equal(gridLeader.lockedIn.mode, LOCKED_IN_STATE.IDLE);
+  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE);
+  assert.equal(gridTail.lockedIn.mode, LOCKED_IN_STATE.IDLE);
   gridController.passed(gridPlayer, gridLeader, gridPlayer.lockedIn);
   assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING,
     'a recorded on-track pass enters Pending');
