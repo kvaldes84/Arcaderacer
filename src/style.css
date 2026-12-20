@@ -126,3 +126,37 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .setting-toggle{display:flex!important;align-items:center;justify-content:center;gap:9px;min-height:34px;margin-top:12px!important;color:#e4eaf7!important;font-size:10px!important;letter-spacing:1px}
 .setting-toggle input{width:18px;height:18px;accent-color:#51f2e7;pointer-events:auto;touch-action:manipulation}
 .setting-note{max-width:310px;margin:2px 0 6px!important;font-size:10px!important;color:#aebbd0!important;line-height:1.4}
+
+
+/* Locked In developer overlay is inert outside developer mode and usable on touch screens. */
+#dev-overlay {
+  position:absolute;
+  z-index:20;
+  top:10px;
+  left:10px;
+  right:10px;
+  max-height:min(72vh,620px);
+  overflow:auto;
+  padding:12px;
+  border:1px solid rgba(125,224,255,.48);
+  border-radius:8px;
+  background:rgba(5,12,25,.94);
+  color:#eaf7ff;
+  font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;
+  pointer-events:auto;
+}
+#dev-overlay.hidden { display:none; }
+.locked-in-debug-head { display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap; }
+.locked-in-debug-head strong { color:#8ffaff;letter-spacing:1px; }
+.locked-in-debug-note,.locked-in-debug-telemetry,.locked-in-debug-legacy { margin-top:7px;color:#aebbd0; }
+.locked-in-debug-rows { display:grid;gap:6px;margin-top:9px; }
+.locked-in-debug-row { display:grid;grid-template-columns:minmax(76px,.7fr) minmax(0,2fr) auto;align-items:center;gap:8px;padding:7px;background:rgba(255,255,255,.055);border-radius:5px; }
+.locked-in-debug-row span { min-width:0; }
+.locked-in-debug-actions { display:flex;gap:5px; }
+.locked-in-debug-actions button { min-width:48px;min-height:30px;padding:4px 7px;border:1px solid #53748a;border-radius:5px;background:#1c3448;color:#fff;font:inherit;touch-action:manipulation; }
+.locked-in-debug-actions button:disabled { opacity:.4; }
+@media(max-width:640px) {
+  #dev-overlay { left:5px;right:5px;top:5px;max-height:64vh;padding:8px; }
+  .locked-in-debug-row { grid-template-columns:minmax(70px,.6fr) minmax(0,2fr); }
+  .locked-in-debug-actions { grid-column:1/-1;justify-content:flex-end; }
+}

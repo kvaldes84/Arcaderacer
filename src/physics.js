@@ -85,6 +85,8 @@ export class Physics {
       const outwardSpeed = (this.lateralVelocity + this.spin) * side;
       this.lateral = side * barrierLimit;
       if (outwardSpeed > 0) {
+        // Every barrier rebound produces the existing visual spin response,
+        // so it qualifies as a collision even while the speed-penalty timer is active.
         this.barrierImpactSerial++;
         if (this.barrierCooldown <= 0) {
           this.speed = Math.max(8, this.speed - c.BARRIER_IMPACT_SPEED_LOSS);
