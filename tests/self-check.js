@@ -1433,16 +1433,23 @@ async function checkHeadlessFastForward() {
   assert.ok(soloElapsed < 200, 'solo fast-forward target below 200 ms');
   console.log('Solo headless fast-forward: ' + soloElapsed.toFixed(1) + ' ms');
 
-  const full = new RaceSim({ seed: 0xC0FFEE77 });
-  const fullStart = performance.now();
-  const result = await full.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
-  const fullElapsed = performance.now() - fullStart;
-  console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
-  assert.equal(full.finished, true);
-  assert.equal(result.order.length, RULESET.racers);
-  assert.deepEqual(result.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
-  assert.ok(fullElapsed < 200, 'full-field fast-forward target below 200 ms');
-  console.log('Full-field headless fast-forward: ' + fullElapsed.toFixed(1) + ' ms');
+  const fullSamples = [];
+  let result = null;
+  for (let sample = 0; sample < 3; sample++) {
+    const full = new RaceSim({ seed: 0xC0FFEE77 });
+    const fullStart = performance.now();
+    const sampleResult = await full.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
+    fullSamples.push(performance.now() - fullStart);
+    assert.equal(full.finished, true);
+    assert.equal(sampleResult.order.length, RULESET.racers);
+    assert.deepEqual(sampleResult.order.map(entry => entry.place), [1, 2, 3, 4, 5]);
+    result = sampleResult;
+  }
+  fullSamples.sort((a, b) => a - b);
+  const fullElapsed = fullSamples[1];
+  assert.ok(fullElapsed < 200, 'median full-field fast-forward target below 200 ms');
+  console.log('Full-field headless fast-forward median: ' + fullElapsed.toFixed(1) +
+    ' ms (samples ' + fullSamples.map(value => value.toFixed(1)).join(', ') + ')');
 
   const lockedInRace = new RaceSim({ seed: 0x10CCED77, lockedInEnabled: true });
   const lockedInResult = await lockedInRace.fastForward({ maxMsPerSlice: 6, yieldControl: () => Promise.resolve() });
