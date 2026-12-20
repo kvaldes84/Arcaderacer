@@ -21,7 +21,7 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 
 function checkLockedInStateMachine() {
   const tuning = {
-    enabled: true, pendingSeconds: 3, collisionCooldownSeconds: 6,
+    enabled: true, seedGridPending: true, pendingSeconds: 3, collisionCooldownSeconds: 6,
     stepSeconds: 5, initialBonusPP: 1, stepBonusPP: 1, playerCapPP: 8,
     npcCaps: { EASY: 1, NORMAL: 2, HARD: 3 },
     maxGap: 300, taperStartGap: 8, taperFullGap: 65, taperCurve: 1, decayPPPerSecond: 1
@@ -168,6 +168,21 @@ function checkLockedInStateMachine() {
     'losing first place exits Decaying and enters Pending immediately');
   approx(formerLeader.lockedIn.pendingRemaining, 3);
 
+  // Grid order seeds Pending for each trailing vehicle; the leader remains Idle.
+  const gridController = new LockedInController(tuning, 2);
+  const gridLeader = { id: 'grid-leader', isPlayer: false, alive: true, previousDistance: 0, distance: 0 };
+  const gridPlayer = { id: 'grid-player', isPlayer: true, alive: true, previousDistance: -3, distance: -3 };
+  const gridTail = { id: 'grid-tail', isPlayer: false, alive: true, previousDistance: -6, distance: -6 };
+  gridController.beginGrid([gridLeader, gridPlayer, gridTail], 0);
+  assert.equal(gridLeader.lockedIn, undefined, 'leader is not seeded into Pending');
+  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
+  assert.equal(gridPlayer.lockedIn.pendingBy, gridLeader.id);
+  assert.equal(gridTail.lockedIn.pendingBy, gridPlayer.id, 'each trailing vehicle tracks the nearest car ahead');
+  gridPlayer.distance = 1;
+  gridController.update([gridLeader, gridPlayer, gridTail], 1 / 60, 1 / 60);
+  assert.equal(gridPlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE, 're-passing the grid target cancels seeded Pending');
+  assert.equal(gridLeader.lockedIn.mode, LOCKED_IN_STATE.PENDING, 'the vehicle passed on track enters Pending');
+
   // Runtime disable is a safe reset and can be toggled without replacing the simulation.
   cancel.setEnabled(false);
   assert.equal(cancel.config.enabled, false);
@@ -175,6 +190,9 @@ function checkLockedInStateMachine() {
 
   const sim = new RaceSim({ seed: 0x10CCED, lockedInEnabled: true });
   assert.equal(sim.lockedInEnabled, true);
+  sim.start();
+  assert.equal(sim.getPlayer().lockedIn.mode, LOCKED_IN_STATE.PENDING,
+    'the player starts Pending because the grid places rivals ahead');
   const npc = sim.racers.find(racer => !racer.isPlayer);
   const target = CONFIG.CAR.MAX_SPEED * 1.04;
   npc.driver.update(sim, npc, 1 / 60, target);
