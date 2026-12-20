@@ -43,6 +43,9 @@ export class LockedInController {
     // after the race simulation records an actual overtake.
     this._clock = clock;
     this.setRacers(racers);
+    for (let i = 0; i < racers.length; i++) {
+      if (!racers[i].lockedIn) racers[i].lockedIn = this.createState();
+    }
   }
 
   createState() {
