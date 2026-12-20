@@ -29,7 +29,7 @@ export class Game {
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
     this.difficulty = 'NORMAL';
-    this.lockedInEnabled = false;
+    this.lockedInEnabled = CONFIG.LOCKED_IN.enabled;
     this.reducedMotion = false;
     try {
       this.lockedInEnabled = localStorage.getItem('neon-run-locked-in') === 'true';
