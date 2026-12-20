@@ -97,6 +97,7 @@ function runRace(seed, enabled, profile = null, fullSpeedNpcBaseline = enabled) 
     // Use the same starting speeds and delayed rival in every novice
     // configuration so the collision comparison is paired and fair.
     player.physics.speed = 40;
+    npcs[0].physics.speed = CONFIG.CAR.MAX_SPEED;
     npcs[1].physics.speed = CONFIG.CAR.MAX_SPEED;
     delayedRival = npcs[3];
     delayedRival.physics.speed = 40;
