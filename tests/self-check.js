@@ -134,16 +134,18 @@ function checkPlayerSteeringAndNpcCatchup() {
     'a sufficiently trailing rival can target, but not exceed, the common top speed');
 
   const acceleration = new RaceSim({ seed: 0x51EE11 });
+  const accelerationStart = acceleration.getPlayer().distance;
   acceleration.start();
   for (let i = 0; i < 60; i++) acceleration.step(1 / 60, {});
   assert.ok(acceleration.getPlayer().physics.speed > 0, 'player auto-accelerates from rest');
-  assert.ok(acceleration.getPlayer().distance > 0, 'player advances along the track without throttle input');
+  assert.ok(acceleration.getPlayer().distance > accelerationStart,
+    'player advances from the back-grid starting position without throttle input');
 
   const sim = new RaceSim({ seed: 0x51EE12 });
   const player = sim.getPlayer();
-  assert.equal(player.lateral, 0, 'player starts centered at the front of the grid');
-  assert.ok(sim.racers.filter(racer => !racer.isPlayer).every(racer => racer.distance < player.distance),
-    'all opponents start behind the player');
+  assert.equal(player.lateral, 0, 'player starts centered at the back of the grid');
+  assert.ok(sim.racers.filter(racer => !racer.isPlayer).every(racer => racer.distance > player.distance),
+    'all opponents start ahead of the player');
   sim.start();
   for (let i = 0; i < 60; i++) sim.step(1 / 60, { left: true });
   assert.ok(player.physics.lateral < -1, 'physics registers leftward steering');
