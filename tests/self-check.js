@@ -545,6 +545,33 @@ function checkSpeedDisplayCalibration() {
     'the HUD should show about 94 mph at the current visually calibrated top speed');
 }
 
+function checkNpcTrafficPathingRegression() {
+  assert.equal(CONFIG.NPC.candidateCount, 9,
+    'denser candidate sampling gives NPCs viable passing lines between traffic lanes');
+  assert.ok(CONFIG.NPC.lookaheadSeconds >= 2.8,
+    'NPCs begin traffic avoidance early enough at near-top speed');
+  assert.ok(CONFIG.NPC.replanHz >= 10,
+    'NPC path decisions refresh frequently enough for fast closing speeds');
+  assert.ok(CONFIG.NPC.passTriggerRange < 5.5,
+    'traffic safely in an adjacent lane does not automatically trigger a pass');
+  const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
+  const racer = {
+    id: 'npc-adjacent-test', alive: true, distance: 100, lateral: 0,
+    physics: { speed: 73 }, aiProfile: { reactionDelay: 0 }
+  };
+  const adjacent = { id: 'adjacent-traffic', z: 145, speed: 35, lane: 4.5 };
+  const driver = { targetOffset: 0, passTargetId: null, passOffset: null };
+  const plan = planner.plan({ racer, driver, traffic: [adjacent], racers: [racer], curvature: 0 });
+  assert.equal(plan.passTargetId, null,
+    'a vehicle outside the current path does not provoke unnecessary passing');
+  const blocking = { ...adjacent, id: 'blocking-traffic', lane: 0 };
+  const pass = planner.plan({ racer, driver, traffic: [blocking], racers: [racer], curvature: 0 });
+  assert.equal(pass.passTargetId, blocking.id,
+    'a slower vehicle in the current path still triggers an overtake');
+  assert.ok(Math.abs(pass.targetOffset - blocking.lane) >= CONFIG.NPC.passClearance,
+    'the selected overtake line clears the blocking vehicle');
+}
+
 function checkNpcPassingCommitment() {
   const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
   const racer = {
@@ -1040,6 +1067,7 @@ checkRacerContactIsPhysical();
 checkNpcPlannerAndBrakeController();
 checkYoYoReferenceAndLimits();
 checkNpcPassingCommitment();
+checkNpcTrafficPathingRegression();
 checkSpeedDisplayCalibration();
 checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();

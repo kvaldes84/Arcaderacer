@@ -64,10 +64,10 @@ export const CONFIG = Object.freeze({
     updateHz: 10 // Update race-pacing targets ten times per second.
   },
   NPC: {
-    replanHz: 8,
-    candidateCount: 7,
-    lookaheadSeconds: 2,
-    lookaheadSteps: 8,
+    replanHz: 10,
+    candidateCount: 9,
+    lookaheadSeconds: 2.8,
+    lookaheadSteps: 10,
     collisionWindow: 5,
     proximityWindow: 13,
     minTtc: 0.8,
@@ -83,6 +83,7 @@ export const CONFIG = Object.freeze({
     racerContactNudge: 2.5, // Maximum lateral separation impulse in m/s.
     passLookahead: 58, // Detect slower traffic early enough to complete a pass.
     passSpeedDelta: 1.5, // Ignore vehicles that are not meaningfully slower.
+    passTriggerRange: 3.2, // Only commit when slower traffic materially blocks the current path.
     passClearance: 3.5, // Minimum lateral center separation for the passing line.
     passCommitGap: 14, // Keep the passing commitment until the target is safely behind.
     passCommitPenalty: 18 // Discourage switching sides once a pass is committed.
