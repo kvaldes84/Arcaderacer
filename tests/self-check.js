@@ -1785,6 +1785,20 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(semiAhead.physics.speed, 60, 'semi speed is unaffected by collision');
 
   system.reset();
+  player.z = player.prevZ = 100;
+  player.lane = player.prevLane = player.physics.lateral = 0;
+  player.physics.speed = 60;
+  const bumped = make('bumped-front', 102, 0);
+  const unrelatedByPlayer = make('unrelated-by-player', 260, 4);
+  const unrelatedStartZ = unrelatedByPlayer.z;
+  system.update(1 / 60, player, [bumped, unrelatedByPlayer]);
+  assert.equal(bumped.z, 102, 'the vehicle being rear-ended is not shoved forward');
+  assert.equal(unrelatedByPlayer.z, unrelatedStartZ,
+    'a player collision does not move an unrelated opponent');
+  assert.equal(unrelatedByPlayer.physics.speed, 60,
+    'a player collision does not change an unrelated opponent speed');
+
+  system.reset();
   const rearNpc = make('rear-npc', 200, 0), frontNpc = make('front-npc', 202, 0);
   const unrelated = make('unrelated-npc', 260, 4);
   unrelated.physics.speed = unrelated.speed = 55;
