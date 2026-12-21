@@ -1585,6 +1585,9 @@ function checkUiMarkupAndMobileRules() {
 
 async function checkHeadlessFastForward() {
   const solo = new RaceSim({ seed: 0xFEEDBEEF });
+  // Isolate solo-racer fast-forward throughput; traffic AI and interactions
+  // have their own deterministic regression checks above.
+  solo.traffic.length = 0;
   solo.start();
   const player = solo.getPlayer();
   for (const racer of solo.racers) {
