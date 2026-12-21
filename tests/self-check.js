@@ -775,9 +775,9 @@ function checkSweptTrafficCollision() {
   assert.equal(adjacentLane.collided, false,
     'a near-miss lane separation is not treated as physical contact');
 
-  const longitudinallySeparated = runCrossing(4.3, 4.3);
+  const longitudinallySeparated = runCrossing(4.4, 4.4);
   assert.equal(longitudinallySeparated.collided, false,
-    'vehicles outside the longitudinal body envelope do not collide');
+    'vehicles outside the combined, size-specific longitudinal body envelope do not collide');
 
   assert.equal(CONFIG.TRAFFIC.COLLISION_LATERAL, CONFIG.TIME.CAR_WIDTH,
     'collision and near-miss lateral envelopes share the modeled body width');
