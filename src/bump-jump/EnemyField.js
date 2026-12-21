@@ -108,19 +108,24 @@ export class BumpJumpEnemies {
     }
   }
 
-  targetSpeedFor(car, playerDistance) {
+  targetSpeedFor(car, playerDistance, playerSpeed = CONFIG.CAR.MAX_SPEED) {
     const ai = car.bumpJumpAI;
     if (ai.isSemi) return CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION;
     const playerMile = Math.floor(playerDistance / CONFIG.GAME.GAME_UNITS_PER_MILE);
     const catchupActive = playerMile === ai.spawnMile;
     if (!catchupActive) return CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.BASE_SPEED_FRACTION;
     const gap = playerDistance - car.z;
-    const pace = clamp(
-      CONFIG.BUMP_JUMP.ENEMIES.BASE_SPEED_FRACTION + gap / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE,
-      CONFIG.BUMP_JUMP.ENEMIES.MIN_SPEED_FRACTION,
-      CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION
+    const maxSpeed = CONFIG.CAR.MAX_SPEED;
+    const gapSpeedOffset = clamp(
+      gap / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE * maxSpeed,
+      -maxSpeed * 0.10,
+      maxSpeed * (CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION - 1)
     );
-    return CONFIG.CAR.MAX_SPEED * pace;
+    return clamp(
+      playerSpeed + gapSpeedOffset,
+      maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_MIN_SPEED_FRACTION,
+      maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION
+    );
   }
 
   laneAt(time) {
@@ -157,7 +162,7 @@ export class BumpJumpEnemies {
         ai.planRemaining = seededRange(this.rng, 1.0, 1.45);
       }
 
-      ai.targetSpeed = this.targetSpeedFor(car, player.distance);
+      ai.targetSpeed = this.targetSpeedFor(car, player.distance, player.speed);
       const speedError = ai.targetSpeed - car.physics.speed;
       const desiredAcceleration = clamp(
         speedError * (1.8 + ai.aggression * 0.35),
@@ -176,7 +181,7 @@ export class BumpJumpEnemies {
       const barrierImpactBefore = car.physics.barrierImpactSerial;
       car.physics.update(dt, {
         steer, throttle, brake,
-        maxSpeed: ai.targetSpeed,
+        maxSpeed: Math.max(car.physics.speed, ai.targetSpeed),
         vehicleHalfWidth: car.halfWidth
       });
       if (car.physics.barrierImpactSerial !== barrierImpactBefore) {
@@ -185,7 +190,6 @@ export class BumpJumpEnemies {
         car.model.visible = false;
         continue;
       }
-      car.physics.speed = Math.min(car.physics.speed, ai.targetSpeed);
       car.speed = car.physics.speed;
       car.lane = car.physics.lateral;
       car.lateral = car.lane;
