@@ -101,8 +101,7 @@ export class RaceSim {
       const risk = clamp(this.difficultySettings.npcRisk + seededRange(profileRng, -0.07, 0.07), 0.2, 0.6);
       const personalities = ['cautious', 'balanced', 'aggressive', 'defensive'];
       const personality = personalities[seededInt(profileRng, 0, personalities.length - 1)];
-      const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0) -
-        (isPlayer ? CONFIG.LOCKED_IN.playerGridGapUnits : 0);
+      const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0);
       const racer = {
         id: entry.id,
         name: entry.name,
