@@ -1659,13 +1659,13 @@ function checkBumpJumpEnemyField() {
     first.update(1 / 60, player);
   }
   assert.ok(active.every(car => car.speed <= CONFIG.CAR.MAX_SPEED + 1e-9),
-    'enemy vehicle speeds never exceed the player's configured top speed');
+    "enemy vehicle speeds never exceed the player's configured top speed");
   assert.ok(active.every(car => car.bumpJumpAI.targetSpeed <= CONFIG.CAR.MAX_SPEED),
     'catch-up pacing has a hard player-top-speed ceiling');
   assert.ok(active.every(car => Number.isFinite(car.bumpJumpAI.targetOffset)),
     'pursuit planning always produces a finite target lane');
   assert.ok(active.some(car => Math.abs(car.bumpJumpAI.targetOffset - car.prevLane) > 0.1),
-    'enemies replan toward the player's projected lateral position');
+    "enemies replan toward the player's projected lateral position");
 
   const recycled = active[0];
   recycled.z = player.distance - CONFIG.BUMP_JUMP.ENEMIES.DESPAWN_BEHIND - 20;
