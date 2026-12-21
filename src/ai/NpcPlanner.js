@@ -23,7 +23,20 @@ export class NpcPlanner {
   plan(state) {
     const half = CONFIG.ROAD.HALF_WIDTH - 1.35;
     const current = state.racer.lateral;
-    const preferred = clamp(-Math.sign(state.curvature || 0) * 0.7, -1.2, 1.2);
+    const trafficVehicle = state.racer.isTrafficVehicle === true;
+    // Civilian traffic should follow its current lane, not hunt for the NPC
+    // racing line as road curvature changes. During an active pass, preserve
+    // the already selected passing corridor until the target is cleared.
+    const trafficHoldOffset = trafficVehicle
+      ? (state.driver.passTargetId && Number.isFinite(state.driver.passOffset)
+        ? state.driver.passOffset : state.driver.targetOffset)
+      : null;
+    const preferred = trafficVehicle
+      ? clamp(Number.isFinite(trafficHoldOffset) ? trafficHoldOffset : current, -half, half)
+      : clamp(-Math.sign(state.curvature || 0) * 0.7, -1.2, 1.2);
+    const linePreferencePenalty = trafficVehicle
+      ? (this.config.trafficLaneHoldPenalty ?? 24)
+      : this.config.racingLinePenalty;
     const ttcLateralMargin = state.racer.isTrafficVehicle ? 0 : this.config.ttcLateralMargin;
     const obstacles = [
       ...state.traffic.map(item => ({ id: item.id, distance: item.z, speed: item.speed, lateral: item.lane })),
@@ -147,7 +160,7 @@ export class NpcPlanner {
       const target = -half + (2 * half * i) / (this.config.candidateCount - 1);
       let cost = Math.abs(target - current) * this.config.lateralPenalty;
       cost += Math.abs(target - state.driver.targetOffset) * this.config.hysteresis;
-      cost += Math.abs(target - preferred) * this.config.racingLinePenalty;
+      cost += Math.abs(target - preferred) * linePreferencePenalty;
       if (defending && Number.isFinite(defenseTarget)) {
         cost += Math.abs(target - defenseTarget) * this.config.defensePenalty * defenseStrength;
       }
