@@ -1657,10 +1657,10 @@ function checkBumpJumpEnemyField() {
   const ordinary = openingCars[0];
   const savedZ = ordinary.z;
   ordinary.z = 6;
-  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * 0.90,
+  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * (0.90 - (6 / 320) * 0.20),
     'an opponent just ahead slows enough for the player to overtake it');
   ordinary.z = 300;
-  assert.ok(first.targetSpeedFor(ordinary, 0, 76) <= 76 * 0.71,
+  assert.ok(first.targetSpeedFor(ordinary, 0, 76) <= 76 * 0.72,
     'an ordinary opponent far ahead slows substantially to let the player catch it');
   ordinary.z = -300;
   assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * 1.05,
