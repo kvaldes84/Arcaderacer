@@ -32,8 +32,9 @@ export class BumpJumpCollisionSystem {
       else this.cooldowns.set(key, remaining - dt);
     }
     const active = enemies.filter(car => car.bumpJumpActive && !car.bumpJumpDestroyed);
-    // Resolve enemy chains from front to rear. Rear-body corrections can then
-    // propagate backward through a packed line without launching each car.
+    // Resolve the player collision first so its directly struck opponent is
+    // marked for this step before enemy-to-enemy contacts are considered.
+    this.resolvePlayerContacts(player, active);
     const ordered = active.slice().sort(
       (a, b) => (b.prevZ ?? b.z) - (a.prevZ ?? a.z)
     );
@@ -46,9 +47,10 @@ export class BumpJumpCollisionSystem {
         this.resolveVehiclePair(rear, front);
       }
     }
-    // Player impacts resolve last for the same reason: a bumped opponent cannot
-    // transfer that impulse through a second opponent in this fixed step.
-    this.resolvePlayerContacts(player, active);
+    // The pair corrections above can alter a packed line after its player
+    // contact was handled. Re-run only the physical separation constraints;
+    // this pass never creates additional bump impulses.
+    this.separateRemainingLongitudinalOverlaps(player, active);
   }
 
   contactAt(a, b) {
@@ -195,6 +197,26 @@ export class BumpJumpCollisionSystem {
     }
     this.beginRecovery(a);
     this.beginRecovery(b);
+  }
+
+  separateRemainingLongitudinalOverlaps(player, enemies) {
+    for (const enemy of enemies) {
+      const hit = this.contactAt(player, enemy);
+      if (hit && !hit.sideImpact) this.separateLongitudinal(player, enemy, hit);
+    }
+    const ordered = enemies.slice().sort(
+      (a, b) => (b.prevZ ?? b.z) - (a.prevZ ?? a.z)
+    );
+    for (let i = 0; i < ordered.length; i++) {
+      const front = ordered[i];
+      for (let j = i + 1; j < ordered.length; j++) {
+        const rear = ordered[j];
+        if ((front.prevZ ?? front.z) - (rear.prevZ ?? rear.z) >
+            rear.halfLength + front.halfLength + this.config.CONTACT_MARGIN) break;
+        const hit = this.contactAt(rear, front);
+        if (hit && !hit.sideImpact) this.separateLongitudinal(rear, front, hit);
+      }
+    }
   }
 
   resolvePlayerContacts(player, enemies) {
