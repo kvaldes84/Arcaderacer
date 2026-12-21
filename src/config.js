@@ -21,7 +21,7 @@ export const TRAFFIC_FLEET = Object.freeze([
   Object.freeze({ id: 'pickup', kind: 'pickup', length: 5.87, width: 2.78, height: 1.92, wheelRadius: 0.44, wheelCenterY: 0.49 }),
   Object.freeze({ id: 'wagon', kind: 'car', style: 3, length: 4.24, width: 2.38, height: 1.73, wheelRadius: 0.39, wheelCenterY: 0.43 }),
   Object.freeze({ id: 'box-truck', kind: 'box-truck', length: 7.46, width: 2.74, height: 3.86, wheelRadius: 0.48, wheelCenterY: 0.53 }),
-  Object.freeze({ id: 'semi', kind: 'semi', length: 21.90, width: 3.20, height: 4.05, wheelRadius: 0.50, wheelCenterY: 0.55 })
+  Object.freeze({ id: 'semi', kind: 'semi', length: 21.99, width: 3.12, height: 3.92, wheelRadius: 0.50, wheelCenterY: 0.55 })
 ]);
 
 export function getTrafficVehicleSpec(index) {
