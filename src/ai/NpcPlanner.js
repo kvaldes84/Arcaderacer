@@ -38,12 +38,15 @@ export class NpcPlanner {
       ? (this.config.trafficLaneHoldPenalty ?? 24)
       : this.config.racingLinePenalty;
     const ttcLateralMargin = state.racer.isTrafficVehicle ? 0 : this.config.ttcLateralMargin;
+    // Civilian traffic reacts only to other civilian traffic. Players and
+    // racing NPCs are deliberately excluded from every planning calculation.
+    const planningRacers = trafficVehicle ? [] : state.racers;
     const obstacles = [
       ...state.traffic.map(item => ({ id: item.id, distance: item.z, speed: item.speed, lateral: item.lane })),
-      ...state.racers.filter(item => item.alive && item.id !== state.racer.id)
+      ...planningRacers.filter(item => item.alive && item.id !== state.racer.id)
         .map(item => ({ id: item.id, distance: item.distance, speed: item.physics.speed, lateral: item.lateral }))
     ];
-    const player = state.racers.find(item => item.isPlayer && item.alive);
+    const player = planningRacers.find(item => item.isPlayer && item.alive);
     const playerGap = player ? state.racer.distance - player.distance : Infinity;
     const playerClosing = player ? player.physics.speed - state.racer.physics.speed : 0;
     const personality = state.racer.aiProfile?.personality || 'balanced';
@@ -73,7 +76,7 @@ export class NpcPlanner {
     const projectedTraffic = [];
     const projectedRacers = [];
     const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
-    const otherRacers = state.racers.filter(item => item.alive && item.id !== state.racer.id);
+    const otherRacers = planningRacers.filter(item => item.alive && item.id !== state.racer.id);
     const projectRacerLateral = (item, time) => {
       const physics = item.physics;
       const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
