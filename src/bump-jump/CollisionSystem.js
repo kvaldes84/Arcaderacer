@@ -109,22 +109,32 @@ export class BumpJumpCollisionSystem {
     if (displaced.vehicleType === 'semi') displaced = displaced === a ? b : a;
     const awayDirection = displaced === b ? direction : -direction;
     const fixed = displaced === b ? a : b;
-    displaced.physics.lateral = clamp(
-      fixed.physics.lateral + awayDirection * (hit.xLimit + clearance),
-      -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT
-    );
-    this.syncLateral(displaced);
+    const currentSeparation =
+      (displaced.physics.lateral - fixed.physics.lateral) * awayDirection;
+    const requiredSeparation = hit.xLimit + clearance;
+    if (currentSeparation < requiredSeparation) {
+      displaced.physics.lateral = clamp(
+        fixed.physics.lateral + awayDirection * requiredSeparation,
+        -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT
+      );
+      this.syncLateral(displaced);
+    }
   }
 
   separateLongitudinal(a, b, hit) {
     const clearance = 0.08;
-    const rear = hit.zGap <= 0 ? a : b;
+    const rear = (a.prevZ ?? a.z) <= (b.prevZ ?? b.z) ? a : b;
     const front = rear === a ? b : a;
-    // Move only the rear body backward; the targeted front body receives its
-    // forward speed impulse separately. No unrelated vehicle is displaced.
-    rear.z = front.z - hit.zLimit - clearance;
-    rear.prevZ = rear.z;
-    if ('distance' in rear) rear.distance = rear.z;
+    const requiredSeparation = hit.zLimit + clearance;
+    const currentSeparation = front.z - rear.z;
+    // Swept contact may have happened earlier in this frame. Only correct a
+    // body pair that is still overlapping now; never teleport a car because
+    // two paths merely crossed during the fixed step.
+    if (currentSeparation < requiredSeparation) {
+      rear.z = front.z - requiredSeparation;
+      rear.prevZ = rear.z;
+      if ('distance' in rear) rear.distance = rear.z;
+    }
   }
 
   applyForwardBump(front) {
