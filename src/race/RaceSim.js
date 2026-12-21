@@ -232,6 +232,9 @@ export class RaceSim {
       if (Math.abs(traffic.z - z) < CONFIG.TIME.PICKUP_CLEAR_RADIUS &&
           (traffic.lane === lane || traffic.lane === adjacentLane)) {
         traffic.lane = safeLanes[seededInt(this.rng, 0, safeLanes.length - 1)];
+        traffic.lateral = traffic.lane;
+        traffic.physics.lateral = traffic.lane;
+        traffic.driver.targetOffset = traffic.lane;
       }
     }
     const obstacle = this.traffic[0];
@@ -242,9 +245,42 @@ export class RaceSim {
     }
     obstacle.z = z + 24;
     obstacle.prevZ = obstacle.z;
+    obstacle.distance = obstacle.z;
     obstacle.lane = adjacentLane;
-    obstacle.speed = Math.max(CONFIG.TRAFFIC.MIN_SPEED, Math.min(CONFIG.TRAFFIC.MAX_SPEED, CONFIG.CAR.MAX_SPEED * 0.72));
+    obstacle.prevLane = adjacentLane;
+    obstacle.lateral = adjacentLane;
+    obstacle.cruiseSpeed = Math.max(CONFIG.TRAFFIC.MIN_SPEED,
+      Math.min(CONFIG.TRAFFIC.MAX_SPEED, CONFIG.CAR.MAX_SPEED * 0.72));
+    obstacle.speed = obstacle.cruiseSpeed;
+    obstacle.physics.speed = obstacle.speed;
+    obstacle.physics.lateral = adjacentLane;
+    obstacle.driver.targetOffset = adjacentLane;
+    obstacle.driver.passTargetId = null;
+    obstacle.driver.passOffset = null;
+    obstacle.driver.planTimer = 0;
     this.events.emit('pickupSpawn', { ...this.pickup });
+  }
+
+  resetTrafficVehicle(traffic, distance) {
+    const lane = CONFIG.TRAFFIC.LANES[seededInt(this.rng, 0, CONFIG.TRAFFIC.LANES.length - 1)];
+    const cruiseSpeed = seededRange(this.rng, CONFIG.TRAFFIC.MIN_SPEED, CONFIG.TRAFFIC.MAX_SPEED);
+    traffic.z = distance + seededRange(this.rng, CONFIG.TRAFFIC.SPAWN_MIN, CONFIG.TRAFFIC.SPAWN_MAX);
+    traffic.prevZ = traffic.z;
+    traffic.distance = traffic.z;
+    traffic.lane = lane;
+    traffic.prevLane = lane;
+    traffic.lateral = lane;
+    traffic.cruiseSpeed = cruiseSpeed;
+    traffic.speed = cruiseSpeed;
+    traffic.physics.reset();
+    traffic.physics.speed = cruiseSpeed;
+    traffic.physics.lateral = lane;
+    traffic.driver.targetOffset = lane;
+    traffic.driver.planTimer = seededRange(this.rng, 0, 0.2);
+    traffic.driver.passTargetId = null;
+    traffic.driver.passOffset = null;
+    traffic.driver.brake = false;
+    traffic.lastContactAt = -Infinity;
   }
 
   updateTraffic(dt) {
@@ -255,16 +291,98 @@ export class RaceSim {
     if (!Number.isFinite(leadingDistance)) leadingDistance = 0;
     const player = this.getPlayer();
     const viewDistance = player?.alive ? player.distance : leadingDistance;
+
+    // Synchronize every traffic vehicle before planning. All drivers therefore
+    // inspect the same pre-movement snapshot and cannot react to roster order.
     for (const traffic of this.traffic) {
-      traffic.prevZ = traffic.z;
-      traffic.z += traffic.speed * dt;
-      // Recycle against the camera's racer, not the rearmost NPC. Otherwise passed cars
-      // can remain behind the player and later pop back into view.
       if (traffic.z < viewDistance - 30) {
-        traffic.z = viewDistance + seededRange(this.rng, CONFIG.TRAFFIC.SPAWN_MIN, CONFIG.TRAFFIC.SPAWN_MAX);
-        traffic.prevZ = traffic.z;
-        traffic.lane = CONFIG.TRAFFIC.LANES[seededInt(this.rng, 0, CONFIG.TRAFFIC.LANES.length - 1)];
-        traffic.speed = seededRange(this.rng, CONFIG.TRAFFIC.MIN_SPEED, CONFIG.TRAFFIC.MAX_SPEED);
+        this.resetTrafficVehicle(traffic, viewDistance);
+      }
+      traffic.prevZ = traffic.z;
+      traffic.prevLane = traffic.lane;
+      traffic.distance = traffic.z;
+      traffic.lateral = traffic.lane;
+      // z/lane/speed remain the public simulation fields; Physics owns movement.
+      traffic.physics.speed = traffic.speed;
+      traffic.physics.lateral = traffic.lane;
+    }
+
+    const controls = new Map();
+    for (const traffic of this.traffic) {
+      const trafficView = {
+        traffic: this.traffic.filter(other => other !== traffic),
+        racers: this.racers,
+        roadXAt: this.roadXAt
+      };
+      controls.set(
+        traffic.id,
+        traffic.driver.update(trafficView, traffic, dt, traffic.cruiseSpeed, traffic.cruiseSpeed)
+      );
+    }
+
+    for (const traffic of this.traffic) {
+      const barrierImpactSerial = traffic.physics.barrierImpactSerial;
+      traffic.physics.update(dt, controls.get(traffic.id));
+      traffic.speed = traffic.physics.speed;
+      traffic.lane = traffic.physics.lateral;
+      traffic.lateral = traffic.lane;
+      traffic.z += traffic.speed * dt;
+      traffic.distance = traffic.z;
+      // Traffic has its own fixed desired-speed ceiling. It may brake to follow
+      // or avoid another vehicle, then recover to this original cruise speed.
+      if (traffic.physics.barrierImpactSerial !== barrierImpactSerial) {
+        traffic.lastContactAt = this.clock;
+      }
+    }
+    this.resolveTrafficContacts();
+  }
+
+  resolveTrafficContacts() {
+    const limit = CONFIG.TRAFFIC.COLLISION_DISTANCE;
+    for (let i = 0; i < this.traffic.length; i++) {
+      const a = this.traffic[i];
+      for (let j = i + 1; j < this.traffic.length; j++) {
+        const b = this.traffic[j];
+        const previousGap = a.prevZ - b.prevZ;
+        const currentGap = a.z - b.z;
+        const longitudinalRange = intervalWithin(previousGap, currentGap, limit);
+        if (!longitudinalRange) continue;
+
+        const priorSide = this.roadXAt(a.prevZ) + a.prevLane -
+          this.roadXAt(b.prevZ) - b.prevLane;
+        const currentSide = this.roadXAt(a.z) + a.lane -
+          this.roadXAt(b.z) - b.lane;
+        const sideDelta = currentSide - priorSide;
+        const [low, high] = longitudinalRange;
+        const contactFraction = Math.abs(sideDelta) < 1e-9
+          ? (low + high) * 0.5
+          : clamp(-priorSide / sideDelta, low, high);
+        const contactSide = priorSide + sideDelta * contactFraction;
+        if (Math.abs(contactSide) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
+
+        const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
+        const lastContact = this.trafficPairContactAt.get(key) ?? -Infinity;
+        if (this.clock - lastContact < CONFIG.NPC.racerContactCooldown) continue;
+        this.trafficPairContactAt.set(key, this.clock);
+
+        const impactA = a.physics.collide();
+        const impactB = b.physics.collide();
+        const direction = Math.sign(contactSide) || (a.id < b.id ? 1 : -1);
+        a.physics.addLateralNudge(direction * CONFIG.NPC.racerContactNudge);
+        b.physics.addLateralNudge(-direction * CONFIG.NPC.racerContactNudge);
+        a.speed = a.physics.speed;
+        b.speed = b.physics.speed;
+        a.lane = a.physics.lateral;
+        b.lane = b.physics.lateral;
+        a.lateral = a.lane;
+        b.lateral = b.lane;
+        a.lastContactAt = this.clock;
+        b.lastContactAt = this.clock;
+        this.events.emit('trafficVehicleContact', {
+          trafficA: a.id, trafficB: b.id,
+          distance: (a.z + b.z) * 0.5,
+          impactA, impactB
+        });
       }
     }
   }
@@ -273,8 +391,8 @@ export class RaceSim {
     const previousGap = traffic.prevZ - previousDistance;
     const currentGap = traffic.z - racer.distance;
     const relativeGapChange = currentGap - previousGap;
-    // Find the point in this fixed step where the vehicles are longitudinally closest.
-    // This catches both passing directions and avoids relying on end-of-step positions.
+    // Find the closest longitudinal point over the fixed step, including
+    // traffic lane movement rather than testing only its final lane.
     const contactFraction = relativeGapChange === 0
       ? 0
       : clamp(-previousGap / relativeGapChange, 0, 1);
@@ -284,17 +402,30 @@ export class RaceSim {
     const racerZ = previousDistance + (racer.distance - previousDistance) * contactFraction;
     const trafficZ = traffic.prevZ + (traffic.z - traffic.prevZ) * contactFraction;
     const racerSide = previousLateral + (racer.lateral - previousLateral) * contactFraction;
+    const trafficSide = (traffic.prevLane ?? traffic.lane) +
+      (traffic.lane - (traffic.prevLane ?? traffic.lane)) * contactFraction;
     const racerX = this.roadXAt(racerZ) + racerSide;
-    const trafficX = this.roadXAt(trafficZ) + traffic.lane;
+    const trafficX = this.roadXAt(trafficZ) + trafficSide;
     if (Math.abs(racerX - trafficX) >= CONFIG.TRAFFIC.COLLISION_LATERAL) return false;
 
-    const appliedImpact = racer.physics.collide();
-    // Any physical touch resets close-call eligibility, even while the impact penalty is cooling down.
+    const appliedRacerImpact = racer.physics.collide();
+    const appliedTrafficImpact = traffic.physics?.collide() || false;
+    const separation = Math.sign(racerX - trafficX) || (racer.id < traffic.id ? 1 : -1);
+    racer.physics.addLateralNudge(separation * CONFIG.NPC.racerContactNudge);
+    traffic.physics?.addLateralNudge(-separation * CONFIG.NPC.racerContactNudge);
+    // Any physical touch resets close-call eligibility, even while impact
+    // penalties are cooling down. Traffic has no Locked In state of its own.
     racer.lastContactAt = this.clock;
-    if (appliedImpact) racer.lockedInCollision = true;
+    traffic.lastContactAt = this.clock;
+    if (appliedRacerImpact) racer.lockedInCollision = true;
     racer.lastTrafficContact = traffic.id;
     racer.contactedVehicles.add(traffic.id);
-    if (appliedImpact) {
+    if (traffic.physics) {
+      traffic.speed = traffic.physics.speed;
+      traffic.lane = traffic.physics.lateral;
+      traffic.lateral = traffic.lane;
+    }
+    if (appliedRacerImpact) {
       this.events.emit('trafficCollision', {
         racerId: racer.id,
         trafficId: traffic.id,
@@ -302,10 +433,6 @@ export class RaceSim {
         lateral: racerSide
       });
     }
-    const player = this.getPlayer();
-    const viewDistance = player?.alive ? player.distance : racer.distance;
-    traffic.z = viewDistance - 31;
-    traffic.prevZ = traffic.z;
     return true;
   }
 
@@ -328,7 +455,9 @@ export class RaceSim {
     const trafficZ = traffic.prevZ + (traffic.z - traffic.prevZ) * crossingFraction;
     const racerSide = previousLateral + (racer.lateral - previousLateral) * crossingFraction;
     const racerX = this.roadXAt(racerZ) + racerSide;
-    const trafficX = this.roadXAt(trafficZ) + traffic.lane;
+    const trafficSide = (traffic.prevLane ?? traffic.lane) +
+      (traffic.lane - (traffic.prevLane ?? traffic.lane)) * crossingFraction;
+    const trafficX = this.roadXAt(trafficZ) + trafficSide;
     const sideGap = Math.abs(racerX - trafficX) - CONFIG.TIME.CAR_WIDTH;
     const eligible =
       sideGap > 0 &&
