@@ -559,20 +559,29 @@ function checkTrafficNpcBehaviorAndCollisions() {
   assert.ok(Math.abs(parallelPlan.targetOffset) < 0.5,
     'traffic holds its lane when another vehicle is parallel in an adjacent lane');
 
-  // A faster player behind the traffic vehicle must not trigger defensive positioning.
-  player.distance = 80;
-  player.lateral = passing.lane;
-  player.physics.lateral = player.lateral;
-  player.physics.speed = 60;
-  const noDefense = passing.driver.planner.plan({
-    racer: passing,
-    driver: passing.driver,
-    traffic: sim.traffic.filter(item => item !== passing),
-    racers: sim.racers,
+  // Players and racing NPCs must not influence traffic lane selection,
+  // even when they occupy the same lane directly ahead.
+  const playerAhead = {
+    id: 'player-ahead', isPlayer: true, alive: true, distance: 420, lateral: 0,
+    physics: { speed: 20, steer: 0, lateralVelocity: 0, spin: 0 }
+  };
+  const opponentAhead = {
+    id: 'opponent-ahead', alive: true, distance: 430, lateral: 0,
+    physics: { speed: 18, steer: 0, lateralVelocity: 0, spin: 0 }
+  };
+  const ignoreRacersPlan = passing.driver.planner.plan({
+    racer: laneKeeper,
+    driver: laneDriver,
+    traffic: [],
+    racers: [laneKeeper, playerAhead, opponentAhead],
     curvature: 0
   });
-  assert.equal(noDefense.defending, false,
-    'traffic does not move laterally to defend against a faster player behind it');
+  assert.equal(ignoreRacersPlan.passTargetId, null,
+    'players and opponent NPCs are never treated as traffic passing targets');
+  assert.ok(Math.abs(ignoreRacersPlan.targetOffset) < 0.5,
+    'traffic holds its lane even when a player and opponent NPC are directly ahead');
+  assert.equal(ignoreRacersPlan.minTtc, Infinity,
+    'racer positions and speeds are excluded from traffic TTC calculations');
 
   // Physical contacts between traffic vehicles affect both vehicles without despawning either.
   const a = sim.traffic[2];
