@@ -557,7 +557,19 @@ function checkTrafficNpcBehaviorAndCollisions() {
     curvature: 0
   });
   assert.ok(Math.abs(parallelPlan.targetOffset) < 0.5,
-    'traffic holds its lane when another vehicle is parallel in an adjacent lane');
+    'traffic holds its lane when another traffic vehicle is parallel in an adjacent lane');
+
+  const sameSpeedLead = { id:'same-speed-traffic', z:445, speed:32, lane:0 };
+  const noPassPlan = passing.driver.planner.plan({
+    racer: laneKeeper,
+    driver: laneDriver,
+    traffic: [sameSpeedLead],
+    racers: [laneKeeper],
+    curvature: 0
+  });
+  assert.equal(noPassPlan.passTargetId, null);
+  assert.ok(Math.abs(noPassPlan.targetOffset - laneKeeper.lateral) < 1e-9,
+    'traffic cannot change lanes unless a slower traffic vehicle ahead requires passing');
 
   // Players and racing NPCs must not influence traffic lane selection,
   // even when they occupy the same lane directly ahead.
