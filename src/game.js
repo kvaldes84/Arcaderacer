@@ -635,12 +635,14 @@ export class Game {
     });
     const enemies = this.bumpJumpEnemies.getActive();
     const playerState = {
-      id: 'bump-player', z: this.distance, prevZ: previousDistance,
+      id: 'bump-player', isPlayer: true,
+      z: this.distance, distance: this.distance, prevZ: previousDistance,
       lane: this.physics.lateral, prevLane: previousLateral,
       halfLength: CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
       halfWidth: CONFIG.CAR.BODY_HALF_WIDTH, physics: this.physics
     };
     this.bumpJumpCollisions.update(dt, playerState, enemies);
+    this.distance = playerState.z;
     for (const enemy of enemies) {
       enemy.model.position.set(roadX(enemy.z) + enemy.lane,
         roadY(enemy.z) + enemy.model.userData.rootGroundOffset, enemy.z);

@@ -110,19 +110,25 @@ export class BumpJumpEnemies {
 
   targetSpeedFor(car, playerDistance, playerSpeed = CONFIG.CAR.MAX_SPEED) {
     const ai = car.bumpJumpAI;
-    if (ai.isSemi) return CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION;
-    const playerMile = Math.floor(playerDistance / CONFIG.GAME.GAME_UNITS_PER_MILE);
-    const catchupActive = playerMile === ai.spawnMile;
-    if (!catchupActive) return CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.BASE_SPEED_FRACTION;
-    const gap = playerDistance - car.z;
     const maxSpeed = CONFIG.CAR.MAX_SPEED;
-    const gapSpeedOffset = clamp(
-      gap / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE * maxSpeed,
-      -maxSpeed * 0.10,
-      maxSpeed * (CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION - 1)
+    if (ai.isSemi) return maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION;
+    const playerMile = Math.floor(playerDistance / CONFIG.GAME.GAME_UNITS_PER_MILE);
+    if (playerMile !== ai.spawnMile) {
+      return maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.BASE_SPEED_FRACTION;
+    }
+
+    // Use a deliberately visible speed envelope: opponents well ahead ease
+    // down to 70% of player pace; trailing opponents close at up to 105%.
+    // The response is continuous around zero gap and recalculated every frame.
+    const gap = playerDistance - car.z;
+    const gapRatio = clamp(
+      gap / CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_GAP_SCALE, -1, 1
     );
+    const speedFraction = gapRatio < 0
+      ? 1 + gapRatio * (1 - CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_AHEAD_SPEED_FRACTION)
+      : 1 + gapRatio * (CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION - 1);
     return clamp(
-      playerSpeed + gapSpeedOffset,
+      playerSpeed * speedFraction,
       maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_MIN_SPEED_FRACTION,
       maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION
     );
@@ -181,7 +187,7 @@ export class BumpJumpEnemies {
       const barrierImpactBefore = car.physics.barrierImpactSerial;
       car.physics.update(dt, {
         steer, throttle, brake,
-        maxSpeed: Math.max(car.physics.speed, ai.targetSpeed),
+        maxSpeed: CONFIG.CAR.MAX_SPEED,
         vehicleHalfWidth: car.halfWidth
       });
       if (car.physics.barrierImpactSerial !== barrierImpactBefore) {

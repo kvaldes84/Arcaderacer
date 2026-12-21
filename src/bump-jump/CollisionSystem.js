@@ -50,17 +50,20 @@ export class BumpJumpCollisionSystem {
     const t = (low + high) * 0.5;
     const laneGap = lerp(a.prevLane ?? a.lane, a.lane, t) -
       lerp(b.prevLane ?? b.lane, b.lane, t);
-    const zGap = lerp(a.prevZ ?? a.z, a.z, t) - lerp(b.prevZ ?? b.z, b.z, t);
-    const lateralPenetration = xLimit - Math.abs(laneGap);
-    const longitudinalPenetration = zLimit - Math.abs(zGap);
-    return { laneGap, zGap, sideImpact: Math.abs(laneGap) / xLimit > Math.abs(zGap) / zLimit };
+    const zGap = lerp(a.prevZ ?? a.z, a.z, t) -
+      lerp(b.prevZ ?? b.z, b.z, t);
+    return {
+      laneGap, zGap, xLimit, zLimit,
+      sideImpact: Math.abs(laneGap) / xLimit > Math.abs(zGap) / zLimit
+    };
   }
 
-  cooling(a, b) {
-    const key = [a.id, b.id].sort().join('|');
-    if (this.cooldowns.has(key)) return true;
-    this.cooldowns.set(key, this.config.COOLDOWN_SECONDS);
-    return false;
+  pairKey(a, b) { return [a.id, b.id].sort().join('|'); }
+
+  isCooling(a, b) { return this.cooldowns.has(this.pairKey(a, b)); }
+
+  startCooldown(a, b) {
+    this.cooldowns.set(this.pairKey(a, b), this.config.COOLDOWN_SECONDS);
   }
 
   setSpeed(vehicle, speed) {
@@ -68,22 +71,22 @@ export class BumpJumpCollisionSystem {
     if ('speed' in vehicle) vehicle.speed = vehicle.physics.speed;
   }
 
-  impulse(vehicle, direction, magnitude) {
-    if (vehicle.vehicleType === 'semi') return;
-    const scale = vehicle.vehicleType === 'box-truck' ? this.config.TRUCK_LATERAL_SCALE : 1;
-    const impulse = magnitude * scale;
-    vehicle.physics.lateral = clamp(
-      vehicle.physics.lateral + direction * this.config.SIDE_POSITION_NUDGE * scale,
-      -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT
-    );
-    vehicle.physics.lateralVelocity = clamp(
-      vehicle.physics.lateralVelocity + direction * impulse,
-      -this.config.MAX_LATERAL_VELOCITY, this.config.MAX_LATERAL_VELOCITY
-    );
+  syncLateral(vehicle) {
     if ('lane' in vehicle) {
       vehicle.lane = vehicle.physics.lateral;
       vehicle.lateral = vehicle.physics.lateral;
+      vehicle.prevLane = vehicle.lane;
     }
+  }
+
+  impulse(vehicle, direction, magnitude) {
+    if (vehicle.vehicleType === 'semi') return;
+    const scale = vehicle.vehicleType === 'box-truck' ? this.config.TRUCK_LATERAL_SCALE : 1;
+    vehicle.physics.lateralVelocity = clamp(
+      vehicle.physics.lateralVelocity + direction * magnitude * scale,
+      -this.config.MAX_LATERAL_VELOCITY, this.config.MAX_LATERAL_VELOCITY
+    );
+    this.syncLateral(vehicle);
   }
 
   rebound(vehicle, direction) {
@@ -91,18 +94,60 @@ export class BumpJumpCollisionSystem {
     this.impulse(vehicle, direction, this.config.OPPOSITE_REBOUND);
   }
 
+  separateSide(a, b, hit, direction) {
+    const clearance = 0.06;
+    if (b.vehicleType === 'semi') {
+      a.physics.lateral = clamp(
+        b.physics.lateral - direction * (hit.xLimit + clearance),
+        -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT
+      );
+      this.syncLateral(a);
+    } else {
+      b.physics.lateral = clamp(
+        a.physics.lateral + direction * (hit.xLimit + clearance),
+        -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT
+      );
+      this.syncLateral(b);
+    }
+  }
+
+  separateLongitudinal(a, b, hit) {
+    const clearance = 0.08;
+    // Move only the rear vehicle. This preserves the front vehicle's speed and
+    // position, and prevents a rear-end contact from propagating a shove down
+    // a line of otherwise unrelated opponents.
+    if (hit.zGap <= 0) {
+      a.z = b.z - hit.zLimit - clearance;
+      a.prevZ = a.z;
+      if ('distance' in a) a.distance = a.z;
+    } else {
+      b.z = a.z - hit.zLimit - clearance;
+      b.prevZ = b.z;
+      if ('distance' in b) b.distance = b.z;
+    }
+  }
+
   resolvePlayerContacts(player, enemies) {
     for (const enemy of enemies) {
       const hit = this.contactAt(player, enemy);
-      if (!hit || this.cooling(player, enemy)) continue;
+      if (!hit) continue;
       const side = -Math.sign(hit.laneGap) ||
-        -Math.sign((player.prevLane ?? player.lane) - (enemy.prevLane ?? enemy.lane)) || 1;
+        Math.sign(enemy.lane - player.lane) || 1;
+
+      // Always resolve body overlap, even during the impulse cooldown. The
+      // cooldown suppresses repeat forces only; it must never permit pass-through.
+      if (hit.sideImpact) this.separateSide(player, enemy, hit, side);
+      else this.separateLongitudinal(player, enemy, hit);
+
+      if (this.isCooling(player, enemy)) continue;
+      this.startCooldown(player, enemy);
       if (hit.sideImpact) {
-        this.impulse(enemy, side, this.config.SIDE_IMPULSE);
-        this.rebound(player, -side);
-        continue;
-      }
-      if (hit.zGap < 0) {
+        if (enemy.vehicleType === 'semi') this.rebound(player, -side);
+        else {
+          this.impulse(enemy, side, this.config.SIDE_IMPULSE);
+          this.rebound(player, -side);
+        }
+      } else if (hit.zGap < 0) {
         this.setSpeed(player, player.physics.speed - this.config.FRONT_SPEED_LOSS);
       } else if (enemy.vehicleType !== 'semi') {
         this.setSpeed(enemy, enemy.physics.speed - this.config.REAR_SPEED_LOSS);
@@ -112,15 +157,23 @@ export class BumpJumpCollisionSystem {
 
   resolveVehiclePair(rear, front) {
     const hit = this.contactAt(rear, front);
-    if (!hit || this.cooling(rear, front)) return;
+    if (!hit) return;
     const side = -Math.sign(hit.laneGap) ||
       Math.sign(front.lane - rear.lane) || 1;
     if (hit.sideImpact) {
-      this.impulse(front, side, this.config.SIDE_IMPULSE);
-      this.rebound(rear, -side);
-      return;
+      this.separateSide(rear, front, hit, side);
+    } else {
+      this.separateLongitudinal(rear, front, hit);
     }
-    if (rear.vehicleType !== 'semi') {
+    if (this.isCooling(rear, front)) return;
+    this.startCooldown(rear, front);
+    if (hit.sideImpact) {
+      if (front.vehicleType === 'semi') this.rebound(rear, -side);
+      else {
+        this.impulse(front, side, this.config.SIDE_IMPULSE);
+        this.rebound(rear, -side);
+      }
+    } else if (rear.vehicleType !== 'semi') {
       this.setSpeed(rear, rear.physics.speed - this.config.REAR_SPEED_LOSS);
     }
   }

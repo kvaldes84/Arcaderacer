@@ -1645,42 +1645,54 @@ function checkBumpJumpEnemyField() {
     secondOpening.map(car => [car.z, car.lane, car.vehicleType, car.bumpJumpAI.reactionDelay]),
     'enemy placement, randomized vehicle types and AI timing are seeded');
 
-  const player = { distance: 0, lateral: 5, lateralVelocity: 1.5, speed: CONFIG.CAR.MAX_SPEED };
-  for (let step = 0; step < 90; step++) {
-    player.distance += player.speed / 60;
-    first.update(1 / 60, player);
-  }
   const ordinary = opening[0];
-  assert.ok(first.targetSpeedFor(ordinary, ordinary.z - 100, player.speed) < player.speed,
-    'an opponent ahead slows below player pace to let the player catch it');
-  assert.ok(first.targetSpeedFor(ordinary, ordinary.z + 100, player.speed) > player.speed,
-    'an opponent behind accelerates to pursue the player');
-  assert.equal(first.targetSpeedFor(ordinary, ordinary.z + 1000, player.speed),
-    CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION,
-    'an opponent behind can use catch-up while still in its spawn mile');
-  assert.equal(first.targetSpeedFor(ordinary, ordinary.z, 42), 42,
-    'pursuit pace tracks the player speed when the distance gap is neutral');
-  assert.equal(first.targetSpeedFor(ordinary, CONFIG.GAME.GAME_UNITS_PER_MILE + 1, player.speed),
+  const savedZ = ordinary.z;
+  ordinary.z = 300;
+  assert.ok(first.targetSpeedFor(ordinary, 0, 76) < 76 * 0.75,
+    'an opponent well ahead slows substantially to let the player catch it');
+  ordinary.z = -300;
+  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * 1.05,
+    'a trailing opponent uses the full 105% catch-up ceiling');
+  ordinary.z = 0;
+  assert.equal(first.targetSpeedFor(ordinary, 0, 42), 42,
+    'pursuit pace tracks current player speed at a neutral gap');
+  ordinary.z = savedZ;
+  assert.equal(first.targetSpeedFor(ordinary, CONFIG.GAME.GAME_UNITS_PER_MILE + 1, 76),
     CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.BASE_SPEED_FRACTION,
     'catch-up ends as soon as the player leaves the opponent spawn mile');
 
+  // Verify the controller changes actual vehicle speeds, not just target values.
+  const paceField = new BumpJumpEnemies(makePool(), scene);
+  const paceCars = paceField.reset({ seed: 0xB00B1E, distance: 0 });
+  const ahead = paceCars[0], behind = paceCars[1];
+  ahead.z = ahead.prevZ = 300;
+  ahead.physics.speed = ahead.speed = 70;
+  behind.z = behind.prevZ = -300;
+  behind.physics.speed = behind.speed = 40;
+  const player = { distance: 0, lateral: 0, speed: 76 };
+  for (let step = 0; step < 60; step++) paceField.update(1 / 60, player);
+  assert.ok(ahead.speed < 60,
+    'an opponent ahead visibly brakes toward its lower pursuit target');
+  assert.ok(behind.speed > 45,
+    'an opponent behind visibly accelerates toward its catch-up target');
+
   const countBeforeSecondMile = first.getActive().length;
-  player.distance = CONFIG.GAME.GAME_UNITS_PER_MILE;
-  first.update(1 / 60, player);
+  const milePlayer = { distance: CONFIG.GAME.GAME_UNITS_PER_MILE, lateral: 0, speed: 76 };
+  first.update(1 / 60, milePlayer);
   const secondMileBatch = first.getActive().slice(countBeforeSecondMile);
   assert.equal(secondMileBatch.length, 3, 'second mile adds exactly three opponents');
   assert.ok(secondMileBatch.every(car => car.vehicleType !== 'semi'), 'second-mile batch contains no semi');
   const countBeforeThirdMile = first.getActive().length;
-  player.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 2;
-  first.update(1 / 60, player);
+  milePlayer.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 2;
+  first.update(1 / 60, milePlayer);
   const thirdMileBatch = first.getActive().slice(countBeforeThirdMile);
   assert.equal(thirdMileBatch.length, 4, 'third mile adds exactly four opponents');
   assert.equal(thirdMileBatch[3].vehicleType, 'semi', 'fourth opponent in third-mile batch is a semi');
-  assert.equal(first.targetSpeedFor(thirdMileBatch[3], player.distance, player.speed),
+  assert.equal(first.targetSpeedFor(thirdMileBatch[3], milePlayer.distance, milePlayer.speed),
     CONFIG.CAR.MAX_SPEED * 0.80, 'semi travels at exactly 80% of player top speed');
   const countBeforeFourthMile = first.getActive().length;
-  player.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 3;
-  first.update(1 / 60, player);
+  milePlayer.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 3;
+  first.update(1 / 60, milePlayer);
   const fourthMileBatch = first.getActive().slice(countBeforeFourthMile);
   assert.equal(fourthMileBatch.length, 4, 'subsequent miles continue to add four opponents');
   assert.equal(fourthMileBatch[3].vehicleType, 'semi', 'each later batch ends with a semi');
@@ -1706,7 +1718,8 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(player.physics.speed, 60 - CONFIG.BUMP_JUMP.COLLISIONS.FRONT_SPEED_LOSS,
     'player rear-ending an opponent loses speed');
   assert.equal(front.physics.speed, 60, 'front opponent is not accelerated or penalized');
-  assert.equal(front.speed, 60, 'uncontacted opponent speed remains unchanged');
+  assert.ok(front.z - player.z >= front.halfLength + player.halfLength,
+    'head-on body overlap is physically separated immediately');
 
   system.reset();
   player.z = player.prevZ = 105;
@@ -1716,6 +1729,8 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(rear.physics.speed, 60 - CONFIG.BUMP_JUMP.COLLISIONS.REAR_SPEED_LOSS,
     'opponent rear-ending the player alone loses speed');
   assert.equal(player.physics.speed, 60, 'player is unaffected when struck from behind');
+  assert.ok(player.z - rear.z >= player.halfLength + rear.halfLength,
+    'rear-end contact does not leave the vehicle bodies overlapping');
 
   system.reset();
   player.z = player.prevZ = 100;
@@ -1725,14 +1740,26 @@ function checkBumpJumpCollisionResponses() {
   system.update(1 / 60, player, [side]);
   assert.ok(side.physics.lateralVelocity > 0, 'side contact pushes opponent away from player');
   assert.ok(side.lane > 1.8, 'side contact produces immediate visible lateral separation');
+  assert.ok(Math.abs(side.lane - player.physics.lateral) >=
+    side.halfWidth + player.halfWidth + CONFIG.BUMP_JUMP.COLLISIONS.CONTACT_MARGIN,
+    'side contact separates the full vehicle body envelopes');
   assert.ok(player.physics.lateralVelocity < 0, 'player receives a small opposite rebound');
+
+  // Body separation must continue during the impulse cooldown.
+  side.lane = side.physics.lateral = side.prevLane = 0.5;
+  player.lane = player.physics.lateral = player.prevLane = 0;
+  system.update(1 / 60, player, [side]);
+  assert.ok(Math.abs(side.lane - player.physics.lateral) >=
+    side.halfWidth + player.halfWidth + CONFIG.BUMP_JUMP.COLLISIONS.CONTACT_MARGIN,
+    'collision cooldown never disables solid-body separation');
 
   system.reset();
   player.lane = player.prevLane = player.physics.lateral = 0;
   player.physics.lateralVelocity = 0;
   const truck = make('truck', 100, 1.8, 'box-truck');
   system.update(1 / 60, player, [truck]);
-  assert.equal(truck.physics.lateralVelocity, side.physics.lateralVelocity * 0.5,
+  assert.equal(truck.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE *
+    CONFIG.BUMP_JUMP.COLLISIONS.TRUCK_LATERAL_SCALE,
     'box truck receives half lateral impulse');
 
   system.reset();
@@ -1741,8 +1768,11 @@ function checkBumpJumpCollisionResponses() {
   const semi = make('semi', 100, 1.8, 'semi');
   system.update(1 / 60, player, [semi]);
   assert.equal(semi.physics.lateralVelocity, 0, 'semi does not receive lateral bump impulse');
-  assert.equal(semi.physics.lateral, 1.8, 'semi remains in its original lane after side contact');
+  assert.equal(semi.lane, 1.8, 'semi remains in its original lane after side contact');
   assert.ok(player.physics.lateralVelocity < 0, 'semi still produces a solid-contact rebound');
+  assert.ok(Math.abs(semi.lane - player.physics.lateral) >=
+    semi.halfWidth + player.halfWidth + CONFIG.BUMP_JUMP.COLLISIONS.CONTACT_MARGIN,
+    'semi remains a solid body rather than a pass-through model');
 
   system.reset();
   player.z = player.prevZ = 100;
@@ -1755,16 +1785,37 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(semiAhead.physics.speed, 60, 'semi speed is unaffected by collision');
 
   system.reset();
+  player.z = player.prevZ = 100;
+  player.lane = player.prevLane = player.physics.lateral = 0;
+  player.physics.speed = 60;
+  const bumped = make('bumped-front', 102, 0);
+  const unrelatedByPlayer = make('unrelated-by-player', 260, 4);
+  const unrelatedStartZ = unrelatedByPlayer.z;
+  system.update(1 / 60, player, [bumped, unrelatedByPlayer]);
+  assert.equal(bumped.z, 102, 'the vehicle being rear-ended is not shoved forward');
+  assert.equal(unrelatedByPlayer.z, unrelatedStartZ,
+    'a player collision does not move an unrelated opponent');
+  assert.equal(unrelatedByPlayer.physics.speed, 60,
+    'a player collision does not change an unrelated opponent speed');
+
+  system.reset();
   const rearNpc = make('rear-npc', 200, 0), frontNpc = make('front-npc', 202, 0);
-  system.update(1 / 60, make('far-player', 0, 0), [rearNpc, frontNpc]);
+  const unrelated = make('unrelated-npc', 260, 4);
+  unrelated.physics.speed = unrelated.speed = 55;
+  system.update(1 / 60, make('far-player', 0, 0), [rearNpc, frontNpc, unrelated]);
   assert.equal(rearNpc.physics.speed, 60 - CONFIG.BUMP_JUMP.COLLISIONS.REAR_SPEED_LOSS,
     'NPC rear-end contact affects only the rear vehicle');
   assert.equal(frontNpc.physics.speed, 60, 'front NPC is not boosted by a rear impact');
+  assert.equal(unrelated.physics.speed, 55,
+    'a separate opponent receives no speed change from an unrelated collision');
 
   system.reset();
   const sideRear = make('side-rear', 200, 0), sideFront = make('side-front', 200, 1.8);
   system.update(1 / 60, make('far-player', 0, 0), [sideRear, sideFront]);
   assert.ok(sideFront.physics.lateralVelocity > 0, 'NPC side contact pushes the struck vehicle away');
+  assert.ok(Math.abs(sideFront.lane - sideRear.lane) >=
+    sideFront.halfWidth + sideRear.halfWidth + CONFIG.BUMP_JUMP.COLLISIONS.CONTACT_MARGIN,
+    'NPC side contacts also enforce full body separation');
 }
 function checkPureSimulationAndSeedDeterminism() {
   const pureFiles = [
