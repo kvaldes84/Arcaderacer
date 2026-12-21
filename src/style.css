@@ -37,6 +37,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .screen{position:absolute;z-index:10;inset:0;display:grid;place-items:center;text-align:center;padding:calc(20px + var(--st)) 18px calc(20px + var(--sb));background:linear-gradient(135deg,#10152be8,#211438d9)}
 .hidden{display:none!important}
 .screen>div{width:min(500px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#start>div{justify-content:flex-start;gap:8px;overflow-y:auto;padding:10px 0}
+#start #difficulty,#start button{flex-shrink:0}
+#start #difficulty{margin-top:0}
+#start #start-button{margin-top:4px}
 .screen small{color:var(--cyan);font-size:11px;font-weight:900;letter-spacing:3px}
 .screen h1{font-size:clamp(68px,16vw,120px);line-height:.78;letter-spacing:-6px;margin:18px 0 22px}
 .screen h1 em{color:var(--pink)}
