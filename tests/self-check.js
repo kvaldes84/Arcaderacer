@@ -1296,7 +1296,7 @@ function checkTrafficFleetModelsAndDimensions() {
   assert.equal(TRAFFIC_FLEET.length, CONFIG.TRAFFIC.COUNT,
     'rendered traffic slots and simulation fleet descriptors stay aligned');
   assert.deepEqual(TRAFFIC_FLEET.map(spec => spec.id), [
-    'sedan', 'hatchback', 'sport-sedan', 'suv', 'pickup', 'wagon', 'box-truck', 'semi'
+    'sedan', 'coupe', 'sport-sedan', 'suv', 'pickup', 'wagon', 'box-truck', 'semi'
   ]);
   assert.ok(TRAFFIC_FLEET.some(spec => spec.kind === 'box-truck'));
   assert.ok(TRAFFIC_FLEET.some(spec => spec.kind === 'semi'));
