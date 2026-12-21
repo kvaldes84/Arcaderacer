@@ -606,6 +606,10 @@ export class Game {
     this.track.reset(0);
     this.bumpJumpEnemies.reset({
       distance: 0,
+      speed: this.physics.speed,
+      lateral: this.physics.lateral,
+      lateralVelocity: this.physics.lateralVelocity,
+      steer: this.physics.steer,
       seed: (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0
     });
     this.effects.reset();
@@ -631,7 +635,8 @@ export class Game {
     }
     this.bumpJumpEnemies.update(dt, {
       distance: this.distance, lateral: this.physics.lateral,
-      lateralVelocity: this.physics.lateralVelocity, speed: this.physics.speed
+      lateralVelocity: this.physics.lateralVelocity, steer: this.physics.steer,
+      speed: this.physics.speed
     });
     const enemies = this.bumpJumpEnemies.getActive();
     const playerState = {
