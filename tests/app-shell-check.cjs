@@ -34,7 +34,7 @@ assert.ok(read('src/bump-jump/EnemyField.js').includes('car.bumpJumpDestroyed = 
 assert.ok(read('src/bump-jump/CollisionSystem.js').includes('TRUCK_LATERAL_SCALE'), 'box trucks resist lateral bumps');
 assert.ok(read('src/bump-jump/CollisionSystem.js').includes("vehicleType === 'semi'"), 'semis are immune to bump interactions');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance, playerSpeed'), 'Bump & Jump enemies use dedicated pursuit pacing');
-assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: CONFIG.CAR.MAX_SPEED'), 'Bump & Jump enemies use smoothly adjusted role-specific speed limits');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: pursuitSpeedCap'), 'Bump & Jump enemies use smoothly adjusted role-specific speed limits');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('this.targetSpeedFor(car, player.distance, player.speed)'), 'opponent pursuit pace uses current player speed');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('SPAWN_BEHIND_MIN'), 'ordinary cars spawn just behind the player');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('chooseAttackLane'), 'opponents plan a side-contact attack line');
