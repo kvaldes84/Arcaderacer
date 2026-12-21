@@ -68,7 +68,12 @@ export class BumpJumpCollisionSystem {
   }
 
   setSpeed(vehicle, speed) {
-    vehicle.physics.speed = clamp(speed, 0, CONFIG.CAR.MAX_SPEED);
+    const cap = vehicle.vehicleType === 'semi'
+      ? CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION
+      : vehicle.isPlayer
+        ? CONFIG.CAR.MAX_SPEED
+        : CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION;
+    vehicle.physics.speed = clamp(speed, 0, cap);
     if ('speed' in vehicle) vehicle.speed = vehicle.physics.speed;
   }
 
