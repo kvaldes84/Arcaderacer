@@ -50,6 +50,7 @@
       </select>
       <button id="start-button">START CUP</button>
       <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
+      <button id="bump-jump-button" class="secondary-button">BUMP &amp; JUMP</button>
       <button id="open-settings" class="secondary-button">SETTINGS</button>
       <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
     </div>
@@ -90,6 +91,19 @@
     </div>
   </div>
 
+  <div id="bump-jump-over" class="screen hidden">
+    <div>
+      <small>BUMP &amp; JUMP</small><h2>RUN OVER</h2>
+      <section>
+        <p>FINAL SCORE<strong id="bump-jump-final-score">0</strong></p>
+        <p>DISTANCE<strong id="bump-jump-final-distance">0.00 MI</strong></p>
+        <p>BEST SCORE<strong id="bump-jump-best-score">0</strong></p>
+      </section>
+      <button id="bump-jump-restart">RUN AGAIN</button>
+      <button id="bump-jump-title" class="secondary-button">MAIN MENU</button>
+    </div>
+  </div>
+
   <div id="cup-countdown" class="screen hidden" aria-live="assertive">
     <div><small id="cup-countdown-label">HEAT 1 / 3</small><h2 id="countdown-value">3</h2></div>
   </div>
@@ -115,6 +129,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=4"></script>
+<script type="module" src="./src/main.js?v=5"></script>
 </body>
 </html>
