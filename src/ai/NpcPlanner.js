@@ -24,6 +24,7 @@ export class NpcPlanner {
     const half = CONFIG.ROAD.HALF_WIDTH - 1.35;
     const current = state.racer.lateral;
     const preferred = clamp(-Math.sign(state.curvature || 0) * 0.7, -1.2, 1.2);
+    const ttcLateralMargin = state.racer.isTrafficVehicle ? 0 : this.config.ttcLateralMargin;
     const obstacles = [
       ...state.traffic.map(item => ({ id: item.id, distance: item.z, speed: item.speed, lateral: item.lane })),
       ...state.racers.filter(item => item.alive && item.id !== state.racer.id)
@@ -195,7 +196,7 @@ export class NpcPlanner {
           } else if (Math.abs(longitudinal) < this.config.proximityWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2.2) {
             cost += (CONFIG.TRAFFIC.COLLISION_LATERAL + 2.2 - side) * this.risk * 5;
           }
-          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
             const closing = state.racer.physics.speed - obstacle.speed;
             if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
@@ -212,7 +213,7 @@ export class NpcPlanner {
                 side > CONFIG.TRAFFIC.COLLISION_LATERAL + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
             cost += this.config.racerSoftPenalty * 0.15;
           }
-          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
             const closing = state.racer.physics.speed - obstacle.speed;
             if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
@@ -247,7 +248,7 @@ export class NpcPlanner {
             if (segment.crossing !== null) {
               const sideAtCrossing = sideStart + (sideEnd - sideStart) * segment.crossing;
               if (Math.abs(sideAtCrossing) <
-                  CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+                  CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
                 const crossingTime = previous.time + (time - previous.time) * segment.crossing;
                 minTtc = Math.min(minTtc, crossingTime);
               }
