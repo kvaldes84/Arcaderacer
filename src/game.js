@@ -528,7 +528,7 @@ export class Game {
     this.mode = 'result';
     this.lossReady = true;
     this.endScreenRemaining = CONFIG.GAME.RESULT_SCREEN_SECONDS;
-    this.hud.showCupEvent('Win!', 'You were the last racer alive.', {
+    this.hud.showCupEvent('Win!', 'You outlasted the field.', {
       kicker: 'HEAT ' + this.heatNumber + ' COMPLETE',
       buttonText: 'CONTINUE',
       onContinue: () => this.showHeatRanking()
