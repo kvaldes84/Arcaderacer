@@ -103,7 +103,9 @@ export class NpcPlanner {
       const lateral = item.lateral + targetVelocity * time +
         ((physics.lateralVelocity || 0) - targetVelocity) * (1 - velocityDecay) / response +
         (physics.spin || 0) * (1 - spinDecay) / 3.5;
-      const lateralLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth(item);
+      const lateralLimit = Number.isFinite(item.halfWidth)
+        ? CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth(item)
+        : CONFIG.ROAD.BARRIER_LIMIT;
       return clamp(lateral, -lateralLimit, lateralLimit);
     };
     const projectFrame = time => {
@@ -111,7 +113,9 @@ export class NpcPlanner {
       const trafficFrame = state.traffic.map(item => {
         const otherZ = item.z + item.speed * time;
         const lateral = item.physics
-          ? projectRacerLateral({ lateral: item.lane, physics: item.physics }, time)
+          ? projectRacerLateral({
+            lateral: item.lane, physics: item.physics, halfWidth: vehicleHalfWidth(item)
+          }, time)
           : item.lane;
         return {
           longitudinal: otherZ - ownDistance,
@@ -145,13 +149,15 @@ export class NpcPlanner {
     const sweptSegmentsByFrame = projectedTraffic.map((frame, frameIndex) => {
       const previousFrame = sweptFrames[frameIndex];
       const segments = [];
-      const collect = (priorItems, nextItems) => {
+      const collect = (priorItems, nextItems, racerObstacles = false) => {
         for (let index = 0; index < nextItems.length; index++) {
           const prior = priorItems[index];
           const next = nextItems[index];
           if (!prior || !next) continue;
-          const collisionDistance = ownHalfLength + prior.halfLength;
-          const collisionLateral = ownHalfWidth + prior.halfWidth;
+          const collisionDistance = racerObstacles
+            ? this.config.collisionWindow : ownHalfLength + prior.halfLength;
+          const collisionLateral = racerObstacles
+            ? CONFIG.TRAFFIC.COLLISION_LATERAL : ownHalfWidth + prior.halfWidth;
           const longitudinalRange = intervalWithin(
             prior.longitudinal, next.longitudinal, collisionDistance
           );
@@ -172,7 +178,7 @@ export class NpcPlanner {
         }
       };
       collect(previousFrame.traffic, frame.traffic);
-      collect(previousFrame.racers, frame.racers);
+      collect(previousFrame.racers, frame.racers, true);
       return segments;
     });
     let bestAny = null;
@@ -251,22 +257,23 @@ export class NpcPlanner {
         for (const obstacle of frame.racers) {
           const { longitudinal } = obstacle;
           const side = Math.abs(obstacle.x - ownX);
-          const collisionDistance = ownHalfLength + obstacle.halfLength;
-          const collisionLateral = ownHalfWidth + obstacle.halfWidth;
-          if (Math.abs(longitudinal) < collisionDistance && side < collisionLateral) {
+          // Racing NPCs retain their existing interaction envelope; only the
+          // civilian traffic obstacle set uses per-vehicle body dimensions.
+          if (Math.abs(longitudinal) < this.config.collisionWindow &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
             collision = true;
             cost += this.config.trafficCollisionPenalty *
-              (1 - Math.abs(longitudinal) / Math.max(0.1, collisionDistance));
-          } else if (Math.abs(longitudinal) < collisionDistance + this.config.proximityWindow &&
-              side < collisionLateral + 2 &&
+              (1 - Math.abs(longitudinal) / this.config.collisionWindow);
+          } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2 &&
               (!state.racer.isTrafficVehicle ||
-                side > collisionLateral + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
+                side > CONFIG.TRAFFIC.COLLISION_LATERAL + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
             cost += this.config.racerSoftPenalty * 0.15;
           }
-          if (longitudinal > 0 && side < collisionLateral + ttcLateralMargin) {
+          if (longitudinal > 0 &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
             const closing = state.racer.physics.speed - obstacle.speed;
-            const surfaceGap = Math.max(0, longitudinal - collisionDistance);
-            if (closing > 0) minTtc = Math.min(minTtc, time + surfaceGap / closing);
+            if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
         }
         if (previous) {
