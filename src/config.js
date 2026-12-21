@@ -55,7 +55,7 @@ export const CONFIG = Object.freeze({
   HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.
   DIFFICULTY,
   LOCKED_IN: {
-    enabled: false,
+    enabled: true,
     seedGridPending: true,
     gridCatchupCount: 2,
     pendingSeconds: 3,

@@ -32,7 +32,18 @@ export class Game {
     this.lockedInEnabled = CONFIG.LOCKED_IN.enabled;
     this.reducedMotion = false;
     try {
-      this.lockedInEnabled = localStorage.getItem('neon-run-locked-in') === 'true';
+      // Version 2 makes catch-up opt-out rather than opt-in. The old setting
+      // stored "false" for both a missing preference and an intentional opt-out,
+      // so migrate existing installs once to the new default.
+      const preferenceVersion = localStorage.getItem('neon-run-locked-in-pref-version');
+      if (preferenceVersion !== '2') {
+        this.lockedInEnabled = CONFIG.LOCKED_IN.enabled;
+        localStorage.setItem('neon-run-locked-in', String(this.lockedInEnabled));
+        localStorage.setItem('neon-run-locked-in-pref-version', '2');
+      } else {
+        const savedLockedIn = localStorage.getItem('neon-run-locked-in');
+        this.lockedInEnabled = savedLockedIn === 'false' ? false : CONFIG.LOCKED_IN.enabled;
+      }
       this.reducedMotion = localStorage.getItem('neon-run-reduced-motion') === 'true';
     } catch {}
     this.distance = 0;
