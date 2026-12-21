@@ -9,6 +9,7 @@ import { Effects } from './effects.js';
 import { AudioEngine } from './audio.js';
 import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
+import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -21,6 +22,7 @@ export class Game {
     this.player = createCar(CONFIG.COLORS.PLAYER, 0);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
+    this.bumpJumpEnemies = new BumpJumpEnemies(this.traffic.cars);
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
@@ -571,6 +573,7 @@ export class Game {
     this.lossReady = false;
     this.pickupView.visible = false;
     this.player.visible = false;
+    for (const car of this.traffic.cars) car.model.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
@@ -599,8 +602,10 @@ export class Game {
     this.nextMarker = 1;
     this.track.setNextMarker(1);
     this.track.reset(0);
-    this.traffic.reset(0);
-    for (const car of this.traffic.cars) car.model.visible = false;
+    this.bumpJumpEnemies.reset({
+      distance: 0,
+      seed: (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0
+    });
     this.effects.reset();
     this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);
     this.player.visible = true;
@@ -614,6 +619,23 @@ export class Game {
     const controls = this.input.update();
     const result = this.physics.update(dt, controls);
     this.distance += this.physics.speed * dt;
+    this.bumpJumpEnemies.update(dt, {
+      distance: this.distance,
+      lateral: this.physics.lateral,
+      lateralVelocity: this.physics.lateralVelocity,
+      speed: this.physics.speed
+    });
+    for (const enemy of this.bumpJumpEnemies.getActive()) {
+      enemy.model.position.set(
+        roadX(enemy.z) + enemy.lane,
+        roadY(enemy.z) + enemy.model.userData.rootGroundOffset,
+        enemy.z
+      );
+      enemy.model.rotation.y = (roadX(enemy.z + 2) - roadX(enemy.z - 2)) / 4 +
+        enemy.physics.steer * 0.07 + enemy.physics.spin * 0.08;
+      enemy.model.rotation.x = -(roadY(enemy.z + 1) - roadY(enemy.z - 1)) / 2;
+      animateCar(enemy.model, enemy.speed, enemy.physics.steer, dt);
+    }
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.score = miles * CONFIG.BUMP_JUMP.POINTS_PER_MILE;
     if (result.offroad && Math.random() < 0.65) {
