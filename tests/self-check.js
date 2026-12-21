@@ -1662,6 +1662,10 @@ function checkBumpJumpEnemyField() {
     "enemy vehicle speeds never exceed the player's configured top speed");
   assert.ok(active.every(car => car.bumpJumpAI.targetSpeed <= CONFIG.CAR.MAX_SPEED),
     'catch-up pacing has a hard player-top-speed ceiling');
+  assert.equal(first.targetSpeedFor(active[0], active[0].z + 1000), CONFIG.CAR.MAX_SPEED,
+    'a trailing opponent can use the full player top speed to catch up');
+  assert.ok(first.targetSpeedFor(active[1], active[1].z - 1000) < CONFIG.CAR.MAX_SPEED,
+    'an opponent well ahead eases off rather than escaping the player');
   assert.ok(active.every(car => Number.isFinite(car.bumpJumpAI.targetOffset)),
     'pursuit planning always produces a finite target lane');
   assert.ok(active.some(car => Math.abs(car.bumpJumpAI.targetOffset - car.prevLane) > 0.1),
