@@ -152,13 +152,13 @@ function checkLockedInNpcBaselineIs100Percent() {
   };
   sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
   assert.ok(observed, 'NPC driver receives its speed limits');
-  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED * 1.01,
+  assert.ok(Math.abs(observed.speedLimit - CONFIG.CAR.MAX_SPEED * 1.01) < 1e-6,
     'NPC Locked In increases only its top-speed ceiling by one percent');
 
   const playerControls = sim.playerLockedInControls;
   sim.lockedIn.force(player.id);
   sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
-  approx(playerControls.maxSpeed, CONFIG.CAR.MAX_SPEED * 1.01,
+  assert.ok(Math.abs(playerControls.maxSpeed - CONFIG.CAR.MAX_SPEED * 1.01) < 1e-6,
     'player Locked In increases only the player top-speed ceiling by one percent');
 
   sim.setLockedInEnabled(false);
