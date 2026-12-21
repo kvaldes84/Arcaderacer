@@ -220,7 +220,7 @@ function finishTrafficModel(root, body, wheels, spec, extra = {}) {
   shadow.scale.set(spec.width * 0.46, spec.length * 0.45, 1);
   root.add(shadow);
   root.userData = {
-    wheels, body, motion: { phase: 0, lastSpeed: 0 },
+    wheels, body, shadow, motion: { phase: 0, lastSpeed: 0 },
     vehicleType: spec.id, dimensions: spec,
     halfWidth: spec.width / 2, halfLength: spec.length / 2,
     rootGroundOffset, ...extra
@@ -482,6 +482,7 @@ export function createTrafficVehicle(index, color = CONFIG.COLORS.TRAFFIC[0]) {
   if (spec.kind === 'box-truck') return createTrafficBoxTruck(color, spec);
   if (spec.kind === 'semi') return createTrafficSemi(color, spec);
   const model = createCar(color, spec.style || 0);
+  model.userData.shadow = model.children.find(child => child.isMesh && child.geometry === shadowGeo);
   model.userData.vehicleType = spec.id;
   model.userData.dimensions = spec;
   model.userData.halfWidth = spec.width / 2;
