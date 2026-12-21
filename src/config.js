@@ -84,6 +84,12 @@ export const CONFIG = Object.freeze({
       CATCHUP_SPEED_FRACTION: 1.05,
       CATCHUP_GAP_SCALE: 1200,
       SEMI_SPEED_FRACTION: 0.80
+    },
+    COLLISIONS: {
+      COOLDOWN_SECONDS: 0.55, CONTACT_MARGIN: 0.20,
+      FRONT_SPEED_LOSS: 24, REAR_SPEED_BOOST: 10,
+      SIDE_IMPULSE: 7, OPPOSITE_REBOUND: 1.8,
+      TRUCK_LATERAL_SCALE: 0.5, MAX_LATERAL_VELOCITY: 9
     }
   },
   HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.

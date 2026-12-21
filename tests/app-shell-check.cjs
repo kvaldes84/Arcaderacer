@@ -28,6 +28,11 @@ assert.ok(game.includes('this.bumpJumpEnemies.reset({') && game.includes('update
 assert.ok(!game.slice(game.indexOf('  updateBumpJump(dt) {'), game.indexOf('  updateBumpJumpHud() {')).includes('this.traffic.update('), 'Bump & Jump does not run civilian traffic updates');
 assert.ok(game.includes('CONFIG.BUMP_JUMP.POINTS_PER_MILE'), 'Bump & Jump score is distance-based and independently configurable');
 assert.ok(game.includes('this.bumpJumpEnemies.update(dt'), 'Bump & Jump has an independent enemy update path');
+assert.ok(game.includes("this.endBumpJump('RAIL')"), 'Bump & Jump player rail contact ends the run');
+assert.ok(game.includes('this.bumpJumpCollisions.update(dt'), 'Bump & Jump has its own directional collision layer');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('car.bumpJumpDestroyed = true'), 'opponent rail contact destroys the opponent');
+assert.ok(read('src/bump-jump/CollisionSystem.js').includes('TRUCK_LATERAL_SCALE'), 'box trucks resist lateral bumps');
+assert.ok(read('src/bump-jump/CollisionSystem.js').includes("vehicleType === 'semi'"), 'semis are immune to bump interactions');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance)'), 'Bump & Jump enemies use dedicated pursuit pacing');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: ai.targetSpeed'), 'Bump & Jump enemies use role-specific speed limits');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), 'Semis have a separate slower speed role');
@@ -57,7 +62,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v6"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v7"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');

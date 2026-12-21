@@ -25,6 +25,7 @@ export class BumpJumpEnemies {
     this.active = [];
     for (const car of this.pool) {
       car.bumpJumpActive = false;
+      car.bumpJumpDestroyed = false;
       car.model.visible = false;
       car.speed = 0;
       car.physics.reset();
@@ -61,6 +62,7 @@ export class BumpJumpEnemies {
 
   activate(car, z, lane, spawnMile) {
     car.bumpJumpActive = true;
+    car.bumpJumpDestroyed = false;
     car.prevZ = car.z = car.distance = z;
     car.prevLane = car.lane = car.lateral = lane;
     car.physics.reset();
@@ -141,6 +143,7 @@ export class BumpJumpEnemies {
     }
 
     for (const car of this.active) {
+      if (!car.bumpJumpActive || car.bumpJumpDestroyed) continue;
       car.prevZ = car.z;
       car.prevLane = car.lane;
       const ai = car.bumpJumpAI;
@@ -170,11 +173,18 @@ export class BumpJumpEnemies {
         (ai.targetOffset - car.lane) * ai.steeringGain,
         -0.72, 0.72
       );
+      const barrierImpactBefore = car.physics.barrierImpactSerial;
       car.physics.update(dt, {
         steer, throttle, brake,
         maxSpeed: ai.targetSpeed,
         vehicleHalfWidth: car.halfWidth
       });
+      if (car.physics.barrierImpactSerial !== barrierImpactBefore) {
+        car.bumpJumpDestroyed = true;
+        car.bumpJumpActive = false;
+        car.model.visible = false;
+        continue;
+      }
       car.physics.speed = Math.min(car.physics.speed, ai.targetSpeed);
       car.speed = car.physics.speed;
       car.lane = car.physics.lateral;
@@ -185,6 +195,6 @@ export class BumpJumpEnemies {
   }
 
   getActive() {
-    return this.active;
+    return this.active.filter(car => car.bumpJumpActive && !car.bumpJumpDestroyed);
   }
 }
