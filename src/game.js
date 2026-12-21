@@ -600,6 +600,7 @@ export class Game {
     this.track.setNextMarker(1);
     this.track.reset(0);
     this.traffic.reset(0);
+    for (const car of this.traffic.cars) car.model.visible = false;
     this.effects.reset();
     this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);
     this.player.visible = true;
