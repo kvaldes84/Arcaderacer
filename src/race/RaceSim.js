@@ -1,4 +1,4 @@
-import { CONFIG, assertTimeConfig, DIFFICULTY } from '../config.js';
+import { CONFIG, assertTimeConfig, DIFFICULTY, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth } from '../config.js';
 import { RULESET } from '../rules/ruleset.js';
 import { createRng, seededRange, seededInt, shuffleSeeded } from '../rng/mulberry32.js';
 import { EventBus } from '../events/EventBus.js';
@@ -153,6 +153,7 @@ export class RaceSim {
   createTraffic() {
     const lanes = CONFIG.TRAFFIC.LANES;
     return Array.from({ length: CONFIG.TRAFFIC.COUNT }, (_, index) => {
+      const vehicleSpec = getTrafficVehicleSpec(index);
       const z = seededRange(this.rng, CONFIG.TRAFFIC.SPAWN_MIN, CONFIG.TRAFFIC.SPAWN_MAX);
       const lane = lanes[seededInt(this.rng, 0, lanes.length - 1)];
       const cruiseSpeed = seededRange(this.rng, CONFIG.TRAFFIC.MIN_SPEED, CONFIG.TRAFFIC.MAX_SPEED);
@@ -171,6 +172,12 @@ export class RaceSim {
       const traffic = {
         id: 'traffic-' + index,
         isTrafficVehicle: true,
+        vehicleType: vehicleSpec.id,
+        vehicleLength: vehicleSpec.length,
+        vehicleWidth: vehicleSpec.width,
+        vehicleHeight: vehicleSpec.height,
+        halfLength: vehicleSpec.length / 2,
+        halfWidth: vehicleSpec.width / 2,
         z,
         prevZ: z,
         prevLane: lane,
@@ -323,7 +330,9 @@ export class RaceSim {
 
     for (const traffic of this.traffic) {
       const barrierImpactSerial = traffic.physics.barrierImpactSerial;
-      traffic.physics.update(dt, controls.get(traffic.id));
+      traffic.physics.update(dt, {
+        ...controls.get(traffic.id), vehicleHalfWidth: traffic.halfWidth
+      });
       traffic.speed = traffic.physics.speed;
       traffic.lane = traffic.physics.lateral;
       traffic.lateral = traffic.lane;
@@ -339,14 +348,15 @@ export class RaceSim {
   }
 
   resolveTrafficContacts() {
-    const limit = CONFIG.TRAFFIC.COLLISION_DISTANCE;
     for (let i = 0; i < this.traffic.length; i++) {
       const a = this.traffic[i];
       for (let j = i + 1; j < this.traffic.length; j++) {
         const b = this.traffic[j];
         const previousGap = a.prevZ - b.prevZ;
         const currentGap = a.z - b.z;
-        const longitudinalRange = intervalWithin(previousGap, currentGap, limit);
+        const longitudinalRange = intervalWithin(
+          previousGap, currentGap, vehicleHalfLength(a) + vehicleHalfLength(b)
+        );
         if (!longitudinalRange) continue;
 
         const priorSide = this.roadXAt(a.prevZ) + a.prevLane -
@@ -359,7 +369,7 @@ export class RaceSim {
           ? (low + high) * 0.5
           : clamp(-priorSide / sideDelta, low, high);
         const contactSide = priorSide + sideDelta * contactFraction;
-        if (Math.abs(contactSide) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
+        if (Math.abs(contactSide) >= vehicleHalfWidth(a) + vehicleHalfWidth(b)) continue;
 
         const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
         const lastContact = this.trafficPairContactAt.get(key) ?? -Infinity;
@@ -391,23 +401,32 @@ export class RaceSim {
   trafficContact(racer, traffic, previousDistance, previousLateral = racer.lateral) {
     const previousGap = traffic.prevZ - previousDistance;
     const currentGap = traffic.z - racer.distance;
-    const relativeGapChange = currentGap - previousGap;
-    // Find the closest longitudinal point over the fixed step, including
-    // traffic lane movement rather than testing only its final lane.
-    const contactFraction = relativeGapChange === 0
-      ? 0
-      : clamp(-previousGap / relativeGapChange, 0, 1);
-    const closestGap = previousGap + relativeGapChange * contactFraction;
-    if (Math.abs(closestGap) >= CONFIG.TRAFFIC.COLLISION_DISTANCE) return false;
+    const longitudinalRange = intervalWithin(
+      previousGap, currentGap, vehicleHalfLength(racer) + vehicleHalfLength(traffic)
+    );
+    if (!longitudinalRange) return false;
+
+    // Find lateral overlap only during the portion of this fixed step in which
+    // the two real vehicle envelopes overlap longitudinally.
+    const priorTrafficLane = traffic.prevLane ?? traffic.lane;
+    const priorSide = this.roadXAt(traffic.prevZ) + priorTrafficLane -
+      this.roadXAt(previousDistance) - previousLateral;
+    const currentSide = this.roadXAt(traffic.z) + traffic.lane -
+      this.roadXAt(racer.distance) - racer.lateral;
+    const sideDelta = currentSide - priorSide;
+    const [low, high] = longitudinalRange;
+    const contactFraction = Math.abs(sideDelta) < 1e-9
+      ? (low + high) * 0.5
+      : clamp(-priorSide / sideDelta, low, high);
+    const contactSide = priorSide + sideDelta * contactFraction;
+    if (Math.abs(contactSide) >= vehicleHalfWidth(racer) + vehicleHalfWidth(traffic)) return false;
 
     const racerZ = previousDistance + (racer.distance - previousDistance) * contactFraction;
     const trafficZ = traffic.prevZ + (traffic.z - traffic.prevZ) * contactFraction;
     const racerSide = previousLateral + (racer.lateral - previousLateral) * contactFraction;
-    const trafficSide = (traffic.prevLane ?? traffic.lane) +
-      (traffic.lane - (traffic.prevLane ?? traffic.lane)) * contactFraction;
+    const trafficSide = priorTrafficLane + (traffic.lane - priorTrafficLane) * contactFraction;
     const racerX = this.roadXAt(racerZ) + racerSide;
     const trafficX = this.roadXAt(trafficZ) + trafficSide;
-    if (Math.abs(racerX - trafficX) >= CONFIG.TRAFFIC.COLLISION_LATERAL) return false;
 
     const appliedRacerImpact = racer.physics.collide();
     const appliedTrafficImpact = traffic.physics?.collide() || false;
@@ -459,7 +478,7 @@ export class RaceSim {
     const trafficSide = (traffic.prevLane ?? traffic.lane) +
       (traffic.lane - (traffic.prevLane ?? traffic.lane)) * crossingFraction;
     const trafficX = this.roadXAt(trafficZ) + trafficSide;
-    const sideGap = Math.abs(racerX - trafficX) - CONFIG.TIME.CAR_WIDTH;
+    const sideGap = Math.abs(racerX - trafficX) - vehicleHalfWidth(racer) - vehicleHalfWidth(traffic);
     const eligible =
       sideGap > 0 &&
       sideGap <= CONFIG.TIME.CLOSE_CALL_CLEARANCE &&
@@ -755,7 +774,7 @@ export class RaceSim {
         lockedIn: racer.lockedIn ? { mode: racer.lockedIn.mode, bonusPP: Number(racer.lockedIn.bonusPP.toFixed(5)), pendingRemaining: Number(racer.lockedIn.pendingRemaining.toFixed(5)), cooldownRemaining: Number(racer.lockedIn.cooldownRemaining.toFixed(5)), stepRemaining: Number(racer.lockedIn.stepRemaining.toFixed(5)) } : null
       })),
       traffic: this.traffic.map(car => ({
-        id: car.id, z: Number(car.z.toFixed(5)), lane: car.lane, speed: Number(car.speed.toFixed(5))
+        id: car.id, vehicleType: car.vehicleType, z: Number(car.z.toFixed(5)), lane: car.lane, speed: Number(car.speed.toFixed(5))
       })),
       pickup: this.pickup ? { ...this.pickup } : null,
       result: this.result
