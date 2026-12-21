@@ -4,7 +4,7 @@ import { Physics } from '../physics.js';
 import { createRng, seededRange } from '../rng/mulberry32.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5]);
+const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
 const PLAN_INTERVAL = 1 / 10;
 const PACE_INTERVAL = 1 / 10;
 const PLAYER_PREDICTION_TIME = 0.42;
@@ -269,11 +269,11 @@ export class BumpJumpEnemies {
     const sample = this.playerSampleAt(this.clock - ai.reactionDelay);
     const projectedPlayerLane = this.predictPlayerLane(sample, PLAYER_PREDICTION_TIME);
     if (ai.attackCooldownRemaining > 0) {
-      const recoveryOffset = projectedPlayerLane + ai.attackSide *
-        (car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH + 1.8);
       const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
         car.halfWidth - 0.4;
-      ai.targetOffset = clamp(recoveryOffset, -roadLimit, roadLimit);
+      // Recover toward the middle of the road after contact instead of
+      // continuing the attack vector into the guardrail.
+      ai.targetOffset = clamp(car.lane * 0.42, -roadLimit, roadLimit);
       ai.attackCommitted = false;
       return;
     }
