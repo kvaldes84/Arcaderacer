@@ -42,7 +42,7 @@ assert.ok(read('src/bump-jump/EnemyField.js').includes('attackCommitted'), 'oppo
 assert.ok(read('src/bump-jump/EnemyField.js').includes('PACE_INTERVAL'), 'opponent pace targets use filtered 10 Hz updates');
 assert.ok(read('src/bump-jump/CollisionSystem.js').includes('FORWARD_BUMP_BOOST'), 'rear impacts apply a targeted forward impulse');
 assert.ok(read('src/bump-jump/CollisionSystem.js').includes('beginRecovery'), 'side-bump attackers enter a recovery phase');
-assert.ok(read('src/config.js').includes('BOX_TRUCK_AHEAD_SPEED_FRACTION: 0.25'), 'box trucks slow to let the player catch them within a quarter mile');
+assert.ok(read('src/config.js').includes('BOX_TRUCK_AHEAD_SPEED_FRACTION: 0.08'), 'box trucks slow to let the player catch them within a quarter mile');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), 'Semis have a separate slower speed role');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('spawnMileBatch(playerDistance, mileIndex)'), 'New opponents spawn in progressive mile batches');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('playerMile !== ai.spawnMile'), 'Catch-up is limited to the enemy spawn mile');
