@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { CONFIG } from './config.js';
-import { createCar, animateCar } from './vehicles.js';
+import { CONFIG, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth } from './config.js';
+import { createTrafficVehicle, animateCar } from './vehicles.js';
 import { roadX, roadY } from './track.js';
 import { Physics } from './physics.js';
 import { NpcDriver } from './ai/NpcDriver.js';
@@ -26,16 +26,25 @@ export class Traffic {
       alive: true,
       distance: 0,
       lateral: 0,
-      physics: null
+      physics: null,
+      halfLength: CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      halfWidth: CONFIG.TIME.CAR_WIDTH / 2
     };
     this.contactAt = new Map();
 
     for (let i = 0; i < CONFIG.TRAFFIC.COUNT; i++) {
-      const model = createCar(CONFIG.COLORS.TRAFFIC[i % CONFIG.COLORS.TRAFFIC.length], i % 3);
+      const vehicleSpec = getTrafficVehicleSpec(i);
+      const model = createTrafficVehicle(i, CONFIG.COLORS.TRAFFIC[i % CONFIG.COLORS.TRAFFIC.length]);
       scene.add(model);
       const car = {
         id: 'traffic-' + i,
         isTrafficVehicle: true,
+        vehicleType: vehicleSpec.id,
+        vehicleLength: vehicleSpec.length,
+        vehicleWidth: vehicleSpec.width,
+        vehicleHeight: vehicleSpec.height,
+        halfLength: vehicleSpec.length / 2,
+        halfWidth: vehicleSpec.width / 2,
         model,
         z: 0,
         prevZ: 0,
@@ -94,7 +103,7 @@ export class Traffic {
         const previousGap = a.prevZ - b.prevZ;
         const currentGap = a.z - b.z;
         const longitudinalRange = intervalWithin(
-          previousGap, currentGap, CONFIG.TRAFFIC.COLLISION_DISTANCE
+          previousGap, currentGap, vehicleHalfLength(a) + vehicleHalfLength(b)
         );
         if (!longitudinalRange) continue;
         const [low, high] = longitudinalRange;
@@ -105,7 +114,7 @@ export class Traffic {
           ? (low + high) * 0.5
           : clamp(-priorSide / sideDelta, low, high);
         const side = priorSide + sideDelta * fraction;
-        if (Math.abs(side) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
+        if (Math.abs(side) >= vehicleHalfWidth(a) + vehicleHalfWidth(b)) continue;
 
         const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
         const lastContact = this.contactAt.get(key) ?? -Infinity;
@@ -154,7 +163,10 @@ export class Traffic {
       };
       controls.set(
         car.id,
-        car.driver.update(simView, car, dt, car.cruiseSpeed, car.cruiseSpeed)
+        {
+          ...car.driver.update(simView, car, dt, car.cruiseSpeed, car.cruiseSpeed),
+          vehicleHalfWidth: car.halfWidth
+        }
       );
     }
 
@@ -172,20 +184,29 @@ export class Traffic {
     for (const car of this.cars) {
       const previousGap = car.prevZ - previousDistance;
       const currentGap = car.z - distance;
-      const gapChange = currentGap - previousGap;
-      const fraction = Math.abs(gapChange) < 1e-9 ? 0 : clamp(-previousGap / gapChange, 0, 1);
-      const closestGap = previousGap + gapChange * fraction;
-      if (Math.abs(closestGap) < CONFIG.TRAFFIC.COLLISION_DISTANCE) {
-        const playerZ = previousDistance + (distance - previousDistance) * fraction;
-        const trafficZ = car.prevZ + (car.z - car.prevZ) * fraction;
-        const playerLane = previousLateral + (lateral - previousLateral) * fraction;
-        const trafficLane = car.prevLane + (car.lane - car.prevLane) * fraction;
-        const playerX = roadX(playerZ) + playerLane;
-        const trafficX = roadX(trafficZ) + trafficLane;
-        if (Math.abs(playerX - trafficX) < CONFIG.TRAFFIC.COLLISION_LATERAL) {
+      const longitudinalRange = intervalWithin(
+        previousGap, currentGap, vehicleHalfLength(car) + vehicleHalfLength(this.playerState)
+      );
+      if (longitudinalRange) {
+        const priorSide = roadX(car.prevZ) + car.prevLane -
+          roadX(previousDistance) - previousLateral;
+        const currentSide = roadX(car.z) + car.lane - roadX(distance) - lateral;
+        const sideDelta = currentSide - priorSide;
+        const [low, high] = longitudinalRange;
+        const fraction = Math.abs(sideDelta) < 1e-9
+          ? (low + high) * 0.5
+          : clamp(-priorSide / sideDelta, low, high);
+        const side = priorSide + sideDelta * fraction;
+        if (Math.abs(side) < vehicleHalfWidth(car) + vehicleHalfWidth(this.playerState)) {
+          const playerZ = previousDistance + (distance - previousDistance) * fraction;
+          const trafficZ = car.prevZ + (car.z - car.prevZ) * fraction;
+          const playerLane = previousLateral + (lateral - previousLateral) * fraction;
+          const trafficLane = car.prevLane + (car.lane - car.prevLane) * fraction;
+          const playerX = roadX(playerZ) + playerLane;
+          const trafficX = roadX(trafficZ) + trafficLane;
           const key = 'player|' + car.id;
-          const lastContact = this.contactAt.get(key) ?? -Infinity;
-          if (this.clock - lastContact >= CONFIG.NPC.racerContactCooldown) {
+          const last = this.contactAt.get(key) ?? -Infinity;
+          if (this.clock - last >= CONFIG.NPC.racerContactCooldown) {
             this.contactAt.set(key, this.clock);
             onCollision?.(car);
             car.physics.collide();
@@ -200,7 +221,11 @@ export class Traffic {
         }
       }
 
-      car.model.position.set(roadX(car.z) + car.lane, roadY(car.z) + CONFIG.CAR.ROOT_GROUND_OFFSET, car.z);
+      car.model.position.set(
+        roadX(car.z) + car.lane,
+        roadY(car.z) + car.model.userData.rootGroundOffset,
+        car.z
+      );
       car.model.rotation.y = (roadX(car.z + 2) - roadX(car.z - 2)) / 4 +
         car.physics.steer * 0.07 + car.physics.spin * 0.08;
       car.model.rotation.x = -(roadY(car.z + 1) - roadY(car.z - 1)) / 2;
@@ -217,7 +242,7 @@ export class Traffic {
         continue;
       }
       model.visible = true;
-      model.position.set(roadX(record.z) + record.lane, roadY(record.z) + CONFIG.CAR.ROOT_GROUND_OFFSET, record.z);
+      model.position.set(roadX(record.z) + record.lane, roadY(record.z) + model.userData.rootGroundOffset, record.z);
       model.rotation.y = (roadX(record.z + 2) - roadX(record.z - 2)) / 4 +
         (record.physics?.steer || 0) * 0.07 + (record.physics?.spin || 0) * 0.08;
       model.rotation.x = -(roadY(record.z + 1) - roadY(record.z - 1)) / 2;
