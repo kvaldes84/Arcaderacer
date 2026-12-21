@@ -10,6 +10,7 @@ import { AudioEngine } from './audio.js';
 import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
 import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
+import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -23,6 +24,7 @@ export class Game {
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
     this.bumpJumpEnemies = new BumpJumpEnemies(this.traffic.cars, this.scene);
+    this.bumpJumpCollisions = new BumpJumpCollisionSystem();
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
@@ -607,6 +609,7 @@ export class Game {
       seed: (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0
     });
     this.effects.reset();
+    this.bumpJumpCollisions.reset();
     this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);
     this.player.visible = true;
     this.player.rotation.set(0, 0, 0);
@@ -617,20 +620,30 @@ export class Game {
 
   updateBumpJump(dt) {
     const controls = this.input.update();
+    const previousDistance = this.distance;
+    const previousLateral = this.physics.lateral;
+    const barrierImpactBefore = this.physics.barrierImpactSerial;
     const result = this.physics.update(dt, controls);
     this.distance += this.physics.speed * dt;
+    if (this.physics.barrierImpactSerial !== barrierImpactBefore) {
+      this.endBumpJump('RAIL');
+      return;
+    }
     this.bumpJumpEnemies.update(dt, {
-      distance: this.distance,
-      lateral: this.physics.lateral,
-      lateralVelocity: this.physics.lateralVelocity,
-      speed: this.physics.speed
+      distance: this.distance, lateral: this.physics.lateral,
+      lateralVelocity: this.physics.lateralVelocity, speed: this.physics.speed
     });
-    for (const enemy of this.bumpJumpEnemies.getActive()) {
-      enemy.model.position.set(
-        roadX(enemy.z) + enemy.lane,
-        roadY(enemy.z) + enemy.model.userData.rootGroundOffset,
-        enemy.z
-      );
+    const enemies = this.bumpJumpEnemies.getActive();
+    const playerState = {
+      id: 'bump-player', z: this.distance, prevZ: previousDistance,
+      lane: this.physics.lateral, prevLane: previousLateral,
+      halfLength: CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      halfWidth: CONFIG.CAR.BODY_HALF_WIDTH, physics: this.physics
+    };
+    this.bumpJumpCollisions.update(dt, playerState, enemies);
+    for (const enemy of enemies) {
+      enemy.model.position.set(roadX(enemy.z) + enemy.lane,
+        roadY(enemy.z) + enemy.model.userData.rootGroundOffset, enemy.z);
       enemy.model.rotation.y = (roadX(enemy.z + 2) - roadX(enemy.z - 2)) / 4 +
         enemy.physics.steer * 0.07 + enemy.physics.spin * 0.08;
       enemy.model.rotation.x = -(roadY(enemy.z + 1) - roadY(enemy.z - 1)) / 2;
@@ -638,11 +651,11 @@ export class Game {
     }
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.score = miles * CONFIG.BUMP_JUMP.POINTS_PER_MILE;
-    if (result.offroad && Math.random() < 0.65) {
+    if (result.offroad && Math.random() < 0.65)
       this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
-    }
     this.effects.update(dt);
-    this.player.position.set(roadX(this.distance) + this.physics.lateral, roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, this.distance);
+    this.player.position.set(roadX(this.distance) + this.physics.lateral,
+      roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, this.distance);
     this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
       this.physics.steer * 0.07 + this.physics.spin * 0.08;
     this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
@@ -660,6 +673,18 @@ export class Game {
       distance: this.distance,
       unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
     });
+  }
+
+  endBumpJump(reason = 'CRASH') {
+    if (this.mode !== 'running' || this.activeMode !== 'BUMP_JUMP') return;
+    this.mode = 'over';
+    this.input.clear();
+    this.audio.crash();
+    this.hud.showPopup(reason === 'RAIL' ? 'RAIL CRASH' : 'WRECKED');
+    const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.best = Math.max(this.best, Math.floor(this.score));
+    try { localStorage.setItem('neon-run-best', String(this.best)); } catch {}
+    this.hud.showBumpJumpOver(this.score, miles, this.best);
   }
 
   startEndless() {
