@@ -11,14 +11,16 @@ const ROAD_BARRIER_CENTER = 12.65;
 const ROAD_BARRIER_THICKNESS = 0.18;
 const ROAD_BARRIER_LIMIT = ROAD_BARRIER_CENTER - ROAD_BARRIER_THICKNESS / 2 - CAR_BODY_HALF_WIDTH;
 
+// Dimensions are measured from the rendered traffic meshes in metres: length and width
+// include the outer body/mirror envelope, and height is measured from the road surface.
 export const TRAFFIC_FLEET = Object.freeze([
-  Object.freeze({ id: 'sedan', kind: 'car', style: 0, length: 4.45, width: 2.30, height: 1.66, wheelRadius: 0.39, wheelCenterY: 0.43 }),
-  Object.freeze({ id: 'hatchback', kind: 'car', style: 2, length: 4.30, width: 2.30, height: 1.62, wheelRadius: 0.39, wheelCenterY: 0.43 }),
-  Object.freeze({ id: 'sport-sedan', kind: 'car', style: 1, length: 4.55, width: 2.40, height: 1.74, wheelRadius: 0.39, wheelCenterY: 0.43 }),
-  Object.freeze({ id: 'suv', kind: 'suv', length: 4.80, width: 2.68, height: 1.98, wheelRadius: 0.44, wheelCenterY: 0.49 }),
-  Object.freeze({ id: 'pickup', kind: 'pickup', length: 5.90, width: 2.80, height: 2.08, wheelRadius: 0.44, wheelCenterY: 0.49 }),
-  Object.freeze({ id: 'wagon', kind: 'car', style: 3, length: 4.50, width: 2.40, height: 1.90, wheelRadius: 0.39, wheelCenterY: 0.43 }),
-  Object.freeze({ id: 'box-truck', kind: 'box-truck', length: 7.40, width: 2.90, height: 4.00, wheelRadius: 0.48, wheelCenterY: 0.53 }),
+  Object.freeze({ id: 'sedan', kind: 'car', style: 0, length: 4.40, width: 2.30, height: 1.42, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'coupe', kind: 'car', style: 2, length: 4.16, width: 2.30, height: 1.26, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'sport-sedan', kind: 'car', style: 1, length: 4.56, width: 2.42, height: 1.56, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'suv', kind: 'suv', length: 4.81, width: 2.66, height: 1.82, wheelRadius: 0.44, wheelCenterY: 0.49 }),
+  Object.freeze({ id: 'pickup', kind: 'pickup', length: 5.87, width: 2.78, height: 1.92, wheelRadius: 0.44, wheelCenterY: 0.49 }),
+  Object.freeze({ id: 'wagon', kind: 'car', style: 3, length: 4.24, width: 2.38, height: 1.73, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'box-truck', kind: 'box-truck', length: 7.46, width: 2.74, height: 3.86, wheelRadius: 0.48, wheelCenterY: 0.53 }),
   Object.freeze({ id: 'semi', kind: 'semi', length: 21.90, width: 3.20, height: 4.05, wheelRadius: 0.50, wheelCenterY: 0.55 })
 ]);
 
