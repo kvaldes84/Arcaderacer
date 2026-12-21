@@ -99,6 +99,7 @@ export class BumpJumpEnemies {
       preferredPushDirection: this.rng() < 0.5 ? -1 : 1,
       attackSide: 0,
       attackCommitted: false,
+      phase: 'PURSUE',
       attackCooldownRemaining: 0,
       sideCommitRemaining: 0,
       filteredTargetSpeed: initialSpeed,
@@ -269,6 +270,7 @@ export class BumpJumpEnemies {
     const ai = car.bumpJumpAI;
     if (ai.isSemi) {
       ai.attackCommitted = false;
+      ai.phase = 'CRUISE';
       return;
     }
     const sample = this.playerSampleAt(this.clock - ai.reactionDelay);
@@ -280,6 +282,7 @@ export class BumpJumpEnemies {
       // continuing the attack vector into the guardrail.
       ai.targetOffset = clamp(car.lane * 0.42, -roadLimit, roadLimit);
       ai.attackCommitted = false;
+      ai.phase = 'RECOVER';
       return;
     }
 
@@ -290,6 +293,8 @@ export class BumpJumpEnemies {
     ai.attackCommitted = longitudinalGap <= SIDE_ATTACK_RANGE &&
       lateralGap <= attackAlignment &&
       Math.abs(ai.targetOffset - projectedPlayerLane) <= attackAlignment + 0.25;
+    ai.phase = ai.attackCommitted ? 'STRIKE' :
+      longitudinalGap <= SIDE_ATTACK_RANGE ? 'FLANK' : 'PURSUE';
   }
 
   update(dt, player) {
