@@ -234,6 +234,12 @@ export class BumpJumpCollisionSystem {
           this.separateSide(player, enemy, hit, direction, displaced);
           continue;
         }
+        if (this.impactedThisStep.has(player.id) || this.impactedThisStep.has(enemy.id)) {
+          const direction = -Math.sign(hit.laneGap) || 1;
+          const displaced = enemy.vehicleType === 'semi' ? player : enemy;
+          this.separateSide(player, enemy, hit, direction, displaced);
+          continue;
+        }
         this.startCooldown(player, enemy);
         this.resolveSideBump(player, enemy, hit);
         continue;
@@ -261,6 +267,11 @@ export class BumpJumpCollisionSystem {
     if (hit.sideImpact) {
       const direction = -Math.sign(hit.laneGap) || 1;
       if (this.isCooling(a, b)) {
+        const displaced = b.vehicleType === 'semi' ? a : b;
+        this.separateSide(a, b, hit, direction, displaced);
+        return;
+      }
+      if (this.impactedThisStep.has(a.id) || this.impactedThisStep.has(b.id)) {
         const displaced = b.vehicleType === 'semi' ? a : b;
         this.separateSide(a, b, hit, direction, displaced);
         return;
