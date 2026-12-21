@@ -159,8 +159,13 @@ export class NpcPlanner {
     });
     let bestAny = null;
     let bestSafe = null;
-    for (let i = 0; i < this.config.candidateCount; i++) {
-      const target = -half + (2 * half * i) / (this.config.candidateCount - 1);
+    // Traffic has no discretionary lane changes: only open the lane-choice
+    // search when a slower traffic vehicle ahead creates an actual pass target.
+    const candidateCount = trafficVehicle && !passTarget ? 1 : this.config.candidateCount;
+    for (let i = 0; i < candidateCount; i++) {
+      const target = trafficVehicle && !passTarget
+        ? current
+        : -half + (2 * half * i) / (this.config.candidateCount - 1);
       let cost = Math.abs(target - current) * this.config.lateralPenalty;
       cost += Math.abs(target - state.driver.targetOffset) * this.config.hysteresis;
       cost += Math.abs(target - preferred) * linePreferencePenalty;
