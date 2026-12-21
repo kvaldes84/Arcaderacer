@@ -22,7 +22,7 @@ export class Game {
     this.player = createCar(CONFIG.COLORS.PLAYER, 0);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
-    this.bumpJumpEnemies = new BumpJumpEnemies(this.traffic.cars);
+    this.bumpJumpEnemies = new BumpJumpEnemies(this.traffic.cars, this.scene);
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
