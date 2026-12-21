@@ -16,6 +16,7 @@ import { ScreenManager } from '../src/ui/ScreenManager.js';
 import { speedToDisplayMph } from '../src/hud.js';
 import { mapPhysicalControl, Input } from '../src/input.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
+import { BumpJumpCollisionSystem } from '../src/bump-jump/CollisionSystem.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -1689,13 +1690,47 @@ function checkBumpJumpEnemyField() {
   assert.ok(first.getActive().includes(opening[0]), 'existing opponents persist between mile batches');
 }
 
+function checkBumpJumpCollisionResponses() {
+  const system = new BumpJumpCollisionSystem();
+  const make = (id,z,lane,type='sedan') => ({ id,z,prevZ:z,lane,prevLane:lane,vehicleType:type,
+    halfLength:type==='semi'?11:type==='box-truck'?3.73:2.2,
+    halfWidth:type==='box-truck'?1.37:type==='semi'?1.56:1.15,
+    bumpJumpActive:true,physics:new Physics() });
+  const player=make('player',100,0); player.physics.speed=60;
+  const front=make('front',102,0);
+  system.update(1/60,player,[front]);
+  assert.equal(player.physics.speed,60-CONFIG.BUMP_JUMP.COLLISIONS.FRONT_SPEED_LOSS,'front impact slows player');
+  assert.notEqual(front.physics.lateralVelocity,0,'front impact has a small rebound');
+  system.reset(); player.z=player.prevZ=105; player.physics.speed=60;
+  const rear=make('rear',103,0);
+  system.update(1/60,player,[rear]);
+  assert.equal(player.physics.speed,70,'rear impact boosts player');
+  player.physics.speed=CONFIG.CAR.MAX_SPEED-2; system.reset();
+  system.update(1/60,player,[rear]);
+  assert.equal(player.physics.speed,CONFIG.CAR.MAX_SPEED,'rear boost cannot exceed top speed');
+  system.reset(); player.z=player.prevZ=100; player.lane=player.prevLane=0;
+  const side=make('side',100,1.8);
+  system.update(1/60,player,[side]);
+  assert.ok(side.physics.lateralVelocity>0,'side impact pushes opponent toward rail');
+  system.reset(); const truck=make('truck',100,1.8,'box-truck');
+  system.update(1/60,player,[truck]);
+  assert.equal(truck.physics.lateralVelocity,side.physics.lateralVelocity*0.5,'box truck receives half lateral impulse');
+  system.reset(); const semi=make('semi',100,0,'semi'); player.physics.speed=55;
+  system.update(1/60,player,[semi]);
+  assert.equal(player.physics.speed,55,'semi is immune to bump effects');
+  assert.equal(semi.physics.lateralVelocity,0,'semi receives no lateral impulse');
+  system.reset(); const rearNpc=make('rear-npc',200,0), frontNpc=make('front-npc',202,0);
+  rearNpc.physics.speed=frontNpc.physics.speed=60;
+  system.update(1/60,make('far-player',0,0),[rearNpc,frontNpc]);
+  assert.ok(rearNpc.physics.speed<60 && frontNpc.physics.speed>60,'NPC rear-end contacts use directional speed response');
+}
 function checkPureSimulationAndSeedDeterminism() {
   const pureFiles = [
     'src/race/RaceSim.js', 'src/race/RaceDirector.js',
     'src/ai/NpcDriver.js', 'src/ai/NpcPlanner.js',
     'src/ai/YoYoGovernor.js', 'src/race/LockedIn.js', 'src/bonus/TimeBank.js',
     'src/scoring/CupState.js', 'src/rng/mulberry32.js',
-    'src/events/EventBus.js', 'src/physics.js', 'src/bump-jump/EnemyField.js'
+    'src/events/EventBus.js', 'src/physics.js', 'src/bump-jump/EnemyField.js', 'src/bump-jump/CollisionSystem.js'
   ];
   for (const path of pureFiles) {
     const source = readFileSync(path, 'utf8');
@@ -1877,6 +1912,7 @@ checkCupPointsValidationAndEvents();
 checkTrafficFleetModelsAndDimensions();
 checkVehicleAndSceneryGroundContact();
 checkBumpJumpEnemyField();
+checkBumpJumpCollisionResponses();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
 checkUiMarkupAndMobileRules();
