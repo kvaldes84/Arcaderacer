@@ -86,7 +86,7 @@ export class BumpJumpEnemies {
     const gap = playerDistance - car.z;
     // Trailing enemies can close the gap, while leaders ease off. Neither can
     // exceed the player's configured maximum speed.
-    const pace = clamp(0.92 + gap / 5000, 0.84, 1);
+    const pace = clamp(0.92 + gap / 1600, 0.84, 1);
     return Math.min(
       CONFIG.CAR.MAX_SPEED,
       CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.MAX_SPEED_FRACTION * pace
