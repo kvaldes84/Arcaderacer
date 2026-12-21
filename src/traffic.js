@@ -35,6 +35,7 @@ export class Traffic {
       scene.add(model);
       const car = {
         id: 'traffic-' + i,
+        isTrafficVehicle: true,
         model,
         z: 0,
         prevZ: 0,
