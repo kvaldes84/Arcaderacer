@@ -1656,7 +1656,7 @@ function checkBumpJumpEnemyField() {
     first.update(1 / 60, player);
   }
   const ordinary = opening[0];
-  assert.equal(first.targetSpeedFor(ordinary, ordinary.z - 1000),
+  assert.equal(first.targetSpeedFor(ordinary, ordinary.z + 1000),
     CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION,
     'an opponent behind can use catch-up while still in its spawn mile');
   assert.equal(first.targetSpeedFor(ordinary, CONFIG.GAME.GAME_UNITS_PER_MILE + 1),
