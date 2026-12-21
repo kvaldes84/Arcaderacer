@@ -13,10 +13,11 @@ const intervalWithin = (start, end, limit) => {
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class NpcPlanner {
-  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4 } = {}) {
+  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
     this.roadXAt = roadXAt || (() => 0);
     this.config = config;
     this.risk = risk;
+    this.allowDefense = allowDefense;
   }
 
   plan(state) {
@@ -33,8 +34,8 @@ export class NpcPlanner {
     const playerClosing = player ? player.physics.speed - state.racer.physics.speed : 0;
     const personality = state.racer.aiProfile?.personality || 'balanced';
     const defenseStrength = ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] || 0.65;
-    const defending = !!player && playerGap > 0 && playerGap < this.config.defenseLookback &&
-      playerClosing > this.config.defenseClosingSpeed;
+    const defending = this.allowDefense && !!player && playerGap > 0 &&
+      playerGap < this.config.defenseLookback && playerClosing > this.config.defenseClosingSpeed;
     const defenseTarget = defending
       ? clamp(player.lateral + (player.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset), -half, half)
       : null;
@@ -76,10 +77,14 @@ export class NpcPlanner {
       const ownDistance = state.racer.distance + state.racer.physics.speed * time;
       const trafficFrame = state.traffic.map(item => {
         const otherZ = item.z + item.speed * time;
+        const lateral = item.physics
+          ? projectRacerLateral({ lateral: item.lane, physics: item.physics }, time)
+          : item.lane;
         return {
           longitudinal: otherZ - ownDistance,
-          x: this.roadXAt(otherZ) + item.lane,
-          speed: item.speed
+          x: this.roadXAt(otherZ) + lateral,
+          speed: item.speed,
+          lateral
         };
       });
       const racerFrame = otherRacers.map(item => {
@@ -144,10 +149,12 @@ export class NpcPlanner {
       }
       // A nearby NPC that has committed to a pass owns that corridor briefly.
       // This discourages converging on the same gap without reserving normal lines.
-      for (const rival of otherRacers) {
+      const otherDrivers = [...otherRacers, ...state.traffic.filter(item => item.driver)];
+      for (const rival of otherDrivers) {
         const rivalDriver = rival.driver;
         if (!rivalDriver?.passTargetId || !Number.isFinite(rivalDriver.passOffset)) continue;
-        const longitudinalGap = rival.distance - state.racer.distance;
+        const rivalDistance = Number.isFinite(rival.distance) ? rival.distance : rival.z;
+        const longitudinalGap = rivalDistance - state.racer.distance;
         if (Math.abs(longitudinalGap) > this.config.passLookahead) continue;
         const lateralGap = Math.abs(target - rivalDriver.passOffset);
         if (lateralGap < this.config.passClearance) {
