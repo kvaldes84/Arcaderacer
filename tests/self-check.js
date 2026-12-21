@@ -1920,17 +1920,17 @@ function checkBumpJumpCollisionResponses() {
     'a separate opponent receives no speed change from an unrelated collision');
 
   system.reset();
-  const chainRear = make('npc-chain-rear', 200, 0);
-  const chainMiddle = make('npc-chain-middle', 202, 0);
-  const chainFront = make('npc-chain-front', 204, 0);
+  const npcChainRear = make('npc-chain-rear', 200, 0);
+  const npcChainMiddle = make('npc-chain-middle', 202, 0);
+  const npcChainFront = make('npc-chain-front', 204, 0);
   system.update(1 / 60, make('far-chain-player', 0, 0, 'player', { isPlayer: true }),
-    [chainRear, chainMiddle, chainFront]);
-  assert.equal(chainMiddle.physics.speed, 60 + CONFIG.BUMP_JUMP.COLLISIONS.FORWARD_BUMP_BOOST,
+    [npcChainRear, npcChainMiddle, npcChainFront]);
+  assert.equal(npcChainMiddle.physics.speed, 60 + CONFIG.BUMP_JUMP.COLLISIONS.FORWARD_BUMP_BOOST,
     'the NPC directly rear-ended by another NPC receives the forward impulse');
-  assert.equal(chainFront.physics.speed, 60,
+  assert.equal(npcChainFront.physics.speed, 60,
     'NPC-to-NPC rear impacts cannot propagate forward through a packed line');
-  assert.ok(chainMiddle.z - chainRear.z >=
-    chainMiddle.halfLength + chainRear.halfLength + CONFIG.BUMP_JUMP.COLLISIONS.CONTACT_MARGIN,
+  assert.ok(npcChainMiddle.z - npcChainRear.z >=
+    npcChainMiddle.halfLength + npcChainRear.halfLength + CONFIG.BUMP_JUMP.COLLISIONS.CONTACT_MARGIN,
     'NPC rear-end chains are physically separated without overlap');
 
   system.reset();
