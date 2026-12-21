@@ -1635,21 +1635,19 @@ function checkBumpJumpEnemyField() {
     physics: new Physics()
   }));
   const scene = { add() {} };
-  const firstPool = makePool();
-  const first = new BumpJumpEnemies(firstPool, scene);
-  const active = first.reset({ seed: 0xB00B1E, distance: 0 });
-  assert.equal(active.length, CONFIG.BUMP_JUMP.ENEMIES.BASE_COUNT);
-  assert.deepEqual(active.map(car => car.vehicleType), ['sedan', 'sport-sedan', 'box-truck', 'semi']);
-  assert.ok(active.some(car => car.z < 0), 'enemy field begins with opponents behind the player');
-  assert.ok(active.some(car => car.z > 0), 'enemy field begins with opponents ahead of the player');
-  assert.ok(active.every(car => car.model.visible), 'active opponents expose their pooled vehicle models');
+  const first = new BumpJumpEnemies(makePool(), scene);
+  const opening = first.reset({ seed: 0xB00B1E, distance: 0 });
+  assert.equal(opening.length, 2, 'opening mile starts with exactly two opponents');
+  assert.ok(opening.every(car => car.z > 0), 'all opponents spawn ahead of the player');
+  assert.ok(opening.every(car => car.vehicleType !== 'semi'), 'no semi appears in the first two miles');
+  assert.ok(opening.every(car => car.model.visible), 'active opponents expose their vehicle models');
 
   const second = new BumpJumpEnemies(makePool(), scene);
-  const secondActive = second.reset({ seed: 0xB00B1E, distance: 0 });
+  const secondOpening = second.reset({ seed: 0xB00B1E, distance: 0 });
   assert.deepEqual(
-    active.map(car => [car.z, car.lane, car.bumpJumpAI.reactionDelay]),
-    secondActive.map(car => [car.z, car.lane, car.bumpJumpAI.reactionDelay]),
-    'enemy placement and AI timing are seeded and reproducible'
+    opening.map(car => [car.z, car.lane, car.vehicleType, car.bumpJumpAI.reactionDelay]),
+    secondOpening.map(car => [car.z, car.lane, car.vehicleType, car.bumpJumpAI.reactionDelay]),
+    'enemy placement, randomized vehicle types and AI timing are seeded'
   );
 
   const player = { distance: 0, lateral: 5, lateralVelocity: 1.5, speed: CONFIG.CAR.MAX_SPEED };
@@ -1657,29 +1655,38 @@ function checkBumpJumpEnemyField() {
     player.distance += player.speed / 60;
     first.update(1 / 60, player);
   }
-  assert.ok(active.every(car => car.speed <= CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION + 1e-9),
-    'ordinary opponents respect the configured catch-up ceiling');
-  const semi = active.find(car => car.vehicleType === 'semi');
-  assert.ok(semi.bumpJumpAI.targetSpeed < CONFIG.CAR.MAX_SPEED * 0.7,
-    'semi remains substantially slower than the player');
-  assert.equal(first.targetSpeedFor(active[0], active[0].z + 1000),
+  const ordinary = opening[0];
+  assert.equal(first.targetSpeedFor(ordinary, ordinary.z + 1000),
     CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION,
-    'a trailing opponent can exceed player pace slightly to close a top-speed gap');
-  assert.ok(first.targetSpeedFor(active[1], active[1].z - 1000) < CONFIG.CAR.MAX_SPEED,
-    'an opponent well ahead eases off rather than escaping the player');
-  assert.equal(semi.bumpJumpAI.steeringGain, 0, 'semi does not pursue or ram the player');
-  assert.ok(semi.z > player.distance, 'semi starts ahead of the player');
-  assert.ok(active.every(car => Number.isFinite(car.bumpJumpAI.targetOffset)),
-    'pursuit planning always produces a finite target lane');
+    'an opponent behind can use catch-up while still in its spawn mile');
+  assert.equal(first.targetSpeedFor(ordinary, CONFIG.GAME.GAME_UNITS_PER_MILE + 1),
+    CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.BASE_SPEED_FRACTION,
+    'catch-up ends as soon as the player leaves the opponent spawn mile');
 
-  const originalCount = first.getActive().length;
+  const countBeforeSecondMile = first.getActive().length;
   player.distance = CONFIG.GAME.GAME_UNITS_PER_MILE;
   first.update(1 / 60, player);
-  assert.equal(first.getActive().length, originalCount + 1,
-    'one new opponent is added at each completed mile');
-  const spawned = first.getActive()[first.getActive().length - 1];
-  assert.ok(spawned.z > player.distance, 'mile-spawned opponents enter ahead');
-  assert.ok(first.getActive().includes(active[0]), 'existing opponents persist instead of being recycled');
+  const secondMileBatch = first.getActive().slice(countBeforeSecondMile);
+  assert.equal(secondMileBatch.length, 3, 'second mile adds exactly three opponents');
+  assert.ok(secondMileBatch.every(car => car.vehicleType !== 'semi'),
+    'second-mile batch contains no semi');
+
+  const countBeforeThirdMile = first.getActive().length;
+  player.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 2;
+  first.update(1 / 60, player);
+  const thirdMileBatch = first.getActive().slice(countBeforeThirdMile);
+  assert.equal(thirdMileBatch.length, 4, 'third mile adds exactly four opponents');
+  assert.equal(thirdMileBatch[3].vehicleType, 'semi', 'fourth opponent in third-mile batch is a semi');
+  assert.equal(first.targetSpeedFor(thirdMileBatch[3], player.distance),
+    CONFIG.CAR.MAX_SPEED * 0.80, 'semi travels at exactly 80% of player top speed');
+
+  const countBeforeFourthMile = first.getActive().length;
+  player.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 3;
+  first.update(1 / 60, player);
+  const fourthMileBatch = first.getActive().slice(countBeforeFourthMile);
+  assert.equal(fourthMileBatch.length, 4, 'subsequent miles continue to add four opponents');
+  assert.equal(fourthMileBatch[3].vehicleType, 'semi', 'each later batch ends with a semi');
+  assert.ok(first.getActive().includes(opening[0]), 'existing opponents persist between mile batches');
 }
 
 function checkPureSimulationAndSeedDeterminism() {
