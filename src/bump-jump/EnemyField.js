@@ -3,12 +3,7 @@ import { createRng, seededRange } from '../rng/mulberry32.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-const INITIAL_SLOTS = Object.freeze([
-  { poolIndex: 0, distanceOffset: -105 },
-  { poolIndex: 2, distanceOffset: 145 },
-  { poolIndex: 6, distanceOffset: -215 },
-  { poolIndex: 7, distanceOffset: 285 }
-]);
+const INITIAL_OFFSETS = Object.freeze([-105, 145, -215, 285]);
 
 export class BumpJumpEnemies {
   constructor(pool) {
@@ -29,13 +24,13 @@ export class BumpJumpEnemies {
       car.physics.reset();
     }
 
-    for (const slot of INITIAL_SLOTS.slice(0, CONFIG.BUMP_JUMP.ENEMIES.BASE_COUNT)) {
-      const car = this.pool[slot.poolIndex];
+    for (let i = 0; i < CONFIG.BUMP_JUMP.ENEMIES.BASE_COUNT; i++) {
+      const car = this.pool[CONFIG.BUMP_JUMP.ENEMIES.POOL_INDICES[i]];
       if (!car) continue;
       const lane = CONFIG.TRAFFIC.LANES[
         Math.floor(this.rng() * CONFIG.TRAFFIC.LANES.length)
       ];
-      this.activate(car, distance + slot.distanceOffset, lane);
+      this.activate(car, distance + INITIAL_OFFSETS[i], lane);
     }
     return this.active;
   }
