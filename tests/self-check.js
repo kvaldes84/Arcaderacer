@@ -519,6 +519,46 @@ function checkTrafficNpcBehaviorAndCollisions() {
   assert.ok(passing.speed <= passing.cruiseSpeed,
     'traffic may not exceed its assigned cruise-speed ceiling');
 
+  // With no blocking vehicle, traffic holds its assigned lane rather than
+  // switching sides as road curvature changes.
+  const laneKeeper = {
+    id: 'traffic-lane-keeper',
+    isTrafficVehicle: true,
+    alive: true,
+    distance: 400,
+    lateral: 2.5,
+    physics: { speed: 32, steer: 0, lateralVelocity: 0, spin: 0 },
+    aiProfile: { reactionDelay: 0 }
+  };
+  const laneDriver = { targetOffset: 2.5, passTargetId: null, passOffset: null };
+  const lanePlans = [];
+  for (let i = 0; i < 12; i++) {
+    const plan = passing.driver.planner.plan({
+      racer: laneKeeper,
+      driver: laneDriver,
+      traffic: [],
+      racers: [laneKeeper],
+      curvature: i % 2 ? 100 : -100
+    });
+    lanePlans.push(plan.targetOffset);
+    laneDriver.targetOffset = plan.targetOffset;
+    laneKeeper.lateral = plan.targetOffset;
+  }
+  assert.ok(lanePlans.every(offset => Math.abs(offset - 2.5) < 0.5),
+    'traffic holds its lane through alternating curve directions when no vehicle blocks it');
+
+  // A nearby car in an adjacent lane must not cause unnecessary lateral wandering.
+  const adjacentParallel = { id:'parallel-traffic', z:400, speed:32, lane:7 };
+  const parallelPlan = passing.driver.planner.plan({
+    racer: laneKeeper,
+    driver: laneDriver,
+    traffic: [adjacentParallel],
+    racers: [laneKeeper],
+    curvature: 0
+  });
+  assert.ok(Math.abs(parallelPlan.targetOffset - 2.5) < 0.5,
+    'traffic holds its lane when another vehicle is parallel in an adjacent lane');
+
   // A faster player behind the traffic vehicle must not trigger defensive positioning.
   player.distance = 80;
   player.lateral = passing.lane;
