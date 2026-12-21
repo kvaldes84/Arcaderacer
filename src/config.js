@@ -11,6 +11,22 @@ const ROAD_BARRIER_CENTER = 12.65;
 const ROAD_BARRIER_THICKNESS = 0.18;
 const ROAD_BARRIER_LIMIT = ROAD_BARRIER_CENTER - ROAD_BARRIER_THICKNESS / 2 - CAR_BODY_HALF_WIDTH;
 
+export const TRAFFIC_FLEET = Object.freeze([
+  Object.freeze({ id: 'sedan', kind: 'car', style: 0, length: 4.45, width: 2.30, height: 1.66, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'hatchback', kind: 'car', style: 2, length: 4.30, width: 2.30, height: 1.62, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'sport-sedan', kind: 'car', style: 1, length: 4.55, width: 2.40, height: 1.74, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'suv', kind: 'suv', length: 4.80, width: 2.68, height: 1.98, wheelRadius: 0.44, wheelCenterY: 0.49 }),
+  Object.freeze({ id: 'pickup', kind: 'pickup', length: 5.90, width: 2.80, height: 2.08, wheelRadius: 0.44, wheelCenterY: 0.49 }),
+  Object.freeze({ id: 'wagon', kind: 'car', style: 3, length: 4.50, width: 2.40, height: 1.90, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'box-truck', kind: 'box-truck', length: 7.40, width: 2.90, height: 4.00, wheelRadius: 0.48, wheelCenterY: 0.53 }),
+  Object.freeze({ id: 'semi', kind: 'semi', length: 16.70, width: 3.20, height: 4.05, wheelRadius: 0.50, wheelCenterY: 0.55 })
+]);
+
+export function getTrafficVehicleSpec(index) {
+  const slot = ((Math.trunc(index) % TRAFFIC_FLEET.length) + TRAFFIC_FLEET.length) % TRAFFIC_FLEET.length;
+  return TRAFFIC_FLEET[slot];
+}
+
 export const DIFFICULTY = Object.freeze({
   // EASY is 5, not 4, because the hard invariant below is D >= 5.
   EASY: Object.freeze({ D: 5, closeCallGap: 0.40, pacingCatchup: 0.18, pacingAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
@@ -192,6 +208,14 @@ export const CONFIG = Object.freeze({
     TRAFFIC: [0x22d7d0, 0xffd447, 0x8866ff, 0xf3f2e9, 0xff8a36, 0x3f8cff]
   }
 });
+
+export function vehicleHalfWidth(vehicle) {
+  return Number.isFinite(vehicle?.halfWidth) ? vehicle.halfWidth : CONFIG.TIME.CAR_WIDTH / 2;
+}
+
+export function vehicleHalfLength(vehicle) {
+  return Number.isFinite(vehicle?.halfLength) ? vehicle.halfLength : CONFIG.TRAFFIC.COLLISION_DISTANCE / 2;
+}
 
 export { RULESET };
 
