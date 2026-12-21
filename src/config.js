@@ -11,6 +11,24 @@ const ROAD_BARRIER_CENTER = 12.65;
 const ROAD_BARRIER_THICKNESS = 0.18;
 const ROAD_BARRIER_LIMIT = ROAD_BARRIER_CENTER - ROAD_BARRIER_THICKNESS / 2 - CAR_BODY_HALF_WIDTH;
 
+// Dimensions are measured from the rendered traffic meshes in metres: length and width
+// include the outer body/mirror envelope, and height is measured from the road surface.
+export const TRAFFIC_FLEET = Object.freeze([
+  Object.freeze({ id: 'sedan', kind: 'car', style: 0, length: 4.40, width: 2.30, height: 1.42, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'coupe', kind: 'car', style: 2, length: 4.16, width: 2.30, height: 1.26, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'sport-sedan', kind: 'car', style: 1, length: 4.56, width: 2.42, height: 1.56, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'suv', kind: 'suv', length: 4.81, width: 2.66, height: 1.82, wheelRadius: 0.44, wheelCenterY: 0.49 }),
+  Object.freeze({ id: 'pickup', kind: 'pickup', length: 5.87, width: 2.78, height: 1.92, wheelRadius: 0.44, wheelCenterY: 0.49 }),
+  Object.freeze({ id: 'wagon', kind: 'car', style: 3, length: 4.24, width: 2.38, height: 1.73, wheelRadius: 0.39, wheelCenterY: 0.43 }),
+  Object.freeze({ id: 'box-truck', kind: 'box-truck', length: 7.46, width: 2.74, height: 3.86, wheelRadius: 0.48, wheelCenterY: 0.53 }),
+  Object.freeze({ id: 'semi', kind: 'semi', length: 21.99, width: 3.12, height: 3.92, wheelRadius: 0.50, wheelCenterY: 0.55 })
+]);
+
+export function getTrafficVehicleSpec(index) {
+  const slot = ((Math.trunc(index) % TRAFFIC_FLEET.length) + TRAFFIC_FLEET.length) % TRAFFIC_FLEET.length;
+  return TRAFFIC_FLEET[slot];
+}
+
 export const DIFFICULTY = Object.freeze({
   // EASY is 5, not 4, because the hard invariant below is D >= 5.
   EASY: Object.freeze({ D: 5, closeCallGap: 0.40, pacingCatchup: 0.18, pacingAheadPenalty: 0.08, npcRisk: 0.25, skillMin: -0.02, skillMax: 0.02 }),
@@ -192,6 +210,14 @@ export const CONFIG = Object.freeze({
     TRAFFIC: [0x22d7d0, 0xffd447, 0x8866ff, 0xf3f2e9, 0xff8a36, 0x3f8cff]
   }
 });
+
+export function vehicleHalfWidth(vehicle) {
+  return Number.isFinite(vehicle?.halfWidth) ? vehicle.halfWidth : CONFIG.TIME.CAR_WIDTH / 2;
+}
+
+export function vehicleHalfLength(vehicle) {
+  return Number.isFinite(vehicle?.halfLength) ? vehicle.halfLength : CONFIG.TRAFFIC.COLLISION_DISTANCE / 2;
+}
 
 export { RULESET };
 

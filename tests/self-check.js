@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CONFIG, DIFFICULTY, getTimeRules, assertTimeConfig } from '../src/config.js';
+import { CONFIG, DIFFICULTY, TRAFFIC_FLEET, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth, getTimeRules, assertTimeConfig } from '../src/config.js';
+import * as THREE from '../vendor/three.module.js';
+import { createTrafficVehicle } from '../src/vehicles.js';
 import { RULESET } from '../src/rules/ruleset.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 import { LockedInController, LOCKED_IN_STATE } from '../src/race/LockedIn.js';
@@ -773,9 +775,9 @@ function checkSweptTrafficCollision() {
   assert.equal(adjacentLane.collided, false,
     'a near-miss lane separation is not treated as physical contact');
 
-  const longitudinallySeparated = runCrossing(4.3, 4.3);
+  const longitudinallySeparated = runCrossing(4.4, 4.4);
   assert.equal(longitudinallySeparated.collided, false,
-    'vehicles outside the longitudinal body envelope do not collide');
+    'vehicles outside the combined, size-specific longitudinal body envelope do not collide');
 
   assert.equal(CONFIG.TRAFFIC.COLLISION_LATERAL, CONFIG.TIME.CAR_WIDTH,
     'collision and near-miss lateral envelopes share the modeled body width');
@@ -1290,6 +1292,111 @@ function checkCupPointsValidationAndEvents() {
   assert.throws(() => complete.recordHeat(makeHeatResult(complete, 4, normalPlaces)), /finished/);
 }
 
+function checkTrafficFleetModelsAndDimensions() {
+  assert.equal(TRAFFIC_FLEET.length, CONFIG.TRAFFIC.COUNT,
+    'rendered traffic slots and simulation fleet descriptors stay aligned');
+  assert.deepEqual(TRAFFIC_FLEET.map(spec => spec.id), [
+    'sedan', 'coupe', 'sport-sedan', 'suv', 'pickup', 'wagon', 'box-truck', 'semi'
+  ]);
+  assert.ok(TRAFFIC_FLEET.some(spec => spec.kind === 'box-truck'));
+  assert.ok(TRAFFIC_FLEET.some(spec => spec.kind === 'semi'));
+
+  for (let index = 0; index < TRAFFIC_FLEET.length; index++) {
+    const spec = getTrafficVehicleSpec(index);
+    const model = createTrafficVehicle(index, CONFIG.COLORS.TRAFFIC[index % CONFIG.COLORS.TRAFFIC.length]);
+    assert.equal(model.userData.vehicleType, spec.id,
+      'each traffic model uses the specification assigned to its simulation slot');
+    assert.equal(model.userData.dimensions, spec);
+    assert.equal(model.userData.halfWidth, spec.width / 2);
+    assert.equal(model.userData.halfLength, spec.length / 2);
+
+    const expectedGroundOffset = CONFIG.ROAD.SURFACE_HALF_THICKNESS -
+      (spec.wheelCenterY - spec.wheelRadius);
+    approx(model.userData.rootGroundOffset, expectedGroundOffset);
+    approx(model.userData.rootGroundOffset + spec.wheelCenterY - spec.wheelRadius,
+      CONFIG.ROAD.SURFACE_HALF_THICKNESS);
+
+    model.position.y = model.userData.rootGroundOffset;
+    model.updateMatrixWorld(true);
+    // Ignore the intentionally oversized soft shadow; only meshes belonging to
+    // the vehicle body, glazing, wheels, and mirrors define its physical bounds.
+    const bounds = new THREE.Box3().makeEmpty();
+    model.traverse(object => {
+      if (!object.isMesh || object === model.userData.shadow) return;
+      if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+      if (object.geometry.boundingBox) {
+        bounds.union(object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld));
+      }
+    });
+    const size = bounds.getSize(new THREE.Vector3());
+    const measuredHeight = bounds.max.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+
+    console.log(
+      'Traffic model ' + spec.id + ': ' +
+      size.x.toFixed(2) + ' × ' + size.z.toFixed(2) + ' × ' +
+      measuredHeight.toFixed(2) + ' m (declared ' +
+      spec.width.toFixed(2) + ' × ' + spec.length.toFixed(2) + ' × ' +
+      spec.height.toFixed(2) + ' m)'
+    );
+    assert.ok(bounds.min.y >= CONFIG.ROAD.SURFACE_HALF_THICKNESS - 0.02,
+      spec.id + ' wheels and body do not sink below the road surface');
+    assert.ok(bounds.min.y <= CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.02,
+      spec.id + ' wheel radius and root offset place the tires on the road');
+    assert.ok(size.x <= spec.width + 0.12,
+      spec.id + ' visual width stays inside its collision envelope');
+    assert.ok(spec.width - size.x <= 0.28,
+      spec.id + ' collision width does not substantially exceed its visual model');
+    assert.ok(size.z <= spec.length + 0.18,
+      spec.id + ' visual length stays inside its collision envelope');
+    assert.ok(spec.length - size.z <= 0.72,
+      spec.id + ' collision length does not substantially exceed its visual model');
+    assert.ok(measuredHeight <= spec.height + 0.16,
+      spec.id + ' roof stays inside its declared height envelope');
+    assert.ok(spec.height - measuredHeight <= 0.48,
+      spec.id + ' height envelope remains close to the rendered roofline');
+
+    if (spec.kind === 'semi') {
+      assert.equal(model.userData.wheels.length, 18,
+        'semi has a steerable front axle and tandem dual-wheel tractor/trailer axles');
+    } else if (spec.kind === 'box-truck') {
+      assert.equal(model.userData.wheels.length, 10,
+        'box truck has a front axle and tandem dual-wheel rear axles');
+    } else {
+      assert.equal(model.userData.wheels.length, 4,
+        spec.id + ' has four road wheels');
+    }
+  }
+
+  const sim = new RaceSim({ seed: 0x71A771C });
+  for (let i = 0; i < sim.traffic.length; i++) {
+    assert.equal(sim.traffic[i].vehicleType, TRAFFIC_FLEET[i].id,
+      'simulation traffic type aligns with the corresponding rendered vehicle');
+    assert.equal(vehicleHalfLength(sim.traffic[i]), TRAFFIC_FLEET[i].length / 2);
+    assert.equal(vehicleHalfWidth(sim.traffic[i]), TRAFFIC_FLEET[i].width / 2);
+  }
+  const semi = sim.traffic.find(vehicle => vehicle.vehicleType === 'semi');
+  const sedan = sim.traffic.find(vehicle => vehicle.vehicleType === 'sedan');
+  assert.ok(semi && sedan, 'fleet contains both passenger cars and a semi');
+
+  const player = sim.getPlayer();
+  player.distance = 100;
+  player.lateral = 0;
+  player.physics.lateral = 0;
+  player.physics.speed = 30;
+
+  semi.z = semi.prevZ = 108;
+  semi.lane = semi.prevLane = 0;
+  semi.physics.speed = semi.speed = 24;
+  assert.equal(sim.trafficContact(player, semi, 100, 0), true,
+    'the semi uses its longer physical envelope for a swept player contact');
+
+  sedan.z = sedan.prevZ = 108;
+  sedan.lane = sedan.prevLane = 0;
+  sedan.physics.speed = sedan.speed = 24;
+  assert.equal(sim.trafficContact(player, sedan, 100, 0), false,
+    'a passenger car does not inherit the semi-truck collision length');
+}
+
 function checkVehicleAndSceneryGroundContact() {
   const trunkTop = CONFIG.SCENERY.TREE_TRUNK_HEIGHT;
   const standardCrownBottom = CONFIG.SCENERY.TREE_TRUNK_HEIGHT +
@@ -1360,7 +1467,7 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /prop\.type === 3 \? CONFIG\.SCENERY\.BUILDING_HEIGHT \/ 2/);
   assert.match(track, /prop\.type === 4 \? CONFIG\.SCENERY\.SIGN_POLE_HEIGHT \/ 2/);
   assert.match(game, /roadY\(racer\.distance\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
-  assert.match(traffic, /roadY\(car\.z\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
+  assert.match(traffic, /roadY\(car\.z\) \+ car\.model\.userData\.rootGroundOffset/);
   assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
   assert.match(vehicles, /pivot\.userData\.front/);
   assert.match(vehicles, /pivot\.userData\.tire\.rotation\.x/);
@@ -1701,6 +1808,7 @@ checkNpcPlannerAvoidsTrafficAndRacerConflict();
 checkSpeedDisplayCalibration();
 checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();
+checkTrafficFleetModelsAndDimensions();
 checkVehicleAndSceneryGroundContact();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
