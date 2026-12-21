@@ -17,26 +17,38 @@ export class BumpJumpCollisionSystem {
   constructor(config = CONFIG.BUMP_JUMP.COLLISIONS) {
     this.config = config;
     this.cooldowns = new Map();
+    this.impactedThisStep = new Set();
   }
 
-  reset() { this.cooldowns.clear(); }
+  reset() {
+    this.cooldowns.clear();
+    this.impactedThisStep.clear();
+  }
 
   update(dt, player, enemies) {
+    this.impactedThisStep.clear();
     for (const [key, remaining] of this.cooldowns) {
       if (remaining <= dt) this.cooldowns.delete(key);
       else this.cooldowns.set(key, remaining - dt);
     }
     const active = enemies.filter(car => car.bumpJumpActive && !car.bumpJumpDestroyed);
-    this.resolvePlayerContacts(player, active);
-    const ordered = active.slice().sort((a, b) => a.z - b.z);
+    // Resolve enemy chains from front to rear. Rear-body corrections can then
+    // propagate backward through a packed line without launching each car.
+    const ordered = active.slice().sort(
+      (a, b) => (b.prevZ ?? b.z) - (a.prevZ ?? a.z)
+    );
     for (let i = 0; i < ordered.length; i++) {
+      const front = ordered[i];
       for (let j = i + 1; j < ordered.length; j++) {
-        const a = ordered[i];
-        const b = ordered[j];
-        if (b.z - a.z > a.halfLength + b.halfLength + this.config.CONTACT_MARGIN) break;
-        this.resolveVehiclePair(a, b);
+        const rear = ordered[j];
+        if ((front.prevZ ?? front.z) - (rear.prevZ ?? rear.z) >
+            rear.halfLength + front.halfLength + this.config.CONTACT_MARGIN) break;
+        this.resolveVehiclePair(rear, front);
       }
     }
+    // Player impacts resolve last for the same reason: a bumped opponent cannot
+    // transfer that impulse through a second opponent in this fixed step.
+    this.resolvePlayerContacts(player, active);
   }
 
   contactAt(a, b) {
@@ -81,7 +93,6 @@ export class BumpJumpCollisionSystem {
     if ('lane' in vehicle) {
       vehicle.lane = vehicle.physics.lateral;
       vehicle.lateral = vehicle.physics.lateral;
-      vehicle.prevLane = vehicle.lane;
     }
   }
 
@@ -137,9 +148,9 @@ export class BumpJumpCollisionSystem {
     // two paths merely crossed during the fixed step.
     if (currentSeparation < requiredSeparation) {
       rear.z = front.z - requiredSeparation;
-      rear.prevZ = rear.z;
       if ('distance' in rear) rear.distance = rear.z;
     }
+    return { rear, front };
   }
 
   applyForwardBump(front) {
@@ -200,11 +211,12 @@ export class BumpJumpCollisionSystem {
         continue;
       }
 
-      const rear = hit.zGap <= 0 ? player : enemy;
-      const front = rear === player ? enemy : player;
-      this.separateLongitudinal(player, enemy, hit);
+      const { rear, front } = this.separateLongitudinal(player, enemy, hit);
       if (this.isCooling(player, enemy)) continue;
       this.startCooldown(player, enemy);
+      if (this.impactedThisStep.has(rear.id) || this.impactedThisStep.has(front.id)) continue;
+      this.impactedThisStep.add(rear.id);
+      this.impactedThisStep.add(front.id);
       if (front.vehicleType === 'semi' || rear.vehicleType === 'semi') {
         if (front.vehicleType === 'semi') {
           this.setSpeed(rear, rear.physics.speed - this.config.FRONT_SPEED_LOSS);
@@ -230,11 +242,12 @@ export class BumpJumpCollisionSystem {
       return;
     }
 
-    const rear = hit.zGap <= 0 ? a : b;
-    const front = rear === a ? b : a;
-    this.separateLongitudinal(a, b, hit);
+    const { rear, front } = this.separateLongitudinal(a, b, hit);
     if (this.isCooling(a, b)) return;
     this.startCooldown(a, b);
+    if (this.impactedThisStep.has(rear.id) || this.impactedThisStep.has(front.id)) return;
+    this.impactedThisStep.add(rear.id);
+    this.impactedThisStep.add(front.id);
     if (rear.vehicleType !== 'semi' && front.vehicleType !== 'semi') {
       this.applyForwardBump(front);
     }
