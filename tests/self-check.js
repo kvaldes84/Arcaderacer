@@ -1702,7 +1702,7 @@ function checkBumpJumpEnemyField() {
   behind.z = behind.prevZ = -300;
   behind.physics.speed = behind.speed = 40;
   const player = { distance: 0, lateral: 0, lateralVelocity: 0, steer: 0, speed: 76 };
-  for (let step = 0; step < 60; step++) paceField.update(1 / 60, player);
+  for (let step = 0; step < 90; step++) paceField.update(1 / 60, player);
   assert.ok(ahead.speed < 60,
     'an opponent ahead visibly brakes toward its lower pursuit target');
   assert.ok(behind.speed > 76,
@@ -1743,6 +1743,8 @@ function checkBumpJumpEnemyField() {
     'attacker aims from the inside to shove the player toward the nearer guardrail');
   assert.equal(attacker.bumpJumpAI.attackCommitted, true,
     'attacker marks a committed side-bump approach when in striking range');
+  assert.equal(attacker.bumpJumpAI.phase, 'STRIKE',
+    'pursuit controller exposes a strike phase distinct from flank and recovery');
 
   const countBeforeSecondMile = first.getActive().length;
   const milePlayer = {
@@ -1805,6 +1807,19 @@ function checkBumpJumpCollisionResponses() {
     'unrelated opponents receive no forward impulse from the collision');
   assert.ok(front.z - player.z >= front.halfLength + player.halfLength,
     'head-on body overlap is physically separated immediately');
+
+  system.reset();
+  const chainPlayer = make('chain-player', 100, 0, 'player', { isPlayer: true });
+  const chainMiddle = make('chain-middle', 102, 0);
+  const chainFront = make('chain-front', 104, 0);
+  system.update(1 / 60, chainPlayer, [chainMiddle, chainFront]);
+  assert.equal(chainMiddle.physics.speed, 60 + CONFIG.BUMP_JUMP.COLLISIONS.FORWARD_BUMP_BOOST,
+    'the vehicle directly rear-ended by the player receives the forward impulse');
+  assert.equal(chainFront.physics.speed, 60,
+    'a bump cannot cascade through the struck vehicle into the next opponent');
+  assert.ok(chainMiddle.z - chainPlayer.z >=
+    chainMiddle.halfLength + chainPlayer.halfLength + CONFIG.BUMP_JUMP.COLLISIONS.CONTACT_MARGIN,
+    'rear-to-front collision resolution separates a packed chain without overlap');
 
   system.reset();
   const struckPlayer = make('struck-player', 105, 0, 'player', { isPlayer: true });
