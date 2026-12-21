@@ -114,6 +114,7 @@ export class BumpJumpCollisionSystem {
     const ai = vehicle.bumpJumpAI;
     if (!ai) return;
     ai.attackCommitted = false;
+    ai.phase = 'RECOVER';
     ai.attackCooldownRemaining = this.config.ATTACK_RECOVERY_SECONDS;
     ai.sideCommitRemaining = 0;
   }
@@ -165,6 +166,8 @@ export class BumpJumpCollisionSystem {
   }
 
   resolveSideBump(a, b, hit) {
+    this.impactedThisStep.add(a.id);
+    this.impactedThisStep.add(b.id);
     const direction = -Math.sign(hit.laneGap) || 1; // From a toward b.
     let aggressor;
     if (a.bumpJumpAI?.attackCommitted) aggressor = a;
