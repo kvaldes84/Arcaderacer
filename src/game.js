@@ -433,8 +433,7 @@ export class Game {
     const totals = player.timeBank.totals;
     const rows = sim.racers.map(racer => {
       const state = racer.lockedIn || sim.lockedIn.createState();
-      const gap = sim.lockedIn.gapSeconds(racer);
-      const factor = sim.lockedIn.gapFactor(gap);
+      const hasOpponentAhead = !!sim.lockedIn.directlyAheadRacer(racer);
       const target = racer.isPlayer ? CONFIG.CAR.MAX_SPEED :
         (sim.governorTargets.get(racer.id) || CONFIG.CAR.MAX_SPEED);
       const stepTime = state.mode === 'Pending' ? state.pendingRemaining :
@@ -443,9 +442,9 @@ export class Game {
       return '<div class="locked-in-debug-row"><b>' + safeName +
         (racer.isPlayer ? ' · PLAYER' : ' · NPC') + '</b>' +
         '<span>' + state.mode + ' · +' + state.bonusPP.toFixed(1) +
-        ' pp · effective +' + sim.lockedIn.bonusFor(racer).toFixed(2) +
-        ' pp · gap ' + (Number.isFinite(gap) ? gap.toFixed(2) : '—') +
-        ' s · factor ' + factor.toFixed(2) + ' · next ' + stepTime.toFixed(2) + ' s</span>' +
+        ' pp · applied +' + sim.lockedIn.bonusFor(racer).toFixed(2) +
+        ' pp · behind rival ' + (hasOpponentAhead ? 'YES' : 'NO') +
+        ' · next ' + stepTime.toFixed(2) + ' s</span>' +
         '<span class="locked-in-debug-actions"><button type="button" data-locked-in-action="force" data-racer-id="' +
         racer.id + '"' + (sim.lockedInEnabled ? '' : ' disabled') + '>Force</button>' +
         '<button type="button" data-locked-in-action="reset" data-racer-id="' +
