@@ -21,13 +21,13 @@ export class NpcPlanner {
   }
 
   plan(state) {
+    const trafficVehicle = state.racer.isTrafficVehicle === true;
     const ownHalfWidth = vehicleHalfWidth(state.racer);
     const ownHalfLength = vehicleHalfLength(state.racer);
     const half = trafficVehicle
       ? CONFIG.ROAD.HALF_WIDTH - ownHalfWidth - 0.25
       : CONFIG.ROAD.HALF_WIDTH - 1.35;
     const current = state.racer.lateral;
-    const trafficVehicle = state.racer.isTrafficVehicle === true;
     // Civilian traffic should follow its current lane, not hunt for the NPC
     // racing line as road curvature changes. During an active pass, preserve
     // the already selected passing corridor until the target is cleared.
