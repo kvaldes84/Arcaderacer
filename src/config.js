@@ -73,13 +73,17 @@ export const CONFIG = Object.freeze({
   BUMP_JUMP: {
     POINTS_PER_MILE: 1000,
     ENEMIES: {
-      BASE_COUNT: 4,
-      POOL_INDICES: Object.freeze([0, 2, 6, 7]),
+      FIRST_MILE_COUNT: 2,
+      SECOND_MILE_COUNT: 3,
+      LATER_MILE_COUNT: 4,
       SPAWN_AHEAD_MIN: 180,
-      SPAWN_AHEAD_MAX: 260,
+      SPAWN_SPACING: 58,
+      SPAWN_JITTER: 24,
+      BASE_SPEED_FRACTION: 0.94,
+      MIN_SPEED_FRACTION: 0.90,
       CATCHUP_SPEED_FRACTION: 1.05,
-      SEMI_SPEED_FRACTION: 0.62,
-      SEMI_EVERY_N_SPAWNS: 3
+      CATCHUP_GAP_SCALE: 1200,
+      SEMI_SPEED_FRACTION: 0.80
     }
   },
   HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.
