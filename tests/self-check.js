@@ -1677,8 +1677,14 @@ function checkBumpJumpEnemyField() {
     z: 180, vehicleType: 'box-truck',
     bumpJumpAI: { isSemi: false, isBoxTruck: true, spawnMile: 0 }
   };
-  assert.equal(first.targetSpeedFor(box, 0, 76), 76 * 0.25,
-    'a box truck slows enough for the player to catch it within a quarter mile');
+  assert.equal(first.targetSpeedFor(box, 0, 76),
+    76 * (1 - (180 / 320) * (1 - 0.08)),
+    'box truck slowdown scales with its forward spawn distance');
+  const farBox = { ...box, z: 320 };
+  const farBoxSpeed = first.targetSpeedFor(farBox, 0, 76);
+  const playerDistanceToCatch = 320 / (1 - farBoxSpeed / 76);
+  assert.ok(playerDistanceToCatch < CONFIG.GAME.GAME_UNITS_PER_MILE * 0.25,
+    'even the farthest box-truck spawn can be caught within a quarter mile');
   assert.equal(first.targetSpeedFor({ ...box, bumpJumpAI: { isSemi: true, spawnMile: 0 } }, 0, 76),
     76 * 0.80, 'semi speed remains fixed at 80%');
 
