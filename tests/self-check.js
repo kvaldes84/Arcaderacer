@@ -526,11 +526,11 @@ function checkTrafficNpcBehaviorAndCollisions() {
     isTrafficVehicle: true,
     alive: true,
     distance: 400,
-    lateral: 2.5,
+    lateral: 0,
     physics: { speed: 32, steer: 0, lateralVelocity: 0, spin: 0 },
     aiProfile: { reactionDelay: 0 }
   };
-  const laneDriver = { targetOffset: 2.5, passTargetId: null, passOffset: null };
+  const laneDriver = { targetOffset: 0, passTargetId: null, passOffset: null };
   const lanePlans = [];
   for (let i = 0; i < 12; i++) {
     const plan = passing.driver.planner.plan({
@@ -544,11 +544,11 @@ function checkTrafficNpcBehaviorAndCollisions() {
     laneDriver.targetOffset = plan.targetOffset;
     laneKeeper.lateral = plan.targetOffset;
   }
-  assert.ok(lanePlans.every(offset => Math.abs(offset - 2.5) < 0.5),
+  assert.ok(lanePlans.every(offset => Math.abs(offset) < 0.5),
     'traffic holds its lane through alternating curve directions when no vehicle blocks it');
 
   // A nearby car in an adjacent lane must not cause unnecessary lateral wandering.
-  const adjacentParallel = { id:'parallel-traffic', z:400, speed:32, lane:7 };
+  const adjacentParallel = { id:'parallel-traffic', z:400, speed:32, lane:2.5 };
   const parallelPlan = passing.driver.planner.plan({
     racer: laneKeeper,
     driver: laneDriver,
@@ -556,7 +556,7 @@ function checkTrafficNpcBehaviorAndCollisions() {
     racers: [laneKeeper],
     curvature: 0
   });
-  assert.ok(Math.abs(parallelPlan.targetOffset - 2.5) < 0.5,
+  assert.ok(Math.abs(parallelPlan.targetOffset) < 0.5,
     'traffic holds its lane when another vehicle is parallel in an adjacent lane');
 
   // A faster player behind the traffic vehicle must not trigger defensive positioning.
