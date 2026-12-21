@@ -36,12 +36,12 @@ export class BumpJumpCollisionSystem {
     // marked for this step before enemy-to-enemy contacts are considered.
     this.resolvePlayerContacts(player, active);
     const ordered = active.slice().sort(
-      (a, b) => (b.prevZ ?? b.z) - (a.prevZ ?? a.z)
+      (a, b) => (a.prevZ ?? a.z) - (b.prevZ ?? b.z)
     );
     for (let i = 0; i < ordered.length; i++) {
-      const front = ordered[i];
+      const rear = ordered[i];
       for (let j = i + 1; j < ordered.length; j++) {
-        const rear = ordered[j];
+        const front = ordered[j];
         if ((front.prevZ ?? front.z) - (rear.prevZ ?? rear.z) >
             rear.halfLength + front.halfLength + this.config.CONTACT_MARGIN) break;
         this.resolveVehiclePair(rear, front);
@@ -220,7 +220,10 @@ export class BumpJumpCollisionSystem {
   }
 
   resolvePlayerContacts(player, enemies) {
-    for (const enemy of enemies) {
+    const nearestFirst = enemies.slice().sort(
+      (a, b) => Math.abs(a.z - player.z) - Math.abs(b.z - player.z)
+    );
+    for (const enemy of nearestFirst) {
       const hit = this.contactAt(player, enemy);
       if (!hit) continue;
 
