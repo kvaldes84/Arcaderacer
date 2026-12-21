@@ -61,7 +61,10 @@ export class Physics {
     this.speed = clamp(this.speed, 0, speedLimit);
 
     const ratio = clamp(this.speed / c.MAX_SPEED, 0, 1);
-    if (Math.abs(this.lateral) > CONFIG.ROAD.HALF_WIDTH - 0.5) {
+    const vehicleHalfWidth = Number.isFinite(controls.vehicleHalfWidth)
+      ? Math.max(0.5, controls.vehicleHalfWidth) : null;
+    const roadEdgeLimit = CONFIG.ROAD.HALF_WIDTH - (vehicleHalfWidth ?? 0.5);
+    if (Math.abs(this.lateral) > roadEdgeLimit) {
       this.speed = Math.max(8, this.speed - c.OFFROAD_DRAG * dt);
     }
     // Steering commands lateral speed; grip controls how quickly the car builds or
@@ -79,7 +82,9 @@ export class Physics {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.barrierCooldown = Math.max(0, this.barrierCooldown - dt);
 
-    const barrierLimit = CONFIG.ROAD.BARRIER_LIMIT;
+    const barrierLimit = vehicleHalfWidth === null
+      ? CONFIG.ROAD.BARRIER_LIMIT
+      : CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth;
     if (Math.abs(this.lateral) > barrierLimit) {
       const side = Math.sign(this.lateral);
       const outwardSpeed = (this.lateralVelocity + this.spin) * side;
@@ -98,7 +103,7 @@ export class Physics {
     }
 
     this.result.ratio = ratio;
-    this.result.offroad = Math.abs(this.lateral) > CONFIG.ROAD.HALF_WIDTH - 0.5;
+    this.result.offroad = Math.abs(this.lateral) > roadEdgeLimit;
     return this.result;
   }
 }
