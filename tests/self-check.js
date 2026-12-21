@@ -1738,11 +1738,11 @@ function checkBumpJumpCollisionResponses() {
   system.reset();
   player.lane = player.prevLane = player.physics.lateral = 0;
   player.physics.lateralVelocity = 0;
-  const semi = make('semi', 100, 0, 'semi');
+  const semi = make('semi', 100, 1.8, 'semi');
   system.update(1 / 60, player, [semi]);
   assert.equal(semi.physics.lateralVelocity, 0, 'semi does not receive lateral bump impulse');
   assert.equal(semi.physics.lateral, 0, 'semi remains in place after side contact');
-  assert.notEqual(player.physics.lateralVelocity, 0, 'semi still produces a solid-contact rebound');
+  assert.ok(player.physics.lateralVelocity < 0, 'semi still produces a solid-contact rebound');
 
   system.reset();
   player.z = player.prevZ = 100;
