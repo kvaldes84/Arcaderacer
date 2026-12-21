@@ -33,8 +33,9 @@ assert.ok(game.includes('this.bumpJumpCollisions.update(dt'), 'Bump & Jump has i
 assert.ok(read('src/bump-jump/EnemyField.js').includes('car.bumpJumpDestroyed = true'), 'opponent rail contact destroys the opponent');
 assert.ok(read('src/bump-jump/CollisionSystem.js').includes('TRUCK_LATERAL_SCALE'), 'box trucks resist lateral bumps');
 assert.ok(read('src/bump-jump/CollisionSystem.js').includes("vehicleType === 'semi'"), 'semis are immune to bump interactions');
-assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance)'), 'Bump & Jump enemies use dedicated pursuit pacing');
-assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: ai.targetSpeed'), 'Bump & Jump enemies use role-specific speed limits');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance, playerSpeed'), 'Bump & Jump enemies use dedicated pursuit pacing');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: Math.max(car.physics.speed, ai.targetSpeed)'), 'Bump & Jump enemies use smoothly adjusted role-specific speed limits');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('this.targetSpeedFor(car, player.distance, player.speed)'), 'opponent pursuit pace uses current player speed');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), 'Semis have a separate slower speed role');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('spawnMileBatch(playerDistance, mileIndex)'), 'New opponents spawn in progressive mile batches');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('playerMile === ai.spawnMile'), 'Catch-up is limited to the enemy spawn mile');
