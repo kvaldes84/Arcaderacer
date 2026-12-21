@@ -107,8 +107,8 @@ export class Traffic {
         );
         if (!longitudinalRange) continue;
         const [low, high] = longitudinalRange;
-        const priorSide = roadX(a.prevZ) + a.prevLane - roadX(b.prevZ) - b.prevLane;
-        const currentSide = roadX(a.z) + a.lane - roadX(b.z) - b.lane;
+        const priorSide = a.prevLane - b.prevLane;
+        const currentSide = a.lane - b.lane;
         const sideDelta = currentSide - priorSide;
         const fraction = Math.abs(sideDelta) < 1e-9
           ? (low + high) * 0.5
@@ -188,9 +188,8 @@ export class Traffic {
         previousGap, currentGap, vehicleHalfLength(car) + vehicleHalfLength(this.playerState)
       );
       if (longitudinalRange) {
-        const priorSide = roadX(car.prevZ) + car.prevLane -
-          roadX(previousDistance) - previousLateral;
-        const currentSide = roadX(car.z) + car.lane - roadX(distance) - lateral;
+        const priorSide = car.prevLane - previousLateral;
+        const currentSide = car.lane - lateral;
         const sideDelta = currentSide - priorSide;
         const [low, high] = longitudinalRange;
         const fraction = Math.abs(sideDelta) < 1e-9
@@ -202,17 +201,15 @@ export class Traffic {
           const trafficZ = car.prevZ + (car.z - car.prevZ) * fraction;
           const playerLane = previousLateral + (lateral - previousLateral) * fraction;
           const trafficLane = car.prevLane + (car.lane - car.prevLane) * fraction;
-          const playerX = roadX(playerZ) + playerLane;
-          const trafficX = roadX(trafficZ) + trafficLane;
+          const separation = Math.sign(playerLane - trafficLane) || 1;
           const key = 'player|' + car.id;
           const last = this.contactAt.get(key) ?? -Infinity;
           if (this.clock - last >= CONFIG.NPC.racerContactCooldown) {
             this.contactAt.set(key, this.clock);
             onCollision?.(car);
             car.physics.collide();
-            const direction = Math.sign(playerX - trafficX) || 1;
-            playerPhysics?.addLateralNudge(direction * CONFIG.NPC.racerContactNudge);
-            car.physics.addLateralNudge(-direction * CONFIG.NPC.racerContactNudge);
+            playerPhysics?.addLateralNudge(separation * CONFIG.NPC.racerContactNudge);
+            car.physics.addLateralNudge(-separation * CONFIG.NPC.racerContactNudge);
             car.speed = car.physics.speed;
             car.lane = car.physics.lateral;
             car.lateral = car.lane;
