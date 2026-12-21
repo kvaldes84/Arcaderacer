@@ -164,3 +164,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   .locked-in-debug-row { grid-template-columns:minmax(70px,.6fr) minmax(0,2fr); }
   .locked-in-debug-actions { grid-column:1/-1;justify-content:flex-end; }
 }
+
+/* Bump & Jump HUD: distance score attack has no clock or mile gates. */
+#game.bump-jump-mode .timer,#game.bump-jump-mode .gate-progress,#game.bump-jump-mode .placement-badge{display:none!important}
+#game.bump-jump-mode .score small{font-size:10px}
