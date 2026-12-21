@@ -622,7 +622,14 @@ function checkStoppedPlayerNearMiss() {
   traffic.z = 99.5;
   traffic.prevZ = 99.5;
   traffic.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
-  traffic.speed = 60;
+  traffic.prevLane = traffic.lane;
+  traffic.lateral = traffic.lane;
+  traffic.physics.lateral = traffic.lane;
+  traffic.cruiseSpeed = CONFIG.TRAFFIC.MAX_SPEED;
+  traffic.speed = CONFIG.TRAFFIC.MAX_SPEED;
+  traffic.physics.speed = traffic.speed;
+  traffic.driver.targetOffset = traffic.lane;
+  traffic.driver.planTimer = 100; // Preserve the deliberately staged safe pass for this collision/near-miss test.
   isolatePlayerTraffic(sim, player, traffic);
   sim.step(1 / 60, { brake: true });
   assert.equal(player.closeCallCount, 1,
