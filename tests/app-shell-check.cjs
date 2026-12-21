@@ -26,6 +26,9 @@ assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have 
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
 assert.ok(game.includes('this.traffic.reset(0);') && game.includes('updateBumpJump(dt)'), 'Bump & Jump initializes an empty traffic pool and does not run civilian traffic updates');
 assert.ok(game.includes('CONFIG.BUMP_JUMP.POINTS_PER_MILE'), 'Bump & Jump score is distance-based and independently configurable');
+assert.ok(game.includes('this.bumpJumpEnemies.update(dt'), 'Bump & Jump has an independent enemy update path');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance)'), 'Bump & Jump enemies use dedicated pursuit pacing');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: CONFIG.CAR.MAX_SPEED'), 'Bump & Jump enemy speed is capped at player top speed');
 assert.ok(read('src/hud.js').includes('updateBumpJump({'), 'Bump & Jump HUD updates score, speed and distance without timer or marker data');
 assert.ok(read('src/style.css').includes('#game.bump-jump-mode .timer'), 'Bump & Jump hides the legacy timer and mile gate HUD');
 assert.ok(entry.includes("bindSettingsButton('open-settings'"), 'Title settings button should use the shared click and touch activation handler');
