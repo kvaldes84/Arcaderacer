@@ -75,6 +75,7 @@ export class BumpJumpCollisionSystem {
     if ('lane' in vehicle) {
       vehicle.lane = vehicle.physics.lateral;
       vehicle.lateral = vehicle.physics.lateral;
+      vehicle.prevLane = vehicle.lane;
     }
   }
 
@@ -117,9 +118,11 @@ export class BumpJumpCollisionSystem {
     // a line of otherwise unrelated opponents.
     if (hit.zGap <= 0) {
       a.z = b.z - hit.zLimit - clearance;
+      a.prevZ = a.z;
       if ('distance' in a) a.distance = a.z;
     } else {
       b.z = a.z - hit.zLimit - clearance;
+      b.prevZ = b.z;
       if ('distance' in b) b.distance = b.z;
     }
   }
