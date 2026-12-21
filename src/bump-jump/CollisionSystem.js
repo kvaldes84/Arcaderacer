@@ -53,7 +53,7 @@ export class BumpJumpCollisionSystem {
     const zGap = lerp(a.prevZ ?? a.z, a.z, t) - lerp(b.prevZ ?? b.z, b.z, t);
     const lateralPenetration = xLimit - Math.abs(laneGap);
     const longitudinalPenetration = zLimit - Math.abs(zGap);
-    return { laneGap, zGap, sideImpact: lateralPenetration < longitudinalPenetration };
+    return { laneGap, zGap, sideImpact: Math.abs(laneGap) / xLimit > Math.abs(zGap) / zLimit };
   }
 
   cooling(a, b) {
@@ -95,8 +95,8 @@ export class BumpJumpCollisionSystem {
     for (const enemy of enemies) {
       const hit = this.contactAt(player, enemy);
       if (!hit || this.cooling(player, enemy)) continue;
-      const side = Math.sign(hit.laneGap) ||
-        Math.sign((enemy.prevLane ?? enemy.lane) - (player.prevLane ?? player.lane)) || 1;
+      const side = -Math.sign(hit.laneGap) ||
+        -Math.sign((player.prevLane ?? player.lane) - (enemy.prevLane ?? enemy.lane)) || 1;
       if (hit.sideImpact) {
         this.impulse(enemy, side, this.config.SIDE_IMPULSE);
         this.rebound(player, -side);
@@ -113,8 +113,8 @@ export class BumpJumpCollisionSystem {
   resolveVehiclePair(rear, front) {
     const hit = this.contactAt(rear, front);
     if (!hit || this.cooling(rear, front)) return;
-    const side = Math.sign(front.lane - rear.lane) ||
-      Math.sign((front.prevLane ?? front.lane) - (rear.prevLane ?? rear.lane)) || 1;
+    const side = -Math.sign(hit.laneGap) ||
+      Math.sign(front.lane - rear.lane) || 1;
     if (hit.sideImpact) {
       this.impulse(front, side, this.config.SIDE_IMPULSE);
       this.rebound(rear, -side);
