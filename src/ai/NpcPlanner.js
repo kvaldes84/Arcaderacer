@@ -101,7 +101,8 @@ export class NpcPlanner {
       const lateral = item.lateral + targetVelocity * time +
         ((physics.lateralVelocity || 0) - targetVelocity) * (1 - velocityDecay) / response +
         (physics.spin || 0) * (1 - spinDecay) / 3.5;
-      return clamp(lateral, -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT);
+      const lateralLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth(item);
+      return clamp(lateral, -lateralLimit, lateralLimit);
     };
     const projectFrame = time => {
       const ownDistance = state.racer.distance + state.racer.physics.speed * time;
