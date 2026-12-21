@@ -42,11 +42,17 @@ export class NpcPlanner {
     const committed = state.driver.passTargetId
       ? obstacles.find(item => item.id === state.driver.passTargetId)
       : null;
+    // Road traffic changes lanes only when an obstacle materially blocks its
+    // current path. A close-but-safe pass remains acceptable and preserves the
+    // game's close-call reward; racing NPCs retain their wider pass trigger.
+    const passTriggerRange = state.racer.isTrafficVehicle
+      ? Math.max(1.4, CONFIG.TRAFFIC.COLLISION_LATERAL - 0.1)
+      : this.config.passTriggerRange;
     const passTarget = committed || obstacles
       .filter(item => item.distance > state.racer.distance &&
         item.distance - state.racer.distance < this.config.passLookahead &&
         state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
-        Math.abs(item.lateral - current) < this.config.passTriggerRange)
+        Math.abs(item.lateral - current) < passTriggerRange)
       .sort((a, b) => a.distance - b.distance)[0] || null;
     // Project obstacle positions once per prediction step, not once per candidate.
     // This keeps the denser search affordable when the full field is active.
@@ -200,7 +206,10 @@ export class NpcPlanner {
           if (Math.abs(longitudinal) < this.config.collisionWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
             collision = true;
             cost += this.config.trafficCollisionPenalty * (1 - Math.abs(longitudinal) / this.config.collisionWindow);
-          } else if (Math.abs(longitudinal) < this.config.proximityWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2) {
+          } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2 &&
+              (!state.racer.isTrafficVehicle ||
+                side > CONFIG.TRAFFIC.COLLISION_LATERAL + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
             cost += this.config.racerSoftPenalty * 0.15;
           }
           if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
