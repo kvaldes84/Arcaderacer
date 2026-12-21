@@ -24,7 +24,8 @@ assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separ
 assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
-assert.ok(game.includes('this.traffic.reset(0);') && game.includes('updateBumpJump(dt)'), 'Bump & Jump initializes an empty traffic pool and does not run civilian traffic updates');
+assert.ok(game.includes('this.bumpJumpEnemies.reset({') && game.includes('updateBumpJump(dt)'), 'Bump & Jump initializes its own opponent field');
+assert.ok(!game.slice(game.indexOf('  updateBumpJump(dt) {'), game.indexOf('  updateBumpJumpHud() {')).includes('this.traffic.update('), 'Bump & Jump does not run civilian traffic updates');
 assert.ok(game.includes('CONFIG.BUMP_JUMP.POINTS_PER_MILE'), 'Bump & Jump score is distance-based and independently configurable');
 assert.ok(game.includes('this.bumpJumpEnemies.update(dt'), 'Bump & Jump has an independent enemy update path');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance)'), 'Bump & Jump enemies use dedicated pursuit pacing');
