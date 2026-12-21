@@ -359,10 +359,10 @@ export class RaceSim {
         );
         if (!longitudinalRange) continue;
 
-        const priorSide = this.roadXAt(a.prevZ) + a.prevLane -
-          this.roadXAt(b.prevZ) - b.prevLane;
-        const currentSide = this.roadXAt(a.z) + a.lane -
-          this.roadXAt(b.z) - b.lane;
+        // Lanes are road-relative coordinates; world X at different Z values
+        // includes the curve itself and is not a true lateral clearance.
+        const priorSide = a.prevLane - b.prevLane;
+        const currentSide = a.lane - b.lane;
         const sideDelta = currentSide - priorSide;
         const [low, high] = longitudinalRange;
         const contactFraction = Math.abs(sideDelta) < 1e-9
@@ -409,10 +409,10 @@ export class RaceSim {
     // Find lateral overlap only during the portion of this fixed step in which
     // the two real vehicle envelopes overlap longitudinally.
     const priorTrafficLane = traffic.prevLane ?? traffic.lane;
-    const priorSide = this.roadXAt(traffic.prevZ) + priorTrafficLane -
-      this.roadXAt(previousDistance) - previousLateral;
-    const currentSide = this.roadXAt(traffic.z) + traffic.lane -
-      this.roadXAt(racer.distance) - racer.lateral;
+    // Compare road-relative lateral offsets so the bend does not masquerade as
+    // extra lane separation between vehicles at different longitudinal points.
+    const priorSide = priorTrafficLane - previousLateral;
+    const currentSide = traffic.lane - racer.lateral;
     const sideDelta = currentSide - priorSide;
     const [low, high] = longitudinalRange;
     const contactFraction = Math.abs(sideDelta) < 1e-9
@@ -422,15 +422,12 @@ export class RaceSim {
     if (Math.abs(contactSide) >= vehicleHalfWidth(racer) + vehicleHalfWidth(traffic)) return false;
 
     const racerZ = previousDistance + (racer.distance - previousDistance) * contactFraction;
-    const trafficZ = traffic.prevZ + (traffic.z - traffic.prevZ) * contactFraction;
     const racerSide = previousLateral + (racer.lateral - previousLateral) * contactFraction;
     const trafficSide = priorTrafficLane + (traffic.lane - priorTrafficLane) * contactFraction;
-    const racerX = this.roadXAt(racerZ) + racerSide;
-    const trafficX = this.roadXAt(trafficZ) + trafficSide;
 
     const appliedRacerImpact = racer.physics.collide();
     const appliedTrafficImpact = traffic.physics?.collide() || false;
-    const separation = Math.sign(racerX - trafficX) || (racer.id < traffic.id ? 1 : -1);
+    const separation = Math.sign(racerSide - trafficSide) || (racer.id < traffic.id ? 1 : -1);
     racer.physics.addLateralNudge(separation * CONFIG.NPC.racerContactNudge);
     traffic.physics?.addLateralNudge(-separation * CONFIG.NPC.racerContactNudge);
     // Any physical touch resets close-call eligibility, even while impact
@@ -471,14 +468,11 @@ export class RaceSim {
       passTime <= CONFIG.TIME.CLOSE_CALL_WINDOW;
     if (!passedWithinWindow) return false;
 
-    const racerZ = previousDistance + (racer.distance - previousDistance) * crossingFraction;
-    const trafficZ = traffic.prevZ + (traffic.z - traffic.prevZ) * crossingFraction;
     const racerSide = previousLateral + (racer.lateral - previousLateral) * crossingFraction;
-    const racerX = this.roadXAt(racerZ) + racerSide;
     const trafficSide = (traffic.prevLane ?? traffic.lane) +
       (traffic.lane - (traffic.prevLane ?? traffic.lane)) * crossingFraction;
-    const trafficX = this.roadXAt(trafficZ) + trafficSide;
-    const sideGap = Math.abs(racerX - trafficX) - vehicleHalfWidth(racer) - vehicleHalfWidth(traffic);
+    const sideGap = Math.abs(racerSide - trafficSide) -
+      vehicleHalfWidth(racer) - vehicleHalfWidth(traffic);
     const eligible =
       sideGap > 0 &&
       sideGap <= CONFIG.TIME.CLOSE_CALL_CLEARANCE &&
