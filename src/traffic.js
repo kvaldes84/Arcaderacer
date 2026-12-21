@@ -6,6 +6,15 @@ import { Physics } from './physics.js';
 import { NpcDriver } from './ai/NpcDriver.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const intervalWithin = (start, end, limit) => {
+  const delta = end - start;
+  if (Math.abs(delta) < 1e-9) return Math.abs(start) < limit ? [0, 1] : null;
+  const a = (-limit - start) / delta;
+  const b = (limit - start) / delta;
+  const low = Math.max(0, Math.min(a, b));
+  const high = Math.min(1, Math.max(a, b));
+  return low < high ? [low, high] : null;
+};
 
 export class Traffic {
   constructor(scene) {
@@ -83,14 +92,11 @@ export class Traffic {
         const b = this.cars[j];
         const previousGap = a.prevZ - b.prevZ;
         const currentGap = a.z - b.z;
-        const delta = currentGap - previousGap;
-        const lowValue = Math.abs(delta) < 1e-9 ? (Math.abs(previousGap) < CONFIG.TRAFFIC.COLLISION_DISTANCE ? 0 : 1) :
-          clamp((-CONFIG.TRAFFIC.COLLISION_DISTANCE - previousGap) / delta, 0, 1);
-        const highValue = Math.abs(delta) < 1e-9 ? (Math.abs(previousGap) < CONFIG.TRAFFIC.COLLISION_DISTANCE ? 1 : 0) :
-          clamp((CONFIG.TRAFFIC.COLLISION_DISTANCE - previousGap) / delta, 0, 1);
-        if (lowValue > highValue) continue;
-        const low = Math.min(lowValue, highValue);
-        const high = Math.max(lowValue, highValue);
+        const longitudinalRange = intervalWithin(
+          previousGap, currentGap, CONFIG.TRAFFIC.COLLISION_DISTANCE
+        );
+        if (!longitudinalRange) continue;
+        const [low, high] = longitudinalRange;
         const priorSide = roadX(a.prevZ) + a.prevLane - roadX(b.prevZ) - b.prevLane;
         const currentSide = roadX(a.z) + a.lane - roadX(b.z) - b.lane;
         const sideDelta = currentSide - priorSide;
@@ -101,10 +107,8 @@ export class Traffic {
         if (Math.abs(side) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
 
         const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
-        if ((this.contactAt.get(key) ?? -Infinity) > 0) {
-          // The timestamp is stored in elapsed simulation time below.
-          if ((this.clock || 0) - this.contactAt.get(key) < CONFIG.NPC.racerContactCooldown) continue;
-        }
+        const lastContact = this.contactAt.get(key) ?? -Infinity;
+        if ((this.clock || 0) - lastContact < CONFIG.NPC.racerContactCooldown) continue;
         this.contactAt.set(key, this.clock || 0);
         a.physics.collide();
         b.physics.collide();
