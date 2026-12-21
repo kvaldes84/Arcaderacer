@@ -70,7 +70,20 @@ export const CONFIG = Object.freeze({
     CAR_WIDTH: 2.15 // Maximum modeled body width; used for edge-to-edge near-miss checks.
   },
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
-  BUMP_JUMP: { POINTS_PER_MILE: 1000 },
+  BUMP_JUMP: {
+    POINTS_PER_MILE: 1000,
+    ENEMIES: {
+      BASE_COUNT: 4,
+      POOL_INDICES: Object.freeze([0, 2, 6, 7]),
+      DESPAWN_BEHIND: 285,
+      DESPAWN_AHEAD: 680,
+      SPAWN_AHEAD_MIN: 135,
+      SPAWN_AHEAD_MAX: 270,
+      SPAWN_BEHIND_MIN: 105,
+      SPAWN_BEHIND_MAX: 225,
+      MAX_SPEED_FRACTION: 1
+    }
+  },
   HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.
   DIFFICULTY,
   LOCKED_IN: {

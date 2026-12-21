@@ -15,6 +15,7 @@ import { RacePaceGovernor } from '../src/ai/YoYoGovernor.js';
 import { ScreenManager } from '../src/ui/ScreenManager.js';
 import { speedToDisplayMph } from '../src/hud.js';
 import { mapPhysicalControl, Input } from '../src/input.js';
+import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -1623,13 +1624,68 @@ function checkControlMappingTrackResetAndTrafficVisibility() {
     'recycled traffic remains inside the configured forward visibility band');
 }
 
+
+function checkBumpJumpEnemyField() {
+  const makePool = () => TRAFFIC_FLEET.map((spec, index) => ({
+    id: 'bump-enemy-' + index,
+    vehicleType: spec.id,
+    halfLength: spec.length / 2,
+    halfWidth: spec.width / 2,
+    model: { visible: false },
+    physics: new Physics()
+  }));
+  const firstPool = makePool();
+  const first = new BumpJumpEnemies(firstPool);
+  const active = first.reset({ seed: 0xB00B1E, distance: 0 });
+  assert.equal(active.length, CONFIG.BUMP_JUMP.ENEMIES.BASE_COUNT);
+  assert.deepEqual(active.map(car => car.vehicleType), ['sedan', 'sport-sedan', 'box-truck', 'semi']);
+  assert.ok(active.some(car => car.z < 0), 'enemy field begins with opponents behind the player');
+  assert.ok(active.some(car => car.z > 0), 'enemy field begins with opponents ahead of the player');
+  assert.ok(active.every(car => car.model.visible), 'active opponents expose their pooled vehicle models');
+  assert.equal(firstPool.filter(car => car.model.visible).length, active.length,
+    'unused pooled vehicles remain hidden');
+
+  const second = new BumpJumpEnemies(makePool());
+  const secondActive = second.reset({ seed: 0xB00B1E, distance: 0 });
+  assert.deepEqual(
+    active.map(car => [car.z, car.lane, car.bumpJumpAI.reactionDelay]),
+    secondActive.map(car => [car.z, car.lane, car.bumpJumpAI.reactionDelay]),
+    'enemy placement and AI timing are seeded and reproducible'
+  );
+
+  const player = { distance: 0, lateral: 5, lateralVelocity: 1.5, speed: CONFIG.CAR.MAX_SPEED };
+  for (let step = 0; step < 90; step++) {
+    player.distance += player.speed / 60;
+    first.update(1 / 60, player);
+  }
+  assert.ok(active.every(car => car.speed <= CONFIG.CAR.MAX_SPEED + 1e-9),
+    "enemy vehicle speeds never exceed the player's configured top speed");
+  assert.ok(active.every(car => car.bumpJumpAI.targetSpeed <= CONFIG.CAR.MAX_SPEED),
+    'catch-up pacing has a hard player-top-speed ceiling');
+  assert.equal(first.targetSpeedFor(active[0], active[0].z + 1000), CONFIG.CAR.MAX_SPEED,
+    'a trailing opponent can use the full player top speed to catch up');
+  assert.ok(first.targetSpeedFor(active[1], active[1].z - 1000) < CONFIG.CAR.MAX_SPEED,
+    'an opponent well ahead eases off rather than escaping the player');
+  assert.ok(active.every(car => Number.isFinite(car.bumpJumpAI.targetOffset)),
+    'pursuit planning always produces a finite target lane');
+  assert.ok(active.some(car => Math.abs(car.bumpJumpAI.targetOffset - car.prevLane) > 0.1),
+    "enemies replan toward the player's projected lateral position");
+
+  const recycled = active[0];
+  recycled.z = player.distance - CONFIG.BUMP_JUMP.ENEMIES.DESPAWN_BEHIND - 20;
+  first.update(1 / 60, player);
+  assert.ok(recycled.z > player.distance + CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN - 1 &&
+    recycled.z < player.distance + CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MAX + 1,
+    'an opponent that falls far behind is recycled ahead at a fair visible distance');
+}
+
 function checkPureSimulationAndSeedDeterminism() {
   const pureFiles = [
     'src/race/RaceSim.js', 'src/race/RaceDirector.js',
     'src/ai/NpcDriver.js', 'src/ai/NpcPlanner.js',
     'src/ai/YoYoGovernor.js', 'src/race/LockedIn.js', 'src/bonus/TimeBank.js',
     'src/scoring/CupState.js', 'src/rng/mulberry32.js',
-    'src/events/EventBus.js', 'src/physics.js'
+    'src/events/EventBus.js', 'src/physics.js', 'src/bump-jump/EnemyField.js'
   ];
   for (const path of pureFiles) {
     const source = readFileSync(path, 'utf8');
@@ -1810,6 +1866,7 @@ checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();
 checkTrafficFleetModelsAndDimensions();
 checkVehicleAndSceneryGroundContact();
+checkBumpJumpEnemyField();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
 checkUiMarkupAndMobileRules();
