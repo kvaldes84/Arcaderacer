@@ -70,6 +70,7 @@ export const CONFIG = Object.freeze({
     CAR_WIDTH: 2.15 // Maximum modeled body width; used for edge-to-edge near-miss checks.
   },
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
+  BUMP_JUMP: { POINTS_PER_MILE: 1000 },
   HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.
   DIFFICULTY,
   LOCKED_IN: {
