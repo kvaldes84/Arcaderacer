@@ -7,6 +7,7 @@ export class ScreenManager {
     this.start = $('start');
     this.paused = $('paused');
     this.over = $('over');
+    this.bumpJumpOver = $('bump-jump-over');
     this.countdown = $('cup-countdown');
     this.countdownLabel = $('cup-countdown-label');
     this.countdownValue = $('countdown-value');
@@ -23,7 +24,7 @@ export class ScreenManager {
   }
 
   hideAll() {
-    for (const element of [this.start, this.paused, this.over, this.countdown, this.cup]) {
+    for (const element of [this.start, this.paused, this.over, this.bumpJumpOver, this.countdown, this.cup]) {
       element.classList.add('hidden');
     }
   }
@@ -128,6 +129,11 @@ export class ScreenManager {
       buttonEnabled: true
     });
     this.content.append(createTable(['PLACE', 'RACER', 'POINTS'], rows));
+  }
+
+  showBumpJumpOver() {
+    this.hideAll();
+    this.bumpJumpOver.classList.remove('hidden');
   }
 
   showEndlessOver() {
