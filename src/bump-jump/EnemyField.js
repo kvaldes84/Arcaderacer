@@ -352,7 +352,7 @@ export class BumpJumpEnemies {
       const speedError = ai.targetSpeed - car.physics.speed;
       let desiredAcceleration = clamp(
         speedError * (1.8 + ai.aggression * 0.35),
-        -CONFIG.CAR.BRAKING * (ai.isBoxTruck ? 0.7 : 0.45),
+        -CONFIG.CAR.BRAKING * (ai.isBoxTruck ? CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_BRAKING_FRACTION : 0.45),
         CONFIG.CAR.ACCELERATION
       );
       // A trailing pursuer mirrors positive player acceleration as well as
@@ -366,7 +366,7 @@ export class BumpJumpEnemies {
       const brake = desiredAcceleration < 0
         ? clamp(
           (-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING,
-          0, ai.isBoxTruck ? 0.7 : 0.45
+          0, ai.isBoxTruck ? CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_BRAKING_FRACTION : 0.45
         ) : 0;
       const steer = ai.isSemi ? 0 : clamp(
         (ai.targetOffset - car.lane) * ai.steeringGain,
