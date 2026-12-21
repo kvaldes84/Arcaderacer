@@ -28,6 +28,11 @@ assert.ok(game.includes('this.bumpJumpEnemies.reset({') && game.includes('update
 assert.ok(!game.slice(game.indexOf('  updateBumpJump(dt) {'), game.indexOf('  updateBumpJumpHud() {')).includes('this.traffic.update('), 'Bump & Jump does not run civilian traffic updates');
 assert.ok(game.includes('CONFIG.BUMP_JUMP.POINTS_PER_MILE'), 'Bump & Jump score is distance-based and independently configurable');
 assert.ok(game.includes('this.bumpJumpEnemies.update(dt'), 'Bump & Jump has an independent enemy update path');
+assert.ok(game.includes("this.endBumpJump('RAIL')"), 'Bump & Jump player rail contact ends the run');
+assert.ok(game.includes('this.bumpJumpCollisions.update(dt'), 'Bump & Jump has its own directional collision layer');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('car.bumpJumpDestroyed = true'), 'opponent rail contact destroys the opponent');
+assert.ok(read('src/bump-jump/CollisionSystem.js').includes('TRUCK_LATERAL_SCALE'), 'box trucks resist lateral bumps');
+assert.ok(read('src/bump-jump/CollisionSystem.js').includes("vehicleType === 'semi'"), 'semis are immune to bump interactions');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance)'), 'Bump & Jump enemies use dedicated pursuit pacing');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: ai.targetSpeed'), 'Bump & Jump enemies use role-specific speed limits');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), 'Semis have a separate slower speed role');
