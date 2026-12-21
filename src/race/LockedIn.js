@@ -1,5 +1,3 @@
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-
 export const LOCKED_IN_STATE = Object.freeze({
   IDLE: 'Idle',
   PENDING: 'Pending',
@@ -46,14 +44,10 @@ export class LockedInController {
       mode: LOCKED_IN_STATE.IDLE,
       pendingBy: null,
       pendingRemaining: 0,
-      pendingStartedAt: -Infinity,
       cooldownRemaining: 0,
       cooldownStartedAt: -Infinity,
       qualifiedAfterCooldown: false,
       collisionReentryReady: false,
-      passCandidateId: null,
-      passCandidateRemaining: 0,
-      passCandidateStartedAt: -Infinity,
       bonusPP: 0,
       stepRemaining: this.config.stepSeconds,
       activeDuration: 0,
@@ -184,7 +178,6 @@ export class LockedInController {
     state.decayRemaining = 0;
     state.totalBonusSeconds = 0;
     state.breakEvent = wasActive;
-    this.clearPassCandidate(state);
   }
 
   update(racers, dt, clock) {
