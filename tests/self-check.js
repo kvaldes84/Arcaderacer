@@ -454,6 +454,112 @@ function isolatePlayerTraffic(sim, player, targetTraffic) {
   }
 }
 
+function checkTrafficNpcBehaviorAndCollisions() {
+  const sim = new RaceSim({ seed: 0x7AFF1C });
+  const player = sim.getPlayer();
+  for (const racer of sim.racers) {
+    if (racer !== player) racer.alive = false;
+  }
+  player.distance = 0;
+  player.physics.speed = 0;
+  player.lateral = 7;
+  player.physics.lateral = 7;
+
+  const passing = sim.traffic[0];
+  const blocker = sim.traffic[1];
+  for (let i = 2; i < sim.traffic.length; i++) {
+    const other = sim.traffic[i];
+    other.z = 1200 + i * 100;
+    other.prevZ = other.z;
+    other.lane = 7;
+    other.prevLane = 7;
+    other.speed = 24;
+    other.cruiseSpeed = 24;
+    other.physics.speed = 24;
+    other.physics.lateral = 7;
+    other.driver.targetOffset = 7;
+    other.driver.planTimer = 100;
+  }
+
+  passing.z = 100;
+  passing.prevZ = 100;
+  passing.lane = 0;
+  passing.prevLane = 0;
+  passing.speed = 45;
+  passing.cruiseSpeed = 45;
+  passing.physics.speed = 45;
+  passing.physics.lateral = 0;
+  passing.driver.targetOffset = 0;
+  passing.driver.passTargetId = null;
+  passing.driver.passOffset = null;
+  passing.driver.planTimer = 0;
+
+  blocker.z = 130;
+  blocker.prevZ = 130;
+  blocker.lane = 0;
+  blocker.prevLane = 0;
+  blocker.speed = 25;
+  blocker.cruiseSpeed = 25;
+  blocker.physics.speed = 25;
+  blocker.physics.lateral = 0;
+  blocker.driver.targetOffset = 0;
+  blocker.driver.planTimer = 100;
+
+  sim.updateTraffic(1 / 60);
+  assert.equal(passing.driver.passTargetId, blocker.id,
+    'traffic identifies a slower vehicle ahead in its current path');
+  assert.ok(Math.abs(passing.driver.targetOffset - blocker.lane) >= CONFIG.NPC.passClearance,
+    'traffic selects a passing line with the same safe clearance used by NPCs');
+  assert.equal(passing.driver.planner.allowDefense, false,
+    'traffic reuses NPC planning but cannot use defensive driving logic');
+  assert.equal('lockedIn' in passing, false,
+    'traffic vehicles do not have Locked In state');
+  assert.equal(passing.cruiseSpeed, 45,
+    'a traffic vehicle retains its individually assigned cruise-speed ceiling');
+  assert.ok(passing.speed <= passing.cruiseSpeed,
+    'traffic may not exceed its assigned cruise-speed ceiling');
+
+  // A faster player behind the traffic vehicle must not trigger defensive positioning.
+  player.distance = 80;
+  player.lateral = passing.lane;
+  player.physics.lateral = player.lateral;
+  player.physics.speed = 60;
+  const noDefense = passing.driver.planner.plan({
+    racer: passing,
+    driver: passing.driver,
+    traffic: sim.traffic.filter(item => item !== passing),
+    racers: sim.racers,
+    curvature: 0
+  });
+  assert.equal(noDefense.defending, false,
+    'traffic does not move laterally to defend against a faster player behind it');
+
+  // Physical contacts between traffic vehicles affect both vehicles without despawning either.
+  const a = sim.traffic[2];
+  const b = sim.traffic[3];
+  a.prevZ = 500; a.z = 502; a.prevLane = 0; a.lane = 0;
+  b.prevZ = 503; b.z = 501; b.prevLane = 0; b.lane = 0;
+  a.physics.speed = 40; a.physics.lateral = 0;
+  b.physics.speed = 38; b.physics.lateral = 0;
+  a.speed = 40; b.speed = 38;
+  const aBefore = a.physics.speed;
+  const bBefore = b.physics.speed;
+  sim.resolveTrafficContacts();
+  assert.ok(a.physics.speed < aBefore && b.physics.speed < bBefore,
+    'a traffic-to-traffic collision applies physical speed loss to both vehicles');
+  assert.equal(a.z, 502);
+  assert.equal(b.z, 501,
+    'traffic collisions do not teleport vehicles out of the simulation');
+
+  const source = readFileSync('src/traffic.js', 'utf8');
+  assert.match(source, /new NpcDriver/,
+    'legacy Endless traffic also uses the shared NPC driver');
+  assert.match(source, /defensive: false/,
+    'legacy Endless traffic does not enable defensive driving');
+  assert.match(source, /resolveTrafficContacts()/,
+    'legacy Endless traffic resolves vehicle-to-vehicle contact');
+}
+
 function checkCloseCallAwardAndLockouts() {
   const sim = new RaceSim({ seed: 2026 });
   sim.start();
@@ -516,7 +622,14 @@ function checkStoppedPlayerNearMiss() {
   traffic.z = 99.5;
   traffic.prevZ = 99.5;
   traffic.lane = CONFIG.TIME.CAR_WIDTH + CONFIG.TIME.CLOSE_CALL_CLEARANCE * 0.5;
-  traffic.speed = 60;
+  traffic.prevLane = traffic.lane;
+  traffic.lateral = traffic.lane;
+  traffic.physics.lateral = traffic.lane;
+  traffic.cruiseSpeed = CONFIG.TRAFFIC.MAX_SPEED;
+  traffic.speed = CONFIG.TRAFFIC.MAX_SPEED;
+  traffic.physics.speed = traffic.speed;
+  traffic.driver.targetOffset = traffic.lane;
+  traffic.driver.planTimer = 100; // Preserve the deliberately staged safe pass for this collision/near-miss test.
   isolatePlayerTraffic(sim, player, traffic);
   sim.step(1 / 60, { brake: true });
   assert.equal(player.closeCallCount, 1,
@@ -579,7 +692,9 @@ function checkSweptTrafficCollision() {
     traffic.prevZ = previousDistance + previousGap;
     traffic.z = player.distance + currentGap;
     traffic.lane = lane;
+    traffic.prevLane = lane;
     traffic.speed = 30;
+    traffic.physics.speed = 30;
     const collided = sim.trafficContact(player, traffic, previousDistance, 0);
     return { sim, player, traffic, collided };
   };
@@ -1470,6 +1585,9 @@ function checkUiMarkupAndMobileRules() {
 
 async function checkHeadlessFastForward() {
   const solo = new RaceSim({ seed: 0xFEEDBEEF });
+  // Isolate solo-racer fast-forward throughput; traffic AI and interactions
+  // have their own deterministic regression checks above.
+  solo.traffic.length = 0;
   solo.start();
   const player = solo.getPlayer();
   for (const racer of solo.racers) {
@@ -1506,6 +1624,7 @@ checkSingleSurvivorContinuesToMarkerFive();
 checkCloseCallAwardAndLockouts();
 checkStoppedPlayerNearMiss();
 checkTrafficImpact();
+checkTrafficNpcBehaviorAndCollisions();
 checkSweptTrafficCollision();
 checkPickupSpawnWithEmptyTrafficPool();
 checkPickupAndFirstTouch();

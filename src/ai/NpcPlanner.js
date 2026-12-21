@@ -13,16 +13,18 @@ const intervalWithin = (start, end, limit) => {
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class NpcPlanner {
-  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4 } = {}) {
+  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
     this.roadXAt = roadXAt || (() => 0);
     this.config = config;
     this.risk = risk;
+    this.allowDefense = allowDefense;
   }
 
   plan(state) {
     const half = CONFIG.ROAD.HALF_WIDTH - 1.35;
     const current = state.racer.lateral;
     const preferred = clamp(-Math.sign(state.curvature || 0) * 0.7, -1.2, 1.2);
+    const ttcLateralMargin = state.racer.isTrafficVehicle ? 0 : this.config.ttcLateralMargin;
     const obstacles = [
       ...state.traffic.map(item => ({ id: item.id, distance: item.z, speed: item.speed, lateral: item.lane })),
       ...state.racers.filter(item => item.alive && item.id !== state.racer.id)
@@ -33,19 +35,25 @@ export class NpcPlanner {
     const playerClosing = player ? player.physics.speed - state.racer.physics.speed : 0;
     const personality = state.racer.aiProfile?.personality || 'balanced';
     const defenseStrength = ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] || 0.65;
-    const defending = !!player && playerGap > 0 && playerGap < this.config.defenseLookback &&
-      playerClosing > this.config.defenseClosingSpeed;
+    const defending = this.allowDefense && !!player && playerGap > 0 &&
+      playerGap < this.config.defenseLookback && playerClosing > this.config.defenseClosingSpeed;
     const defenseTarget = defending
       ? clamp(player.lateral + (player.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset), -half, half)
       : null;
     const committed = state.driver.passTargetId
       ? obstacles.find(item => item.id === state.driver.passTargetId)
       : null;
+    // Road traffic changes lanes only when an obstacle materially blocks its
+    // current path. A close-but-safe pass remains acceptable and preserves the
+    // game's close-call reward; racing NPCs retain their wider pass trigger.
+    const passTriggerRange = state.racer.isTrafficVehicle
+      ? Math.max(1.4, CONFIG.TRAFFIC.COLLISION_LATERAL - 0.1)
+      : this.config.passTriggerRange;
     const passTarget = committed || obstacles
       .filter(item => item.distance > state.racer.distance &&
         item.distance - state.racer.distance < this.config.passLookahead &&
         state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
-        Math.abs(item.lateral - current) < this.config.passTriggerRange)
+        Math.abs(item.lateral - current) < passTriggerRange)
       .sort((a, b) => a.distance - b.distance)[0] || null;
     // Project obstacle positions once per prediction step, not once per candidate.
     // This keeps the denser search affordable when the full field is active.
@@ -76,10 +84,14 @@ export class NpcPlanner {
       const ownDistance = state.racer.distance + state.racer.physics.speed * time;
       const trafficFrame = state.traffic.map(item => {
         const otherZ = item.z + item.speed * time;
+        const lateral = item.physics
+          ? projectRacerLateral({ lateral: item.lane, physics: item.physics }, time)
+          : item.lane;
         return {
           longitudinal: otherZ - ownDistance,
-          x: this.roadXAt(otherZ) + item.lane,
-          speed: item.speed
+          x: this.roadXAt(otherZ) + lateral,
+          speed: item.speed,
+          lateral
         };
       });
       const racerFrame = otherRacers.map(item => {
@@ -144,10 +156,12 @@ export class NpcPlanner {
       }
       // A nearby NPC that has committed to a pass owns that corridor briefly.
       // This discourages converging on the same gap without reserving normal lines.
-      for (const rival of otherRacers) {
+      const otherDrivers = [...otherRacers, ...state.traffic.filter(item => item.driver)];
+      for (const rival of otherDrivers) {
         const rivalDriver = rival.driver;
         if (!rivalDriver?.passTargetId || !Number.isFinite(rivalDriver.passOffset)) continue;
-        const longitudinalGap = rival.distance - state.racer.distance;
+        const rivalDistance = Number.isFinite(rival.distance) ? rival.distance : rival.z;
+        const longitudinalGap = rivalDistance - state.racer.distance;
         if (Math.abs(longitudinalGap) > this.config.passLookahead) continue;
         const lateralGap = Math.abs(target - rivalDriver.passOffset);
         if (lateralGap < this.config.passClearance) {
@@ -182,7 +196,7 @@ export class NpcPlanner {
           } else if (Math.abs(longitudinal) < this.config.proximityWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2.2) {
             cost += (CONFIG.TRAFFIC.COLLISION_LATERAL + 2.2 - side) * this.risk * 5;
           }
-          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
             const closing = state.racer.physics.speed - obstacle.speed;
             if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
@@ -193,10 +207,13 @@ export class NpcPlanner {
           if (Math.abs(longitudinal) < this.config.collisionWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
             collision = true;
             cost += this.config.trafficCollisionPenalty * (1 - Math.abs(longitudinal) / this.config.collisionWindow);
-          } else if (Math.abs(longitudinal) < this.config.proximityWindow && side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2) {
+          } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2 &&
+              (!state.racer.isTrafficVehicle ||
+                side > CONFIG.TRAFFIC.COLLISION_LATERAL + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
             cost += this.config.racerSoftPenalty * 0.15;
           }
-          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+          if (longitudinal > 0 && side < CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
             const closing = state.racer.physics.speed - obstacle.speed;
             if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
@@ -231,7 +248,7 @@ export class NpcPlanner {
             if (segment.crossing !== null) {
               const sideAtCrossing = sideStart + (sideEnd - sideStart) * segment.crossing;
               if (Math.abs(sideAtCrossing) <
-                  CONFIG.TRAFFIC.COLLISION_LATERAL + this.config.ttcLateralMargin) {
+                  CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
                 const crossingTime = previous.time + (time - previous.time) * segment.crossing;
                 minTtc = Math.min(minTtc, crossingTime);
               }
