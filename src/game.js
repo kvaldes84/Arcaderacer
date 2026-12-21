@@ -573,7 +573,7 @@ export class Game {
     this.lossReady = false;
     this.pickupView.visible = false;
     this.player.visible = false;
-    for (const car of this.traffic.cars) car.model.visible = false;
+    for (const car of this.bumpJumpEnemies?.pool || this.traffic.cars) car.model.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
