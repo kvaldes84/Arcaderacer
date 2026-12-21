@@ -22,303 +22,149 @@ const approx = (actual, expected, tolerance = 1e-8) =>
 function checkLockedInStateMachine() {
   const tuning = { ...CONFIG.LOCKED_IN, enabled: true };
   const controller = new LockedInController(tuning, CONFIG.LOCKED_IN.npcCaps.NORMAL);
-  const player = {
-    id: 'player', isPlayer: true, alive: true, lateral: 0, previousDistance: 100, distance: 100,
-    physics: { speed: 40 }, lockedIn: controller.createState()
-  };
-  const closestAhead = {
-    id: 'npc-near', isPlayer: false, alive: true, lateral: 5, previousDistance: 220, distance: 220,
-    physics: { speed: 40 }, lockedIn: controller.createState()
-  };
-  const fartherAhead = {
-    id: 'npc-far', isPlayer: false, alive: true, lateral: -5, previousDistance: 320, distance: 320,
-    physics: { speed: 40 }, lockedIn: controller.createState()
-  };
-  controller.setRacers([player, closestAhead, fartherAhead]);
+  const makeRacer = (id, isPlayer, distance) => ({
+    id, isPlayer, alive:true, distance, previousDistance:distance,
+    physics:{speed:40}, lockedIn:controller.createState(), lockedInCollision:false
+  });
+  const player = makeRacer('player', true, 0);
+  const npcNear = makeRacer('npc-near', false, 0.1);
+  const npcLeader = makeRacer('npc-leader', false, 0.2);
+  const racers = [player, npcNear, npcLeader];
+  controller.setRacers(racers);
+  controller.beginGrid(racers, 0);
 
-  // Directly-ahead tracking is by race position, not a same-lane corridor.
-  approx(controller.gapSeconds(player), 3);
-  approx(controller.gapFactor(0), 0);
-  approx(controller.gapFactor(0.5), 0);
-  approx(controller.gapFactor(1.75), 0.5);
-  approx(controller.gapFactor(3), 1);
-  approx(controller.gapFactor(5.9), 1);
-  approx(controller.gapFactor(6), 1);
-  approx(controller.gapFactor(6.01), 0);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
+  assert.equal(npcNear.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
+  assert.equal(npcLeader.lockedIn.mode, LOCKED_IN_STATE.IDLE,
+    'only the current leader is excluded from Locked In');
+  assert.equal(controller.bonusFor(player), 1,
+    'the first +1% applies immediately even when the opponent is only 0.1 units ahead');
+  assert.equal(controller.bonusFor(npcNear), 1,
+    'NPCs receive the same immediate +1% when another opponent is ahead');
   assert.equal(controller.capFor(player), 8);
-  assert.equal(controller.capFor(closestAhead), 5);
+  assert.equal(controller.capFor(npcNear), 5);
 
-  // Only the last two grid starters receive the anti-stall candidate;
-  // the other racers qualify through actual passes during the race.
-  const seededGridController = new LockedInController(tuning, 5);
-  const seededGrid = [
-    { id: 'grid-leader', alive: true, distance: 100, previousDistance: 100 },
-    { id: 'grid-2', alive: true, distance: 90, previousDistance: 90 },
-    { id: 'grid-3', alive: true, distance: 80, previousDistance: 80 },
-    { id: 'grid-4', alive: true, distance: 70, previousDistance: 70 },
-    { id: 'grid-last', alive: true, distance: 60, previousDistance: 60 }
-  ];
-  seededGridController.beginGrid(seededGrid, 0);
-  assert.equal(seededGrid[0].lockedIn.passCandidateId, null);
-  assert.equal(seededGrid[1].lockedIn.passCandidateId, null);
-  assert.equal(seededGrid[2].lockedIn.passCandidateId, null);
-  assert.equal(seededGrid[3].lockedIn.passCandidateId, 'grid-3');
-  assert.equal(seededGrid[4].lockedIn.passCandidateId, 'grid-4');
+  // Bonus magnitude is independent of the physical gap.
+  npcNear.distance = 10000;
+  assert.equal(controller.bonusFor(player), 1,
+    'a very large gap does not reduce the initial +1%');
+  npcNear.distance = 0.1;
 
-  // Initial grid order is confirmed for 0.5 seconds, then the full Pending delay.
-  controller.beginGrid([player, closestAhead, fartherAhead], 0);
-  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  for (let i = 1; i <= 300; i++) controller.update([player, closestAhead, fartherAhead], 1 / 60, i / 60);
-  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
-    'opening grid gap confirms after 0.5 seconds and activates after Pending plus the five-second grace period');
-  assert.equal(player.lockedIn.bonusPP, 1, 'activation grants the initial +1 pp');
-
-  // Stacking adds one pp per five collision-free active seconds and respects the cap.
+  // Stacking adds one percentage point per five collision-free seconds.
   player.lockedIn.stepRemaining = 5;
-  for (let i = 1; i <= 300; i++) controller.update([player, closestAhead, fartherAhead], 1 / 60, 5 + i / 60);
+  for (let i = 1; i <= 300; i++) controller.update(racers, 1/60, i/60);
   assert.equal(player.lockedIn.bonusPP, 2);
   for (let i = 0; i < 40; i++) {
     player.lockedIn.bonusPP = 8;
-    controller.update([player, closestAhead, fartherAhead], 1 / 60, 10 + i / 60);
+    controller.update(racers, 1/60, 5 + i/60);
   }
   assert.equal(player.lockedIn.bonusPP, 8, 'player bonus cannot exceed +8 pp');
-  assert.equal(controller.bonusFor(player), 8, 'full effective bonus applies from three to six seconds behind');
+  npcNear.lockedIn.bonusPP = 5;
+  for (let i = 0; i < 10; i++) controller.update(racers, 1/60, 6 + i/60);
+  assert.equal(npcNear.lockedIn.bonusPP, 5, 'NPC bonus cannot exceed +5 pp');
 
-  // A gap beyond six seconds removes the applied bonus and stored charge.
-  closestAhead.distance = player.distance + 280;
-  closestAhead.previousDistance = closestAhead.distance;
-  fartherAhead.distance = player.distance + 500;
-  fartherAhead.previousDistance = fartherAhead.distance;
-  assert.ok(controller.gapSeconds(player) > 6);
-  assert.equal(controller.bonusFor(player), 0);
-  controller.update([player, closestAhead, fartherAhead], 1 / 60, 11);
-  assert.equal(player.lockedIn.bonusPP, 0, 'outside-window stored bonus resets to prevent sandbagging');
+  // A racer who becomes leader immediately loses the applied speed bonus and
+  // stored percentage decays at one point per second.
+  player.previousDistance = player.distance;
+  player.distance = 20000;
+  npcNear.previousDistance = npcNear.distance;
+  npcNear.distance = 10000;
+  npcLeader.previousDistance = npcLeader.distance;
+  npcLeader.distance = 5000;
+  controller.update(racers, 1/60, 7);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.DECAYING);
+  assert.equal(controller.bonusFor(player), 0,
+    'the race leader receives no applied Locked In speed increase');
+  const decayBefore = player.lockedIn.bonusPP;
+  controller.update(racers, 1, 8);
+  approx(player.lockedIn.bonusPP, decayBefore - 1);
 
-  // A different rival who passes during Pending becomes the target and
-  // restarts the clean Pending interval.
-  const retargetController = new LockedInController(tuning, 5);
-  const retargetPlayer = {
-    id: 'retarget-player', isPlayer: true, alive: true,
-    previousDistance: 100, distance: 100, lateral: 0,
-    physics: { speed: 40 }, lockedIn: retargetController.createState()
-  };
-  const originalPasser = {
-    id: 'original-passer', isPlayer: false, alive: true,
-    previousDistance: 110, distance: 110, lateral: 5,
-    physics: { speed: 40 }, lockedIn: retargetController.createState()
-  };
-  const newPasser = {
-    id: 'new-passer', isPlayer: false, alive: true,
-    previousDistance: 99, distance: 101, lateral: -5,
-    physics: { speed: 40 }, lockedIn: retargetController.createState()
-  };
-  const retargetRacers = [retargetPlayer, originalPasser, newPasser];
-  retargetController.setRacers(retargetRacers);
-  retargetController.startPending(retargetPlayer.lockedIn, originalPasser.id, 1);
-  retargetPlayer.lockedIn.pendingRemaining = 1;
-  retargetController.update(retargetRacers, 1 / 60, 1.0167);
-  assert.equal(retargetPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
-  assert.equal(retargetPlayer.lockedIn.pendingBy, newPasser.id);
-  approx(retargetPlayer.lockedIn.pendingRemaining, 3);
+  // When the leader is passed, the first +1% returns immediately.
+  player.previousDistance = player.distance;
+  player.distance = 10000;
+  npcNear.previousDistance = npcNear.distance;
+  npcNear.distance = 20001;
+  controller.update(racers, 1/60, 8 + 1/60);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
+  assert.equal(player.lockedIn.bonusPP, 1,
+    'being passed while the prior bonus is decaying immediately reactivates at +1%');
 
-  // A fresh pass needs to remain ahead for 0.5 seconds before Pending begins.
-  const passController = new LockedInController(tuning, 5);
-  const trailing = {
-    id: 'trailing', isPlayer: true, alive: true, previousDistance: 100, distance: 99,
-    physics: { speed: 40 }, lockedIn: passController.createState()
-  };
-  const passer = {
-    id: 'passer', isPlayer: false, alive: true, previousDistance: 99, distance: 100,
-    physics: { speed: 40 }, lockedIn: passController.createState()
-  };
-  passController.setRacers([trailing, passer]);
-  passController.update([trailing, passer], 1 / 60, 6);
-  assert.equal(trailing.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  for (let i = 1; i <= 30; i++) passController.update([trailing, passer], 1 / 60, 6 + i / 60);
-  assert.equal(trailing.lockedIn.mode, LOCKED_IN_STATE.PENDING);
-  approx(trailing.lockedIn.pendingRemaining, 3);
-  trailing.distance = 101;
-  trailing.previousDistance = 99;
-  passer.previousDistance = 100;
-  passController.update([trailing, passer], 1 / 60, 6.5167);
-  assert.equal(trailing.lockedIn.mode, LOCKED_IN_STATE.IDLE,
-    're-passing the same car cancels Pending');
+  // Collision resets the bonus and imposes only the configured six-second re-entry penalty.
+  player.lockedInCollision = true;
+  controller.update(racers, 1/60, 9);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
+  assert.equal(player.lockedIn.bonusPP, 0);
+  approx(player.lockedIn.cooldownRemaining, 6);
+  controller.update(racers, 6, 15);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
+    'a racer still behind an opponent re-enters immediately when collision cooldown expires');
+  assert.equal(player.lockedIn.bonusPP, 1);
 
-  // Pending cannot activate before the five-second race-start grace period.
-  const graceController = new LockedInController(tuning, 5);
-  const gracePlayer = { id: 'grace-player', isPlayer: true, alive: true, distance: 0, previousDistance: 0, physics: { speed: 40 }, lockedIn: graceController.createState() };
-  const graceNpc = { id: 'grace-npc', isPlayer: false, alive: true, distance: 100, previousDistance: 100, physics: { speed: 40 }, lockedIn: graceController.createState() };
-  graceController.setRacers([gracePlayer, graceNpc]);
-  graceController.startPending(gracePlayer.lockedIn, graceNpc.id, 0);
-  for (let i = 1; i < 300; i++) graceController.update([gracePlayer, graceNpc], 1 / 60, i / 60);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
-  graceController.update([gracePlayer, graceNpc], 1 / 60, 5);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
-
-  // Collision has priority over leader decay, immediately clears bonus, then runs six seconds.
-  gracePlayer.lockedIn.bonusPP = 5;
-  gracePlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
-  gracePlayer.lockedInCollision = true;
-  graceController.update([gracePlayer, graceNpc], 1 / 60, 5.0167);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
-  assert.equal(gracePlayer.lockedIn.bonusPP, 0);
-  approx(gracePlayer.lockedIn.cooldownRemaining, 6);
-  graceController.update([gracePlayer, graceNpc], 5.99, 11.0067);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
-  graceController.update([gracePlayer, graceNpc], 0.02, 11.0267);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  assert.equal(gracePlayer.lockedIn.collisionReentryReady, true);
-
-  // A confirmed pass after the collision penalty re-enters immediately, without another three-second Pending.
-  gracePlayer.previousDistance = 100;
-  gracePlayer.distance = 99;
-  graceNpc.previousDistance = 99;
-  graceNpc.distance = 100;
-  graceController.update([gracePlayer, graceNpc], 1 / 60, 11.0434);
-  for (let i = 1; i <= 30; i++) graceController.update([gracePlayer, graceNpc], 1 / 60, 11.0434 + i / 60);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
-  assert.equal(gracePlayer.lockedIn.bonusPP, 1);
-
-  // First place decays at one percentage point per second; collision outranks the decay.
-  gracePlayer.distance = 200;
-  gracePlayer.previousDistance = 200;
-  graceNpc.distance = 199;
-  graceNpc.previousDistance = 199;
-  gracePlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
-  gracePlayer.lockedIn.bonusPP = 3;
-  graceController.update([gracePlayer, graceNpc], 1 / 60, 12);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.DECAYING);
-  graceController.update([gracePlayer, graceNpc], 3, 15);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  assert.equal(gracePlayer.lockedIn.bonusPP, 0);
-
-  // Ordinary repeat activation: after taking first and completing decay,
-  // being passed again must run a fresh confirmation and Pending interval.
-  const repeatController = new LockedInController(tuning, 5);
-  const repeatPlayer = {
-    id: 'repeat-player', isPlayer: true, alive: true, distance: 100, previousDistance: 100,
-    physics: { speed: 40 }, lockedIn: repeatController.createState()
-  };
-  const repeatNpc = {
-    id: 'repeat-npc', isPlayer: false, alive: true, distance: 90, previousDistance: 90,
-    physics: { speed: 40 }, lockedIn: repeatController.createState()
-  };
-  const repeatRacers = [repeatPlayer, repeatNpc];
-  repeatController.setRacers(repeatRacers);
-  repeatPlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
-  repeatPlayer.lockedIn.bonusPP = 1;
-  repeatController.update(repeatRacers, 1 / 60, 20);
-  assert.equal(repeatPlayer.lockedIn.mode, LOCKED_IN_STATE.DECAYING);
-  repeatPlayer.previousDistance = 100;
-  repeatPlayer.distance = 99;
-  repeatNpc.previousDistance = 90;
-  repeatNpc.distance = 100;
-  repeatController.update(repeatRacers, 1 / 60, 20 + 1 / 60);
-  assert.equal(repeatPlayer.lockedIn.passCandidateId, repeatNpc.id);
-  for (let i = 1; i <= 30; i++) {
-    repeatPlayer.previousDistance = repeatPlayer.distance;
-    repeatNpc.previousDistance = repeatNpc.distance;
-    repeatController.update(repeatRacers, 1 / 60, 20 + (i + 1) / 60);
-  }
-  assert.equal(repeatPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
-  for (let i = 1; i <= 180; i++) {
-    repeatPlayer.previousDistance = repeatPlayer.distance;
-    repeatNpc.previousDistance = repeatNpc.distance;
-    repeatController.update(repeatRacers, 1 / 60, 20 + 32 / 60 + i / 60);
-  }
-  assert.equal(repeatPlayer.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
-    'a new pass after leader decay can reactivate Locked In');
-  assert.equal(repeatPlayer.lockedIn.bonusPP, CONFIG.LOCKED_IN.initialBonusPP);
-
-  // A collision in the same step as reaching first place wins over decay.
-  gracePlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
-  gracePlayer.lockedIn.bonusPP = 2;
-  gracePlayer.lockedInCollision = true;
-  graceController.update([gracePlayer, graceNpc], 1 / 60, 15.0167);
-  assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.COOLDOWN);
-
-  // Runtime disable clears active state; debug controls operate on authoritative per-racer state.
-  passController.setEnabled(false);
-  assert.equal(passController.force('trailing'), false, 'force is unavailable while the feature is disabled');
-  passController.setEnabled(true);
-  assert.equal(passController.force('trailing'), true);
-  assert.equal(trailing.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
-  assert.equal(passController.reset('trailing'), true);
-  assert.equal(trailing.lockedIn.mode, LOCKED_IN_STATE.IDLE);
-  passController.setEnabled(false);
-  assert.equal(passController.bonusFor(trailing), 0);
+  // Taking first place starts decay; completing it allows a later pass to start a fresh +1%.
+  player.distance = 30000;
+  npcNear.distance = 20000;
+  npcLeader.distance = 10000;
+  controller.update(racers, 1/60, 15 + 1/60);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.DECAYING);
+  controller.update(racers, 2, 17);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.IDLE);
+  player.previousDistance = player.distance;
+  player.distance = 10000;
+  npcNear.previousDistance = npcNear.distance;
+  npcNear.distance = 30001;
+  controller.update(racers, 1/60, 17 + 1/60);
+  assert.equal(player.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
+  assert.equal(player.lockedIn.bonusPP, 1);
 
   const sim = new RaceSim({ seed: 0x10CCED, lockedInEnabled: true });
   sim.start();
   assert.equal(sim.lockedInEnabled, true);
-  assert.equal(sim.fullSpeedNpcBaseline, true, 'enabling Locked In also enables the shared 100% NPC baseline');
-  assert.equal(sim.getPlayer().lockedIn.mode, LOCKED_IN_STATE.IDLE,
-    'grid qualification begins only after the 0.5-second ahead confirmation');
-  const simNpc = sim.racers.find(racer => !racer.isPlayer);
-  sim.lockedIn.force(simNpc.id);
-  sim.step(1 / 60, {});
-  assert.ok(simNpc.driver.controls.maxSpeed >= CONFIG.CAR.MAX_SPEED,
-    'NPC top-speed ceiling is at least the shared 100% baseline');
-  sim.setLockedInEnabled(false);
-  assert.equal(sim.lockedIn.config.enabled, false);
-  assert.equal(sim.fullSpeedNpcBaseline, false,
-    'disabling Locked In restores legacy NPC pacing');
+  assert.equal(sim.fullSpeedNpcBaseline, true,
+    'enabling Locked In also enables the shared 100% NPC baseline');
+  const simLeader = sim.lockedIn.currentLeader();
+  for (const racer of sim.racers) {
+    assert.equal(racer === simLeader ? racer.lockedIn.mode : racer.lockedIn.mode,
+      racer === simLeader ? LOCKED_IN_STATE.IDLE : LOCKED_IN_STATE.ACTIVE,
+      'every non-leader, including the player and NPCs, starts with Locked In');
+    if (racer !== simLeader) assert.equal(sim.lockedIn.bonusFor(racer), 1);
+  }
 }
-
-
 
 function checkLockedInNpcBaselineIs100Percent() {
   assert.equal(CONFIG.LOCKED_IN.enabled, true,
-    'Locked In catch-up is enabled by default for ordinary new races');
-  const defaultSim = new RaceSim({ seed: 0x100B450 });
-  assert.equal(defaultSim.lockedInEnabled, true,
-    'RaceSim inherits the enabled-by-default setting');
-  defaultSim.start();
-  assert.equal(defaultSim.lockedIn.config.enabled, true,
-    'the default race starts the Locked In controller');
-  assert.ok(defaultSim.racers.some(racer => racer.lockedIn.passCandidateId),
-    'the normal starting grid seeds the configured anti-stall catch-up candidates');
-  const defaultPlayer = defaultSim.getPlayer();
-  defaultPlayer.physics.speed = CONFIG.CAR.MAX_SPEED;
-  const openingGap = defaultSim.lockedIn.gapSeconds(defaultPlayer);
-  assert.ok(openingGap > CONFIG.LOCKED_IN.gapZeroBonusAtSeconds &&
-    openingGap < CONFIG.LOCKED_IN.gapFullBonusAtSeconds,
-  'the back-grid player starts far enough behind to receive a nonzero gap factor');
-  defaultPlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
-  defaultPlayer.lockedIn.bonusPP = CONFIG.LOCKED_IN.initialBonusPP;
-  defaultSim.lockedIn._clock = CONFIG.LOCKED_IN.raceStartGraceSeconds;
-  assert.ok(defaultSim.lockedIn.bonusFor(defaultPlayer) > 0,
-    'the initial grid activation produces an applied bonus rather than a zero-percent activation');
-
+    'Locked In is enabled by default for ordinary races');
   const sim = new RaceSim({ seed: 0x100B451, lockedInEnabled: true });
   sim.start();
-  const npc = sim.racers.find(racer => !racer.isPlayer && racer.alive);
-  assert.ok(npc, 'a live NPC is available for the baseline speed test');
-  // Even if the legacy governor has a 97% target, the feature uses the
-  // shared 100% base and only raises the ceiling when a real bonus applies.
-  sim.governorTimer = 100;
-  sim.governorTargets.set(npc.id, CONFIG.CAR.MAX_SPEED * 0.97);
+  const leader = sim.lockedIn.currentLeader();
+  const player = sim.getPlayer();
+  const npc = sim.racers.find(racer => !racer.isPlayer && racer !== leader);
+  assert.ok(npc, 'a non-leading NPC is available for the baseline speed test');
+  assert.equal(player.lockedIn.mode, player === leader ? LOCKED_IN_STATE.IDLE : LOCKED_IN_STATE.ACTIVE);
+  assert.equal(npc.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
+  assert.equal(sim.lockedIn.bonusFor(npc), 1,
+    'the initial NPC bonus applies immediately from race position');
+
   let observed = null;
   const originalUpdate = npc.driver.update;
   npc.driver.update = function (simArg, racerArg, dt, targetSpeed, speedLimit) {
     observed = { targetSpeed, speedLimit };
     return originalUpdate.call(this, simArg, racerArg, dt, targetSpeed, speedLimit);
   };
-
-  sim.lockedIn.bonusFor = () => 0;
   sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
-  approx(observed.targetSpeed, CONFIG.CAR.MAX_SPEED);
-  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED);
+  assert.ok(observed, 'NPC driver receives its speed limits');
+  assert.ok(Math.abs(observed.speedLimit - CONFIG.CAR.MAX_SPEED * 1.01) < 1e-6,
+    'NPC Locked In increases only its top-speed ceiling by one percent');
 
-  sim.lockedIn.bonusFor = () => 2;
+  const playerControls = sim.playerLockedInControls;
+  sim.lockedIn.force(player.id);
   sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
-  approx(observed.targetSpeed, CONFIG.CAR.MAX_SPEED * 1.02);
-  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED * 1.02);
+  assert.ok(Math.abs(playerControls.maxSpeed - CONFIG.CAR.MAX_SPEED * 1.01) < 1e-6,
+    'player Locked In increases only the player top-speed ceiling by one percent');
 
-  const player = sim.getPlayer();
-  sim.lockedIn.bonusFor = racer => racer === player ? 2 : 0;
-  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
-  approx(sim.playerLockedInControls.maxSpeed, CONFIG.CAR.MAX_SPEED * 1.02);
+  sim.setLockedInEnabled(false);
+  assert.equal(sim.lockedIn.config.enabled, false);
+  assert.equal(sim.fullSpeedNpcBaseline, false,
+    'disabling Locked In restores legacy NPC pacing');
 }
 
 function checkLockedInTieAndSimultaneousCollisionRules() {

@@ -1,5 +1,3 @@
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-
 export const LOCKED_IN_STATE = Object.freeze({
   IDLE: 'Idle',
   PENDING: 'Pending',
@@ -46,14 +44,10 @@ export class LockedInController {
       mode: LOCKED_IN_STATE.IDLE,
       pendingBy: null,
       pendingRemaining: 0,
-      pendingStartedAt: -Infinity,
       cooldownRemaining: 0,
       cooldownStartedAt: -Infinity,
       qualifiedAfterCooldown: false,
       collisionReentryReady: false,
-      passCandidateId: null,
-      passCandidateRemaining: 0,
-      passCandidateStartedAt: -Infinity,
       bonusPP: 0,
       stepRemaining: this.config.stepSeconds,
       activeDuration: 0,
@@ -125,95 +119,13 @@ export class LockedInController {
   beginGrid(racers, clock = 0) {
     if (this._racers !== racers) this.setRacers(racers);
     this._clock = clock;
-    if (!this.config.enabled || !this.config.seedGridPending) return;
+    if (!this.config.enabled) return;
 
-    // Anti-stall exception: only the configured last starters get an opening
-    // pass candidate. It still requires 0.5 seconds of stable lead, then runs
-    // the normal Pending timer and the global five-second race-start grace.
-    let last = null;
-    let secondLast = null;
-    for (let i = 0; i < racers.length; i++) {
-      const racer = racers[i];
-      if (!racer.alive) continue;
-      if (!last || this.isAhead(last, racer)) {
-        secondLast = last;
-        last = racer;
-      } else if (!secondLast || this.isAhead(secondLast, racer)) {
-        secondLast = racer;
-      }
-    }
-    const seedCount = Math.min(this.config.gridCatchupCount || 0, secondLast ? 2 : 1);
-    for (let rank = 0; rank < seedCount; rank++) {
-      const racer = rank === 0 ? last : secondLast;
-      if (!racer) continue;
-      const ahead = this.directlyAheadRacer(racer);
-      if (!ahead) continue;
-      const state = racer.lockedIn;
-      state.passCandidateId = ahead.id;
-      state.passCandidateRemaining = this.config.passConfirmationSeconds;
-      state.passCandidateStartedAt = clock;
-    }
-  }
-
-  clearPassCandidate(state) {
-    state.passCandidateId = null;
-    state.passCandidateRemaining = 0;
-    state.passCandidateStartedAt = -Infinity;
-  }
-
-  startPending(state, racerId, clock) {
-    state.mode = LOCKED_IN_STATE.PENDING;
-    state.pendingBy = racerId;
-    state.pendingRemaining = this.config.pendingSeconds;
-    state.pendingStartedAt = clock;
-    state.bonusPP = 0;
-    state.stepRemaining = this.config.stepSeconds;
-    state.activeDuration = 0;
-    state.totalBonusSeconds = 0;
-    state.decayRemaining = 0;
-    state.collisionReentryReady = false;
-  }
-
-  passed(racer, other, state = racer.lockedIn) {
-    if (!state || state.mode === LOCKED_IN_STATE.ACTIVE) return;
-    if (state.mode === LOCKED_IN_STATE.PENDING) {
-      // If a different rival becomes the car directly ahead during Pending,
-      // track that new passer and restart the clean three-second interval.
-      if (state.pendingBy !== other.id) {
-        state.pendingBy = other.id;
-        state.pendingRemaining = this.config.pendingSeconds;
-        state.pendingStartedAt = this._clock;
-      }
-      return;
-    }
-    if (state.passCandidateId) {
-      const current = this.findAliveRacer(state.passCandidateId);
-      if (current && this.isAhead(current, racer) && !this.isAhead(current, other)) return;
-    }
-    state.passCandidateId = other.id;
-    state.passCandidateRemaining = this.config.passConfirmationSeconds;
-    state.passCandidateStartedAt = this._clock;
-  }
-
-  repassed(racer, other, state = racer.lockedIn) {
-    if (!state) return;
-    if (state.passCandidateId === other.id) this.clearPassCandidate(state);
-    if (state.pendingBy !== other.id) return;
-
-    if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
-      state.qualifiedAfterCooldown = false;
-      state.pendingBy = null;
-      return;
-    }
-    if (state.mode === LOCKED_IN_STATE.DECAYING) {
-      state.pendingBy = null;
-      return;
-    }
-    if (state.mode === LOCKED_IN_STATE.PENDING) {
-      state.mode = LOCKED_IN_STATE.IDLE;
-      state.pendingBy = null;
-      state.pendingRemaining = 0;
-      state.pendingStartedAt = -Infinity;
+    // Every racer other than the current leader qualifies immediately.
+    // Qualification is based only on race position, never physical gap.
+    const leader = this.currentLeader();
+    for (const racer of racers) {
+      if (racer.alive && racer !== leader) this.activate(racer, racer.lockedIn, clock);
     }
   }
 
@@ -266,62 +178,6 @@ export class LockedInController {
     state.decayRemaining = 0;
     state.totalBonusSeconds = 0;
     state.breakEvent = wasActive;
-    this.clearPassCandidate(state);
-  }
-
-  gapSeconds(racer) {
-    const ahead = this.directlyAheadRacer(racer);
-    if (!ahead) return Infinity;
-    const distance = Math.max(0, ahead.distance - racer.distance);
-    const speed = racer.physics?.speed || 0;
-    if (speed <= 0) return Infinity;
-    return distance / speed;
-  }
-
-  gapFactor(gapSeconds) {
-    if (!Number.isFinite(gapSeconds) || gapSeconds < 0 ||
-        gapSeconds > this.config.catchUpWindowSeconds ||
-        gapSeconds <= this.config.gapZeroBonusAtSeconds) return 0;
-    return clamp(
-      (gapSeconds - this.config.gapZeroBonusAtSeconds) /
-      (this.config.gapFullBonusAtSeconds - this.config.gapZeroBonusAtSeconds),
-      0, 1
-    );
-  }
-
-  updatePassCandidates(racers, dt, clock) {
-    for (let i = 0; i < racers.length; i++) {
-      const racer = racers[i];
-      if (!racer.alive) continue;
-      const state = racer.lockedIn;
-      if (!state.passCandidateId) continue;
-
-      const candidate = this.findAliveRacer(state.passCandidateId);
-      if (!candidate || !this.isAhead(candidate, racer)) {
-        this.clearPassCandidate(state);
-        continue;
-      }
-      if (state.passCandidateStartedAt !== clock) {
-        state.passCandidateRemaining = Math.max(0, state.passCandidateRemaining - dt);
-      }
-      if (state.passCandidateRemaining > 1e-9) continue;
-
-      const candidateId = state.passCandidateId;
-      this.clearPassCandidate(state);
-      if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
-        state.pendingBy = candidateId;
-        state.qualifiedAfterCooldown = true;
-      } else if (state.collisionReentryReady) {
-        // The six-second collision penalty already replaced the ordinary Pending
-        // delay. A confirmed pass after it expires re-enters immediately.
-        this.activate(racer, state, clock);
-      } else if (state.mode === LOCKED_IN_STATE.DECAYING) {
-        this.recordSessionMetrics(racer, state);
-        this.startPending(state, candidateId, clock);
-      } else if (state.mode === LOCKED_IN_STATE.IDLE) {
-        this.startPending(state, candidateId, clock);
-      }
-    }
   }
 
   update(racers, dt, clock) {
@@ -329,44 +185,26 @@ export class LockedInController {
     this._clock = clock;
     if (!this.config.enabled || dt <= 0) return;
 
-    // Collision always wins over every other transition in the same fixed step.
-    for (let i = 0; i < racers.length; i++) {
-      const racer = racers[i];
-      if (!racer.alive) continue;
-      if (racer.lockedInCollision) this.collision(racer, racer.lockedIn, clock);
-    }
-
-    // Detect changes in race order, not lateral proximity. This preserves a
-    // persistent leader when cars are exactly tied at the same track distance.
-    for (let i = 0; i < racers.length; i++) {
-      const a = racers[i];
-      if (!a.alive || a.lockedInCollision) continue;
-      for (let j = i + 1; j < racers.length; j++) {
-        const b = racers[j];
-        if (!b.alive || b.lockedInCollision) continue;
-        const aWasAhead = this.isAhead(a, b, true);
-        const aIsAhead = this.isAhead(a, b, false);
-        if (aWasAhead && !aIsAhead) this.passed(a, b, a.lockedIn);
-        else if (!aWasAhead && aIsAhead) this.repassed(a, b, a.lockedIn);
-        if (!aWasAhead && aIsAhead) this.passed(b, a, b.lockedIn);
-        else if (aWasAhead && !aIsAhead) this.repassed(b, a, b.lockedIn);
+    // Collision always wins over a position change or a stacking tick.
+    for (const racer of racers) {
+      if (racer.alive && racer.lockedInCollision) {
+        this.collision(racer, racer.lockedIn, clock);
       }
     }
 
-    this.updatePassCandidates(racers, dt, clock);
     const leader = this.currentLeader();
-
-    for (let i = 0; i < racers.length; i++) {
-      const racer = racers[i];
+    for (const racer of racers) {
       if (!racer.alive) continue;
       const state = racer.lockedIn;
+
       if (state.mode === LOCKED_IN_STATE.COOLDOWN) {
         if (state.cooldownStartedAt !== clock) {
           state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
         }
         if (state.cooldownRemaining <= 1e-9) {
-          const passedRacer = this.findAliveRacer(state.pendingBy);
-          if (state.qualifiedAfterCooldown && passedRacer && this.isAhead(passedRacer, racer)) {
+          if (this.directlyAheadRacer(racer)) {
+            // The collision penalty is the only re-entry delay. Once it expires,
+            // being behind any opponent immediately restores the initial +1%.
             this.activate(racer, state, clock);
           } else {
             state.mode = LOCKED_IN_STATE.IDLE;
@@ -379,58 +217,39 @@ export class LockedInController {
         continue;
       }
 
-      if (state.mode === LOCKED_IN_STATE.PENDING) {
-        const passedRacer = this.findAliveRacer(state.pendingBy);
-        if (!passedRacer || !this.isAhead(passedRacer, racer)) {
-          state.mode = LOCKED_IN_STATE.IDLE;
-          state.pendingBy = null;
-          state.pendingRemaining = 0;
-          state.pendingStartedAt = -Infinity;
-          continue;
-        }
-        if (state.pendingStartedAt !== clock) {
-          state.pendingRemaining = Math.max(0, state.pendingRemaining - dt);
-        }
-        if (state.pendingRemaining <= 1e-9 && clock >= this.config.raceStartGraceSeconds) {
-          this.activate(racer, state, clock);
-        }
-      } else if (state.mode === LOCKED_IN_STATE.ACTIVE) {
-        // First place never receives the speed bonus. Start the configured decay
-        // before evaluating gap scaling or stacking.
-        if (racer === leader) {
+      if (racer === leader) {
+        if (state.mode === LOCKED_IN_STATE.ACTIVE) {
           state.mode = LOCKED_IN_STATE.DECAYING;
           state.decayRemaining = 0;
-        } else {
+        }
+        if (state.mode === LOCKED_IN_STATE.DECAYING) {
           state.activeDuration += dt;
-          const gap = this.gapSeconds(racer);
-          if (gap > this.config.catchUpWindowSeconds) {
-            // Outside six seconds, discard stored charge to prevent sandbag farming.
+          state.decayRemaining += dt;
+          state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
+          if (state.bonusPP <= 1e-9) {
+            this.recordSessionMetrics(racer, state);
+            state.mode = LOCKED_IN_STATE.IDLE;
+            state.pendingBy = null;
+            state.pendingRemaining = 0;
             state.bonusPP = 0;
+            state.activeDuration = 0;
+            state.totalBonusSeconds = 0;
             state.stepRemaining = this.config.stepSeconds;
-          } else {
-            state.totalBonusSeconds += state.bonusPP * this.gapFactor(gap) * dt;
-            state.stepRemaining -= dt;
-            while (state.stepRemaining <= 1e-9) {
-              state.bonusPP = Math.min(this.capFor(racer), state.bonusPP + this.config.stepBonusPP);
-              state.stepRemaining += this.config.stepSeconds;
-            }
           }
         }
-      } else if (state.mode === LOCKED_IN_STATE.DECAYING) {
+      } else {
+        // Position alone qualifies a racer. This also handles being passed while
+        // a previous first-place bonus is decaying: the new +1% is immediate.
+        if (state.mode !== LOCKED_IN_STATE.ACTIVE) {
+          if (state.mode === LOCKED_IN_STATE.DECAYING) this.recordSessionMetrics(racer, state);
+          this.activate(racer, state, clock);
+        }
         state.activeDuration += dt;
-        state.decayRemaining += dt;
-        const decayGap = this.gapSeconds(racer);
-        state.totalBonusSeconds += state.bonusPP * this.gapFactor(decayGap) * dt;
-        state.bonusPP = Math.max(0, state.bonusPP - this.config.decayPPPerSecond * dt);
-        if (state.bonusPP <= 1e-9) {
-          this.recordSessionMetrics(racer, state);
-          state.mode = LOCKED_IN_STATE.IDLE;
-          state.pendingBy = null;
-          state.pendingRemaining = 0;
-          state.bonusPP = 0;
-          state.activeDuration = 0;
-          state.totalBonusSeconds = 0;
-          state.stepRemaining = this.config.stepSeconds;
+        state.totalBonusSeconds += state.bonusPP * dt;
+        state.stepRemaining -= dt;
+        while (state.stepRemaining <= 1e-9) {
+          state.bonusPP = Math.min(this.capFor(racer), state.bonusPP + this.config.stepBonusPP);
+          state.stepRemaining += this.config.stepSeconds;
         }
       }
       racer.lockedInCollision = false;
@@ -443,9 +262,8 @@ export class LockedInController {
 
   bonusFor(racer) {
     const state = racer.lockedIn;
-    if (!this.config.enabled || this._clock < this.config.raceStartGraceSeconds ||
-        !state || (state.mode !== LOCKED_IN_STATE.ACTIVE && state.mode !== LOCKED_IN_STATE.DECAYING)) return 0;
-    return state.bonusPP * this.gapFactor(this.gapSeconds(racer));
+    if (!this.config.enabled || !state || state.mode !== LOCKED_IN_STATE.ACTIVE) return 0;
+    return state.bonusPP;
   }
 
   findAliveRacer(id) {

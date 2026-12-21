@@ -56,10 +56,6 @@ export const CONFIG = Object.freeze({
   DIFFICULTY,
   LOCKED_IN: {
     enabled: true,
-    seedGridPending: true,
-    gridCatchupCount: 2,
-    playerGridGapUnits: 90, // Give the back-grid player a useful initial gap inside the 0.5–6s bonus window.
-    pendingSeconds: 3,
     collisionCooldownSeconds: 6,
     stepSeconds: 5,
     initialBonusPP: 1,
@@ -67,11 +63,6 @@ export const CONFIG = Object.freeze({
     playerCapPP: 8,
     // Each difficulty has an independently tunable cap; the specified default is 5 pp.
     npcCaps: { EASY: 5, NORMAL: 5, HARD: 5 },
-    passConfirmationSeconds: 0.5,
-    catchUpWindowSeconds: 6,
-    gapZeroBonusAtSeconds: 0.5,
-    gapFullBonusAtSeconds: 3,
-    raceStartGraceSeconds: 5,
     decayPPPerSecond: 1
   },
   RACE_PACING: {
