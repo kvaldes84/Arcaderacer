@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { CONFIG } from './config.js';
+import { CONFIG, getTrafficVehicleSpec } from './config.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const bodyGeo = new THREE.BufferGeometry();
@@ -405,69 +405,69 @@ function createTrafficSemi(color, spec) {
   const redReflector = sharedMaterial(0xe6494c, 0.42);
   const wheels = [];
 
-  // 40-foot dry-van trailer: approximately 12.1 m long and 2.5 m wide.
-  trafficBox(trailer, dark, 0, 0.9, -1.65, 2.45, 0.32, 12.05);
-  trafficBox(trailer, trailerPaint, 0, 2.65, -1.65, 2.5, 2.6, 12.0);
-  trafficBox(trailer, chrome, 0, 1.32, -1.65, 2.53, 0.12, 12.05);
-  trafficBox(trailer, black, 0, 1.05, -1.65, 2.46, 0.16, 12.08);
+  // U.S.-style 53-foot dry-van trailer: 16.1 m long and 2.5 m wide.
+  trafficBox(trailer, dark, 0, 0.9, -3.5, 2.45, 0.32, 16.05);
+  trafficBox(trailer, trailerPaint, 0, 2.65, -3.5, 2.5, 2.6, 16.0);
+  trafficBox(trailer, chrome, 0, 1.32, -3.5, 2.53, 0.12, 16.05);
+  trafficBox(trailer, black, 0, 1.05, -3.5, 2.46, 0.16, 16.08);
 
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 13; i++) {
-      const z = -7.25 + i * 0.93;
+    for (let i = 0; i < 17; i++) {
+      const z = -11.1 + i * 0.95;
       trafficBox(trailer, chrome, side * 1.252, 2.65, z, 0.018, 2.48, 0.03);
       trafficBox(trailer, redReflector, side * 1.275, 1.38, z, 0.035, 0.1, 0.18);
     }
-    trafficBox(trailer, cabPaint, side * 1.275, 1.55, -1.65, 0.045, 0.12, 11.8);
+    trafficBox(trailer, cabPaint, side * 1.275, 1.55, -3.5, 0.045, 0.12, 15.8);
   }
-  trafficBox(trailer, trailerPaint, 0, 2.65, -7.72, 2.48, 2.52, 0.06);
-  trafficBox(trailer, dark, 0, 2.65, -7.77, 2.54, 2.64, 0.06);
+  trafficBox(trailer, trailerPaint, 0, 2.65, -11.57, 2.48, 2.52, 0.06);
+  trafficBox(trailer, dark, 0, 2.65, -11.62, 2.54, 2.64, 0.06);
   for (const x of [-0.62, 0.62]) {
-    trafficBox(trailer, trailerPaint, x, 2.65, -7.81, 1.18, 2.42, 0.035);
-    trafficBox(trailer, chrome, x, 2.65, -7.84, 0.05, 2.43, 0.035);
+    trafficBox(trailer, trailerPaint, x, 2.65, -11.66, 1.18, 2.42, 0.035);
+    trafficBox(trailer, chrome, x, 2.65, -11.69, 0.05, 2.43, 0.035);
   }
-  trafficBox(trailer, chrome, 0, 2.65, -7.85, 0.04, 2.45, 0.035);
-  trafficBox(trailer, black, 0, 0.58, -7.77, 2.5, 0.22, 0.2);
+  trafficBox(trailer, chrome, 0, 2.65, -11.70, 0.04, 2.45, 0.035);
+  trafficBox(trailer, black, 0, 0.58, -11.62, 2.5, 0.22, 0.2);
   for (const x of [-1.06, 1.06]) {
-    trafficBox(trailer, tail, x, 0.9, -7.8, 0.2, 0.42, 0.08);
-    trafficBox(trailer, redReflector, x, 1.23, -7.79, 0.1, 0.08, 0.06);
+    trafficBox(trailer, tail, x, 0.9, -11.65, 0.2, 0.42, 0.08);
+    trafficBox(trailer, redReflector, x, 1.23, -11.64, 0.1, 0.08, 0.06);
   }
-  trafficBox(trailer, chrome, 0, 0.76, -7.77, 1.7, 0.11, 0.18);
+  trafficBox(trailer, chrome, 0, 0.76, -11.62, 1.7, 0.11, 0.18);
 
   // Long-nose tractor sits forward of the trailer. Cab, hood, steps, exhaust
   // stacks and fifth wheel remain independently detailed from the trailer.
-  trafficBox(root, dark, 0, 0.86, 5.2, 2.28, 0.3, 5.8);
-  trafficBox(tractor, cabPaint, 0, 2.15, 5.52, 2.42, 2.75, 2.72);
-  trafficBox(tractor, cabPaint, 0, 3.62, 5.5, 2.46, 0.22, 2.78);
-  trafficBox(tractor, cabPaint, 0, 1.22, 7.36, 2.26, 0.74, 2.35);
-  trafficBox(tractor, dark, 0, 0.88, 7.55, 2.35, 0.22, 2.55);
-  trafficBox(tractor, glass, 0, 2.75, 6.95, 2.02, 0.78, 0.07);
-  trafficBox(tractor, glass, 0, 2.75, 4.15, 1.72, 0.72, 0.07);
-  trafficBox(tractor, black, 0, 1.18, 8.57, 1.18, 0.8, 0.06);
-  trafficBox(tractor, chrome, 0, 1.2, 8.61, 1.02, 0.64, 0.035);
-  trafficBox(tractor, black, 0, 0.63, 8.66, 2.5, 0.2, 0.18);
+  trafficBox(root, dark, 0, 0.86, 6.3, 2.28, 0.3, 7.2);
+  trafficBox(tractor, cabPaint, 0, 2.15, 6.5, 2.42, 2.75, 2.72);
+  trafficBox(tractor, cabPaint, 0, 3.62, 6.5, 2.46, 0.22, 2.78);
+  trafficBox(tractor, cabPaint, 0, 1.22, 8.82, 2.26, 0.74, 2.35);
+  trafficBox(tractor, dark, 0, 0.88, 9.0, 2.35, 0.22, 2.55);
+  trafficBox(tractor, glass, 0, 2.75, 7.92, 2.02, 0.78, 0.07);
+  trafficBox(tractor, glass, 0, 2.75, 5.15, 1.72, 0.72, 0.07);
+  trafficBox(tractor, black, 0, 1.18, 9.98, 1.18, 0.8, 0.06);
+  trafficBox(tractor, chrome, 0, 1.2, 10.02, 1.02, 0.64, 0.035);
+  trafficBox(tractor, black, 0, 0.63, 10.07, 2.5, 0.2, 0.18);
   for (let i = 0; i < 7; i++) {
-    trafficBox(tractor, dark, -0.45 + i * 0.15, 1.2, 8.635, 0.035, 0.48, 0.018);
+    trafficBox(tractor, dark, -0.45 + i * 0.15, 1.2, 10.045, 0.035, 0.48, 0.018);
   }
   for (const side of [-1, 1]) {
-    trafficBox(tractor, glass, side * 1.22, 2.68, 5.55, 0.05, 0.72, 0.92);
-    trafficBox(tractor, black, side * 1.45, 2.62, 6.72, 0.22, 0.16, 0.32);
-    trafficBox(tractor, chrome, side * 1.13, 1.0, 4.35, 0.42, 0.38, 1.1);
-    trafficBox(tractor, dark, side * 1.13, 1.35, 4.35, 0.24, 0.1, 1.0);
-    trafficBox(tractor, chrome, side * 1.17, 2.5, 4.8, 0.12, 1.9, 0.16);
-    trafficBox(tractor, black, side * 1.17, 2.48, 4.8, 0.19, 1.8, 0.22);
-    trafficBox(tractor, head, side * 0.9, 1.26, 8.56, 0.34, 0.22, 0.08);
-    trafficBox(tractor, redReflector, side * 1.22, 3.76, 6.55, 0.12, 0.1, 0.12);
+    trafficBox(tractor, glass, side * 1.22, 2.68, 6.55, 0.05, 0.72, 0.92);
+    trafficBox(tractor, black, side * 1.45, 2.62, 7.72, 0.22, 0.16, 0.32);
+    trafficBox(tractor, chrome, side * 1.13, 1.0, 4.7, 0.42, 0.38, 1.1);
+    trafficBox(tractor, dark, side * 1.13, 1.35, 4.7, 0.24, 0.1, 1.0);
+    trafficBox(tractor, chrome, side * 1.17, 2.5, 5.15, 0.12, 1.9, 0.16);
+    trafficBox(tractor, black, side * 1.17, 2.48, 5.15, 0.19, 1.8, 0.22);
+    trafficBox(tractor, head, side * 0.9, 1.26, 9.97, 0.34, 0.22, 0.08);
+    trafficBox(tractor, redReflector, side * 1.22, 3.76, 7.55, 0.12, 0.1, 0.12);
   }
-  trafficBox(root, chrome, 0, 1.22, 3.52, 2.4, 0.14, 0.8);
-  for (const z of [3.25, 4.25]) {
+  trafficBox(root, chrome, 0, 1.22, 4.35, 2.4, 0.14, 0.8);
+  for (const z of [4.65, 5.55]) {
     for (const side of [-1, 1]) {
       trafficWheel(root, wheels, side * 0.98, z, spec, false, 0.3);
       trafficWheel(root, wheels, side * 1.23, z, spec, false, 0.3);
     }
   }
   for (const side of [-1, 1]) {
-    trafficWheel(root, wheels, side * 1.04, 6.52, spec, true, 0.3);
-    for (const z of [-5.15, -6.45]) {
+    trafficWheel(root, wheels, side * 1.04, 8.55, spec, true, 0.3);
+    for (const z of [-8.8, -10.1]) {
       trafficWheel(root, wheels, side * 0.98, z, spec, false, 0.3);
       trafficWheel(root, wheels, side * 1.23, z, spec, false, 0.3);
     }
