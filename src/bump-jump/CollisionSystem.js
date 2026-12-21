@@ -4,7 +4,7 @@ const intervalWithin = (start, end, limit) => {
   const delta = end - start;
   if (Math.abs(delta) < 1e-9) return Math.abs(start) <= limit ? [0, 1] : null;
   const a = (-limit - start) / delta;
-  const b = (-limit - start) / delta;
+  const b = (limit - start) / delta;
   const low = Math.max(0, Math.min(a, b));
   const high = Math.min(1, Math.max(a, b));
   return low <= high ? [low, high] : null;
