@@ -131,8 +131,8 @@ export class BumpJumpCollisionSystem {
     for (const enemy of enemies) {
       const hit = this.contactAt(player, enemy);
       if (!hit) continue;
-      const side = Math.sign(enemy.lane - player.lane) ||
-        -Math.sign(hit.laneGap) || 1;
+      const side = -Math.sign(hit.laneGap) ||
+        Math.sign(enemy.lane - player.lane) || 1;
 
       // Always resolve body overlap, even during the impulse cooldown. The
       // cooldown suppresses repeat forces only; it must never permit pass-through.
@@ -158,8 +158,8 @@ export class BumpJumpCollisionSystem {
   resolveVehiclePair(rear, front) {
     const hit = this.contactAt(rear, front);
     if (!hit) return;
-    const side = Math.sign(front.lane - rear.lane) ||
-      -Math.sign(hit.laneGap) || 1;
+    const side = -Math.sign(hit.laneGap) ||
+      Math.sign(front.lane - rear.lane) || 1;
     if (hit.sideImpact) {
       this.separateSide(rear, front, hit, side);
     } else {
