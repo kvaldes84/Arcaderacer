@@ -339,16 +339,24 @@ export class BumpJumpEnemies {
         ? ai.forwardBoostAmount * (ai.forwardBoostRemaining /
           CONFIG.BUMP_JUMP.COLLISIONS.FORWARD_BOOST_HOLD_SECONDS)
         : 0;
+      const pursuitSpeedCap = ai.isSemi
+        ? CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION
+        : CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION;
       ai.targetSpeed = clamp(
         ai.filteredTargetSpeed + forwardBoost,
-        0, CONFIG.CAR.MAX_SPEED
+        0, pursuitSpeedCap
       );
       const speedError = ai.targetSpeed - car.physics.speed;
-      const desiredAcceleration = clamp(
+      let desiredAcceleration = clamp(
         speedError * (1.8 + ai.aggression * 0.35),
-        -CONFIG.CAR.BRAKING * 0.45,
+        -CONFIG.CAR.BRAKING * (ai.isBoxTruck ? 0.7 : 0.45),
         CONFIG.CAR.ACCELERATION
       );
+      // A trailing pursuer mirrors positive player acceleration as well as
+      // following the filtered speed target; this prevents launch lag.
+      if (player.distance > car.z && player.acceleration > 0) {
+        desiredAcceleration = Math.max(desiredAcceleration, player.acceleration);
+      }
       const throttle = desiredAcceleration >= 0
         ? clamp((desiredAcceleration + CONFIG.CAR.DRAG) /
           (CONFIG.CAR.ACCELERATION + CONFIG.CAR.DRAG), 0, 1) : 0;
@@ -361,7 +369,7 @@ export class BumpJumpEnemies {
       const barrierImpactBefore = car.physics.barrierImpactSerial;
       car.physics.update(dt, {
         steer, throttle, brake,
-        maxSpeed: CONFIG.CAR.MAX_SPEED,
+        maxSpeed: pursuitSpeedCap,
         vehicleHalfWidth: car.halfWidth
       });
       if (car.physics.barrierImpactSerial !== barrierImpactBefore) {
