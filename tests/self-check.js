@@ -130,6 +130,43 @@ function checkLockedInStateMachine() {
   }
 }
 
+function checkLockedInNpcBaselineIs100Percent() {
+  assert.equal(CONFIG.LOCKED_IN.enabled, true,
+    'Locked In is enabled by default for ordinary races');
+  const sim = new RaceSim({ seed: 0x100B451, lockedInEnabled: true });
+  sim.start();
+  const leader = sim.lockedIn.currentLeader();
+  const player = sim.getPlayer();
+  const npc = sim.racers.find(racer => !racer.isPlayer && racer !== leader);
+  assert.ok(npc, 'a non-leading NPC is available for the baseline speed test');
+  assert.equal(player.lockedIn.mode, player === leader ? LOCKED_IN_STATE.IDLE : LOCKED_IN_STATE.ACTIVE);
+  assert.equal(npc.lockedIn.mode, LOCKED_IN_STATE.ACTIVE);
+  assert.equal(sim.lockedIn.bonusFor(npc), 1,
+    'the initial NPC bonus applies immediately from race position');
+
+  let observed = null;
+  const originalUpdate = npc.driver.update;
+  npc.driver.update = function (simArg, racerArg, dt, targetSpeed, speedLimit) {
+    observed = { targetSpeed, speedLimit };
+    return originalUpdate.call(this, simArg, racerArg, dt, targetSpeed, speedLimit);
+  };
+  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
+  assert.ok(observed, 'NPC driver receives its speed limits');
+  approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED * 1.01,
+    'NPC Locked In increases only its top-speed ceiling by one percent');
+
+  const playerControls = sim.playerLockedInControls;
+  sim.lockedIn.force(player.id);
+  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
+  approx(playerControls.maxSpeed, CONFIG.CAR.MAX_SPEED * 1.01,
+    'player Locked In increases only the player top-speed ceiling by one percent');
+
+  sim.setLockedInEnabled(false);
+  assert.equal(sim.lockedIn.config.enabled, false);
+  assert.equal(sim.fullSpeedNpcBaseline, false,
+    'disabling Locked In restores legacy NPC pacing');
+}
+
 function checkLockedInTieAndSimultaneousCollisionRules() {
   const config = { ...CONFIG.LOCKED_IN, enabled: true };
   const controller = new LockedInController(config, 5);
