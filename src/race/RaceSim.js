@@ -170,6 +170,7 @@ export class RaceSim {
       physics.lateral = lane;
       const traffic = {
         id: 'traffic-' + index,
+        isTrafficVehicle: true,
         z,
         prevZ: z,
         prevLane: lane,
