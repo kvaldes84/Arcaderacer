@@ -1,5 +1,7 @@
 import { CONFIG } from '../config.js';
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
 const intervalWithin = (start, end, limit) => {
   const delta = end - start;
   if (Math.abs(delta) < 1e-9) return Math.abs(start) <= limit ? [0, 1] : null;
@@ -15,26 +17,40 @@ export class BumpJumpCollisionSystem {
   constructor(config = CONFIG.BUMP_JUMP.COLLISIONS) {
     this.config = config;
     this.cooldowns = new Map();
+    this.impactedThisStep = new Set();
   }
 
-  reset() { this.cooldowns.clear(); }
+  reset() {
+    this.cooldowns.clear();
+    this.impactedThisStep.clear();
+  }
 
   update(dt, player, enemies) {
+    this.impactedThisStep.clear();
     for (const [key, remaining] of this.cooldowns) {
       if (remaining <= dt) this.cooldowns.delete(key);
       else this.cooldowns.set(key, remaining - dt);
     }
     const active = enemies.filter(car => car.bumpJumpActive && !car.bumpJumpDestroyed);
+    // Resolve the player collision first so its directly struck opponent is
+    // marked for this step before enemy-to-enemy contacts are considered.
     this.resolvePlayerContacts(player, active);
-    const ordered = active.slice().sort((a, b) => a.z - b.z);
+    const ordered = active.slice().sort(
+      (a, b) => (a.prevZ ?? a.z) - (b.prevZ ?? b.z)
+    );
     for (let i = 0; i < ordered.length; i++) {
       const rear = ordered[i];
       for (let j = i + 1; j < ordered.length; j++) {
         const front = ordered[j];
-        if (front.z - rear.z > rear.halfLength + front.halfLength + this.config.CONTACT_MARGIN) break;
+        if ((front.prevZ ?? front.z) - (rear.prevZ ?? rear.z) >
+            rear.halfLength + front.halfLength + this.config.CONTACT_MARGIN) break;
         this.resolveVehiclePair(rear, front);
       }
     }
+    // The pair corrections above can alter a packed line after its player
+    // contact was handled. Re-run only the physical separation constraints;
+    // this pass never creates additional bump impulses.
+    this.separateRemainingLongitudinalOverlaps(player, active);
   }
 
   contactAt(a, b) {
@@ -59,7 +75,6 @@ export class BumpJumpCollisionSystem {
   }
 
   pairKey(a, b) { return [a.id, b.id].sort().join('|'); }
-
   isCooling(a, b) { return this.cooldowns.has(this.pairKey(a, b)); }
 
   startCooldown(a, b) {
@@ -67,7 +82,12 @@ export class BumpJumpCollisionSystem {
   }
 
   setSpeed(vehicle, speed) {
-    vehicle.physics.speed = clamp(speed, 0, CONFIG.CAR.MAX_SPEED);
+    const cap = vehicle.vehicleType === 'semi'
+      ? CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION
+      : vehicle.isPlayer
+        ? CONFIG.CAR.MAX_SPEED
+        : CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION;
+    vehicle.physics.speed = clamp(speed, 0, cap);
     if ('speed' in vehicle) vehicle.speed = vehicle.physics.speed;
   }
 
@@ -75,7 +95,6 @@ export class BumpJumpCollisionSystem {
     if ('lane' in vehicle) {
       vehicle.lane = vehicle.physics.lateral;
       vehicle.lateral = vehicle.physics.lateral;
-      vehicle.prevLane = vehicle.lane;
     }
   }
 
@@ -86,7 +105,6 @@ export class BumpJumpCollisionSystem {
       vehicle.physics.lateralVelocity + direction * magnitude * scale,
       -this.config.MAX_LATERAL_VELOCITY, this.config.MAX_LATERAL_VELOCITY
     );
-    this.syncLateral(vehicle);
   }
 
   rebound(vehicle, direction) {
@@ -94,87 +112,183 @@ export class BumpJumpCollisionSystem {
     this.impulse(vehicle, direction, this.config.OPPOSITE_REBOUND);
   }
 
-  separateSide(a, b, hit, direction) {
+  beginRecovery(vehicle) {
+    const ai = vehicle.bumpJumpAI;
+    if (!ai) return;
+    ai.attackCommitted = false;
+    ai.phase = 'RECOVER';
+    ai.attackCooldownRemaining = this.config.ATTACK_RECOVERY_SECONDS;
+    ai.sideCommitRemaining = 0;
+  }
+
+  separateSide(a, b, hit, direction, displacedVehicle) {
     const clearance = 0.06;
-    if (b.vehicleType === 'semi') {
-      a.physics.lateral = clamp(
-        b.physics.lateral - direction * (hit.xLimit + clearance),
+    let displaced = displacedVehicle;
+    // A semi cannot be displaced. Move the other body clear instead.
+    if (displaced.vehicleType === 'semi') displaced = displaced === a ? b : a;
+    const awayDirection = displaced === b ? direction : -direction;
+    const fixed = displaced === b ? a : b;
+    const currentSeparation =
+      (displaced.physics.lateral - fixed.physics.lateral) * awayDirection;
+    const requiredSeparation = hit.xLimit + clearance;
+    if (currentSeparation < requiredSeparation) {
+      displaced.physics.lateral = clamp(
+        fixed.physics.lateral + awayDirection * requiredSeparation,
         -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT
       );
-      this.syncLateral(a);
-    } else {
-      b.physics.lateral = clamp(
-        a.physics.lateral + direction * (hit.xLimit + clearance),
-        -CONFIG.ROAD.BARRIER_LIMIT, CONFIG.ROAD.BARRIER_LIMIT
-      );
-      this.syncLateral(b);
+      this.syncLateral(displaced);
     }
   }
 
   separateLongitudinal(a, b, hit) {
     const clearance = 0.08;
-    // Move only the rear vehicle. This preserves the front vehicle's speed and
-    // position, and prevents a rear-end contact from propagating a shove down
-    // a line of otherwise unrelated opponents.
-    if (hit.zGap <= 0) {
-      a.z = b.z - hit.zLimit - clearance;
-      a.prevZ = a.z;
-      if ('distance' in a) a.distance = a.z;
+    const rear = (a.prevZ ?? a.z) <= (b.prevZ ?? b.z) ? a : b;
+    const front = rear === a ? b : a;
+    const requiredSeparation = hit.zLimit + clearance;
+    const currentSeparation = front.z - rear.z;
+    // Swept contact may have happened earlier in this frame. Only correct a
+    // body pair that is still overlapping now; never teleport a car because
+    // two paths merely crossed during the fixed step.
+    if (currentSeparation < requiredSeparation) {
+      rear.z = front.z - requiredSeparation;
+      if ('distance' in rear) rear.distance = rear.z;
+    }
+    return { rear, front };
+  }
+
+  applyForwardBump(front) {
+    if (front.vehicleType === 'semi') return;
+    const boost = this.config.FORWARD_BUMP_BOOST;
+    this.setSpeed(front, front.physics.speed + boost);
+    const ai = front.bumpJumpAI;
+    if (ai) {
+      ai.forwardBoostRemaining = this.config.FORWARD_BOOST_HOLD_SECONDS;
+      ai.forwardBoostAmount = boost;
+    }
+  }
+
+  resolveSideBump(a, b, hit) {
+    this.impactedThisStep.add(a.id);
+    this.impactedThisStep.add(b.id);
+    const direction = -Math.sign(hit.laneGap) || 1; // From a toward b.
+    let aggressor;
+    if (a.bumpJumpAI?.attackCommitted) aggressor = a;
+    else if (b.bumpJumpAI?.attackCommitted) aggressor = b;
+    else {
+      const closing = (
+        (a.physics.lateralVelocity || 0) - (b.physics.lateralVelocity || 0)
+      ) * direction;
+      if (closing > 1) aggressor = a;
+      else if (closing < -1) aggressor = b;
+      else if (a.isPlayer) aggressor = a;
+      else if (b.isPlayer) aggressor = b;
+      else aggressor = a;
+    }
+
+    const struck = aggressor === a ? b : a;
+    const pushDirection = aggressor === a ? direction : -direction;
+    if (struck.vehicleType === 'semi') {
+      this.separateSide(a, b, hit, direction, aggressor);
+      this.rebound(aggressor, -pushDirection);
     } else {
-      b.z = a.z - hit.zLimit - clearance;
-      b.prevZ = b.z;
-      if ('distance' in b) b.distance = b.z;
+      this.separateSide(a, b, hit, direction, struck);
+      this.impulse(struck, pushDirection, this.config.SIDE_IMPULSE);
+      this.rebound(aggressor, -pushDirection);
+    }
+    this.beginRecovery(a);
+    this.beginRecovery(b);
+  }
+
+  separateRemainingLongitudinalOverlaps(player, enemies) {
+    for (const enemy of enemies) {
+      const hit = this.contactAt(player, enemy);
+      if (hit && !hit.sideImpact) this.separateLongitudinal(player, enemy, hit);
+    }
+    const ordered = enemies.slice().sort(
+      (a, b) => (b.prevZ ?? b.z) - (a.prevZ ?? a.z)
+    );
+    for (let i = 0; i < ordered.length; i++) {
+      const front = ordered[i];
+      for (let j = i + 1; j < ordered.length; j++) {
+        const rear = ordered[j];
+        if ((front.prevZ ?? front.z) - (rear.prevZ ?? rear.z) >
+            rear.halfLength + front.halfLength + this.config.CONTACT_MARGIN) break;
+        const hit = this.contactAt(rear, front);
+        if (hit && !hit.sideImpact) this.separateLongitudinal(rear, front, hit);
+      }
     }
   }
 
   resolvePlayerContacts(player, enemies) {
-    for (const enemy of enemies) {
+    const nearestFirst = enemies.slice().sort(
+      (a, b) => Math.abs(a.z - player.z) - Math.abs(b.z - player.z)
+    );
+    for (const enemy of nearestFirst) {
       const hit = this.contactAt(player, enemy);
       if (!hit) continue;
-      const side = -Math.sign(hit.laneGap) ||
-        Math.sign(enemy.lane - player.lane) || 1;
 
-      // Always resolve body overlap, even during the impulse cooldown. The
-      // cooldown suppresses repeat forces only; it must never permit pass-through.
-      if (hit.sideImpact) this.separateSide(player, enemy, hit, side);
-      else this.separateLongitudinal(player, enemy, hit);
+      if (hit.sideImpact) {
+        if (this.isCooling(player, enemy)) {
+          const direction = -Math.sign(hit.laneGap) || 1;
+          const displaced = enemy.vehicleType === 'semi' ? player : enemy;
+          this.separateSide(player, enemy, hit, direction, displaced);
+          continue;
+        }
+        if (this.impactedThisStep.has(player.id) || this.impactedThisStep.has(enemy.id)) {
+          const direction = -Math.sign(hit.laneGap) || 1;
+          const displaced = enemy.vehicleType === 'semi' ? player : enemy;
+          this.separateSide(player, enemy, hit, direction, displaced);
+          continue;
+        }
+        this.startCooldown(player, enemy);
+        this.resolveSideBump(player, enemy, hit);
+        continue;
+      }
 
+      const { rear, front } = this.separateLongitudinal(player, enemy, hit);
       if (this.isCooling(player, enemy)) continue;
       this.startCooldown(player, enemy);
-      if (hit.sideImpact) {
-        if (enemy.vehicleType === 'semi') this.rebound(player, -side);
-        else {
-          this.impulse(enemy, side, this.config.SIDE_IMPULSE);
-          this.rebound(player, -side);
+      if (this.impactedThisStep.has(rear.id) || this.impactedThisStep.has(front.id)) continue;
+      this.impactedThisStep.add(rear.id);
+      this.impactedThisStep.add(front.id);
+      if (front.vehicleType === 'semi' || rear.vehicleType === 'semi') {
+        if (front.vehicleType === 'semi') {
+          this.setSpeed(rear, rear.physics.speed - this.config.FRONT_SPEED_LOSS);
         }
-      } else if (hit.zGap < 0) {
-        this.setSpeed(player, player.physics.speed - this.config.FRONT_SPEED_LOSS);
-      } else if (enemy.vehicleType !== 'semi') {
-        this.setSpeed(enemy, enemy.physics.speed - this.config.REAR_SPEED_LOSS);
+      } else {
+        this.applyForwardBump(front);
       }
     }
   }
 
-  resolveVehiclePair(rear, front) {
-    const hit = this.contactAt(rear, front);
+  resolveVehiclePair(a, b) {
+    const hit = this.contactAt(a, b);
     if (!hit) return;
-    const side = -Math.sign(hit.laneGap) ||
-      Math.sign(front.lane - rear.lane) || 1;
     if (hit.sideImpact) {
-      this.separateSide(rear, front, hit, side);
-    } else {
-      this.separateLongitudinal(rear, front, hit);
-    }
-    if (this.isCooling(rear, front)) return;
-    this.startCooldown(rear, front);
-    if (hit.sideImpact) {
-      if (front.vehicleType === 'semi') this.rebound(rear, -side);
-      else {
-        this.impulse(front, side, this.config.SIDE_IMPULSE);
-        this.rebound(rear, -side);
+      const direction = -Math.sign(hit.laneGap) || 1;
+      if (this.isCooling(a, b)) {
+        const displaced = b.vehicleType === 'semi' ? a : b;
+        this.separateSide(a, b, hit, direction, displaced);
+        return;
       }
-    } else if (rear.vehicleType !== 'semi') {
-      this.setSpeed(rear, rear.physics.speed - this.config.REAR_SPEED_LOSS);
+      if (this.impactedThisStep.has(a.id) || this.impactedThisStep.has(b.id)) {
+        const displaced = b.vehicleType === 'semi' ? a : b;
+        this.separateSide(a, b, hit, direction, displaced);
+        return;
+      }
+      this.startCooldown(a, b);
+      this.resolveSideBump(a, b, hit);
+      return;
+    }
+
+    const { rear, front } = this.separateLongitudinal(a, b, hit);
+    if (this.isCooling(a, b)) return;
+    this.startCooldown(a, b);
+    if (this.impactedThisStep.has(rear.id) || this.impactedThisStep.has(front.id)) return;
+    this.impactedThisStep.add(rear.id);
+    this.impactedThisStep.add(front.id);
+    if (rear.vehicleType !== 'semi' && front.vehicleType !== 'semi') {
+      this.applyForwardBump(front);
     }
   }
 }
