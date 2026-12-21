@@ -192,6 +192,44 @@ function checkLockedInStateMachine() {
   assert.equal(gracePlayer.lockedIn.mode, LOCKED_IN_STATE.IDLE);
   assert.equal(gracePlayer.lockedIn.bonusPP, 0);
 
+  // Ordinary repeat activation: after taking first and completing decay,
+  // being passed again must run a fresh confirmation and Pending interval.
+  const repeatController = new LockedInController(tuning, 5);
+  const repeatPlayer = {
+    id: 'repeat-player', isPlayer: true, alive: true, distance: 100, previousDistance: 100,
+    physics: { speed: 40 }, lockedIn: repeatController.createState()
+  };
+  const repeatNpc = {
+    id: 'repeat-npc', isPlayer: false, alive: true, distance: 90, previousDistance: 90,
+    physics: { speed: 40 }, lockedIn: repeatController.createState()
+  };
+  const repeatRacers = [repeatPlayer, repeatNpc];
+  repeatController.setRacers(repeatRacers);
+  repeatPlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
+  repeatPlayer.lockedIn.bonusPP = 1;
+  repeatController.update(repeatRacers, 1 / 60, 20);
+  assert.equal(repeatPlayer.lockedIn.mode, LOCKED_IN_STATE.DECAYING);
+  repeatPlayer.previousDistance = 100;
+  repeatPlayer.distance = 99;
+  repeatNpc.previousDistance = 90;
+  repeatNpc.distance = 100;
+  repeatController.update(repeatRacers, 1 / 60, 20 + 1 / 60);
+  assert.equal(repeatPlayer.lockedIn.passCandidateId, repeatNpc.id);
+  for (let i = 1; i <= 30; i++) {
+    repeatPlayer.previousDistance = repeatPlayer.distance;
+    repeatNpc.previousDistance = repeatNpc.distance;
+    repeatController.update(repeatRacers, 1 / 60, 20 + (i + 1) / 60);
+  }
+  assert.equal(repeatPlayer.lockedIn.mode, LOCKED_IN_STATE.PENDING);
+  for (let i = 1; i <= 180; i++) {
+    repeatPlayer.previousDistance = repeatPlayer.distance;
+    repeatNpc.previousDistance = repeatNpc.distance;
+    repeatController.update(repeatRacers, 1 / 60, 20 + 32 / 60 + i / 60);
+  }
+  assert.equal(repeatPlayer.lockedIn.mode, LOCKED_IN_STATE.ACTIVE,
+    'a new pass after leader decay can reactivate Locked In');
+  assert.equal(repeatPlayer.lockedIn.bonusPP, CONFIG.LOCKED_IN.initialBonusPP);
+
   // A collision in the same step as reaching first place wins over decay.
   gracePlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
   gracePlayer.lockedIn.bonusPP = 2;
@@ -240,6 +278,17 @@ function checkLockedInNpcBaselineIs100Percent() {
     'the default race starts the Locked In controller');
   assert.ok(defaultSim.racers.some(racer => racer.lockedIn.passCandidateId),
     'the normal starting grid seeds the configured anti-stall catch-up candidates');
+  const defaultPlayer = defaultSim.getPlayer();
+  defaultPlayer.physics.speed = CONFIG.CAR.MAX_SPEED;
+  const openingGap = defaultSim.lockedIn.gapSeconds(defaultPlayer);
+  assert.ok(openingGap > CONFIG.LOCKED_IN.gapZeroBonusAtSeconds &&
+    openingGap < CONFIG.LOCKED_IN.gapFullBonusAtSeconds,
+  'the back-grid player starts far enough behind to receive a nonzero gap factor');
+  defaultPlayer.lockedIn.mode = LOCKED_IN_STATE.ACTIVE;
+  defaultPlayer.lockedIn.bonusPP = CONFIG.LOCKED_IN.initialBonusPP;
+  defaultSim.lockedIn._clock = CONFIG.LOCKED_IN.raceStartGraceSeconds;
+  assert.ok(defaultSim.lockedIn.bonusFor(defaultPlayer) > 0,
+    'the initial grid activation produces an applied bonus rather than a zero-percent activation');
 
   const sim = new RaceSim({ seed: 0x100B451, lockedInEnabled: true });
   sim.start();

@@ -58,6 +58,7 @@ export const CONFIG = Object.freeze({
     enabled: true,
     seedGridPending: true,
     gridCatchupCount: 2,
+    playerGridGapUnits: 90, // Give the back-grid player a useful initial gap inside the 0.5–6s bonus window.
     pendingSeconds: 3,
     collisionCooldownSeconds: 6,
     stepSeconds: 5,
