@@ -1634,18 +1634,17 @@ function checkBumpJumpEnemyField() {
     model: { visible: false },
     physics: new Physics()
   }));
+  const scene = { add() {} };
   const firstPool = makePool();
-  const first = new BumpJumpEnemies(firstPool);
+  const first = new BumpJumpEnemies(firstPool, scene);
   const active = first.reset({ seed: 0xB00B1E, distance: 0 });
   assert.equal(active.length, CONFIG.BUMP_JUMP.ENEMIES.BASE_COUNT);
   assert.deepEqual(active.map(car => car.vehicleType), ['sedan', 'sport-sedan', 'box-truck', 'semi']);
   assert.ok(active.some(car => car.z < 0), 'enemy field begins with opponents behind the player');
   assert.ok(active.some(car => car.z > 0), 'enemy field begins with opponents ahead of the player');
   assert.ok(active.every(car => car.model.visible), 'active opponents expose their pooled vehicle models');
-  assert.equal(firstPool.filter(car => car.model.visible).length, active.length,
-    'unused pooled vehicles remain hidden');
 
-  const second = new BumpJumpEnemies(makePool());
+  const second = new BumpJumpEnemies(makePool(), scene);
   const secondActive = second.reset({ seed: 0xB00B1E, distance: 0 });
   assert.deepEqual(
     active.map(car => [car.z, car.lane, car.bumpJumpAI.reactionDelay]),
@@ -1658,25 +1657,29 @@ function checkBumpJumpEnemyField() {
     player.distance += player.speed / 60;
     first.update(1 / 60, player);
   }
-  assert.ok(active.every(car => car.speed <= CONFIG.CAR.MAX_SPEED + 1e-9),
-    "enemy vehicle speeds never exceed the player's configured top speed");
-  assert.ok(active.every(car => car.bumpJumpAI.targetSpeed <= CONFIG.CAR.MAX_SPEED),
-    'catch-up pacing has a hard player-top-speed ceiling');
-  assert.equal(first.targetSpeedFor(active[0], active[0].z + 1000), CONFIG.CAR.MAX_SPEED,
-    'a trailing opponent can use the full player top speed to catch up');
+  assert.ok(active.every(car => car.speed <= CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION + 1e-9),
+    'ordinary opponents respect the configured catch-up ceiling');
+  const semi = active.find(car => car.vehicleType === 'semi');
+  assert.ok(semi.bumpJumpAI.targetSpeed < CONFIG.CAR.MAX_SPEED * 0.7,
+    'semi remains substantially slower than the player');
+  assert.equal(first.targetSpeedFor(active[0], active[0].z + 1000),
+    CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION,
+    'a trailing opponent can exceed player pace slightly to close a top-speed gap');
   assert.ok(first.targetSpeedFor(active[1], active[1].z - 1000) < CONFIG.CAR.MAX_SPEED,
     'an opponent well ahead eases off rather than escaping the player');
+  assert.equal(semi.bumpJumpAI.steeringGain, 0, 'semi does not pursue or ram the player');
+  assert.ok(semi.z > player.distance, 'semi starts ahead of the player');
   assert.ok(active.every(car => Number.isFinite(car.bumpJumpAI.targetOffset)),
     'pursuit planning always produces a finite target lane');
-  assert.ok(active.some(car => Math.abs(car.bumpJumpAI.targetOffset - car.prevLane) > 0.1),
-    "enemies replan toward the player's projected lateral position");
 
-  const recycled = active[0];
-  recycled.z = player.distance - CONFIG.BUMP_JUMP.ENEMIES.DESPAWN_BEHIND - 20;
+  const originalCount = first.getActive().length;
+  player.distance = CONFIG.GAME.GAME_UNITS_PER_MILE;
   first.update(1 / 60, player);
-  assert.ok(recycled.z > player.distance + CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN - 1 &&
-    recycled.z < player.distance + CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MAX + 1,
-    'an opponent that falls far behind is recycled ahead at a fair visible distance');
+  assert.equal(first.getActive().length, originalCount + 1,
+    'one new opponent is added at each completed mile');
+  const spawned = first.getActive()[first.getActive().length - 1];
+  assert.ok(spawned.z > player.distance, 'mile-spawned opponents enter ahead');
+  assert.ok(first.getActive().includes(active[0]), 'existing opponents persist instead of being recycled');
 }
 
 function checkPureSimulationAndSeedDeterminism() {

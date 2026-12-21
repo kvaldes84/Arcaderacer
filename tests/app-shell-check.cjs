@@ -29,7 +29,9 @@ assert.ok(!game.slice(game.indexOf('  updateBumpJump(dt) {'), game.indexOf('  up
 assert.ok(game.includes('CONFIG.BUMP_JUMP.POINTS_PER_MILE'), 'Bump & Jump score is distance-based and independently configurable');
 assert.ok(game.includes('this.bumpJumpEnemies.update(dt'), 'Bump & Jump has an independent enemy update path');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance)'), 'Bump & Jump enemies use dedicated pursuit pacing');
-assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: CONFIG.CAR.MAX_SPEED'), 'Bump & Jump enemy speed is capped at player top speed');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: ai.targetSpeed'), 'Bump & Jump enemies use role-specific speed limits');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), 'Semis have a separate slower speed role');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('spawnForMile(playerDistance)'), 'New opponents spawn at mile intervals');
 assert.ok(read('src/hud.js').includes('updateBumpJump({'), 'Bump & Jump HUD updates score, speed and distance without timer or marker data');
 assert.ok(read('src/style.css').includes('#game.bump-jump-mode .timer'), 'Bump & Jump hides the legacy timer and mile gate HUD');
 assert.ok(entry.includes("bindSettingsButton('open-settings'"), 'Title settings button should use the shared click and touch activation handler');

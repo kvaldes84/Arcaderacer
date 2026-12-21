@@ -75,13 +75,11 @@ export const CONFIG = Object.freeze({
     ENEMIES: {
       BASE_COUNT: 4,
       POOL_INDICES: Object.freeze([0, 2, 6, 7]),
-      DESPAWN_BEHIND: 285,
-      DESPAWN_AHEAD: 680,
-      SPAWN_AHEAD_MIN: 135,
-      SPAWN_AHEAD_MAX: 270,
-      SPAWN_BEHIND_MIN: 105,
-      SPAWN_BEHIND_MAX: 225,
-      MAX_SPEED_FRACTION: 1
+      SPAWN_AHEAD_MIN: 180,
+      SPAWN_AHEAD_MAX: 260,
+      CATCHUP_SPEED_FRACTION: 1.05,
+      SEMI_SPEED_FRACTION: 0.62,
+      SEMI_EVERY_N_SPAWNS: 3
     }
   },
   HUD: { SPEED_DISPLAY_SCALE: 0.55 }, // Calibrate displayed mph to the game's rendered sense of speed.
