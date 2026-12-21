@@ -20,6 +20,14 @@ assert.ok(html.includes('apple-mobile-web-app-capable'), 'HTML should include iO
 assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated settings screen');
 assert.ok(html.includes('id="graphics-quality"'), 'Settings should expose graphics quality');
 assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settings"'), 'Settings should be reachable before and during a race');
+assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separate Bump & Jump mode');
+assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
+assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
+assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
+assert.ok(game.includes('this.traffic.reset(0);') && game.includes('updateBumpJump(dt)'), 'Bump & Jump initializes an empty traffic pool and does not run civilian traffic updates');
+assert.ok(game.includes('CONFIG.BUMP_JUMP.POINTS_PER_MILE'), 'Bump & Jump score is distance-based and independently configurable');
+assert.ok(read('src/hud.js').includes('updateBumpJump({'), 'Bump & Jump HUD updates score, speed and distance without timer or marker data');
+assert.ok(read('src/style.css').includes('#game.bump-jump-mode .timer'), 'Bump & Jump hides the legacy timer and mile gate HUD');
 assert.ok(entry.includes("bindSettingsButton('open-settings'"), 'Title settings button should use the shared click and touch activation handler');
 assert.ok(entry.includes("bindSettingsButton('pause-settings'"), 'Pause settings button should use the shared click and touch activation handler');
 assert.ok(entry.includes("button.addEventListener('touchend', event =>"), 'Settings controls should activate directly on mobile touchend');
@@ -40,7 +48,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v5"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v6"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');

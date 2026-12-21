@@ -133,7 +133,11 @@ export class Game {
   async start(modeOverride = this.activeMode) {
     await this.audio.start();
     this.audio.ui();
-    this.activeMode = modeOverride === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+    this.activeMode = modeOverride === 'BUMP_JUMP' ? 'BUMP_JUMP' : modeOverride === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+    if (this.activeMode === 'BUMP_JUMP') {
+      this.startBumpJump();
+      return;
+    }
     if (this.activeMode === 'ENDLESS') {
       this.startEndless();
       return;
@@ -142,7 +146,7 @@ export class Game {
   }
 
   setMode(mode) {
-    this.activeMode = mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+    this.activeMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
   }
 
   setDifficulty(difficulty) {
@@ -281,7 +285,8 @@ export class Game {
     }
 
     if (this.mode === 'running') {
-      if (this.activeMode === 'ENDLESS') this.updateEndless(dt);
+      if (this.activeMode === 'BUMP_JUMP') this.updateBumpJump(dt);
+      else if (this.activeMode === 'ENDLESS') this.updateEndless(dt);
       else this.updateCup(dt);
       return;
     }
@@ -568,7 +573,71 @@ export class Game {
     this.player.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.mode = 'start';
+    this.activeMode = CONFIG.MODE;
+    this.hud.setMode('DEFAULT');
     this.hud.showStart();
+  }
+
+  startBumpJump() {
+    this.activeMode = 'BUMP_JUMP';
+    this.cup = null;
+    this.raceSim = null;
+    for (const model of this.npcModels.values()) model.visible = false;
+    this.pickupView.visible = false;
+    this.physics = new Physics();
+    this.resetBumpJump();
+    this.mode = 'running';
+    this.hud.hideScreens();
+    this.hud.setMode('BUMP_JUMP');
+  }
+
+  resetBumpJump() {
+    this.physics.reset();
+    this.distance = 0;
+    this.score = 0;
+    this.time = 0;
+    this.nextMarker = 1;
+    this.track.setNextMarker(1);
+    this.track.reset(0);
+    this.traffic.reset(0);
+    for (const car of this.traffic.cars) car.model.visible = false;
+    this.effects.reset();
+    this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);
+    this.player.visible = true;
+    this.player.rotation.set(0, 0, 0);
+    this.chase.update(1 / 60, 0, 0, 0, 0);
+    this.hud.setPlacement(0, 0);
+    this.updateBumpJumpHud();
+  }
+
+  updateBumpJump(dt) {
+    const controls = this.input.update();
+    const result = this.physics.update(dt, controls);
+    this.distance += this.physics.speed * dt;
+    const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.score = miles * CONFIG.BUMP_JUMP.POINTS_PER_MILE;
+    if (result.offroad && Math.random() < 0.65) {
+      this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
+    }
+    this.effects.update(dt);
+    this.player.position.set(roadX(this.distance) + this.physics.lateral, roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, this.distance);
+    this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
+      this.physics.steer * 0.07 + this.physics.spin * 0.08;
+    this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
+    animateCar(this.player, this.physics.speed, this.physics.steer, dt);
+    this.track.update(this.distance);
+    this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
+    this.audio.engine(this.physics.speed);
+    this.updateBumpJumpHud();
+  }
+
+  updateBumpJumpHud() {
+    this.hud.updateBumpJump({
+      score: this.score,
+      speed: this.physics.speed,
+      distance: this.distance,
+      unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
+    });
   }
 
   startEndless() {

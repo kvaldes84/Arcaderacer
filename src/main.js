@@ -124,6 +124,9 @@ async function boot() {
 
   $('start-button').addEventListener('click', () => startGame($('start-button'), CONFIG.MODE));
   $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
+  $('bump-jump-button').addEventListener('click', () => startGame($('bump-jump-button'), 'BUMP_JUMP'));
+  $('bump-jump-restart').addEventListener('click', () => startGame($('bump-jump-restart'), 'BUMP_JUMP'));
+  $('bump-jump-title').addEventListener('click', () => game.returnToTitle());
   $('restart').addEventListener('click', () => startGame($('restart'), 'ENDLESS'));
   $('pause').addEventListener('click', () => {
     if (game.mode === 'running') game.pause();

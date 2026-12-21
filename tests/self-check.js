@@ -1685,7 +1685,7 @@ class FakeElement {
 
 function checkScreenFlowAndFinalStrings() {
   const ids = [
-    'start', 'paused', 'over', 'cup-countdown', 'cup-countdown-label',
+    'start', 'paused', 'over', 'bump-jump-over', 'cup-countdown', 'cup-countdown-label',
     'countdown-value', 'cup-screen', 'cup-screen-kicker', 'cup-screen-title',
     'cup-screen-subtitle', 'cup-screen-content', 'cup-screen-next'
   ];

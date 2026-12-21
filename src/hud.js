@@ -28,6 +28,25 @@ export class HUD {
     this.screens = new ScreenManager();
   }
 
+  setMode(mode) {
+    document.getElementById('game').classList.toggle('bump-jump-mode', mode === 'BUMP_JUMP');
+    if (mode === 'BUMP_JUMP') this.setPlacement(0, 0);
+  }
+
+  updateBumpJump({ score, speed, distance, unitsPerMile }) {
+    const miles = distance / unitsPerMile;
+    this.score.textContent = Math.floor(score).toString().padStart(6, '0');
+    this.speed.textContent = speedToDisplayMph(speed, unitsPerMile);
+    this.distance.textContent = Math.max(0, miles).toFixed(2);
+  }
+
+  showBumpJumpOver(score, distance, best) {
+    document.getElementById('bump-jump-final-score').textContent = Math.floor(score).toLocaleString();
+    document.getElementById('bump-jump-final-distance').textContent = distance.toFixed(2) + ' MI';
+    document.getElementById('bump-jump-best-score').textContent = best.toLocaleString();
+    this.screens.showBumpJumpOver();
+  }
+
   update({ time, score, speed, distance, nextMarker, markerInterval, unitsPerMile }) {
     const miles = distance / unitsPerMile;
     this.timer.textContent = Math.max(0, time).toFixed(1);
