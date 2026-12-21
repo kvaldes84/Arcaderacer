@@ -461,7 +461,7 @@ function checkRoadsideBarrierCollision() {
 }
 
 function checkPlayerSteeringAndNpcCatchup() {
-  const pace = new RaceSim({ seed: 0x51EE10 });
+  const pace = new RaceSim({ seed: 0x51EE10, lockedInEnabled: false });
   const pacePlayer = pace.getPlayer();
   const paceNpc = pace.racers.find(racer => !racer.isPlayer);
   for (const racer of pace.racers) if (racer !== pacePlayer && racer !== paceNpc) racer.alive = false;
