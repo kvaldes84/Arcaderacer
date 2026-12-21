@@ -626,6 +626,7 @@ export class Game {
     const controls = this.input.update();
     const previousDistance = this.distance;
     const previousLateral = this.physics.lateral;
+    const previousSpeed = this.physics.speed;
     const barrierImpactBefore = this.physics.barrierImpactSerial;
     const result = this.physics.update(dt, controls);
     this.distance += this.physics.speed * dt;
@@ -636,7 +637,8 @@ export class Game {
     this.bumpJumpEnemies.update(dt, {
       distance: this.distance, lateral: this.physics.lateral,
       lateralVelocity: this.physics.lateralVelocity, steer: this.physics.steer,
-      speed: this.physics.speed
+      speed: this.physics.speed,
+      acceleration: dt > 0 ? (this.physics.speed - previousSpeed) / dt : 0
     });
     const enemies = this.bumpJumpEnemies.getActive();
     const playerState = {
