@@ -230,6 +230,17 @@ function checkLockedInStateMachine() {
 
 
 function checkLockedInNpcBaselineIs100Percent() {
+  assert.equal(CONFIG.LOCKED_IN.enabled, true,
+    'Locked In catch-up is enabled by default for ordinary new races');
+  const defaultSim = new RaceSim({ seed: 0x100B450 });
+  assert.equal(defaultSim.lockedInEnabled, true,
+    'RaceSim inherits the enabled-by-default setting');
+  defaultSim.start();
+  assert.equal(defaultSim.lockedIn.config.enabled, true,
+    'the default race starts the Locked In controller');
+  assert.ok(defaultSim.racers.some(racer => racer.lockedIn.passCandidateId),
+    'the normal starting grid seeds the configured anti-stall catch-up candidates');
+
   const sim = new RaceSim({ seed: 0x100B451, lockedInEnabled: true });
   sim.start();
   const npc = sim.racers.find(racer => !racer.isPlayer && racer.alive);
@@ -254,6 +265,11 @@ function checkLockedInNpcBaselineIs100Percent() {
   sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
   approx(observed.targetSpeed, CONFIG.CAR.MAX_SPEED * 1.02);
   approx(observed.speedLimit, CONFIG.CAR.MAX_SPEED * 1.02);
+
+  const player = sim.getPlayer();
+  sim.lockedIn.bonusFor = racer => racer === player ? 2 : 0;
+  sim.step(1 / 60, { throttle: 0, steer: 0, brake: 0 });
+  approx(sim.playerLockedInControls.maxSpeed, CONFIG.CAR.MAX_SPEED * 1.02);
 }
 
 function checkLockedInTieAndSimultaneousCollisionRules() {
