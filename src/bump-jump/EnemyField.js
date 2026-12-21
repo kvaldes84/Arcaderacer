@@ -29,7 +29,7 @@ export class BumpJumpEnemies {
       car.physics.reset();
     }
 
-    for (const slot of INITIAL_SLOTS) {
+    for (const slot of INITIAL_SLOTS.slice(0, CONFIG.BUMP_JUMP.ENEMIES.BASE_COUNT)) {
       const car = this.pool[slot.poolIndex];
       if (!car) continue;
       const lane = CONFIG.TRAFFIC.LANES[
@@ -67,8 +67,8 @@ export class BumpJumpEnemies {
 
   respawn(car, playerDistance) {
     const spawnAhead = car.z < playerDistance;
-    const min = spawnAhead ? 135 : 105;
-    const max = spawnAhead ? 270 : 225;
+    const min = spawnAhead ? CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN : CONFIG.BUMP_JUMP.ENEMIES.SPAWN_BEHIND_MIN;
+    const max = spawnAhead ? CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MAX : CONFIG.BUMP_JUMP.ENEMIES.SPAWN_BEHIND_MAX;
     const direction = spawnAhead ? 1 : -1;
     let z = playerDistance + direction * seededRange(this.rng, min, max);
     let lane = CONFIG.TRAFFIC.LANES[
@@ -92,14 +92,18 @@ export class BumpJumpEnemies {
     // Trailing enemies can close the gap, while leaders ease off. Neither can
     // exceed the player's configured maximum speed.
     const pace = clamp(0.92 + gap / 5000, 0.84, 1);
-    return Math.min(CONFIG.CAR.MAX_SPEED, CONFIG.CAR.MAX_SPEED * pace);
+    return Math.min(
+      CONFIG.CAR.MAX_SPEED,
+      CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.MAX_SPEED_FRACTION * pace
+    );
   }
 
   update(dt, player) {
     this.clock += dt;
     const playerDistance = player.distance;
     for (const car of this.active) {
-      if (car.z < playerDistance - 285 || car.z > playerDistance + 680) {
+      if (car.z < playerDistance - CONFIG.BUMP_JUMP.ENEMIES.DESPAWN_BEHIND ||
+          car.z > playerDistance + CONFIG.BUMP_JUMP.ENEMIES.DESPAWN_AHEAD) {
         this.respawn(car, playerDistance);
       }
     }
