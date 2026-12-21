@@ -1741,7 +1741,7 @@ function checkBumpJumpCollisionResponses() {
   const semi = make('semi', 100, 1.8, 'semi');
   system.update(1 / 60, player, [semi]);
   assert.equal(semi.physics.lateralVelocity, 0, 'semi does not receive lateral bump impulse');
-  assert.equal(semi.physics.lateral, 0, 'semi remains in place after side contact');
+  assert.equal(semi.physics.lateral, 1.8, 'semi remains in its original lane after side contact');
   assert.ok(player.physics.lateralVelocity < 0, 'semi still produces a solid-contact rebound');
 
   system.reset();
