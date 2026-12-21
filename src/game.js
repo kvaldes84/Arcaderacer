@@ -603,8 +603,9 @@ export class Game {
 
   updateEndless(dt) {
     const controls = this.input.update();
-    const result = this.physics.update(dt, controls);
     const previous = this.distance;
+    const previousLateral = this.physics.lateral;
+    const result = this.physics.update(dt, controls);
     this.distance += this.physics.speed * dt;
     const miles = (this.distance - previous) / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.score += miles * CONFIG.SCORING.POINTS_PER_MILE * (1 + CONFIG.SCORING.SPEED_WEIGHT * result.ratio);
@@ -621,7 +622,10 @@ export class Game {
       this.nextMarker++;
       this.track.setNextMarker(this.nextMarker);
     }
-    this.traffic.update(dt, this.distance, this.physics.lateral, () => this.collision());
+    this.traffic.update(
+      dt, this.distance, this.physics.lateral, () => this.collision(),
+      this.physics, previous, previousLateral
+    );
     if (result.offroad && Math.random() < 0.65) {
       this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
     }
