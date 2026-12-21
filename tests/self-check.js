@@ -1318,7 +1318,16 @@ function checkTrafficFleetModelsAndDimensions() {
 
     model.position.y = model.userData.rootGroundOffset;
     model.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(model);
+    // Ignore the intentionally oversized soft shadow; only meshes belonging to
+    // the vehicle body, glazing, wheels, and mirrors define its physical bounds.
+    const bounds = new THREE.Box3().makeEmpty();
+    model.traverse(object => {
+      if (!object.isMesh || object === model.userData.shadow) return;
+      if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+      if (object.geometry.boundingBox) {
+        bounds.union(object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld));
+      }
+    });
     const size = bounds.getSize(new THREE.Vector3());
     const measuredHeight = bounds.max.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
 
