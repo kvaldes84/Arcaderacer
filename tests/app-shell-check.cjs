@@ -36,6 +36,13 @@ assert.ok(read('src/bump-jump/CollisionSystem.js').includes("vehicleType === 'se
 assert.ok(read('src/bump-jump/EnemyField.js').includes('targetSpeedFor(car, playerDistance, playerSpeed'), 'Bump & Jump enemies use dedicated pursuit pacing');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('maxSpeed: CONFIG.CAR.MAX_SPEED'), 'Bump & Jump enemies use smoothly adjusted role-specific speed limits');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('this.targetSpeedFor(car, player.distance, player.speed)'), 'opponent pursuit pace uses current player speed');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('SPAWN_BEHIND_MIN'), 'ordinary cars spawn just behind the player');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('chooseAttackLane'), 'opponents plan a side-contact attack line');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('attackCommitted'), 'opponents commit to a side-bump approach');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('PACE_INTERVAL'), 'opponent pace targets use filtered 10 Hz updates');
+assert.ok(read('src/bump-jump/CollisionSystem.js').includes('FORWARD_BUMP_BOOST'), 'rear impacts apply a targeted forward impulse');
+assert.ok(read('src/bump-jump/CollisionSystem.js').includes('beginRecovery'), 'side-bump attackers enter a recovery phase');
+assert.ok(read('src/config.js').includes('BOX_TRUCK_AHEAD_SPEED_FRACTION: 0.25'), 'box trucks slow to let the player catch them within a quarter mile');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), 'Semis have a separate slower speed role');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('spawnMileBatch(playerDistance, mileIndex)'), 'New opponents spawn in progressive mile batches');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('playerMile !== ai.spawnMile'), 'Catch-up is limited to the enemy spawn mile');
@@ -63,7 +70,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v9"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v10"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
