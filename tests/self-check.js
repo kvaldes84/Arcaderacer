@@ -1705,8 +1705,23 @@ function checkBumpJumpEnemyField() {
   for (let step = 0; step < 60; step++) paceField.update(1 / 60, player);
   assert.ok(ahead.speed < 60,
     'an opponent ahead visibly brakes toward its lower pursuit target');
-  assert.ok(behind.speed > 45,
-    'an opponent behind visibly accelerates toward its catch-up target');
+  assert.ok(behind.speed > 76,
+    'an opponent behind can physically exceed player top speed to complete catch-up');
+
+  const launchField = new BumpJumpEnemies(makePool(), scene);
+  const launchCars = launchField.reset({ seed: 0xB00B1E, distance: 0, speed: 5 });
+  const launchCar = launchCars[0];
+  launchCar.vehicleType = 'sedan';
+  launchCar.bumpJumpAI.isBoxTruck = false;
+  launchCar.z = launchCar.prevZ = -6;
+  launchCar.physics.speed = launchCar.speed = 5;
+  launchField.update(1 / 60, {
+    distance: 0, lateral: 0, lateralVelocity: 0, steer: 0,
+    speed: 5 + CONFIG.CAR.ACCELERATION / 60,
+    acceleration: CONFIG.CAR.ACCELERATION
+  });
+  assert.ok(launchCar.speed > 5.5,
+    'trailing opponents match player launch acceleration instead of falling behind');
 
   // Attack planning targets a side-contact line, not the player's exact lane,
   // and chooses the inner side that can push the player toward the right rail.
