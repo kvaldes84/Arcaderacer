@@ -4,7 +4,12 @@ import { Physics } from '../physics.js';
 import { createRng, seededRange } from '../rng/mulberry32.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const RANDOM_VEHICLE_TYPES = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
+const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5]);
+const PLAN_INTERVAL = 1 / 10;
+const PACE_INTERVAL = 1 / 10;
+const PLAYER_PREDICTION_TIME = 0.42;
+const SIDE_ATTACK_OFFSET = 1.65;
+const SIDE_ATTACK_RANGE = 15;
 
 export class BumpJumpEnemies {
   constructor(pool, scene) {
@@ -17,11 +22,16 @@ export class BumpJumpEnemies {
     this.playerLaneHistory = [];
   }
 
-  reset({ distance = 0, seed = 1 } = {}) {
+  reset({
+    distance = 0, speed = 0, lateral = 0,
+    lateralVelocity = 0, steer = 0, seed = 1
+  } = {}) {
     this.rng = createRng(seed >>> 0);
     this.clock = 0;
     this.nextSpawnMile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE) + 1;
-    this.playerLaneHistory = [{ time: 0, lane: 0 }];
+    this.playerLaneHistory = [{
+      time: 0, lane: lateral, lateralVelocity, steer, speed, distance
+    }];
     this.active = [];
     for (const car of this.pool) {
       car.bumpJumpActive = false;
@@ -31,9 +41,9 @@ export class BumpJumpEnemies {
       car.physics.reset();
     }
 
-    // The opening mile starts with two opponents; later mile batches are added
-    // exactly when the player crosses each mile marker.
-    this.spawnMileBatch(distance, Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE));
+    // Ordinary cars begin just behind the player and at the player's current
+    // speed. Box trucks and semis retain their forward spawn positions.
+    this.spawnMileBatch(distance, Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE), speed);
     return this.active;
   }
 
@@ -60,7 +70,7 @@ export class BumpJumpEnemies {
     return car;
   }
 
-  activate(car, z, lane, spawnMile) {
+  activate(car, z, lane, spawnMile, playerSpeed = 0) {
     car.bumpJumpActive = true;
     car.bumpJumpDestroyed = false;
     car.prevZ = car.z = car.distance = z;
@@ -68,43 +78,68 @@ export class BumpJumpEnemies {
     car.physics.reset();
     car.physics.lateral = lane;
     const isSemi = car.vehicleType === 'semi';
-    const isTruck = car.vehicleType === 'box-truck';
+    const isBoxTruck = car.vehicleType === 'box-truck';
     const initialSpeed = isSemi
       ? CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION
-      : CONFIG.CAR.MAX_SPEED * 0.94;
+      : isBoxTruck
+        ? CONFIG.CAR.MAX_SPEED * 0.94
+        : clamp(playerSpeed, 0, CONFIG.CAR.MAX_SPEED);
     car.physics.speed = initialSpeed;
     car.speed = initialSpeed;
     car.cruiseSpeed = initialSpeed;
     car.bumpJumpAI = {
       isSemi,
+      isBoxTruck,
       spawnMile,
       targetOffset: lane,
-      planRemaining: seededRange(this.rng, 0.9, 1.25),
-      reactionDelay: seededRange(this.rng, 0.65, 0.95),
+      planRemaining: seededRange(this.rng, 0.02, 0.12),
+      paceRemaining: 0,
+      reactionDelay: seededRange(this.rng, 0.18, 0.34),
       aggression: seededRange(this.rng, 0.82, 1.0),
-      bias: seededRange(this.rng, -0.65, 0.65),
+      preferredPushDirection: this.rng() < 0.5 ? -1 : 1,
+      attackSide: 0,
+      attackCommitted: false,
+      attackCooldownRemaining: 0,
+      sideCommitRemaining: 0,
+      filteredTargetSpeed: initialSpeed,
       targetSpeed: initialSpeed,
-      steeringGain: isSemi ? 0 : (isTruck ? 0.17 : 0.32)
+      forwardBoostRemaining: 0,
+      forwardBoostAmount: 0,
+      steeringGain: isSemi ? 0 : (isBoxTruck ? 0.19 : 0.28)
     };
     car.model.visible = true;
     if (!this.active.includes(car)) this.active.push(car);
   }
 
-  spawnMileBatch(playerDistance, mileIndex) {
+  spawnMileBatch(playerDistance, mileIndex, playerSpeed = 0) {
     const count = mileIndex === 0 ? CONFIG.BUMP_JUMP.ENEMIES.FIRST_MILE_COUNT :
       mileIndex === 1 ? CONFIG.BUMP_JUMP.ENEMIES.SECOND_MILE_COUNT :
       CONFIG.BUMP_JUMP.ENEMIES.LATER_MILE_COUNT;
     const semiIndex = mileIndex >= 2 ? count - 1 : -1;
+    const lanes = CONFIG.TRAFFIC.LANES.slice();
+    for (let i = lanes.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+    }
+
+    let trailingCarIndex = 0;
     for (let i = 0; i < count; i++) {
       const isSemiSpawn = i === semiIndex;
       const typeIndex = isSemiSpawn ? 7 :
-        RANDOM_VEHICLE_TYPES[Math.floor(this.rng() * RANDOM_VEHICLE_TYPES.length)];
+        RANDOM_CAR_TYPES[Math.floor(this.rng() * RANDOM_CAR_TYPES.length)];
       const car = this.createPooledCar(typeIndex);
-      const lane = CONFIG.TRAFFIC.LANES[Math.floor(this.rng() * CONFIG.TRAFFIC.LANES.length)];
-      const ahead = CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN +
-        i * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_SPACING +
-        seededRange(this.rng, 0, CONFIG.BUMP_JUMP.ENEMIES.SPAWN_JITTER);
-      this.activate(car, playerDistance + ahead, lane, mileIndex);
+      const lane = lanes[i % lanes.length];
+      let z;
+      if (typeIndex < 6) {
+        z = playerDistance - CONFIG.BUMP_JUMP.ENEMIES.SPAWN_BEHIND_MIN -
+          trailingCarIndex * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_BEHIND_SPACING;
+        trailingCarIndex++;
+      } else {
+        z = playerDistance + CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN +
+          i * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_SPACING +
+          seededRange(this.rng, 0, CONFIG.BUMP_JUMP.ENEMIES.SPAWN_JITTER);
+      }
+      this.activate(car, z, lane, mileIndex, playerSpeed);
     }
   }
 
@@ -117,72 +152,206 @@ export class BumpJumpEnemies {
       return maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.BASE_SPEED_FRACTION;
     }
 
-    // Use a deliberately visible speed envelope: opponents well ahead ease
-    // down to 70% of player pace; trailing opponents close at up to 105%.
-    // The response is continuous around zero gap and recalculated every frame.
-    const gap = playerDistance - car.z;
-    const gapRatio = clamp(
-      gap / CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_GAP_SCALE, -1, 1
+    const gap = playerDistance - car.z; // Positive means this opponent is behind.
+    if (ai.isBoxTruck && gap < 0) {
+      return Math.max(0, playerSpeed * CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION);
+    }
+    if (gap >= 0) {
+      const catchup = gap / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE * maxSpeed;
+      return clamp(
+        playerSpeed + catchup,
+        0,
+        maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION
+      );
+    }
+
+    const aheadRatio = clamp(
+      -gap / CONFIG.BUMP_JUMP.ENEMIES.AHEAD_SLOWDOWN_GAP_SCALE, 0, 1
     );
-    const speedFraction = gapRatio < 0
-      ? 1 + gapRatio * (1 - CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_AHEAD_SPEED_FRACTION)
-      : 1 + gapRatio * (CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION - 1);
+    const aheadFraction = 1 - aheadRatio *
+      (1 - CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_AHEAD_SPEED_FRACTION);
     return clamp(
-      playerSpeed * speedFraction,
+      playerSpeed * aheadFraction,
       maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_MIN_SPEED_FRACTION,
-      maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION
+      maxSpeed
     );
   }
 
-  laneAt(time) {
+  playerSampleAt(time) {
     for (let i = this.playerLaneHistory.length - 1; i >= 0; i--) {
-      if (this.playerLaneHistory[i].time <= time) return this.playerLaneHistory[i].lane;
+      if (this.playerLaneHistory[i].time <= time) return this.playerLaneHistory[i];
     }
-    return this.playerLaneHistory[0]?.lane || 0;
+    return this.playerLaneHistory[0] || {
+      time: 0, lane: 0, lateralVelocity: 0, steer: 0, speed: 0, distance: 0
+    };
+  }
+
+  predictPlayerLane(sample, seconds) {
+    const speedRatio = clamp(sample.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
+    const targetVelocity = clamp(
+      sample.steer * CONFIG.CAR.STEERING *
+        (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
+      -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
+    );
+    const response = CONFIG.CAR.LATERAL_RESPONSE;
+    const decay = Math.exp(-response * seconds);
+    const projected = sample.lane + targetVelocity * seconds +
+      (sample.lateralVelocity - targetVelocity) * (1 - decay) / response;
+    const limit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
+      CONFIG.CAR.BODY_HALF_WIDTH - 0.4;
+    return clamp(projected, -limit, limit);
+  }
+
+  chooseAttackLane(car, player, enemies, projectedPlayerLane) {
+    const ai = car.bumpJumpAI;
+    const pushDirection = Math.abs(projectedPlayerLane) > 0.55
+      ? Math.sign(projectedPlayerLane)
+      : ai.preferredPushDirection;
+    const desiredAttackSide = -pushDirection;
+    if (ai.sideCommitRemaining <= 0 || !ai.attackSide) {
+      ai.attackSide = desiredAttackSide;
+      ai.sideCommitRemaining = CONFIG.BUMP_JUMP.ENEMIES.SIDE_COMMIT_SECONDS;
+    }
+    const attackSide = ai.attackSide;
+    const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
+      car.halfWidth - 0.4;
+    const attackLane = clamp(
+      projectedPlayerLane + attackSide * SIDE_ATTACK_OFFSET,
+      -roadLimit, roadLimit
+    );
+
+    const offsets = [0, attackSide * 0.9, -attackSide * 0.75,
+      attackSide * 1.8, -attackSide * 1.5, attackSide * 2.8];
+    let best = attackLane;
+    let bestCost = Infinity;
+    const horizon = 0.55;
+    for (const offset of offsets) {
+      const candidate = clamp(attackLane + offset, -roadLimit, roadLimit);
+      let cost = Math.abs(candidate - attackLane) * CONFIG.BUMP_JUMP.ENEMIES.ATTACK_LINE_WEIGHT +
+        Math.abs(candidate - car.lane) * CONFIG.BUMP_JUMP.ENEMIES.LANE_CHANGE_WEIGHT +
+        Math.abs(candidate - ai.targetOffset) * CONFIG.BUMP_JUMP.ENEMIES.LANE_HYSTERESIS;
+      const projectedCarZ = car.z + car.speed * horizon;
+      for (const other of enemies) {
+        if (other === car || !other.bumpJumpActive || other.bumpJumpDestroyed) continue;
+        const otherZ = other.z + other.speed * horizon;
+        const longitudinalGap = Math.abs(otherZ - projectedCarZ);
+        const longitudinalClearance = car.halfLength + other.halfLength + 5;
+        if (longitudinalGap >= longitudinalClearance) continue;
+        const otherLane = other.lane + other.physics.lateralVelocity * horizon * 0.45;
+        const lateralGap = Math.abs(candidate - otherLane);
+        const lateralClearance = car.halfWidth + other.halfWidth + 0.75;
+        if (lateralGap < lateralClearance) {
+          const proximity = 1 - lateralGap / lateralClearance;
+          const longitudinal = 1 - longitudinalGap / longitudinalClearance;
+          cost += CONFIG.BUMP_JUMP.ENEMIES.OBSTACLE_PENALTY * proximity * longitudinal;
+        }
+        if (other.bumpJumpAI?.attackCommitted &&
+            Math.abs(candidate - other.bumpJumpAI.targetOffset) < lateralClearance + 1.2) {
+          cost += CONFIG.BUMP_JUMP.ENEMIES.ATTACK_COORDINATION_PENALTY;
+        }
+      }
+      const railDistance = roadLimit - Math.abs(candidate);
+      if (railDistance < 1.0) cost += (1.0 - railDistance) * 18;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = candidate;
+      }
+    }
+    return best;
+  }
+
+  planAttack(car, player, enemies) {
+    const ai = car.bumpJumpAI;
+    if (ai.isSemi) {
+      ai.attackCommitted = false;
+      return;
+    }
+    const sample = this.playerSampleAt(this.clock - ai.reactionDelay);
+    const projectedPlayerLane = this.predictPlayerLane(sample, PLAYER_PREDICTION_TIME);
+    if (ai.attackCooldownRemaining > 0) {
+      const recoveryOffset = projectedPlayerLane + ai.attackSide *
+        (car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH + 1.8);
+      const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
+        car.halfWidth - 0.4;
+      ai.targetOffset = clamp(recoveryOffset, -roadLimit, roadLimit);
+      ai.attackCommitted = false;
+      return;
+    }
+
+    ai.targetOffset = this.chooseAttackLane(car, player, enemies, projectedPlayerLane);
+    const longitudinalGap = Math.abs(player.distance - car.z);
+    const lateralGap = Math.abs(car.lane - projectedPlayerLane);
+    const attackAlignment = car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH + 0.6;
+    ai.attackCommitted = longitudinalGap <= SIDE_ATTACK_RANGE &&
+      lateralGap <= attackAlignment &&
+      Math.abs(ai.targetOffset - projectedPlayerLane) <= attackAlignment + 0.25;
   }
 
   update(dt, player) {
     this.clock += dt;
-    this.playerLaneHistory.push({ time: this.clock, lane: player.lateral });
+    this.playerLaneHistory.push({
+      time: this.clock,
+      lane: player.lateral,
+      lateralVelocity: player.lateralVelocity || 0,
+      steer: player.steer || 0,
+      speed: player.speed,
+      distance: player.distance
+    });
     while (this.playerLaneHistory.length > 2 &&
       this.playerLaneHistory[1].time < this.clock - 2) this.playerLaneHistory.shift();
 
     const mile = Math.floor(player.distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
     while (this.nextSpawnMile <= mile) {
-      this.spawnMileBatch(player.distance, this.nextSpawnMile);
+      this.spawnMileBatch(player.distance, this.nextSpawnMile, player.speed);
       this.nextSpawnMile++;
     }
 
-    for (const car of this.active) {
+    const enemies = this.getActive();
+    for (const car of enemies) {
       if (!car.bumpJumpActive || car.bumpJumpDestroyed) continue;
       car.prevZ = car.z;
       car.prevLane = car.lane;
       const ai = car.bumpJumpAI;
       ai.planRemaining -= dt;
+      ai.paceRemaining -= dt;
       if (!ai.isSemi && ai.planRemaining <= 0) {
-        const delayedLane = this.laneAt(this.clock - ai.reactionDelay);
-        const roadLimit = CONFIG.ROAD.BARRIER_CENTER -
-          CONFIG.ROAD.BARRIER_THICKNESS / 2 - car.halfWidth - 0.45;
-        ai.targetOffset = clamp(delayedLane + ai.bias, -roadLimit, roadLimit);
-        ai.bias = seededRange(this.rng, -0.65, 0.65);
-        ai.planRemaining = seededRange(this.rng, 1.0, 1.45);
+        this.planAttack(car, player, enemies);
+        ai.planRemaining += PLAN_INTERVAL;
+        if (ai.planRemaining <= 0) ai.planRemaining = PLAN_INTERVAL;
+      }
+      if (ai.paceRemaining <= 0) {
+        const rawTarget = this.targetSpeedFor(car, player.distance, player.speed);
+        const alpha = 1 - Math.exp(-PACE_INTERVAL / CONFIG.RACE_PACING.filterTau);
+        ai.filteredTargetSpeed += (rawTarget - ai.filteredTargetSpeed) * alpha;
+        ai.paceRemaining += PACE_INTERVAL;
+        if (ai.paceRemaining <= 0) ai.paceRemaining = PACE_INTERVAL;
       }
 
-      ai.targetSpeed = this.targetSpeedFor(car, player.distance, player.speed);
+      ai.attackCooldownRemaining = Math.max(0, ai.attackCooldownRemaining - dt);
+      ai.sideCommitRemaining = Math.max(0, ai.sideCommitRemaining - dt);
+      ai.forwardBoostRemaining = Math.max(0, ai.forwardBoostRemaining - dt);
+      const forwardBoost = ai.forwardBoostRemaining > 0
+        ? ai.forwardBoostAmount * (ai.forwardBoostRemaining /
+          CONFIG.BUMP_JUMP.COLLISIONS.FORWARD_BOOST_HOLD_SECONDS)
+        : 0;
+      ai.targetSpeed = clamp(
+        ai.filteredTargetSpeed + forwardBoost,
+        0, CONFIG.CAR.MAX_SPEED
+      );
       const speedError = ai.targetSpeed - car.physics.speed;
       const desiredAcceleration = clamp(
         speedError * (1.8 + ai.aggression * 0.35),
-        -CONFIG.CAR.BRAKING * 0.4,
+        -CONFIG.CAR.BRAKING * 0.45,
         CONFIG.CAR.ACCELERATION
       );
       const throttle = desiredAcceleration >= 0
         ? clamp((desiredAcceleration + CONFIG.CAR.DRAG) /
           (CONFIG.CAR.ACCELERATION + CONFIG.CAR.DRAG), 0, 1) : 0;
       const brake = desiredAcceleration < 0
-        ? clamp((-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING, 0, 0.4) : 0;
+        ? clamp((-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING, 0, 0.45) : 0;
       const steer = ai.isSemi ? 0 : clamp(
         (ai.targetOffset - car.lane) * ai.steeringGain,
-        -0.72, 0.72
+        -0.85, 0.85
       );
       const barrierImpactBefore = car.physics.barrierImpactSerial;
       car.physics.update(dt, {
