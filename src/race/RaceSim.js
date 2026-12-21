@@ -56,6 +56,7 @@ export class RaceSim {
     this.lastPickupInterval = 0;
     this.pickupCandidates = [];
     this.pairContactAt = new Map();
+    this.trafficPairContactAt = new Map();
     this.governorTimer = 0;
     this.governorTargets = new Map();
     this.racers = this.createRacers(roster);
@@ -151,15 +152,45 @@ export class RaceSim {
 
   createTraffic() {
     const lanes = CONFIG.TRAFFIC.LANES;
-    return Array.from({ length: CONFIG.TRAFFIC.COUNT }, (_, index) => ({
-      id: 'traffic-' + index,
-      z: seededRange(this.rng, CONFIG.TRAFFIC.SPAWN_MIN, CONFIG.TRAFFIC.SPAWN_MAX),
-      prevZ: 0,
-      lane: lanes[seededInt(this.rng, 0, lanes.length - 1)],
-      speed: seededRange(this.rng, CONFIG.TRAFFIC.MIN_SPEED, CONFIG.TRAFFIC.MAX_SPEED),
-      active: true
-    }));
+    return Array.from({ length: CONFIG.TRAFFIC.COUNT }, (_, index) => {
+      const z = seededRange(this.rng, CONFIG.TRAFFIC.SPAWN_MIN, CONFIG.TRAFFIC.SPAWN_MAX);
+      const lane = lanes[seededInt(this.rng, 0, lanes.length - 1)];
+      const cruiseSpeed = seededRange(this.rng, CONFIG.TRAFFIC.MIN_SPEED, CONFIG.TRAFFIC.MAX_SPEED);
+      const risk = clamp(this.difficultySettings.npcRisk + seededRange(this.rng, -0.07, 0.07), 0.2, 0.6);
+      const profile = {
+        reactionDelay: seededRange(this.rng, 0.15, 0.35),
+        risk,
+        personality: 'balanced',
+        reactionGain: 0.18 + (1 - risk) * 0.08,
+        speedGain: 1.8,
+        defensive: false
+      };
+      const physics = new Physics();
+      physics.speed = cruiseSpeed;
+      physics.lateral = lane;
+      const traffic = {
+        id: 'traffic-' + index,
+        z,
+        prevZ: z,
+        prevLane: lane,
+        distance: z,
+        lateral: lane,
+        lane,
+        speed: cruiseSpeed,
+        cruiseSpeed,
+        physics,
+        aiProfile: profile,
+        driver: null,
+        active: true,
+        lastContactAt: -Infinity
+      };
+      traffic.driver = new NpcDriver(
+        profile, this.roadXAt, seededRange(this.rng, 0, 0.2), lane
+      );
+      return traffic;
+    });
   }
+
 
   start() {
     if (this.started) return;
