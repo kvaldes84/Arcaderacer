@@ -112,11 +112,12 @@ export class BumpJumpCollisionSystem {
 
   separateLongitudinal(a, b, hit) {
     const clearance = 0.08;
-    // Keep the rear vehicle behind the front vehicle. Position correction is
-    // independent of speed response, so neither vehicle is artificially boosted.
+    // Move only the rear vehicle. This preserves the front vehicle's speed and
+    // position, and prevents a rear-end contact from propagating a shove down
+    // a line of otherwise unrelated opponents.
     if (hit.zGap <= 0) {
-      b.z = a.z + hit.zLimit + clearance;
-      if ('distance' in b) b.distance = b.z;
+      a.z = b.z - hit.zLimit - clearance;
+      if ('distance' in a) a.distance = a.z;
     } else {
       b.z = a.z - hit.zLimit - clearance;
       if ('distance' in b) b.distance = b.z;
