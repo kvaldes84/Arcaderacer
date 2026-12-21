@@ -70,7 +70,7 @@ export class BumpJumpEnemies {
     return car;
   }
 
-  activate(car, z, lane, spawnMile, playerSpeed = 0) {
+  activate(car, z, lane, spawnMile, playerSpeed = 0, playerDistance = 0) {
     car.bumpJumpActive = true;
     car.bumpJumpDestroyed = false;
     car.prevZ = car.z = car.distance = z;
@@ -102,7 +102,9 @@ export class BumpJumpEnemies {
       phase: 'PURSUE',
       attackCooldownRemaining: 0,
       sideCommitRemaining: 0,
-      filteredTargetSpeed: initialSpeed,
+      filteredTargetSpeed: isBoxTruck && z > playerDistance
+        ? playerSpeed * CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION
+        : initialSpeed,
       targetSpeed: initialSpeed,
       forwardBoostRemaining: 0,
       forwardBoostAmount: 0,
@@ -140,7 +142,7 @@ export class BumpJumpEnemies {
           i * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_SPACING +
           seededRange(this.rng, 0, CONFIG.BUMP_JUMP.ENEMIES.SPAWN_JITTER);
       }
-      this.activate(car, z, lane, mileIndex, playerSpeed);
+      this.activate(car, z, lane, mileIndex, playerSpeed, playerDistance);
     }
   }
 
@@ -155,12 +157,7 @@ export class BumpJumpEnemies {
 
     const gap = playerDistance - car.z; // Positive means this opponent is behind.
     if (ai.isBoxTruck && gap < 0) {
-      const boxAheadRatio = clamp(
-        -gap / CONFIG.BUMP_JUMP.ENEMIES.AHEAD_SLOWDOWN_GAP_SCALE, 0, 1
-      );
-      const boxSpeedFraction = 1 - boxAheadRatio *
-        (1 - CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION);
-      return Math.max(0, playerSpeed * boxSpeedFraction);
+      return Math.max(0, playerSpeed * CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION);
     }
     if (gap >= 0) {
       const catchup = gap / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE * maxSpeed;
@@ -174,8 +171,9 @@ export class BumpJumpEnemies {
     const aheadRatio = clamp(
       -gap / CONFIG.BUMP_JUMP.ENEMIES.AHEAD_SLOWDOWN_GAP_SCALE, 0, 1
     );
-    const aheadFraction = 1 - aheadRatio *
-      (1 - CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_AHEAD_SPEED_FRACTION);
+    const aheadFraction = CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_AHEAD_CLOSE_FRACTION -
+      aheadRatio * (CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_AHEAD_CLOSE_FRACTION -
+        CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_AHEAD_SPEED_FRACTION);
     return clamp(
       playerSpeed * aheadFraction,
       maxSpeed * CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_MIN_SPEED_FRACTION,
@@ -366,7 +364,10 @@ export class BumpJumpEnemies {
         ? clamp((desiredAcceleration + CONFIG.CAR.DRAG) /
           (CONFIG.CAR.ACCELERATION + CONFIG.CAR.DRAG), 0, 1) : 0;
       const brake = desiredAcceleration < 0
-        ? clamp((-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING, 0, 0.45) : 0;
+        ? clamp(
+          (-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING,
+          0, ai.isBoxTruck ? 0.7 : 0.45
+        ) : 0;
       const steer = ai.isSemi ? 0 : clamp(
         (ai.targetOffset - car.lane) * ai.steeringGain,
         -0.85, 0.85
