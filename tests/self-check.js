@@ -1359,8 +1359,8 @@ function checkTrafficFleetModelsAndDimensions() {
       assert.equal(model.userData.wheels.length, 18,
         'semi has a steerable front axle and tandem dual-wheel tractor/trailer axles');
     } else if (spec.kind === 'box-truck') {
-      assert.equal(model.userData.wheels.length, 6,
-        'box truck has a front axle and tandem rear wheels');
+      assert.equal(model.userData.wheels.length, 10,
+        'box truck has a front axle and tandem dual-wheel rear axles');
     } else {
       assert.equal(model.userData.wheels.length, 4,
         spec.id + ' has four road wheels');
