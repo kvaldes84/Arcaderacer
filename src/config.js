@@ -86,6 +86,7 @@ export const CONFIG = Object.freeze({
     lateralPenalty: 1.2,
     hysteresis: 0.15,
     racingLinePenalty: 0.22,
+    trafficLaneHoldPenalty: 24, // Keep traffic in its lane unless a real obstacle makes a safe lane change necessary.
     offroadPenalty: 5000,
     trafficCollisionPenalty: 10000,
     racerSoftPenalty: 24,
