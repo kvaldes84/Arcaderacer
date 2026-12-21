@@ -1677,14 +1677,23 @@ function checkBumpJumpEnemyField() {
     z: 180, vehicleType: 'box-truck',
     bumpJumpAI: { isSemi: false, isBoxTruck: true, spawnMile: 0 }
   };
-  assert.equal(first.targetSpeedFor(box, 0, 76),
-    76 * (1 - (180 / 320) * (1 - 0.08)),
-    'box truck slowdown scales with its forward spawn distance');
-  const farBox = { ...box, z: 320 };
-  const farBoxSpeed = first.targetSpeedFor(farBox, 0, 76);
-  const playerDistanceToCatch = 320 / (1 - farBoxSpeed / 76);
-  assert.ok(playerDistanceToCatch < CONFIG.GAME.GAME_UNITS_PER_MILE * 0.25,
-    'even the farthest box-truck spawn can be caught within a quarter mile');
+  assert.equal(first.targetSpeedFor(box, 0, 76), 76 * 0.08,
+    'a box truck ahead commits to a slow blocker pace');
+  const farBoxField = new BumpJumpEnemies(makePool(), scene);
+  const farBox = farBoxField.createPooledCar(6);
+  farBoxField.activate(farBox, 320, -2.5, 0, 76, 0);
+  const boxPlayer = { distance: 0, lateral: 0, lateralVelocity: 0, steer: 0, speed: 76 };
+  let boxCatchDistance = Infinity;
+  for (let step = 0; step < 60 * 6; step++) {
+    boxPlayer.distance += 76 / 60;
+    farBoxField.update(1 / 60, boxPlayer);
+    if (farBox.z <= boxPlayer.distance) {
+      boxCatchDistance = boxPlayer.distance;
+      break;
+    }
+  }
+  assert.ok(boxCatchDistance < CONFIG.GAME.GAME_UNITS_PER_MILE * 0.25,
+    'a far-spawned box truck is caught through its speed controller within a quarter mile');
   assert.equal(first.targetSpeedFor({ ...box, bumpJumpAI: { isSemi: true, spawnMile: 0 } }, 0, 76),
     76 * 0.80, 'semi speed remains fixed at 80%');
 
