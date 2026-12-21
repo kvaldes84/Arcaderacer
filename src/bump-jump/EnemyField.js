@@ -154,7 +154,12 @@ export class BumpJumpEnemies {
 
     const gap = playerDistance - car.z; // Positive means this opponent is behind.
     if (ai.isBoxTruck && gap < 0) {
-      return Math.max(0, playerSpeed * CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION);
+      const boxAheadRatio = clamp(
+        -gap / CONFIG.BUMP_JUMP.ENEMIES.AHEAD_SLOWDOWN_GAP_SCALE, 0, 1
+      );
+      const boxSpeedFraction = 1 - boxAheadRatio *
+        (1 - CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION);
+      return Math.max(0, playerSpeed * boxSpeedFraction);
     }
     if (gap >= 0) {
       const catchup = gap / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE * maxSpeed;
