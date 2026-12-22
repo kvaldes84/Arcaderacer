@@ -77,6 +77,7 @@ export const CONFIG = Object.freeze({
       SECOND_MILE_COUNT: 3,
       LATER_MILE_COUNT: 4,
       SPAWN_AHEAD_MIN: 180,
+      BOX_TRUCK_SPAWN_AHEAD_MIN: 120,
       SPAWN_SPACING: 58,
       SPAWN_JITTER: 24,
       SPAWN_BEHIND_MIN: 6,
