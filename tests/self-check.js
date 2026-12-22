@@ -1645,8 +1645,10 @@ function checkBumpJumpEnemyField() {
   assert.ok(openingCars.every(car => car.physics.speed === 55),
     'ordinary cars start at the player current speed');
   const openingBoxTrucks = opening.filter(car => car.vehicleType === 'box-truck');
-  assert.ok(openingBoxTrucks.every(car => car.z > 0),
-    'box trucks retain their forward spawn positions');
+  assert.equal(openingBoxTrucks.length, 1,
+    'the opening batch always includes one visible box truck');
+  assert.ok(openingBoxTrucks.every(car => car.z >= CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_SPAWN_AHEAD_MIN),
+    'box truck spawns ahead of the player at the closer visibility distance');
   assert.ok(openingBoxTrucks.every(car => car.physics.speed === CONFIG.CAR.MAX_SPEED),
     'box trucks spawn at full speed');
 
@@ -1815,9 +1817,11 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(player.physics.speed, 60 - CONFIG.BUMP_JUMP.COLLISIONS.FRONT_SPEED_LOSS,
     'player rear-ending an opponent is penalized instead of pushing the opponent forward');
   assert.equal(front.physics.speed, 60,
-    'front opponent receives no sustained forward push from a rear impact');
-  assert.equal(front.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.REAR_LATERAL_IMPULSE,
-    'the struck opponent receives one lateral impact toward the outer road edge');
+    'front opponent keeps its speed after the player rear impact');
+  assert.equal(front.physics.lateralVelocity, 0,
+    'rear impact does not add a sideways impulse to the struck opponent');
+  assert.equal(front.physics.spin, 0,
+    'rear impact does not add lateral spin to the struck opponent');
   assert.equal(unrelatedFront.physics.speed, 55,
     'unrelated opponents receive no speed impulse from another pair collision');
   assert.ok(front.z - player.z >= front.halfLength + player.halfLength,
@@ -1830,9 +1834,9 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(struckPlayer.physics.speed, 60 + CONFIG.BUMP_JUMP.COLLISIONS.REAR_SPEED_BOOST,
     'player struck from behind receives a one-time speed boost');
   assert.equal(rear.physics.speed, 60,
-    'rear opponent is not given a timed forward push');
-  assert.equal(rear.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.REAR_LATERAL_IMPULSE,
-    'rear opponent receives a one-time lateral rebound');
+    'rear opponent speed is unchanged by the player rear-impact response');
+  assert.equal(rear.physics.lateralVelocity, 0,
+    'rear impact does not add a sideways impulse to the striking opponent');
 
   system.reset();
   const sidePlayer = make('side-player', 100, 0, 'player', { isPlayer: true });
@@ -1840,6 +1844,14 @@ function checkBumpJumpCollisionResponses() {
   system.update(1 / 60, sidePlayer, [sideEnemy]);
   assert.equal(sideEnemy.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE,
     'the struck car receives the main one-time side impulse');
+  assert.equal(sidePlayer.z, 100,
+    'side impact does not move the striking vehicle forward or backward');
+  assert.equal(sideEnemy.z, 100,
+    'side impact does not move the struck vehicle forward or backward');
+  assert.equal(sidePlayer.physics.speed, 60,
+    'side impact does not alter the striking vehicle speed');
+  assert.equal(sideEnemy.physics.speed, 60,
+    'side impact does not alter the struck vehicle speed');
   assert.equal(sidePlayer.physics.lateralVelocity, -CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND,
     'the striking player receives a substantial opposite lateral rebound');
   assert.ok(Math.abs(sidePlayer.physics.spin) > 0,
@@ -1882,6 +1894,10 @@ function checkBumpJumpCollisionResponses() {
   const semiPlayer = make('semi-player', 100, 0, 'player', { isPlayer: true });
   const semi = make('semi', 100, 1.8, 'semi');
   system.update(1 / 60, semiPlayer, [semi]);
+  assert.equal(semiPlayer.z, 100,
+    'side contact with a semi does not move the player longitudinally');
+  assert.equal(semi.z, 100,
+    'side contact does not move the semi longitudinally');
   assert.equal(semi.physics.lateralVelocity, 0, 'semi remains immune to lateral impact');
   assert.equal(semi.lane, 1.8, 'semi stays in its original lane');
   assert.ok(semiPlayer.physics.lateralVelocity < -CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE + 1,
@@ -1920,8 +1936,8 @@ function checkBumpJumpCollisionResponses() {
     'rear NPC loses speed after ramming another opponent');
   assert.equal(frontNpc.physics.speed, 60 + CONFIG.BUMP_JUMP.COLLISIONS.REAR_SPEED_BOOST,
     'front NPC receives a one-time speed transfer from a rear impact');
-  assert.equal(frontNpc.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.REAR_LATERAL_IMPULSE,
-    'front NPC also receives a one-time lateral impact');
+  assert.equal(frontNpc.physics.lateralVelocity, 0,
+    'rear NPC contact does not create an unwanted diagonal lateral impact');
   assert.equal(unrelated.physics.speed, 55,
     'a separate opponent receives no speed change from an unrelated collision');
 
@@ -1937,6 +1953,8 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(chainMiddle.physics.speed,
     60 + CONFIG.BUMP_JUMP.COLLISIONS.REAR_SPEED_BOOST,
     'the directly struck middle vehicle receives one speed transfer');
+  assert.equal(chainMiddle.physics.lateralVelocity, 0,
+    'rear chain contact remains longitudinal only');
   assert.equal(chainFront.physics.speed, 60,
     'the middle vehicle cannot transfer its bump into the next opponent');
 
@@ -1945,6 +1963,10 @@ function checkBumpJumpCollisionResponses() {
   const sideFront = make('side-front', 300, 1.8);
   system.update(1 / 60, make('far-player-2', 0, 0, 'player', { isPlayer: true }),
     [sideRear, sideFront]);
+  assert.equal(sideRear.z, 300,
+    'NPC side contact does not move the first vehicle longitudinally');
+  assert.equal(sideFront.z, 300,
+    'NPC side contact does not move the second vehicle longitudinally');
   assert.equal(sideFront.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE,
     'NPC side contact applies the main outward impulse');
   assert.equal(sideRear.physics.lateralVelocity, -CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND,
