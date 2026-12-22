@@ -275,7 +275,7 @@ export class BumpJumpEnemies {
     if (ai.attackCooldownRemaining > 0) {
       const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
         car.halfWidth - 0.4;
-      // Hold the current line during the brief impact recovery window. The
+      // Hold the current line during the brief post-impact interval. The
       // knockback must play out before the AI attempts another steering correction.
       ai.targetOffset = clamp(car.lane, -roadLimit, roadLimit);
       ai.attackCommitted = false;
