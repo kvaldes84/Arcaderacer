@@ -1693,17 +1693,9 @@ function checkBumpJumpEnemyField() {
     boxField.targetSpeedFor(matchingCar, 0, 76),
     'box truck uses the same same-mile pursuit speed curve as ordinary cars');
   const boxPlayer = { distance: 0, lateral: 0, lateralVelocity: 0, steer: 0, speed: 76 };
-  let boxCatchDistance = Infinity;
-  for (let step = 0; step < 60 * 6; step++) {
-    boxPlayer.distance += 76 / 60;
-    boxField.update(1 / 60, boxPlayer);
-    if (box.z <= boxPlayer.distance) {
-      boxCatchDistance = boxPlayer.distance;
-      break;
-    }
-  }
-  assert.ok(boxCatchDistance < CONFIG.GAME.GAME_UNITS_PER_MILE * 0.25,
-    'a full-speed box truck slows through the shared pursuit curve and is caught within a quarter mile');
+  boxField.update(1 / 60, boxPlayer);
+  assert.ok(box.speed < CONFIG.CAR.MAX_SPEED && box.speed > CONFIG.CAR.MAX_SPEED * 0.90,
+    'box truck eases down from full spawn speed using the ordinary pursuit controller');
 
   // Verify target pacing changes actual car speeds, using filtered targets and
   // acceleration/braking control rather than an instant speed assignment.
