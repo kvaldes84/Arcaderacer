@@ -107,14 +107,15 @@ export class BumpJumpCollisionSystem {
     }
   }
 
-  // An impact is a one-time change to lateral velocity and spin. There is no
-  // timed force, position conveyor, or repeated nudge during cooldown.
+  // Bump & Jump knockback is separate from steer-driven lateral velocity so
+  // an impact can carry a vehicle outward while steering remains controllable.
   impulse(vehicle, direction, magnitude, spinMagnitude = 0) {
     if (vehicle.vehicleType === 'semi') return;
     const scale = vehicle.vehicleType === 'box-truck'
       ? this.config.TRUCK_LATERAL_SCALE : 1;
-    vehicle.physics.lateralVelocity = clamp(
-      vehicle.physics.lateralVelocity + direction * magnitude * scale,
+    vehicle.physics.impactLateralVelocity = clamp(
+      (vehicle.physics.impactLateralVelocity || 0) +
+        direction * magnitude * scale,
       -this.config.MAX_LATERAL_VELOCITY,
       this.config.MAX_LATERAL_VELOCITY
     );
@@ -200,6 +201,24 @@ export class BumpJumpCollisionSystem {
     return a;
   }
 
+  sideImpactScale(aggressor, hit) {
+    // The original Bump 'n' Jump instructions describe heavier side impacts
+    // at higher speed, with weaker outcomes for glancing contact angles.
+    const speedRatio = clamp(
+      aggressor.physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1
+    );
+    const sideDominance = clamp(
+      Math.abs(hit.laneGap) / Math.max(hit.xLimit, 1e-6), 0, 1
+    );
+    const longitudinalDominance = clamp(
+      Math.abs(hit.zGap) / Math.max(hit.zLimit, 1e-6), 0, 1
+    );
+    const glancingRatio = sideDominance > 1e-6
+      ? longitudinalDominance / sideDominance : 1;
+    const angleScale = clamp(1 - 0.3 * glancingRatio, 0.7, 1);
+    return (0.55 + 0.45 * speedRatio) * angleScale;
+  }
+
   resolveSideBump(a, b, hit) {
     this.impactedThisStep.add(a.id);
     this.impactedThisStep.add(b.id);
@@ -210,23 +229,24 @@ export class BumpJumpCollisionSystem {
     const aggressor = this.determineAggressor(a, b, direction);
     const struck = aggressor === a ? b : a;
     const pushDirection = aggressor === a ? direction : -direction;
+    const impactScale = this.sideImpactScale(aggressor, hit);
 
     this.separateSide(a, b, hit, direction);
 
     if (struck.vehicleType === 'semi') {
       // The semi remains fixed, but a vehicle that strikes it still rebounds.
       this.impulse(
-        aggressor, -pushDirection, this.config.SIDE_IMPULSE,
-        this.config.SIDE_SPIN_IMPULSE
+        aggressor, -pushDirection, this.config.SIDE_IMPULSE * impactScale,
+        this.config.SIDE_SPIN_IMPULSE * impactScale
       );
     } else {
       this.impulse(
-        struck, pushDirection, this.config.SIDE_IMPULSE,
-        this.config.SIDE_SPIN_IMPULSE
+        struck, pushDirection, this.config.SIDE_IMPULSE * impactScale,
+        this.config.SIDE_SPIN_IMPULSE * impactScale
       );
       this.impulse(
-        aggressor, -pushDirection, this.config.OPPOSITE_REBOUND,
-        this.config.REBOUND_SPIN_IMPULSE
+        aggressor, -pushDirection, this.config.OPPOSITE_REBOUND * impactScale,
+        this.config.REBOUND_SPIN_IMPULSE * impactScale
       );
     }
 
