@@ -136,8 +136,12 @@ export class BumpJumpEnemies {
           trailingCarIndex * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_BEHIND_SPACING;
         trailingCarIndex++;
       } else {
-        z = playerDistance + CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN +
-          i * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_SPACING +
+        const spawnAhead = typeIndex === 6
+          ? CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_SPAWN_AHEAD_MIN
+          : CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN;
+        const spacingIndex = typeIndex === 6 ? 0 : i;
+        z = playerDistance + spawnAhead +
+          spacingIndex * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_SPACING +
           seededRange(this.rng, 0, CONFIG.BUMP_JUMP.ENEMIES.SPAWN_JITTER);
       }
       this.activate(car, z, lane, mileIndex, playerSpeed, playerDistance);
