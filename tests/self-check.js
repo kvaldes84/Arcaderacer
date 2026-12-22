@@ -1913,8 +1913,8 @@ function checkBumpJumpCollisionResponses() {
   const glancingEnemy = make('glancing-enemy', 103, 1.8);
   system.update(1 / 60, glancingPlayer, [glancingEnemy]);
   const glancingAngleScale = 1 - 0.3 * ((3 / 4.6) / (1.8 / 2.5));
-  assert.equal(glancingEnemy.physics.impactLateralVelocity,
-    expectedSideImpulse * glancingAngleScale,
+  assert.ok(Math.abs(glancingEnemy.physics.impactLateralVelocity -
+    expectedSideImpulse * glancingAngleScale) < 1e-9,
     'a glancing side contact produces less knockback than a square side impact');
 
   system.reset();
