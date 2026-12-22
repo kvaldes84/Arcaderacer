@@ -139,7 +139,7 @@ export class BumpJumpEnemies {
         const spawnAhead = typeIndex === 6
           ? CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_SPAWN_AHEAD_MIN
           : CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN;
-        const spacingIndex = typeIndex === BOX_TRUCK_TYPE_INDEX ? 0 : i;
+        const spacingIndex = typeIndex === 6 ? 0 : i;
         z = playerDistance + spawnAhead +
           spacingIndex * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_SPACING +
           seededRange(this.rng, 0, CONFIG.BUMP_JUMP.ENEMIES.SPAWN_JITTER);
