@@ -79,10 +79,12 @@ export class BumpJumpEnemies {
     car.physics.lateral = lane;
     const isSemi = car.vehicleType === 'semi';
     const isBoxTruck = car.vehicleType === 'box-truck';
+    // Box trucks enter at full pace, then use the same gap-based pursuit
+    // governor as ordinary cars. Only semis retain a fixed, slower speed role.
     const initialSpeed = isSemi
       ? CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION
       : isBoxTruck
-        ? CONFIG.CAR.MAX_SPEED * 0.94
+        ? CONFIG.CAR.MAX_SPEED
         : clamp(playerSpeed, 0, CONFIG.CAR.MAX_SPEED);
     car.physics.speed = initialSpeed;
     car.speed = initialSpeed;
@@ -102,12 +104,8 @@ export class BumpJumpEnemies {
       phase: 'PURSUE',
       attackCooldownRemaining: 0,
       sideCommitRemaining: 0,
-      filteredTargetSpeed: isBoxTruck && z > playerDistance
-        ? playerSpeed * CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION
-        : initialSpeed,
+      filteredTargetSpeed: initialSpeed,
       targetSpeed: initialSpeed,
-      forwardBoostRemaining: 0,
-      forwardBoostAmount: 0,
       steeringGain: isSemi ? 0 : (isBoxTruck ? 0.19 : 0.28)
     };
     car.model.visible = true;
@@ -156,9 +154,6 @@ export class BumpJumpEnemies {
     }
 
     const gap = playerDistance - car.z; // Positive means this opponent is behind.
-    if (ai.isBoxTruck && gap < 0) {
-      return Math.max(0, playerSpeed * CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_AHEAD_SPEED_FRACTION);
-    }
     if (gap >= 0) {
       const catchup = gap / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE * maxSpeed;
       return clamp(
@@ -337,22 +332,14 @@ export class BumpJumpEnemies {
 
       ai.attackCooldownRemaining = Math.max(0, ai.attackCooldownRemaining - dt);
       ai.sideCommitRemaining = Math.max(0, ai.sideCommitRemaining - dt);
-      ai.forwardBoostRemaining = Math.max(0, ai.forwardBoostRemaining - dt);
-      const forwardBoost = ai.forwardBoostRemaining > 0
-        ? ai.forwardBoostAmount * (ai.forwardBoostRemaining /
-          CONFIG.BUMP_JUMP.COLLISIONS.FORWARD_BOOST_HOLD_SECONDS)
-        : 0;
       const pursuitSpeedCap = ai.isSemi
         ? CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION
         : CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_SPEED_FRACTION;
-      ai.targetSpeed = clamp(
-        ai.filteredTargetSpeed + forwardBoost,
-        0, pursuitSpeedCap
-      );
+      ai.targetSpeed = clamp(ai.filteredTargetSpeed, 0, pursuitSpeedCap);
       const speedError = ai.targetSpeed - car.physics.speed;
       let desiredAcceleration = clamp(
         speedError * (1.8 + ai.aggression * 0.35),
-        -CONFIG.CAR.BRAKING * (ai.isBoxTruck ? CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_BRAKING_FRACTION : 0.45),
+        -CONFIG.CAR.BRAKING * 0.45,
         CONFIG.CAR.ACCELERATION
       );
       // A trailing pursuer mirrors positive player acceleration as well as
@@ -366,7 +353,7 @@ export class BumpJumpEnemies {
       const brake = desiredAcceleration < 0
         ? clamp(
           (-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING,
-          0, ai.isBoxTruck ? CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_BRAKING_FRACTION : 0.45
+          0, 0.45
         ) : 0;
       const steer = ai.isSemi ? 0 : clamp(
         (ai.targetOffset - car.lane) * ai.steeringGain,
