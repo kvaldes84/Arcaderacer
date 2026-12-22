@@ -628,7 +628,10 @@ export class Game {
     const previousLateral = this.physics.lateral;
     const previousSpeed = this.physics.speed;
     const barrierImpactBefore = this.physics.barrierImpactSerial;
-    const result = this.physics.update(dt, controls);
+    const result = this.physics.update(dt, {
+      ...controls,
+      impactLateralResponse: CONFIG.BUMP_JUMP.COLLISIONS.IMPACT_LATERAL_RESPONSE
+    });
     this.distance += this.physics.speed * dt;
     if (this.physics.barrierImpactSerial !== barrierImpactBefore) {
       this.endBumpJump('RAIL');
