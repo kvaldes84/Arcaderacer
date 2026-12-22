@@ -1844,6 +1844,20 @@ function checkBumpJumpCollisionResponses() {
     'unrelated opponents receive no speed impulse from another pair collision');
   assert.ok(front.z - player.z >= front.halfLength + player.halfLength,
     'rear-end body overlap is corrected once at impact');
+  assert.equal(front.bumpJumpAI.attackCooldownRemaining,
+    CONFIG.BUMP_JUMP.COLLISIONS.ATTACK_RECOVERY_SECONDS,
+    'rear-end contact retains the existing shorter AI recovery time');
+
+  system.reset();
+  const minimumPlayerSpeed = CONFIG.CAR.MAX_SPEED *
+    CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_MIN_SPEED_FRACTION;
+  const slowPlayer = make('slow-player', 100, 0, 'player', {
+    isPlayer: true, speed: minimumPlayerSpeed + 5
+  });
+  const slowPlayerTarget = make('slow-player-target', 102, 0);
+  system.update(1 / 60, slowPlayer, [slowPlayerTarget]);
+  assert.equal(slowPlayer.physics.speed, minimumPlayerSpeed,
+    'a Bump & Jump player rear-ending an opponent cannot fall below the NPC pursuit minimum');
 
   system.reset();
   const struckPlayer = make('struck-player', 105, 0, 'player', { isPlayer: true });
@@ -1952,8 +1966,8 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(attacker.bumpJumpAI.attackCommitted, false,
     'attacker leaves its committed strike state after impact');
   assert.equal(attacker.bumpJumpAI.attackCooldownRemaining,
-    CONFIG.BUMP_JUMP.COLLISIONS.ATTACK_RECOVERY_SECONDS,
-    'attacker receives only a short recovery window before it can attack again');
+    CONFIG.BUMP_JUMP.COLLISIONS.SIDE_BUMP_RECOVERY_SECONDS,
+    'an NPC waits slightly longer after a side bump before attacking again');
 
   system.reset();
   const semiAhead = make('semi-ahead', 102, 0, 'semi');
