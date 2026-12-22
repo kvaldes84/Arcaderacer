@@ -4,8 +4,7 @@ import { Physics } from '../physics.js';
 import { createRng, seededRange } from '../rng/mulberry32.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5]);
-const BOX_TRUCK_TYPE_INDEX = 6;
+const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
 const PLAN_INTERVAL = 1 / 10;
 const PACE_INTERVAL = 1 / 10;
 const PLAYER_PREDICTION_TIME = 0.42;
@@ -127,10 +126,8 @@ export class BumpJumpEnemies {
     let trailingCarIndex = 0;
     for (let i = 0; i < count; i++) {
       const isSemiSpawn = i === semiIndex;
-      const isBoxTruckSpawn = !isSemiSpawn && i === 0;
-      const typeIndex = isSemiSpawn ? 7 : isBoxTruckSpawn
-        ? BOX_TRUCK_TYPE_INDEX
-        : RANDOM_CAR_TYPES[Math.floor(this.rng() * RANDOM_CAR_TYPES.length)];
+      const typeIndex = isSemiSpawn ? 7 :
+        RANDOM_CAR_TYPES[Math.floor(this.rng() * RANDOM_CAR_TYPES.length)];
       const car = this.createPooledCar(typeIndex);
       const lane = lanes[i % lanes.length];
       let z;
@@ -139,7 +136,7 @@ export class BumpJumpEnemies {
           trailingCarIndex * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_BEHIND_SPACING;
         trailingCarIndex++;
       } else {
-        const spawnAhead = typeIndex === BOX_TRUCK_TYPE_INDEX
+        const spawnAhead = typeIndex === 6
           ? CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_SPAWN_AHEAD_MIN
           : CONFIG.BUMP_JUMP.ENEMIES.SPAWN_AHEAD_MIN;
         const spacingIndex = typeIndex === BOX_TRUCK_TYPE_INDEX ? 0 : i;
