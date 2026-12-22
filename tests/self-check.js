@@ -1764,6 +1764,13 @@ function checkBumpJumpEnemyField() {
     'attacker marks a committed side-bump approach when in striking range');
   assert.equal(attacker.bumpJumpAI.phase, 'STRIKE',
     'pursuit controller exposes a strike phase distinct from flank and recovery');
+  attacker.bumpJumpAI.attackCooldownRemaining = 0.5;
+  attacker.bumpJumpAI.planRemaining = 0;
+  attackField.planAttack(attacker, attackPlayer, attackCars);
+  assert.equal(attacker.bumpJumpAI.targetOffset, attacker.lane,
+    'an opponent holds its current line during the brief post-impact knockback window');
+  assert.equal(attacker.bumpJumpAI.phase, 'RECOVER',
+    'post-impact recovery does not immediately counter-steer toward the road center');
 
   const countBeforeSecondMile = first.getActive().length;
   const milePlayer = {
@@ -1796,6 +1803,9 @@ function checkBumpJumpEnemyField() {
 
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
+  const impactSpeedScale = 0.55 + 0.45 * (60 / CONFIG.CAR.MAX_SPEED);
+  const expectedSideImpulse = CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE * impactSpeedScale;
+  const expectedRebound = CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND * impactSpeedScale;
   const make = (id, z, lane, type = 'sedan', options = {}) => {
     const physics = new Physics();
     physics.lateral = lane;
@@ -1850,8 +1860,10 @@ function checkBumpJumpCollisionResponses() {
   const sidePlayer = make('side-player', 100, 0, 'player', { isPlayer: true });
   const sideEnemy = make('side-enemy', 100, 1.8);
   system.update(1 / 60, sidePlayer, [sideEnemy]);
-  assert.equal(sideEnemy.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE,
-    'the struck car receives the main one-time side impulse');
+  assert.equal(sideEnemy.physics.impactLateralVelocity, expectedSideImpulse,
+    'the struck car receives a speed-scaled lateral knockback impulse');
+  assert.equal(sideEnemy.physics.lateralVelocity, 0,
+    'impact knockback is separate from steer-driven lateral velocity');
   assert.equal(sidePlayer.z, 100,
     'side impact does not move the striking vehicle forward or backward');
   assert.equal(sideEnemy.z, 100,
@@ -1860,8 +1872,8 @@ function checkBumpJumpCollisionResponses() {
     'side impact does not alter the striking vehicle speed');
   assert.equal(sideEnemy.physics.speed, 60,
     'side impact does not alter the struck vehicle speed');
-  assert.equal(sidePlayer.physics.lateralVelocity, -CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND,
-    'the striking player receives a substantial opposite lateral rebound');
+  assert.equal(sidePlayer.physics.impactLateralVelocity, -expectedRebound,
+    'the striking player receives a speed-scaled opposite lateral rebound');
   assert.ok(Math.abs(sidePlayer.physics.spin) > 0,
     'side impact produces a one-time rotational response on the striking car');
   assert.ok(Math.abs(sideEnemy.physics.spin) > 0,
@@ -1873,8 +1885,8 @@ function checkBumpJumpCollisionResponses() {
   // A pair still inside its cooldown cannot create a repeated position shove.
   const playerLaneAfterHit = sidePlayer.lane;
   const enemyLaneAfterHit = sideEnemy.lane;
-  const playerVelocityAfterHit = sidePlayer.physics.lateralVelocity;
-  const enemyVelocityAfterHit = sideEnemy.physics.lateralVelocity;
+  const playerVelocityAfterHit = sidePlayer.physics.impactLateralVelocity;
+  const enemyVelocityAfterHit = sideEnemy.physics.impactLateralVelocity;
   sideEnemy.lane = sideEnemy.physics.lateral = sideEnemy.prevLane = sidePlayer.lane + 0.5;
   sidePlayer.prevLane = sidePlayer.lane;
   system.update(1 / 60, sidePlayer, [sideEnemy]);
@@ -1882,21 +1894,21 @@ function checkBumpJumpCollisionResponses() {
     'cooldown does not keep pushing the striking vehicle sideways');
   assert.equal(sideEnemy.lane, sidePlayer.lane + 0.5,
     'cooldown does not keep pushing the struck vehicle sideways');
-  assert.equal(sidePlayer.physics.lateralVelocity, playerVelocityAfterHit,
+  assert.equal(sidePlayer.physics.impactLateralVelocity, playerVelocityAfterHit,
     'cooldown does not apply a second rebound impulse');
-  assert.equal(sideEnemy.physics.lateralVelocity, enemyVelocityAfterHit,
+  assert.equal(sideEnemy.physics.impactLateralVelocity, enemyVelocityAfterHit,
     'cooldown does not apply a second strike impulse');
 
   system.reset();
   const truckPlayer = make('truck-player', 100, 0, 'player', { isPlayer: true });
   const truck = make('truck', 100, 1.8, 'box-truck');
   system.update(1 / 60, truckPlayer, [truck]);
-  assert.equal(truck.physics.lateralVelocity,
-    CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE * CONFIG.BUMP_JUMP.COLLISIONS.TRUCK_LATERAL_SCALE,
-    'box truck receives half-strength side impact');
-  assert.equal(truckPlayer.physics.lateralVelocity,
-    -CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND,
-    'player still receives the opposite half of a box-truck side collision');
+  assert.equal(truck.physics.impactLateralVelocity,
+    expectedSideImpulse * CONFIG.BUMP_JUMP.COLLISIONS.TRUCK_LATERAL_SCALE,
+    'box truck receives half-strength speed-scaled knockback');
+  assert.equal(truckPlayer.physics.impactLateralVelocity,
+    -expectedRebound,
+    'player receives a substantial opposite rebound from the box truck');
 
   system.reset();
   const semiPlayer = make('semi-player', 100, 0, 'player', { isPlayer: true });
@@ -1908,17 +1920,17 @@ function checkBumpJumpCollisionResponses() {
     'side contact does not move the semi longitudinally');
   assert.equal(semi.physics.lateralVelocity, 0, 'semi remains immune to lateral impact');
   assert.equal(semi.lane, 1.8, 'semi stays in its original lane');
-  assert.ok(semiPlayer.physics.lateralVelocity < -CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE + 1,
+  assert.ok(semiPlayer.physics.impactLateralVelocity < -expectedSideImpulse + 1,
     'striking a semi produces a strong rebound rather than moving the semi');
 
   system.reset();
   const playerStruckByNpc = make('player-struck-by-npc', 100, 0, 'player', { isPlayer: true });
   const attacker = make('attacking-enemy', 100, 1.8, 'sedan', { attackCommitted: true });
   system.update(1 / 60, playerStruckByNpc, [attacker]);
-  assert.ok(playerStruckByNpc.physics.lateralVelocity < -CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE + 1,
-    'an attacking opponent transfers the main lateral impulse to the player');
-  assert.equal(attacker.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND,
-    'opponent receives a meaningful opposite impulse and can re-engage');
+  assert.ok(playerStruckByNpc.physics.impactLateralVelocity < -expectedSideImpulse + 1,
+    'an attacking opponent transfers the main lateral knockback to the player');
+  assert.equal(attacker.physics.impactLateralVelocity, expectedRebound,
+    'opponent receives a meaningful opposite knockback and can re-engage');
   assert.equal(attacker.bumpJumpAI.attackCommitted, false,
     'attacker leaves its committed strike state after impact');
   assert.equal(attacker.bumpJumpAI.attackCooldownRemaining,
@@ -1975,10 +1987,30 @@ function checkBumpJumpCollisionResponses() {
     'NPC side contact does not move the first vehicle longitudinally');
   assert.equal(sideFront.z, 300,
     'NPC side contact does not move the second vehicle longitudinally');
-  assert.equal(sideFront.physics.lateralVelocity, CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE,
-    'NPC side contact applies the main outward impulse');
-  assert.equal(sideRear.physics.lateralVelocity, -CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND,
-    'NPC side contact also applies the opposite impulse to the other vehicle');
+  assert.equal(sideFront.physics.impactLateralVelocity, expectedSideImpulse,
+    'NPC side contact applies the speed-scaled outward knockback');
+  assert.equal(sideRear.physics.impactLateralVelocity, -expectedRebound,
+    'NPC side contact also applies opposite knockback to the other vehicle');
+
+  system.reset();
+  const bumper = make('rail-bumper', 500, 0.1, 'player', { isPlayer: true });
+  const railVictim = make('rail-victim', 500, 2.2);
+  system.update(1 / 60, bumper, [railVictim]);
+  let knockbackSteps = 0;
+  while (knockbackSteps < 240 && railVictim.physics.barrierImpactSerial === 0) {
+    railVictim.physics.update(1 / 60, {
+      steer: 0,
+      throttle: 0,
+      vehicleHalfWidth: railVictim.halfWidth,
+      impactLateralResponse: CONFIG.BUMP_JUMP.COLLISIONS.IMPACT_LATERAL_RESPONSE
+    });
+    railVictim.lane = railVictim.physics.lateral;
+    knockbackSteps++;
+  }
+  assert.equal(railVictim.physics.barrierImpactSerial, 1,
+    'a fast, clean side bump carries a car into the barrier instead of damping away harmlessly');
+  assert.ok(knockbackSteps < 120,
+    'a fast side bump reaches the barrier in a playable time window');
 }
 function checkPureSimulationAndSeedDeterminism() {
   const pureFiles = [
