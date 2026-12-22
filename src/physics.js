@@ -10,6 +10,7 @@ export class Physics {
     this.steer = 0;
     this.spin = 0;
     this.lateralVelocity = 0;
+    this.impactLateralVelocity = 0;
     this.cooldown = 0;
     this.barrierCooldown = 0;
     this.barrierImpactSerial = 0;
@@ -22,6 +23,7 @@ export class Physics {
     this.steer = 0;
     this.spin = 0;
     this.lateralVelocity = 0;
+    this.impactLateralVelocity = 0;
     this.cooldown = 0;
     this.barrierCooldown = 0;
     this.barrierImpactSerial = 0;
@@ -77,7 +79,17 @@ export class Physics {
     this.lateralVelocity = damp(
       this.lateralVelocity, targetLateralSpeed, c.LATERAL_RESPONSE, dt
     );
-    this.lateral += (this.lateralVelocity + this.spin) * dt;
+    // Bump & Jump uses a separate, slower-decaying knockback component.
+    // Normal steering stays responsive while collision momentum persists.
+    const impactResponse = Number.isFinite(controls.impactLateralResponse)
+      ? Math.max(0.01, controls.impactLateralResponse)
+      : c.LATERAL_RESPONSE;
+    this.impactLateralVelocity = damp(
+      this.impactLateralVelocity, 0, impactResponse, dt
+    );
+    this.lateral += (
+      this.lateralVelocity + this.impactLateralVelocity + this.spin
+    ) * dt;
     this.spin = damp(this.spin, 0, 3.5, dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.barrierCooldown = Math.max(0, this.barrierCooldown - dt);
@@ -87,7 +99,9 @@ export class Physics {
       : CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth;
     if (Math.abs(this.lateral) > barrierLimit) {
       const side = Math.sign(this.lateral);
-      const outwardSpeed = (this.lateralVelocity + this.spin) * side;
+      const outwardSpeed = (
+        this.lateralVelocity + this.impactLateralVelocity + this.spin
+      ) * side;
       this.lateral = side * barrierLimit;
       if (outwardSpeed > 0) {
         // Every barrier rebound produces the existing visual spin response,
@@ -98,6 +112,7 @@ export class Physics {
           this.barrierCooldown = c.BARRIER_IMPACT_COOLDOWN;
         }
         this.lateralVelocity = -side * Math.max(3, Math.abs(outwardSpeed) * 0.35);
+        this.impactLateralVelocity = 0;
         this.spin = -side * c.BARRIER_IMPACT_SPIN;
       }
     }
