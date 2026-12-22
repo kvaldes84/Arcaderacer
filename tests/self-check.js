@@ -1939,14 +1939,14 @@ function checkBumpJumpCollisionResponses() {
   const chainFront = make('chain-front', 204, 0);
   system.update(1 / 60, make('far-chain-player', 0, 0, 'player', { isPlayer: true }),
     [chainRear, chainMiddle, chainFront]);
-  assert.equal(chainRear.physics.speed, 60,
-    'an unstruck rear vehicle does not receive a chained impulse');
-  assert.equal(chainMiddle.physics.speed,
+  assert.equal(chainRear.physics.speed,
     60 - CONFIG.BUMP_JUMP.COLLISIONS.FRONT_SPEED_LOSS,
-    'the direct rear rammer receives the one-time collision penalty');
-  assert.equal(chainFront.physics.speed,
+    'the directly involved rear vehicle receives the one-time collision penalty');
+  assert.equal(chainMiddle.physics.speed,
     60 + CONFIG.BUMP_JUMP.COLLISIONS.REAR_SPEED_BOOST,
-    'only the direct front target receives the one-time speed transfer');
+    'the directly struck middle vehicle receives one speed transfer');
+  assert.equal(chainFront.physics.speed, 60,
+    'the middle vehicle cannot transfer its bump into the next opponent');
 
   system.reset();
   const sideRear = make('side-rear', 300, 0);
