@@ -50,6 +50,30 @@ export class BumpJumpCollisionSystem {
         this.resolveVehiclePair(rear, front);
       }
     }
+    // One positional constraint pass removes any remaining overlap in a
+    // packed line. It only runs after impacts and never adds new impulses.
+    this.separatePackedLongitudinal(player, active);
+  }
+
+  separatePackedLongitudinal(player, enemies) {
+    const ordered = [player, ...enemies].sort(
+      (a, b) => (a.prevZ ?? a.z) - (b.prevZ ?? b.z)
+    );
+    let front = ordered[ordered.length - 1];
+    for (let i = ordered.length - 2; i >= 0; i--) {
+      const rear = ordered[i];
+      const lateralGap = Math.abs(front.physics.lateral - rear.physics.lateral);
+      const lateralLimit = front.halfWidth + rear.halfWidth + this.config.CONTACT_MARGIN;
+      if (lateralGap < lateralLimit) {
+        const required = front.halfLength + rear.halfLength +
+          this.config.CONTACT_MARGIN + 0.08;
+        if (front.z - rear.z < required) {
+          rear.z = front.z - required;
+          if ('distance' in rear) rear.distance = rear.z;
+        }
+      }
+      front = rear;
+    }
   }
 
   contactAt(a, b) {
