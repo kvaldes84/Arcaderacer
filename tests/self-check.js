@@ -1900,6 +1900,24 @@ function checkBumpJumpCollisionResponses() {
     'cooldown does not apply a second strike impulse');
 
   system.reset();
+  const slowSidePlayer = make('slow-side-player', 100, 0, 'player', {
+    isPlayer: true, speed: 30
+  });
+  const slowSideEnemy = make('slow-side-enemy', 100, 1.8);
+  system.update(1 / 60, slowSidePlayer, [slowSideEnemy]);
+  assert.ok(slowSideEnemy.physics.impactLateralVelocity < expectedSideImpulse,
+    'a slower striking car produces less lateral knockback');
+
+  system.reset();
+  const glancingPlayer = make('glancing-player', 100, 0, 'player', { isPlayer: true });
+  const glancingEnemy = make('glancing-enemy', 103, 1.8);
+  system.update(1 / 60, glancingPlayer, [glancingEnemy]);
+  const glancingAngleScale = 1 - 0.3 * ((3 / 4.6) / (1.8 / 2.5));
+  assert.equal(glancingEnemy.physics.impactLateralVelocity,
+    expectedSideImpulse * glancingAngleScale,
+    'a glancing side contact produces less knockback than a square side impact');
+
+  system.reset();
   const truckPlayer = make('truck-player', 100, 0, 'player', { isPlayer: true });
   const truck = make('truck', 100, 1.8, 'box-truck');
   system.update(1 / 60, truckPlayer, [truck]);
