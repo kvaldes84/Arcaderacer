@@ -1645,10 +1645,18 @@ function checkBumpJumpEnemyField() {
   assert.ok(openingCars.every(car => car.physics.speed === 55),
     'ordinary cars start at the player current speed');
   const openingBoxTrucks = opening.filter(car => car.vehicleType === 'box-truck');
-  assert.equal(openingBoxTrucks.length, 1,
-    'the opening batch always includes one visible box truck');
   assert.ok(openingBoxTrucks.every(car => car.z >= CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_SPAWN_AHEAD_MIN),
-    'box truck spawns ahead of the player at the closer visibility distance');
+    'randomly selected box trucks spawn ahead of the player at the closer visibility distance');
+
+  const randomizedVehicleCounts = Array.from({ length: 32 }, (_, seed) => {
+    const field = new BumpJumpEnemies(makePool(), scene);
+    return field.reset({ seed: seed + 1, distance: 0, speed: 55 })
+      .filter(car => car.vehicleType === 'box-truck').length;
+  });
+  assert.ok(randomizedVehicleCounts.some(count => count > 0),
+    'box trucks remain selectable through seeded random vehicle selection');
+  assert.ok(randomizedVehicleCounts.some(count => count === 0),
+    'box trucks are not forced into every spawn batch');
   assert.ok(openingBoxTrucks.every(car => car.physics.speed === CONFIG.CAR.MAX_SPEED),
     'box trucks spawn at full speed');
 
