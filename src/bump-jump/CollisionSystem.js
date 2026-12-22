@@ -50,30 +50,6 @@ export class BumpJumpCollisionSystem {
         this.resolveVehiclePair(rear, front);
       }
     }
-    // One positional constraint pass removes any remaining overlap in a
-    // packed line. It only runs after impacts and never adds new impulses.
-    this.separatePackedLongitudinal(player, active);
-  }
-
-  separatePackedLongitudinal(player, enemies) {
-    const ordered = [player, ...enemies].sort(
-      (a, b) => (a.prevZ ?? a.z) - (b.prevZ ?? b.z)
-    );
-    let front = ordered[ordered.length - 1];
-    for (let i = ordered.length - 2; i >= 0; i--) {
-      const rear = ordered[i];
-      const lateralGap = Math.abs(front.physics.lateral - rear.physics.lateral);
-      const lateralLimit = front.halfWidth + rear.halfWidth + this.config.CONTACT_MARGIN;
-      if (lateralGap < lateralLimit) {
-        const required = front.halfLength + rear.halfLength +
-          this.config.CONTACT_MARGIN + 0.08;
-        if (front.z - rear.z < required) {
-          rear.z = front.z - required;
-          if ('distance' in rear) rear.distance = rear.z;
-        }
-      }
-      front = rear;
-    }
   }
 
   contactAt(a, b) {
@@ -211,24 +187,6 @@ export class BumpJumpCollisionSystem {
     return { rear, front };
   }
 
-  railwardDirection(victim, other) {
-    return Math.sign(victim.lane - other.lane) ||
-      Math.sign(victim.lane) ||
-      Math.sign(victim.bumpJumpAI?.targetOffset) ||
-      victim.bumpJumpAI?.preferredPushDirection ||
-      1;
-  }
-
-  applyRearLateralKnockback(victim, other) {
-    if (victim.vehicleType === 'semi') return;
-    this.impulse(
-      victim,
-      this.railwardDirection(victim, other),
-      this.config.REAR_LATERAL_IMPULSE,
-      this.config.REAR_SPIN_IMPULSE
-    );
-  }
-
   determineAggressor(a, b, direction) {
     if (a.bumpJumpAI?.attackCommitted) return a;
     if (b.bumpJumpAI?.attackCommitted) return b;
@@ -285,15 +243,11 @@ export class BumpJumpCollisionSystem {
     }
 
     if (rear === player) {
-      // The player has hit the rear of the opponent: slow the rammer and
-      // deflect the struck car once toward the outer side of the road.
+      // Rear contact is longitudinal only: the rammer loses speed.
       this.setSpeed(player, player.physics.speed - this.config.FRONT_SPEED_LOSS);
-      this.applyRearLateralKnockback(front, player);
     } else {
-      // An opponent has hit the player from behind: the player receives the
-      // original one-time speed boost; the opponent is knocked off-line.
+      // Rear contact is longitudinal only: transfer the one-time speed boost.
       this.setSpeed(player, player.physics.speed + this.config.REAR_SPEED_BOOST);
-      this.applyRearLateralKnockback(rear, player);
     }
     this.beginRecovery(enemy);
   }
@@ -305,9 +259,9 @@ export class BumpJumpCollisionSystem {
       return;
     }
 
+    // Rear contact transfers speed only; neither car receives lateral force.
     this.setSpeed(rear, rear.physics.speed - this.config.FRONT_SPEED_LOSS);
     this.setSpeed(front, front.physics.speed + this.config.REAR_SPEED_BOOST);
-    this.applyRearLateralKnockback(front, rear);
     this.beginRecovery(rear);
     this.beginRecovery(front);
   }
