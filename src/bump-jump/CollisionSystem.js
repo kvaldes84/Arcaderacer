@@ -50,6 +50,18 @@ export class BumpJumpCollisionSystem {
         this.resolveVehiclePair(rear, front);
       }
     }
+
+    // The player shares the same minimum pace floor used by NPC pursuit.
+    // This system is only used by Bump & Jump, so other modes are unaffected.
+    this.enforcePlayerSpeedFloor(player);
+  }
+
+  enforcePlayerSpeedFloor(player) {
+    if (!player?.physics || !Number.isFinite(player.physics.speed)) return;
+    const minimumSpeed = CONFIG.CAR.MAX_SPEED *
+      CONFIG.BUMP_JUMP.ENEMIES.PURSUIT_MIN_SPEED_FRACTION;
+    player.physics.speed = Math.max(player.physics.speed, minimumSpeed);
+    if ('speed' in player) player.speed = player.physics.speed;
   }
 
   contactAt(a, b) {
@@ -127,12 +139,12 @@ export class BumpJumpCollisionSystem {
     }
   }
 
-  beginRecovery(vehicle) {
+  beginRecovery(vehicle, recoverySeconds = this.config.ATTACK_RECOVERY_SECONDS) {
     const ai = vehicle.bumpJumpAI;
     if (!ai) return;
     ai.attackCommitted = false;
     ai.phase = 'RECOVER';
-    ai.attackCooldownRemaining = this.config.ATTACK_RECOVERY_SECONDS;
+    ai.attackCooldownRemaining = recoverySeconds;
     ai.sideCommitRemaining = 0;
     ai.planRemaining = 0;
   }
@@ -250,8 +262,8 @@ export class BumpJumpCollisionSystem {
       );
     }
 
-    this.beginRecovery(a);
-    this.beginRecovery(b);
+    this.beginRecovery(a, this.config.SIDE_BUMP_RECOVERY_SECONDS);
+    this.beginRecovery(b, this.config.SIDE_BUMP_RECOVERY_SECONDS);
   }
 
   resolvePlayerLongitudinal(player, enemy, rear, front) {
