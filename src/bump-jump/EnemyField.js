@@ -275,9 +275,9 @@ export class BumpJumpEnemies {
     if (ai.attackCooldownRemaining > 0) {
       const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
         car.halfWidth - 0.4;
-      // Recover toward the middle of the road after contact instead of
-      // continuing the attack vector into the guardrail.
-      ai.targetOffset = clamp(car.lane * 0.42, -roadLimit, roadLimit);
+      // Hold the current line during the brief impact recovery window. The
+      // knockback must play out before the AI attempts another steering correction.
+      ai.targetOffset = clamp(car.lane, -roadLimit, roadLimit);
       ai.attackCommitted = false;
       ai.phase = 'RECOVER';
       return;
@@ -367,7 +367,8 @@ export class BumpJumpEnemies {
       car.physics.update(dt, {
         steer, throttle, brake,
         maxSpeed: pursuitSpeedCap,
-        vehicleHalfWidth: car.halfWidth
+        vehicleHalfWidth: car.halfWidth,
+        impactLateralResponse: CONFIG.BUMP_JUMP.COLLISIONS.IMPACT_LATERAL_RESPONSE
       });
       if (car.physics.barrierImpactSerial !== barrierImpactBefore) {
         car.bumpJumpDestroyed = true;
