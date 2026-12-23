@@ -164,7 +164,7 @@ export class AudioEngine {
       for (let step = 0; step < 16; step++) {
         if (step % 4 === 0) continue;
         const eighthStep = Math.floor(step / 2);
-        const note = root + pattern[eighthStep] - 12;
+        const note = root + pattern[eighthStep];
         const accent = step % 2 === 1 ? 1 : 0.72;
         const level = section === 7 ? 0.044 : (section === 3 ? 0.040 : 0.032);
         this.playMusicNote(note, startTime + step * sixteenth, sixteenth * 0.78,
