@@ -2589,8 +2589,8 @@ function checkBumpJumpCollisionResponses() {
     'side contact does not move the semi longitudinally');
   assert.equal(semi.physics.lateralVelocity, 0, 'semi remains immune to lateral impact');
   assert.equal(semi.lane, 1.8, 'semi stays in its original lane');
-  assert.ok(semiPlayer.physics.impactLateralVelocity < -expectedSideImpulse + 1,
-    'striking a semi produces a strong rebound rather than moving the semi');
+  assert.equal(system.playerFatal, true,
+    'side contact with a semi is fatal to the player');
 
   system.reset();
   const playerStruckByNpc = make('player-struck-by-npc', 100, 0, 'player', { isPlayer: true });
@@ -2613,6 +2613,16 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(system.playerFatal, true,
     'any physical contact with a semi is fatal to the player');
   assert.equal(semiAhead.physics.speed, 60, 'semi speed is unaffected by collision');
+
+  system.reset();
+  const semiNpc = make('semi-npc', 300, 0, 'semi');
+  const npcVictim = make('npc-victim', 300, 1.8);
+  system.update(1 / 60, make('far-semi-test-player', 0, 0, 'player', { isPlayer: true }),
+    [semiNpc, npcVictim]);
+  assert.equal(npcVictim.bumpJumpActive, false,
+    'physical contact with a semi removes an NPC opponent from the run');
+  assert.equal(npcVictim.bumpJumpDestroyed, true,
+    'semi contact is lethal to NPC opponents, not a normal bump');
 
   system.reset();
   const rearNpc = make('rear-npc', 200, 0);
