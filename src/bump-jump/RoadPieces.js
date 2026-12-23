@@ -211,6 +211,7 @@ function createRockInstances(group, obstacles) {
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   group.add(mesh);
+  return mesh;
 }
 
 function createClearPathGuides(group, points, clearWidth, roadWidth) {
@@ -241,6 +242,7 @@ function createClearPathGuides(group, points, clearWidth, roadWidth) {
   mesh.count = index;
   mesh.instanceMatrix.needsUpdate = true;
   group.add(mesh);
+  return mesh;
 }
 
 export function createRockFieldPiece({
@@ -289,13 +291,19 @@ export function createRockFieldPiece({
   const warningLead = Math.max(metrics.rockWarningLead, 3 * metrics.u);
   const hazardStartZ = warningLead;
   const hazardEndZ = hazardStartZ + rockLength;
-  const runout = metrics.u;
-  const totalLength = hazardEndZ + runout;
+  const minimumRunout = metrics.u;
+  const unalignedEnd = hazardEndZ + minimumRunout;
+  const totalLength = Math.ceil(unalignedEnd / CONFIG.ROAD.SEGMENT_LENGTH) *
+    CONFIG.ROAD.SEGMENT_LENGTH;
+  const runout = totalLength - hazardEndZ;
   const group = new THREE.Group();
   group.name = 'bump-jump-rock-field-piece';
   makeRoadSurface(group, totalLength, roadWidth);
   const warningZ = 0;
-  createWarningSigns(group, roadWidth, warningZ);
+  const warningGroup = new THREE.Group();
+  warningGroup.name = 'bump-jump-rock-warning-signs';
+  createWarningSigns(warningGroup, roadWidth, warningZ);
+  group.add(warningGroup);
 
   const clearPath = createClearPath(
     rng, hazardStartZ, rockLength,
@@ -330,8 +338,8 @@ export function createRockFieldPiece({
     }
   }
 
-  createRockInstances(group, obstacles);
-  createClearPathGuides(group, clearPath, safeClearWidth, roadWidth);
+  const obstacleMesh = createRockInstances(group, obstacles);
+  const clearGuides = createClearPathGuides(group, clearPath, safeClearWidth, roadWidth);
 
   group.userData.roadPiece = Object.freeze({
     type: 'rockField',
@@ -342,6 +350,7 @@ export function createRockFieldPiece({
     hazardEndZ,
     hazardLength: rockLength,
     runout,
+    zoneEndZ: totalLength,
     totalLength,
     clearWidth: safeClearWidth,
     startsStraight: true,
@@ -351,7 +360,10 @@ export function createRockFieldPiece({
     fullWidthAtStart: true,
     fullWidthAtEnd: true,
     clearPathPoints: clearPath,
-    obstacles
+    obstacles,
+    warningGroup,
+    obstacleMesh,
+    clearGuides
   });
   return group;
 }

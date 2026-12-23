@@ -17,6 +17,7 @@ import { BumpJumpInteractions } from './bump-jump/JumpInteractions.js';
 import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
 import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
+import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -26,6 +27,7 @@ export class Game {
     this.scene = renderer.scene;
     this.camera = renderer.camera;
     this.track = new Track(this.scene);
+    this.bumpJumpRoad = new BumpJumpRoadSystem(this.scene);
     this.player = createCar(CONFIG.COLORS.PLAYER, 0);
     this.player.userData.jumpBlurForeground = true;
     this.scene.add(this.player);
@@ -191,6 +193,8 @@ export class Game {
   beginNewCup() {
     this.audio.stopMusic();
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
+    this.bumpJumpRoad.clear();
+    this.track.clearBumpJumpRoadZones();
     this.cup = new CupState(seed, RULESET);
     this.ensureNpcModels();
     this.heatNumber = 1;
@@ -644,6 +648,9 @@ export class Game {
     this.time = 0;
     this.nextMarker = 1;
     this.track.setNextMarker(1);
+    const runSeed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
+    this.bumpJumpRoad.reset(runSeed);
+    this.track.setBumpJumpRoadZones(this.bumpJumpRoad.getPathZones());
     this.track.reset(0);
     this.bumpJumpEnemies.reset({
       distance: 0,
@@ -651,7 +658,7 @@ export class Game {
       lateral: this.physics.lateral,
       lateralVelocity: this.physics.lateralVelocity,
       steer: this.physics.steer,
-      seed: (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0
+      seed: runSeed
     });
     this.effects.reset();
     this.bumpJumpCollisions.reset();
@@ -720,6 +727,19 @@ export class Game {
     const warningsBefore = this.bumpJumpDebris.warnings.length;
     this.bumpJumpDebris.update(dt, this.distance, enemies, bumpJumpDifficulty);
     if (this.bumpJumpDebris.warnings.length > warningsBefore) this.audio.semiDrop();
+    const roadHazardResult = this.bumpJumpRoad.update({
+      distance: this.distance,
+      previousDistance,
+      lateral: this.physics.lateral,
+      previousLateral,
+      jumpHeight: jumpMotion.height || 0,
+      enemies,
+      debris: this.bumpJumpDebris
+    });
+    if (roadHazardResult.collision) {
+      this.endBumpJump(roadHazardResult.reason || 'ROAD HAZARD');
+      return;
+    }
     const playerState = {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
@@ -916,6 +936,8 @@ export class Game {
 
   startEndless() {
     this.audio.stopMusic();
+    this.bumpJumpRoad.clear();
+    this.track.clearBumpJumpRoadZones();
     this.activeMode = 'ENDLESS';
     this.cup = null;
     this.raceSim = null;
