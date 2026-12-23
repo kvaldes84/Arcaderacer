@@ -461,6 +461,8 @@ export function createCamaroIROCZ() {
   const ownedGeometries = [];
   const ownedMaterials = [];
   const materials = createMaterials(ownedMaterials);
+  materials.glass.side = THREE.DoubleSide;
+  materials.glass.needsUpdate = true;
   const { geometry: shellGeometry, sections, skipped } = makeLoftGeometry(STATIONS, ownedGeometries);
   const shell = new THREE.Mesh(shellGeometry, materials.paint);
   shell.name = 'single-station-lofted-body-shell';
