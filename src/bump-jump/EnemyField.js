@@ -78,6 +78,8 @@ export class BumpJumpEnemies {
     difficulty = getBumpJumpDifficulty(playerDistance)) {
     car.bumpJumpActive = true;
     car.bumpJumpDestroyed = false;
+    car.bumpJumpBubbleBumpCounted = false;
+    car.bumpJumpBubbleDestroyCounted = false;
     car.prevZ = car.z = car.distance = z;
     car.prevLane = car.lane = car.lateral = lane;
     car.physics.reset();
