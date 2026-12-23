@@ -765,8 +765,12 @@ export function createCamaroIROCZ() {
     hoodLouvers.push({ vent, slats });
   }
   // Slim raised hood centre crease and short rear deck lip.
-  part(body, cube, paint, 0, 0.858, 1.16, 0.045, 0.014, 1.32);
-  part(body, cube, paint, 0, 0.812, -2.00, 1.26, 0.025, 0.62);
+  const hoodCentreCrease = part(body, cube, paint, 0, 0.858, 1.16,
+    0.045, 0.014, 1.32);
+  hoodCentreCrease.name = 'hood-centre-crease';
+  const hoodDeckLip = part(body, cube, paint, 0, 0.812, -2.00,
+    1.26, 0.025, 0.62);
+  hoodDeckLip.name = 'rear-deck-lip';
 
   // Fastback greenhouse: long raked windshield, compact T-top roof panels,
   // framed door/quarter glass, and the large sloping rear hatch window.
@@ -1123,7 +1127,7 @@ export function createCamaroIROCZ() {
     wheelArches, sideMarkers,
     externalComponents: {
       bodyShell: shell,
-      hood: { louvers: hoodLouvers, deckLip: body.children.find(child => child.name === '') },
+      hood: { louvers: hoodLouvers, centreCrease: hoodCentreCrease, deckLip: hoodDeckLip },
       front: { fascia: frontFascia, bumper: frontBumper, grille, headlights, headlightHousings, fogLights, airDam: frontAirDam },
       cabin: { windshield, sideGlass: sideWindows, roof: { rails: roofRails, spine: roofSpine, panels: tTopPanels, frontHeader: roofFrontHeader, rearHeader: roofRearHeader }, rearGlass: rearHatch, rearGlassFrame: rearHatchFrames, rearGlassHeader: rearHatchHeader, rearGlassSill: rearHatchSill, rearSailPanels: rearQuarterPanels, rearInterior: rearCabinInterior },
       mirrors,
