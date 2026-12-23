@@ -1876,12 +1876,12 @@ function checkBumpJumpCoreJump() {
   const expectedDuration = config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
     config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS +
     config.ARRIVAL_SETTLE_SECONDS;
-  approx(config.DURATION_SECONDS, 3.96);
+  approx(config.DURATION_SECONDS, 2.96);
   approx(config.DURATION_SECONDS, expectedDuration);
   approx(config.MAX_HEIGHT, 30 * 0.3048);
   approx(config.RISE_SECONDS, 0.34);
   approx(config.RISE_TO_24_SECONDS, 0.12);
-  approx(config.APEX_HOLD_SECONDS, 3.00);
+  approx(config.APEX_HOLD_SECONDS, 2.00);
   approx(config.TIP_OVER_SECONDS, 0.10);
   approx(config.FALL_SECONDS, 0.35);
   approx(config.ARRIVAL_SETTLE_SECONDS, 0.12);
