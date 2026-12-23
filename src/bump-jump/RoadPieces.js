@@ -345,7 +345,6 @@ export function createRockFieldPiece({
     type: 'rockField',
     roadWidth,
     warningZ,
-    warningZ,
     warningLead,
     hazardStartZ,
     hazardEndZ,
