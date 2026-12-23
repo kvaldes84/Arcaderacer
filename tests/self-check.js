@@ -1797,7 +1797,7 @@ function checkBumpJumpEnemyField() {
 
   // Opponent lane planning adds extra cost to a semi's rear and to debris.
   const baselineLane = attackField.chooseAttackLane(attacker, attackPlayer, [attacker],
-    attackField.predictPlayerLane(attackPlayer, PLAYER_PREDICTION_TIME));
+    attackField.predictPlayerLane(attackPlayer, 0.42));
   const semiObstacle = {
     ...attackCars.find(car => car.vehicleType === 'semi'),
     z: attacker.z + attacker.speed * 0.55 + 12,
