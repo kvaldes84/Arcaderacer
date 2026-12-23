@@ -64,9 +64,7 @@ export function getBumpJumpDifficulty(distance = 0) {
     cappedDistance,
     maxDistance,
     nextThreshold,
-    distanceToNext: stage < STAGES.length
-      ? Math.max(0, nextThreshold - safeDistance)
-      : 0,
+    distanceToNext: Math.max(0, nextThreshold - safeDistance),
     capped: safeDistance >= maxDistance
   };
 }
