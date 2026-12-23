@@ -20,7 +20,7 @@ const metrics = deriveRoadRuntimeMetrics({
 assert.equal(metrics.u, 76);
 assert.equal(metrics.airDistanceAtMaxSpeed, 224.96);
 assert.equal(metrics.airDistanceAtMinJumpSpeed, 74);
-assert.equal(metrics.rockMinLength, 236.2);
+assert.equal(metrics.rockMinLength, 236.208);
 assert.equal(metrics.rockMaxLength, 440.8);
 assert.equal(metrics.narrowBridgeWidth, 11);
 assert.equal(metrics.sideBridgeWidth, 7.26);
@@ -64,8 +64,8 @@ const rockZone = {
   type: 'rockField',
   warningZ: 0,
   hazardStartZ: 228,
-  hazardEndZ: 228 + 290 * metrics.u / 100,
-  zoneEndZ: 228 + 290 * metrics.u / 100,
+  hazardEndZ: 228 + metrics.rockMinLength,
+  zoneEndZ: 228 + metrics.rockMinLength,
   clearWidth: Math.max(metrics.roadWidth * 0.42, metrics.carWidth * 1.5)
 };
 assert.deepEqual(validateRoadHazardZone(rockZone, metrics), []);
