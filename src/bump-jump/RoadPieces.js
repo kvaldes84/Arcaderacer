@@ -294,7 +294,8 @@ export function createRockFieldPiece({
   const group = new THREE.Group();
   group.name = 'bump-jump-rock-field-piece';
   makeRoadSurface(group, totalLength, roadWidth);
-  createWarningSigns(group, roadWidth, Math.min(18, warningLead * 0.12));
+  const warningZ = 0;
+  createWarningSigns(group, roadWidth, warningZ);
 
   const clearPath = createClearPath(
     rng, hazardStartZ, rockLength,
@@ -308,7 +309,6 @@ export function createRockFieldPiece({
   const edgeMargin = 1.9;
 
   for (let z = hazardStartZ + 4; z < hazardEndZ - 2; z += rowSpacing) {
-    const center = sampleClearPathCenter(clearPath, z);
     const rowJitter = uniformBetween(rng, -0.8, 0.8);
     for (let x = -roadWidth / 2 + edgeMargin; x <= roadWidth / 2 - edgeMargin; x += candidateSpacing) {
       const rockRadius = uniformBetween(rng, 1.15, 1.85);
@@ -336,6 +336,7 @@ export function createRockFieldPiece({
   group.userData.roadPiece = Object.freeze({
     type: 'rockField',
     roadWidth,
+    warningZ,
     warningLead,
     hazardStartZ,
     hazardEndZ,
