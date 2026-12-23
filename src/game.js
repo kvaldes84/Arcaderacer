@@ -694,7 +694,7 @@ export class Game {
     this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
       this.physics.steer * 0.07 + this.physics.spin * 0.08;
     this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
-    animateCar(this.player, this.physics.speed, this.physics.steer, dt);
+    animateCar(this.player, this.physics.speed, this.physics.steer, dt, jumpMotion.pose);
     this.track.update(this.distance);
     this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
     this.camera.updateMatrixWorld(true);
