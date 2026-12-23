@@ -331,7 +331,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   const initialGap = pacePlayer.distance - paceNpc.distance;
   for (let i = 0; i < 1500; i++) pace.step(1 / 60, {});
   const finalGap = pacePlayer.distance - paceNpc.distance;
-  assert.ok(paceNpc.physics.speed <= CONFIG.CAR.MAX_SPEED * 1.05 + 1e-6, 'same-mile Bump & Jump pursuit retains its prior 105% catch-up ceiling');
+  assert.ok(paceNpc.physics.speed <= CONFIG.CAR.MAX_SPEED + 1e-6, 'ordinary race NPCs remain capped at the shared player top speed');
   assert.ok(finalGap >= initialGap - 2, 'equal-speed clean racers must not create an artificial catch-up speed advantage');
 
   pace.governor.referenceAverage = CONFIG.CAR.MAX_SPEED * 0.8;
@@ -1666,7 +1666,7 @@ function checkBumpJumpEnemyField() {
   assert.equal(opening.length, 2, 'opening mile starts with exactly two opponents');
   assert.equal(opening.filter(car => car.vehicleType === 'semi').length, 1, 'opening mile contains exactly one semi');
   assert.ok(opening.every(car => car.model.visible), 'active opponents expose their vehicle models');
-  const openingCars = opening.filter(car => car.vehicleType !== 'box-truck');
+  const openingCars = opening.filter(car => car.vehicleType !== 'box-truck' && car.vehicleType !== 'semi');
   assert.ok(openingCars.length > 0, 'opening batch includes ordinary pursuing cars');
   assert.ok(openingCars.every(car => car.z < 0),
     'ordinary cars spawn just behind the player');
@@ -1809,7 +1809,7 @@ function checkBumpJumpEnemyField() {
   const secondMileBatch = first.getActive().slice(countBeforeSecondMile);
   assert.equal(secondMileBatch.length, 3, 'second mile adds exactly three opponents');
   assert.equal(secondMileBatch.filter(car => car.vehicleType === 'semi').length, 1, 'second-mile batch contains exactly one semi');
-  assert.ok(secondMileBatch.filter(car => car.vehicleType !== 'box-truck')
+  assert.ok(secondMileBatch.filter(car => car.vehicleType !== 'box-truck' && car.vehicleType !== 'semi')
     .every(car => car.z < milePlayer.distance),
     'ordinary second-mile cars also spawn behind the player');
   const countBeforeThirdMile = first.getActive().length;
@@ -2272,6 +2272,22 @@ function checkBumpJumpLandingInteractions() {
   });
   assert.equal(crash.debrisCrash, true,
     'ground-level debris contact remains fatal outside an active jump');
+
+  interactions.reset();
+  const semiOnDebris = makeBody('semi-on-debris', {
+    vehicleType: 'semi', vehicleHeight: 3.92, z: 100, prevZ: 100,
+    lane: 0, prevLane: 0
+  });
+  const debrisUnderSemi = makeBody('debris-under-semi', {
+    height: 0.45, vehicleHeight: undefined, z: 100, prevZ: 100,
+    lane: 0, prevLane: 0
+  });
+  interactions.update({
+    jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
+    previousHeight: 0, player, enemies: [semiOnDebris], hazards: [debrisUnderSemi]
+  });
+  assert.equal(semiOnDebris.bumpJumpActive, false,
+    'debris is lethal to semi opponents as well as ordinary NPCs');
 
   interactions.reset();
   const semi = makeBody('semi', { vehicleType: 'semi', vehicleHeight: 3.92 });
