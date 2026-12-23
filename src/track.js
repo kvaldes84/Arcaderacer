@@ -515,6 +515,10 @@ export class Track {
     // bridge decks or open gaps.
     segment.edge.visible = !changedSurface;
     segment.dashes.visible = !changedSurface;
+    // Shoulder slabs and red/white rumble strips are road-edge details too.
+    // They must not float above water or across a narrow replacement deck.
+    segment.shoulder.visible = !changedSurface;
+    segment.strips.visible = !changedSurface;
     segment.barrier.visible = !removeRails;
     segment.barrierPosts.visible = !removeRails;
   }
