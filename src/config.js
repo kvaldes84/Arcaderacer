@@ -98,6 +98,15 @@ export const CONFIG = Object.freeze({
       ATTACK_COORDINATION_PENALTY: 55,
       SEMI_SPEED_FRACTION: 0.80
     },
+    DEBRIS: {
+      WARNING_SECONDS: 1.5,
+      TRIGGER_GAP: 220,
+      TARGET_AHEAD: 125,
+      CLEANUP_BEHIND: 35,
+      HEIGHT: 0.62,
+      HALF_LENGTH: 0.95,
+      HALF_WIDTH: 0.95
+    },
     JUMP: {
       MIN_SPEED: 25,
       GROUND_SQUASH_SECONDS: 0.05,
