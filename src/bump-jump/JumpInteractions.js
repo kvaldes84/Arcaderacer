@@ -79,7 +79,7 @@ export class BumpJumpInteractions {
           if (previousHeight > roof && height <= roof &&
               this.horizontalContactAt(player, enemy) && this.destroyEnemy(enemy)) {
             stomped++;
-            this.jumpOutcome = 'vehicle';
+            if (!this.jumpOutcome) this.jumpOutcome = 'vehicle';
           }
         }
       }
@@ -93,8 +93,8 @@ export class BumpJumpInteractions {
             previousHeight > top && height <= top) {
           this.destroyHazard(hazard, false);
           debrisLanding = true;
-          this.jumpOutcome = 'debris';
-        } else if (height > top && !descending) {
+          if (!this.jumpOutcome) this.jumpOutcome = 'debris';
+        } else if (height > top) {
           // Passing over a low obstacle clears it; the descending roof-crossing
           // path above is reserved for a deliberate landing onto debris.
           this.destroyHazard(hazard, true);
