@@ -13,8 +13,10 @@ export class AudioEngine {
     this.musicNoiseBuffer = null;
     this.musicNextLoopTime = 0;
     this.musicTempo = 160;
-    this.musicLoopBars = 64;
+    this.musicLoopBars = 128;
     this.musicLoopDuration = this.musicLoopBars * 4 * 60 / this.musicTempo;
+    this.musicBarIndex = 0;
+    this.musicNextBarTime = 0;
   }
 
   async start() {
@@ -51,9 +53,10 @@ export class AudioEngine {
     if (this.filter) this.filter.frequency.setTargetAtTime(650 + intensity * 260, now, 0.12);
   }
 
-  // Original 64-bar retrowave arrangement at 160 BPM. Four distinct
-  // 16-bar sections form a 96-second loop; melodic phrases and backing layers
-  // evolve throughout instead of repeating a short four-bar pattern.
+  // Original 128-bar, 160 BPM peak-time techno composition.
+  // 128 bars = 3:12. The arrangement has a composed intro, groove,
+  // two builds, two drops, a breakdown, a peak and a one-bar seam
+  // that returns to the opening kick/hat pattern.
   startMusic() {
     if (!this.context || !this.master || this.musicActive) return;
     this.musicBus = this.context.createGain();
@@ -61,114 +64,220 @@ export class AudioEngine {
     this.musicBus.gain.setTargetAtTime(0.34, this.context.currentTime, 0.16);
     this.musicBus.connect(this.master);
     this.musicActive = true;
-    this.musicNextLoopTime = this.context.currentTime + 0.12;
+    this.musicBarIndex = 0;
+    this.musicNextBarTime = this.context.currentTime + 0.12;
     this.scheduleMusicAhead();
   }
 
   scheduleMusicAhead() {
     if (!this.musicActive || !this.context) return;
-    const horizon = this.context.currentTime + 1.6;
-    while (this.musicNextLoopTime < horizon) {
-      this.scheduleMusicLoop(this.musicNextLoopTime);
-      this.musicNextLoopTime += this.musicLoopDuration;
+    const horizon = this.context.currentTime + 1.35;
+    const barDuration = 4 * 60 / this.musicTempo;
+    while (this.musicNextBarTime < horizon) {
+      this.scheduleMusicBar(this.musicNextBarTime, this.musicBarIndex);
+      this.musicNextBarTime += barDuration;
+      this.musicBarIndex = (this.musicBarIndex + 1) % this.musicLoopBars;
     }
-    this.musicTimer = setTimeout(() => this.scheduleMusicAhead(), 220);
+    this.musicTimer = setTimeout(() => this.scheduleMusicAhead(), 180);
   }
 
-  scheduleMusicLoop(startTime) {
+  scheduleMusicBar(startTime, bar) {
     const beat = 60 / this.musicTempo;
     const eighth = beat / 2;
-    const progression = [
-      [45, 48, 52], [41, 45, 48], [48, 52, 55], [43, 47, 50],
-      [45, 48, 52], [41, 45, 48], [38, 41, 45], [40, 44, 47],
-      [48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48],
-      [38, 41, 45], [41, 45, 48], [43, 47, 50], [40, 44, 47]
+    const sixteenth = beat / 4;
+    const section = Math.floor(bar / 16);
+    const sectionBar = bar % 16;
+    const chordRoots = [41, 37, 39, 36]; // Fm, Db, Eb, C7 (F natural minor with dominant tension)
+    const chordIndex = Math.floor(bar / 4) % 4;
+    const root = chordRoots[chordIndex];
+    const chordVoicings = [
+      [53, 56, 60, 63], // Fm7
+      [49, 53, 56, 60], // Dbmaj7
+      [51, 55, 58, 61], // Eb7 colour
+      [48, 52, 55, 58]  // C7, leading back to F minor
     ];
-    const motifs = [
-      [81, 84, 88, 91, 88, 84, 83, 84],
-      [76, 79, 84, 88, 86, 84, 79, 76],
-      [79, 84, 88, 91, 93, 91, 88, 84],
-      [83, 86, 91, 95, 91, 88, 86, 83],
-      [81, 84, 89, 93, 91, 89, 84, 81],
-      [76, 81, 84, 88, 91, 88, 84, 81],
-      [79, 83, 86, 91, 89, 86, 83, 79],
-      [74, 79, 83, 86, 91, 86, 83, 79],
-      [84, 88, 91, 96, 93, 91, 88, 84],
-      [81, 86, 89, 93, 96, 93, 89, 86],
-      [79, 84, 88, 93, 91, 88, 84, 79],
-      [83, 86, 91, 98, 95, 91, 86, 83],
-      [81, 84, 88, 93, 96, 93, 88, 84],
-      [79, 83, 86, 91, 95, 91, 86, 83],
-      [76, 81, 84, 89, 93, 89, 84, 81],
-      [79, 84, 88, 91, 96, 93, 88, 84]
+    const chord = chordVoicings[chordIndex];
+    const isSeamBar = bar === this.musicLoopBars - 1;
+    const isOpeningBar = bar === 0;
+
+    // The first and last bars are intentionally identical: kick on all
+    // quarters plus the same offbeat closed hat. This makes the 3:12
+    // composition cycle without a silence, fill, or rhythmic reset.
+    if (isSeamBar || isOpeningBar) {
+      for (let b = 0; b < 4; b++) this.playMusicKick(startTime + b * beat);
+      for (let e = 0; e < 4; e++) this.playMusicNoise(startTime + (e + 0.5) * beat, 0.045, 0.012, 7600);
+      return;
+    }
+
+    // Kick: relentless four-to-the-floor engine, briefly removed in the
+    // breakdown to create a genuine energy reset before the second build.
+    const breakdownGap = section === 5 && sectionBar < 8;
+    const kickEveryBeat = !breakdownGap;
+    if (kickEveryBeat) {
+      for (let b = 0; b < 4; b++) {
+        if (section === 5 && sectionBar >= 8 && b === 3 && sectionBar % 2 === 0) continue;
+        this.playMusicKick(startTime + b * beat);
+      }
+    }
+
+    // Chord bed: four-bar harmonic rhythm; filtered/quiet in the intro and
+    // breakdown, wider and brighter in the drops.
+    const outro = section === 7 && sectionBar >= 12;
+    const padSections = section === 0 || section === 1 || section === 2 ||
+      section === 3 || section === 4 || section === 5 || section === 6 || section === 7;
+    if (padSections && !outro && (section !== 0 || sectionBar >= 8) &&
+        !(section === 5 && sectionBar < 4)) {
+      const padLevel = section === 5 ? 0.018 : (section === 3 || section === 7 ? 0.026 : 0.014);
+      for (let i = 0; i < chord.length; i++) {
+        this.playMusicNote(chord[i] + (section >= 3 ? 12 : 0), startTime,
+          beat * 3.72, 'triangle', padLevel, section === 7 ? 1550 : 1100);
+      }
+    }
+
+    // Sub-bass: a round sine foundation on the offbeats, leaving the kick's
+    // initial transient clear. Root/fifth movement follows the chord changes.
+    const subPattern = [0, 7, 0, 12, 0, 7, 10, 7];
+    if (section >= 1 && section !== 5 && section !== 0 && !outro) {
+      for (let step = 0; step < 8; step++) {
+        if (step % 2 === 0) continue;
+        const midi = root - 12 + subPattern[step];
+        this.playMusicNote(midi, startTime + step * eighth, eighth * 0.82,
+          'sine', section === 7 ? 0.092 : 0.078, 155);
+      }
+    } else if (section === 5 && sectionBar >= 8) {
+      for (let step = 1; step < 8; step += 2) {
+        this.playMusicNote(root - 12, startTime + step * eighth, eighth * 0.7, 'sine', 0.045, 135);
+      }
+    }
+
+    // Mid-bass sequence: clipped, saturated-sounding square/saw pulses.
+    // It avoids the downbeat, so the kick retains its physical punch.
+    const bassPatterns = [
+      [0, 0, 7, 0, 0, 10, 7, 0],
+      [0, 7, 0, 12, 0, 7, 10, 7],
+      [0, 0, 7, 10, 0, 12, 7, 10],
+      [0, 12, 7, 10, 0, 7, 12, 10]
     ];
-    for (let bar = 0; bar < this.musicLoopBars; bar++) {
-      const barStart = startTime + bar * 4 * beat;
-      const section = Math.floor(bar / 16);
-      const chord = progression[bar % progression.length];
-      const phraseIndex = Math.floor(bar / 4);
-      const motif = motifs[phraseIndex % motifs.length];
-      const transformed = phraseIndex >= 8;
-      const phraseTranspose = section === 3 ? 2 : (section === 2 ? -2 : 0);
-
-      // Warm sustained chord bed, with brighter upper voicing in the final section.
-      const padVolume = section === 2 ? 0.026 : 0.019;
-      for (let tone = 0; tone < 3; tone++) {
-        this.playMusicNote(chord[tone] + 12, barStart, beat * 3.7, 'triangle', padVolume, 1250);
+    if (!outro && (section === 1 || section === 2 || section === 3 || section === 4 ||
+        section === 6 || section === 7)) {
+      const pattern = bassPatterns[section === 1 ? 0 : section === 2 ? 1 : section === 4 ? 2 : 3];
+      for (let step = 0; step < 16; step++) {
+        if (step % 4 === 0) continue;
+        const eighthStep = Math.floor(step / 2);
+        const note = root + pattern[eighthStep] - 12;
+        const accent = step % 2 === 1 ? 1 : 0.72;
+        const level = section === 7 ? 0.044 : (section === 3 ? 0.040 : 0.032);
+        this.playMusicNote(note, startTime + step * sixteenth, sixteenth * 0.78,
+          'sawtooth', level * accent, section === 2 || section === 6 ? 900 : 680);
       }
-      if (section === 3) {
-        this.playMusicNote(chord[2] + 24, barStart, beat * 3.4, 'sawtooth', 0.012, 2600);
-      }
+    }
 
-      // Each four-bar phrase has its own contour; the second half flips and
-      // lifts selected phrases so the long loop develops instead of cycling a riff.
+    // Percussion: clap on 2/4, offbeat open hat, 8th-note closed hats,
+    // and rides in the peak sections. Density increases by arrangement.
+    if (section >= 1 && section !== 5 && !outro) {
+      for (const b of [1, 3]) {
+        this.playMusicNoise(startTime + b * beat, 0.085,
+          section === 3 || section === 7 ? 0.082 : 0.058, 1850);
+      }
+    }
+    const hatLevel = section === 0 || outro ? 0.009 : section === 5 ? 0.006 :
+      (section === 3 || section === 7 ? 0.026 : 0.016);
+    for (let step = 0; step < 8; step++) {
+      if (section === 5 && sectionBar < 8) continue;
+      if (section === 2 && step % 2 === 0 && sectionBar < 12) continue;
+      this.playMusicNoise(startTime + step * eighth, 0.035, hatLevel, 7900);
+    }
+    if (!outro && (section === 3 || section === 4 || section === 7)) {
+      for (let step = 1; step < 8; step += 2) {
+        this.playMusicNoise(startTime + step * eighth, 0.095, 0.024, 10800);
+      }
+    }
+
+    // Main hook: a four-bar phrase in F minor. Motifs are developed through
+    // octave displacement, note omission and altered endings rather than
+    // a single eight-note riff repeated for the entire track.
+    const hooks = [
+      [77, 80, 84, 87, 84, 80, 79, 80],
+      [72, 77, 80, 84, 87, 84, 80, 77],
+      [75, 80, 84, 87, 89, 87, 84, 80],
+      [79, 82, 87, 91, 89, 87, 82, 79]
+    ];
+    const hook = hooks[Math.floor(bar / 4) % hooks.length];
+    const melodyActive = section === 2 || section === 3 || section === 4 ||
+      section === 6 || section === 7;
+    if (melodyActive && !outro && (section !== 2 || sectionBar >= 8)) {
       for (let step = 0; step < 8; step++) {
-        const sourceStep = transformed && phraseIndex % 2 === 0 ? 7 - step : step;
-        let note = motif[sourceStep] + phraseTranspose;
-        if (transformed && phraseIndex % 3 === 1) note += 12;
-        const at = barStart + step * eighth;
-        const melodyVolume = section === 0 ? 0.034 : (section === 2 ? 0.041 : 0.052);
-        if (section !== 2 || bar % 2 === 0 || step % 2 === 0) {
-          this.playMusicNote(note, at, eighth * 0.82, 'sawtooth', melodyVolume, section === 3 ? 2900 : 2200);
-        }
-        if (section === 3 && step % 2 === 1) {
-          this.playMusicNote(note - 12, at, eighth * 0.68, 'triangle', 0.018, 1200);
-        }
+        if (section === 4 && step === 0) continue;
+        if (section === 6 && step % 2 === 0 && sectionBar < 12) continue;
+        const variation = section === 4 && sectionBar >= 8 ? 12 :
+          section === 7 && sectionBar >= 8 ? (step % 3 === 0 ? 12 : 0) : 0;
+        const note = hook[step] + variation;
+        this.playMusicNote(note, startTime + step * eighth, eighth * 0.66,
+          'sawtooth', section === 7 ? 0.048 : 0.038, section === 2 ? 1450 : 2250);
       }
+    }
 
-      // Driving eighth-note bass changes its movement between sections.
+    // Secondary arpeggio adds a different rhythmic identity in the second
+    // drop; it is not simply a louder copy of the main hook.
+    if (!outro && (section === 4 || section === 7)) {
+      const arp = [chord[0] + 24, chord[2] + 24, chord[1] + 24, chord[3] + 24];
       for (let step = 0; step < 8; step++) {
-        const at = barStart + step * eighth;
-        const bassPattern = section === 2
-          ? [0, 0, 7, 0, 0, 12, 7, 0]
-          : (section === 3 ? [0, 12, 7, 12, 0, 12, 7, 10] : [0, 0, 7, 0, 0, 0, 10, 7]);
-        const bass = chord[0] - 12 + bassPattern[step];
-        this.playMusicNote(bass, at, eighth * 0.88, 'square', section === 2 ? 0.052 : 0.067, 620);
-      }
-
-      // Four-on-the-floor in the main and final sections; half-time intro
-      // and a lighter breakdown keep the 96-second arrangement moving.
-      for (let beatIndex = 0; beatIndex < 4; beatIndex++) {
-        const at = barStart + beatIndex * beat;
-        const kick = section === 0 ? beatIndex % 2 === 0 : section === 2 ? beatIndex === 0 || beatIndex === 2 : true;
-        if (kick) this.playMusicKick(at);
-        if ((section !== 0 && (beatIndex === 1 || beatIndex === 3)) || (section === 0 && beatIndex === 3)) {
-          this.playMusicNoise(at, beat * 0.19, section === 2 ? 0.045 : 0.07, 1700);
-        }
-      }
-      const hatVolume = section === 2 ? 0.008 : (section === 0 ? 0.012 : 0.019);
-      for (let step = 0; step < 8; step++) {
-        if (section !== 2 || step % 2 === 1) {
-          this.playMusicNoise(barStart + step * eighth, beat * 0.075, hatVolume, 8200);
-        }
-      }
-      // Short fills every eighth bar mark section movement without breaking the loop.
-      if (bar % 8 === 7) {
-        for (let hit = 0; hit < 4; hit++) {
-          this.playMusicNoise(barStart + 3 * beat + hit * eighth / 2, 0.055, 0.028 + hit * 0.009, 2400 + hit * 900);
+        if ((step + sectionBar) % 2 === 0) {
+          this.playMusicNote(arp[(step + sectionBar) % 4], startTime + step * eighth,
+            eighth * 0.42, 'triangle', 0.019, 3100);
         }
       }
     }
+
+    // Builds: 16th-note snare acceleration and rising filtered noise.
+    if ((section === 2 && sectionBar >= 12) || (section === 6 && sectionBar >= 10)) {
+      const rollSteps = sectionBar >= 14 ? 16 : 8;
+      for (let i = 0; i < rollSteps; i++) {
+        const interval = beat * 4 / rollSteps;
+        this.playMusicNoise(startTime + i * interval, 0.045,
+          0.018 + i / rollSteps * 0.052, 2100 + i * 250);
+      }
+    }
+    if ((section === 2 && sectionBar >= 8) || (section === 6 && sectionBar >= 8)) {
+      this.playMusicSweep(startTime, beat * 4, sectionBar / 16);
+    }
+
+    // Fills every eighth bar mark the song's phrasing. The final bar is
+    // excluded so the loop seam remains musically identical to bar one.
+    if (bar % 8 === 7 && !isSeamBar) {
+      for (let hit = 0; hit < 4; hit++) {
+        this.playMusicNoise(startTime + 3 * beat + hit * eighth / 2,
+          0.052, 0.024 + hit * 0.012, 2200 + hit * 650);
+      }
+    }
+  }
+
+  playMusicSweep(when, duration, amount) {
+    if (!this.musicBus || !this.context) return;
+    if (!this.musicNoiseBuffer) {
+      const length = Math.ceil(this.context.sampleRate * 0.25);
+      this.musicNoiseBuffer = this.context.createBuffer(1, length, this.context.sampleRate);
+      const data = this.musicNoiseBuffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = this.context.createBufferSource();
+    const filter = this.context.createBiquadFilter();
+    const envelope = this.context.createGain();
+    source.buffer = this.musicNoiseBuffer;
+    source.loop = true;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(650 + amount * 900, when);
+    filter.frequency.exponentialRampToValueAtTime(5200 + amount * 2200, when + duration);
+    filter.Q.value = 0.8;
+    envelope.gain.setValueAtTime(0.0001, when);
+    envelope.gain.linearRampToValueAtTime(0.018 + amount * 0.024, when + duration * 0.82);
+    envelope.gain.exponentialRampToValueAtTime(0.001, when + duration);
+    source.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(this.musicBus);
+    this.trackMusicNode(source);
+    source.start(when);
+    source.stop(when + duration + 0.01);
   }
 
   playMusicNote(midi, when, duration, type, volume, cutoff) {
@@ -198,16 +307,16 @@ export class AudioEngine {
     const oscillator = this.context.createOscillator();
     const envelope = this.context.createGain();
     oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(118, when);
-    oscillator.frequency.exponentialRampToValueAtTime(42, when + 0.16);
+    oscillator.frequency.setValueAtTime(152, when);
+    oscillator.frequency.exponentialRampToValueAtTime(43, when + 0.145);
     envelope.gain.setValueAtTime(0.0001, when);
-    envelope.gain.linearRampToValueAtTime(0.13, when + 0.006);
-    envelope.gain.exponentialRampToValueAtTime(0.001, when + 0.19);
+    envelope.gain.linearRampToValueAtTime(0.19, when + 0.004);
+    envelope.gain.exponentialRampToValueAtTime(0.001, when + 0.17);
     oscillator.connect(envelope);
     envelope.connect(this.musicBus);
     this.trackMusicNode(oscillator);
     oscillator.start(when);
-    oscillator.stop(when + 0.2);
+    oscillator.stop(when + 0.18);
   }
 
   playMusicNoise(when, duration, volume, cutoff) {
