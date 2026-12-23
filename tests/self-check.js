@@ -2648,6 +2648,12 @@ function checkDriverBubbleRules() {
   assert.equal(priority.current.exitAt,100,'DESTROY interrupts BUMP immediately');
   priority.advance(250);
   assert.equal(priority.current.scenario,'DESTROY','DESTROY begins after interrupted exit');
+  const delayedPriority = new DriverBubbleController(null,{storage,random:()=>0.5});
+  delayedPriority.request('BUMP',0);
+  delayedPriority.request('DESTROY',100);
+  delayedPriority.advance(1000);
+  assert.equal(delayedPriority.current.startAt,1000,
+    'an interrupted bubble starts when its exit has actually completed, even after a delayed frame');
   priority.request('MILE',300);
   priority.advance(450);
   assert.equal(priority.current.scenario,'MILE','MILE interrupts DESTROY');
