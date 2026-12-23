@@ -241,7 +241,13 @@ export class DriverBubbleController {
   advance(now) {
     if (this.current) {
       if (this.current.exitAt === null && now >= this.current.startAt + ENTRANCE_MS + HOLD_MS) {
-        this.beginExit(this.current.startAt + ENTRANCE_MS + HOLD_MS);
+        const naturalFinish = this.current.startAt + ENTRANCE_MS + HOLD_MS + EXIT_MS;
+        if (now >= naturalFinish) {
+          this.current.exitAt = naturalFinish - EXIT_MS;
+          this.current.finishAt = naturalFinish;
+        } else {
+          this.beginExit(now);
+        }
       }
       if (this.current && now >= this.current.finishAt) {
         const ended = this.current;
@@ -251,7 +257,7 @@ export class DriverBubbleController {
         this.hideElement();
         const next = this.interruptNext;
         this.interruptNext = null;
-        if (next) this.startBubble(next, ended.finishAt);
+        if (next) this.startBubble(next, Math.max(ended.finishAt, now));
       }
     }
 
@@ -287,8 +293,10 @@ export class DriverBubbleController {
     this.element.style.visibility = 'visible';
     const x = Math.max(14, Math.min(width - 14, (point.x * 0.5 + 0.5) * width));
     const y = Math.max(24, Math.min(height - 18, (-point.y * 0.5 + 0.5) * height));
-    this.element.style.left = x + 'px';
-    this.element.style.top = y + 'px';
+    const bubbleWidth = this.element.offsetWidth || 0;
+    const left = Math.max(12, Math.min(width - bubbleWidth - 12, x - 18));
+    this.element.style.left = left + 'px';
+    this.element.style.top = (y - 8) + 'px';
   }
 
   clear() {
