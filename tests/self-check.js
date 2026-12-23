@@ -1597,6 +1597,56 @@ function checkPointerReleaseRecovery() {
   }
 }
 
+function checkInputSourceSwitchingClearsPriorValues() {
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const previousNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const win = new FakeEventTarget();
+  const controls = [
+    new FakeControl('left'), new FakeControl('right'),
+    new FakeControl('brake'), new FakeControl('jump')
+  ];
+  globalThis.window = win;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true, value: { getGamepads: () => null }
+  });
+  globalThis.document = {
+    hidden: false,
+    querySelectorAll: selector => selector === '[data-control]' ? controls : [],
+    addEventListener: win.addEventListener.bind(win)
+  };
+  try {
+    const input = new Input();
+    const [left, right] = controls;
+
+    left.dispatch('pointerdown', { pointerId: 31 });
+    assert.equal(input.update().right, true, 'touch starts with its own steering value');
+
+    win.dispatch('keydown', { code: 'ArrowRight' });
+    assert.equal(input.update().left, true, 'keyboard becomes the new active input source');
+    assert.equal(input.update().right, false, 'switching from touch releases its previous pointer');
+    assert.equal(left.classList.contains('active'), false);
+
+    win.dispatch('keyup', { code: 'ArrowRight' });
+    win.dispatch('keydown', { code: 'ArrowLeft' });
+    assert.equal(input.update().right, true, 'keyboard input remains independent');
+
+    right.dispatch('pointerdown', { pointerId: 32 });
+    assert.equal(input.update().left, true, 'touch becomes the latest input source');
+    assert.equal(input.update().right, false, 'switching to touch clears the held keyboard key');
+
+    win.dispatch('keyup', { code: 'ArrowLeft' });
+    assert.equal(input.update().left, true, 'keyboard release does not cancel the active touch pointer');
+    win.dispatch('pointerup', { pointerId: 32 });
+    assert.equal(input.update().left, false, 'touch release returns steering to neutral');
+  } finally {
+    globalThis.window = previousWindow;
+    globalThis.document = previousDocument;
+    if (previousNavigatorDescriptor) Object.defineProperty(globalThis, 'navigator', previousNavigatorDescriptor);
+    else delete globalThis.navigator;
+  }
+}
+
 function checkPhysicalSteeringMapping() {
   assert.equal(mapPhysicalControl('left'), 'right',
     'a physical left press must map to the positive world axis seen on the left side of the screen');
