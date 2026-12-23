@@ -162,6 +162,32 @@ export class DriverBubbleController {
     }
   }
 
+  recordNpcBump(npc, now) {
+    if (!npc || npc.bumpJumpBubbleBumpCounted) return false;
+    npc.bumpJumpBubbleBumpCounted = true;
+    this.bumpNpcCount++;
+    if ((this.bumpNpcCount - 1) % 3 !== 0) return false;
+    return this.request('BUMP', now);
+  }
+
+  recordNpcDestruction(npc, now) {
+    if (!npc || !npc.bumpJumpDestroyed || npc.bumpJumpBubbleDestroyCounted) return false;
+    npc.bumpJumpBubbleDestroyCounted = true;
+    this.destroyedNpcCount++;
+    if (this.destroyedNpcCount % 3 !== 0) return false;
+    return this.request('DESTROY', now);
+  }
+
+  checkMileMarkers(distance, unitsPerMile, now) {
+    let passed = 0;
+    while (distance >= this.nextMile * unitsPerMile) {
+      this.request('MILE', now);
+      this.nextMile += 3;
+      passed++;
+    }
+    return passed;
+  }
+
   request(scenario, now) {
     if (!PRIORITY[scenario]) return false;
     this.advance(now);
