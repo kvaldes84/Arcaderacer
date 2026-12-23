@@ -25,6 +25,7 @@ export class BumpJumpCollisionSystem {
   reset() {
     this.cooldowns.clear();
     this.impactedThisStep.clear();
+    this.playerFatal = false;
   }
 
   update(dt, player, enemies) {
