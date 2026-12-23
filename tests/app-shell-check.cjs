@@ -8,6 +8,7 @@ const desktop = read('electron/main.cjs');
 const html = read('index.html');
 const packageJson = JSON.parse(read('package.json'));
 const worker = read('service-worker.js');
+const vehicles = read('src/vehicles.js');
 const game = read('src/game.js');
 const renderer = read('src/renderer.js');
 const input = read('src/input.js');
@@ -23,6 +24,10 @@ assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settin
 assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separate Bump & Jump mode');
 assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
 assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
+assert.ok(vehicles.includes('const windshieldGeo = quadGeometry(') && vehicles.includes('const rearGlassGeo = quadGeometry('), 'Sports-car cabin should use sloped front and rear glazing');
+assert.ok(vehicles.includes('const roofGeo = quadGeometry(') && vehicles.includes('addCabinBeam(lowerFront, upperFront') && vehicles.includes('addCabinBeam(lowerRear, upperRear'), 'Sports-car roof should connect to sculpted A- and C-pillars');
+assert.ok(vehicles.includes('sideFrontGlassGeo') && vehicles.includes('sideRearGlassGeo') && vehicles.includes('roof-side rail'), 'Sports-car side windows should sit inside the continuous cabin frame');
+assert.ok(!vehicles.includes('cabinGeo') && !vehicles.includes('1.17 * profile.roof'), 'Detached upright cabin and window blocks should be removed');
 assert.ok(html.includes('HOLD + DRAG TO ROTATE') && html.includes('AUTO ROTATION · 10 SEC'), 'Showroom should explain manual and automatic rotation');
 assert.ok(read('src/ui/VehicleShowcase.js').includes('ROTATION_SECONDS = 10'), 'Vehicle showroom completes one automatic rotation in ten seconds');
 assert.ok(read('src/ui/VehicleShowcase.js').includes('setPointerCapture'), 'Vehicle showroom supports held mouse and touch dragging');
@@ -88,7 +93,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v19"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v20"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
@@ -111,7 +116,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v19'), 'Stage 11 should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v20'), 'Stage 11 should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('scheduleMusicBar(startTime, bar)'), 'Original full techno composition should be generated and sequenced locally');
