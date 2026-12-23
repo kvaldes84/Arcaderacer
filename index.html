@@ -50,6 +50,8 @@
       <small>FIVE RACERS · THREE HEATS</small>
       <h1 class="race-display">NEON<br><em>RUN</em></h1>
       <p>Race every mile. Beat the clock. Win the cup.</p>
+      <p id="controller-hint" class="controller-hint" role="status">Controller? Tap the screen, then press any button.</p>
+      <p id="controller-status" class="controller-status hidden" role="status"></p>
       <b>20 SEC PICKUPS · +2 SEC CLOSE CALLS</b>
       <label for="difficulty">CUP DIFFICULTY</label>
       <select id="difficulty" aria-label="Cup difficulty">
@@ -92,7 +94,13 @@
   </div>
 
   <div id="paused" class="screen hidden">
-    <div><small>TAKE A BREATHER</small><h2>PAUSED</h2><button id="resume">RESUME</button><button id="pause-settings" class="secondary-button">SETTINGS</button></div>
+    <div>
+      <small>TAKE A BREATHER</small><h2>PAUSED</h2>
+      <p id="pause-controller-name" class="pause-controller-name hidden"></p>
+      <p id="pause-notice" class="pause-notice" role="status" aria-live="polite"></p>
+      <button id="resume">RESUME</button>
+      <button id="pause-settings" class="secondary-button">SETTINGS</button>
+    </div>
   </div>
 
   <div id="settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -110,7 +118,28 @@
       <p class="setting-note">Equal vehicle top-speed baseline with temporary, collision-reset catch-up bonuses. Saved on this device; applies next heat.</p>
       <label class="setting-toggle"><input id="reduced-motion-toggle" type="checkbox"> REDUCED MOTION</label>
       <p class="setting-note">Removes peripheral blur and speed-line effects.</p>
+      <button id="controller-help-button" class="secondary-button">CONTROLLER HELP</button>
       <button id="settings-back">BACK</button>
+    </div>
+  </div>
+
+  <div id="controller-help" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="controller-help-title">
+    <div class="controller-help-content">
+      <small>GAMEPAD SUPPORT</small>
+      <h2 id="controller-help-title">CONTROLLER HELP</h2>
+      <p>Controllers use the browser's built-in Gamepad API. No companion app or driver utility is required. Support depends on the device, operating system and browser. If a browser exposes a controller, the game will attempt to use it.</p>
+      <h3>Xbox controllers</h3>
+      <p>Recent Bluetooth Xbox controllers, including Series X|S, Elite Series 2 and Adaptive models, are the intended wireless devices on iPhone and iPad. Android support depends on the phone and browser. Older non-Bluetooth models are not supported on iOS; Android USB OTG is best effort.</p>
+      <h3>Logitech F310 / F710 on Android</h3>
+      <p>Use USB OTG. For the F710, connect its USB receiver.</p>
+      <ul>
+        <li>Set the rear D/X switch to <strong>X</strong> before connecting. D mode can make triggers digital and change the button layout.</li>
+        <li>Keep the <strong>Mode</strong> light off. When it is on, the left stick and D-pad swap.</li>
+        <li>The F310 has no vibration motors. The F710 has vibration and a separate vibration on/off button.</li>
+      </ul>
+      <p>Logitech support on Android varies by device and browser. Logitech pads are not listed as supported iPhone/iPad controllers; this game does not claim iOS compatibility for them.</p>
+      <p>Only one controller drives at a time. Touch controls remain available. On-screen battery level is not shown because the browser Gamepad API does not provide it.</p>
+      <button id="controller-help-back">BACK TO SETTINGS</button>
     </div>
   </div>
 
@@ -167,6 +196,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=15"></script>
+<script type="module" src="./src/main.js?v=16"></script>
 </body>
 </html>
