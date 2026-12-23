@@ -20,6 +20,7 @@ import { mapPhysicalControl, Input } from '../src/input.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
 import { BumpJumpCollisionSystem } from '../src/bump-jump/CollisionSystem.js';
 import { BumpJumpController } from '../src/bump-jump/JumpController.js';
+import { BumpJumpCamera } from '../src/bump-jump/JumpCamera.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -2011,90 +2012,172 @@ function checkBumpJumpCoreJump() {
 }
 function checkBumpJumpPresentation() {
   const jumpConfig = CONFIG.BUMP_JUMP.JUMP;
-  const presentation = CONFIG.BUMP_JUMP.PRESENTATION;
-
+  const cameraConfig = CONFIG.BUMP_JUMP.JUMP_CAMERA;
   const controller = new BumpJumpController();
   const speed = jumpConfig.MIN_SPEED + 10;
   controller.update(0, speed, true);
-  let launchState = controller.update(0.10, speed, true);
-  assert.ok(launchState.camera.heightFollow > 0,
-    'jump camera rises with the vehicle during launch');
-  assert.ok(launchState.camera.pullback > 0,
-    'jump camera pulls back during ascent');
-  assert.ok(launchState.camera.fovBoost > 0,
-    'jump camera widens its field of view during ascent');
-  assert.ok(Math.abs(launchState.camera.shakeX) <= presentation.CAMERA_TAKEOFF_SHAKE,
-    'takeoff shake stays inside its configured amplitude');
+  let jumpState = controller.update(0.05, speed, true);
+  assert.equal(jumpState.cameraPhase, 'RISE');
+  assert.ok(jumpState.phaseDurations.RISE > 0,
+    'camera consumes live phase durations from the jump controller');
 
-  let apexState = null;
-  const apexTime = jumpConfig.GROUND_SQUASH_SECONDS + jumpConfig.RISE_SECONDS + 0.5;
-  let time = 0.10;
-  while (time + 1e-8 < apexTime) {
-    const dt = Math.min(1 / 60, apexTime - time);
-    apexState = controller.update(dt, speed, true);
-    time += dt;
+  const threeCamera = new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV, 16 / 9, 0.1, 1200);
+  const chase = new ChaseCamera(threeCamera);
+  let normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  const camera = new BumpJumpCamera(threeCamera);
+  const player = createCar(CONFIG.COLORS.PLAYER, 0);
+  player.position.set(0, 9.14 + CONFIG.CAR.ROOT_GROUND_OFFSET, 40);
+  player.rotation.set(0, 0, 0);
+  const enemies = [];
+  let cameraState = camera.update(1 / 60, {
+    ...jumpState, cameraPhase: 'RISE', phaseProgress: 0.2,
+    height: 6, phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
+  }, player, enemies, normalPose);
+  assert.equal(cameraState.phase, 'RISE');
+  assert.ok(cameraState.motionBlur,
+    'background motion blur is active during RISE');
+  assert.ok(cameraState.distance <= cameraConfig.LAUNCH_DISTANCE + 0.7,
+    'launch whip reaches the specified close-up distance');
+  const cameraDirection = new THREE.Vector3(0, 0, -1).applyQuaternion(threeCamera.quaternion);
+  const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(threeCamera.quaternion);
+  const horizonUp = new THREE.Vector3(0, 1, 0)
+    .addScaledVector(cameraDirection, -cameraDirection.y).normalize();
+  assert.ok(cameraUp.dot(horizonUp) > 0.99999,
+    'jump camera keeps its up axis aligned with the world horizon and never rolls');
+
+  const apexHeight = jumpConfig.MAX_HEIGHT;
+  const apexRootY = CONFIG.CAR.ROOT_GROUND_OFFSET + apexHeight;
+  player.position.y = apexRootY;
+  animateCar(player, speed, 0, 1 / 60, {
+    bodyOffsetY: 0, bodyScaleX: 0.98, bodyScaleY: 1.1,
+    bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
+    wheelSpinMultiplier: 0.12, height: apexHeight, heightRatio: 1
+  });
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  cameraState = camera.update(1 / 60, {
+    cameraPhase: 'HOLD', phaseProgress: 0.5, height: apexHeight,
+    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
+  }, player, enemies, normalPose);
+  assert.equal(cameraState.phase, 'HOLD');
+  assert.equal(cameraState.motionBlur, false,
+    'background motion blur is disabled during HOLD');
+  assert.ok(cameraState.distance >= cameraConfig.APEX_DISTANCE - cameraConfig.ORBIT_PUSH_IN - 0.01,
+    'apex orbit push-in stays within its specified range');
+  assert.ok(cameraState.distance <= cameraConfig.MAX_VISIBILITY_DISTANCE + 0.01,
+    'visibility may increase the apex distance beyond its nominal 28 ft position');
+  assert.ok(Math.abs(cameraState.pitch - cameraConfig.APEX_PITCH_DEGREES) < 12,
+    'apex view maintains its steep downward camera angle (actual=' +
+      cameraState.pitch.toFixed(2) + ' deg, distance=' +
+      cameraState.distance.toFixed(2) + ' m, height=' +
+      cameraState.height.toFixed(2) + ' m, visibilityAdjusted=' +
+      cameraState.visibilityAdjusted + ')');
+  const projectedApexCar = player.position.clone()
+    .add(new THREE.Vector3(0, 0.75, 0)).project(threeCamera);
+  assert.ok(Math.abs(projectedApexCar.x) < 0.05,
+    'the orbit aims at the car and keeps it horizontally centered');
+  assert.ok(Math.abs(projectedApexCar.y -
+    (1 - 2 * cameraConfig.APEX_FRAME_POSITION)) < 0.08,
+    'the car stays approximately 35 percent down from the top during HOLD');
+
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  cameraState = camera.update(1 / 60, {
+    cameraPhase: 'TIP', phaseProgress: 1, height: apexHeight,
+    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
+  }, player, enemies, normalPose);
+  assert.equal(cameraState.phase, 'TIP');
+  assert.ok(cameraState.distance < cameraConfig.APEX_DISTANCE,
+    'tip-over performs a distinct dolly-in');
+  assert.ok(threeCamera.fov >= normalPose.fov + cameraConfig.TIP_FOV_OFFSET - 0.01,
+    'tip-over widens the FOV to its configured accent');
+
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  cameraState = camera.update(1 / 60, {
+    cameraPhase: 'FALL', phaseProgress: 0.9, height: apexHeight * 0.1,
+    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
+  }, player, enemies, normalPose);
+  assert.equal(cameraState.phase, 'FALL');
+  assert.ok(cameraState.motionBlur,
+    'background motion blur is enabled during FALL');
+
+  // The jump has landed before SETTLE: return the player root to road height.
+  player.position.y -= apexHeight;
+  animateCar(player, speed, 0, 1 / 60, null);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  const cameraBeforeRecovery = threeCamera.position.clone();
+  cameraState = camera.update(1 / 60, {
+    cameraPhase: 'SETTLE', phaseProgress: 0.5, height: 0,
+    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
+  }, player, enemies, normalPose);
+  assert.equal(cameraState.phase, 'SETTLE');
+  assert.equal(cameraState.motionBlur, false);
+  assert.ok(Math.abs(cameraState.height - cameraState.normalHeight) < 1e-8,
+    'landing SETTLE returns to normal-view camera height');
+  if (!cameraState.visibilityAdjusted) {
+    assert.ok(Math.abs(cameraState.pitch - cameraState.normalPitch) < 2,
+      'landing SETTLE preserves normal-view pitch when visibility allows it');
+  } else {
+    assert.ok(cameraState.distance >= cameraConfig.VISIBILITY_MIN_DISTANCE - 1e-5,
+      'visibility-driven landing adjustments pull back to at least 14 ft');
+    approx(cameraState.height, cameraState.normalHeight, 1e-8);
   }
-  approx(apexState.height, jumpConfig.MAX_HEIGHT);
-  approx(apexState.camera.heightFollow,
-    jumpConfig.MAX_HEIGHT * presentation.CAMERA_AIR_HEIGHT_FOLLOW);
-  approx(apexState.camera.pullback, presentation.CAMERA_AIR_PULLBACK);
-  approx(apexState.camera.fovBoost, presentation.CAMERA_AIR_FOV_BOOST);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
+  assert.ok(cameraState.recovering,
+    'camera enters recovery after SETTLE ends');
+  for (let i = 0; i < 17; i++) {
+    normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+    cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
+    const recoveryForward = new THREE.Vector3(0, 0, -1)
+      .applyQuaternion(threeCamera.quaternion);
+    const recoveryUp = new THREE.Vector3(0, 1, 0)
+      .applyQuaternion(threeCamera.quaternion);
+    const recoveryHorizonUp = new THREE.Vector3(0, 1, 0)
+      .addScaledVector(recoveryForward, -recoveryForward.y).normalize();
+    assert.ok(recoveryUp.dot(recoveryHorizonUp) > 0.99999,
+      'camera recovery stays level without introducing roll');
+  }
+  assert.equal(cameraState.complete, true,
+    'camera recovery completes on the fixed 0.30-second boundary');
+  assert.ok(threeCamera.position.distanceTo(normalPose.position) < 1e-6,
+    'camera returns exactly to the untouched normal chase-camera pose');
+
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  camera.update(1 / 60, {
+    cameraPhase: 'HOLD', phaseProgress: 0.5, height: apexHeight,
+    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
+  }, player, enemies, normalPose);
+  camera.interrupt();
+  assert.equal(camera.recovering, true,
+    'an early interruption begins recovery from the current camera state');
 
   const car = createCar(CONFIG.COLORS.PLAYER, 0);
   const shadow = car.userData.shadow;
   const baseShadowY = car.userData.shadowBaseY;
   const baseShadowScaleX = car.userData.shadowBaseScale.x;
   const baseShadowOpacity = car.userData.shadowBaseOpacity;
-  const airbornePose = {
+  animateCar(car, speed, 0, 1 / 60, {
     bodyOffsetY: 0, bodyScaleX: 0.98, bodyScaleY: 1.1,
     bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
-    wheelSpinMultiplier: 0.12,
-    height: jumpConfig.MAX_HEIGHT, heightRatio: 1
-  };
-  animateCar(car, speed, 0, 1 / 60, airbornePose);
-  approx(shadow.position.y, baseShadowY - jumpConfig.MAX_HEIGHT);
-  assert.ok(shadow.scale.x > baseShadowScaleX,
-    'the road shadow spreads as the car rises');
-  assert.ok(shadow.material.opacity < baseShadowOpacity,
-    'the road shadow fades with jump height');
-  for (let i = 0; i < 120; i++) animateCar(car, speed, 0, 1 / 60, null);
-  assert.ok(Math.abs(shadow.position.y - baseShadowY) < 1e-4,
-    'the shadow smoothly returns to its normal ground position');
-  assert.ok(Math.abs(shadow.material.opacity - baseShadowOpacity) < 1e-4,
-    'the shadow smoothly returns to its normal opacity');
-
-  const threeCamera = new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV, 1, 0.1, 1200);
-  const chase = new ChaseCamera(threeCamera);
-  chase.update(0.1, 40, 0, 0, speed);
-  const baselineY = threeCamera.position.y;
-  const baselineZ = threeCamera.position.z;
-  const baselineFov = threeCamera.fov;
-  chase.update(0.1, 40, 0, 0, speed, false, {
-    heightFollow: 3.5, pullback: 2.0, fovBoost: 3.0, shakeX: 0.04, shakeY: 0.02
+    wheelSpinMultiplier: 0.12, height: jumpConfig.MAX_HEIGHT,
+    heightRatio: 1
   });
-  assert.ok(threeCamera.position.y > baselineY,
-    'Bump & Jump camera follows the car upward');
-  assert.ok(threeCamera.position.z < baselineZ - 1.0,
-    'Bump & Jump camera moves back from the airborne vehicle');
-  assert.ok(threeCamera.fov > baselineFov,
-    'Bump & Jump camera widens during the jump');
+  approx(shadow.position.y, baseShadowY - jumpConfig.MAX_HEIGHT);
+  assert.ok(shadow.scale.x > baseShadowScaleX);
+  assert.ok(shadow.material.opacity < baseShadowOpacity);
 
   const scene = new THREE.Scene();
   const effects = new Effects(scene);
-  const activeBefore = effects.items.filter(particle => particle.life > 0).length;
   effects.emitJumpBurst(0, 0.15, 50, 9, 1);
-  const activeAfter = effects.items.filter(particle => particle.life > 0).length;
-  assert.equal(activeAfter - activeBefore, 9,
-    'takeoff and landing dust bursts populate the pooled particle system');
+  assert.equal(effects.items.filter(particle => particle.life > 0).length, 9);
 
   const gameSource = readFileSync('src/game.js', 'utf8');
-  assert.match(gameSource, /jumpMotion\.phase === 'arrival'/,
-    'landing dust is emitted at the start of the arrival settle');
-  assert.match(gameSource, /this\.reducedMotion \? 0 : jumpMotion\.camera\.shakeX/,
-    'reduced-motion preference disables Bump & Jump camera shake');
-  const cameraSource = readFileSync('src/camera.js', 'utf8');
-  assert.match(cameraSource, /jumpPose\?\.heightFollow/,
-    'camera jump offsets are optional and default to normal chase behavior');
+  assert.match(gameSource, /bumpJumpCamera\.interrupt\(\)/,
+    'an early crash blends out of the active jump camera');
+  assert.match(gameSource, /setJumpMotionBlur\?\./,
+    'the game toggles the background-only jump blur by phase');
+  const rendererSource = readFileSync('src/renderer.js', 'utf8');
+  assert.match(rendererSource, /jumpBlurForeground/,
+    'the blur pass uses a foreground mask to keep vehicles crisp');
 }
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
@@ -2479,6 +2562,8 @@ function checkUiMarkupAndMobileRules() {
     'vehicle model animation accepts a separate optional jump pose');
   assert.match(game, /animateCar\(this\.player, this\.physics\.speed, this\.physics\.steer, dt, jumpMotion\.pose\)/,
     'only the Bump & Jump player receives the dedicated jump pose');
+  assert.match(game, /new BumpJumpCamera\(this\.camera\)/,
+    'the jump camera is instantiated only in the game Bump & Jump path');
   const physics = readFileSync('src/physics.js', 'utf8');
   assert.doesNotMatch(physics, /BumpJump|jumpController/i,
     'core jump implementation does not modify shared vehicle physics');

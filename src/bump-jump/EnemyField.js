@@ -53,6 +53,7 @@ export class BumpJumpEnemies {
     const index = typeIndex % 8;
     const spec = getTrafficVehicleSpec(index);
     const model = createTrafficVehicle(index, CONFIG.COLORS.TRAFFIC[this.pool.length % CONFIG.COLORS.TRAFFIC.length]);
+    model.userData.jumpBlurForeground = true;
     this.scene.add(model);
     const car = {
       id: 'bump-enemy-' + this.pool.length,
