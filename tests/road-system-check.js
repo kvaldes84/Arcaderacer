@@ -22,9 +22,8 @@ assert.equal(metrics.airTime, CONFIG.BUMP_JUMP.JUMP.DURATION_SECONDS);
 assert.ok(metrics.accelerationDistance > 0);
 assert.ok(metrics.laneChangeDistance > 0);
 
-const stageFive = CONFIG.BUMP_JUMP.LEVELS.find(level => level.id === 'stage-5');
-const stageFiveEntry = CONFIG.CAR.MAX_SPEED *
-  CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS * stageFive.startProgress;
+const testMile = 2;
+const testMileDistance = testMile * CONFIG.GAME.GAME_UNITS_PER_MILE;
 const seed = 0x51a7e;
 
 const scene = new THREE.Scene();
@@ -36,7 +35,10 @@ assert.equal(road.pieces.length, 1);
 const piece = road.pieces[0];
 const layout = piece.data;
 assert.equal(piece.type, 'rockField');
-assert.ok(piece.warningZ > stageFiveEntry, 'the warning begins after Stage 5 entry');
+assert.ok(piece.warningZ >= testMileDistance,
+  'temporary test warning begins after mile 2');
+assert.ok(piece.warningZ < testMileDistance + 2 * CONFIG.ROAD.SEGMENT_LENGTH,
+  'temporary test warning remains close to mile 2');
 assert.equal(piece.warningZ % CONFIG.ROAD.SEGMENT_LENGTH, 0,
   'the piece begins on a recycled road-segment boundary');
 assert.equal(piece.zoneEndZ % CONFIG.ROAD.SEGMENT_LENGTH, 0,

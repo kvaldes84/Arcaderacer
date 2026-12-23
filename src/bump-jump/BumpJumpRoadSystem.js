@@ -4,12 +4,16 @@ import { roadXBase, roadYBase } from '../track.js';
 import {
   createSeededRandom,
   deriveRoadRuntimeMetrics,
-  getRoadHazardTier,
-  uniformBetween
+  getRoadHazardTier
 } from './RoadHazardPlanner.js';
 import { createRockFieldPiece } from './RoadPieces.js';
 
 const alignUp = (value, interval) => Math.ceil(value / interval - 1e-10) * interval;
+
+// TEMPORARY LIVE-TEST OVERRIDE. Remove after visual/gameplay verification to
+// restore the production Stage 5 trigger. The warning is placed just beyond
+// mile marker 2 so the marker itself remains outside the obstacle zone.
+const TEMPORARY_ROCK_FIELD_TEST_MILE = 2;
 
 function disposePiece(group) {
   if (!group) return;
@@ -106,25 +110,20 @@ export class BumpJumpRoadSystem {
     this.random = createSeededRandom(this.seed);
     this.metrics = getBumpJumpRoadRuntimeMetrics();
 
-    // Stage 5 is the first eligible stage. This first integration deliberately
-    // uses the rock-field family alone; weighted selection is enabled once the
-    // other authored hazard pieces are integrated.
-    const stageFive = CONFIG.BUMP_JUMP.LEVELS.find(level => level.id === 'stage-5');
-    if (!stageFive || !getRoadHazardTier(5)) return this.pathZones;
-
-    const stageFiveEntry = CONFIG.CAR.MAX_SPEED *
-      CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS * stageFive.startProgress;
+    // TEMPORARY TEST: retain Stage 5 hazard dimensions/weights, but place this
+    // single encounter immediately after the second mile marker for live review.
+    // Production placement is restored to Stage 5 after the user verifies it.
     const tier = getRoadHazardTier(5);
+    if (!tier) return this.pathZones;
     const segmentLength = CONFIG.ROAD.SEGMENT_LENGTH;
+    const warningZ = alignUp(
+      TEMPORARY_ROCK_FIELD_TEST_MILE * CONFIG.GAME.GAME_UNITS_PER_MILE +
+        segmentLength,
+      segmentLength
+    );
 
     // Five redraws are permitted. A rejected layout falls back to open road.
     for (let attempt = 0; attempt < 5; attempt++) {
-      const spacing = uniformBetween(
-        this.random,
-        tier.minSpacingMultiplier * this.metrics.u,
-        tier.maxSpacingMultiplier * this.metrics.u
-      );
-      const warningZ = alignUp(stageFiveEntry + spacing, segmentLength);
       const piece = createRockFieldPiece({
         metrics: this.metrics,
         random: this.random,
