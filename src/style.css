@@ -211,7 +211,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 
 
 /* Stage 9 · Bump & Jump arcade presentation. */
-#game.bump-jump-mode .bump-jump-tutorial{display:grid;position:absolute;z-index:5;top:calc(126px + var(--st));left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 30px));gap:5px;padding:8px 10px;border:1px solid #fff8;border-left:4px solid var(--cyan);border-radius:5px;background:linear-gradient(110deg,#10172bef,#1c2440e8);box-shadow:0 5px 18px #0006;text-align:left;pointer-events:none;animation:tutorial-in .35s ease-out both}
+#game.bump-jump-mode .bump-jump-tutorial{display:grid;position:absolute;z-index:5;top:calc(154px + var(--st));left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 30px));gap:5px;padding:8px 10px;border:1px solid #fff8;border-left:4px solid var(--cyan);border-radius:5px;background:linear-gradient(110deg,#10172bef,#1c2440e8);box-shadow:0 5px 18px #0006;text-align:left;pointer-events:none;animation:tutorial-in .35s ease-out both}
 #game.bump-jump-mode .bump-jump-tutorial.hidden{display:none!important}
 .tutorial-heading{color:#a8fff7;font-size:8px;font-weight:1000;letter-spacing:1.6px;margin-bottom:1px}
 .tutorial-rule{display:flex;align-items:center;gap:9px;min-height:20px;font-size:10px;font-weight:750;letter-spacing:.1px;color:#f4f7ff}
@@ -219,13 +219,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .tutorial-bump{background:linear-gradient(100deg,#ff477e,#ff9b54)}
 .tutorial-jump{background:linear-gradient(100deg,#51f2e7,#a2ff9b)}
 .tutorial-avoid{background:linear-gradient(100deg,#ffd35b,#ff8d46)}
-.bump-jump-rear-warning{position:absolute;z-index:7;top:calc(88px + var(--st));left:50%;transform:translateX(-50%);padding:7px 13px;border:1px solid #ff9b54;border-radius:4px;background:linear-gradient(100deg,#471c2be8,#211629e8);color:#fff2df;font-size:10px;font-weight:1000;letter-spacing:1.2px;white-space:nowrap;text-shadow:0 1px 5px #000;box-shadow:0 0 16px #ff477e66;pointer-events:none;animation:rear-warning .65s ease-in-out infinite alternate}
+.bump-jump-rear-warning{position:absolute;z-index:7;top:calc(119px + var(--st));left:50%;transform:translateX(-50%);padding:7px 13px;border:1px solid #ff9b54;border-radius:4px;background:linear-gradient(100deg,#471c2be8,#211629e8);color:#fff2df;font-size:10px;font-weight:1000;letter-spacing:1.2px;white-space:nowrap;text-shadow:0 1px 5px #000;box-shadow:0 0 16px #ff477e66;pointer-events:none;animation:rear-warning .65s ease-in-out infinite alternate}
 .bump-jump-rear-warning::before{content:"◀";margin-right:9px;color:#ffb66a}
 .bump-jump-rear-warning::after{content:"▶";margin-left:9px;color:#ffb66a}
 .bump-jump-rear-warning.danger{border-color:#ff405d;background:#641b2ae8;box-shadow:0 0 22px #ff405d99}
 @keyframes rear-warning{to{filter:brightness(1.25);transform:translateX(-50%) scale(1.035)}}
 @keyframes tutorial-in{from{opacity:0;transform:translate(-50%,-7px)}to{opacity:1;transform:translate(-50%,0)}}
-.screen:not(.hidden)>div{animation:screen-arrive .28s cubic-bezier(.2,.75,.25,1) both}
+#bump-jump-over:not(.hidden)>div{animation:screen-arrive .28s cubic-bezier(.2,.75,.25,1) both}
 #bump-jump-over{background:radial-gradient(ellipse at 50% 35%,#3b2449ed,#10152bf5 72%)}
 #bump-jump-over h2{color:#ff668d;text-shadow:0 0 22px #ff477e77}
 #bump-jump-over section{width:min(420px,100%);gap:6px}
@@ -233,6 +233,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #bump-jump-over button{transition:transform .14s ease,filter .14s ease}
 #bump-jump-over button:active{transform:translateY(2px) scale(.985);filter:brightness(.9)}
 @keyframes screen-arrive{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-.reduced-motion .bump-jump-rear-warning,.reduced-motion .bump-jump-tutorial,.reduced-motion .screen:not(.hidden)>div{animation:none}
-@media(max-width:390px){#game.bump-jump-mode .bump-jump-tutorial{top:calc(119px + var(--st));width:min(286px,calc(100vw - 24px));padding:7px 8px}.bump-jump-rear-warning{top:calc(82px + var(--st));font-size:9px}}
-@media(orientation:landscape) and (max-height:520px){#game.bump-jump-mode .bump-jump-tutorial{top:calc(91px + var(--st));left:14px;transform:none;width:250px}.bump-jump-rear-warning{top:calc(52px + var(--st))}}
+ .reduced-motion .bump-jump-rear-warning,.reduced-motion .bump-jump-tutorial,.reduced-motion #bump-jump-over:not(.hidden)>div{animation:none}
+@media(max-width:390px){#game.bump-jump-mode .bump-jump-tutorial{top:calc(146px + var(--st));width:min(286px,calc(100vw - 24px));padding:7px 8px}.bump-jump-rear-warning{top:calc(112px + var(--st));font-size:9px}}
+@media(orientation:landscape) and (max-height:520px){#game.bump-jump-mode .bump-jump-tutorial{top:calc(138px + var(--st));left:14px;transform:none;width:250px}.bump-jump-rear-warning{top:calc(108px + var(--st))}}
