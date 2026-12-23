@@ -436,7 +436,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   border-radius:3px;background:#111b34cc;color:#a8f9f0;font-size:9px;font-weight:900;
   letter-spacing:1.6px;pointer-events:none;text-shadow:0 1px 5px #000
 }
-#vehicle-showcase:has(#showcase-geometry-panel:not(.hidden)) .showcase-geometry-view-label{display:block}
+#vehicle-showcase.geometry-check-active .showcase-geometry-view-label{display:block}
 .showcase-geometry-side-label{left:3%;top:18%}
 .showcase-geometry-front-label{left:4%;top:59%}
 .showcase-geometry-top-label{left:35%;top:59%}
