@@ -39,7 +39,7 @@ const triangleReport = countTriangles(car);
 const shellBounds = boundsOf([car.userData.shell]);
 const [shellWidth, shellHeight, shellLength] = shellBounds.size;
 const overall = boundsOf([car.userData.body, ...car.userData.wheels]);
-const overallSize = overall.size;
+const [overallWidth, overallHeight, overallLength] = overall.size;
 
 assert.equal(car.userData.wheels.length, 4, 'Camaro has four separate wheel pivots');
 assert.ok(car.userData.body && car.userData.shell && car.userData.cabin,
@@ -76,12 +76,11 @@ assert.ok(Math.abs(leftFront.position.z - leftRear.position.z - 2.565) <= 1e-8,
   'front and rear axle centres match the required wheelbase');
 assert.ok(Math.abs(rightFront.position.x - leftFront.position.x - 1.5355) <= 1e-8,
   'wheel track centre-to-centre matches 83 percent of body width');
-console.log('Camaro bounds debug', overall.bounds.min.toArray(), overall.bounds.max.toArray(), overallSize);
-assert.ok(Math.abs(overallSize.y - 1.275) < 0.02,
+assert.ok(Math.abs(overallHeight - 1.275) < 0.02,
   'tire-to-roof height matches the factory height target');
-assert.ok(overallSize.x > 2.05 && overallSize.x < 2.35,
+assert.ok(overallWidth > 2.05 && overallWidth < 2.35,
   'only compact sport mirrors extend beyond the 1.85 m body width');
-assert.ok(overallSize.z <= 4.90,
+assert.ok(overallLength <= 4.90,
   'fascia lamps and spoiler remain inside the overall length tolerance');
 
 assert.equal(car.userData.headlights.length, 4,
@@ -153,7 +152,7 @@ assert.ok(car.userData.brakeLights.every(light => light.visible),
 console.log('Camaro IROC-Z redesign check:', JSON.stringify({
   shell: { width: shellWidth, bodyHeight: shellHeight, length: shellLength },
   dimensions: car.userData.dimensions,
-  overallBounds: overallSize,
+  overallBounds: [overallWidth, overallHeight, overallLength],
   triangleReport,
   collision: {
     halfWidth: car.userData.halfWidth,
