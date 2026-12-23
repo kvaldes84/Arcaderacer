@@ -236,3 +236,39 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
  .reduced-motion .bump-jump-rear-warning,.reduced-motion .bump-jump-tutorial,.reduced-motion #bump-jump-over:not(.hidden)>div{animation:none}
 @media(max-width:390px){#game.bump-jump-mode .bump-jump-tutorial{top:calc(146px + var(--st));width:min(286px,calc(100vw - 24px));padding:7px 8px}.bump-jump-rear-warning{top:calc(112px + var(--st));font-size:9px}}
 @media(orientation:landscape) and (max-height:520px){#game.bump-jump-mode .bump-jump-tutorial{top:calc(138px + var(--st));left:14px;transform:none;width:250px}.bump-jump-rear-warning{top:calc(108px + var(--st))}}
+
+
+/* Dedicated arcade showroom: the vehicle is rendered in its own lightweight scene. */
+#vehicle-showcase{z-index:11;display:block;overflow:hidden;padding:0;background:linear-gradient(180deg,#101a3822 0%,#10152b22 62%,#0c1229a8 100%);text-align:left}
+#showcase-rotate-surface{position:absolute;inset:0;touch-action:none;cursor:grab;outline:none}
+#showcase-rotate-surface:active{cursor:grabbing}
+.showcase-header{position:absolute;z-index:2;top:calc(18px + var(--st));left:clamp(16px,4vw,54px);right:clamp(16px,4vw,54px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;pointer-events:none}
+#vehicle-showcase .showcase-back{justify-self:start;min-width:112px;min-height:42px;padding:10px 18px;border:1px solid #ffffff55;border-radius:4px;background:#111a35c9;box-shadow:none;font-size:11px;letter-spacing:1.8px;pointer-events:auto;backdrop-filter:blur(8px)}
+.showcase-heading{text-align:center;text-shadow:0 2px 12px #081020}
+.showcase-heading small{font-size:9px;letter-spacing:3px;color:#8ef6f0}
+#vehicle-showcase .showcase-heading h2{margin:6px 0 0;font-size:clamp(22px,4vw,38px);letter-spacing:-1.2px;white-space:nowrap}
+.showcase-spacer{width:112px}
+.showcase-vehicle-label{position:absolute;z-index:2;left:clamp(20px,5vw,64px);bottom:calc(94px + var(--sb));display:flex;align-items:center;gap:12px;color:#fff;text-shadow:0 2px 10px #081020;pointer-events:none}
+.showcase-vehicle-label span{font-size:12px;font-weight:950;color:#ff6d9b}
+.showcase-vehicle-label strong{font-size:11px;letter-spacing:2px}
+.showcase-vehicle-label i{display:block;width:38px;height:2px;background:linear-gradient(90deg,#51f2e7,#ff477e)}
+.showcase-hint{position:absolute;z-index:2;left:50%;bottom:calc(22px + var(--sb));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:max-content;max-width:calc(100vw - 28px);padding:11px 18px;border:1px solid #ffffff32;border-radius:4px;background:#101a35a8;backdrop-filter:blur(8px);text-align:center;pointer-events:none}
+.showcase-hint-icon{font-size:21px;line-height:1;color:#62f4e9}
+.showcase-hint strong{font-size:10px;letter-spacing:1.7px}
+.showcase-hint small{font-size:8px;letter-spacing:1.5px;color:#b7c9e4}
+@media(max-width:600px){
+  .showcase-header{top:calc(12px + var(--st));left:12px;right:12px;gap:5px}
+  #vehicle-showcase .showcase-back{min-width:76px;min-height:40px;padding:8px 10px;font-size:9px}
+  .showcase-spacer{width:76px}
+  #vehicle-showcase .showcase-heading h2{font-size:clamp(17px,4.8vw,25px);letter-spacing:-.7px}
+  .showcase-heading small{font-size:8px;letter-spacing:2px}
+  .showcase-vehicle-label{left:18px;bottom:calc(106px + var(--sb))}
+  .showcase-hint{bottom:calc(14px + var(--sb));padding:9px 14px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .showcase-header{top:calc(7px + var(--st))}
+  #vehicle-showcase .showcase-back{min-height:34px;padding:6px 12px}
+  .showcase-vehicle-label{bottom:calc(64px + var(--sb))}
+  .showcase-hint{bottom:calc(7px + var(--sb));padding:6px 12px;gap:2px}
+  .showcase-hint-icon{display:none}
+}

@@ -25,12 +25,13 @@ async function boot() {
     }
   }
 
-  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }] = await Promise.all([
+  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }, { VehicleShowcase }] = await Promise.all([
     import('./renderer.js'),
     import('./input.js'),
     import('./hud.js'),
     import('./game.js'),
-    import('./config.js')
+    import('./config.js'),
+    import('./ui/VehicleShowcase.js')
   ]);
 
   const container = document.getElementById('game');
@@ -39,6 +40,8 @@ async function boot() {
   const input = new Input();
   const game = new Game(renderer, hud, input);
   const $ = id => document.getElementById(id);
+  const showcase = new VehicleShowcase(renderer);
+  renderer.setShowcase(showcase);
   const qualitySelect = $('graphics-quality');
   const qualityDescription = $('quality-description');
   const qualityDescriptions = {
@@ -111,6 +114,18 @@ async function boot() {
       action();
     }, { passive: false });
   }
+  function openVehicleSelection() {
+    $('start').classList.add('hidden');
+    $('vehicle-showcase').classList.remove('hidden');
+    showcase.show();
+  }
+  function closeVehicleSelection() {
+    showcase.hide();
+    $('vehicle-showcase').classList.add('hidden');
+    $('start').classList.remove('hidden');
+  }
+  bindSettingsButton('vehicle-selection-button', openVehicleSelection);
+  bindSettingsButton('vehicle-showcase-back', closeVehicleSelection);
   bindSettingsButton('open-settings', () => openSettings('start'));
   bindSettingsButton('pause-settings', () => openSettings('paused'));
   bindSettingsButton('settings-back', closeSettings);
@@ -168,6 +183,7 @@ async function boot() {
     } else {
       accumulator = 0;
     }
+    if (showcase.active) showcase.update(raw);
     if (game.shouldRender()) {
       renderer.adapt(raw * 1000, raw);
       renderer.render();

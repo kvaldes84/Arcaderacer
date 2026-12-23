@@ -60,8 +60,32 @@
       <button id="start-button">START CUP</button>
       <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
       <button id="bump-jump-button" class="secondary-button">BUMP &amp; JUMP</button>
+      <button id="vehicle-selection-button" class="secondary-button">VEHICLE SELECTION</button>
       <button id="open-settings" class="secondary-button">SETTINGS</button>
       <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
+    </div>
+  </div>
+
+  <div id="vehicle-showcase" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="vehicle-showcase-title">
+    <div id="showcase-rotate-surface" aria-label="Hold and drag to rotate the vehicle">
+      <div class="showcase-header">
+        <button id="vehicle-showcase-back" class="showcase-back" type="button">BACK</button>
+        <div class="showcase-heading">
+          <small>GARAGE PREVIEW</small>
+          <h2 id="vehicle-showcase-title">VEHICLE SELECTION</h2>
+        </div>
+        <span class="showcase-spacer" aria-hidden="true"></span>
+      </div>
+      <div class="showcase-vehicle-label">
+        <span>01</span>
+        <strong>DEFAULT VEHICLE</strong>
+        <i></i>
+      </div>
+      <div class="showcase-hint">
+        <span class="showcase-hint-icon" aria-hidden="true">↔</span>
+        <strong>HOLD + DRAG TO ROTATE</strong>
+        <small>AUTO ROTATION · 10 SEC</small>
+      </div>
     </div>
   </div>
 
@@ -141,6 +165,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=11"></script>
+<script type="module" src="./src/main.js?v=12"></script>
 </body>
 </html>
