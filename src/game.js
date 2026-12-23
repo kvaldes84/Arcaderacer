@@ -592,6 +592,9 @@ export class Game {
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
     this.raceSim = null;
+    // The Bump & Jump mode has its own opponent field; hide civilian traffic
+    // models retained by the shared Traffic manager while this mode is active.
+    for (const car of this.traffic.cars) car.model.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.pickupView.visible = false;
     this.physics = new Physics();
