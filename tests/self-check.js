@@ -1794,6 +1794,29 @@ function checkBumpJumpEnemyField() {
     'attacker marks a committed side-bump approach when in striking range');
   assert.equal(attacker.bumpJumpAI.phase, 'STRIKE',
     'pursuit controller exposes a strike phase distinct from flank and recovery');
+
+  // Opponent lane planning adds extra cost to a semi's rear and to debris.
+  const baselineLane = attackField.chooseAttackLane(attacker, attackPlayer, [attacker],
+    attackField.predictPlayerLane(attackPlayer, PLAYER_PREDICTION_TIME));
+  const semiObstacle = {
+    ...attackCars.find(car => car.vehicleType === 'semi'),
+    z: attacker.z + attacker.speed * 0.55 + 12,
+    lane: baselineLane
+  };
+  const semiAvoidLane = attackField.chooseAttackLane(attacker, attackPlayer,
+    [attacker, semiObstacle], attackField.predictPlayerLane(attackPlayer, PLAYER_PREDICTION_TIME));
+  assert.notEqual(semiAvoidLane, baselineLane,
+    'opponent lane planner steers away from a semi directly ahead');
+  const debrisObstacle = {
+    z: attacker.z + attacker.speed * 0.55 + 12, lane: baselineLane,
+    halfWidth: CONFIG.BUMP_JUMP.DEBRIS.HALF_WIDTH, bumpJumpActive: true,
+    bumpJumpDestroyed: false, bumpJumpCleared: false
+  };
+  const debrisAvoidLane = attackField.chooseAttackLane(attacker, attackPlayer,
+    [attacker], attackField.predictPlayerLane(attackPlayer, PLAYER_PREDICTION_TIME),
+    [debrisObstacle]);
+  assert.notEqual(debrisAvoidLane, baselineLane,
+    'opponent lane planner steers away from active debris');
   attacker.bumpJumpAI.attackCooldownRemaining = 0.5;
   attacker.bumpJumpAI.planRemaining = 0;
   attackField.planAttack(attacker, attackPlayer, attackCars);
@@ -1822,7 +1845,7 @@ function checkBumpJumpEnemyField() {
   assert.equal(thirdMileBatch.filter(car => car.vehicleType === 'semi').length, 1,
     'third-mile batch contains exactly one semi');
   assert.equal(first.targetSpeedFor(thirdMileBatch[3], milePlayer.distance, milePlayer.speed),
-    CONFIG.CAR.MAX_SPEED * 0.80, 'semi travels at exactly 80% of player top speed');
+    CONFIG.CAR.MAX_SPEED * 0.70, 'semi travels at exactly 70% of player top speed');
   const countBeforeFourthMile = first.getActive().length;
   milePlayer.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 3;
   first.update(1 / 60, milePlayer);
@@ -2607,8 +2630,8 @@ function checkBumpJumpCollisionResponses() {
     'side contact does not move the semi longitudinally');
   assert.equal(semi.physics.lateralVelocity, 0, 'semi remains immune to lateral impact');
   assert.equal(semi.lane, 1.8, 'semi stays in its original lane');
-  assert.equal(system.playerFatal, true,
-    'side contact with a semi is fatal to the player');
+  assert.equal(system.playerFatal, false,
+    'side contact with a semi is a nonlethal side bump for the player');
 
   system.reset();
   const playerStruckByNpc = make('player-struck-by-npc', 100, 0, 'player', { isPlayer: true });
@@ -2629,18 +2652,43 @@ function checkBumpJumpCollisionResponses() {
   const playerAtSemi = make('player-at-semi', 100, 0, 'player', { isPlayer: true });
   system.update(1 / 60, playerAtSemi, [semiAhead]);
   assert.equal(system.playerFatal, true,
-    'any physical contact with a semi is fatal to the player');
+    'a centered rear-bumper hit on a semi is fatal to the player');
   assert.equal(semiAhead.physics.speed, 60, 'semi speed is unaffected by collision');
+
+  system.reset();
+  const semiOffset = make('semi-offset', 102, 0, 'semi');
+  const playerOffset = make('player-offset', 100, 1.8, 'player', { isPlayer: true });
+  system.update(1 / 60, playerOffset, [semiOffset]);
+  assert.equal(system.playerFatal, false,
+    'a rearward but laterally offset contact outside the bumper zone is not fatal');
 
   system.reset();
   const semiNpc = make('semi-npc', 300, 0, 'semi');
   const npcVictim = make('npc-victim', 300, 1.8);
   system.update(1 / 60, make('far-semi-test-player', 0, 0, 'player', { isPlayer: true }),
     [semiNpc, npcVictim]);
-  assert.equal(npcVictim.bumpJumpActive, false,
-    'physical contact with a semi removes an NPC opponent from the run');
-  assert.equal(npcVictim.bumpJumpDestroyed, true,
-    'semi contact is lethal to NPC opponents, not a normal bump');
+  assert.equal(npcVictim.bumpJumpActive, true,
+    'side contact with a semi does not eliminate an NPC opponent');
+  assert.equal(npcVictim.bumpJumpDestroyed, false,
+    'semi side contact remains a nonlethal bump for NPC opponents');
+
+  system.reset();
+  const semiNpcRear = make('semi-npc-rear', 302, 0, 'semi');
+  const npcRearVictim = make('npc-rear-victim', 300, 0);
+  system.update(1 / 60, make('far-semi-rear-player', 0, 0, 'player', { isPlayer: true }),
+    [semiNpcRear, npcRearVictim]);
+  assert.equal(npcRearVictim.bumpJumpActive, false,
+    'a centered NPC rear-end hit on a semi bumper is lethal');
+  assert.equal(npcRearVictim.bumpJumpDestroyed, true,
+    'rear bumper contact destroys the NPC opponent');
+
+  system.reset();
+  const semiEdgeNpc = make('semi-edge-npc', 302, 0, 'semi');
+  const npcEdgeVictim = make('npc-edge-victim', 300, 1.8);
+  system.update(1 / 60, make('far-semi-edge-player', 0, 0, 'player', { isPlayer: true }),
+    [semiEdgeNpc, npcEdgeVictim]);
+  assert.equal(npcEdgeVictim.bumpJumpActive, true,
+    'rear contact outside the narrow centered bumper zone is nonlethal');
 
   system.reset();
   const rearNpc = make('rear-npc', 200, 0);
