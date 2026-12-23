@@ -96,6 +96,9 @@ export class GamepadController {
     this.supported = typeof this.navigator?.getGamepads === 'function';
     this.eventPads = new Map();
     this.connectedCount = 0;
+    this.lastPads = [];
+    this.lastPollError = null;
+    this.lastEvent = null;
     this.activeIndex = null;
     this.activePadId = '';
     this.activePadName = '';
@@ -119,12 +122,30 @@ export class GamepadController {
       const pad = event?.gamepad;
       if (pad && Number.isInteger(pad.index)) {
         this.eventPads.set(pad.index, safePadName(pad));
+        this.lastEvent = {
+          type: 'gamepadconnected',
+          index: pad.index,
+          id: safePadName(pad),
+          mapping: typeof pad.mapping === 'string' ? pad.mapping : '',
+          buttons: pad.buttons?.length ?? 0,
+          axes: pad.axes?.length ?? 0
+        };
       }
       this.notifyStatus(true);
     });
     this.eventTarget?.addEventListener?.('gamepaddisconnected', event => {
       const pad = event?.gamepad;
-      if (pad && Number.isInteger(pad.index)) this.eventPads.delete(pad.index);
+      if (pad && Number.isInteger(pad.index)) {
+        this.eventPads.delete(pad.index);
+        this.lastEvent = {
+          type: 'gamepaddisconnected',
+          index: pad.index,
+          id: safePadName(pad),
+          mapping: typeof pad.mapping === 'string' ? pad.mapping : '',
+          buttons: pad.buttons?.length ?? 0,
+          axes: pad.axes?.length ?? 0
+        };
+      }
       if (pad && pad.index === this.activeIndex) this.disconnectActive(pad);
       this.notifyStatus(true);
     });
@@ -152,7 +173,32 @@ export class GamepadController {
       id: this.activePadId,
       name: this.activePadName,
       mapping: this.activeMapping,
-      needsSetup: this.activeIndex !== null && this.activeMapping !== 'standard'
+      needsSetup: this.activeIndex !== null && this.activeMapping !== 'standard',
+      pollError: this.lastPollError
+    };
+  }
+
+  getDiagnostics() {
+    return {
+      supported: this.supported,
+      connectedCount: this.connectedCount,
+      activeIndex: this.activeIndex,
+      activeId: this.activePadId,
+      activeName: this.activePadName,
+      activeMapping: this.activeMapping,
+      pollError: this.lastPollError,
+      lastEvent: this.lastEvent,
+      pads: this.lastPads.map(pad => ({
+        ...pad,
+        buttons: [...pad.buttons],
+        axes: [...pad.axes]
+      })),
+      sample: {
+        ready: !!this.current.ready,
+        throttle: this.current.throttle,
+        brake: this.current.brake,
+        steering: this.current.steering
+      }
     };
   }
 
@@ -205,18 +251,45 @@ export class GamepadController {
   }
 
   readPads() {
-    if (!this.supported) return [];
+    if (!this.supported) {
+      this.lastPollError = {
+        name: 'Unsupported',
+        message: 'This browser does not expose navigator.getGamepads().'
+      };
+      return [];
+    }
     try {
       const list = this.navigator.getGamepads();
-      if (!list) return [];
+      this.lastPollError = null;
+      if (!list) {
+        this.lastPollError = {
+          name: 'Unavailable',
+          message: 'navigator.getGamepads() returned no list.'
+        };
+        return [];
+      }
       const pads = [];
       for (let index = 0; index < list.length; index++) {
         const pad = list[index];
         if (!pad || pad.connected === false) continue;
         pads.push(pad);
       }
+      this.lastPads = pads.map(pad => ({
+        index: pad.index,
+        id: safePadName(pad),
+        mapping: typeof pad.mapping === 'string' ? pad.mapping : '',
+        connected: pad.connected !== false,
+        buttons: Array.from(pad.buttons || [], buttonValue),
+        axes: Array.from(pad.axes || [], axis => Number.isFinite(axis) ? axis : 0)
+      }));
       return pads;
-    } catch {
+    } catch (error) {
+      this.lastPollError = {
+        name: typeof error?.name === 'string' ? error.name : 'Error',
+        message: typeof error?.message === 'string' && error.message
+          ? error.message : 'The browser blocked or failed to read gamepad state.'
+      };
+      this.lastPads = [];
       return [];
     }
   }
