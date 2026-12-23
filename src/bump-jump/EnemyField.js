@@ -131,7 +131,7 @@ export class BumpJumpEnemies {
       CONFIG.BUMP_JUMP.ENEMIES.LATER_MILE_COUNT;
     const count = Math.max(baseCount, Math.ceil(baseCount * difficulty.enemyCountMultiplier));
     const semiCount = mileIndex >= 2
-      ? Math.max(1, Math.round(count * difficulty.semiRatio)) : 0;
+      ? Math.max(1, Math.ceil(count * difficulty.semiRatio)) : 0;
     const firstSemiIndex = count - semiCount;
     const lanes = CONFIG.TRAFFIC.LANES.slice();
     for (let i = lanes.length - 1; i > 0; i--) {
