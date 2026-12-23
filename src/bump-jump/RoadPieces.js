@@ -372,7 +372,7 @@ function createTakeoffStrip(group, roadWidth, gapStartZ, depth) {
   const startZ = gapStartZ - depth;
   for (let i = 0; i < stripeCount; i++) {
     const material = i % 2 ? materialA : materialB;
-    addMesh(
+    const stripe = addMesh(
       group,
       new THREE.BoxGeometry(roadWidth, 0.055, depth / stripeCount * 0.62),
       material,
@@ -380,6 +380,7 @@ function createTakeoffStrip(group, roadWidth, gapStartZ, depth) {
       0.038,
       startZ + (i + 0.5) * depth / stripeCount
     );
+    stripe.name = 'bump-jump-road-hazard-takeoff-stripe';
   }
 }
 
