@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
+import { roadX } from '../track.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -62,10 +63,11 @@ export class BumpJumpCamera {
       return this.updateRecovery(safeDt, normalPose);
     }
 
+    const startingJumpCamera = !this.active;
     this.active = true;
     this.recoveryStart = null;
     this.recoveryElapsed = 0;
-    this.orbitDirection = this.chooseOrbitDirection(player, enemies);
+    if (startingJumpCamera) this.orbitDirection = this.chooseOrbitDirection(player, enemies);
     const target = this.phasePose(phase, jumpState, player, normalPose);
     const safePose = this.fitVisibility(target, player, enemies);
     this.applyPose(safePose, player.position, player.rotation.y);
@@ -228,7 +230,7 @@ export class BumpJumpCamera {
     }
 
     return {
-      distance, height, pitch, yawOffset, fov: fov + fovOffset,
+      phase, distance, height, pitch, yawOffset, fov: fov + fovOffset,
       normalPitch, normalHeight, normalDistance, groundY
     };
   }
@@ -325,16 +327,36 @@ export class BumpJumpCamera {
     if (!shadow) return true;
 
     shadow.getWorldPosition(this.scratchShadow);
-    if (!this.isPointVisible(this.scratchShadow, margin)) return false;
     const carBounds = this.projectPlayerBounds(player);
     if (carBounds.minX < -margin || carBounds.maxX > margin ||
         carBounds.minY < -margin || carBounds.maxY > margin) return false;
 
-    this.scratchPoint.copy(this.scratchShadow).project(this.camera);
-    if (this.scratchPoint.x >= carBounds.minX && this.scratchPoint.x <= carBounds.maxX &&
-        this.scratchPoint.y >= carBounds.minY && this.scratchPoint.y <= carBounds.maxY) {
-      return false;
+    // The shadow center sits directly below the car and is naturally occluded
+    // by its body. Require several points around the visible shadow perimeter.
+    const yaw = player.rotation.y;
+    const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+    const radiusX = Math.max(1.0, shadow.scale.x * 0.82);
+    const radiusZ = Math.max(1.0, shadow.scale.y * 0.82);
+    let visibleShadowEdges = 0;
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const dx = Math.cos(angle) * radiusX;
+      const dz = Math.sin(angle) * radiusZ;
+      this.scratchPoint.set(
+        this.scratchShadow.x + rightX * dx + forwardX * dz,
+        this.scratchShadow.y + 0.03,
+        this.scratchShadow.z + rightZ * dx + forwardZ * dz
+      );
+      if (!this.isPointVisible(this.scratchPoint, margin)) continue;
+      this.scratchPoint.project(this.camera);
+      const overlapsCar = this.scratchPoint.x >= carBounds.minX &&
+        this.scratchPoint.x <= carBounds.maxX &&
+        this.scratchPoint.y >= carBounds.minY &&
+        this.scratchPoint.y <= carBounds.maxY;
+      if (!overlapsCar) visibleShadowEdges++;
     }
+    if (visibleShadowEdges < 2) return false;
 
     for (const enemy of enemies || []) {
       if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
