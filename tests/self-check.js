@@ -21,6 +21,7 @@ import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
 import { BumpJumpCollisionSystem } from '../src/bump-jump/CollisionSystem.js';
 import { BumpJumpController } from '../src/bump-jump/JumpController.js';
 import { BumpJumpCamera } from '../src/bump-jump/JumpCamera.js';
+import { BumpJumpInteractions } from '../src/bump-jump/JumpInteractions.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -2188,6 +2189,106 @@ function checkBumpJumpPresentation() {
   assert.match(rendererSource, /jumpBlurForeground/,
     'the blur pass uses a foreground mask to keep vehicles crisp');
 }
+function checkBumpJumpLandingInteractions() {
+  const interactions = new BumpJumpInteractions();
+  const makeBody = (id, options = {}) => ({
+    id, z: 100, prevZ: 100, lane: 0, prevLane: 0,
+    halfLength: 2.2, halfWidth: 1.15,
+    vehicleHeight: 1.5, vehicleType: 'sedan',
+    bumpJumpActive: true, bumpJumpDestroyed: false,
+    model: { visible: true }, ...options
+  });
+  const player = makeBody('player', { isPlayer: true });
+  const enemy = makeBody('enemy');
+  const stomp = interactions.update({
+    jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 1.4 },
+    previousHeight: 1.8, player, enemies: [enemy], hazards: []
+  });
+  assert.equal(stomp.stomped, 1,
+    'descending through an opponent roof registers a landing stomp');
+  assert.equal(enemy.bumpJumpDestroyed, true);
+  assert.equal(enemy.bumpJumpActive, false);
+  assert.equal(enemy.model.visible, false);
+  const stompLanding = interactions.update({
+    jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
+    previousHeight: 1.4, player, enemies: [], hazards: []
+  });
+  approx(stompLanding.speedLoss,
+    20 * CONFIG.GAME.GAME_UNITS_PER_MILE / (3600 * CONFIG.HUD.SPEED_DISPLAY_SCALE));
+  assert.equal(interactions.jumpActive, false);
+
+  interactions.reset();
+  interactions.update({
+    jumpMotion: { launched: true, inAir: true, phase: 'squash', height: 0 },
+    previousHeight: 0, player, enemies: [], hazards: []
+  });
+  const cleanLanding = interactions.update({
+    jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
+    previousHeight: 0, player, enemies: [], hazards: []
+  });
+  approx(cleanLanding.speedLoss,
+    10 * CONFIG.GAME.GAME_UNITS_PER_MILE / (3600 * CONFIG.HUD.SPEED_DISPLAY_SCALE));
+
+  interactions.reset();
+  const clearHazard = makeBody('clear-hazard', {
+    height: 0.45, vehicleHeight: undefined, bumpJumpActive: true
+  });
+  interactions.update({
+    jumpMotion: { launched: true, inAir: true, phase: 'rise', height: 0.6 },
+    previousHeight: 0.3, player, enemies: [], hazards: [clearHazard]
+  });
+  assert.equal(clearHazard.bumpJumpCleared, true,
+    'a low hazard is cleared when the ascending car passes above its top');
+  assert.equal(clearHazard.bumpJumpDestroyed, false);
+
+  interactions.reset();
+  const landingHazard = makeBody('landing-hazard', {
+    height: 0.45, vehicleHeight: undefined, bumpJumpActive: true
+  });
+  const debrisLanding = interactions.update({
+    jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 0.4 },
+    previousHeight: 0.7, player, enemies: [], hazards: [landingHazard]
+  });
+  assert.equal(debrisLanding.debrisLanding, true);
+  assert.equal(landingHazard.bumpJumpDestroyed, true);
+  const debrisPenalty = interactions.update({
+    jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
+    previousHeight: 0.4, player, enemies: [], hazards: []
+  });
+  approx(debrisPenalty.speedLoss,
+    20 * CONFIG.GAME.GAME_UNITS_PER_MILE / (3600 * CONFIG.HUD.SPEED_DISPLAY_SCALE));
+
+  interactions.reset();
+  const groundHazard = makeBody('ground-hazard', {
+    height: 0.45, vehicleHeight: undefined, bumpJumpActive: true
+  });
+  const crash = interactions.update({
+    jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
+    previousHeight: 0, player, enemies: [], hazards: [groundHazard]
+  });
+  assert.equal(crash.debrisCrash, true,
+    'ground-level debris contact remains fatal outside an active jump');
+
+  interactions.reset();
+  const semi = makeBody('semi', { vehicleType: 'semi', vehicleHeight: 3.92 });
+  const semiPass = interactions.update({
+    jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 3.8 },
+    previousHeight: 4.1, player, enemies: [semi], hazards: []
+  });
+  assert.equal(semiPass.stomped, 0);
+  assert.equal(semi.bumpJumpActive, true,
+    'semis remain immune to jump stomps');
+  const semiLanding = interactions.update({
+    jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
+    previousHeight: 3.8, player, enemies: [semi], hazards: []
+  });
+  assert.equal(semiLanding.speedLoss, 0,
+    'landing on a semi does not receive the clear-road landing penalty');
+  const integration = readFileSync('src/game.js', 'utf8');
+  assert.match(integration, /new BumpJumpInteractions\(\)/);
+  assert.match(integration, /bumpJumpInteractions\.update\(/);
+  assert.match(integration, /jumpInteractions\.debrisCrash/);
+}
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
   const airbornePlayer = {
@@ -2661,6 +2762,7 @@ checkBumpJumpEnemyField();
 checkBumpJumpOffscreenCleanup();
 checkBumpJumpCoreJump();
 checkBumpJumpPresentation();
+checkBumpJumpLandingInteractions();
 checkBumpJumpCollisionResponses();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();

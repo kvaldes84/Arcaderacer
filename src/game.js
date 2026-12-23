@@ -13,6 +13,7 @@ import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
 import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
 import { BumpJumpController } from './bump-jump/JumpController.js';
 import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
+import { BumpJumpInteractions } from './bump-jump/JumpInteractions.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -32,6 +33,10 @@ export class Game {
     this.bumpJumpCollisions = new BumpJumpCollisionSystem();
     this.bumpJumpJump = new BumpJumpController();
     this.bumpJumpCamera = new BumpJumpCamera(this.camera);
+    this.bumpJumpInteractions = new BumpJumpInteractions();
+    // Stage 7 supplies semi-dropped debris to this Bump & Jump-only field.
+    this.bumpJumpHazards = [];
+    this.bumpJumpPreviousHeight = 0;
     this.bumpJumpScreenPoint = new THREE.Vector3();
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
@@ -618,6 +623,9 @@ export class Game {
     this.bumpJumpCamera.reset();
     this.r.setJumpMotionBlur?.(false);
     this.bumpJumpLastPhase = 'ground';
+    this.bumpJumpInteractions.reset();
+    this.bumpJumpHazards.length = 0;
+    this.bumpJumpPreviousHeight = 0;
     this.distance = 0;
     this.score = 0;
     this.time = 0;
@@ -689,7 +697,7 @@ export class Game {
       speed: this.physics.speed,
       acceleration: dt > 0 ? (this.physics.speed - previousSpeed) / dt : 0
     });
-    const enemies = this.bumpJumpEnemies.getActive();
+    let enemies = this.bumpJumpEnemies.getActive();
     const playerState = {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
@@ -700,10 +708,26 @@ export class Game {
       vehicleHeight: CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
       physics: this.physics
     };
+    const jumpInteractions = this.bumpJumpInteractions.update({
+      jumpMotion,
+      previousHeight: this.bumpJumpPreviousHeight,
+      player: playerState,
+      enemies,
+      hazards: this.bumpJumpHazards
+    });
+    this.bumpJumpPreviousHeight = jumpMotion.height || 0;
+    if (jumpInteractions.debrisCrash) {
+      this.endBumpJump('DEBRIS');
+      return;
+    }
+    enemies = this.bumpJumpEnemies.getActive();
     this.bumpJumpCollisions.update(dt, playerState, enemies);
     this.distance = playerState.z;
     // Contact responses cannot bleed forward momentum during the committed hop.
     if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
+    if (jumpInteractions.speedLoss > 0) {
+      this.physics.speed = Math.max(8, this.physics.speed - jumpInteractions.speedLoss);
+    }
     for (const enemy of enemies) {
       enemy.model.position.set(roadX(enemy.z) + enemy.lane,
         roadY(enemy.z) + enemy.model.userData.rootGroundOffset, enemy.z);
