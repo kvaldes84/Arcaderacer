@@ -12,6 +12,7 @@ import {
 import { BumpJumpController } from '../src/bump-jump/JumpController.js';
 import { BumpJumpInteractions } from '../src/bump-jump/JumpInteractions.js';
 import {
+  createRockFieldPiece,
   createNarrowBridgePiece,
   createWashedOutRoadPiece,
   createWashedOutBridgePiece,
