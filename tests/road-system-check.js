@@ -6,6 +6,12 @@ import {
   getBumpJumpRoadRuntimeMetrics
 } from '../src/bump-jump/BumpJumpRoadSystem.js';
 import {
+  getRoadHazardRouteTarget,
+  getSemiRoadHazardStopZ
+} from '../src/bump-jump/EnemyField.js';
+import { BumpJumpController } from '../src/bump-jump/JumpController.js';
+import { BumpJumpInteractions } from '../src/bump-jump/JumpInteractions.js';
+import {
   createNarrowBridgePiece,
   createWashedOutRoadPiece,
   createWashedOutBridgePiece,
@@ -206,82 +212,88 @@ const jumped = road.update({
 });
 assert.equal(jumped.collision, false);
 
-// A semi that clears before the field and a pursuer in the clear corridor do not suppress it.
+// NPCs never suppress a road hazard. Semis receive a physical stop target
+// before the first hazard; pursuing vehicles receive the authored safe route.
 road.reset(rockSeed);
 const clearPiece = road.pieces.find(piece => piece.type === 'rockField');
 const approachingSemi = {
-  bumpJumpActive: true,
-  bumpJumpDestroyed: false,
-  z: clearPiece.hazardStartZ - 180,
-  halfLength: 11
+  vehicleType: 'semi',
+  z: clearPiece.warningZ - 100,
+  speed: CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION,
+  halfLength: 11,
+  halfWidth: 1.56
 };
-road.update({
-  distance: clearPiece.warningZ,
-  previousDistance: clearPiece.warningZ - 1,
-  lateral: 0,
-  previousLateral: 0,
-  enemies: [approachingSemi]
-});
-const timeToHazard = (clearPiece.hazardStartZ - clearPiece.warningZ) / metrics.vMax;
-approachingSemi.z += CONFIG.CAR.MAX_SPEED *
-  CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION * timeToHazard;
-assert.ok(approachingSemi.z + approachingSemi.halfLength < clearPiece.hazardStartZ);
-road.update({
-  distance: clearPiece.hazardStartZ - 1,
-  previousDistance: clearPiece.hazardStartZ - 2,
-  lateral: 0,
-  previousLateral: 0,
-  enemies: [approachingSemi]
-});
-assert.equal(clearPiece.suppressed, false);
+approx(
+  getSemiRoadHazardStopZ(approachingSemi, road.getNpcHazards()),
+  clearPiece.hazardStartZ - approachingSemi.halfLength - 3
+);
+const routeTarget = getRoadHazardRouteTarget(
+  { z: clearPiece.warningZ - 200, speed: 50, halfLength: 2 },
+  [clearPiece]
+);
+assert.ok(routeTarget);
+approx(routeTarget.lane, clearPiece.data.clearPathPoints[0].centerX);
 
+// A pursuer already in the clear rock corridor survives without changing the road.
 road.reset(rockSeed);
 const corridorPiece = road.pieces.find(piece => piece.type === 'rockField');
 const corridorZ = corridorPiece.warningZ + corridorPiece.data.hazardStartZ + 15;
 const corridorEnemy = {
   bumpJumpActive: true,
   bumpJumpDestroyed: false,
+  vehicleType: 'sedan',
   z: corridorZ,
   lane: sampleClearPathCenter(
     corridorPiece.data.clearPathPoints,
     corridorZ - corridorPiece.warningZ
   ),
-  halfLength: 10,
-  halfWidth: 1.2
+  halfLength: 2.2,
+  halfWidth: 1.15
 };
 road.update({
   distance: corridorPiece.warningZ - 200,
   previousDistance: corridorPiece.warningZ - 201,
   lateral: 0,
   previousLateral: 0,
+  jumping: true,
+  jumpHeight: 10,
   enemies: [corridorEnemy]
 });
+assert.equal(corridorEnemy.bumpJumpDestroyed, false);
 assert.equal(corridorPiece.suppressed, false,
-  'a pursuer in the clear corridor does not suppress the rock field');
+  'a jumping player or an NPC in the clear corridor cannot turn the hazard into asphalt');
 
-// A vehicle whose footprint overlaps an actual boulder suppresses that field's decorations.
+// A pursuer that misses the rock corridor dies, while the road hazard remains visible.
 road.reset(rockSeed);
 const conflictPiece = road.pieces.find(piece => piece.type === 'rockField');
 const conflictRock = conflictPiece.data.obstacles[0];
 const conflict = {
   bumpJumpActive: true,
   bumpJumpDestroyed: false,
+  vehicleType: 'sedan',
   z: conflictPiece.warningZ + conflictRock.z,
   lane: conflictRock.x,
-  halfLength: 10,
-  halfWidth: 0.6
+  halfLength: 2.2,
+  halfWidth: 1.15,
+  model: { visible: true }
 };
 road.update({
   distance: conflictPiece.warningZ - 200,
   previousDistance: conflictPiece.warningZ - 201,
   lateral: 0,
   previousLateral: 0,
+  jumping: true,
+  jumpHeight: 10,
   enemies: [conflict]
 });
-assert.equal(conflictPiece.suppressed, true);
-assert.equal(conflictPiece.data.warningGroup.visible, false);
-assert.equal(conflictPiece.data.obstacleMesh.visible, false);
-assert.equal(conflictPiece.data.clearGuides.visible, false);
+assert.equal(conflict.bumpJumpDestroyed, true);
+assert.equal(conflict.bumpJumpActive, false);
+assert.equal(conflict.bumpJumpRoadHazardDestroyed, true);
+assert.equal(conflict.model.visible, false);
+assert.equal(conflictPiece.suppressed, false);
+assert.equal(conflictPiece.data.warningGroup.visible, true);
+assert.equal(conflictPiece.data.obstacleMesh.visible, true);
+assert.equal(conflictPiece.data.clearGuides.visible, true);
 
 // The bridge and gap hazard collision rules are checked without NPC interference.
 const manualRoad = new BumpJumpRoadSystem(scene);
@@ -292,6 +304,62 @@ function installManualPiece(type, group) {
   manualRoad.addPiece(type, 0, group);
   return manualRoad.pieces[0];
 }
+
+const manualRock = installManualPiece(
+  'rockField',
+  createRockFieldPiece({ metrics, seed: 205 })
+);
+const manualRoute = getRoadHazardRouteTarget(
+  { z: -200, speed: 50, halfLength: 2 },
+  [manualRock]
+);
+assert.ok(manualRoute);
+approx(manualRoute.lane, manualRock.data.clearPathPoints[0].centerX);
+
+manualPiece = installManualPiece(
+  'narrowBridge', createNarrowBridgePiece({ metrics, seed: 206 })
+);
+const bridgeRoute = getRoadHazardRouteTarget(
+  { z: -200, speed: 50, halfLength: 2 },
+  [manualPiece]
+);
+approx(bridgeRoute.lane, manualPiece.data.centerX);
+
+manualPiece = installManualPiece(
+  'washedOutRoad', createWashedOutRoadPiece({ metrics, seed: 207 })
+);
+const sideBridgeRoute = getRoadHazardRouteTarget(
+  { z: -200, speed: 50, halfLength: 2 },
+  [manualPiece]
+);
+approx(sideBridgeRoute.lane, manualPiece.data.sideBridgeCenterX);
+
+manualPiece = installManualPiece(
+  'washedOutBridge', createWashedOutBridgePiece({ metrics, seed: 208 })
+);
+assert.equal(getRoadHazardRouteTarget(
+  { z: -200, speed: 50, halfLength: 2 },
+  [manualPiece]
+), null, 'a required-jump gap has no ground route for an NPC');
+
+const gap = manualPiece.data.gaps[0];
+const gapEnemy = {
+  bumpJumpActive: true,
+  bumpJumpDestroyed: false,
+  vehicleType: 'sedan',
+  z: (gap.startZ + gap.endZ) / 2,
+  lane: 0,
+  halfLength: 2.2,
+  halfWidth: 1.15,
+  model: { visible: true }
+};
+manualRoad.update({
+  distance: -100, previousDistance: -101,
+  lateral: 0, previousLateral: 0,
+  enemies: [gapEnemy]
+});
+assert.equal(gapEnemy.bumpJumpDestroyed, true,
+  'an NPC that reaches a jump-only gap is destroyed');
 
 let manualPiece = installManualPiece(
   'narrowBridge', createNarrowBridgePiece({ metrics, seed: 201 })
@@ -363,6 +431,79 @@ const linkedJumped = manualRoad.update({
   jumping: true, jumpHeight: 10
 });
 assert.equal(linkedJumped.collision, false);
+
+// A second jump-button press immediately changes the active jump to a ground drop.
+const earlyDropController = new BumpJumpController();
+const launchMotion = earlyDropController.update(1 / 60, 40, true);
+assert.equal(launchMotion.launched, true);
+earlyDropController.update(1 / 60, 40, false);
+let risingMotion = earlyDropController.update(0.10, 40, false);
+assert.equal(risingMotion.peakReached, false);
+const heightBeforeDrop = risingMotion.height;
+const earlyDropMotion = earlyDropController.update(1 / 60, 40, true);
+assert.equal(earlyDropMotion.phase, 'drop');
+assert.equal(earlyDropMotion.inAir, true);
+assert.equal(earlyDropMotion.peakReached, false);
+assert.ok(earlyDropMotion.height < heightBeforeDrop);
+let earlyDropFinished = false;
+for (let i = 0; i < 20; i++) {
+  earlyDropFinished = !earlyDropController.update(0.02, 40, false).inAir;
+  if (earlyDropFinished) break;
+}
+assert.equal(earlyDropFinished, true, 'the forced drop returns the car to the ground promptly');
+
+const peakDropController = new BumpJumpController();
+peakDropController.update(1 / 60, 40, true);
+peakDropController.update(1 / 60, 40, false);
+let peakMotion = null;
+for (let i = 0; i < 60; i++) {
+  peakMotion = peakDropController.update(1 / 60, 40, false);
+  if (peakMotion.peakReached) break;
+}
+assert.equal(peakMotion.peakReached, true, 'the full jump apex is recorded');
+peakMotion = peakDropController.update(1 / 60, 40, true);
+assert.equal(peakMotion.phase, 'drop');
+assert.equal(peakMotion.peakReached, true);
+
+// An early forced drop cannot destroy an NPC. The same roof-crossing after
+// reaching the actual apex retains the intended stomp mechanic.
+function makeContactPair() {
+  const player = {
+    z: 0, prevZ: 0, lane: 0, prevLane: 0,
+    halfLength: 2.2, halfWidth: 1.07
+  };
+  const enemy = {
+    bumpJumpActive: true, bumpJumpDestroyed: false,
+    z: 0, prevZ: 0, lane: 0, prevLane: 0,
+    halfLength: 2.2, halfWidth: 1.15, vehicleHeight: 1.4
+  };
+  return { player, enemy };
+}
+let pair = makeContactPair();
+new BumpJumpInteractions().update({
+  jumpMotion: {
+    launched: true, inAir: true, phase: 'drop',
+    height: 1, peakReached: false
+  },
+  previousHeight: 2,
+  player: pair.player,
+  enemies: [pair.enemy]
+});
+assert.equal(pair.enemy.bumpJumpDestroyed, false,
+  'a pre-apex drop cannot kill an NPC');
+
+pair = makeContactPair();
+new BumpJumpInteractions().update({
+  jumpMotion: {
+    launched: true, inAir: true, phase: 'drop',
+    height: 1, peakReached: true
+  },
+  previousHeight: 2,
+  player: pair.player,
+  enemies: [pair.enemy]
+});
+assert.equal(pair.enemy.bumpJumpDestroyed, true,
+  'a stomp remains possible after the jump reached peak height');
 
 // Identical run seeds produce identical event order and layouts.
 road.reset(rockSeed);
