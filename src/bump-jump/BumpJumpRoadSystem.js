@@ -6,7 +6,7 @@ import {
   deriveRoadRuntimeMetrics,
   getRoadHazardTier
 } from './RoadHazardPlanner.js';
-import { createRockFieldPiece } from './RoadPieces.js';
+import { createRockFieldPiece, sampleClearPathCenter } from './RoadPieces.js';
 
 const alignUp = (value, interval) => Math.ceil(value / interval - 1e-10) * interval;
 
@@ -69,22 +69,58 @@ function intersectsMileMarker(start, end) {
   return first >= start - 1e-7 && first <= end + 1e-7;
 }
 
+function entityIntersectsRock(entity, data, warningZ) {
+  if (!Number.isFinite(entity?.z)) return false;
+  const lane = Number.isFinite(entity.lane) ? entity.lane :
+    Number.isFinite(entity.lateral) ? entity.lateral : 0;
+  const halfWidth = Number.isFinite(entity.halfWidth) ? entity.halfWidth :
+    Number.isFinite(entity.vehicleWidth) ? entity.vehicleWidth / 2 : 1.4;
+  const halfLength = Number.isFinite(entity.halfLength) ? entity.halfLength :
+    Number.isFinite(entity.vehicleLength) ? entity.vehicleLength / 2 : 2;
+
+  for (const rock of data.obstacles) {
+    const rockZ = warningZ + rock.z;
+    if (entity.z + halfLength < rockZ - rock.radius ||
+        entity.z - halfLength > rockZ + rock.radius) continue;
+    if (Math.abs(lane - rock.x) <= halfWidth + rock.radius) return true;
+  }
+  return false;
+}
+
+function entityBlocksClearPath(entity, data, warningZ) {
+  if (!Number.isFinite(entity?.z)) return false;
+  const lane = Number.isFinite(entity.lane) ? entity.lane :
+    Number.isFinite(entity.lateral) ? entity.lateral : 0;
+  const halfWidth = Number.isFinite(entity.halfWidth) ? entity.halfWidth :
+    Number.isFinite(entity.vehicleWidth) ? entity.vehicleWidth / 2 : 1.0;
+  const halfLength = Number.isFinite(entity.halfLength) ? entity.halfLength :
+    Number.isFinite(entity.vehicleLength) ? entity.vehicleLength / 2 : 2;
+  const localZ = entity.z - warningZ;
+  if (localZ + halfLength < data.hazardStartZ ||
+      localZ - halfLength > data.hazardEndZ) return false;
+  const sampleZ = Math.max(data.hazardStartZ, Math.min(data.hazardEndZ, localZ));
+  const clearCenter = sampleClearPathCenter(data.clearPathPoints, sampleZ);
+  return Math.abs(lane - clearCenter) <= data.clearWidth / 2 + halfWidth;
+}
+
 function hasRoadConflict(piece, warningZ, enemies, debris) {
   const data = piece.userData.roadPiece;
-  const start = warningZ + data.hazardStartZ;
-  const end = warningZ + data.hazardEndZ;
   for (const enemy of enemies || []) {
-    if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
-    const halfLength = Number.isFinite(enemy.halfLength) ? enemy.halfLength : 11;
-    if (enemy.z + halfLength >= start && enemy.z - halfLength <= end) return true;
+    if (!enemy?.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
+    // Pursuers may share the player's distance while staying in the field's
+    // clear corridor. Suppress only when their current footprint overlaps rock.
+    if (entityIntersectsRock(enemy, data, warningZ)) return true;
   }
   for (const object of [
     ...(debris?.warnings || []),
     ...(debris?.hazards || [])
   ]) {
-    if (!object || object.bumpJumpActive === false) continue;
-    const halfLength = Number.isFinite(object.halfLength) ? object.halfLength : 2;
-    if (object.z + halfLength >= start && object.z - halfLength <= end) return true;
+    if (!object || object.bumpJumpActive === false ||
+        object.bumpJumpDestroyed || object.bumpJumpCleared) continue;
+    // Existing debris is a conflict either when it overlaps a boulder or when
+    // it occupies the only clear driving corridor.
+    if (entityIntersectsRock(object, data, warningZ) ||
+        entityBlocksClearPath(object, data, warningZ)) return true;
   }
   return false;
 }
