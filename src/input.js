@@ -96,9 +96,27 @@ export class Input {
     this.userGestureReady = true;
   }
 
+  releasePointers() {
+    const activePointers = [...this.pointers.entries()];
+    this.pointers.clear();
+    for (const [pointerId, pointer] of activePointers) {
+      pointer.element.classList.remove('active');
+      try {
+        if (pointer.element.hasPointerCapture?.(pointerId)) {
+          pointer.element.releasePointerCapture(pointerId);
+        }
+      } catch {}
+    }
+  }
+
   setInputMethod(method) {
     if (this.activeMethod === method) return;
     this.activeMethod = method;
+    // Only the most recently active device contributes values. Release the
+    // previous source before accepting the new one; simultaneous touch points
+    // remain supported because they share the same "touch" source.
+    if (method !== 'keyboard') this.keys.clear();
+    if (method !== 'touch') this.releasePointers();
     if (method !== 'controller') this.gamepad.suspendUntilNeutral();
     this.onInputMethodChange?.(method);
     this.refresh();
@@ -165,14 +183,7 @@ export class Input {
 
   clear() {
     this.keys.clear();
-    const activePointers = [...this.pointers.entries()];
-    this.pointers.clear();
-    for (const [pointerId, pointer] of activePointers) {
-      pointer.element.classList.remove('active');
-      try {
-        if (pointer.element.hasPointerCapture?.(pointerId)) pointer.element.releasePointerCapture(pointerId);
-      } catch {}
-    }
+    this.releasePointers();
     this.gamepad.clear();
     this.setInputMethod(null);
     this.state = {
