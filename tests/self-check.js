@@ -1743,6 +1743,7 @@ function checkBumpJumpEnemyField() {
   const ahead = paceCars[0], behind = paceCars[1];
   for (const car of [ahead, behind]) {
     car.vehicleType = 'sedan';
+    car.bumpJumpAI.isSemi = false;
     car.bumpJumpAI.isBoxTruck = false;
   }
   ahead.z = ahead.prevZ = 300;
