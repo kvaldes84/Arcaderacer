@@ -1,15 +1,68 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 const C = CONFIG.ROAD;
-export function roadX(z) {
+// The shared road path remains unchanged by default. Bump & Jump can
+// temporarily flatten isolated hazard zones for every vehicle and the road
+// mesh, then clear the override before another game mode starts.
+const bumpJumpRoadPath = { zones: [], version: 0 };
+const smoothstep01 = value => {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+};
+
+export function roadXBase(z) {
   const d = Math.max(0, Math.min(1, z / 14000));
   return Math.sin(z * 0.0011) * (20 + 20 * d) +
     Math.sin(z * 0.00037) * 24 +
     Math.sin(z * 0.0026) * (4 + 15 * d) +
     Math.sin(z * 0.0048) * (1 + 5 * d);
 }
-export function roadY(z) {
+
+export function roadYBase(z) {
   return Math.sin(z * 0.0019) * C.HILL_A + Math.sin(z * 0.00051) * C.HILL_B;
+}
+
+export function setBumpJumpRoadPathZones(zones = []) {
+  bumpJumpRoadPath.zones = [...zones]
+    .filter(zone => Number.isFinite(zone.warningZ) &&
+      Number.isFinite(zone.zoneEndZ) &&
+      Number.isFinite(zone.centerX) &&
+      Number.isFinite(zone.centerY) &&
+      zone.zoneEndZ > zone.warningZ)
+    .sort((a, b) => a.warningZ - b.warningZ);
+  bumpJumpRoadPath.version++;
+  return bumpJumpRoadPath.version;
+}
+
+export function getBumpJumpRoadPathVersion() {
+  return bumpJumpRoadPath.version;
+}
+
+function getFlattenedCoordinate(z, axis) {
+  const base = axis === 'x' ? roadXBase : roadYBase;
+  for (const zone of bumpJumpRoadPath.zones) {
+    const transition = Number.isFinite(zone.transitionLength) && zone.transitionLength > 0
+      ? zone.transitionLength : CONFIG.CAR.MAX_SPEED * 2;
+    const start = zone.warningZ;
+    const end = zone.zoneEndZ;
+    if (z < start - transition || z > end + transition) continue;
+    const center = axis === 'x' ? zone.centerX : zone.centerY;
+    if (z < start) {
+      const blend = smoothstep01((z - (start - transition)) / transition);
+      return base(z) + (center - base(z)) * blend;
+    }
+    if (z <= end) return center;
+    const blend = smoothstep01((z - end) / transition);
+    return center + (base(z) - center) * blend;
+  }
+  return base(z);
+}
+
+export function roadX(z) {
+  return getFlattenedCoordinate(z, 'x');
+}
+export function roadY(z) {
+  return getFlattenedCoordinate(z, 'y');
 }
 export function groundY(z) {
   return roadY(z) - C.SURFACE_HALF_THICKNESS;
@@ -169,6 +222,8 @@ export class Track {
     this.theme = -1;
     this.nextMarkerZ = CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.segments = [];
+    this.bumpJumpRoadZones = [];
+    this.roadPathVersion = getBumpJumpRoadPathVersion();
     this.dummy = new THREE.Object3D();
     this.buildSky();
     this.buildRoad();
@@ -412,6 +467,37 @@ export class Track {
     this.nextMarkerZ = mile * CONFIG.GAME.MARKER_INTERVAL * CONFIG.GAME.GAME_UNITS_PER_MILE;
   }
 
+  setBumpJumpRoadZones(zones = []) {
+    this.bumpJumpRoadZones = [...zones].sort((a, b) => a.warningZ - b.warningZ);
+    setBumpJumpRoadPathZones(this.bumpJumpRoadZones);
+  }
+
+  clearBumpJumpRoadZones() {
+    if (!this.bumpJumpRoadZones.length) return;
+    this.setBumpJumpRoadZones([]);
+  }
+
+  updateBumpJumpRoadPieceVisibility(segment) {
+    const start = segment.start;
+    const end = start + C.SEGMENT_LENGTH;
+    const epsilon = 1e-5;
+    const replaced = this.bumpJumpRoadZones.some(zone =>
+      start >= zone.warningZ - epsilon && end <= zone.zoneEndZ + epsilon
+    );
+    const removeRails = this.bumpJumpRoadZones.some(zone =>
+      (zone.openEdgeRanges || []).some(range => {
+        const rangeStart = zone.warningZ + range.start;
+        const rangeEnd = zone.warningZ + range.end;
+        return start < rangeEnd && end > rangeStart;
+      })
+    );
+    segment.roadMesh.visible = !replaced;
+    segment.edge.visible = !replaced;
+    segment.dashes.visible = !replaced;
+    segment.barrier.visible = !removeRails;
+    segment.barrierPosts.visible = !removeRails;
+  }
+
   reset(distance = 0) {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
@@ -437,6 +523,11 @@ export class Track {
   update(distance) {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
+    const roadPathChanged = this.roadPathVersion !== getBumpJumpRoadPathVersion();
+    if (roadPathChanged) {
+      for (const segment of this.segments) segment.geometryStart = Number.NaN;
+      this.roadPathVersion = getBumpJumpRoadPathVersion();
+    }
     for (const segment of this.segments) {
       while (segment.start + C.SEGMENT_LENGTH < distance - C.SEGMENT_LENGTH) segment.start += total;
       // Track the start used to build the actual geometry, not just the value
@@ -452,6 +543,7 @@ export class Track {
       const centerX = roadX(z), centerY = roadY(z);
       segment.group.position.set(centerX, centerY, z);
       segment.group.rotation.set(0, 0, 0);
+      this.updateBumpJumpRoadPieceVisibility(segment);
       if (segmentGeometryChanged) {
         for (const [mesh, offsetX, width, height, offsetY] of [
           [segment.shoulder, 11.6, 1.5, 0.34, 0.02],
