@@ -282,8 +282,7 @@ export class BumpJumpCamera {
       Math.max(target.distance, feet(24)),
       Math.max(target.distance, feet(32)),
       Math.max(target.distance, feet(40)),
-      Math.max(target.distance, feet(52)),
-      Math.max(target.distance, feet(64)),
+      Math.max(target.distance, feet(48)),
       Math.max(target.distance, this.config.MAX_VISIBILITY_DISTANCE)
     ];
     const heightValues = [
