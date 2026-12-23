@@ -863,9 +863,17 @@ export function createRockFieldPiece({
     fullWidthAtEnd: true,
     clearPathPoints: clearPath,
     obstacles,
+    hazardRanges: [{ start: hazardStartZ, end: hazardEndZ }],
+    markerRanges: [{ start: hazardStartZ, end: hazardEndZ }],
+    jumpCount: 0,
+    requiredJumpEvents: 0,
     warningGroup,
     obstacleMesh,
-    clearGuides
+    clearGuides,
+    decorations: [
+      ...(obstacleMesh ? [obstacleMesh] : []),
+      clearGuides
+    ]
   });
   return group;
 }
