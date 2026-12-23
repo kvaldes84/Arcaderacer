@@ -1911,10 +1911,10 @@ function checkBumpJumpCoreJump() {
   assert.ok(controller.height > config.MAX_HEIGHT * 0.70 &&
     controller.height < config.MAX_HEIGHT * 0.80,
     'the drop accelerates downward after the suspended apex');
-  advanceTo(config.DURATION_SECONDS - 0.15);
-  assert.ok(controller.height < config.MAX_HEIGHT * 0.35 &&
+  advanceTo(config.DURATION_SECONDS - step);
+  assert.ok(controller.height < config.MAX_HEIGHT * 0.10 &&
     controller.height > 0,
-    'the car is close to the road shortly before the decisive landing');
+    'the car is close to the road just before the decisive landing');
 
   const landing = controller.update(step, speed - 4, true);
   assert.equal(landing.inAir, true);
