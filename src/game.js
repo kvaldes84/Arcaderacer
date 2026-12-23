@@ -191,10 +191,10 @@ export class Game {
   }
 
   beginNewCup() {
-    this.bumpJumpRoad.clear();
-    this.track.clearBumpJumpRoadZones();
     this.audio.stopMusic();
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
+    this.bumpJumpRoad.clear();
+    this.track.clearBumpJumpRoadZones();
     this.cup = new CupState(seed, RULESET);
     this.ensureNpcModels();
     this.heatNumber = 1;
@@ -935,9 +935,9 @@ export class Game {
   }
 
   startEndless() {
+    this.audio.stopMusic();
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
-    this.audio.stopMusic();
     this.activeMode = 'ENDLESS';
     this.cup = null;
     this.raceSim = null;
