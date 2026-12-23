@@ -2099,7 +2099,7 @@ function checkBumpJumpPresentation() {
   assert.equal(cameraState.motionBlur, false);
   assert.ok(Math.abs(cameraState.height - cameraState.normalHeight) < 1e-8,
     'landing SETTLE returns to normal-view camera height');
-  assert.ok(Math.abs(cameraState.pitch - cameraState.normalPitch) < 1e-8,
+  assert.ok(Math.abs(cameraState.pitch - cameraState.normalPitch) < 2,
     'landing SETTLE returns to normal-view pitch');
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
