@@ -452,6 +452,14 @@ export class BumpJumpCamera {
     const heldFallView = pose.phase === 'FALL' &&
       (pose.phaseProgress || 0) <= this.config.FALL_DIVE_START_PROGRESS;
     const normalLandingView = pose.phase === 'SETTLE';
+    const lateFallProgress = pose.phase === 'FALL'
+      ? clamp(
+          ((pose.phaseProgress || 0) - this.config.FALL_FOV_RETURN_PROGRESS) /
+          Math.max(1e-6, 1 - this.config.FALL_FOV_RETURN_PROGRESS), 0, 1
+        )
+      : 0;
+    const normalPitchBlend = smoothstep(lateFallProgress);
+
     if (!launchView && !heldFallView && !normalLandingView) {
       // The camera orbits around the car but always aims at it. The aim point
       // sits just below the visual center, placing the car 35% down from top.
@@ -466,10 +474,27 @@ export class BumpJumpCamera {
       const visualCenterY = carPosition.y + 0.75;
       const targetY = visualCenterY - Math.tan(frameAngle) * horizontalDistance;
       this.camera.lookAt(carPosition.x, targetY, carPosition.z);
+
+      // In the final third of FALL, unwind the car-centered aiming toward the
+      // normal chase pitch. This reaches the normal angle by the end of FALL.
+      if (normalPitchBlend > 0) {
+        const framePitch = this.getAppliedPitch();
+        const pitch = radians(lerp(framePitch, pose.pitch, normalPitchBlend));
+        const direction = this.scratchDirection.set(
+          Math.sin(yaw) * Math.cos(pitch),
+          -Math.sin(pitch),
+          Math.cos(yaw) * Math.cos(pitch)
+        );
+        this.camera.lookAt(
+          this.camera.position.x + direction.x * 100,
+          this.camera.position.y + direction.y * 100,
+          this.camera.position.z + direction.z * 100
+        );
+      }
     } else {
       // Launch: keep the original chase direction so the car shoots upward
-      // through the frame. Early FALL: hold the camera's vertical aim while
-      // the car drops away. SETTLE uses normal-view height and pitch.
+      // through the frame. Early FALL: hold vertical aim while the car drops
+      // away. SETTLE uses normal-view height and pitch.
       const pitch = radians(pose.pitch);
       const direction = this.scratchDirection.set(
         Math.sin(yaw) * Math.cos(pitch),
