@@ -2061,6 +2061,13 @@ function checkBumpJumpPresentation() {
   assert.ok(cameraState.distance <= cameraConfig.APEX_DISTANCE + 0.01);
   assert.ok(Math.abs(cameraState.pitch - cameraConfig.APEX_PITCH_DEGREES) < 8,
     'apex view maintains its steep downward camera angle');
+  const projectedApexCar = player.position.clone()
+    .add(new THREE.Vector3(0, 0.75, 0)).project(threeCamera);
+  assert.ok(Math.abs(projectedApexCar.x) < 0.05,
+    'the orbit aims at the car and keeps it horizontally centered');
+  assert.ok(Math.abs(projectedApexCar.y -
+    (1 - 2 * cameraConfig.APEX_FRAME_POSITION)) < 0.08,
+    'the car stays approximately 35 percent down from the top during HOLD');
 
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, {
@@ -2090,6 +2097,10 @@ function checkBumpJumpPresentation() {
   }, player, enemies, normalPose);
   assert.equal(cameraState.phase, 'SETTLE');
   assert.equal(cameraState.motionBlur, false);
+  assert.ok(Math.abs(cameraState.height - cameraState.normalHeight) < 1e-8,
+    'landing SETTLE returns to normal-view camera height');
+  assert.ok(Math.abs(cameraState.pitch - cameraState.normalPitch) < 1e-8,
+    'landing SETTLE returns to normal-view pitch');
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
   assert.ok(cameraState.recovering,
