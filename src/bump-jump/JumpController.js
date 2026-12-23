@@ -51,6 +51,7 @@ export class BumpJumpController {
     let phase = 'ground';
     let phaseProgress = 0;
     let pose = null;
+    let camera = null;
 
     if (inAir) {
       this.elapsed = Math.min(this.config.DURATION_SECONDS, this.elapsed + safeDt);
@@ -174,7 +175,7 @@ export class BumpJumpController {
         bodyPitch, bodyRoll, wheelScaleY, wheelSpinMultiplier,
         height, heightRatio
       };
-      const camera = {
+      camera = {
         heightFollow: height * presentation.CAMERA_AIR_HEIGHT_FOLLOW,
         pullback: presentation.CAMERA_AIR_PULLBACK * heightRatio,
         fovBoost: presentation.CAMERA_AIR_FOV_BOOST * heightRatio,
