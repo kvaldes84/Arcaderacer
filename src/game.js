@@ -11,6 +11,7 @@ import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
 import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
 import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
+import { BumpJumpController } from './bump-jump/JumpController.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -23,8 +24,12 @@ export class Game {
     this.player = createCar(CONFIG.COLORS.PLAYER, 0);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
-    this.bumpJumpEnemies = new BumpJumpEnemies(this.traffic.cars, this.scene);
+    // Bump & Jump owns a separate opponent pool so its spawned rivals never
+    // enter the ordinary traffic list used by Cup and Endless modes.
+    this.bumpJumpEnemies = new BumpJumpEnemies([], this.scene);
     this.bumpJumpCollisions = new BumpJumpCollisionSystem();
+    this.bumpJumpJump = new BumpJumpController();
+    this.bumpJumpScreenPoint = new THREE.Vector3();
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
@@ -587,6 +592,9 @@ export class Game {
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
     this.raceSim = null;
+    // The Bump & Jump mode has its own opponent field; hide civilian traffic
+    // models retained by the shared Traffic manager while this mode is active.
+    for (const car of this.traffic.cars) car.model.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.pickupView.visible = false;
     this.physics = new Physics();
@@ -598,6 +606,7 @@ export class Game {
 
   resetBumpJump() {
     this.physics.reset();
+    this.bumpJumpJump.reset();
     this.distance = 0;
     this.score = 0;
     this.time = 0;
@@ -624,14 +633,25 @@ export class Game {
 
   updateBumpJump(dt) {
     const controls = this.input.update();
+    const jumpMotion = this.bumpJumpJump.update(dt, this.physics.speed, controls.jump);
     const previousDistance = this.distance;
     const previousLateral = this.physics.lateral;
     const previousSpeed = this.physics.speed;
     const barrierImpactBefore = this.physics.barrierImpactSerial;
+    const airSteer = Number(controls.right) - Number(controls.left);
+    const physicsControls = jumpMotion.inAir
+      ? {
+          ...controls,
+          steer: airSteer * CONFIG.BUMP_JUMP.JUMP.AIR_STEERING_MULTIPLIER,
+          throttle: 0,
+          brake: 0
+        }
+      : controls;
     const result = this.physics.update(dt, {
-      ...controls,
+      ...physicsControls,
       impactLateralResponse: CONFIG.BUMP_JUMP.COLLISIONS.IMPACT_LATERAL_RESPONSE
     });
+    if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
     this.distance += this.physics.speed * dt;
     if (this.physics.barrierImpactSerial !== barrierImpactBefore) {
       this.endBumpJump('RAIL');
@@ -653,6 +673,8 @@ export class Game {
     };
     this.bumpJumpCollisions.update(dt, playerState, enemies);
     this.distance = playerState.z;
+    // Contact responses cannot bleed forward momentum during the committed hop.
+    if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
     for (const enemy of enemies) {
       enemy.model.position.set(roadX(enemy.z) + enemy.lane,
         roadY(enemy.z) + enemy.model.userData.rootGroundOffset, enemy.z);
@@ -667,23 +689,47 @@ export class Game {
       this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
     this.effects.update(dt);
     this.player.position.set(roadX(this.distance) + this.physics.lateral,
-      roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, this.distance);
+      roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET + this.bumpJumpJump.height,
+      this.distance);
     this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
       this.physics.steer * 0.07 + this.physics.spin * 0.08;
     this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
     animateCar(this.player, this.physics.speed, this.physics.steer, dt);
     this.track.update(this.distance);
     this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
+    this.camera.updateMatrixWorld(true);
+    this.bumpJumpEnemies.updateOffscreenLifecycle(dt, this.distance, car => {
+      const point = this.bumpJumpScreenPoint;
+      point.set(
+        car.model.position.x,
+        car.model.position.y + Math.max(0.5, car.vehicleHeight * 0.45),
+        car.model.position.z
+      ).project(this.camera);
+      return point.z >= -1 && point.z <= 1 &&
+        point.x >= -1.08 && point.x <= 1.08 &&
+        point.y >= -1.08 && point.y <= 1.08;
+    });
     this.audio.engine(this.physics.speed);
     this.updateBumpJumpHud();
   }
 
   updateBumpJumpHud() {
+    const jumpStatus = this.bumpJumpJump.airborne
+      ? { state: 'airborne', label: 'AIRBORNE' }
+      : this.bumpJumpJump.cooldownRemaining > 0
+        ? {
+            state: 'cooldown',
+            label: 'COOLDOWN ' + this.bumpJumpJump.cooldownRemaining.toFixed(1) + 's'
+          }
+        : this.bumpJumpJump.canJump(this.physics.speed)
+          ? { state: 'ready', label: 'JUMP READY' }
+          : { state: 'locked', label: 'BUILD SPEED' };
     this.hud.updateBumpJump({
       score: this.score,
       speed: this.physics.speed,
       distance: this.distance,
-      unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
+      unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE,
+      jumpStatus
     });
   }
 
