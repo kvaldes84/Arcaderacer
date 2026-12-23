@@ -187,6 +187,7 @@ async function boot() {
     } else {
       accumulator = 0;
     }
+    game.updateRealTime(now);
     if (showcase.active) showcase.update(raw);
     if (game.shouldRender()) {
       renderer.adapt(raw * 1000, raw);
