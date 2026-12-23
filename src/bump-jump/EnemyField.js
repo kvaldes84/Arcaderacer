@@ -2,6 +2,7 @@ import { CONFIG, getTrafficVehicleSpec } from '../config.js';
 import { createTrafficVehicle } from '../vehicles.js';
 import { Physics } from '../physics.js';
 import { createRng, seededRange } from '../rng/mulberry32.js';
+import { getBumpJumpDifficulty } from './DifficultyCurve.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
@@ -18,7 +19,7 @@ export class BumpJumpEnemies {
     this.active = [];
     this.rng = createRng(1);
     this.clock = 0;
-    this.nextSpawnMile = 1;
+    this.nextSpawnDistance = CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.playerLaneHistory = [];
   }
 
@@ -28,7 +29,9 @@ export class BumpJumpEnemies {
   } = {}) {
     this.rng = createRng(seed >>> 0);
     this.clock = 0;
-    this.nextSpawnMile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE) + 1;
+    const openingDifficulty = getBumpJumpDifficulty(distance);
+    this.nextSpawnDistance = distance + CONFIG.GAME.GAME_UNITS_PER_MILE *
+      openingDifficulty.spawnIntervalMiles;
     this.playerLaneHistory = [{
       time: 0, lane: lateral, lateralVelocity, steer, speed, distance
     }];
@@ -45,7 +48,8 @@ export class BumpJumpEnemies {
 
     // Ordinary cars begin just behind the player and at the player's current
     // speed. Box trucks and semis retain their forward spawn positions.
-    this.spawnMileBatch(distance, Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE), speed);
+    this.spawnMileBatch(distance, Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE),
+      speed, openingDifficulty);
     return this.active;
   }
 
@@ -73,7 +77,8 @@ export class BumpJumpEnemies {
     return car;
   }
 
-  activate(car, z, lane, spawnMile, playerSpeed = 0, playerDistance = 0) {
+  activate(car, z, lane, spawnMile, playerSpeed = 0, playerDistance = 0,
+    difficulty = getBumpJumpDifficulty(playerDistance)) {
     car.bumpJumpActive = true;
     car.bumpJumpDestroyed = false;
     car.prevZ = car.z = car.distance = z;
@@ -100,8 +105,10 @@ export class BumpJumpEnemies {
       targetOffset: lane,
       planRemaining: seededRange(this.rng, 0.02, 0.12),
       paceRemaining: 0,
-      reactionDelay: seededRange(this.rng, 0.18, 0.34),
-      aggression: seededRange(this.rng, 0.82, 1.0),
+      reactionDelay: seededRange(this.rng, 0.18, 0.34) /
+        difficulty.aggressionMultiplier,
+      aggression: seededRange(this.rng, 0.82, 1.0) * difficulty.aggressionMultiplier,
+      aggressionScale: difficulty.aggressionMultiplier,
       preferredPushDirection: this.rng() < 0.5 ? -1 : 1,
       attackSide: 0,
       attackCommitted: false,
@@ -110,17 +117,22 @@ export class BumpJumpEnemies {
       sideCommitRemaining: 0,
       filteredTargetSpeed: initialSpeed,
       targetSpeed: initialSpeed,
-      steeringGain: isSemi ? 0 : (isBoxTruck ? 0.19 : 0.28)
+      steeringGain: isSemi ? 0 : Math.min(0.40,
+        (isBoxTruck ? 0.19 : 0.28) * difficulty.aggressionMultiplier)
     };
     car.model.visible = true;
     if (!this.active.includes(car)) this.active.push(car);
   }
 
-  spawnMileBatch(playerDistance, mileIndex, playerSpeed = 0) {
-    const count = mileIndex === 0 ? CONFIG.BUMP_JUMP.ENEMIES.FIRST_MILE_COUNT :
+  spawnMileBatch(playerDistance, mileIndex, playerSpeed = 0,
+    difficulty = getBumpJumpDifficulty(playerDistance)) {
+    const baseCount = mileIndex === 0 ? CONFIG.BUMP_JUMP.ENEMIES.FIRST_MILE_COUNT :
       mileIndex === 1 ? CONFIG.BUMP_JUMP.ENEMIES.SECOND_MILE_COUNT :
       CONFIG.BUMP_JUMP.ENEMIES.LATER_MILE_COUNT;
-    const semiIndex = mileIndex >= 2 ? count - 1 : -1;
+    const count = Math.max(baseCount, Math.ceil(baseCount * difficulty.enemyCountMultiplier));
+    const semiCount = mileIndex >= 2
+      ? Math.max(1, Math.ceil(count * difficulty.semiRatio)) : 0;
+    const firstSemiIndex = count - semiCount;
     const lanes = CONFIG.TRAFFIC.LANES.slice();
     for (let i = lanes.length - 1; i > 0; i--) {
       const j = Math.floor(this.rng() * (i + 1));
@@ -129,7 +141,7 @@ export class BumpJumpEnemies {
 
     let trailingCarIndex = 0;
     for (let i = 0; i < count; i++) {
-      const isSemiSpawn = i === semiIndex;
+      const isSemiSpawn = i >= firstSemiIndex;
       const typeIndex = isSemiSpawn ? 7 :
         RANDOM_CAR_TYPES[Math.floor(this.rng() * RANDOM_CAR_TYPES.length)];
       const car = this.createPooledCar(typeIndex);
@@ -148,7 +160,7 @@ export class BumpJumpEnemies {
           spacingIndex * CONFIG.BUMP_JUMP.ENEMIES.SPAWN_SPACING +
           seededRange(this.rng, 0, CONFIG.BUMP_JUMP.ENEMIES.SPAWN_JITTER);
       }
-      this.activate(car, z, lane, mileIndex, playerSpeed, playerDistance);
+      this.activate(car, z, lane, mileIndex, playerSpeed, playerDistance, difficulty);
     }
   }
 
@@ -290,12 +302,14 @@ export class BumpJumpEnemies {
     ai.targetOffset = this.chooseAttackLane(car, player, enemies, projectedPlayerLane);
     const longitudinalGap = Math.abs(player.distance - car.z);
     const lateralGap = Math.abs(car.lane - projectedPlayerLane);
-    const attackAlignment = car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH + 0.6;
-    ai.attackCommitted = longitudinalGap <= SIDE_ATTACK_RANGE &&
+    const attackAlignment = car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH +
+      0.6 * (ai.aggressionScale || 1);
+    const attackRange = SIDE_ATTACK_RANGE * (ai.aggressionScale || 1);
+    ai.attackCommitted = longitudinalGap <= attackRange &&
       lateralGap <= attackAlignment &&
       Math.abs(ai.targetOffset - projectedPlayerLane) <= attackAlignment + 0.25;
     ai.phase = ai.attackCommitted ? 'STRIKE' :
-      longitudinalGap <= SIDE_ATTACK_RANGE ? 'FLANK' : 'PURSUE';
+      longitudinalGap <= attackRange ? 'FLANK' : 'PURSUE';
   }
 
   update(dt, player) {
@@ -311,10 +325,13 @@ export class BumpJumpEnemies {
     while (this.playerLaneHistory.length > 2 &&
       this.playerLaneHistory[1].time < this.clock - 2) this.playerLaneHistory.shift();
 
-    const mile = Math.floor(player.distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
-    while (this.nextSpawnMile <= mile) {
-      this.spawnMileBatch(player.distance, this.nextSpawnMile, player.speed);
-      this.nextSpawnMile++;
+    let difficulty = getBumpJumpDifficulty(player.distance);
+    while (player.distance >= this.nextSpawnDistance) {
+      const spawnMile = Math.floor(player.distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
+      this.spawnMileBatch(player.distance, spawnMile, player.speed, difficulty);
+      this.nextSpawnDistance += CONFIG.GAME.GAME_UNITS_PER_MILE *
+        difficulty.spawnIntervalMiles;
+      difficulty = getBumpJumpDifficulty(player.distance);
     }
 
     const enemies = this.getActive();
@@ -323,7 +340,7 @@ export class BumpJumpEnemies {
       car.prevZ = car.z;
       car.prevLane = car.lane;
       const ai = car.bumpJumpAI;
-      ai.planRemaining -= dt;
+      ai.planRemaining -= dt * (ai.aggressionScale || 1);
       ai.paceRemaining -= dt;
       if (!ai.isSemi && ai.planRemaining <= 0) {
         this.planAttack(car, player, enemies);
