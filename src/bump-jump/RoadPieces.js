@@ -313,11 +313,13 @@ export function createRockFieldPiece({
     for (let x = -roadWidth / 2 + edgeMargin; x <= roadWidth / 2 - edgeMargin; x += candidateSpacing) {
       const rockRadius = uniformBetween(rng, 1.15, 1.85);
       const rockX = x + rowJitter + uniformBetween(rng, -0.35, 0.35);
+      const rockZ = z + uniformBetween(rng, -1.0, 1.0);
       if (Math.abs(rockX) + rockRadius > roadWidth / 2 - 0.12) continue;
-      if (Math.abs(rockX - center) < clearHalf + rockRadius + 0.30) continue;
+      const actualPathCenter = sampleClearPathCenter(clearPath, rockZ);
+      if (Math.abs(rockX - actualPathCenter) < clearHalf + rockRadius + 0.30) continue;
       obstacles.push({
         x: rockX,
-        z: z + uniformBetween(rng, -1.0, 1.0),
+        z: rockZ,
         radius: rockRadius,
         heightScale: uniformBetween(rng, 0.68, 1.22),
         rotationX: uniformBetween(rng, -0.18, 0.18),
