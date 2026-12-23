@@ -95,3 +95,10 @@ The player uses `Physics` from `src/physics.js`; there is no per-car mass, inert
 ## 8. Audit safeguards
 
 The player physics configuration is treated as immutable during Tasks B–E. New models may provide geometry-matched dimensions, wheel radii/positions, and a driver-window anchor only. The final selection integration must compare the physics table above against every selected model and verify that no gameplay stat or mode-specific selection has been introduced.
+
+
+## 8. Component-by-component modelling and visual review
+
+All subsequent player models must follow `VEHICLE_COMPONENT_BLUEPRINT.md`. This expands the original baseline audit into a required exterior inventory, assembly order, adjacency rules, component metadata map, and component-level test expectations. It requires a distinct visual review gate for each vehicle before starting the next model.
+
+The Camaro correction specifically addresses the component failures found during the first visual review: rear hatch perimeter framing and sail panels, T-top structural rails and centre bar, rear-cabin silhouette, flush front lamps, non-overlapping rear lamp components, and a consistent four-wheel detail assembly.
