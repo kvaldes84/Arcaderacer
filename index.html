@@ -80,11 +80,46 @@
       </div>
       <button id="showcase-previous" class="showcase-nav showcase-previous" type="button" aria-label="Previous vehicle">‹</button>
       <button id="showcase-next" class="showcase-nav showcase-next" type="button" aria-label="Next vehicle">›</button>
-      <div class="showcase-vehicle-label">
+      <div id="showcase-vehicle-label" class="showcase-vehicle-label">
         <span id="showcase-vehicle-index">01</span>
         <strong id="showcase-vehicle-name" aria-live="polite">DEFAULT VEHICLE</strong>
         <i></i>
       </div>
+      <button id="showcase-geometry-toggle" class="showcase-geometry-toggle hidden" type="button">GEOMETRY CHECK</button>
+      <div class="showcase-geometry-view-label showcase-geometry-side-label">SIDE ELEVATION</div>
+      <div class="showcase-geometry-view-label showcase-geometry-front-label">FRONT</div>
+      <div class="showcase-geometry-view-label showcase-geometry-top-label">TOP</div>
+      <aside id="showcase-geometry-panel" class="showcase-geometry-panel hidden" aria-label="Camaro orthographic geometry check">
+        <header>
+          <div>
+            <small>1987 IROC-Z · POST-STYLE TARGETS</small>
+            <strong>GEOMETRY CHECK</strong>
+          </div>
+          <button id="showcase-geometry-exit" type="button" aria-label="Exit geometry check">×</button>
+        </header>
+        <p class="showcase-geometry-instruction">Orthographic views are at model scale. Values show measured ratio / target ratio.</p>
+        <div id="showcase-geometry-metrics" class="showcase-geometry-metrics"></div>
+        <div class="showcase-geometry-checklist-heading">VISUAL AND COMPONENT REVIEW</div>
+        <div id="showcase-geometry-checklist" class="showcase-geometry-checklist">
+          <label><input data-geometry-check type="checkbox"> Long hood and short rear deck</label>
+          <label><input data-geometry-check type="checkbox"> Fastback hatch glass has the correct rake</label>
+          <label><input data-geometry-check type="checkbox"> Low nose, front air dam and side skirts</label>
+          <label><input data-geometry-check type="checkbox"> Wide stance and wheels close to the corners</label>
+          <label><input data-geometry-check type="checkbox"> Five-spoke wheels are consistent at all four corners</label>
+          <label><input data-geometry-check type="checkbox"> Reads as a third-generation IROC-Z, not a generic coupe</label>
+          <label><input data-geometry-check type="checkbox"> All four wheels spin; front wheels steer</label>
+          <label><input data-geometry-check type="checkbox"> Headlights, tail lights and brake light function</label>
+          <label><input data-geometry-check type="checkbox"> Driver-window anchor is at the driver's side glass</label>
+          <label><input data-geometry-check type="checkbox"> Shadow follows the vehicle footprint</label>
+          <label><input data-geometry-check type="checkbox"> Shared driving physics remain unchanged</label>
+        </div>
+        <div class="showcase-geometry-blocker">
+          <strong>UNRESOLVED SPEC CONFLICT</strong>
+          Visual length is 4.877 units; the current default collision length is 4.20 units. The vehicle cannot fit that collision footprint at the required length. No physics or collision values were changed.
+        </div>
+        <button id="showcase-geometry-confirm" type="button" disabled>SAVE VISUAL REVIEW</button>
+        <p id="showcase-geometry-status" role="status" aria-live="polite">Complete the measurements and visual checklist.</p>
+      </aside>
       <div id="showcase-hint" class="showcase-hint" role="note">
         <button id="showcase-hint-dismiss" class="showcase-hint-dismiss" type="button" aria-label="Hide rotation instructions">×</button>
         <span class="showcase-hint-icon" aria-hidden="true">↔</span>
