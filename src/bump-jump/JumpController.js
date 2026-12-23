@@ -44,8 +44,26 @@ export class BumpJumpController {
     let preserveSpeed = null;
     if (inAir) {
       this.elapsed = Math.min(this.config.DURATION_SECONDS, this.elapsed + safeDt);
-      const progress = clamp(this.elapsed / this.config.DURATION_SECONDS, 0, 1);
-      this.height = 4 * this.config.MAX_HEIGHT * progress * (1 - progress);
+      const launchEnd = this.config.LAUNCH_SECONDS;
+      const hangEnd = launchEnd + this.config.HANG_SECONDS;
+      if (this.elapsed <= launchEnd) {
+        // A steep cubic ease-out creates a forceful initial launch, then
+        // quickly settles into the suspended part of the jump.
+        const launchProgress = clamp(this.elapsed / launchEnd, 0, 1);
+        this.height = this.config.MAX_HEIGHT *
+          (1 - Math.pow(1 - launchProgress, 3));
+      } else if (this.elapsed <= hangEnd) {
+        // Hold the car at its apex while the existing vehicle suspension
+        // animation continues to provide movement through the chassis.
+        this.height = this.config.MAX_HEIGHT;
+      } else {
+        // Gravity-like quadratic fall: slow at the start, then accelerate
+        // toward a decisive landing instead of tracing a symmetric arc.
+        const dropProgress = clamp(
+          (this.elapsed - hangEnd) / this.config.DROP_SECONDS, 0, 1
+        );
+        this.height = this.config.MAX_HEIGHT * (1 - dropProgress * dropProgress);
+      }
       preserveSpeed = this.forwardSpeed;
 
       if (this.elapsed >= this.config.DURATION_SECONDS - 1e-8) {
