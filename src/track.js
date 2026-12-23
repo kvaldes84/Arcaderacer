@@ -76,6 +76,13 @@ function createRoadGeometry(startZ) {
   const centerY = roadY(centerZ);
   const halfWidth = C.WIDTH / 2;
   const halfThickness = C.SURFACE_HALF_THICKNESS;
+  const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
+    ...(zone.openRoadRanges || []),
+    ...(zone.replaceSurfaceRanges || [])
+  ].map(range => ({
+    start: zone.warningZ + range.start,
+    end: zone.warningZ + range.end
+  })));
   const positions = new Float32Array((rows + 1) * 4 * 3);
   const uvs = new Float32Array((rows + 1) * 4 * 2);
   const indices = [];
@@ -96,12 +103,17 @@ function createRoadGeometry(startZ) {
     uvs.set([0, v, 1, v, 0, v, 1, v], row * 8);
 
     if (row === rows) continue;
+    const nextWorldZ = startZ + C.SEGMENT_LENGTH * (row + 1) / rows;
+    const isCutout = cutouts.some(range =>
+      worldZ >= range.start - 1e-6 && nextWorldZ <= range.end + 1e-6
+    );
+    if (isCutout) continue;
     const a = row * 4;
     const b = (row + 1) * 4;
-    // Top and underside.
+    // Top, underside, and longitudinal sides are omitted only across the
+    // aligned cutout rows, producing a true road opening for washed-out tiles.
     indices.push(a, b, a + 1, a + 1, b, b + 1);
     indices.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
-    // Left and right longitudinal faces.
     indices.push(a, a + 2, b, a + 2, b + 2, b);
     indices.push(a + 1, b + 1, a + 3, a + 3, b + 1, b + 3);
   }
@@ -480,21 +492,29 @@ export class Track {
   updateBumpJumpRoadPieceVisibility(segment) {
     const start = segment.start;
     const end = start + C.SEGMENT_LENGTH;
-    const epsilon = 1e-5;
-    const replaced = this.bumpJumpRoadZones.some(zone =>
-      zone.replaceRoadSurface === true &&
-      start >= zone.warningZ - epsilon && end <= zone.zoneEndZ + epsilon
-    );
-    const removeRails = this.bumpJumpRoadZones.some(zone =>
-      (zone.openEdgeRanges || []).some(range => {
+    const intersectsRanges = (zone, names) => names.some(name =>
+      (zone[name] || []).some(range => {
         const rangeStart = zone.warningZ + range.start;
         const rangeEnd = zone.warningZ + range.end;
         return start < rangeEnd && end > rangeStart;
       })
     );
+    const replaced = this.bumpJumpRoadZones.some(zone =>
+      zone.replaceRoadSurface === true &&
+      start >= zone.warningZ - 1e-5 && end <= zone.zoneEndZ + 1e-5
+    );
+    const changedSurface = this.bumpJumpRoadZones.some(zone =>
+      intersectsRanges(zone, ['openRoadRanges', 'replaceSurfaceRanges'])
+    );
+    const removeRails = this.bumpJumpRoadZones.some(zone =>
+      intersectsRanges(zone, ['openEdgeRanges', 'replaceSurfaceRanges'])
+    );
     segment.roadMesh.visible = !replaced;
-    segment.edge.visible = !replaced;
-    segment.dashes.visible = !replaced;
+    // The geometry itself contains precise 4-unit cutouts. Hide markings and
+    // roadside hardware on affected recycled segments so they do not cross
+    // bridge decks or open gaps.
+    segment.edge.visible = !changedSurface;
+    segment.dashes.visible = !changedSurface;
     segment.barrier.visible = !removeRails;
     segment.barrierPosts.visible = !removeRails;
   }
