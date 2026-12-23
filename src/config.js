@@ -72,7 +72,20 @@ export const CONFIG = Object.freeze({
   SCORING: { POINTS_PER_MILE: 1000, SPEED_WEIGHT: 0.35 },
   BUMP_JUMP: {
     POINTS_PER_MILE: 1000,
+    DIFFICULTY_MAX_SECONDS: 180,
+    LEVELS: Object.freeze([
+      Object.freeze({ id: 'stage-1', startProgress: 0.00, endProgress: 0.20, enemyCountMultiplier: 1.00, spawnIntervalMiles: 1.00, aggressionMultiplier: 1.00, semiRatio: 0.25, debrisDropsPerSemi: 1, debrisRepeatDistance: 0 }),
+      Object.freeze({ id: 'stage-2', startProgress: 0.20, endProgress: 0.40, enemyCountMultiplier: 1.00, spawnIntervalMiles: 1.00, aggressionMultiplier: 1.08, semiRatio: 0.25, debrisDropsPerSemi: 1, debrisRepeatDistance: 0 }),
+      Object.freeze({ id: 'stage-3', startProgress: 0.40, endProgress: 0.60, enemyCountMultiplier: 1.00, spawnIntervalMiles: 1.00, aggressionMultiplier: 1.16, semiRatio: 0.25, debrisDropsPerSemi: 1, debrisRepeatDistance: 0 }),
+      Object.freeze({ id: 'stage-4', startProgress: 0.60, endProgress: 0.80, enemyCountMultiplier: 1.00, spawnIntervalMiles: 1.00, aggressionMultiplier: 1.24, semiRatio: 0.25, debrisDropsPerSemi: 1, debrisRepeatDistance: 0 }),
+      Object.freeze({ id: 'stage-5', startProgress: 0.80, endProgress: 1.00, enemyCountMultiplier: 1.00, spawnIntervalMiles: 1.00, aggressionMultiplier: 1.32, semiRatio: 0.25, debrisDropsPerSemi: 1, debrisRepeatDistance: 0 })
+    ]),
     ENEMIES: {
+      PLAN_INTERVAL_SECONDS: 0.10,
+      PACE_INTERVAL_SECONDS: 0.10,
+      PLAYER_PREDICTION_SECONDS: 0.42,
+      SIDE_ATTACK_OFFSET: 1.65,
+      SIDE_ATTACK_RANGE: 15,
       FIRST_MILE_COUNT: 2,
       SECOND_MILE_COUNT: 3,
       LATER_MILE_COUNT: 4,
