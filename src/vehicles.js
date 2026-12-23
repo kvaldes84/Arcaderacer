@@ -10,13 +10,40 @@ bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute([
 bodyGeo.setIndex([0,1,5,0,5,4,2,6,7,2,7,3,0,4,6,0,6,2,1,3,7,1,7,5,4,5,7,4,7,6,0,2,3,0,3,1]);
 bodyGeo.computeVertexNormals();
 
-const cabinGeo = new THREE.BufferGeometry();
-cabinGeo.setAttribute('position', new THREE.Float32BufferAttribute([
-  -0.78,0.84,0.85, 0.78,0.84,0.85, -0.62,1.55,0.18, 0.62,1.55,0.18,
-  -0.72,0.84,-0.95, 0.72,0.84,-0.95
-], 3));
-cabinGeo.setIndex([0,1,3,0,3,2,2,3,5,2,5,4,0,2,4,1,5,3,0,4,5,0,5,1]);
-cabinGeo.computeVertexNormals();
+// Shared low-poly cabin glazing. Each pane follows the sloped sports-car
+// greenhouse rather than using upright rectangular blocks.
+function quadGeometry(points) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const windshieldGeo = quadGeometry([
+  [-0.775, 0.88, 0.86], [0.775, 0.88, 0.86],
+  [0.60, 1.52, 0.18], [-0.60, 1.52, 0.18]
+]);
+const rearGlassGeo = quadGeometry([
+  [-0.58, 1.50, -0.42], [0.58, 1.50, -0.42],
+  [0.72, 0.86, -0.95], [-0.72, 0.86, -0.95]
+]);
+const roofGeo = quadGeometry([
+  [-0.60, 1.54, 0.18], [0.60, 1.54, 0.18],
+  [0.58, 1.50, -0.42], [-0.58, 1.50, -0.42]
+]);
+const sideFrontGlassGeo = side => quadGeometry([
+  [side * 0.775, 0.89, 0.84], [side * 0.75, 0.87, -0.18],
+  [side * 0.60, 1.50, -0.18], [side * 0.60, 1.52, 0.18]
+]);
+const sideRearGlassGeo = side => quadGeometry([
+  [side * 0.75, 0.87, -0.18], [side * 0.72, 0.86, -0.95],
+  [side * 0.58, 1.48, -0.42], [side * 0.60, 1.50, -0.18]
+]);
+const sideGlassGeometries = [-1, 1].map(side => ({
+  front: sideFrontGlassGeo(side),
+  rear: sideRearGlassGeo(side)
+}));
 
 const wheelGeo = new THREE.CylinderGeometry(CONFIG.CAR.WHEEL_RADIUS, CONFIG.CAR.WHEEL_RADIUS, 0.3, 12);
 wheelGeo.rotateZ(Math.PI / 2);
@@ -84,15 +111,53 @@ export function createCar(color = 0xff315f, style = 0) {
     part(body, cube, dark, side * 0.91 * profile.body[0], 1.02 * profile.roof, 0.42,
       0.24, 0.13, 0.22);
   }
-  const cabin = new THREE.Mesh(cabinGeo, dark);
+  // A continuous coupe cabin: raked front and rear glass, inset side
+  // windows, painted roof, and three connected pillars on each side.
+  const cabin = new THREE.Group();
   cabin.scale.set(profile.cabin[0], profile.cabin[1] * profile.roof, profile.cabin[2]);
   body.add(cabin);
-  part(body, cube, glass, 0, 1.17 * profile.roof, 0.72, 1.12 * profile.cabin[0], 0.43 * profile.roof, 0.06);
-  part(body, cube, glass, 0, 1.16 * profile.roof, -0.77, 1.05 * profile.cabin[0], 0.39 * profile.roof, 0.055);
-  for (const side of [-1, 1]) {
-    part(body, cube, glass, side * 0.68 * profile.cabin[0], 1.15 * profile.roof, -0.27,
-      0.035, 0.39 * profile.roof, 0.86 * profile.cabin[2]);
+  glass.side = THREE.DoubleSide;
+  glass.needsUpdate = true;
+  cabin.add(new THREE.Mesh(windshieldGeo, glass));
+  cabin.add(new THREE.Mesh(rearGlassGeo, glass));
+  cabin.add(new THREE.Mesh(roofGeo, paint));
+  for (let i = 0; i < 2; i++) {
+    const side = i === 0 ? -1 : 1;
+    const panes = sideGlassGeometries[i];
+    cabin.add(new THREE.Mesh(panes.front, glass));
+    cabin.add(new THREE.Mesh(panes.rear, glass));
   }
+  const addCabinBeam = (start, end, width = 0.065, depth = 0.075, material = paint) => {
+    const direction = new THREE.Vector3().subVectors(
+      new THREE.Vector3(...end), new THREE.Vector3(...start)
+    );
+    const beam = new THREE.Mesh(cube, material);
+    beam.position.set(
+      (start[0] + end[0]) * 0.5,
+      (start[1] + end[1]) * 0.5,
+      (start[2] + end[2]) * 0.5
+    );
+    beam.scale.set(width, direction.length(), depth);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    cabin.add(beam);
+  };
+  for (const side of [-1, 1]) {
+    const lowerFront = [side * 0.775, 0.88, 0.84];
+    const upperFront = [side * 0.60, 1.52, 0.18];
+    const lowerMid = [side * 0.75, 0.86, -0.18];
+    const upperMid = [side * 0.60, 1.50, -0.18];
+    const lowerRear = [side * 0.72, 0.84, -0.95];
+    const upperRear = [side * 0.58, 1.48, -0.42];
+    addCabinBeam(lowerFront, upperFront, 0.075, 0.085); // A pillar
+    addCabinBeam(lowerMid, upperMid, 0.065, 0.08); // B pillar
+    addCabinBeam(lowerRear, upperRear, 0.075, 0.085); // C pillar
+    addCabinBeam(upperFront, upperRear, 0.055, 0.07); // roof-side rail
+    addCabinBeam(lowerFront, lowerRear, 0.045, 0.055, dark); // beltline
+  }
+  addCabinBeam([-0.775, 0.88, 0.84], [0.775, 0.88, 0.84], 0.045, 0.055, dark);
+  addCabinBeam([-0.60, 1.52, 0.18], [0.60, 1.52, 0.18], 0.055, 0.07);
+  addCabinBeam([-0.58, 1.48, -0.42], [0.58, 1.48, -0.42], 0.05, 0.065);
+  addCabinBeam([-0.72, 0.86, -0.95], [0.72, 0.86, -0.95], 0.045, 0.055, dark);
 
   if (profile.wing) {
     part(body, cube, black, 0, 1.13 * profile.roof, -1.64 * profile.body[2],
