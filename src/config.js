@@ -101,6 +101,9 @@ export const CONFIG = Object.freeze({
     JUMP: {
       MIN_SPEED: 25,
       DURATION_SECONDS: 3,
+      LAUNCH_SECONDS: 0.45,
+      HANG_SECONDS: 1.65,
+      DROP_SECONDS: 0.90,
       MAX_HEIGHT: 20 * 0.3048,
       COOLDOWN_SECONDS: 1,
       AIR_STEERING_MULTIPLIER: 0.75
