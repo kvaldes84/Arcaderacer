@@ -227,6 +227,9 @@ async function boot() {
   let accumulator = 0;
 
   async function startGame(button, mode) {
+    // The title screen requires one trusted screen interaction before any
+    // controller button or keyboard activation can launch a run.
+    if (!input.userGestureReady) return;
     button.disabled = true;
     try {
       if (mode !== 'ENDLESS') game.setDifficulty($('difficulty').value);
