@@ -23,6 +23,7 @@ import { BumpJumpController } from '../src/bump-jump/JumpController.js';
 import { BumpJumpCamera } from '../src/bump-jump/JumpCamera.js';
 import { BumpJumpInteractions } from '../src/bump-jump/JumpInteractions.js';
 import { SemiDebrisField } from '../src/bump-jump/SemiDebrisField.js';
+import { DriverBubbleController, DRIVER_BUBBLE_LINES, DRIVER_BUBBLE_TIMING } from '../src/bump-jump/DriverBubble.js';
 import { getBumpJumpDifficulty, BUMP_JUMP_DIFFICULTY_MAX_DISTANCE } from '../src/bump-jump/DifficultyCurve.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
@@ -2611,6 +2612,67 @@ function checkBumpJumpSemiDebrisField() {
   assert.match(integration, /bumpJumpDebris\.update\(dt, this\.distance, enemies, bumpJumpDifficulty\)/);
   assert.match(integration, /this\.bumpJumpDebris\.reset\(\)/);
 }
+function checkDriverBubbleRules() {
+  const store = new Map();
+  const storage = { getItem:key=>store.has(key)?store.get(key):null, setItem:(key,value)=>store.set(key,value) };
+  const bubble = new DriverBubbleController(null,{storage,random:()=>0.5});
+  const requested=[];
+  bubble.request=(scenario,now)=>{requested.push([scenario,now]);return true;};
+  const bumpCars=Array.from({length:10},(_,i)=>({id:'bump-'+i}));
+  for(const car of bumpCars) bubble.recordNpcBump(car,100);
+  bubble.recordNpcBump(bumpCars[0],101);
+  assert.equal(bubble.bumpNpcCount,10,'only each NPC first bump advances BUMP count');
+  assert.equal(requested.filter(([s])=>s==='BUMP').length,4,'BUMP triggers on 1st, 4th, 7th and 10th NPC');
+
+  requested.length=0;
+  for(let i=0;i<12;i++) bubble.recordNpcDestruction({bumpJumpDestroyed:true},200+i);
+  bubble.recordNpcDestruction({bumpJumpDestroyed:false},300);
+  assert.equal(bubble.destroyedNpcCount,12,'only actual NPC destruction advances DESTROY count');
+  assert.equal(requested.filter(([s])=>s==='DESTROY').length,4,'DESTROY triggers every third qualifying destruction');
+  assert.equal(bubble.checkMileMarkers(9.2*CONFIG.GAME.GAME_UNITS_PER_MILE,CONFIG.GAME.GAME_UNITS_PER_MILE,500),3);
+  assert.equal(requested.filter(([s])=>s==='MILE').length,3,'MILE triggers at 3, 6 and 9 only');
+  assert.equal(bubble.nextMile,12);
+
+  for(const [scenario,lines] of Object.entries(DRIVER_BUBBLE_LINES)){
+    assert.equal(lines.length,10,scenario+' has exactly ten editable lines');
+    const bag=Array.from({length:10},()=>bubble.takeLine(scenario));
+    assert.equal(new Set(bag).size,10,scenario+' bag has no repeats before exhaustion');
+    assert.notEqual(bubble.takeLine(scenario),bag[9],scenario+' new bag avoids previous final line');
+    const saved=JSON.parse(storage.getItem('neon-run-bump-jump-driver-bubble-'+scenario));
+    assert.equal(saved.remaining.length,9,scenario+' remaining bag persists');
+  }
+
+  const priority=new DriverBubbleController(null,{storage,random:()=>0.5});
+  priority.request('BUMP',0);
+  priority.request('DESTROY',100);
+  assert.equal(priority.current.exitAt,100,'DESTROY interrupts BUMP immediately');
+  priority.advance(250);
+  assert.equal(priority.current.scenario,'DESTROY','DESTROY begins after interrupted exit');
+  priority.request('MILE',300);
+  priority.advance(450);
+  assert.equal(priority.current.scenario,'MILE','MILE interrupts DESTROY');
+  priority.advance(3850);
+  assert.equal(priority.current,null,'bubble includes 250ms entrance, 3s hold and 150ms exit');
+
+  const waiting=new DriverBubbleController(null,{storage,random:()=>0.5});
+  waiting.request('MILE',0);
+  assert.equal(waiting.request('DESTROY',3000),true,'DESTROY can wait behind a nearly completed MILE');
+  waiting.advance(5399);
+  assert.equal(waiting.current.scenario,'MILE','DESTROY respects post-MILE gap');
+  waiting.advance(5400);
+  assert.equal(waiting.current.scenario,'DESTROY','delayed DESTROY starts before deadline');
+  const tooLate=new DriverBubbleController(null,{storage,random:()=>0.5});
+  tooLate.request('MILE',0);
+  assert.equal(tooLate.request('DESTROY',0),false,'DESTROY drops if required wait exceeds three seconds');
+
+  const cooldown=new DriverBubbleController(null,{storage,random:()=>0.5});
+  cooldown.request('BUMP',0);
+  cooldown.advance(3400);
+  assert.equal(cooldown.request('BUMP',13399),false,'BUMP cooldown is ten seconds after its end');
+  assert.equal(cooldown.request('BUMP',13400),true,'BUMP reopens after cooldown and global gap');
+  assert.deepEqual(DRIVER_BUBBLE_TIMING,{entranceMs:250,holdMs:3000,exitMs:150,gapMs:2000,bumpCooldownMs:10000,destroyWaitMs:3000});
+}
+
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
   const airbornePlayer = {
@@ -2693,6 +2755,7 @@ function checkBumpJumpCollisionResponses() {
     'rear opponent speed is unchanged by the player rear-impact response');
   assert.equal(rear.physics.lateralVelocity, 0,
     'rear impact does not add a sideways impulse to the striking opponent');
+  assert.ok(system.playerBumpEvents.includes(rear), 'NPC rear-end contact is assigned to the NPC bump owner');
 
   system.reset();
   const sidePlayer = make('side-player', 100, 0, 'player', { isPlayer: true });
@@ -3035,6 +3098,9 @@ function checkUiMarkupAndMobileRules() {
     'Bump & Jump opponents use an isolated pool separate from shared traffic');
   assert.match(game, /new BumpJumpController\(\)/,
     'the jump controller is created specifically for Bump & Jump');
+  assert.match(css, /#game\\.bump-jump-mode #bump-jump-driver-bubble/);
+  assert.match(css, /driver-bubble-pop-in/);
+  assert.match(css, /reduced-motion #bump-jump-driver-bubble\\.is-entering/);
   assert.ok(css.includes('#game.bump-jump-mode #touch-controls [data-control="jump"]{display:grid}'),
     'the touch jump button is visible only in Bump & Jump');
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
@@ -3125,6 +3191,7 @@ checkBumpJumpVehicleResourceLifecycle();
 checkBumpJumpEndlessSpawnSoak();
 checkBumpJumpSemiDebrisField();
 checkBumpJumpCollisionResponses();
+checkDriverBubbleRules();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
 checkUiMarkupAndMobileRules();
