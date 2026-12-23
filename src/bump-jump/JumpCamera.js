@@ -281,24 +281,17 @@ export class BumpJumpCamera {
       Math.max(target.distance, feet(18)),
       Math.max(target.distance, feet(24)),
       Math.max(target.distance, feet(32)),
+      Math.max(target.distance, feet(40)),
+      Math.max(target.distance, feet(52)),
+      Math.max(target.distance, feet(64)),
       Math.max(target.distance, this.config.MAX_VISIBILITY_DISTANCE)
     ];
-    const landingRecovery = target.phase === 'SETTLE' ||
-      (target.phase === 'FALL' &&
-        (target.phaseProgress || 0) > this.config.FALL_DIVE_START_PROGRESS);
-    const heightValues = landingRecovery
-      ? [
-          target.height,
-          target.height + 1.5,
-          target.height + 3.0,
-          target.height + 5.0
-        ]
-      : [
-          target.height,
-          target.height + 1.5,
-          target.height + 3.0,
-          target.height + 5.0
-        ];
+    const heightValues = [
+      target.height,
+      target.height + 1.5,
+      target.height + 3.0,
+      target.height + 5.0
+    ];
     const pitchValues = target.phase === 'SETTLE' ||
       (target.phase === 'FALL' &&
         (target.phaseProgress || 0) <= this.config.FALL_DIVE_START_PROGRESS)
@@ -390,7 +383,7 @@ export class BumpJumpCamera {
     for (const enemy of enemies || []) {
       if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
       const deltaZ = enemy.z - player.position.z;
-      if (deltaZ < -6 || deltaZ > 100) continue;
+      if (deltaZ < -6 || deltaZ > 60) continue;
       const deltaLane = enemy.model.position.x - player.position.x;
       if (Math.abs(deltaLane) > CONFIG.ROAD.HALF_WIDTH + 1) continue;
       this.scratchPoint.set(
