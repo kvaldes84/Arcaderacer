@@ -2658,7 +2658,8 @@ function checkDriverBubbleRules() {
   waiting.request('MILE',0);
   assert.equal(waiting.request('DESTROY',3000),true,'DESTROY can wait behind a nearly completed MILE');
   waiting.advance(5399);
-  assert.equal(waiting.current.scenario,'MILE','DESTROY respects post-MILE gap');
+  assert.equal(waiting.current,null,'MILE finishes before the post-bubble gap expires');
+  assert.ok(waiting.pendingDestroy,'DESTROY remains pending during the post-MILE gap');
   waiting.advance(5400);
   assert.equal(waiting.current.scenario,'DESTROY','delayed DESTROY starts before deadline');
   const tooLate=new DriverBubbleController(null,{storage,random:()=>0.5});
@@ -2756,6 +2757,13 @@ function checkBumpJumpCollisionResponses() {
   assert.equal(rear.physics.lateralVelocity, 0,
     'rear impact does not add a sideways impulse to the striking opponent');
   assert.ok(system.playerBumpEvents.includes(rear), 'NPC rear-end contact is assigned to the NPC bump owner');
+
+  system.reset();
+  const sideOwnerPlayer = make('side-owner-player', 200, 0, 'player', { isPlayer: true });
+  const sideOwnerNpc = make('side-owner-npc', 200, 1.8, 'sedan', { attackCommitted: true });
+  system.update(1 / 60, sideOwnerPlayer, [sideOwnerNpc]);
+  assert.ok(system.playerBumpEvents.includes(sideOwnerNpc),
+    'an NPC attack-committed side impact is identified as the bump owner');
 
   system.reset();
   const sidePlayer = make('side-player', 100, 0, 'player', { isPlayer: true });
