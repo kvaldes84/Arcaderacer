@@ -985,7 +985,7 @@ export function createCamaroIROCZ() {
     1.78, 0.12, 0.05);
   rearValance.name = 'rear-valance';
   // Amber side markers at the front and rear corners.
-  const sideMarkers = [];
+  const sideMarkers = { front: [], rear: [] };
   for (const side of [-1, 1]) {
     const frontMarker = part(body, cube, head, side * 0.89, 0.50, 1.94,
       0.025, 0.075, 0.14);
@@ -993,7 +993,8 @@ export function createCamaroIROCZ() {
       0.025, 0.075, 0.14);
     frontMarker.name = 'front-amber-side-marker';
     rearMarker.name = 'rear-amber-side-marker';
-    sideMarkers.push(frontMarker, rearMarker);
+    sideMarkers.front.push(frontMarker);
+    sideMarkers.rear.push(rearMarker);
   }
 
   // Four low-poly wheel arches and correctly spaced five-spoke 16-inch wheels.
@@ -1128,10 +1129,10 @@ export function createCamaroIROCZ() {
     externalComponents: {
       bodyShell: shell,
       hood: { louvers: hoodLouvers, centreCrease: hoodCentreCrease, deckLip: hoodDeckLip },
-      front: { fascia: frontFascia, bumper: frontBumper, grille, headlights, headlightHousings, fogLights, airDam: frontAirDam },
+      front: { fascia: frontFascia, bumper: frontBumper, grille, headlights, headlightHousings, fogLights, sideMarkers: sideMarkers.front, airDam: frontAirDam },
       cabin: { windshield, sideGlass: sideWindows, roof: { rails: roofRails, spine: roofSpine, panels: tTopPanels, frontHeader: roofFrontHeader, rearHeader: roofRearHeader }, rearGlass: rearHatch, rearGlassFrame: rearHatchFrames, rearGlassHeader: rearHatchHeader, rearGlassSill: rearHatchSill, rearSailPanels: rearQuarterPanels, rearInterior: rearCabinInterior },
       mirrors,
-      rear: { fascia: rearFascia, bumper: rearBumper, taillightHousings, taillights, sideMarkers, spoiler: { blade: spoilerBlade, supports: spoilerSupports, stopLamp: spoilerStop } },
+      rear: { fascia: rearFascia, bumper: rearBumper, taillightHousings, taillights, sideMarkers: sideMarkers.rear, spoiler: { blade: spoilerBlade, supports: spoilerSupports, stopLamp: spoilerStop } },
       wheelArches,
       wheels
     },
