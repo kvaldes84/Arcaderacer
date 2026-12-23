@@ -18,6 +18,8 @@ export class BumpJumpCamera {
     this.camera = camera;
     this.config = config;
     this.scratchDirection = new THREE.Vector3();
+    this.recoveryDirection = new THREE.Vector3();
+    this.normalDirection = new THREE.Vector3();
     this.scratchPoint = new THREE.Vector3();
     this.scratchShadow = new THREE.Vector3();
     this.scratchCorners = Array.from({ length: 8 }, () => new THREE.Vector3());
@@ -40,7 +42,8 @@ export class BumpJumpCamera {
     if (!this.active && !this.recoveryStart) return;
     this.recoveryStart = {
       position: this.camera.position.clone(),
-      quaternion: this.camera.quaternion.clone(),
+      forward: this.scratchDirection.set(0, 0, -1)
+        .applyQuaternion(this.camera.quaternion).normalize().clone(),
       fov: this.camera.fov
     };
     this.recoveryElapsed = 0;
@@ -54,7 +57,8 @@ export class BumpJumpCamera {
       if (this.active) {
         this.recoveryStart = {
           position: this.camera.position.clone(),
-          quaternion: this.camera.quaternion.clone(),
+          forward: this.scratchDirection.set(0, 0, -1)
+        .applyQuaternion(this.camera.quaternion).normalize().clone(),
           fov: this.camera.fov
         };
         this.recoveryElapsed = 0;
@@ -101,15 +105,26 @@ export class BumpJumpCamera {
     this.camera.position.lerpVectors(
       this.recoveryStart.position, normalPose.position, eased
     );
-    this.camera.quaternion.copy(this.recoveryStart.quaternion).slerp(
-      normalPose.quaternion, eased
+    this.normalDirection.set(0, 0, -1)
+      .applyQuaternion(normalPose.quaternion).normalize();
+    this.recoveryDirection.copy(this.recoveryStart.forward)
+      .lerp(this.normalDirection, eased).normalize();
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(
+      this.camera.position.x + this.recoveryDirection.x * 100,
+      this.camera.position.y + this.recoveryDirection.y * 100,
+      this.camera.position.z + this.recoveryDirection.z * 100
     );
     this.camera.fov = lerp(this.recoveryStart.fov, normalPose.fov, eased);
-    this.camera.up.set(0, 1, 0);
     this.camera.updateProjectionMatrix();
     if (progress >= 1) {
       this.camera.position.copy(normalPose.position);
-      this.camera.quaternion.copy(normalPose.quaternion);
+      this.camera.up.set(0, 1, 0);
+      this.camera.lookAt(
+        this.camera.position.x + this.normalDirection.x * 100,
+        this.camera.position.y + this.normalDirection.y * 100,
+        this.camera.position.z + this.normalDirection.z * 100
+      );
       this.camera.fov = normalPose.fov;
       this.recoveryStart = null;
       this.recoveryElapsed = 0;
