@@ -2282,8 +2282,8 @@ function checkBumpJumpLandingInteractions() {
     jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
     previousHeight: 3.8, player, enemies: [semi], hazards: []
   });
-  approx(semiLanding.speedLoss,
-    10 * CONFIG.GAME.GAME_UNITS_PER_MILE / (3600 * CONFIG.HUD.SPEED_DISPLAY_SCALE));
+  assert.equal(semiLanding.speedLoss, 0,
+    'landing on a semi does not receive the clear-road landing penalty');
   const integration = readFileSync('src/game.js', 'utf8');
   assert.match(integration, /new BumpJumpInteractions\(\)/);
   assert.match(integration, /bumpJumpInteractions\.update\(/);
