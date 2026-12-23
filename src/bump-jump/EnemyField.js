@@ -236,8 +236,7 @@ export class BumpJumpEnemies {
       -roadLimit, roadLimit
     );
 
-    const offsets = [0, attackSide * 0.9, -attackSide * 0.75,
-      attackSide * 1.8, -attackSide * 1.5, attackSide * 2.8];
+    const offsets = ENEMY_TUNING.LANE_CANDIDATE_OFFSETS.map(offset => attackSide * offset);
     let best = attackLane;
     let bestCost = Infinity;
     const horizon = ENEMY_TUNING.PREDICTION_HORIZON_SECONDS;
@@ -259,7 +258,7 @@ export class BumpJumpEnemies {
         if (lateralGap < lateralClearance) {
           const proximity = 1 - lateralGap / lateralClearance;
           const longitudinal = 1 - longitudinalGap / longitudinalClearance;
-          cost += CONFIG.BUMP_JUMP.ENEMIES.OBSTACLE_PENALTY * proximity * longitudinal;
+          cost += ENEMY_TUNING.OBSTACLE_PENALTY * proximity * longitudinal;
         }
         if (other.bumpJumpAI?.attackCommitted &&
             Math.abs(candidate - other.bumpJumpAI.targetOffset) < lateralClearance + ENEMY_TUNING.ATTACK_COORDINATION_EXTRA) {
