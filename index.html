@@ -32,6 +32,7 @@
     <div class="gate-progress"><small>NEXT MARKER</small><div><i id="progress"></i></div><b id="next-mile">1.00 MI</b></div>
     <div id="popup"></div>
     <div id="elimination-toast" aria-live="polite"></div>
+    <div id="jump-indicator" class="jump-indicator" role="status" aria-live="polite">BUILD SPEED</div>
     <div id="locked-in-indicator" class="locked-in-indicator hidden" role="status" aria-live="polite">LOCKED IN +1%</div>
     <div id="locked-in-fx" aria-hidden="true"></div>
   </div>
@@ -123,12 +124,15 @@
       <button data-control="left" aria-label="Steer left"><i class="left"></i></button>
       <button data-control="right" aria-label="Steer right"><i class="right"></i></button>
     </div>
-    <div class="pedals"><button data-control="brake" aria-label="Brake"><i class="brake"></i></button></div>
+    <div class="pedals">
+      <button data-control="brake" aria-label="Brake"><i class="brake"></i></button>
+      <button data-control="jump" aria-label="Jump"><span class="jump-control-label">JUMP</span></button>
+    </div>
   </div>
 
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=5"></script>
+<script type="module" src="./src/main.js?v=6"></script>
 </body>
 </html>
