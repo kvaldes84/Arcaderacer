@@ -699,7 +699,7 @@ export class Game {
       lateralVelocity: this.physics.lateralVelocity, steer: this.physics.steer,
       speed: this.physics.speed,
       acceleration: dt > 0 ? (this.physics.speed - previousSpeed) / dt : 0
-    });
+    }, this.bumpJumpHazards);
     let enemies = this.bumpJumpEnemies.getActive();
     const bumpJumpDifficulty = getBumpJumpDifficulty(this.distance);
     this.bumpJumpDebris.update(dt, this.distance, enemies, bumpJumpDifficulty);
