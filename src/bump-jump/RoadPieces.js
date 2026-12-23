@@ -200,7 +200,9 @@ function createRockInstances(group, obstacles) {
   const dummy = new THREE.Object3D();
 
   obstacles.forEach((rock, index) => {
-    dummy.position.set(rock.x, rock.radius * 0.72, rock.z);
+    // The dodecahedron rests on the shared road surface instead of sinking
+    // into the asphalt; collision height uses this same visible rock profile.
+    dummy.position.set(rock.x, rock.radius * rock.heightScale + 0.04, rock.z);
     dummy.rotation.set(rock.rotationX, rock.rotationY, rock.rotationZ);
     dummy.scale.set(rock.radius, rock.radius * rock.heightScale, rock.radius);
     dummy.updateMatrix();
@@ -298,7 +300,9 @@ export function createRockFieldPiece({
   const runout = totalLength - hazardEndZ;
   const group = new THREE.Group();
   group.name = 'bump-jump-rock-field-piece';
-  makeRoadSurface(group, totalLength, roadWidth);
+  // Keep the existing Track asphalt mesh visible. Track.update() rebuilds it
+  // against the flattened Bump & Jump path, preserving the active asphalt
+  // texture, theme tint, edges and lane markings through this rock-only piece.
   const warningZ = 0;
   const warningGroup = new THREE.Group();
   warningGroup.name = 'bump-jump-rock-warning-signs';

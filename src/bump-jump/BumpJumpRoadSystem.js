@@ -11,9 +11,10 @@ import { createRockFieldPiece } from './RoadPieces.js';
 const alignUp = (value, interval) => Math.ceil(value / interval - 1e-10) * interval;
 
 // TEMPORARY LIVE-TEST OVERRIDE. Remove after visual/gameplay verification to
-// restore the production Stage 5 trigger. The warning is placed just beyond
-// mile marker 2 so the marker itself remains outside the obstacle zone.
+// restore the production Stage 5 trigger. The short field sits late in mile 2;
+// its hazard finishes before mile 3, with the remaining straight runout beyond it.
 const TEMPORARY_ROCK_FIELD_TEST_MILE = 2;
+const TEMPORARY_ROCK_FIELD_TEST_PROGRESS = 0.68;
 
 function disposePiece(group) {
   if (!group) return;
@@ -110,15 +111,15 @@ export class BumpJumpRoadSystem {
     this.random = createSeededRandom(this.seed);
     this.metrics = getBumpJumpRoadRuntimeMetrics();
 
-    // TEMPORARY TEST: retain Stage 5 hazard dimensions/weights, but place this
-    // single encounter immediately after the second mile marker for live review.
-    // Production placement is restored to Stage 5 after the user verifies it.
+    // TEMPORARY TEST: retain Stage 5 rock dimensions and use the minimum valid
+    // field length. Place it late in mile 2 so the mile-2 semi clears the hazard
+    // before the player reaches it; mile 3 then falls in the open runout.
     const tier = getRoadHazardTier(5);
     if (!tier) return this.pathZones;
     const segmentLength = CONFIG.ROAD.SEGMENT_LENGTH;
     const warningZ = alignUp(
-      TEMPORARY_ROCK_FIELD_TEST_MILE * CONFIG.GAME.GAME_UNITS_PER_MILE +
-        segmentLength,
+      (TEMPORARY_ROCK_FIELD_TEST_MILE + TEMPORARY_ROCK_FIELD_TEST_PROGRESS) *
+        CONFIG.GAME.GAME_UNITS_PER_MILE,
       segmentLength
     );
 
@@ -127,13 +128,16 @@ export class BumpJumpRoadSystem {
       const piece = createRockFieldPiece({
         metrics: this.metrics,
         random: this.random,
+        length: this.metrics.rockMinLength,
         roadWidth: CONFIG.ROAD.WIDTH,
         carWidth: CONFIG.TIME.CAR_WIDTH,
         laneWidth: Math.abs(CONFIG.TRAFFIC.LANES[1] - CONFIG.TRAFFIC.LANES[0])
       });
       const data = piece.userData.roadPiece;
       const zoneEndZ = warningZ + data.zoneEndZ;
-      if (intersectsMileMarker(warningZ, zoneEndZ)) {
+      const hazardStartZ = warningZ + data.hazardStartZ;
+      const hazardEndZ = warningZ + data.hazardEndZ;
+      if (intersectsMileMarker(hazardStartZ, hazardEndZ)) {
         disposePiece(piece);
         continue;
       }
@@ -154,6 +158,7 @@ export class BumpJumpRoadSystem {
         centerX,
         centerY,
         transitionLength: 5 * this.metrics.u,
+        replaceRoadSurface: false,
         openEdgeRanges: []
       };
       this.pieces.push({
@@ -210,7 +215,7 @@ export class BumpJumpRoadSystem {
             rock.x - rock.radius > maxLateral) continue;
 
         // The jump's existing vertical motion can clear the low-poly boulders.
-        const rockTop = rock.radius * (0.72 + rock.heightScale);
+        const rockTop = rock.radius * rock.heightScale * 2 + 0.04;
         if (jumpHeight < rockTop) {
           return { collision: true, reason: 'ROAD HAZARD', hazard: piece.type };
         }

@@ -93,10 +93,13 @@ const rockMesh = first.children.find(child => child.name === 'bump-jump-rock-fie
 assert.ok(rockMesh instanceof THREE.InstancedMesh);
 assert.equal(rockMesh.count, layout.obstacles.length);
 const roadSurface = first.children.find(child => child.name === 'bump-jump-road-surface');
-assert.ok(roadSurface);
-roadSurface.geometry.computeBoundingBox();
-approx(roadSurface.geometry.boundingBox.min.x, -metrics.roadWidth / 2);
-approx(roadSurface.geometry.boundingBox.max.x, metrics.roadWidth / 2);
+assert.equal(roadSurface, undefined,
+  'rock fields reuse the shared Track asphalt instead of drawing a differently tinted replacement');
+const firstRock = layout.obstacles[0];
+const firstRockMatrix = new THREE.Matrix4();
+rockMesh.getMatrixAt(0, firstRockMatrix);
+const firstRockPosition = new THREE.Vector3().setFromMatrixPosition(firstRockMatrix);
+approx(firstRockPosition.y, firstRock.radius * firstRock.heightScale + 0.04);
 
 assert.throws(() => createRockFieldPiece({
   metrics, seed: 1, length: metrics.rockMaxLength + 1
