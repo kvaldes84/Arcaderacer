@@ -161,14 +161,15 @@ function entityBlocksClearPath(entity, data, warningZ) {
     data.clearWidth / 2 + getEntityHalfWidth(entity);
 }
 
-function entityConflictsWithPiece(entity, piece) {
+function entityConflictsWithPiece(entity, piece, includeClearPathBlockage = false) {
   const data = piece.data;
   const warningZ = piece.warningZ;
   if (!Number.isFinite(entity?.z)) return false;
 
   if (piece.type === 'rockField') {
     return entityIntersectsRock(entity, data, warningZ) ||
-      entityBlocksClearPath(entity, data, warningZ);
+      (includeClearPathBlockage &&
+        entityBlocksClearPath(entity, data, warningZ));
   }
 
   if (piece.type === 'narrowBridge') {
@@ -196,7 +197,7 @@ function entityConflictsWithPiece(entity, piece) {
 function hasRoadConflict(piece, enemies, debris) {
   for (const enemy of enemies || []) {
     if (!enemy?.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
-    if (entityConflictsWithPiece(enemy, piece)) return true;
+    if (entityConflictsWithPiece(enemy, piece, false)) return true;
   }
 
   for (const object of [
@@ -205,7 +206,7 @@ function hasRoadConflict(piece, enemies, debris) {
   ]) {
     if (!object || object.bumpJumpActive === false ||
         object.bumpJumpDestroyed || object.bumpJumpCleared) continue;
-    if (entityConflictsWithPiece(object, piece)) return true;
+    if (entityConflictsWithPiece(object, piece, true)) return true;
   }
   return false;
 }
@@ -545,13 +546,12 @@ export class BumpJumpRoadSystem {
       }];
       for (const gap of gaps) {
         if (!intersects({ start: gap.startZ, end: gap.endZ })) continue;
-        if (piece.type === 'washedOutRoad' &&
-            entityFitsDeck(
-              { z: distance, lane: lateral, halfWidth: playerHalfWidth },
-              piece.data.sideBridgeCenterX,
-              piece.data.sideBridgeWidth
-            )) {
-          continue;
+        if (piece.type === 'washedOutRoad') {
+          const deckMin = piece.data.sideBridgeCenterX -
+            piece.data.sideBridgeWidth / 2;
+          const deckMax = piece.data.sideBridgeCenterX +
+            piece.data.sideBridgeWidth / 2;
+          if (minLateral >= deckMin && maxLateral <= deckMax) continue;
         }
         if (jumping && jumpHeight >= 0.75) continue;
         return { collision: true, reason: 'ROAD HAZARD', hazard: piece.type };
