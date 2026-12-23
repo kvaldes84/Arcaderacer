@@ -76,6 +76,7 @@ assert.ok(Math.abs(leftFront.position.z - leftRear.position.z - 2.565) <= 1e-8,
   'front and rear axle centres match the required wheelbase');
 assert.ok(Math.abs(rightFront.position.x - leftFront.position.x - 1.5355) <= 1e-8,
   'wheel track centre-to-centre matches 83 percent of body width');
+console.log('Camaro bounds debug', overall.bounds.min.toArray(), overall.bounds.max.toArray(), overallSize);
 assert.ok(Math.abs(overallSize.y - 1.275) < 0.02,
   'tire-to-roof height matches the factory height target');
 assert.ok(overallSize.x > 2.05 && overallSize.x < 2.35,
