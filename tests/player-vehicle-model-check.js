@@ -44,6 +44,24 @@ const [overallWidth, overallHeight, overallLength] = overall.size;
 assert.equal(car.userData.wheels.length, 4, 'Camaro has four separate wheel pivots');
 assert.ok(car.userData.body && car.userData.shell && car.userData.cabin,
   'Camaro has a separate body shell and shaped cabin');
+assert.ok(car.userData.frontFascia?.isMesh && car.userData.rearFascia?.isMesh &&
+  car.userData.frontBumper?.isMesh && car.userData.rearBumper?.isMesh,
+  'front and rear integrated bumper/fascia structures are explicit component meshes');
+assert.equal(car.userData.mirrors.length, 2,
+  'left and right body-colour sport mirrors are explicit parts');
+assert.equal(car.userData.roofRails.length, 2,
+  'the T-top has two painted outer roof rails');
+assert.equal(car.userData.tTopPanels.length, 2,
+  'the T-top has two separate removable glass panels');
+assert.equal(car.userData.rearHatchFrames.length, 2,
+  'the sloping rear hatch glass has two separate side frames');
+assert.equal(car.userData.rearQuarterPanels.length, 2,
+  'left and right painted rear sail panels close the hatch-to-body gaps');
+assert.ok(car.userData.rearCabinInterior?.isGroup &&
+  car.userData.rearSeatBack?.isMesh && car.userData.rearParcelShelf?.isMesh,
+  'the rear cabin has a visible seat-back and parcel-shelf structure');
+assert.equal(car.userData.externalComponents.cabin.sideGlass.length, 4,
+  'both door windows and both quarter windows are tracked as separate parts');
 assert.ok(car.userData.windshield?.isMesh && car.userData.rearHatch?.isMesh,
   'Camaro has separate windscreen and sloping rear hatch glazing');
 assert.ok(car.userData.shadow?.isMesh, 'Camaro has a dedicated ground shadow');
@@ -91,8 +109,31 @@ assert.equal(car.userData.fogLights.length, 2,
   'two low-mounted fog/driving lamps are present');
 assert.equal(car.userData.taillights.length, 6,
   'the rear has two separated tricolour lamp assemblies with three lens sections each');
-assert.equal(car.userData.brakeLights.length, 3,
-  'the rear has left/right brake segments and the integrated spoiler stop lamp');
+assert.equal(car.userData.taillightHousings.length, 2,
+  'the rear has two physically separate lamp housings');
+assert.equal(car.userData.brakeLights.length, 1,
+  'only the integrated spoiler stop lamp is an additional brake-light mesh; rear red lenses are not duplicated');
+assert.equal(car.userData.brakeLights[0], car.userData.rearSpoiler.stopLamp,
+  'the spoiler stop lamp remains the sole independently animated brake lamp');
+assert.ok(car.userData.headlights.every((light, index) =>
+  light.position.z > car.userData.headlightHousings[index].position.z &&
+  light.position.z + 0.009 >= 2.43 && light.position.z + 0.009 <= 2.44),
+  'the four headlamp lenses sit nearly flush with the front fascia rather than deep inside it');
+assert.ok(car.userData.taillights.every(light =>
+  light.position.z < -2.42 && light.position.z > -2.44),
+  'the rear tricolour lenses sit flush to the rear fascia');
+const tailBounds = car.userData.taillights.map(light => new THREE.Box3().setFromObject(light));
+for (let i = 0; i < tailBounds.length; i++) {
+  for (let j = i + 1; j < tailBounds.length; j++) {
+    assert.ok(!tailBounds[i].intersectsBox(tailBounds[j]),
+      'individual tricolour taillight lenses never overlap one another');
+  }
+}
+const stopLampBounds = new THREE.Box3().setFromObject(car.userData.brakeLights[0]);
+for (const lensBounds of tailBounds) {
+  assert.ok(!stopLampBounds.intersectsBox(lensBounds),
+    'the integrated spoiler stop lamp does not overlap a rear tail-lamp segment');
+}
 assert.ok(car.userData.headlights.every(light => light.material.emissiveIntensity > 0),
   'headlamps use emissive material');
 assert.ok(car.userData.fogLights.every(light => light.material.emissiveIntensity > 0),
@@ -105,6 +146,12 @@ assert.ok(car.userData.hoodVents && car.userData.groundEffects && car.userData.r
   'the IROC hood, ground-effects skirts, and integrated-stop-lamp rear spoiler are present');
 assert.equal(car.userData.wheelSpokeCount, 5,
   'each IROC alloy wheel is a five-spoke design');
+assert.ok(car.userData.wheels.every(pivot =>
+  pivot.userData.spokes?.length === 5 &&
+  pivot.userData.spokes.every(spoke => spoke.name === 'five-spoke-alloy-spoke') &&
+  pivot.userData.hub?.isMesh && pivot.userData.rim?.isMesh &&
+  pivot.userData.centerCap?.isMesh),
+  'all four wheels use the same five-spoke, rim, hub and centre-cap assembly');
 
 assert.ok(car.userData.driverWindowAnchor instanceof THREE.Vector3 &&
   car.userData.driverWindowAnchor.x < 0 &&
