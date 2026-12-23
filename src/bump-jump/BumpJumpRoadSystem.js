@@ -10,11 +10,7 @@ import { createRockFieldPiece, sampleClearPathCenter } from './RoadPieces.js';
 
 const alignUp = (value, interval) => Math.ceil(value / interval - 1e-10) * interval;
 
-// TEMPORARY LIVE-TEST OVERRIDE. Remove after visual/gameplay verification to
-// restore the production Stage 5 trigger. The short field sits late in mile 2;
-// its hazard finishes before mile 3, with the remaining straight runout beyond it.
-const TEMPORARY_ROCK_FIELD_TEST_MILE = 2;
-const TEMPORARY_ROCK_FIELD_TEST_PROGRESS = 0.68;
+import { uniformBetween } from './RoadHazardPlanner.js';
 
 function disposePiece(group) {
   if (!group) return;
@@ -147,33 +143,35 @@ export class BumpJumpRoadSystem {
     this.random = createSeededRandom(this.seed);
     this.metrics = getBumpJumpRoadRuntimeMetrics();
 
-    // TEMPORARY TEST: retain Stage 5 rock dimensions and use the minimum valid
-    // field length. Place it late in mile 2 so the mile-2 semi clears the hazard
-    // before the player reaches it; mile 3 then falls in the open runout.
+    // The production hazard schedule becomes eligible at Stage 5 entry.
+    // Its initial spacing is selected from the Stage 5 tier rather than being
+    // anchored to the earlier temporary mile-2 verification point.
+    const stageFive = CONFIG.BUMP_JUMP.LEVELS.find(level => level.id === 'stage-5');
+    if (!stageFive) return this.pathZones;
     const tier = getRoadHazardTier(5);
     if (!tier) return this.pathZones;
+    const stageFiveEntry = CONFIG.CAR.MAX_SPEED *
+      CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS * stageFive.startProgress;
     const segmentLength = CONFIG.ROAD.SEGMENT_LENGTH;
-    const warningZ = alignUp(
-      (TEMPORARY_ROCK_FIELD_TEST_MILE + TEMPORARY_ROCK_FIELD_TEST_PROGRESS) *
-        CONFIG.GAME.GAME_UNITS_PER_MILE,
-      segmentLength
-    );
 
-    // Five redraws are permitted. A rejected layout falls back to open road.
+    // Five seeded redraws are permitted. A rejected layout falls back to open road.
     for (let attempt = 0; attempt < 5; attempt++) {
+      const spacing = uniformBetween(
+        this.random,
+        tier.minSpacingMultiplier * this.metrics.u,
+        tier.maxSpacingMultiplier * this.metrics.u
+      );
+      const warningZ = alignUp(stageFiveEntry + spacing, segmentLength);
       const piece = createRockFieldPiece({
         metrics: this.metrics,
         random: this.random,
-        length: this.metrics.rockMinLength,
         roadWidth: CONFIG.ROAD.WIDTH,
         carWidth: CONFIG.TIME.CAR_WIDTH,
         laneWidth: Math.abs(CONFIG.TRAFFIC.LANES[1] - CONFIG.TRAFFIC.LANES[0])
       });
       const data = piece.userData.roadPiece;
       const zoneEndZ = warningZ + data.zoneEndZ;
-      const hazardStartZ = warningZ + data.hazardStartZ;
-      const hazardEndZ = warningZ + data.hazardEndZ;
-      if (intersectsMileMarker(hazardStartZ, hazardEndZ)) {
+      if (intersectsMileMarker(warningZ, zoneEndZ)) {
         disposePiece(piece);
         continue;
       }
