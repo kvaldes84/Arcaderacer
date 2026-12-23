@@ -117,15 +117,19 @@ async function boot() {
   function openVehicleSelection() {
     $('start').classList.add('hidden');
     $('vehicle-showcase').classList.remove('hidden');
+    $('game').classList.add('vehicle-showcase-active');
     showcase.show();
   }
   function closeVehicleSelection() {
     showcase.hide();
+    $('game').classList.remove('vehicle-showcase-active');
     $('vehicle-showcase').classList.add('hidden');
     $('start').classList.remove('hidden');
   }
   bindSettingsButton('vehicle-selection-button', openVehicleSelection);
   bindSettingsButton('vehicle-showcase-back', closeVehicleSelection);
+  bindSettingsButton('showcase-hint-dismiss', () => showcase.setHintVisible(false));
+  bindSettingsButton('showcase-hint-open', () => showcase.setHintVisible(true));
   bindSettingsButton('open-settings', () => openSettings('start'));
   bindSettingsButton('pause-settings', () => openSettings('paused'));
   bindSettingsButton('settings-back', closeSettings);
