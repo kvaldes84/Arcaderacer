@@ -1902,15 +1902,17 @@ function checkBumpJumpCoreJump() {
   const takeoffSpeed = launch.preserveSpeed;
   assert.equal(takeoffSpeed, speed);
 
+  let simulatedJumpTime = 0;
   const advanceTo = target => {
     let state = null;
-    while (controller.elapsed + 1e-8 < target) {
-      const dt = Math.min(step, target - controller.elapsed);
+    while (simulatedJumpTime + 1e-8 < target) {
+      const dt = Math.min(step, target - simulatedJumpTime);
       state = controller.update(dt, speed - 4, true);
+      simulatedJumpTime += dt;
       assert.equal(state.preserveSpeed, takeoffSpeed,
         'forward speed remains locked to takeoff speed throughout the full jump');
     }
-    approx(controller.elapsed, target, 1e-6);
+    approx(simulatedJumpTime, target, 1e-6);
     return state;
   };
 
