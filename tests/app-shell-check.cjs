@@ -51,6 +51,10 @@ assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), '
 assert.ok(read('src/bump-jump/EnemyField.js').includes('spawnMileBatch(playerDistance, mileIndex, playerSpeed = 0,'), 'New opponents spawn in progressive mile batches');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('playerMile !== ai.spawnMile'), 'Catch-up is limited to the enemy spawn mile');
 assert.ok(read('src/config.js').includes('SEMI_SPEED_FRACTION: 0.70'), 'Semis are configured at 70% of player top speed');
+assert.ok(read('src/config.js').includes('LEVELS: Object.freeze(['), 'Bump & Jump progression is data-driven from centralized level configuration');
+assert.ok(read('src/config.js').includes('PLAN_INTERVAL_SECONDS: 0.10'), 'Bump & Jump AI planning cadence is centrally tunable');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('disposeTrafficVehicleInstance(car.model)'), 'Bump & Jump cleanup releases per-instance vehicle resources');
+assert.ok(read('src/vehicles.js').includes('export function disposeTrafficVehicleInstance'), 'vehicle resource disposal is explicit and limited to owned resources');
 assert.ok(game.includes('this.bumpJumpEnemies?.pool || this.traffic.cars'), 'Expanded enemy pool is hidden when returning to title');
 assert.ok(read('src/hud.js').includes('updateBumpJump({'), 'Bump & Jump HUD updates score, speed and distance without timer or marker data');
 assert.ok(read('src/style.css').includes('#game.bump-jump-mode .timer'), 'Bump & Jump hides the legacy timer and mile gate HUD');
@@ -74,7 +78,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v16"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v17"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
@@ -97,7 +101,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v16'), 'Stage 9 should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v17'), 'Stage 10 should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('scheduleMusicBar(startTime, bar)'), 'Original full techno composition should be generated and sequenced locally');

@@ -1,66 +1,27 @@
 import { CONFIG } from '../config.js';
 
-const STAGES = Object.freeze([
-  Object.freeze({
-    enemyCountMultiplier: 1.00,
-    spawnIntervalMiles: 1.00,
-    aggressionMultiplier: 1.00,
-    semiRatio: 0.25,
-    debrisDropsPerSemi: 1,
-    debrisRepeatDistance: 0
-  }),
-  Object.freeze({
-    enemyCountMultiplier: 1.00,
-    spawnIntervalMiles: 1.00,
-    aggressionMultiplier: 1.08,
-    semiRatio: 0.25,
-    debrisDropsPerSemi: 1,
-    debrisRepeatDistance: 0
-  }),
-  Object.freeze({
-    enemyCountMultiplier: 1.00,
-    spawnIntervalMiles: 1.00,
-    aggressionMultiplier: 1.16,
-    semiRatio: 0.25,
-    debrisDropsPerSemi: 1,
-    debrisRepeatDistance: 0
-  }),
-  Object.freeze({
-    enemyCountMultiplier: 1.00,
-    spawnIntervalMiles: 1.00,
-    aggressionMultiplier: 1.24,
-    semiRatio: 0.25,
-    debrisDropsPerSemi: 1,
-    debrisRepeatDistance: 0
-  }),
-  Object.freeze({
-    enemyCountMultiplier: 1.00,
-    spawnIntervalMiles: 1.00,
-    aggressionMultiplier: 1.32,
-    semiRatio: 0.25,
-    debrisDropsPerSemi: 1,
-    debrisRepeatDistance: 0
-  })
-]);
-
-export const DIFFICULTY_MAX_DISTANCE = CONFIG.CAR.MAX_SPEED * 180;
-export const BUMP_JUMP_DIFFICULTY_MAX_DISTANCE = DIFFICULTY_MAX_DISTANCE;
-export const BUMP_JUMP_DIFFICULTY_STAGE_COUNT = STAGES.length;
+export const BUMP_JUMP_DIFFICULTY_MAX_DISTANCE =
+  CONFIG.CAR.MAX_SPEED * CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS;
+export const DIFFICULTY_MAX_DISTANCE = BUMP_JUMP_DIFFICULTY_MAX_DISTANCE;
+export const BUMP_JUMP_DIFFICULTY_STAGE_COUNT = CONFIG.BUMP_JUMP.LEVELS.length;
 
 export function getBumpJumpDifficulty(distance = 0) {
   const safeDistance = Math.max(0, Number.isFinite(distance) ? distance : 0);
   const maxDistance = BUMP_JUMP_DIFFICULTY_MAX_DISTANCE;
   const cappedDistance = Math.min(safeDistance, maxDistance);
-  const stage = Math.min(
-    STAGES.length,
-    Math.floor(cappedDistance / (maxDistance / STAGES.length)) + 1
+  const progress = maxDistance > 0 ? cappedDistance / maxDistance : 0;
+  const configuredIndex = CONFIG.BUMP_JUMP.LEVELS.findIndex((level, index) =>
+    progress < level.endProgress || index === CONFIG.BUMP_JUMP.LEVELS.length - 1
   );
-  const threshold = stage * maxDistance / STAGES.length;
-  const nextThreshold = stage < STAGES.length ? threshold : maxDistance;
+  const stageIndex = configuredIndex < 0
+    ? CONFIG.BUMP_JUMP.LEVELS.length - 1
+    : configuredIndex;
+  const level = CONFIG.BUMP_JUMP.LEVELS[stageIndex];
+  const nextThreshold = level.endProgress * maxDistance;
   return {
-    ...STAGES[stage - 1],
-    stage,
-    stageCount: STAGES.length,
+    ...level,
+    stage: stageIndex + 1,
+    stageCount: CONFIG.BUMP_JUMP.LEVELS.length,
     distance: safeDistance,
     cappedDistance,
     maxDistance,

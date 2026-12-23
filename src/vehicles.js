@@ -144,9 +144,13 @@ export function createCar(color = 0xff315f, style = 0) {
   }
   part(body, cube, black, 0, 0.3, -1.84 * profile.body[2], 1.7 * profile.body[0], 0.2, 0.2);
 
-  const shadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({
+  const ownedGeometries = [];
+  const ownedMaterials = [];
+  const shadowMaterial = new THREE.MeshBasicMaterial({
     color: 0x10121d, transparent: true, opacity: 0.27, depthWrite: false
-  }));
+  });
+  ownedMaterials.push(shadowMaterial);
+  const shadow = new THREE.Mesh(shadowGeo, shadowMaterial);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
   shadow.scale.set(1.05 * profile.track, 1.5 * profile.wheelbase, 1);
@@ -160,8 +164,11 @@ export function createCar(color = 0xff315f, style = 0) {
     new THREE.MeshBasicMaterial({ color: 0xff4bd8, transparent: true, opacity: 0.92, depthWrite: false }),
     new THREE.MeshBasicMaterial({ color: 0xffe66d, transparent: true, opacity: 0.98, depthWrite: false })
   ];
+  ownedMaterials.push(...targetMaterials);
   const addTargetRing = (radius, tube, material, arc = Math.PI * 2, rotation = 0) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 4, 40, arc), material);
+    const geometry = new THREE.TorusGeometry(radius, tube, 4, 40, arc);
+    ownedGeometries.push(geometry);
+    const ring = new THREE.Mesh(geometry, material);
     ring.rotation.x = -Math.PI / 2;
     ring.rotation.z = rotation;
     jumpTarget.add(ring);
@@ -171,6 +178,7 @@ export function createCar(color = 0xff315f, style = 0) {
   addTargetRing(1.08, 0.035, targetMaterials[1]);
   addTargetRing(0.40, 0.045, targetMaterials[2]);
   const targetBar = new THREE.BoxGeometry(0.12, 0.035, 0.64);
+  ownedGeometries.push(targetBar);
   for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
     const tick = new THREE.Mesh(targetBar, targetMaterials[2]);
     tick.rotation.y = angle;
@@ -186,7 +194,8 @@ export function createCar(color = 0xff315f, style = 0) {
     shadowBaseY: shadow.position.y,
     shadowBaseScale: shadow.scale.clone(),
     shadowBaseOpacity: shadow.material.opacity,
-    motion: { phase: 0, lastSpeed: 0 }
+    motion: { phase: 0, lastSpeed: 0 },
+    bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
   };
   return root;
 }
@@ -195,7 +204,11 @@ export function createCar(color = 0xff315f, style = 0) {
 // Procedural civilian traffic models. Their geometry, wheelbase, roof height and
 // collision envelope are defined in TRAFFIC_FLEET; they are not scaled player cars.
 const heavyShadowGeometry = new THREE.CircleGeometry(1, 20);
+const heavyShadowMaterial = new THREE.MeshBasicMaterial({
+  color: 0x10121d, transparent: true, opacity: 0.28, depthWrite: false
+});
 const heavyWheelGeometryCache = new Map();
+const trafficWheelArchGeometryCache = new Map();
 
 function trafficBox(parent, material, x, y, z, width, height, depth) {
   return part(parent, cube, material, x, y, z, width, height, depth);
@@ -233,11 +246,15 @@ function trafficWheel(root, wheels, x, z, spec, front = false, tireWidth = 0.28)
 }
 
 function trafficWheelArch(parent, material, x, z, spec) {
-  const arch = new THREE.Mesh(
-    new THREE.TorusGeometry(spec.wheelRadius * 1.1, 0.075, 7, 18, Math.PI),
-    material
-  );
-  arch.rotation.y = Math.PI / 2;
+  const key = spec.wheelRadius;
+  let geometry = trafficWheelArchGeometryCache.get(key);
+  if (!geometry) {
+    geometry = new THREE.TorusGeometry(spec.wheelRadius * 1.1, 0.075, 7, 18, Math.PI);
+    geometry.rotateY(Math.PI / 2);
+    trafficWheelArchGeometryCache.set(key, geometry);
+  }
+  const arch = new THREE.Mesh(geometry, material);
+  arch.userData.isTrafficWheelArch = true;
   arch.position.set(x, spec.wheelCenterY, z);
   parent.add(arch);
 }
@@ -245,9 +262,7 @@ function trafficWheelArch(parent, material, x, z, spec) {
 function finishTrafficModel(root, body, wheels, spec, extra = {}) {
   const rootGroundOffset = CONFIG.ROAD.SURFACE_HALF_THICKNESS -
     (spec.wheelCenterY - spec.wheelRadius);
-  const shadow = new THREE.Mesh(heavyShadowGeometry, new THREE.MeshBasicMaterial({
-    color: 0x10121d, transparent: true, opacity: 0.28, depthWrite: false
-  }));
+  const shadow = new THREE.Mesh(heavyShadowGeometry, heavyShadowMaterial);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - rootGroundOffset;
   shadow.scale.set(spec.width * 0.46, spec.length * 0.45, 1);
@@ -256,7 +271,9 @@ function finishTrafficModel(root, body, wheels, spec, extra = {}) {
     wheels, body, shadow, motion: { phase: 0, lastSpeed: 0 },
     vehicleType: spec.id, dimensions: spec,
     halfWidth: spec.width / 2, halfLength: spec.length / 2,
-    rootGroundOffset, ...extra
+    rootGroundOffset,
+    bumpJumpOwnedResources: { geometries: [], materials: [] },
+    ...extra
   };
   return root;
 }
@@ -525,6 +542,17 @@ export function createTrafficVehicle(index, color = CONFIG.COLORS.TRAFFIC[0]) {
   return model;
 }
 
+
+export function disposeTrafficVehicleInstance(model) {
+  const owned = model?.userData?.bumpJumpOwnedResources;
+  if (!owned || owned.disposed) return false;
+  for (const geometry of owned.geometries) geometry?.dispose?.();
+  for (const material of owned.materials) material?.dispose?.();
+  owned.geometries.length = 0;
+  owned.materials.length = 0;
+  owned.disposed = true;
+  return true;
+}
 
 export function animateCar(car, speed, steer, dt, jumpPose = null) {
   const safeDt = THREE.MathUtils.clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05);

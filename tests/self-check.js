@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONFIG, DIFFICULTY, TRAFFIC_FLEET, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth, getTimeRules, assertTimeConfig } from '../src/config.js';
 import * as THREE from '../vendor/three.module.js';
-import { createTrafficVehicle, createCar, animateCar } from '../src/vehicles.js';
+import { createTrafficVehicle, createCar, animateCar, disposeTrafficVehicleInstance } from '../src/vehicles.js';
 import { ChaseCamera } from '../src/camera.js';
 import { Effects } from '../src/effects.js';
 import { RULESET } from '../src/rules/ruleset.js';
@@ -2400,6 +2400,152 @@ function checkBumpJumpDifficultyCurve() {
   const css = readFileSync('src/style.css', 'utf8');
   assert.match(css, /#game\.bump-jump-mode \.bump-jump-difficulty/);
 }
+function checkBumpJumpLevelConfiguration() {
+  const levels = CONFIG.BUMP_JUMP.LEVELS;
+  assert.equal(levels.length, 5, 'five existing difficulty stages remain configured');
+  assert.equal(CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS, 180,
+    'difficulty progression retains its existing three-minute distance cap');
+  assert.equal(levels[0].startProgress, 0);
+  assert.equal(levels[levels.length - 1].endProgress, 1);
+  for (let i = 0; i < levels.length; i++) {
+    const level = levels[i];
+    assert.equal(level.id, 'stage-' + (i + 1));
+    assert.ok(level.endProgress > level.startProgress,
+      'each configured level has a positive progress interval');
+    if (i > 0) assert.equal(level.startProgress, levels[i - 1].endProgress,
+      'configured level intervals are contiguous');
+    assert.equal(level.spawnIntervalMiles, 1,
+      'each level retains one opponent batch per mile');
+    assert.equal(level.enemyCountMultiplier, 1,
+      'level progression does not change the agreed opponent count');
+    assert.equal(level.debrisDropsPerSemi, 1,
+      'each semi retains one debris drop');
+  }
+  assert.deepEqual(levels.map(level => level.aggressionMultiplier),
+    [1, 1.08, 1.16, 1.24, 1.32],
+    'the existing aggression progression is preserved in level data');
+  assert.equal(getBumpJumpDifficulty(BUMP_JUMP_DIFFICULTY_MAX_DISTANCE * 0.2).id,
+    'stage-2', 'the configured next level starts exactly at its boundary');
+
+  const scene = { add() {}, remove() {} };
+  const spawnField = new BumpJumpEnemies([], scene);
+  spawnField.reset({ seed: 0x10203, distance: 0, speed: CONFIG.CAR.MAX_SPEED });
+  assert.equal(spawnField.getActive().length, 2, 'mile one spawns exactly two opponents');
+  spawnField.spawnMileBatch(CONFIG.GAME.GAME_UNITS_PER_MILE, 1, CONFIG.CAR.MAX_SPEED,
+    getBumpJumpDifficulty(CONFIG.GAME.GAME_UNITS_PER_MILE));
+  const secondMile = spawnField.getActive().slice(2);
+  assert.equal(secondMile.length, 3, 'mile two spawns exactly three opponents');
+  assert.equal(secondMile.filter(car => car.vehicleType === 'semi').length, 1,
+    'mile two includes exactly one semi');
+  spawnField.spawnMileBatch(CONFIG.GAME.GAME_UNITS_PER_MILE * 2, 2, CONFIG.CAR.MAX_SPEED,
+    getBumpJumpDifficulty(CONFIG.GAME.GAME_UNITS_PER_MILE * 2));
+  const thirdMile = spawnField.getActive().slice(5);
+  assert.equal(thirdMile.length, 4, 'mile three and later spawn exactly four opponents');
+  assert.equal(thirdMile.filter(car => car.vehicleType === 'semi').length, 1,
+    'mile three includes exactly one semi');
+  spawnField.reset();
+}
+
+function checkBumpJumpVehicleResourceLifecycle() {
+  const ordinaryA = createTrafficVehicle(0, 0x22d7d0);
+  const ordinaryB = createTrafficVehicle(0, 0xffd447);
+  const owned = ordinaryA.userData.bumpJumpOwnedResources;
+  assert.ok(owned.geometries.length >= 5,
+    'ordinary Bump & Jump vehicle tracks its per-instance jump-target geometries');
+  assert.ok(owned.materials.length >= 4,
+    'ordinary Bump & Jump vehicle tracks its per-instance shadow and target materials');
+
+  const ownedGeometryCount = owned.geometries.length;
+  const ownedMaterialCount = owned.materials.length;
+  let ownedGeometryDisposals = 0;
+  let ownedMaterialDisposals = 0;
+  for (const geometry of owned.geometries) geometry.addEventListener('dispose', () => ownedGeometryDisposals++);
+  for (const material of owned.materials) material.addEventListener('dispose', () => ownedMaterialDisposals++);
+  let sharedGeometryDisposals = 0;
+  let sharedMaterialDisposals = 0;
+  let sharedGeometry = null;
+  let sharedMaterial = null;
+  ordinaryA.traverse(child => {
+    if (!child.isMesh) return;
+    if (!sharedGeometry && child.geometry && !owned.geometries.includes(child.geometry)) {
+      sharedGeometry = child.geometry;
+    }
+    if (!sharedMaterial && child.material && !owned.materials.includes(child.material)) {
+      sharedMaterial = child.material;
+    }
+  });
+  assert.ok(sharedGeometry && sharedMaterial,
+    'test locates geometry and material shared by vehicle instances');
+  sharedGeometry.addEventListener('dispose', () => sharedGeometryDisposals++);
+  sharedMaterial.addEventListener('dispose', () => sharedMaterialDisposals++);
+  assert.equal(disposeTrafficVehicleInstance(ordinaryA), true);
+  assert.equal(disposeTrafficVehicleInstance(ordinaryA), false,
+    'disposing the same vehicle twice is harmless');
+  assert.equal(ownedGeometryDisposals, ownedGeometryCount);
+  assert.equal(ownedMaterialDisposals, ownedMaterialCount);
+  assert.equal(sharedGeometryDisposals, 0, 'shared geometry is never disposed with one vehicle');
+  assert.equal(sharedMaterialDisposals, 0, 'shared material is never disposed with one vehicle');
+  disposeTrafficVehicleInstance(ordinaryB);
+
+  const truckA = createTrafficVehicle(3, 0x22d7d0);
+  const truckB = createTrafficVehicle(3, 0xffd447);
+  const archesA = [];
+  const archesB = [];
+  truckA.traverse(child => { if (child.userData?.isTrafficWheelArch) archesA.push(child); });
+  truckB.traverse(child => { if (child.userData?.isTrafficWheelArch) archesB.push(child); });
+  assert.ok(archesA.length > 0 && archesB.length > 0,
+    'heavy vehicles expose their wheel-arch meshes');
+  assert.equal(archesA[0].geometry, archesB[0].geometry,
+    'heavy vehicle wheel-arch geometry is shared instead of allocated per spawn');
+  assert.equal(truckA.userData.shadow.material, truckB.userData.shadow.material,
+    'heavy vehicle shadow material is shared instead of allocated per spawn');
+  disposeTrafficVehicleInstance(truckA);
+  disposeTrafficVehicleInstance(truckB);
+}
+
+function checkBumpJumpEndlessSpawnSoak() {
+  const scene = {
+    children: new Set(),
+    add(model) { this.children.add(model); },
+    remove(model) { this.children.delete(model); }
+  };
+  const field = new BumpJumpEnemies([], scene);
+  const mile = CONFIG.GAME.GAME_UNITS_PER_MILE;
+  const speed = CONFIG.CAR.MAX_SPEED;
+  field.reset({ seed: 0x51A6E, distance: 0, speed });
+  assert.equal(field.getActive().length, 2,
+    'soak test starts with the agreed two-opponent first mile');
+
+  let maxActive = field.getActive().length;
+  const dt = 1 / 60;
+  const steps = Math.round(CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS / dt);
+  for (let step = 1; step <= steps; step++) {
+    const distance = step * speed * dt;
+    field.update(dt, {
+      distance, lateral: 0, lateralVelocity: 0, steer: 0,
+      speed, acceleration: 0
+    }, []);
+    field.updateOffscreenLifecycle(dt, distance, () => false);
+    maxActive = Math.max(maxActive, field.getActive().length);
+    assert.equal(field.active.length, field.pool.length,
+      'cleaned and destroyed opponents leave both lifecycle collections');
+    assert.equal(scene.children.size, field.pool.length,
+      'scene model count stays synchronized with the active opponent pool');
+  }
+  assert.ok(maxActive <= 12,
+    'three-minute endless spawn soak keeps the live opponent population bounded');
+  assert.ok(field.pool.length <= 4,
+    'at the end of the soak only the current mile batch remains');
+  console.log('Bump & Jump 3-minute spawn soak: peak active opponents=' +
+    maxActive + ', ending opponents=' + field.pool.length + '.');
+  field.reset();
+  assert.equal(field.pool.length, 2,
+    'reset releases the old pool and creates only the new opening pair');
+  assert.equal(field.active.length, 2);
+  assert.equal(scene.children.size, 2,
+    'reset leaves only the two new opening opponent models in the scene');
+}
+
 function checkBumpJumpSemiDebrisField() {
   const scene = {
     children: new Set(),
@@ -2974,6 +3120,9 @@ checkBumpJumpCoreJump();
 checkBumpJumpPresentation();
 checkBumpJumpLandingInteractions();
 checkBumpJumpDifficultyCurve();
+checkBumpJumpLevelConfiguration();
+checkBumpJumpVehicleResourceLifecycle();
+checkBumpJumpEndlessSpawnSoak();
 checkBumpJumpSemiDebrisField();
 checkBumpJumpCollisionResponses();
 checkPureSimulationAndSeedDeterminism();

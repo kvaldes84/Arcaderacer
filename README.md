@@ -28,7 +28,7 @@ Pause and mute are available in the HUD.
 
 Edit src/config.js. It retains the original GAME, SCORING, CAR, ROAD, TRAFFIC, CAMERA, RENDER, EFFECTS, ENVIRONMENTS and COLORS keys, and adds TIME, YOYO, NPC and DIFFICULTY.
 
-src/rules/ruleset.js contains the data-driven elimination and cup-scoring rules. src/race/RaceSim.js contains the DOM-free simulation. src/bonus/TimeBank.js is the single time-change ledger. src/ai/ contains NPC pacing and lateral planning. ?dev=1 or the backtick key opens the calibration overlay.
+src/rules/ruleset.js contains the data-driven elimination and cup-scoring rules. Bump & Jump level progression and opponent tuning are centralized under CONFIG.BUMP_JUMP in src/config.js. src/race/RaceSim.js contains the DOM-free simulation. src/bonus/TimeBank.js is the single time-change ledger. src/ai/ contains NPC pacing and lateral planning. ?dev=1 or the backtick key opens the calibration overlay.
 
 The requested EASY preset was specified as D=4 in one place but also constrained by a hard D>=5 invariant. The implementation uses D=5 for EASY so the startup assertion remains valid.
 
