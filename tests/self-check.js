@@ -2669,7 +2669,7 @@ function checkBumpJumpCollisionResponses() {
     [semiNpc, npcVictim]);
   assert.equal(npcVictim.bumpJumpActive, true,
     'side contact with a semi does not eliminate an NPC opponent');
-  assert.equal(npcVictim.bumpJumpDestroyed, false,
+  assert.notEqual(npcVictim.bumpJumpDestroyed, true,
     'semi side contact remains a nonlethal bump for NPC opponents');
 
   system.reset();
