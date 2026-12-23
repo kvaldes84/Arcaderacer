@@ -3106,9 +3106,9 @@ function checkUiMarkupAndMobileRules() {
     'Bump & Jump opponents use an isolated pool separate from shared traffic');
   assert.match(game, /new BumpJumpController\(\)/,
     'the jump controller is created specifically for Bump & Jump');
-  assert.match(css, /#game\\.bump-jump-mode #bump-jump-driver-bubble/);
+  assert.ok(css.includes('#game.bump-jump-mode #bump-jump-driver-bubble'));
   assert.match(css, /driver-bubble-pop-in/);
-  assert.match(css, /reduced-motion #bump-jump-driver-bubble\\.is-entering/);
+  assert.ok(css.includes('reduced-motion #bump-jump-driver-bubble.is-entering'));
   assert.ok(css.includes('#game.bump-jump-mode #touch-controls [data-control="jump"]{display:grid}'),
     'the touch jump button is visible only in Bump & Jump');
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
