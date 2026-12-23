@@ -111,8 +111,9 @@ export class BumpJumpController {
         bodyScaleY = c.APEX_STRETCH_SCALE;
         // The root stays exactly at 30 ft. Only a small chassis settle and body sway remain.
         bodyOffsetY = 0.025 * (1 - smoothstep(phaseProgress / 0.18));
-        bodyPitch = radians(0.65) * Math.sin(elapsed * 1.3);
-        bodyRoll = radians(c.APEX_BODY_SWAY_DEGREES) * Math.sin(elapsed * 1.05);
+        bodyPitch = radians(0.65) * Math.sin(phaseProgress * Math.PI * 2);
+        bodyRoll = radians(c.APEX_BODY_SWAY_DEGREES) *
+          Math.sin(phaseProgress * Math.PI * 1.5);
         wheelSpinMultiplier = c.APEX_WHEEL_SPIN_FRACTION;
       } else if (elapsed < tipEnd) {
         phase = 'tip-over';
