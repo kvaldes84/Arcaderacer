@@ -47,6 +47,23 @@ export class Effects {
     particle.vz = -2 - Math.random() * 6;
   }
 
+  emitJumpBurst(x, y, z, count = 16, spread = 1) {
+    const particleCount = Math.max(0, Math.min(this.items.length, Math.floor(count)));
+    const safeSpread = Math.max(0, Number.isFinite(spread) ? spread : 1);
+    for (let i = 0; i < particleCount; i++) {
+      const particle = this.items[this.cursor];
+      this.cursor = (this.cursor + 1) % this.items.length;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (1.4 + Math.random() * 4.2) * safeSpread;
+      particle.life = 0.42 + Math.random() * 0.22;
+      particle.x = x + (Math.random() - 0.5) * 0.8 * safeSpread;
+      particle.y = y + Math.random() * 0.12;
+      particle.z = z + (Math.random() - 0.5) * 1.0 * safeSpread;
+      particle.vx = Math.cos(angle) * speed;
+      particle.vz = Math.sin(angle) * speed;
+    }
+  }
+
   spark(x, y, z) {
     const particle = this.sparkItems[this.sparkCursor];
     this.sparkCursor = (this.sparkCursor + 1) % this.sparkItems.length;
