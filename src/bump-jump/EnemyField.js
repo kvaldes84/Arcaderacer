@@ -380,7 +380,7 @@ export class BumpJumpEnemies {
         const rawTarget = this.targetSpeedFor(car, player.distance, player.speed);
         const alpha = 1 - Math.exp(-ENEMY_TUNING.PACE_INTERVAL_SECONDS / CONFIG.RACE_PACING.filterTau);
         ai.filteredTargetSpeed += (rawTarget - ai.filteredTargetSpeed) * alpha;
-        ai.paceRemaining += PACE_INTERVAL;
+        ai.paceRemaining += ENEMY_TUNING.PACE_INTERVAL_SECONDS;
         if (ai.paceRemaining <= 0) ai.paceRemaining = ENEMY_TUNING.PACE_INTERVAL_SECONDS;
       }
 
