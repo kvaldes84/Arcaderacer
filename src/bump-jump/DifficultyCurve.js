@@ -43,7 +43,8 @@ const STAGES = Object.freeze([
   })
 ]);
 
-export const BUMP_JUMP_DIFFICULTY_MAX_DISTANCE = CONFIG.CAR.MAX_SPEED * 180;
+export const DIFFICULTY_MAX_DISTANCE = CONFIG.CAR.MAX_SPEED * 180;
+export const BUMP_JUMP_DIFFICULTY_MAX_DISTANCE = DIFFICULTY_MAX_DISTANCE;
 export const BUMP_JUMP_DIFFICULTY_STAGE_COUNT = STAGES.length;
 
 export function getBumpJumpDifficulty(distance = 0) {
