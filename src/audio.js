@@ -87,6 +87,36 @@ export class AudioEngine {
     this.tone(118, 0.10, 'triangle', 0.18);
   }
 
+  jump() {
+    this.tone(390, 0.10, 'triangle', 0.18);
+    this.tone(780, 0.16, 'sine', 0.12);
+  }
+
+  landing() {
+    this.tone(105, 0.16, 'sawtooth', 0.22);
+    this.tone(210, 0.12, 'triangle', 0.13);
+  }
+
+  bump() {
+    this.tone(145, 0.09, 'square', 0.17);
+    this.tone(92, 0.12, 'triangle', 0.10);
+  }
+
+  railCrash() {
+    this.tone(68, 0.30, 'sawtooth', 0.32);
+    this.tone(42, 0.38, 'triangle', 0.24);
+  }
+
+  semiDrop() {
+    this.tone(330, 0.10, 'square', 0.12);
+    this.tone(495, 0.18, 'triangle', 0.10);
+  }
+
+  debrisImpact() {
+    this.tone(82, 0.24, 'sawtooth', 0.28);
+    this.tone(54, 0.30, 'triangle', 0.20);
+  }
+
   countdown() {
     this.tone(520, 0.12, 'sine', 0.14);
   }
