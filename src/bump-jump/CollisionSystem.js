@@ -28,12 +28,12 @@ export class BumpJumpCollisionSystem {
     this.impactedThisStep.clear();
     this.playerFatal = false;
     this.playerBumpEvents.length = 0;
-    this.playerBumpEvents.length = 0;
   }
 
   update(dt, player, enemies) {
     this.impactedThisStep.clear();
     this.playerFatal = false;
+    this.playerBumpEvents.length = 0;
     for (const [key, remaining] of this.cooldowns) {
       if (remaining <= dt) this.cooldowns.delete(key);
       else this.cooldowns.set(key, remaining - dt);
