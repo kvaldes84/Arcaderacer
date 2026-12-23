@@ -724,13 +724,13 @@ export class Game {
     this.track.update(this.distance);
     const normalCameraPose = this.chase.update(
       dt, this.distance, this.physics.lateral, this.physics.steer,
-      this.physics.speed
+      this.physics.speed, false, true
     );
     const cameraState = this.bumpJumpCamera.update(
       dt, jumpMotion, this.player, enemies, normalCameraPose, this.reducedMotion
     );
     this.r.setJumpMotionBlur?.(
-      !!cameraState.motionBlur,
+      !!cameraState.motionBlur && !this.reducedMotion,
       CONFIG.BUMP_JUMP.JUMP_CAMERA.MOTION_BLUR_INTENSITY
     );
     this.camera.updateMatrixWorld(true);
@@ -772,7 +772,7 @@ export class Game {
   updateBumpJumpCameraRecovery(dt) {
     const normalPose = this.chase.update(
       dt, this.distance, this.physics.lateral, this.physics.steer,
-      this.physics.speed
+      this.physics.speed, false, true
     );
     const cameraState = this.bumpJumpCamera.update(
       dt, { cameraPhase: 'none' }, this.player, [], normalPose, this.reducedMotion
