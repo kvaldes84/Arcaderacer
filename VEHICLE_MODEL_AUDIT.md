@@ -23,7 +23,9 @@ The default mesh uses shared low-poly `BoxGeometry`, custom indexed hull/glazing
 - Root transform at creation: position `(0,0,0)`, rotation `(0,0,0)`, scale `(1,1,1)`.
 - During driving the root is positioned at road height plus `CONFIG.CAR.ROOT_GROUND_OFFSET` = 0.11. The body is animated inside the root; wheel pivots stay attached to the root.
 - The Showcase currently creates the default player model, raises it to `0.09 + ROOT_GROUND_OFFSET`, rotates it by −0.34 radians, and applies a uniform 1.12 display scale. This showroom scale is presentation-only and is not the driving scale.
-- The baseline geometry bounds and exact rendered triangle count are emitted by `tests/vehicle-model-audit.js` in the CI log. These values are the comparator for the new models. The audit counts rendered mesh instances, not only unique geometry objects.
+- The measured default geometry bounds (body plus wheels, excluding ground shadow and jump reticle) are **2.2974 wide × 1.4236 high × 4.3992 long**. Its rendered mesh geometry is **3,598 triangles across 61 mesh instances**, using both `MeshStandardMaterial` and `MeshBasicMaterial`. The audit counts rendered mesh instances, not only unique geometry objects. The hard maximum for each new model is therefore **4,497 triangles** (25% over the default, rounded down). The repeatable measurement is emitted by `tests/vehicle-model-audit.js`.
+
+Measured default geometry bounds are X = −1.1487 to +1.1487, Y = 0.0400 to 1.4636, and Z = −2.1792 to +2.2200. The bounding-box size is 2.2974 × 1.4236 × 4.3992. The root and body-group origins are both `(0,0,0)`.
 
 ## 3. Collision envelope baseline
 
