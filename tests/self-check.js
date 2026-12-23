@@ -2537,10 +2537,11 @@ function checkBumpJumpEndlessSpawnSoak() {
   assert.ok(field.pool.length <= 4,
     'at the end of the soak only the current mile batch remains');
   field.reset();
-  assert.equal(field.pool.length, 0);
-  assert.equal(field.active.length, 0);
-  assert.equal(scene.children.size, 0,
-    'reset releases every remaining opponent model after the soak');
+  assert.equal(field.pool.length, 2,
+    'reset releases the old pool and creates only the new opening pair');
+  assert.equal(field.active.length, 2);
+  assert.equal(scene.children.size, 2,
+    'reset leaves only the two new opening opponent models in the scene');
 }
 
 function checkBumpJumpSemiDebrisField() {
