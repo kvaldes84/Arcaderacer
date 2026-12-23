@@ -66,6 +66,162 @@ async function boot() {
   lockedInToggle.addEventListener('change', () => game.setLockedInEnabled(lockedInToggle.checked));
   reducedMotionToggle.addEventListener('change', () => game.setReducedMotion(reducedMotionToggle.checked));
   $('loading').style.display = 'none';
+  $('start-button').focus?.({ preventScroll: true });
+
+  const controllerHint = $('controller-hint');
+  const controllerStatus = $('controller-status');
+  const pauseControllerName = $('pause-controller-name');
+  const pauseNotice = $('pause-notice');
+
+  function updateControllerStatus(info = input.getControllerInfo()) {
+    if (!controllerHint || !controllerStatus) return;
+    if (!info.supported) {
+      controllerHint.classList.add('hidden');
+      controllerStatus.classList.add('hidden');
+      return;
+    }
+    controllerHint.classList.toggle('hidden', info.connectedCount > 0);
+    if (info.connectedCount > 0) {
+      controllerStatus.classList.remove('hidden');
+      if (info.needsSetup) {
+        controllerStatus.textContent = 'CONTROLLER DETECTED · GUIDED SETUP REQUIRED';
+      } else if (info.active) {
+        controllerStatus.textContent = 'ACTIVE CONTROLLER · ' + (info.name || 'GAMEPAD');
+      } else {
+        controllerStatus.textContent = 'CONTROLLER DETECTED · PRESS ANY BUTTON';
+      }
+    } else {
+      controllerStatus.classList.add('hidden');
+      controllerStatus.textContent = '';
+    }
+    if (pauseControllerName) {
+      pauseControllerName.textContent = info.active
+        ? 'CONTROLLER · ' + (info.name || 'GAMEPAD')
+        : '';
+      pauseControllerName.classList.toggle('hidden', !info.active);
+    }
+  }
+
+  input.onControllerStatusChange = updateControllerStatus;
+  input.onInputMethodChange = method => {
+    container.classList.toggle('controller-active', method === 'controller');
+  };
+  input.onControllerDisconnect = info => {
+    container.classList.remove('controller-active');
+    if (game.mode === 'running') {
+      pauseNotice.textContent = 'Controller disconnected. Tap Resume or press a button on a connected controller to continue.';
+      game.pause();
+      $('resume').focus?.({ preventScroll: true });
+    }
+  };
+
+  function resumeGame() {
+    if (game.mode !== 'paused') return;
+    game.resume();
+    last = performance.now();
+    accumulator = 0;
+  }
+
+  function activeScreen() {
+    return [...document.querySelectorAll('.screen')].find(screen =>
+      !screen.classList.contains('hidden')
+    ) || null;
+  }
+
+  function visibleMenuItems(screen) {
+    if (!screen) return [];
+    return [...screen.querySelectorAll('button:not(:disabled), select:not(:disabled)')];
+  }
+
+  function navigateMenu(direction) {
+    const screen = activeScreen();
+    const items = visibleMenuItems(screen);
+    if (!items.length) return;
+    const current = document.activeElement;
+    if (current?.tagName === 'SELECT' && (direction === 'left' || direction === 'right')) {
+      const delta = direction === 'right' ? 1 : -1;
+      current.selectedIndex = (current.selectedIndex + delta + current.options.length) % current.options.length;
+      current.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    let index = items.indexOf(current);
+    if (index < 0) index = direction === 'up' || direction === 'left' ? 0 : -1;
+    const step = direction === 'up' || direction === 'left' ? -1 : 1;
+    items[(index + step + items.length) % items.length].focus({ preventScroll: true });
+  }
+
+  function confirmMenu() {
+    if (!input.userGestureReady) return;
+    const screen = activeScreen();
+    const items = visibleMenuItems(screen);
+    if (!items.length) return;
+    let target = items.includes(document.activeElement) ? document.activeElement : null;
+    if (!target) {
+      target = items[0];
+      target.focus({ preventScroll: true });
+    }
+    if (target.tagName === 'BUTTON') target.click();
+  }
+
+  function backMenu() {
+    if (!input.userGestureReady) return;
+    if (!$('controller-help').classList.contains('hidden')) {
+      $('controller-help').classList.add('hidden');
+      $('settings').classList.remove('hidden');
+      $('controller-help-button').focus?.({ preventScroll: true });
+      return;
+    }
+    if (!$('settings').classList.contains('hidden')) {
+      closeSettings();
+      return;
+    }
+    if (!$('vehicle-showcase').classList.contains('hidden')) {
+      closeVehicleSelection();
+      return;
+    }
+    if (!$('paused').classList.contains('hidden')) {
+      resumeGame();
+    }
+  }
+
+  input.onControllerAction = action => {
+    if (action.type === 'pause') {
+      if (game.mode === 'running') {
+        pauseNotice.textContent = '';
+        game.pause();
+        $('resume').focus?.({ preventScroll: true });
+      } else if (game.mode === 'paused') {
+        resumeGame();
+      }
+      return;
+    }
+    if (action.type === 'navigate') {
+      if (game.mode !== 'running' && game.mode !== 'countdown') navigateMenu(action.direction);
+      return;
+    }
+    if (action.type === 'confirm') {
+      if (game.mode !== 'running' && game.mode !== 'countdown') confirmMenu();
+      return;
+    }
+    if (action.type === 'back') backMenu();
+  };
+
+  updateControllerStatus();
+  container.addEventListener('pointerdown', () => {
+    input.markUserGesture();
+    input.setInputMethod('touch');
+  }, { capture: true });
+
+  $('controller-help-button').addEventListener('click', () => {
+    $('settings').classList.add('hidden');
+    $('controller-help').classList.remove('hidden');
+    $('controller-help-back').focus?.({ preventScroll: true });
+  });
+  $('controller-help-back').addEventListener('click', () => {
+    $('controller-help').classList.add('hidden');
+    $('settings').classList.remove('hidden');
+    $('controller-help-button').focus?.({ preventScroll: true });
+  });
 
   let last = performance.now();
   let accumulator = 0;
@@ -148,17 +304,15 @@ async function boot() {
   $('bump-jump-title').addEventListener('click', () => game.returnToTitle());
   $('restart').addEventListener('click', () => startGame($('restart'), 'ENDLESS'));
   $('pause').addEventListener('click', () => {
-    if (game.mode === 'running') game.pause();
-    else if (game.mode === 'paused') {
-      game.resume();
-      last = performance.now();
-      accumulator = 0;
-    }
+    if (game.mode === 'running') {
+      pauseNotice.textContent = '';
+      game.pause();
+      $('resume').focus?.({ preventScroll: true });
+    } else if (game.mode === 'paused') resumeGame();
   });
   $('resume').addEventListener('click', () => {
-    game.resume();
-    last = performance.now();
-    accumulator = 0;
+    pauseNotice.textContent = '';
+    resumeGame();
   });
   $('mute').addEventListener('click', () => {
     game.audio.setMuted(!game.audio.muted);
@@ -170,12 +324,18 @@ async function boot() {
     last = performance.now();
     accumulator = 0;
   });
-  window.addEventListener('blur', () => input.clear());
+  window.addEventListener('blur', () => {
+    input.clear();
+    game.pause();
+    last = performance.now();
+    accumulator = 0;
+  });
 
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = Math.min((now - last) / 1000, CONFIG.GAME.MAX_FRAME_DELTA);
     last = now;
+    input.updateFrame(raw, now);
     if (game.shouldTick()) {
       accumulator += raw;
       let steps = 0;
