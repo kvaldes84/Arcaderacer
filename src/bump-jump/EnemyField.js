@@ -100,11 +100,11 @@ export class BumpJumpEnemies {
       spawnMile,
       offscreenSeconds: 0,
       targetOffset: lane,
-      planRemaining: seededRange(this.rng, 0.02, 0.12),
+      planRemaining: seededRange(this.rng, ENEMY_TUNING.PLAN_DELAY_MIN, ENEMY_TUNING.PLAN_DELAY_MAX),
       paceRemaining: 0,
-      reactionDelay: seededRange(this.rng, 0.18, 0.34) /
+      reactionDelay: seededRange(this.rng, ENEMY_TUNING.REACTION_DELAY_MIN, ENEMY_TUNING.REACTION_DELAY_MAX) /
         difficulty.aggressionMultiplier,
-      aggression: seededRange(this.rng, 0.82, 1.0) * difficulty.aggressionMultiplier,
+      aggression: seededRange(this.rng, ENEMY_TUNING.AGGRESSION_MIN, ENEMY_TUNING.AGGRESSION_MAX) * difficulty.aggressionMultiplier,
       aggressionScale: difficulty.aggressionMultiplier,
       preferredPushDirection: this.rng() < 0.5 ? -1 : 1,
       attackSide: 0,
@@ -114,8 +114,8 @@ export class BumpJumpEnemies {
       sideCommitRemaining: 0,
       filteredTargetSpeed: initialSpeed,
       targetSpeed: initialSpeed,
-      steeringGain: isSemi ? 0 : Math.min(0.40,
-        (isBoxTruck ? 0.19 : 0.28) * difficulty.aggressionMultiplier)
+      steeringGain: isSemi ? 0 : Math.min(ENEMY_TUNING.STEERING_GAIN_MAX,
+        (isBoxTruck ? ENEMY_TUNING.BOX_TRUCK_STEERING_GAIN : ENEMY_TUNING.CAR_STEERING_GAIN) * difficulty.aggressionMultiplier)
     };
     car.model.visible = true;
     if (!this.active.includes(car)) this.active.push(car);
@@ -126,9 +126,9 @@ export class BumpJumpEnemies {
     const baseCount = mileIndex === 0 ? CONFIG.BUMP_JUMP.ENEMIES.FIRST_MILE_COUNT :
       mileIndex === 1 ? CONFIG.BUMP_JUMP.ENEMIES.SECOND_MILE_COUNT :
       CONFIG.BUMP_JUMP.ENEMIES.LATER_MILE_COUNT;
-    const count = clamp(Math.max(2, Math.ceil(baseCount * difficulty.enemyCountMultiplier)), 2, 4);
+    const count = clamp(Math.max(ENEMY_TUNING.MIN_BATCH_COUNT, Math.ceil(baseCount * difficulty.enemyCountMultiplier)), ENEMY_TUNING.MIN_BATCH_COUNT, ENEMY_TUNING.MAX_BATCH_COUNT);
     // Exactly one semi is included in each mile's opponent batch.
-    const semiCount = 1;
+    const semiCount = ENEMY_TUNING.SEMIS_PER_BATCH;
     const firstSemiIndex = count - semiCount;
     const lanes = CONFIG.TRAFFIC.LANES.slice();
     for (let i = lanes.length - 1; i > 0; i--) {
@@ -220,7 +220,7 @@ export class BumpJumpEnemies {
 
   chooseAttackLane(car, player, enemies, projectedPlayerLane, hazards = []) {
     const ai = car.bumpJumpAI;
-    const pushDirection = Math.abs(projectedPlayerLane) > 0.55
+    const pushDirection = Math.abs(projectedPlayerLane) > ENEMY_TUNING.PLAYER_LANE_DEADBAND
       ? Math.sign(projectedPlayerLane)
       : ai.preferredPushDirection;
     const desiredAttackSide = -pushDirection;
@@ -230,7 +230,7 @@ export class BumpJumpEnemies {
     }
     const attackSide = ai.attackSide;
     const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
-      car.halfWidth - 0.4;
+      car.halfWidth - ENEMY_TUNING.ROAD_EDGE_BUFFER;
     const attackLane = clamp(
       projectedPlayerLane + attackSide * ENEMY_TUNING.SIDE_ATTACK_OFFSET,
       -roadLimit, roadLimit
@@ -240,7 +240,7 @@ export class BumpJumpEnemies {
       attackSide * 1.8, -attackSide * 1.5, attackSide * 2.8];
     let best = attackLane;
     let bestCost = Infinity;
-    const horizon = 0.55;
+    const horizon = ENEMY_TUNING.PREDICTION_HORIZON_SECONDS;
     for (const offset of offsets) {
       const candidate = clamp(attackLane + offset, -roadLimit, roadLimit);
       let cost = Math.abs(candidate - attackLane) * CONFIG.BUMP_JUMP.ENEMIES.ATTACK_LINE_WEIGHT +
@@ -251,18 +251,18 @@ export class BumpJumpEnemies {
         if (other === car || !other.bumpJumpActive || other.bumpJumpDestroyed) continue;
         const otherZ = other.z + other.speed * horizon;
         const longitudinalGap = Math.abs(otherZ - projectedCarZ);
-        const longitudinalClearance = car.halfLength + other.halfLength + 5;
+        const longitudinalClearance = car.halfLength + other.halfLength + ENEMY_TUNING.LONGITUDINAL_CLEARANCE_EXTRA;
         if (longitudinalGap >= longitudinalClearance) continue;
-        const otherLane = other.lane + other.physics.lateralVelocity * horizon * 0.45;
+        const otherLane = other.lane + other.physics.lateralVelocity * horizon * ENEMY_TUNING.OTHER_LANE_PREDICTION_SCALE;
         const lateralGap = Math.abs(candidate - otherLane);
-        const lateralClearance = car.halfWidth + other.halfWidth + 0.75;
+        const lateralClearance = car.halfWidth + other.halfWidth + ENEMY_TUNING.LATERAL_CLEARANCE_EXTRA;
         if (lateralGap < lateralClearance) {
           const proximity = 1 - lateralGap / lateralClearance;
           const longitudinal = 1 - longitudinalGap / longitudinalClearance;
           cost += CONFIG.BUMP_JUMP.ENEMIES.OBSTACLE_PENALTY * proximity * longitudinal;
         }
         if (other.bumpJumpAI?.attackCommitted &&
-            Math.abs(candidate - other.bumpJumpAI.targetOffset) < lateralClearance + 1.2) {
+            Math.abs(candidate - other.bumpJumpAI.targetOffset) < lateralClearance + ENEMY_TUNING.ATTACK_COORDINATION_EXTRA) {
           cost += CONFIG.BUMP_JUMP.ENEMIES.ATTACK_COORDINATION_PENALTY;
         }
       }
@@ -272,15 +272,15 @@ export class BumpJumpEnemies {
         if (other === car || !other.bumpJumpActive || other.bumpJumpDestroyed ||
             other.vehicleType !== 'semi') continue;
         const gap = other.z - projectedCarZ;
-        const lookAhead = Math.max(95, car.speed * 2.0);
-        if (gap < -8 || gap > lookAhead) continue;
+        const lookAhead = Math.max(ENEMY_TUNING.SEMI_LOOKAHEAD_MIN, car.speed * ENEMY_TUNING.SEMI_LOOKAHEAD_SECONDS);
+        if (gap < -ENEMY_TUNING.PASSED_OBSTACLE_GAP || gap > lookAhead) continue;
         const otherLane = other.lane;
-        const clearance = car.halfWidth + other.halfWidth + 0.75;
+        const clearance = car.halfWidth + other.halfWidth + ENEMY_TUNING.LATERAL_CLEARANCE_EXTRA;
         const lateralGap = Math.abs(candidate - otherLane);
         if (lateralGap < clearance) {
           const proximity = 1 - lateralGap / clearance;
           const longitudinal = 1 - Math.max(0, gap) / lookAhead;
-          cost += CONFIG.BUMP_JUMP.ENEMIES.OBSTACLE_PENALTY * 2.0 *
+          cost += ENEMY_TUNING.OBSTACLE_PENALTY * ENEMY_TUNING.SEMI_OBSTACLE_PENALTY_MULTIPLIER *
             proximity * longitudinal;
         }
       }
@@ -289,19 +289,19 @@ export class BumpJumpEnemies {
         if (hazard.bumpJumpActive === false || hazard.bumpJumpDestroyed ||
             hazard.bumpJumpCleared) continue;
         const gap = hazard.z - projectedCarZ;
-        const lookAhead = Math.max(100, car.speed * 2.2);
-        if (gap < -8 || gap > lookAhead) continue;
-        const clearance = car.halfWidth + hazard.halfWidth + 0.8;
+        const lookAhead = Math.max(ENEMY_TUNING.DEBRIS_LOOKAHEAD_MIN, car.speed * ENEMY_TUNING.DEBRIS_LOOKAHEAD_SECONDS);
+        if (gap < -ENEMY_TUNING.PASSED_OBSTACLE_GAP || gap > lookAhead) continue;
+        const clearance = car.halfWidth + hazard.halfWidth + ENEMY_TUNING.DEBRIS_LATERAL_CLEARANCE_EXTRA;
         const lateralGap = Math.abs(candidate - hazard.lane);
         if (lateralGap < clearance) {
           const proximity = 1 - lateralGap / clearance;
           const longitudinal = 1 - Math.max(0, gap) / lookAhead;
-          cost += CONFIG.BUMP_JUMP.ENEMIES.OBSTACLE_PENALTY * 2.4 *
+          cost += ENEMY_TUNING.OBSTACLE_PENALTY * ENEMY_TUNING.DEBRIS_OBSTACLE_PENALTY_MULTIPLIER *
             proximity * longitudinal;
         }
       }
       const railDistance = roadLimit - Math.abs(candidate);
-      if (railDistance < 1.0) cost += (1.0 - railDistance) * 18;
+      if (railDistance < ENEMY_TUNING.RAIL_AVOIDANCE_DISTANCE) cost += (ENEMY_TUNING.RAIL_AVOIDANCE_DISTANCE - railDistance) * ENEMY_TUNING.RAIL_AVOIDANCE_WEIGHT;
       if (cost < bestCost) {
         bestCost = cost;
         best = candidate;
@@ -321,7 +321,7 @@ export class BumpJumpEnemies {
     const projectedPlayerLane = this.predictPlayerLane(sample, ENEMY_TUNING.PLAYER_PREDICTION_SECONDS);
     if (ai.attackCooldownRemaining > 0) {
       const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
-        car.halfWidth - 0.4;
+        car.halfWidth - ENEMY_TUNING.ROAD_EDGE_BUFFER;
       // Hold the current line during the brief post-impact interval. The
       // knockback must play out before the AI attempts another steering correction.
       ai.targetOffset = clamp(car.lane, -roadLimit, roadLimit);
@@ -334,11 +334,11 @@ export class BumpJumpEnemies {
     const longitudinalGap = Math.abs(player.distance - car.z);
     const lateralGap = Math.abs(car.lane - projectedPlayerLane);
     const attackAlignment = car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH +
-      0.6 * (ai.aggressionScale || 1);
+      ENEMY_TUNING.ATTACK_ALIGNMENT_AGGRESSION_SCALE * (ai.aggressionScale || 1);
     const attackRange = ENEMY_TUNING.SIDE_ATTACK_RANGE * (ai.aggressionScale || 1);
     ai.attackCommitted = longitudinalGap <= attackRange &&
       lateralGap <= attackAlignment &&
-      Math.abs(ai.targetOffset - projectedPlayerLane) <= attackAlignment + 0.25;
+      Math.abs(ai.targetOffset - projectedPlayerLane) <= attackAlignment + ENEMY_TUNING.ATTACK_ALIGNMENT_EXTRA;
     ai.phase = ai.attackCommitted ? 'STRIKE' :
       longitudinalGap <= attackRange ? 'FLANK' : 'PURSUE';
   }
@@ -354,7 +354,7 @@ export class BumpJumpEnemies {
       distance: player.distance
     });
     while (this.playerLaneHistory.length > 2 &&
-      this.playerLaneHistory[1].time < this.clock - 2) this.playerLaneHistory.shift();
+      this.playerLaneHistory[1].time < this.clock - ENEMY_TUNING.PLAYER_LANE_HISTORY_SECONDS) this.playerLaneHistory.shift();
 
     let difficulty = getBumpJumpDifficulty(player.distance);
     while (player.distance >= this.nextSpawnDistance) {
@@ -393,8 +393,8 @@ export class BumpJumpEnemies {
       ai.targetSpeed = clamp(ai.filteredTargetSpeed, 0, pursuitSpeedCap);
       const speedError = ai.targetSpeed - car.physics.speed;
       let desiredAcceleration = clamp(
-        speedError * (1.8 + ai.aggression * 0.35),
-        -CONFIG.CAR.BRAKING * 0.45,
+        speedError * (ENEMY_TUNING.ACCELERATION_GAIN + ai.aggression * ENEMY_TUNING.AGGRESSION_ACCELERATION_GAIN),
+        -CONFIG.CAR.BRAKING * ENEMY_TUNING.MAX_BRAKE_FRACTION,
         CONFIG.CAR.ACCELERATION
       );
       // A trailing pursuer mirrors positive player acceleration as well as
@@ -408,11 +408,11 @@ export class BumpJumpEnemies {
       const brake = desiredAcceleration < 0
         ? clamp(
           (-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING,
-          0, 0.45
+          0, ENEMY_TUNING.MAX_BRAKE_FRACTION
         ) : 0;
       const steer = ai.isSemi ? 0 : clamp(
         (ai.targetOffset - car.lane) * ai.steeringGain,
-        -0.85, 0.85
+        -ENEMY_TUNING.MAX_STEERING, ENEMY_TUNING.MAX_STEERING
       );
       const barrierImpactBefore = car.physics.barrierImpactSerial;
       car.physics.update(dt, {
