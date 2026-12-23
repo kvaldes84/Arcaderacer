@@ -76,7 +76,7 @@ export class SemiDebrisField {
     };
     this.warnings.push(warning);
     dropState.dropCount++;
-    dropState.nextDropDistance = playerDistance + DEBRIS.TARGET_AHEAD +
+    dropState.nextDropDistance = playerDistance +
       Math.max(150, dropState.repeatDistance);
   }
 
