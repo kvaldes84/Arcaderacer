@@ -19,6 +19,7 @@ export class BumpJumpCollisionSystem {
     this.config = config;
     this.cooldowns = new Map();
     this.impactedThisStep = new Set();
+    this.playerFatal = false;
   }
 
   reset() {
@@ -28,6 +29,7 @@ export class BumpJumpCollisionSystem {
 
   update(dt, player, enemies) {
     this.impactedThisStep.clear();
+    this.playerFatal = false;
     for (const [key, remaining] of this.cooldowns) {
       if (remaining <= dt) this.cooldowns.delete(key);
       else this.cooldowns.set(key, remaining - dt);
@@ -54,6 +56,7 @@ export class BumpJumpCollisionSystem {
     // The player shares the same minimum pace floor used by NPC pursuit.
     // This system is only used by Bump & Jump, so other modes are unaffected.
     this.enforcePlayerSpeedFloor(player);
+    return this.playerFatal;
   }
 
   enforcePlayerSpeedFloor(player) {
@@ -322,6 +325,12 @@ export class BumpJumpCollisionSystem {
       }
 
       this.startCooldown(player, enemy);
+      if (enemy.vehicleType === 'semi') {
+        this.playerFatal = true;
+        this.impactedThisStep.add(player.id);
+        this.impactedThisStep.add(enemy.id);
+        continue;
+      }
       if (hit.sideImpact) {
         this.resolveSideBump(player, enemy, hit);
       } else {
@@ -344,6 +353,17 @@ export class BumpJumpCollisionSystem {
     }
 
     this.startCooldown(a, b);
+    if (a.vehicleType === 'semi' || b.vehicleType === 'semi') {
+      const victim = a.vehicleType === 'semi' ? b : a;
+      if (victim.vehicleType !== 'semi') {
+        victim.bumpJumpDestroyed = true;
+        victim.bumpJumpActive = false;
+        if (victim.model) victim.model.visible = false;
+      }
+      this.impactedThisStep.add(a.id);
+      this.impactedThisStep.add(b.id);
+      return;
+    }
     if (hit.sideImpact) {
       this.resolveSideBump(a, b, hit);
     } else {
