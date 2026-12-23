@@ -56,7 +56,6 @@ export function deriveRoadRuntimeMetrics({
     narrowBridgeWarningLead: 2 * vMax,
     washedOutRoadWarningLead: vMax,
     washedOutRoadRunout: 0.5 * vMax,
-    takeoffBandDepth: 0.07 * vMax,
     rollingWindow: 145 * vMax,
     jumpCountWindow: 60 * vMax,
     requiredJumpEventWindow: 45 * vMax,
