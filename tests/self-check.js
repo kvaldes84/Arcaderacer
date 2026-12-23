@@ -2023,7 +2023,7 @@ function checkBumpJumpPresentation() {
 
   const threeCamera = new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV, 16 / 9, 0.1, 1200);
   const chase = new ChaseCamera(threeCamera);
-  let normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+  let normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   const camera = new BumpJumpCamera(threeCamera);
   const player = createCar(CONFIG.COLORS.PLAYER, 0);
   player.position.set(0, 9.14 + CONFIG.CAR.ROOT_GROUND_OFFSET, 40);
@@ -2048,7 +2048,7 @@ function checkBumpJumpPresentation() {
   const apexHeight = jumpConfig.MAX_HEIGHT;
   const apexRootY = CONFIG.CAR.ROOT_GROUND_OFFSET + apexHeight;
   player.position.y = apexRootY;
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, {
     cameraPhase: 'HOLD', phaseProgress: 0.5, height: apexHeight,
     phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
@@ -2062,7 +2062,7 @@ function checkBumpJumpPresentation() {
   assert.ok(Math.abs(cameraState.pitch - cameraConfig.APEX_PITCH_DEGREES) < 8,
     'apex view maintains its steep downward camera angle');
 
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, {
     cameraPhase: 'TIP', phaseProgress: 1, height: apexHeight,
     phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
@@ -2073,7 +2073,7 @@ function checkBumpJumpPresentation() {
   assert.ok(threeCamera.fov >= normalPose.fov + cameraConfig.TIP_FOV_OFFSET - 0.01,
     'tip-over widens the FOV to its configured accent');
 
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, {
     cameraPhase: 'FALL', phaseProgress: 0.9, height: apexHeight * 0.1,
     phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
@@ -2082,7 +2082,7 @@ function checkBumpJumpPresentation() {
   assert.ok(cameraState.motionBlur,
     'background motion blur is enabled during FALL');
 
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   const cameraBeforeRecovery = threeCamera.position.clone();
   cameraState = camera.update(1 / 60, {
     cameraPhase: 'SETTLE', phaseProgress: 0.5, height: 0,
@@ -2090,12 +2090,12 @@ function checkBumpJumpPresentation() {
   }, player, enemies, normalPose);
   assert.equal(cameraState.phase, 'SETTLE');
   assert.equal(cameraState.motionBlur, false);
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
   assert.ok(cameraState.recovering,
     'camera enters recovery after SETTLE ends');
   for (let i = 0; i < 17; i++) {
-    normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+    normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
     cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
   }
   assert.equal(cameraState.complete, true,
@@ -2103,7 +2103,7 @@ function checkBumpJumpPresentation() {
   assert.ok(threeCamera.position.distanceTo(normalPose.position) < 1e-6,
     'camera returns exactly to the untouched normal chase-camera pose');
 
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   camera.update(1 / 60, {
     cameraPhase: 'HOLD', phaseProgress: 0.5, height: apexHeight,
     phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
