@@ -2288,7 +2288,10 @@ function checkBumpJumpLandingInteractions() {
   const player = makeBody('player', { isPlayer: true });
   const enemy = makeBody('enemy');
   const stomp = interactions.update({
-    jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 1.4 },
+    jumpMotion: {
+      launched: true, inAir: true, phase: 'fall',
+      height: 1.4, peakReached: true
+    },
     previousHeight: 1.8, player, enemies: [enemy], hazards: []
   });
   assert.equal(stomp.stomped, 1,
