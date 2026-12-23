@@ -106,3 +106,7 @@ assert.ok(game.includes('this.audio.startMusic();') && game.includes('this.audio
 assert.ok(game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.stopMusic();") && game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.startMusic();"), 'Music should pause and resume only in Bump & Jump');
 assert.ok(game.includes('this.audio.stopMusic();\n    const seed ='), 'Starting Cup mode should ensure Bump & Jump music is stopped');
 assert.ok(game.includes('startEndless() {\n    this.audio.stopMusic();'), 'Starting Endless mode should ensure Bump & Jump music is stopped');
+
+assert.ok(audio.includes('this.musicTempo = 160'), 'Bump & Jump retrowave soundtrack should run at 160 BPM');
+assert.ok(audio.includes('this.musicLoopBars = 64') && audio.includes('this.musicLoopDuration = this.musicLoopBars * 4 * 60 / this.musicTempo'), 'Soundtrack should use a 64-bar loop lasting 96 seconds at 160 BPM');
+assert.ok(audio.includes('const motifs = [') && audio.includes('const section = Math.floor(bar / 16)'), 'Long soundtrack should include evolving melodic motifs and four arrangement sections');
