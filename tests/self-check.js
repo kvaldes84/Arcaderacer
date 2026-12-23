@@ -1703,8 +1703,8 @@ function checkBumpJumpEnemyField() {
   assert.ok(first.targetSpeedFor(ordinary, 0, 76) <= 76 * 0.72,
     'an opponent far ahead slows substantially to let the player catch it');
   ordinary.z = -300;
-  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * 1.05,
-    'a trailing opponent uses the full 105% catch-up ceiling');
+  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76,
+    'a trailing opponent cannot exceed player top speed while catching up');
   ordinary.z = -6;
   assert.ok(first.targetSpeedFor(ordinary, 0, 76) > 76,
     'a newly spawned trailing car immediately has catch-up enabled');
@@ -2320,7 +2320,7 @@ function checkBumpJumpDifficultyCurve() {
   assert.equal(stageOne.nextSpawnDistance, CONFIG.GAME.GAME_UNITS_PER_MILE,
     'stage one preserves one-mile spawn spacing');
 
-  const stageTwoDistance = maxDistance * 0.21;
+  const stageTwoDistance = maxDistance * 0.31;
   const stageTwo = new BumpJumpEnemies(makePool(), scene);
   const stageTwoBatch = stageTwo.reset({ seed: 102, distance: stageTwoDistance, speed: 55 });
   assert.equal(stageTwoBatch.length, 5,
