@@ -266,13 +266,10 @@ export class BumpJumpRoadSystem {
     const tier = getRoadHazardTier(TEST_ROAD_HAZARD_TIER);
     if (!tier) return this.pathZones;
 
-    const initialSpacing = uniformBetween(
-      this.random,
-      tier.minSpacingMultiplier * this.metrics.u,
-      tier.maxSpacingMultiplier * this.metrics.u
-    );
+    // Place the first warning immediately after mile 2 so the test
+    // encounter is reachable without driving through a long empty lead-in.
     this.nextWarningZ = alignUp(
-      this.stageFiveEntry + initialSpacing,
+      this.stageFiveEntry + CONFIG.ROAD.SEGMENT_LENGTH,
       CONFIG.ROAD.SEGMENT_LENGTH
     );
     this.planAhead(0);
