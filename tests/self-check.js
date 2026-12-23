@@ -1804,7 +1804,7 @@ function checkBumpJumpEnemyField() {
     lane: baselineLane
   };
   const semiAvoidLane = attackField.chooseAttackLane(attacker, attackPlayer,
-    [attacker, semiObstacle], attackField.predictPlayerLane(attackPlayer, PLAYER_PREDICTION_TIME));
+    [attacker, semiObstacle], attackField.predictPlayerLane(attackPlayer, 0.42));
   assert.notEqual(semiAvoidLane, baselineLane,
     'opponent lane planner steers away from a semi directly ahead');
   const debrisObstacle = {
@@ -1813,7 +1813,7 @@ function checkBumpJumpEnemyField() {
     bumpJumpDestroyed: false, bumpJumpCleared: false
   };
   const debrisAvoidLane = attackField.chooseAttackLane(attacker, attackPlayer,
-    [attacker], attackField.predictPlayerLane(attackPlayer, PLAYER_PREDICTION_TIME),
+    [attacker], attackField.predictPlayerLane(attackPlayer, 0.42),
     [debrisObstacle]);
   assert.notEqual(debrisAvoidLane, baselineLane,
     'opponent lane planner steers away from active debris');
