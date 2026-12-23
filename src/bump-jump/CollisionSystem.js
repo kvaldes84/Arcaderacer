@@ -65,6 +65,14 @@ export class BumpJumpCollisionSystem {
   }
 
   contactAt(a, b) {
+    // Road vehicles occupy only their physical vertical envelope. An airborne
+    // player may pass over them without triggering contact or separation.
+    const aBottom = Number.isFinite(a.bottomHeight) ? a.bottomHeight : 0;
+    const bBottom = Number.isFinite(b.bottomHeight) ? b.bottomHeight : 0;
+    const aTop = aBottom + (Number.isFinite(a.vehicleHeight) ? a.vehicleHeight : Infinity);
+    const bTop = bBottom + (Number.isFinite(b.vehicleHeight) ? b.vehicleHeight : Infinity);
+    if (aBottom >= bTop || bBottom >= aTop) return null;
+
     const zLimit = a.halfLength + b.halfLength + this.config.CONTACT_MARGIN;
     const xLimit = a.halfWidth + b.halfWidth + this.config.CONTACT_MARGIN;
     const zRange = intervalWithin(
