@@ -108,7 +108,7 @@ const physicsBaseline = {
 assert.deepEqual({ ...CONFIG.CAR }, physicsBaseline,
   'all shared player driving physics values remain at the audited default baseline');
 assert.equal(defaultCar.userData.driverWindowAnchor.x, -1.12,
-  'default driver's existing anchor remains unchanged');
+  "default driver's existing anchor remains unchanged");
 
 animateCar(car, 42, 0.5, 0.05);
 assert.ok(car.userData.wheels.every(pivot => Math.abs(pivot.userData.tire.rotation.x) > 0),
