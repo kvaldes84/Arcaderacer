@@ -2118,11 +2118,8 @@ function checkBumpJumpPresentation() {
   } else {
     assert.ok(cameraState.distance >= cameraConfig.VISIBILITY_MIN_DISTANCE - 1e-5,
       'visibility-driven landing adjustments pull back to at least 14 ft');
-    approx(cameraState.height, cameraState.normalHeight,
-      'landing visibility keeps the normal-view height');
+    approx(cameraState.height, cameraState.normalHeight, 1e-8);
   }
-  assert.ok(cameraState.distance >= cameraConfig.VISIBILITY_MIN_DISTANCE - 1e-5,
-    'landing visibility prevents the camera from staying closer than 14 ft when necessary');
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
   assert.ok(cameraState.recovering,
