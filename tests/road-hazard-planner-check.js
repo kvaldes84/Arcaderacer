@@ -23,12 +23,40 @@ assert.equal(metrics.airDistanceAtMinJumpSpeed, 74);
 assert.equal(metrics.rockMinLength, 236.208);
 assert.equal(metrics.rockMaxLength, 440.8);
 assert.equal(metrics.narrowBridgeWidth, 11);
+assert.equal(metrics.narrowBridgeWarningLead, 152);
+assert.equal(metrics.washedOutRoadWarningLead, 76);
+assert.equal(metrics.washedOutRoadRunout, 38);
+assert.equal(metrics.takeoffBandDepth, 5.32);
+assert.equal(metrics.rollingWindow, 145 * metrics.u);
+assert.equal(metrics.jumpCountWindow, 60 * metrics.u);
+assert.equal(metrics.requiredJumpEventWindow, 45 * metrics.u);
 assert.ok(Math.abs(metrics.sideBridgeWidth - 7.26) < 1e-9);
 assert.equal(metrics.takeoffBandDepth, 5.32);
 assert.equal(metrics.maxClearLineShiftDistance, 76);
 
-assert.equal(getRoadHazardTier(4), null);
-const tier = getRoadHazardTier(5);
+const earlyTier = getRoadHazardTier(2);
+assert.equal(earlyTier.minSpacingMultiplier, 20);
+assert.equal(earlyTier.maxSpacingMultiplier, 40);
+assert.equal(earlyTier.maxRollingShare, 0.25);
+assert.deepEqual(earlyTier.weights, {
+  rockField: 40,
+  narrowBridge: 35,
+  washedOutRoad: 25,
+  washedOutBridge: 0,
+  linkedBridgeJumps: 0
+});
+const middleTier = getRoadHazardTier(5);
+assert.equal(middleTier.minSpacingMultiplier, 14);
+assert.equal(middleTier.maxSpacingMultiplier, 30);
+assert.equal(middleTier.maxRollingShare, 0.30);
+assert.deepEqual(middleTier.weights, {
+  rockField: 30,
+  narrowBridge: 25,
+  washedOutRoad: 30,
+  washedOutBridge: 15,
+  linkedBridgeJumps: 0
+});
+const tier = getRoadHazardTier(8);
 assert.equal(tier.minSpacingMultiplier, 10);
 assert.equal(tier.maxSpacingMultiplier, 24);
 assert.equal(tier.maxRollingShare, 0.35);
@@ -39,7 +67,11 @@ assert.deepEqual(tier.weights, {
   washedOutBridge: 20,
   linkedBridgeJumps: 5
 });
+assert.equal(tier.rollingWindowMultiplier, 145);
 assert.equal(tier.cooldownMultipliers.linkedBridgeJumps, 180);
+assert.equal(getRoadHazardTier(0).minSpacingMultiplier, 20);
+assert.equal(getRoadHazardTier(11).maxSpacingMultiplier, 24);
+assert.equal(getRoadHazardTier(Number.NaN), null);
 
 const randomA = createSeededRandom(12345);
 const randomB = createSeededRandom(12345);
