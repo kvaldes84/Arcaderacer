@@ -12,8 +12,9 @@ export class AudioEngine {
     this.musicNodes = new Set();
     this.musicNoiseBuffer = null;
     this.musicNextLoopTime = 0;
-    this.musicTempo = 124;
-    this.musicLoopDuration = 16 * 60 / this.musicTempo;
+    this.musicTempo = 160;
+    this.musicLoopBars = 64;
+    this.musicLoopDuration = this.musicLoopBars * 4 * 60 / this.musicTempo;
   }
 
   async start() {
@@ -50,8 +51,9 @@ export class AudioEngine {
     if (this.filter) this.filter.frequency.setTargetAtTime(650 + intensity * 260, now, 0.12);
   }
 
-  // Original four-bar synthwave loop: A minor / F / C / G, sequenced locally
-  // with Web Audio so the game needs no external music files or network access.
+  // Original 64-bar retrowave arrangement at 160 BPM. Four distinct
+  // 16-bar sections form a 96-second loop; melodic phrases and backing layers
+  // evolve throughout instead of repeating a short four-bar pattern.
   startMusic() {
     if (!this.context || !this.master || this.musicActive) return;
     this.musicBus = this.context.createGain();
@@ -75,30 +77,96 @@ export class AudioEngine {
 
   scheduleMusicLoop(startTime) {
     const beat = 60 / this.musicTempo;
-    const roots = [45, 41, 48, 43]; // A, F, C, G
-    const leadBars = [
-      [81, 84, 88, 91, 88, 84, 81, 84],
-      [77, 81, 84, 89, 84, 81, 77, 81],
-      [79, 84, 88, 91, 88, 84, 79, 84],
-      [79, 83, 86, 91, 86, 83, 79, 83]
+    const eighth = beat / 2;
+    const progression = [
+      [45, 48, 52], [41, 45, 48], [48, 52, 55], [43, 47, 50],
+      [45, 48, 52], [41, 45, 48], [38, 41, 45], [40, 44, 47],
+      [48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48],
+      [38, 41, 45], [41, 45, 48], [43, 47, 50], [40, 44, 47]
     ];
-    for (let bar = 0; bar < 4; bar++) {
+    const motifs = [
+      [81, 84, 88, 91, 88, 84, 83, 84],
+      [76, 79, 84, 88, 86, 84, 79, 76],
+      [79, 84, 88, 91, 93, 91, 88, 84],
+      [83, 86, 91, 95, 91, 88, 86, 83],
+      [81, 84, 89, 93, 91, 89, 84, 81],
+      [76, 81, 84, 88, 91, 88, 84, 81],
+      [79, 83, 86, 91, 89, 86, 83, 79],
+      [74, 79, 83, 86, 91, 86, 83, 79],
+      [84, 88, 91, 96, 93, 91, 88, 84],
+      [81, 86, 89, 93, 96, 93, 89, 86],
+      [79, 84, 88, 93, 91, 88, 84, 79],
+      [83, 86, 91, 98, 95, 91, 86, 83],
+      [81, 84, 88, 93, 96, 93, 88, 84],
+      [79, 83, 86, 91, 95, 91, 86, 83],
+      [76, 81, 84, 89, 93, 89, 84, 81],
+      [79, 84, 88, 91, 96, 93, 88, 84]
+    ];
+    for (let bar = 0; bar < this.musicLoopBars; bar++) {
       const barStart = startTime + bar * 4 * beat;
-      const root = roots[bar];
-      for (let step = 0; step < 8; step++) {
-        const at = barStart + step * beat / 2;
-        const note = leadBars[bar][step];
-        this.playMusicNote(note, at, beat * 0.39, 'sawtooth', 0.055, 2100);
-        if (step % 2 === 0) {
-          const bass = root + (step === 4 ? 7 : 0);
-          this.playMusicNote(bass, at, beat * 0.82, 'square', 0.075, 520);
-        }
-        this.playMusicNoise(at, beat * 0.12, step % 2 === 0 ? 0.022 : 0.012, step % 2 === 0 ? 7200 : 9000);
+      const section = Math.floor(bar / 16);
+      const chord = progression[bar % progression.length];
+      const phraseIndex = Math.floor(bar / 4);
+      const motif = motifs[phraseIndex % motifs.length];
+      const transformed = phraseIndex >= 8;
+      const phraseTranspose = section === 3 ? 2 : (section === 2 ? -2 : 0);
+
+      // Warm sustained chord bed, with brighter upper voicing in the final section.
+      const padVolume = section === 2 ? 0.026 : 0.019;
+      for (let tone = 0; tone < 3; tone++) {
+        this.playMusicNote(chord[tone] + 12, barStart, beat * 3.7, 'triangle', padVolume, 1250);
       }
+      if (section === 3) {
+        this.playMusicNote(chord[2] + 24, barStart, beat * 3.4, 'sawtooth', 0.012, 2600);
+      }
+
+      // Each four-bar phrase has its own contour; the second half flips and
+      // lifts selected phrases so the long loop develops instead of cycling a riff.
+      for (let step = 0; step < 8; step++) {
+        const sourceStep = transformed && phraseIndex % 2 === 0 ? 7 - step : step;
+        let note = motif[sourceStep] + phraseTranspose;
+        if (transformed && phraseIndex % 3 === 1) note += 12;
+        const at = barStart + step * eighth;
+        const melodyVolume = section === 0 ? 0.034 : (section === 2 ? 0.041 : 0.052);
+        if (section !== 2 || bar % 2 === 0 || step % 2 === 0) {
+          this.playMusicNote(note, at, eighth * 0.82, 'sawtooth', melodyVolume, section === 3 ? 2900 : 2200);
+        }
+        if (section === 3 && step % 2 === 1) {
+          this.playMusicNote(note - 12, at, eighth * 0.68, 'triangle', 0.018, 1200);
+        }
+      }
+
+      // Driving eighth-note bass changes its movement between sections.
+      for (let step = 0; step < 8; step++) {
+        const at = barStart + step * eighth;
+        const bassPattern = section === 2
+          ? [0, 0, 7, 0, 0, 12, 7, 0]
+          : (section === 3 ? [0, 12, 7, 12, 0, 12, 7, 10] : [0, 0, 7, 0, 0, 0, 10, 7]);
+        const bass = chord[0] - 12 + bassPattern[step];
+        this.playMusicNote(bass, at, eighth * 0.88, 'square', section === 2 ? 0.052 : 0.067, 620);
+      }
+
+      // Four-on-the-floor in the main and final sections; half-time intro
+      // and a lighter breakdown keep the 96-second arrangement moving.
       for (let beatIndex = 0; beatIndex < 4; beatIndex++) {
         const at = barStart + beatIndex * beat;
-        if (beatIndex === 0 || beatIndex === 2) this.playMusicKick(at);
-        else this.playMusicNoise(at, beat * 0.22, 0.075, 1500);
+        const kick = section === 0 ? beatIndex % 2 === 0 : section === 2 ? beatIndex === 0 || beatIndex === 2 : true;
+        if (kick) this.playMusicKick(at);
+        if ((section !== 0 && (beatIndex === 1 || beatIndex === 3)) || (section === 0 && beatIndex === 3)) {
+          this.playMusicNoise(at, beat * 0.19, section === 2 ? 0.045 : 0.07, 1700);
+        }
+      }
+      const hatVolume = section === 2 ? 0.008 : (section === 0 ? 0.012 : 0.019);
+      for (let step = 0; step < 8; step++) {
+        if (section !== 2 || step % 2 === 1) {
+          this.playMusicNoise(barStart + step * eighth, beat * 0.075, hatVolume, 8200);
+        }
+      }
+      // Short fills every eighth bar mark section movement without breaking the loop.
+      if (bar % 8 === 7) {
+        for (let hit = 0; hit < 4; hit++) {
+          this.playMusicNoise(barStart + 3 * beat + hit * eighth / 2, 0.055, 0.028 + hit * 0.009, 2400 + hit * 900);
+        }
       }
     }
   }
