@@ -10,36 +10,36 @@ const STAGES = Object.freeze([
     debrisRepeatDistance: 0
   }),
   Object.freeze({
-    enemyCountMultiplier: 1.10,
-    spawnIntervalMiles: 0.90,
+    enemyCountMultiplier: 1.00,
+    spawnIntervalMiles: 1.00,
     aggressionMultiplier: 1.08,
-    semiRatio: 0.30,
+    semiRatio: 0.25,
     debrisDropsPerSemi: 1,
     debrisRepeatDistance: 0
   }),
   Object.freeze({
-    enemyCountMultiplier: 1.20,
-    spawnIntervalMiles: 0.80,
+    enemyCountMultiplier: 1.00,
+    spawnIntervalMiles: 1.00,
     aggressionMultiplier: 1.16,
-    semiRatio: 0.35,
-    debrisDropsPerSemi: 2,
-    debrisRepeatDistance: 210
+    semiRatio: 0.25,
+    debrisDropsPerSemi: 1,
+    debrisRepeatDistance: 0
   }),
   Object.freeze({
-    enemyCountMultiplier: 1.30,
-    spawnIntervalMiles: 0.70,
+    enemyCountMultiplier: 1.00,
+    spawnIntervalMiles: 1.00,
     aggressionMultiplier: 1.24,
-    semiRatio: 0.40,
-    debrisDropsPerSemi: 2,
-    debrisRepeatDistance: 180
+    semiRatio: 0.25,
+    debrisDropsPerSemi: 1,
+    debrisRepeatDistance: 0
   }),
   Object.freeze({
-    enemyCountMultiplier: 1.40,
-    spawnIntervalMiles: 0.60,
+    enemyCountMultiplier: 1.00,
+    spawnIntervalMiles: 1.00,
     aggressionMultiplier: 1.32,
-    semiRatio: 0.50,
-    debrisDropsPerSemi: 3,
-    debrisRepeatDistance: 150
+    semiRatio: 0.25,
+    debrisDropsPerSemi: 1,
+    debrisRepeatDistance: 0
   })
 ]);
 
