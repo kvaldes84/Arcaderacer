@@ -8,9 +8,9 @@ export function mapPhysicalControl(control) {
 }
 
 export class Input {
- constructor(){this.keys=new Set();this.pointers=new Map();this.state={left:false,right:false,brake:false};this.bind();}
+ constructor(){this.keys=new Set();this.pointers=new Map();this.state={left:false,right:false,brake:false,jump:false};this.bind();}
  bind(){
-  const map={ArrowLeft:'right',KeyA:'right',ArrowRight:'left',KeyD:'left',ArrowDown:'brake',KeyS:'brake'};
+  const map={ArrowLeft:'right',KeyA:'right',ArrowRight:'left',KeyD:'left',ArrowDown:'brake',KeyS:'brake',Space:'jump'};
   window.addEventListener('keydown',e=>{if(map[e.code]){e.preventDefault();this.keys.add(map[e.code]);}});
   window.addEventListener('keyup',e=>{if(map[e.code]){e.preventDefault();this.keys.delete(map[e.code]);}});
   document.querySelectorAll('[data-control]').forEach(el=>{
@@ -50,8 +50,8 @@ export class Input {
   }
   this.refresh();
  }
- refresh(){let left=this.keys.has('left'),right=this.keys.has('right'),brake=this.keys.has('brake');for(const pointer of this.pointers.values()){if(pointer.control==='left')left=true;else if(pointer.control==='right')right=true;else if(pointer.control==='brake')brake=true;}this.state.left=left;this.state.right=right;this.state.brake=brake;}
- pollGamepad(){const pads=navigator.getGamepads?.();if(!pads)return;let p=null;for(let i=0;i<pads.length;i++){if(pads[i]){p=pads[i];break;}}if(!p)return;const a=p.axes[0]||0;this.state[mapPhysicalControl('left')]||=a<-.25||!!p.buttons[14]?.pressed;this.state[mapPhysicalControl('right')]||=a>.25||!!p.buttons[15]?.pressed;this.state.brake||=!!p.buttons[6]?.pressed||!!p.buttons[1]?.pressed;}
+ refresh(){let left=this.keys.has('left'),right=this.keys.has('right'),brake=this.keys.has('brake'),jump=this.keys.has('jump');for(const pointer of this.pointers.values()){if(pointer.control==='left')left=true;else if(pointer.control==='right')right=true;else if(pointer.control==='brake')brake=true;else if(pointer.control==='jump')jump=true;}this.state.left=left;this.state.right=right;this.state.brake=brake;this.state.jump=jump;}
+ pollGamepad(){const pads=navigator.getGamepads?.();if(!pads)return;let p=null;for(let i=0;i<pads.length;i++){if(pads[i]){p=pads[i];break;}}if(!p)return;const a=p.axes[0]||0;this.state[mapPhysicalControl('left')]||=a<-.25||!!p.buttons[14]?.pressed;this.state[mapPhysicalControl('right')]||=a>.25||!!p.buttons[15]?.pressed;this.state.brake||=!!p.buttons[6]?.pressed||!!p.buttons[1]?.pressed;this.state.jump||=!!p.buttons[0]?.pressed;}
  update(){this.refresh();this.pollGamepad();return this.state;}
  clear(){
   this.keys.clear();
