@@ -334,8 +334,10 @@ export class BumpJumpCamera {
     return {
       ...target,
       distance: Math.max(target.distance, this.config.VISIBILITY_MIN_DISTANCE),
-      height: this.config.LANDING_HEIGHT_ABOVE_ROAD,
-      pitch: Math.max(target.pitch, this.config.LANDING_PITCH_DEGREES),
+      // Never drop the camera below the requested jump view merely because
+      // an unusually crowded scene has no fully safe candidate.
+      height: target.height,
+      pitch: target.pitch,
       visibilityAdjusted: true
     };
   }
