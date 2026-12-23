@@ -9,7 +9,7 @@ export class SemiDebrisField {
     this.scene = scene;
     this.hazards = [];
     this.warnings = [];
-    this.droppedSemiIds = new Set();
+    this.droppedSemis = new WeakSet();
     this.nextId = 1;
   }
 
@@ -74,7 +74,7 @@ export class SemiDebrisField {
       model: this.createWarning()
     };
     this.warnings.push(warning);
-    this.droppedSemiIds.add(semi.id);
+    this.droppedSemis.add(semi);
   }
 
   createHazard(warning) {
@@ -97,6 +97,18 @@ export class SemiDebrisField {
     this.hazards.push(hazard);
   }
 
+  removeModel(model) {
+    model.traverse?.(child => {
+      child.geometry?.dispose?.();
+      if (Array.isArray(child.material)) {
+        for (const material of child.material) material.dispose?.();
+      } else {
+        child.material?.dispose?.();
+      }
+    });
+    this.scene.remove(model);
+  }
+
   place(model, z, lane, time = 0) {
     model.position.set(
       roadX(z) + lane,
@@ -113,7 +125,7 @@ export class SemiDebrisField {
   update(dt, playerDistance, enemies) {
     for (const semi of enemies) {
       if (!semi.bumpJumpActive || semi.vehicleType !== 'semi' ||
-          this.droppedSemiIds.has(semi.id)) continue;
+          this.droppedSemis.has(semi)) continue;
       const gap = semi.z - playerDistance;
       if (gap > 0 && gap <= DEBRIS.TRIGGER_GAP) {
         this.scheduleDrop(semi, playerDistance);
@@ -126,7 +138,7 @@ export class SemiDebrisField {
       this.place(warning.model, warning.z, warning.lane,
         DEBRIS.WARNING_SECONDS - Math.max(0, warning.remaining));
       if (warning.remaining <= 0) {
-        this.scene.remove(warning.model);
+        this.removeModel(warning.model);
         this.createHazard(warning);
         this.warnings.splice(i, 1);
       }
@@ -140,18 +152,18 @@ export class SemiDebrisField {
           playerDistance > hazard.z + DEBRIS.CLEANUP_BEHIND) {
         hazard.bumpJumpActive = false;
         hazard.model.visible = false;
-        this.scene.remove(hazard.model);
+        this.removeModel(hazard.model);
         this.hazards.splice(i, 1);
       }
     }
   }
 
   reset() {
-    for (const warning of this.warnings) this.scene.remove(warning.model);
-    for (const hazard of this.hazards) this.scene.remove(hazard.model);
+    for (const warning of this.warnings) this.removeModel(warning.model);
+    for (const hazard of this.hazards) this.removeModel(hazard.model);
     this.warnings.length = 0;
     this.hazards.length = 0;
-    this.droppedSemiIds.clear();
+    this.droppedSemis = new WeakSet();
     this.nextId = 1;
   }
 }
