@@ -23,7 +23,7 @@ assert.equal(metrics.airDistanceAtMinJumpSpeed, 74);
 assert.equal(metrics.rockMinLength, 236.208);
 assert.equal(metrics.rockMaxLength, 440.8);
 assert.equal(metrics.narrowBridgeWidth, 11);
-assert.equal(metrics.sideBridgeWidth, 7.26);
+assert.ok(Math.abs(metrics.sideBridgeWidth - 7.26) < 1e-9);
 assert.equal(metrics.takeoffBandDepth, 5.32);
 assert.equal(metrics.maxClearLineShiftDistance, 76);
 
