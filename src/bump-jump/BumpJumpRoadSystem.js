@@ -194,8 +194,8 @@ function entityConflictsWithPiece(entity, piece, includeClearPathBlockage = fals
     return includeClearPathBlockage ? onSideBridge : !onSideBridge;
   }
 
-  // NPCs are not jump-capable. A required-jump gap occupied by an active
-  // vehicle or debris is suppressed rather than making that vehicle crash.
+  // A required-jump gap is not a ground route. NPCs are destroyed if they
+  // enter it; debris can still invalidate the scheduled piece before approach.
   return (data.gaps || []).some(gap =>
     overlapsLongitudinalRange(entity, warningZ, {
       start: gap.startZ,
