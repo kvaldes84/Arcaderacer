@@ -13,6 +13,7 @@ import {
   sampleClearPathCenter
 } from '../src/bump-jump/RoadPieces.js';
 import {
+  Track,
   roadX,
   roadXBase,
   roadY,
@@ -53,6 +54,42 @@ assert.equal(metrics.jMin, CONFIG.BUMP_JUMP.JUMP.MIN_SPEED);
 assert.equal(metrics.airTime, CONFIG.BUMP_JUMP.JUMP.DURATION_SECONDS);
 assert.ok(metrics.accelerationDistance > 0);
 assert.ok(metrics.laneChangeDistance > 0);
+
+// Bridge/gap cutouts must hide all road-edge details that would otherwise
+// float across water or over a replacement deck. With no active Bump & Jump
+// zones, those details remain visible for every other game mode.
+const detailSegment = {
+  start: 0,
+  roadMesh: { visible: true },
+  shoulder: { visible: true },
+  strips: { visible: true },
+  edge: { visible: true },
+  dashes: { visible: true },
+  barrier: { visible: true },
+  barrierPosts: { visible: true }
+};
+Track.prototype.updateBumpJumpRoadPieceVisibility.call({
+  bumpJumpRoadZones: [{
+    warningZ: 0,
+    zoneEndZ: 240,
+    replaceRoadSurface: false,
+    openRoadRanges: [{ start: 32, end: 64 }],
+    replaceSurfaceRanges: [],
+    openEdgeRanges: [{ start: 32, end: 64 }]
+  }]
+}, detailSegment);
+assert.equal(detailSegment.roadMesh.visible, true);
+for (const name of ['shoulder', 'strips', 'edge', 'dashes', 'barrier', 'barrierPosts']) {
+  assert.equal(detailSegment[name].visible, false,
+    name + ' are hidden across an open road gap');
+}
+Track.prototype.updateBumpJumpRoadPieceVisibility.call({
+  bumpJumpRoadZones: []
+}, detailSegment);
+for (const name of ['roadMesh', 'shoulder', 'strips', 'edge', 'dashes', 'barrier', 'barrierPosts']) {
+  assert.equal(detailSegment[name].visible, true,
+    name + ' remains visible when no Bump & Jump hazard is active');
+}
 
 const stageFive = CONFIG.BUMP_JUMP.LEVELS.find(level => level.id === 'stage-5');
 const stageFiveEntry = metrics.vMax *
