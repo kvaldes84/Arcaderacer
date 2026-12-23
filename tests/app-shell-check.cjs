@@ -20,6 +20,8 @@ assert.ok(html.includes('rel="manifest"'), 'HTML should link the PWA manifest');
 assert.ok(html.includes('apple-mobile-web-app-capable'), 'HTML should include iOS home-screen metadata');
 assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated settings screen');
 assert.ok(html.includes('id="controller-help"') && html.includes('id="controller-help-button"'), 'Controller help should be reachable from settings');
+assert.ok(html.includes('id="controller-test"') && html.includes('id="controller-test-button"'), 'A live controller diagnostic screen should be reachable from settings');
+assert.ok(read('src/gamepad.js').includes('getDiagnostics()'), 'Gamepad API diagnostics should expose poll errors, ids, mapping and raw inputs');
 assert.ok(html.includes('Controller? Tap the screen, then press any button.'), 'The launch screen should explain controller discovery and the initial touch gesture');
 assert.ok(read('src/gamepad.js').includes("this.activeMapping !== 'standard'"), 'Unknown gamepad mappings must not assume standard button indices');
 assert.ok(read('src/main.js').includes('input.updateFrame(raw, now)'), 'Gamepad polling should run every animation frame, including menus and pause');
@@ -40,7 +42,7 @@ assert.ok(html.includes('id="showcase-hint-dismiss"') && html.includes('id="show
 assert.ok(entry.includes("classList.add('vehicle-showcase-active')") && entry.includes("classList.remove('vehicle-showcase-active')"), 'Showroom state should be explicitly enabled and cleared');
 assert.ok(read('src/style.css').includes('#game.vehicle-showcase-active #hud') && read('src/style.css').includes('#game.vehicle-showcase-active #touch-controls'), 'Race HUD and mobile driving controls must be hidden during the showroom');
 assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
-assert.ok(html.includes('src/main.js?v=16'), 'new Bump & Jump bubble module invalidates cached app entry');
+assert.ok(html.includes('src/main.js?v=17'), 'new Bump & Jump bubble module invalidates cached app entry');
 assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
@@ -104,7 +106,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v22"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v23"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
@@ -127,7 +129,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v22'), 'Stage 11 should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v23'), 'Stage 11 should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('scheduleMusicBar(startTime, bar)'), 'Original full techno composition should be generated and sequenced locally');
