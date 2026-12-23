@@ -864,7 +864,7 @@ export function createCamaroIROCZ() {
   root.add(jumpTarget);
 
   root.userData = {
-    wheels, body, shadow, jumpTarget,
+    wheels, body, shell, shadow, jumpTarget,
     shadowBaseY: shadow.position.y,
     shadowBaseScale: shadow.scale.clone(),
     shadowBaseOpacity: shadow.material.opacity,
