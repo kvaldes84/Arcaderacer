@@ -174,14 +174,20 @@ function entityConflictsWithPiece(entity, piece, includeClearPathBlockage = fals
 
   if (piece.type === 'narrowBridge') {
     const range = { start: data.bridgeStartZ, end: data.bridgeEndZ };
-    return overlapsLongitudinalRange(entity, warningZ, range) &&
-      !entityFitsDeck(entity, data.centerX, data.bridgeWidth, 0.7);
+    if (!overlapsLongitudinalRange(entity, warningZ, range)) return false;
+    // Debris on the narrow deck blocks its only route. Vehicles are safe when
+    // their footprint can stay on the deck within the arcade edge tolerance.
+    if (includeClearPathBlockage) return true;
+    return !entityFitsDeck(entity, data.centerX, data.bridgeWidth, 0.7);
   }
 
   if (piece.type === 'washedOutRoad') {
     const gap = { start: data.gapStartZ, end: data.gapEndZ };
-    return overlapsLongitudinalRange(entity, warningZ, gap) &&
-      !entityFitsDeck(entity, data.sideBridgeCenterX, data.sideBridgeWidth);
+    if (!overlapsLongitudinalRange(entity, warningZ, gap)) return false;
+    const onSideBridge = entityFitsDeck(
+      entity, data.sideBridgeCenterX, data.sideBridgeWidth
+    );
+    return includeClearPathBlockage ? onSideBridge : !onSideBridge;
   }
 
   // NPCs are not jump-capable. A required-jump gap occupied by an active
@@ -458,7 +464,7 @@ export class BumpJumpRoadSystem {
     let changed = false;
     for (let i = this.pieces.length - 1; i >= 0; i--) {
       const piece = this.pieces[i];
-      if (piece.zoneEndZ >= distance - 500) continue;
+      if (piece.zoneEndZ + piece.zone.transitionLength >= distance - 500) continue;
       disposePiece(piece.group);
       this.pieces.splice(i, 1);
       const zoneIndex = this.pathZones.indexOf(piece.zone);
