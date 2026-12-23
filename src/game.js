@@ -651,6 +651,7 @@ export class Game {
     const runSeed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.bumpJumpRoad.reset(runSeed);
     this.track.setBumpJumpRoadZones(this.bumpJumpRoad.getPathZones());
+    this.bumpJumpRoad.pathZonesDirty = false;
     this.track.reset(0);
     this.bumpJumpEnemies.reset({
       distance: 0,
@@ -733,9 +734,14 @@ export class Game {
       lateral: this.physics.lateral,
       previousLateral,
       jumpHeight: jumpMotion.height || 0,
+      jumping: !!jumpMotion.inAir,
       enemies,
       debris: this.bumpJumpDebris
     });
+    if (this.bumpJumpRoad.pathZonesDirty) {
+      this.track.setBumpJumpRoadZones(this.bumpJumpRoad.getPathZones());
+      this.bumpJumpRoad.pathZonesDirty = false;
+    }
     if (roadHazardResult.collision) {
       this.endBumpJump(roadHazardResult.reason || 'ROAD HAZARD');
       return;

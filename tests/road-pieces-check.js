@@ -4,9 +4,17 @@ import { CONFIG } from '../src/config.js';
 import {
   createOpenRoadPiece,
   createRockFieldPiece,
+  createNarrowBridgePiece,
+  createWashedOutRoadPiece,
+  createWashedOutBridgePiece,
+  createLinkedBridgeJumpsPiece,
   sampleClearPathCenter
 } from '../src/bump-jump/RoadPieces.js';
-import { createSeededRandom, deriveRoadRuntimeMetrics } from '../src/bump-jump/RoadHazardPlanner.js';
+import {
+  createSeededRandom,
+  deriveRoadRuntimeMetrics,
+  getJumpGapLimits
+} from '../src/bump-jump/RoadHazardPlanner.js';
 
 const metrics = deriveRoadRuntimeMetrics({
   maxSpeed: 76,
@@ -82,6 +90,80 @@ for (const rock of layout.obstacles) {
     'no boulder intrudes into the clear driving corridor');
 }
 
+
+const narrowBridge = createNarrowBridgePiece({ metrics, seed: 91 });
+const narrowData = narrowBridge.userData.roadPiece;
+assert.equal(narrowData.type, 'narrowBridge');
+assert.ok(narrowData.warningLead >= 2 * metrics.u);
+assert.ok(narrowData.hazardLength >= metrics.narrowBridgeMinLength);
+assert.ok(narrowData.hazardLength <= metrics.narrowBridgeMaxLength);
+approx(narrowData.bridgeWidth, metrics.roadWidth * 0.5);
+assert.deepEqual(narrowData.replaceSurfaceRanges, [{
+  start: narrowData.bridgeStartZ, end: narrowData.bridgeEndZ
+}]);
+assert.equal(narrowData.openEdgeRanges.length, 1,
+  'the narrow bridge removes solid roadside rails');
+assert.ok(narrowBridge.children.some(child =>
+  child.name === 'bump-jump-road-hazard-water'));
+assert.ok(narrowBridge.children.some(child =>
+  child.name === 'bump-jump-road-hazard-bridge-deck'));
+assert.equal(narrowData.openRoadRanges.length, 0);
+
+const washedRoad = createWashedOutRoadPiece({ metrics, seed: 92 });
+const washedRoadData = washedRoad.userData.roadPiece;
+const washedRoadLimits = getJumpGapLimits(metrics, metrics.jMin, 0.30, 0.50);
+assert.equal(washedRoadData.type, 'washedOutRoad');
+assert.ok(washedRoadLimits.valid(washedRoadData.gapLength));
+assert.ok(washedRoadData.warningLead >= metrics.u);
+assert.ok(washedRoadData.sideBridgeWidth >= metrics.sideBridgeWidth - 1e-8);
+assert.ok(washedRoadData.sideBridgeStartZ <= washedRoadData.gapStartZ - metrics.u + 1e-8);
+assert.ok(washedRoadData.sideBridgeEndZ >= washedRoadData.gapEndZ +
+  0.5 * metrics.u - 1e-8);
+assert.equal(washedRoadData.openRoadRanges.length, 1);
+assert.equal(washedRoadData.openRoadRanges[0].start, washedRoadData.gapStartZ);
+assert.equal(washedRoadData.openRoadRanges[0].end, washedRoadData.gapEndZ);
+assert.equal(washedRoadData.openEdgeRanges.length, 1);
+assert.ok(washedRoad.children.some(child =>
+  child.name === 'bump-jump-road-hazard-bridge-deck'));
+assert.ok(washedRoad.children.some(child =>
+  child.name === 'bump-jump-road-hazard-water'));
+
+const washedBridge = createWashedOutBridgePiece({ metrics, seed: 93 });
+const washedBridgeData = washedBridge.userData.roadPiece;
+const washedBridgeLimits = getJumpGapLimits(metrics, metrics.jMin, 0.40, 0.60);
+assert.equal(washedBridgeData.type, 'washedOutBridge');
+assert.ok(washedBridgeLimits.valid(washedBridgeData.gapLength));
+assert.ok(washedBridgeLimits.launchWindowSeconds(washedBridgeData.gapLength) >= 1);
+assert.ok(washedBridgeData.gapStartZ >=
+  metrics.jumpWarningLead(washedBridgeData.gapLength));
+assert.ok(washedBridgeData.runout >=
+  metrics.jumpRunout(washedBridgeData.gapLength));
+assert.equal(washedBridgeData.jumpCount, 1);
+assert.ok(washedBridge.children.some(child =>
+  child.name === 'bump-jump-road-hazard-takeoff-stripe'));
+assert.equal(washedBridge.children.some(child =>
+  child.name === 'bump-jump-road-hazard-bridge-deck'), false);
+
+const linkedJumps = createLinkedBridgeJumpsPiece({ metrics, seed: 94 });
+const linkedData = linkedJumps.userData.roadPiece;
+assert.equal(linkedData.type, 'linkedBridgeJumps');
+assert.equal(linkedData.gaps.length, 2);
+assert.equal(linkedData.jumpCount, 2);
+assert.equal(linkedData.requiredJumpEvents, 1);
+for (const gap of linkedData.gaps) {
+  assert.ok(washedBridgeLimits.valid(gap.length));
+  assert.ok(washedBridgeLimits.launchWindowSeconds(gap.length) >= 1);
+}
+assert.ok(linkedData.interGapRun >=
+  metrics.airDistanceAtMaxSpeed - linkedData.gaps[0].length +
+    Math.max(2.5 * metrics.u, metrics.accelerationDistance) - 1e-8);
+assert.equal(linkedData.openRoadRanges.length, 2);
+assert.equal(linkedData.markerRanges.length, 2);
+assert.ok(linkedJumps.children.some(child =>
+  child.name === 'bump-jump-road-hazard-takeoff-stripe'));
+assert.ok(linkedJumps.children.some(child =>
+  child.name === 'bump-jump-road-warning-signs'));
+
 const seededA = createSeededRandom(123);
 const seededB = createSeededRandom(123);
 assert.deepEqual(
@@ -129,5 +211,14 @@ second.traverse(node => {
     else node.material.dispose();
   }
 });
+for (const piece of [narrowBridge, washedRoad, washedBridge, linkedJumps]) {
+  piece.traverse(node => {
+    node.geometry?.dispose?.();
+    if (node.material) {
+      if (Array.isArray(node.material)) node.material.forEach(material => material.dispose());
+      else node.material.dispose();
+    }
+  });
+}
 
 console.log('Bump & Jump road-piece checks passed.');
