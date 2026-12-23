@@ -154,7 +154,36 @@ function checkDpadAndUnknownMapping() {
   assert.equal(other.current.throttle, 0);
 }
 
+function checkDisconnectPollingWithoutEvent() {
+  const events = new FakeTarget();
+  const pad = makePad();
+  let pads = [pad];
+  let disconnected = 0;
+  const controller = new GamepadController({
+    navigatorRef: { getGamepads: () => pads },
+    eventTarget: events,
+    onDisconnect: () => { disconnected++; }
+  });
+  events.dispatch('gamepadconnected', { gamepad: pad });
+  controller.updateFrame(1 / 60);
+  press(pad, 0);
+  controller.updateFrame(1 / 60);
+  assert.equal(controller.getInfo().active, true);
+
+  // Simulate a browser that omits gamepaddisconnected. Polling still has to
+  // clear the active device and its connection count on the next frame.
+  pads = [];
+  controller.updateFrame(1 / 60);
+  assert.equal(controller.getInfo().active, false);
+  assert.equal(controller.getInfo().connectedCount, 0);
+  assert.equal(controller.current.throttle, 0);
+  assert.equal(controller.current.brake, 0);
+  assert.equal(controller.current.steering, 0);
+  assert.equal(disconnected, 1);
+}
+
 checkCalibration();
 checkStandardControllerLifecycle();
 checkDpadAndUnknownMapping();
+checkDisconnectPollingWithoutEvent();
 console.log('Gamepad controller checks passed: calibration, reveal gating, analog controls, D-pad ramp, menu edge actions, single-pad ownership, disconnect and unknown mappings.');
