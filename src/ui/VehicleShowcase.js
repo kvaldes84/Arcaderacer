@@ -1,0 +1,169 @@
+import * as THREE from '../../vendor/three.module.js';
+import { CONFIG } from '../config.js';
+import { createCar } from '../vehicles.js';
+
+const ROTATION_SECONDS = 10;
+const TAU = Math.PI * 2;
+
+function basic(color, opacity = 1) {
+  return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 });
+}
+
+export class VehicleShowcase {
+  constructor(renderer) {
+    this.renderer = renderer;
+    this.active = false;
+    this.dragging = false;
+    this.pointerId = null;
+    this.lastPointerX = 0;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x26395d);
+    this.scene.fog = new THREE.Fog(0x26395d, 26, 66);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    this.scene.add(new THREE.HemisphereLight(0xc8eaff, 0x29314e, 2.25));
+    const key = new THREE.DirectionalLight(0xffe8cf, 2.7);
+    key.position.set(-7, 12, 9);
+    this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0x65e9ef, 1.25);
+    rim.position.set(7, 5, -8);
+    this.scene.add(rim);
+
+    this.buildBackdrop();
+    this.buildTurntable();
+
+    this.car = createCar(CONFIG.COLORS.PLAYER, 0);
+    this.car.position.y = 0.09 + CONFIG.CAR.ROOT_GROUND_OFFSET;
+    this.car.rotation.y = -0.34;
+    this.car.scale.setScalar(1.12);
+    this.scene.add(this.car);
+
+    this.surface = document.getElementById('showcase-rotate-surface');
+    this.bindPointerControls();
+    this.resize(innerWidth, innerHeight);
+  }
+
+  buildBackdrop() {
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 180),
+      new THREE.MeshStandardMaterial({ color: 0x202b49, roughness: 0.92, metalness: 0.04 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.11;
+    this.scene.add(floor);
+
+    const sun = new THREE.Mesh(new THREE.CircleGeometry(4.1, 48), basic(0xff648d, 0.92));
+    sun.position.set(0, 6.4, -24);
+    this.scene.add(sun);
+
+    const mountainColors = [0x344b70, 0x293d61, 0x3b496d, 0x233651];
+    const peaks = [
+      [-13, 1.0, -18, 8, 5.8], [-4, 0.1, -20, 7, 4.2],
+      [6, 0.7, -19, 9, 5.1], [16, 0.0, -22, 8, 4.7]
+    ];
+    peaks.forEach(([x, y, z, radius, height], index) => {
+      const mountain = new THREE.Mesh(
+        new THREE.ConeGeometry(radius, height, 5),
+        basic(mountainColors[index])
+      );
+      mountain.position.set(x, y + height * 0.5 - 0.1, z);
+      mountain.rotation.y = index * 0.37;
+      this.scene.add(mountain);
+    });
+
+    const gridMaterial = basic(0x55cbd5, 0.26);
+    for (let x = -28; x <= 28; x += 4) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 76), gridMaterial);
+      line.position.set(x, -0.095, -18);
+      this.scene.add(line);
+    }
+    for (let z = -48; z <= 14; z += 4) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(56, 0.012, 0.035), gridMaterial);
+      line.position.set(0, -0.094, z);
+      this.scene.add(line);
+    }
+  }
+
+  buildTurntable() {
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.0, 4.25, 0.18, 56),
+      new THREE.MeshStandardMaterial({ color: 0x18243e, roughness: 0.34, metalness: 0.42 })
+    );
+    base.position.y = 0;
+    this.scene.add(base);
+
+    const top = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.83, 3.83, 0.025, 56),
+      new THREE.MeshStandardMaterial({ color: 0x34425e, roughness: 0.5, metalness: 0.22 })
+    );
+    top.position.y = 0.102;
+    this.scene.add(top);
+
+    const cyanRing = new THREE.Mesh(new THREE.TorusGeometry(3.83, 0.045, 8, 72), basic(0x4ff2e7));
+    cyanRing.rotation.x = Math.PI / 2;
+    cyanRing.position.y = 0.12;
+    this.scene.add(cyanRing);
+
+    const pinkRing = new THREE.Mesh(new THREE.TorusGeometry(3.38, 0.025, 6, 72), basic(0xff5a91, 0.9));
+    pinkRing.rotation.x = Math.PI / 2;
+    pinkRing.position.y = 0.125;
+    this.scene.add(pinkRing);
+  }
+
+  bindPointerControls() {
+    if (!this.surface) return;
+    this.surface.addEventListener('pointerdown', event => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (event.target.closest('button')) return;
+      this.dragging = true;
+      this.pointerId = event.pointerId;
+      this.lastPointerX = event.clientX;
+      this.surface.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    this.surface.addEventListener('pointermove', event => {
+      if (!this.dragging || event.pointerId !== this.pointerId) return;
+      const delta = event.clientX - this.lastPointerX;
+      this.lastPointerX = event.clientX;
+      this.car.rotation.y += delta * 0.012;
+      event.preventDefault();
+    });
+    const release = event => {
+      if (!this.dragging || (event.pointerId !== undefined && event.pointerId !== this.pointerId)) return;
+      this.dragging = false;
+      this.pointerId = null;
+    };
+    this.surface.addEventListener('pointerup', release);
+    this.surface.addEventListener('pointercancel', release);
+    this.surface.addEventListener('lostpointercapture', release);
+  }
+
+  show() {
+    this.active = true;
+    this.dragging = false;
+    this.pointerId = null;
+  }
+
+  hide() {
+    this.active = false;
+    this.dragging = false;
+    this.pointerId = null;
+  }
+
+  update(dt) {
+    if (!this.active || this.dragging) return;
+    const safeDt = THREE.MathUtils.clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05);
+    this.car.rotation.y += TAU * safeDt / ROTATION_SECONDS;
+  }
+
+  resize(width, height) {
+    const aspect = Math.max(0.35, width / Math.max(1, height));
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect < 0.78 ? 37 : 40;
+    const distance = aspect < 0.78 ? 13.8 : aspect < 1.25 ? 11.4 : 9.6;
+    const sideAngle = aspect < 0.78 ? 0.28 : 0.38;
+    this.camera.position.set(distance * sideAngle, 1.9 + distance * 0.105, distance * 0.92);
+    this.camera.lookAt(0, 0.92, 0);
+    this.camera.updateProjectionMatrix();
+  }
+}
