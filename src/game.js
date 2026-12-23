@@ -786,7 +786,7 @@ export class Game {
     if (this.bumpJumpDifficultyElement) {
       this.bumpJumpDifficultyElement.textContent = difficulty.capped
         ? 'MAX DIFFICULTY · STAGE ' + difficulty.stage + '/' + difficulty.stageCount
-        : 'STAGE ' + difficulty.stage + '/' + difficulty.stageCount + ' · NEXT IN '
+        : 'STAGE ' + difficulty.stage + '/' + difficulty.stageCount + ' · NEXT IN ' +
           (difficulty.distanceToNext / CONFIG.GAME.GAME_UNITS_PER_MILE).toFixed(2) + ' MI';
       this.bumpJumpDifficultyElement.dataset.stage = String(difficulty.stage);
     }
