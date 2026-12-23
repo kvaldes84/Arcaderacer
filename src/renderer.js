@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 export class GameRenderer {
   constructor(container) {
     this.container = container;
+    this.showcase = null;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV, innerWidth / innerHeight, 0.1, 1800);
     this.renderer = new THREE.WebGLRenderer({
@@ -174,6 +175,7 @@ export class GameRenderer {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
+    this.showcase?.resize?.(innerWidth, innerHeight);
     const width = Math.max(1, Math.floor(innerWidth * dpr * this.scale * 0.75));
     const height = Math.max(1, Math.floor(innerHeight * dpr * this.scale * 0.75));
     for (const target of Object.values(this.jumpMotionBlurTargets)) target.setSize(width, height);
@@ -197,7 +199,17 @@ export class GameRenderer {
     if (Math.abs(this.scale - previousScale) > 1e-6) this.resize();
   }
 
+  setShowcase(showcase) {
+    this.showcase = showcase || null;
+    this.showcase?.resize?.(innerWidth, innerHeight);
+  }
+
   render() {
+    if (this.showcase?.active) {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.showcase.scene, this.showcase.camera);
+      return;
+    }
     if (this.jumpMotionBlurEnabled) {
       this.renderJumpMotionBlur();
       return;
