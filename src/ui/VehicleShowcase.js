@@ -49,7 +49,7 @@ export class VehicleShowcase {
       new THREE.MeshStandardMaterial({ color: 0x202b49, roughness: 0.92, metalness: 0.04 })
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.11;
+    floor.position.y = -0.06;
     this.scene.add(floor);
 
     const sun = new THREE.Mesh(new THREE.CircleGeometry(4.1, 48), basic(0xff648d, 0.92));
@@ -74,39 +74,39 @@ export class VehicleShowcase {
     const gridMaterial = basic(0x55cbd5, 0.26);
     for (let x = -28; x <= 28; x += 4) {
       const line = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 76), gridMaterial);
-      line.position.set(x, -0.095, -18);
+      line.position.set(x, -0.045, -18);
       this.scene.add(line);
     }
     for (let z = -48; z <= 14; z += 4) {
       const line = new THREE.Mesh(new THREE.BoxGeometry(56, 0.012, 0.035), gridMaterial);
-      line.position.set(0, -0.094, z);
+      line.position.set(0, -0.045, z);
       this.scene.add(line);
     }
   }
 
   buildTurntable() {
     const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.0, 4.25, 0.18, 56),
+      new THREE.CylinderGeometry(4.0, 4.25, 0.30, 56),
       new THREE.MeshStandardMaterial({ color: 0x18243e, roughness: 0.34, metalness: 0.42 })
     );
-    base.position.y = 0;
+    base.position.y = 0.09;
     this.scene.add(base);
 
     const top = new THREE.Mesh(
       new THREE.CylinderGeometry(3.83, 3.83, 0.025, 56),
       new THREE.MeshStandardMaterial({ color: 0x34425e, roughness: 0.5, metalness: 0.22 })
     );
-    top.position.y = 0.102;
+    top.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.102;
     this.scene.add(top);
 
     const cyanRing = new THREE.Mesh(new THREE.TorusGeometry(3.83, 0.045, 8, 72), basic(0x4ff2e7));
     cyanRing.rotation.x = Math.PI / 2;
-    cyanRing.position.y = 0.12;
+    cyanRing.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.12;
     this.scene.add(cyanRing);
 
     const pinkRing = new THREE.Mesh(new THREE.TorusGeometry(3.38, 0.025, 6, 72), basic(0xff5a91, 0.9));
     pinkRing.rotation.x = Math.PI / 2;
-    pinkRing.position.y = 0.125;
+    pinkRing.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.125;
     this.scene.add(pinkRing);
   }
 
