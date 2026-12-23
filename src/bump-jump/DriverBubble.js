@@ -285,7 +285,8 @@ export class DriverBubbleController {
   updateAnchor(player, camera, width, height) {
     if (!this.element || !this.current || !player?.visible || !camera) return;
     camera.updateMatrixWorld(true);
-    const point = player.localToWorld(this.anchor.clone()).project(camera);
+    const anchor = player.userData?.driverWindowAnchor || this.anchor;
+    const point = player.localToWorld(anchor.clone()).project(camera);
     if (point.z < -1 || point.z > 1) {
       this.element.style.visibility = 'hidden';
       return;
