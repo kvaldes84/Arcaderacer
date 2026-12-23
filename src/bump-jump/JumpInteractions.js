@@ -40,7 +40,7 @@ export class BumpJumpInteractions {
   }
 
   destroyEnemy(enemy) {
-    if (!enemy || enemy.vehicleType === 'semi' || enemy.bumpJumpDestroyed) return false;
+    if (!enemy || enemy.bumpJumpDestroyed) return false;
     enemy.bumpJumpDestroyed = true;
     enemy.bumpJumpActive = false;
     if (enemy.model) enemy.model.visible = false;
