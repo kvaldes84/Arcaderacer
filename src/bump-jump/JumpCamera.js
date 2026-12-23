@@ -1,0 +1,416 @@
+import * as THREE from '../../vendor/three.module.js';
+import { CONFIG } from '../config.js';
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = value => {
+  const t = clamp(value, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const easeOut = value => 1 - Math.pow(1 - clamp(value, 0, 1), 3);
+const easeIn = value => Math.pow(clamp(value, 0, 1), 3);
+const radians = degrees => degrees * Math.PI / 180;
+const feet = value => value * 0.3048;
+
+export class BumpJumpCamera {
+  constructor(camera, config = CONFIG.BUMP_JUMP.JUMP_CAMERA) {
+    this.camera = camera;
+    this.config = config;
+    this.scratchDirection = new THREE.Vector3();
+    this.scratchPoint = new THREE.Vector3();
+    this.scratchShadow = new THREE.Vector3();
+    this.scratchCorners = Array.from({ length: 8 }, () => new THREE.Vector3());
+    this.reset();
+  }
+
+  reset() {
+    this.active = false;
+    this.recoveryElapsed = 0;
+    this.recoveryStart = null;
+    this.orbitDirection = 1;
+    this.lastVisibilityDistance = null;
+  }
+
+  get recovering() {
+    return !!this.recoveryStart;
+  }
+
+  interrupt() {
+    if (!this.active && !this.recoveryStart) return;
+    this.recoveryStart = {
+      position: this.camera.position.clone(),
+      quaternion: this.camera.quaternion.clone(),
+      fov: this.camera.fov
+    };
+    this.recoveryElapsed = 0;
+    this.active = false;
+  }
+
+  update(dt, jumpState, player, enemies, normalPose) {
+    const safeDt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+    const phase = jumpState?.cameraPhase || 'none';
+    if (phase === 'none') {
+      if (this.active) {
+        this.recoveryStart = {
+          position: this.camera.position.clone(),
+          quaternion: this.camera.quaternion.clone(),
+          fov: this.camera.fov
+        };
+        this.recoveryElapsed = 0;
+        this.active = false;
+      }
+      return this.updateRecovery(safeDt, normalPose);
+    }
+
+    this.active = true;
+    this.recoveryStart = null;
+    this.recoveryElapsed = 0;
+    this.orbitDirection = this.chooseOrbitDirection(player, enemies);
+    const target = this.phasePose(phase, jumpState, player, normalPose);
+    const safePose = this.fitVisibility(target, player, enemies);
+    this.applyPose(safePose, player.position, player.rotation.y);
+    this.lastVisibilityDistance = safePose.distance;
+    return {
+      phase,
+      motionBlur: phase === 'RISE' || phase === 'FALL',
+      visibilityAdjusted: safePose.visibilityAdjusted,
+      distance: safePose.distance,
+      pitch: safePose.pitch,
+      height: safePose.height
+    };
+  }
+
+  updateRecovery(dt, normalPose) {
+    if (!this.recoveryStart) return { phase: 'none', recovering: false };
+    this.recoveryElapsed += dt;
+    const duration = this.config.RECOVERY_SECONDS;
+    const progress = clamp(this.recoveryElapsed / Math.max(1e-6, duration), 0, 1);
+    const eased = easeOut(progress);
+    this.camera.position.lerpVectors(
+      this.recoveryStart.position, normalPose.position, eased
+    );
+    this.camera.quaternion.copy(this.recoveryStart.quaternion).slerp(
+      normalPose.quaternion, eased
+    );
+    this.camera.fov = lerp(this.recoveryStart.fov, normalPose.fov, eased);
+    this.camera.up.set(0, 1, 0);
+    this.camera.updateProjectionMatrix();
+    if (progress >= 1) {
+      this.camera.position.copy(normalPose.position);
+      this.camera.quaternion.copy(normalPose.quaternion);
+      this.camera.fov = normalPose.fov;
+      this.recoveryStart = null;
+      this.recoveryElapsed = 0;
+      this.lastVisibilityDistance = null;
+      return { phase: 'none', recovering: false, complete: true };
+    }
+    return { phase: 'RECOVERY', recovering: true, progress };
+  }
+
+  phasePose(phase, jumpState, player, normalPose) {
+    const c = this.config;
+    const normalDirection = new THREE.Vector3(0, 0, -1).applyQuaternion(normalPose.quaternion);
+    const normalPitch = Math.atan2(
+      -normalDirection.y,
+      Math.hypot(normalDirection.x, normalDirection.z)
+    ) * 180 / Math.PI;
+    const carYaw = player.rotation.y;
+    const forward = new THREE.Vector3(Math.sin(carYaw), 0, Math.cos(carYaw));
+    const normalDistance = Math.max(0, this.scratchPoint
+      .copy(player.position).sub(normalPose.position).dot(forward));
+    const groundY = player.position.y - (jumpState.height || 0);
+    const normalHeight = normalPose.position.y - groundY;
+    const apexHeight = CONFIG.BUMP_JUMP.JUMP.MAX_HEIGHT +
+      1.65 + c.APEX_HEIGHT_ABOVE_ROOF;
+    const fov = normalPose.fov;
+    const riseDuration = Math.max(0, jumpState.phaseDurations?.RISE || 0);
+    const holdDuration = Math.max(0, jumpState.phaseDurations?.HOLD || 0);
+    let distance = normalDistance;
+    let height = normalHeight;
+    let pitch = normalPitch;
+    let yawOffset = 0;
+    let fovOffset = 0;
+
+    if (phase === 'SQUASH') {
+      const p = clamp(jumpState.phaseProgress || 0, 0, 1);
+      // Reserve the first tenth of RISE as a continuation window if SQUASH
+      // is too short to finish the launch whip on its own.
+      const combined = p / 1.1;
+      distance = lerp(normalDistance, c.LAUNCH_DISTANCE, easeOut(combined));
+    } else if (phase === 'RISE') {
+      const p = clamp(jumpState.phaseProgress || 0, 0, 1);
+      const riseSeconds = p * riseDuration;
+      const launchEndSeconds = riseDuration * 0.35;
+      const closeWindow = Math.min(c.CLOSE_POSITION_MAX_HOLD_SECONDS, launchEndSeconds);
+      if (riseSeconds <= closeWindow || launchEndSeconds <= closeWindow) {
+        distance = c.LAUNCH_DISTANCE;
+      } else {
+        const retreat = clamp(
+          (riseSeconds - closeWindow) /
+          Math.max(1e-6, launchEndSeconds - closeWindow), 0, 1
+        );
+        distance = lerp(c.LAUNCH_DISTANCE, c.LAUNCH_DISTANCE + feet(2), smoothstep(retreat));
+      }
+
+      if (p <= 0.35) {
+        pitch = normalPitch - c.LAUNCH_UP_TILT_DEGREES;
+        fovOffset = c.RISE_FOV_INITIAL_OFFSET;
+      } else if (p <= 0.60) {
+        const t = (p - 0.35) / 0.25;
+        pitch = lerp(normalPitch - c.LAUNCH_UP_TILT_DEGREES, normalPitch, t);
+        fovOffset = lerp(c.RISE_FOV_INITIAL_OFFSET, c.RISE_FOV_SETTLED_OFFSET, t);
+        distance = lerp(distance, c.LAUNCH_DISTANCE + feet(2), smoothstep(t));
+      } else {
+        const t = smoothstep((p - 0.60) / 0.40);
+        distance = lerp(c.LAUNCH_DISTANCE + feet(2), c.APEX_DISTANCE, t);
+        height = lerp(normalHeight, apexHeight, t);
+        pitch = lerp(normalPitch, c.APEX_PITCH_DEGREES, t);
+        fovOffset = lerp(c.RISE_FOV_SETTLED_OFFSET, c.HOLD_FOV_OFFSET, t);
+      }
+    } else if (phase === 'HOLD') {
+      const p = clamp(jumpState.phaseProgress || 0, 0, 1);
+      const orbitProgress = clamp(
+        (p - c.ORBIT_START_PROGRESS) / Math.max(1e-6, 1 - c.ORBIT_START_PROGRESS),
+        0, 1
+      );
+      const permittedAngle = Math.min(
+        c.ORBIT_MAX_ANGLE_DEGREES,
+        c.ORBIT_MAX_RATE_DEGREES * holdDuration * (1 - c.ORBIT_START_PROGRESS)
+      );
+      distance = c.APEX_DISTANCE - c.ORBIT_PUSH_IN * orbitProgress;
+      height = apexHeight;
+      pitch = c.APEX_PITCH_DEGREES;
+      yawOffset = this.orbitDirection * radians(permittedAngle) * orbitProgress;
+      fovOffset = c.HOLD_FOV_OFFSET;
+    } else if (phase === 'TIP') {
+      const p = clamp(jumpState.phaseProgress || 0, 0, 1);
+      distance = lerp(c.APEX_DISTANCE - c.ORBIT_PUSH_IN, c.TIP_DISTANCE, p);
+      height = apexHeight;
+      pitch = lerp(c.APEX_PITCH_DEGREES, c.TIP_PITCH_DEGREES, p);
+      yawOffset = this.orbitDirection * radians(Math.min(
+        c.ORBIT_MAX_ANGLE_DEGREES,
+        c.ORBIT_MAX_RATE_DEGREES * holdDuration * (1 - c.ORBIT_START_PROGRESS)
+      ));
+      fovOffset = lerp(c.HOLD_FOV_OFFSET, c.TIP_FOV_OFFSET, p);
+    } else if (phase === 'FALL') {
+      const p = clamp(jumpState.phaseProgress || 0, 0, 1);
+      const orbitAngle = Math.min(
+        c.ORBIT_MAX_ANGLE_DEGREES,
+        c.ORBIT_MAX_RATE_DEGREES * holdDuration * (1 - c.ORBIT_START_PROGRESS)
+      );
+      const orbitAtStart = this.orbitDirection * radians(orbitAngle);
+      if (p <= c.FALL_DIVE_START_PROGRESS) {
+        yawOffset = orbitAtStart *
+          (1 - smoothstep(p / Math.max(1e-6, c.FALL_DIVE_START_PROGRESS)));
+        distance = c.TIP_DISTANCE;
+        height = apexHeight;
+        pitch = c.TIP_PITCH_DEGREES;
+        fovOffset = c.TIP_FOV_OFFSET;
+      } else {
+        const t = (p - c.FALL_DIVE_START_PROGRESS) /
+          Math.max(1e-6, 1 - c.FALL_DIVE_START_PROGRESS);
+        const dive = easeIn(t);
+        yawOffset = 0;
+        distance = lerp(c.TIP_DISTANCE, c.LANDING_DISTANCE, dive);
+        height = lerp(apexHeight, c.LANDING_HEIGHT_ABOVE_ROAD, dive);
+        pitch = lerp(c.TIP_PITCH_DEGREES, c.LANDING_PITCH_DEGREES, dive);
+        const fovReturn = p <= c.FALL_FOV_RETURN_PROGRESS
+          ? 0
+          : smoothstep((p - c.FALL_FOV_RETURN_PROGRESS) /
+            Math.max(1e-6, 1 - c.FALL_FOV_RETURN_PROGRESS));
+        fovOffset = c.TIP_FOV_OFFSET * (1 - fovReturn);
+      }
+    } else if (phase === 'SETTLE') {
+      distance = c.LANDING_DISTANCE;
+      height = c.LANDING_HEIGHT_ABOVE_ROAD;
+      pitch = c.LANDING_PITCH_DEGREES;
+      fovOffset = 0;
+    }
+
+    return {
+      distance, height, pitch, yawOffset, fov: fov + fovOffset,
+      normalPitch, normalHeight, normalDistance, groundY
+    };
+  }
+
+  chooseOrbitDirection(player, enemies) {
+    const nearby = (enemies || []).filter(enemy =>
+      enemy.bumpJumpActive !== false &&
+      Math.abs(enemy.z - player.position.z) < 90 &&
+      Math.abs(enemy.model.position.x - player.position.x) < CONFIG.ROAD.HALF_WIDTH + 1
+    );
+    let leftCrowding = 0;
+    let rightCrowding = 0;
+    for (const enemy of nearby) {
+      const side = enemy.model.position.x - player.position.x;
+      const rangeWeight = 1 - Math.min(1, Math.abs(enemy.z - player.position.z) / 90);
+      if (side < 0) leftCrowding += rangeWeight;
+      else rightCrowding += rangeWeight;
+    }
+    const leftRoadSpace = CONFIG.ROAD.HALF_WIDTH + player.position.x -
+      roadX(player.position.z);
+    const rightRoadSpace = CONFIG.ROAD.HALF_WIDTH -
+      (player.position.x - roadX(player.position.z));
+    const leftScore = leftRoadSpace - leftCrowding * 3;
+    const rightScore = rightRoadSpace - rightCrowding * 3;
+    return leftScore >= rightScore ? 1 : -1;
+  }
+
+  fitVisibility(target, player, enemies) {
+    // The launch sequence is the sole exception: the close-up may temporarily
+    // move the shadow and opponents out of view as the car blasts past the lens.
+    if (target.phase === 'SQUASH' || target.phase === 'RISE') {
+      return { ...target, visibilityAdjusted: false };
+    }
+    const candidates = [];
+    const distanceValues = [
+      target.distance,
+      Math.max(target.distance, this.config.VISIBILITY_MIN_DISTANCE),
+      Math.max(target.distance, feet(18)),
+      Math.max(target.distance, feet(24)),
+      Math.max(target.distance, feet(32))
+    ];
+    const heightValues = [
+      target.height,
+      Math.max(this.config.LANDING_HEIGHT_ABOVE_ROAD, Math.min(target.height, 4.2)),
+      Math.max(this.config.LANDING_HEIGHT_ABOVE_ROAD, Math.min(target.height, 3.2)),
+      this.config.LANDING_HEIGHT_ABOVE_ROAD
+    ];
+    const pitchValues = [
+      target.pitch,
+      Math.max(target.pitch, 36),
+      Math.max(target.pitch, 42),
+      Math.max(target.pitch, 50),
+      Math.max(target.pitch, 58),
+      Math.max(target.pitch, 64)
+    ];
+    for (const distance of [...new Set(distanceValues)]) {
+      for (const height of [...new Set(heightValues)]) {
+        for (const pitch of [...new Set(pitchValues)]) {
+          const candidate = { ...target, distance, height, pitch };
+          if (this.isVisible(candidate, player, enemies)) {
+            const score = Math.abs(distance - target.distance) * 2.5 +
+              Math.abs(height - target.height) * 1.2 +
+              Math.abs(pitch - target.pitch) * 0.035;
+            candidates.push({ ...candidate, score });
+          }
+        }
+      }
+    }
+    if (!candidates.length) {
+      return {
+        ...target,
+        distance: Math.max(target.distance, this.config.VISIBILITY_MIN_DISTANCE),
+        height: this.config.LANDING_HEIGHT_ABOVE_ROAD,
+        pitch: Math.max(target.pitch, this.config.LANDING_PITCH_DEGREES),
+        visibilityAdjusted: true
+      };
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    const best = candidates[0];
+    return {
+      ...best,
+      visibilityAdjusted:
+        Math.abs(best.distance - target.distance) > 1e-4 ||
+        Math.abs(best.height - target.height) > 1e-4 ||
+        Math.abs(best.pitch - target.pitch) > 1e-4
+    };
+  }
+
+  isVisible(pose, player, enemies) {
+    this.applyPose(pose, player.position, player.rotation.y);
+    this.camera.updateMatrixWorld(true);
+    const margin = this.config.VISIBILITY_MARGIN;
+    const shadow = player.userData.shadow;
+    if (!shadow) return true;
+
+    shadow.getWorldPosition(this.scratchShadow);
+    if (!this.isPointVisible(this.scratchShadow, margin)) return false;
+    const carBounds = this.projectPlayerBounds(player);
+    if (carBounds.minX < -margin || carBounds.maxX > margin ||
+        carBounds.minY < -margin || carBounds.maxY > margin) return false;
+
+    this.scratchPoint.copy(this.scratchShadow).project(this.camera);
+    if (this.scratchPoint.x >= carBounds.minX && this.scratchPoint.x <= carBounds.maxX &&
+        this.scratchPoint.y >= carBounds.minY && this.scratchPoint.y <= carBounds.maxY) {
+      return false;
+    }
+
+    for (const enemy of enemies || []) {
+      if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
+      const deltaZ = enemy.z - player.position.z;
+      if (deltaZ < -6 || deltaZ > 100) continue;
+      const deltaLane = enemy.model.position.x - player.position.x;
+      if (Math.abs(deltaLane) > CONFIG.ROAD.HALF_WIDTH + 1) continue;
+      this.scratchPoint.set(
+        enemy.model.position.x,
+        enemy.model.position.y + Math.min(1.2, enemy.vehicleHeight * 0.45),
+        enemy.model.position.z
+      );
+      if (!this.isPointVisible(this.scratchPoint, margin)) return false;
+      this.scratchPoint.project(this.camera);
+      if (this.scratchPoint.x >= carBounds.minX && this.scratchPoint.x <= carBounds.maxX &&
+          this.scratchPoint.y >= carBounds.minY && this.scratchPoint.y <= carBounds.maxY) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  projectPlayerBounds(player) {
+    const yaw = player.rotation.y;
+    const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const position = player.position;
+    const halfWidth = 1.08, halfLength = 2.1, height = 1.65;
+    for (const dx of [-halfWidth, halfWidth]) {
+      for (const dz of [-halfLength, halfLength]) {
+        for (const dy of [0.08, height]) {
+          const point = this.scratchPoint.set(
+            position.x + rightX * dx + forwardX * dz,
+            position.y + dy,
+            position.z + rightZ * dx + forwardZ * dz
+          ).project(this.camera);
+          minX = Math.min(minX, point.x);
+          maxX = Math.max(maxX, point.x);
+          minY = Math.min(minY, point.y);
+          maxY = Math.max(maxY, point.y);
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY };
+  }
+
+  isPointVisible(point, margin = 0.96) {
+    const projected = point.clone().project(this.camera);
+    return projected.z >= -1 && projected.z <= 1 &&
+      Math.abs(projected.x) <= margin &&
+      Math.abs(projected.y) <= margin;
+  }
+
+  applyPose(pose, carPosition, carYaw) {
+    const yaw = carYaw + (pose.yawOffset || 0);
+    const forwardX = Math.sin(yaw);
+    const forwardZ = Math.cos(yaw);
+    this.camera.up.set(0, 1, 0);
+    this.camera.position.set(
+      carPosition.x - forwardX * pose.distance,
+      pose.groundY + pose.height,
+      carPosition.z - forwardZ * pose.distance
+    );
+    const pitch = radians(pose.pitch);
+    const direction = this.scratchDirection.set(
+      Math.sin(yaw) * Math.cos(pitch),
+      -Math.sin(pitch),
+      Math.cos(yaw) * Math.cos(pitch)
+    );
+    this.camera.lookAt(
+      this.camera.position.x + direction.x * 100,
+      this.camera.position.y + direction.y * 100,
+      this.camera.position.z + direction.z * 100
+    );
+    this.camera.fov = pose.fov;
+    this.camera.updateProjectionMatrix();
+  }
+}
