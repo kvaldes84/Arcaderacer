@@ -177,7 +177,7 @@ export function createCar(color = 0xff315f, style = 0) {
     tick.position.set(Math.sin(angle) * 1.83, 0, Math.cos(angle) * 1.83);
     jumpTarget.add(tick);
   }
-  jumpTarget.position.y = shadow.position.y + 0.025;
+  jumpTarget.position.y = shadow.position.y + 0.06;
   jumpTarget.visible = false;
   root.add(jumpTarget);
 
@@ -580,7 +580,7 @@ export function animateCar(car, speed, steer, dt, jumpPose = null) {
     if (jumpPose) {
       const height = Math.max(0, jumpPose.height || 0);
       const heightRatio = THREE.MathUtils.clamp(jumpPose.heightRatio || 0, 0, 1);
-      jumpTarget.position.y = car.userData.shadowBaseY - height + 0.025;
+      jumpTarget.position.y = car.userData.shadowBaseY - height + 0.06;
       jumpTarget.scale.setScalar(1 + heightRatio * 0.42);
     }
   }
