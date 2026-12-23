@@ -63,8 +63,8 @@ export function deriveRoadRuntimeMetrics({
 
 export function getRoadHazardTier(stage) {
   return stage >= 5 ? Object.freeze({
-    minSpacing: 10 * 76,
-    maxSpacing: 24 * 76,
+    minSpacingMultiplier: 10,
+    maxSpacingMultiplier: 24,
     maxRollingShare: 0.35,
     weights: Object.freeze({
       rockField: 25,
@@ -73,12 +73,12 @@ export function getRoadHazardTier(stage) {
       washedOutBridge: 20,
       linkedBridgeJumps: 5
     }),
-    cooldowns: Object.freeze({
-      rockField: 2000 * 0.01,
-      narrowBridge: 2500 * 0.01,
-      washedOutRoad: 3000 * 0.01,
-      washedOutBridge: 6000 * 0.01,
-      linkedBridgeJumps: 18000 * 0.01
+    cooldownMultipliers: Object.freeze({
+      rockField: 20,
+      narrowBridge: 25,
+      washedOutRoad: 30,
+      washedOutBridge: 60,
+      linkedBridgeJumps: 180
     })
   }) : null;
 }
@@ -111,6 +111,7 @@ export function getJumpGapLimits(metrics, speed, gapFractionMin, gapFractionMax)
   return Object.freeze({
     minGap,
     maxGap: Math.min(maxGap, maxGapForOneSecondWindow),
+    specifiedMaxGap: maxGap,
     maxGapForOneSecondWindow,
     launchWindowDistance: gap => airDistance - gap,
     launchWindowSeconds: gap => (airDistance - gap) / metrics.jMin,
