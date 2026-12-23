@@ -20,17 +20,20 @@ export class BumpJumpCollisionSystem {
     this.cooldowns = new Map();
     this.impactedThisStep = new Set();
     this.playerFatal = false;
+    this.playerBumpEvents = [];
   }
 
   reset() {
     this.cooldowns.clear();
     this.impactedThisStep.clear();
     this.playerFatal = false;
+    this.playerBumpEvents.length = 0;
   }
 
   update(dt, player, enemies) {
     this.impactedThisStep.clear();
     this.playerFatal = false;
+    this.playerBumpEvents.length = 0;
     for (const [key, remaining] of this.cooldowns) {
       if (remaining <= dt) this.cooldowns.delete(key);
       else this.cooldowns.set(key, remaining - dt);
@@ -259,6 +262,8 @@ export class BumpJumpCollisionSystem {
     // the car making contact also receives a substantial opposite rebound.
     const direction = Math.sign(b.lane - a.lane) || -Math.sign(hit.laneGap) || 1;
     const aggressor = this.determineAggressor(a, b, direction);
+    const player = a.isPlayer ? a : b.isPlayer ? b : null;
+    if (player && aggressor !== player) this.playerBumpEvents.push(aggressor);
     const struck = aggressor === a ? b : a;
     const pushDirection = aggressor === a ? direction : -direction;
     const impactScale = this.sideImpactScale(aggressor, hit);
@@ -338,6 +343,7 @@ export class BumpJumpCollisionSystem {
         this.resolveSideBump(player, enemy, hit);
       } else {
         const { rear, front } = this.separateLongitudinal(player, enemy, hit);
+        if (rear !== player && front === player) this.playerBumpEvents.push(rear);
         if (this.isSemiRearBumperContact(rear, front, hit)) {
           this.playerFatal = true;
           this.impactedThisStep.add(rear.id);
