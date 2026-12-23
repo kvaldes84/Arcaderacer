@@ -2058,7 +2058,8 @@ function checkBumpJumpPresentation() {
     'background motion blur is disabled during HOLD');
   assert.ok(cameraState.distance >= cameraConfig.APEX_DISTANCE - cameraConfig.ORBIT_PUSH_IN - 0.01,
     'apex orbit push-in stays within its specified range');
-  assert.ok(cameraState.distance <= cameraConfig.APEX_DISTANCE + 0.01);
+  assert.ok(cameraState.distance <= cameraConfig.MAX_VISIBILITY_DISTANCE + 0.01,
+    'visibility may increase the apex distance beyond its nominal 28 ft position');
   assert.ok(Math.abs(cameraState.pitch - cameraConfig.APEX_PITCH_DEGREES) < 8,
     'apex view maintains its steep downward camera angle');
   const projectedApexCar = player.position.clone()
