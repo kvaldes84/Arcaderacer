@@ -283,13 +283,25 @@ export class BumpJumpCamera {
       Math.max(target.distance, feet(32)),
       Math.max(target.distance, this.config.MAX_VISIBILITY_DISTANCE)
     ];
-    const heightValues = [
-      target.height,
-      Math.max(this.config.LANDING_HEIGHT_ABOVE_ROAD, Math.min(target.height, 4.2)),
-      Math.max(this.config.LANDING_HEIGHT_ABOVE_ROAD, Math.min(target.height, 3.2)),
-      this.config.LANDING_HEIGHT_ABOVE_ROAD
-    ];
-    const pitchValues = target.phase === 'SETTLE' || target.phase === 'FALL'
+    const landingRecovery = target.phase === 'SETTLE' ||
+      (target.phase === 'FALL' &&
+        (target.phaseProgress || 0) > this.config.FALL_DIVE_START_PROGRESS);
+    const heightValues = landingRecovery
+      ? [
+          target.height,
+          target.height + 1.5,
+          target.height + 3.0,
+          target.height + 5.0
+        ]
+      : [
+          target.height,
+          target.height + 1.5,
+          target.height + 3.0,
+          target.height + 5.0
+        ];
+    const pitchValues = target.phase === 'SETTLE' ||
+      (target.phase === 'FALL' &&
+        (target.phaseProgress || 0) <= this.config.FALL_DIVE_START_PROGRESS)
       ? [
           target.pitch,
           Math.max(target.pitch, 36),
