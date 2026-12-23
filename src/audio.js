@@ -174,7 +174,7 @@ export class AudioEngine {
 
     // Percussion: clap on 2/4, offbeat open hat, 8th-note closed hats,
     // and rides in the peak sections. Density increases by arrangement.
-    if (section >= 1 && section !== 5) {
+    if (section >= 1 && section !== 5 && !outro) {
       for (const b of [1, 3]) {
         this.playMusicNoise(startTime + b * beat, 0.085,
           section === 3 || section === 7 ? 0.082 : 0.058, 1850);
@@ -187,7 +187,7 @@ export class AudioEngine {
       if (section === 2 && step % 2 === 0 && sectionBar < 12) continue;
       this.playMusicNoise(startTime + step * eighth, 0.035, hatLevel, 7900);
     }
-    if (section === 3 || section === 4 || section === 7) {
+    if (!outro && (section === 3 || section === 4 || section === 7)) {
       for (let step = 1; step < 8; step += 2) {
         this.playMusicNoise(startTime + step * eighth, 0.095, 0.024, 10800);
       }
@@ -219,7 +219,7 @@ export class AudioEngine {
 
     // Secondary arpeggio adds a different rhythmic identity in the second
     // drop; it is not simply a louder copy of the main hook.
-    if (section === 4 || section === 7) {
+    if (!outro && (section === 4 || section === 7)) {
       const arp = [chord[0] + 24, chord[2] + 24, chord[1] + 24, chord[3] + 24];
       for (let step = 0; step < 8; step++) {
         if ((step + sectionBar) % 2 === 0) {
