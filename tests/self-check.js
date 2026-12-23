@@ -2090,6 +2090,8 @@ function checkBumpJumpPresentation() {
   assert.ok(cameraState.motionBlur,
     'background motion blur is enabled during FALL');
 
+  // The jump has landed before SETTLE: return the player root to road height.
+  player.position.y -= apexHeight;
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   const cameraBeforeRecovery = threeCamera.position.clone();
   cameraState = camera.update(1 / 60, {
@@ -2102,6 +2104,8 @@ function checkBumpJumpPresentation() {
     'landing SETTLE returns to normal-view camera height');
   assert.ok(Math.abs(cameraState.pitch - cameraState.normalPitch) < 2,
     'landing SETTLE returns to normal-view pitch');
+  assert.ok(cameraState.distance >= cameraConfig.VISIBILITY_MIN_DISTANCE - 1e-5,
+    'landing visibility prevents the camera from staying closer than 14 ft when necessary');
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
   assert.ok(cameraState.recovering,
