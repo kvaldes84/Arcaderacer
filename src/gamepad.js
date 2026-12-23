@@ -161,6 +161,7 @@ export class GamepadController {
       mapping: this.activeMapping,
       throttle: 0,
       brake: 0,
+      jump: false,
       steering: 0
     };
   }
@@ -432,6 +433,9 @@ export class GamepadController {
       id: this.activePadId,
       name: this.activePadName,
       mapping: this.activeMapping,
+      // Standard mapping: Xbox A is button 0. It also confirms menus,
+      // but the menu handler ignores confirmation while a race is active.
+      jump: buttonPressed(pad, 0),
       throttle,
       brake,
       steering
