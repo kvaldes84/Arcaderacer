@@ -15,6 +15,7 @@ export class SemiDebrisField {
 
   createWarning() {
     const group = new THREE.Group();
+    group.userData.isDebrisWarning = true;
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(2.15, 0.12, 8, 32),
       new THREE.MeshBasicMaterial({ color: 0xffdf42, transparent: true, opacity: 0.95 })
