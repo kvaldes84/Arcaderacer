@@ -3224,6 +3224,7 @@ checkRoadsideBarrierCollision();
 checkPlayerSteeringAndNpcCatchup();
 checkPhysicalSteeringMapping();
 checkPointerReleaseRecovery();
+checkInputSourceSwitchingClearsPriorValues();
 checkControlMappingTrackResetAndTrafficVisibility();
 checkTimeEconomy();
 checkTimeBankLedger();
