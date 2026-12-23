@@ -34,6 +34,7 @@ function boundsOf(objects) {
 
 const defaultCar = createCar(CONFIG.COLORS.PLAYER, 0);
 const car = createCamaroIROCZ();
+car.updateMatrixWorld(true);
 const triangleReport = countTriangles(car);
 const shellBounds = boundsOf([car.userData.shell]);
 const [shellWidth, shellHeight, shellLength] = shellBounds.size;
