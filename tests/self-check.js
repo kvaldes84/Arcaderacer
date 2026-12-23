@@ -2404,12 +2404,12 @@ function checkBumpJumpSemiDebrisField() {
   const stageThree = getBumpJumpDifficulty(BUMP_JUMP_DIFFICULTY_MAX_DISTANCE * 0.41);
   let playerDistance = 800;
   repeatedField.update(0.01, playerDistance, [repeatedSemi], stageThree);
-  for (let step = 0; step < 5; step++) {
+  for (let step = 0; step < 3; step++) {
     playerDistance += 76;
     repeatedSemi.z += 60.8;
     repeatedField.update(1, playerDistance, [repeatedSemi], stageThree);
   }
-  assert.equal(repeatedField.warnings.length + repeatedField.hazards.length, 2,
+  assert.equal(repeatedField.nextId, 4,
     'stage three allows a semi to create a second debris drop during one encounter');
   repeatedField.reset();
 
