@@ -22,12 +22,9 @@ assert.equal(metrics.airTime, CONFIG.BUMP_JUMP.JUMP.DURATION_SECONDS);
 assert.ok(metrics.accelerationDistance > 0);
 assert.ok(metrics.laneChangeDistance > 0);
 
-const testMile = 2;
-const testMileDistance = testMile * CONFIG.GAME.GAME_UNITS_PER_MILE;
-const expectedWarningZ = Math.ceil(
-  ((testMile + 0.68) * CONFIG.GAME.GAME_UNITS_PER_MILE) /
-    CONFIG.ROAD.SEGMENT_LENGTH
-) * CONFIG.ROAD.SEGMENT_LENGTH;
+const stageFive = CONFIG.BUMP_JUMP.LEVELS.find(level => level.id === 'stage-5');
+const stageFiveEntry = CONFIG.CAR.MAX_SPEED *
+  CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS * stageFive.startProgress;
 const seed = 0x51a7e;
 
 const scene = new THREE.Scene();
@@ -39,8 +36,10 @@ assert.equal(road.pieces.length, 1);
 const piece = road.pieces[0];
 const layout = piece.data;
 assert.equal(piece.type, 'rockField');
-assert.equal(piece.warningZ, expectedWarningZ,
-  'temporary test warning is placed late in mile 2, clear of the mile-2 semi spawn');
+assert.ok(piece.warningZ > stageFiveEntry,
+  'the first rock-field warning begins after Stage 5 entry');
+assert.equal(piece.warningZ % CONFIG.ROAD.SEGMENT_LENGTH, 0,
+  'the Stage 5 road piece starts on a recycled road-segment boundary');
 assert.equal(piece.warningZ % CONFIG.ROAD.SEGMENT_LENGTH, 0,
   'the piece begins on a recycled road-segment boundary');
 assert.equal(piece.zoneEndZ % CONFIG.ROAD.SEGMENT_LENGTH, 0,
@@ -68,11 +67,11 @@ for (const rockItem of layout.obstacles) {
     layout.clearWidth / 2 + rockItem.radius + 0.30 - 1e-7);
 }
 
-const thirdMileMarker = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
-assert.ok(piece.hazardEndZ < thirdMileMarker,
-  'the third-mile marker is beyond the rock hazard');
-assert.ok(piece.zoneEndZ > thirdMileMarker,
-  'the third-mile marker lies in the clear runout, not inside the hazard');
+assert.equal(
+  Math.floor(piece.warningZ / CONFIG.GAME.GAME_UNITS_PER_MILE),
+  Math.floor((piece.zoneEndZ - 1e-7) / CONFIG.GAME.GAME_UNITS_PER_MILE),
+  'the Stage 5 rock field does not cross a mile-marker boundary'
+);
 
 // Verify the shared coordinate helpers flatten only the configured Bump & Jump zone.
 const originalX = roadXBase(piece.warningZ);
