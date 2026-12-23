@@ -1707,8 +1707,8 @@ function checkBumpJumpEnemyField() {
   assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * 1.05,
     'a trailing opponent retains its prior 105% same-mile catch-up capability');
   ordinary.z = -6;
-  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * 1.05,
-    'a newly spawned trailing car immediately retains its prior catch-up capability');
+  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 + (6 / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE) * 76,
+    'a newly spawned trailing car immediately receives the prior gap-based catch-up response');
   ordinary.z = 0;
   assert.equal(first.targetSpeedFor(ordinary, 0, 42), 42,
     'pursuit pace tracks current player speed at a neutral gap');
