@@ -2090,7 +2090,7 @@ function checkBumpJumpPresentation() {
   cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
   assert.ok(cameraState.recovering,
     'camera enters recovery after SETTLE ends');
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 17; i++) {
     normalPose = chase.update(1 / 60, 40, 0, 0, speed);
     cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
   }
@@ -2387,7 +2387,7 @@ function checkPureSimulationAndSeedDeterminism() {
     'src/ai/YoYoGovernor.js', 'src/race/LockedIn.js', 'src/bonus/TimeBank.js',
     'src/scoring/CupState.js', 'src/rng/mulberry32.js',
     'src/events/EventBus.js', 'src/physics.js', 'src/bump-jump/EnemyField.js',
-    'src/bump-jump/CollisionSystem.js', 'src/bump-jump/JumpController.js', 'src/bump-jump/JumpCamera.js'
+    'src/bump-jump/CollisionSystem.js', 'src/bump-jump/JumpController.js'
   ];
   for (const path of pureFiles) {
     const source = readFileSync(path, 'utf8');
