@@ -1,0 +1,93 @@
+# Player Vehicle Exterior Component Blueprint
+
+This document is the required modelling and review method for every player vehicle added to Arcaderacer. It applies to the Camaro correction and to all later models (Ferrari F40, Mustang GT, Bronco II, and any future additions).
+
+## 1. Identify the exact vehicle before modelling
+
+Record the exact model year, generation, trim, body style, and visible factory options. Use manufacturer brochures or heritage documentation first, then period road tests and clear reference photographs. Separate factory equipment from aftermarket additions. Select one coherent configuration before building: for example, hardtop versus T-top, spoiler versus no spoiler, and factory wheel design.
+
+Do not start by placing decorative cubes. First write down what the vehicle is made of and how the main components meet.
+
+## 2. Exterior component inventory
+
+For each vehicle, explicitly inspect and account for every applicable item below. A component may be physically integrated into the body; it still needs to be identified and represented in the component map.
+
+| Component | What must be established before construction |
+|---|---|
+| Main body shell | Overall silhouette, hood/bonnet, roofline, doors, fenders, quarter panels, wheel arches, beltline, and major crease transitions. |
+| Front fascia and bumper | Whether the bumper is separate, body-colour integrated, rubber-faced, or part of the fascia; include lower air dam/splitter if present. |
+| Grille and openings | Exact position, width, height, shape, slats, intakes, and how they fit between lamps and bumper. |
+| Headlights | Number, shape, orientation, housing, lens, bezel, and whether flush-mounted, exposed, pop-up, or recessed. |
+| Auxiliary front lights | Fog/driving lamps, indicators, side markers, and their correct positions. |
+| Windshield | Glass outline, rake, curvature, surround, cowl connection, and A-pillar junctions. |
+| Side glazing | Door glass, quarter glass, frames, beltline, window seals, and B-pillar structure. |
+| Rear glazing | Rear window or hatch glass outline, rake, perimeter frame, side rails, lower sill, and adjoining quarter/sail panels. |
+| Cabin/greenhouse structure | A/B/C pillars, roof rails, roof headers, hatch surround, and any body panels that close the space around the glass. Avoid an empty, see-through shell. |
+| Roof | Hardtop, T-top, targa, convertible, or other exact configuration; represent its structural rails, cross-members, centre bar, and panels separately where appropriate. |
+| Side mirrors | Housing, glass face, mounting stem/base, and body-colour or black finish. |
+| Rear fascia and bumper | Integrated/separate construction, bumper line, valance, exhaust outlets, and licence-plate recess where applicable (do not add a real plate). |
+| Taillights | Number and grouping, lens sections, housing, bezel, orientation, reverse/indicator/brake functions, and separation between assemblies. |
+| Brake/stop lamp | Distinguish integrated third brake lamps from the regular rear lamp lenses; do not stack duplicate visible lamp surfaces. |
+| Spoiler or wing | Confirm presence, profile, height, supports, mounting points, and any integrated stop lamp. |
+| Wheels | One repeatable assembly for all four corners: wheel face, rim/barrel, spoke or cover pattern, hub, centre cap, and correct side orientation. |
+| Tires | Consistent radius, width, sidewall, tread silhouette, and contact position across all four corners. |
+| Wheel arches/fenders | Arch opening and lip alignment to tire radius, width, ride height, and body skin. |
+| Surface trim/details | Handles, shut lines, mouldings, side stripes, vents/louvres, badges/decals only where allowed, and paint/black/chrome divisions. |
+| Runtime anchors | Four wheel pivots, steering/spin nodes, driver-window bubble anchor, shadow, and jump reticle. |
+
+## 3. Build order and adjacency rules
+
+1. **Reference sheet:** gather front, front three-quarter, side, rear three-quarter, and rear/top views where available. Record which details are factory and which are optional.
+2. **Proportion blockout:** establish overall length/width/height, wheelbase, track, wheel radius, roof height, front/rear overhang, and the forward axis before adding lamps or trim.
+3. **Primary shell:** build the connected body silhouette and large surfaces. Check the nose, tail, roof, fenders and greenhouse from multiple views.
+4. **Cabin closure:** build windshield, side glass, rear glass, roof, pillars and all surrounding painted panels. Every pane needs a coherent perimeter and a connected body edge; no unexplained open gaps or missing side framing.
+5. **Fascias and lamps:** place backing/fascia surfaces first, then housings, bezels and lenses. Lenses should sit on the intended exterior plane. Rear lamp sections must be distinct and non-overlapping. A dynamic brake lamp must either reuse a correctly designed lens or be a genuinely separate lamp surface.
+6. **Bumpers and aero:** model integrated versus separate bumper construction intentionally. Add front/rear air dams, skirts, spoilers and supports as distinct parts when the reference vehicle has them.
+7. **Wheels and tires:** create one canonical wheel assembly and instantiate it consistently at all four pivots. Check that five-spoke or multi-spoke details, hub, rim, tyre width and arch clearance match on every wheel and both sides of the vehicle.
+8. **Small details:** only after the large component relationships are right, add handles, creases, louvres, stripe divisions, trim and surface details.
+9. **Component map:** name major meshes and expose references through `root.userData.externalComponents`. The map must reflect the actual mesh objects used in the scene, not inferred matches or generic flags.
+10. **Regression and visual gate:** run geometry/component checks and inspect the live showcase from front, side, rear three-quarter, and rear. Automated bounds tests do not replace user visual approval.
+
+## 4. Geometry and assembly requirements
+
+- Scene convention remains metres-as-approximate-units, forward axis +Z, same root/body origin, and four independent wheel pivots.
+- The player model remains visual-only until the separate vehicle-selection task. Do not alter shared driving physics or mode-specific gameplay.
+- Keep the audited triangle ceiling of 4,497 triangles per model unless the project owner changes it.
+- Reuse the established material types and per-model resource ownership conventions.
+- Parts that meet at a seam should share matching boundaries or have an intentional overlap. Avoid floating pieces, visible see-through gaps, z-fighting, and surfaces that bury a required light or frame.
+- Exterior glass must have a complete frame and meaningful cabin structure behind it. The model should not read as disconnected glass stickers.
+- Each wheel should expose `pivot.userData.tire`, `front`, `wheelRadius`, and its component detail references. The four assemblies must be geometrically consistent.
+- All added meshes must remain within the vehicle's declared dimensional envelope. Any geometry extending outside the declared length/width/height must be deliberate and included in that envelope.
+- The driver bubble anchor must sit at the actual driver-side window for that body style.
+
+## 5. Component-level test expectations
+
+Add targeted assertions for each vehicle, where applicable:
+
+- Main shell dimensions and complete overall bounds.
+- Presence and paired counts of mirrors, lamps, side glass, roof rails/panels, rear window frames, sail/C-pillar panels, bumpers, spoiler supports, wheel arches, and four wheels.
+- Headlamp lens plane relative to fascia/housing; no unintended recess.
+- Rear tail-lamp lens boxes do not overlap one another or a duplicate brake lens.
+- Rear hatch/screen has full side framing and adjacent opaque body structure.
+- Roof option has the correct structural layout rather than a flat generic slab.
+- Each wheel has the same spoke count/pattern, hub, rim and cap; front wheels steer and all tyres spin.
+- Triangle budget, material-type budget, shadow footprint, ground offset, driver anchor, and unchanged physics values.
+
+## 6. Required review gate
+
+A vehicle is not accepted merely because CI passes. The live Garage Showcase must be inspected at the four key angles. The project owner confirms visual acceptance before work begins on the next model. A failed component is corrected in the current vehicle; it is not carried forward as a known defect.
+
+## 7. Current 1987 Camaro IROC-Z component target
+
+The current Camaro is being built as a Bright Red 1987 IROC-Z with the optional T-top configuration. The reference target includes:
+
+- Low, broad third-generation F-body shell; long hood; sloping fastback hatch; broad rear quarters.
+- Four flush-mounted rectangular headlamps, central grille, lower halogen fog lamps, integrated body-colour front fascia and black lower air dam.
+- Raked windshield; framed door and quarter glass; separate T-top glass panels with painted outer rails and centre T-bar.
+- Sloping rear hatch glass with two side reveal rails, upper/lower frame, painted rear sail panels and visible rear-cabin structure.
+- Body-colour sport mirrors, hood louvres, lower ground effects and side accent treatment.
+- Two separate black-backed tricolour tail-lamp assemblies; no duplicate overlay lens.
+- Body-colour rear bumper/valance and rear spoiler with integrated high-mounted stop lamp.
+- Four matching 16-inch five-spoke alloy wheels with consistent tyres, hubs, rims and arch lips.
+
+Primary reference: [1987 Chevrolet Camaro brochure](https://xr793.com/wp-content/uploads/2017/07/1987-Chevrolet-Camaro.pdf). It identifies the quad rectangular headlamps, IROC-Z 16-inch aluminium wheels, body-colour ground-effects panels, halogen fog lamps, sport mirrors, rear spoiler with integral high-mounted stop lamp, and IROC-specific trim.
