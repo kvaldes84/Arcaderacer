@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from '../src/config.js';
 import {
   createOpenRoadPiece,
   createRockFieldPiece,
@@ -55,6 +56,8 @@ assert.ok(layout.hazardStartZ - layout.warningZ >= 3 * metrics.u);
 assert.ok(layout.hazardStartZ - layout.warningZ >= metrics.rockWarningLead);
 assert.ok(layout.hazardLength >= metrics.rockMinLength);
 assert.ok(layout.hazardLength <= metrics.rockMaxLength);
+assert.ok(layout.runout >= metrics.u);
+assert.equal(layout.zoneEndZ % CONFIG.ROAD.SEGMENT_LENGTH, 0);
 approx(layout.clearWidth, secondLayout.clearWidth);
 approx(layout.hazardLength, secondLayout.hazardLength);
 assert.deepEqual(layout.clearPathPoints, secondLayout.clearPathPoints);
