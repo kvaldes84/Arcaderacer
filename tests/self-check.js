@@ -2152,18 +2152,23 @@ function checkBumpJumpPresentation() {
 
   const car = createCar(CONFIG.COLORS.PLAYER, 0);
   const shadow = car.userData.shadow;
+  const target = car.userData.jumpTarget;
   const baseShadowY = car.userData.shadowBaseY;
-  const baseShadowScaleX = car.userData.shadowBaseScale.x;
-  const baseShadowOpacity = car.userData.shadowBaseOpacity;
   animateCar(car, speed, 0, 1 / 60, {
     bodyOffsetY: 0, bodyScaleX: 0.98, bodyScaleY: 1.1,
     bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
     wheelSpinMultiplier: 0.12, height: jumpConfig.MAX_HEIGHT,
     heightRatio: 1
   });
-  approx(shadow.position.y, baseShadowY - jumpConfig.MAX_HEIGHT);
-  assert.ok(shadow.scale.x > baseShadowScaleX);
-  assert.ok(shadow.material.opacity < baseShadowOpacity);
+  assert.equal(shadow.visible, false,
+    'the low-contrast shadow is hidden while the high-contrast jump target is active');
+  assert.equal(target.visible, true,
+    'the retro ground target is visible throughout the jump pose');
+  approx(target.position.y, baseShadowY - jumpConfig.MAX_HEIGHT + 0.025);
+  assert.ok(target.scale.x > 1,
+    'the ground target expands subtly as the car gains height');
+  assert.ok(target.children.length >= 8,
+    'the ground target contains segmented rings and digital reticle markers');
 
   const scene = new THREE.Scene();
   const effects = new Effects(scene);
@@ -2173,6 +2178,10 @@ function checkBumpJumpPresentation() {
   const gameSource = readFileSync('src/game.js', 'utf8');
   assert.match(gameSource, /bumpJumpCamera\.interrupt\(\)/,
     'an early crash blends out of the active jump camera');
+  assert.match(gameSource, /barrierImpactSerial !== barrierImpactBefore && !jumpMotion\.inAir/,
+    'rail impacts cannot end a run during any active jump phase');
+  assert.match(gameSource, /bottomHeight: jumpMotion\.height/,
+    'player collision state carries its actual airborne clearance');
   assert.match(gameSource, /setJumpMotionBlur\?\./,
     'the game toggles the background-only jump blur by phase');
   const rendererSource = readFileSync('src/renderer.js', 'utf8');
@@ -2181,6 +2190,20 @@ function checkBumpJumpPresentation() {
 }
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
+  const airbornePlayer = {
+    id: 'airborne-player', z: 20, prevZ: 20, lane: 0, prevLane: 0,
+    bottomHeight: 3.0, vehicleHeight: CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
+    halfLength: 2.2, halfWidth: 1.15
+  };
+  const roadEnemy = {
+    id: 'road-enemy', z: 20, prevZ: 20, lane: 0, prevLane: 0,
+    bottomHeight: 0, vehicleHeight: 1.42, halfLength: 2.2, halfWidth: 1.15
+  };
+  assert.equal(system.contactAt(airbornePlayer, roadEnemy), null,
+    'an airborne player clears a road vehicle without physical contact');
+  airbornePlayer.bottomHeight = 0.4;
+  assert.ok(system.contactAt(airbornePlayer, roadEnemy),
+    'low-altitude contact remains possible while the vehicle envelopes overlap');
   const impactSpeedScale = 0.55 + 0.45 * (60 / CONFIG.CAR.MAX_SPEED);
   const expectedSideImpulse = CONFIG.BUMP_JUMP.COLLISIONS.SIDE_IMPULSE * impactSpeedScale;
   const expectedRebound = CONFIG.BUMP_JUMP.COLLISIONS.OPPOSITE_REBOUND * impactSpeedScale;
