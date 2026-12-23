@@ -14,6 +14,7 @@ import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
 import { BumpJumpController } from './bump-jump/JumpController.js';
 import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
 import { BumpJumpInteractions } from './bump-jump/JumpInteractions.js';
+import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -34,8 +35,8 @@ export class Game {
     this.bumpJumpJump = new BumpJumpController();
     this.bumpJumpCamera = new BumpJumpCamera(this.camera);
     this.bumpJumpInteractions = new BumpJumpInteractions();
-    // Stage 7 supplies semi-dropped debris to this Bump & Jump-only field.
-    this.bumpJumpHazards = [];
+    this.bumpJumpDebris = new SemiDebrisField(this.scene);
+    this.bumpJumpHazards = this.bumpJumpDebris.hazards;
     this.bumpJumpPreviousHeight = 0;
     this.bumpJumpScreenPoint = new THREE.Vector3();
     this.physics = new Physics();
@@ -624,7 +625,7 @@ export class Game {
     this.r.setJumpMotionBlur?.(false);
     this.bumpJumpLastPhase = 'ground';
     this.bumpJumpInteractions.reset();
-    this.bumpJumpHazards.length = 0;
+    this.bumpJumpDebris.reset();
     this.bumpJumpPreviousHeight = 0;
     this.distance = 0;
     this.score = 0;
@@ -698,6 +699,7 @@ export class Game {
       acceleration: dt > 0 ? (this.physics.speed - previousSpeed) / dt : 0
     });
     let enemies = this.bumpJumpEnemies.getActive();
+    this.bumpJumpDebris.update(dt, this.distance, enemies);
     const playerState = {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
