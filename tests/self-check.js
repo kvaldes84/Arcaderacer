@@ -1797,14 +1797,14 @@ function checkBumpJumpEnemyField() {
 
   // Opponent lane planning adds extra cost to a semi's rear and to debris.
   const baselineLane = attackField.chooseAttackLane(attacker, attackPlayer, [attacker],
-    attackField.predictPlayerLane(attackPlayer, 0.42));
+    attackPlayer.lateral);
   const semiObstacle = {
     ...attackCars.find(car => car.vehicleType === 'semi'),
     z: attacker.z + attacker.speed * 0.55 + 12,
     lane: baselineLane
   };
   const semiAvoidLane = attackField.chooseAttackLane(attacker, attackPlayer,
-    [attacker, semiObstacle], attackField.predictPlayerLane(attackPlayer, 0.42));
+    [attacker, semiObstacle], attackPlayer.lateral);
   assert.notEqual(semiAvoidLane, baselineLane,
     'opponent lane planner steers away from a semi directly ahead');
   const debrisObstacle = {
@@ -1813,7 +1813,7 @@ function checkBumpJumpEnemyField() {
     bumpJumpDestroyed: false, bumpJumpCleared: false
   };
   const debrisAvoidLane = attackField.chooseAttackLane(attacker, attackPlayer,
-    [attacker], attackField.predictPlayerLane(attackPlayer, 0.42),
+    [attacker], attackPlayer.lateral,
     [debrisObstacle]);
   assert.notEqual(debrisAvoidLane, baselineLane,
     'opponent lane planner steers away from active debris');
