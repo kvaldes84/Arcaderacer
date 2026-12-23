@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
 import { roadX, roadY } from '../track.js';
+import { getBumpJumpDifficulty } from './DifficultyCurve.js';
 
 const DEBRIS = CONFIG.BUMP_JUMP.DEBRIS;
 
@@ -9,7 +10,7 @@ export class SemiDebrisField {
     this.scene = scene;
     this.hazards = [];
     this.warnings = [];
-    this.droppedSemis = new WeakSet();
+    this.semiDropState = new WeakMap();
     this.nextId = 1;
   }
 
@@ -63,7 +64,7 @@ export class SemiDebrisField {
     return group;
   }
 
-  scheduleDrop(semi, playerDistance) {
+  scheduleDrop(semi, playerDistance, dropState) {
     const targetZ = playerDistance + DEBRIS.TARGET_AHEAD;
     const warning = {
       id: 'bump-debris-warning-' + this.nextId++,
@@ -74,7 +75,9 @@ export class SemiDebrisField {
       model: this.createWarning()
     };
     this.warnings.push(warning);
-    this.droppedSemis.add(semi);
+    dropState.dropCount++;
+    dropState.nextDropDistance = playerDistance + DEBRIS.TARGET_AHEAD +
+      Math.max(150, dropState.repeatDistance);
   }
 
   createHazard(warning) {
@@ -122,13 +125,21 @@ export class SemiDebrisField {
     }
   }
 
-  update(dt, playerDistance, enemies) {
+  update(dt, playerDistance, enemies, difficulty = getBumpJumpDifficulty(playerDistance)) {
     for (const semi of enemies) {
-      if (!semi.bumpJumpActive || semi.vehicleType !== 'semi' ||
-          this.droppedSemis.has(semi)) continue;
+      if (!semi.bumpJumpActive || semi.vehicleType !== 'semi') continue;
+      let state = this.semiDropState.get(semi);
+      if (!state) {
+        state = { dropCount: 0, nextDropDistance: playerDistance,
+          repeatDistance: difficulty.debrisRepeatDistance };
+        this.semiDropState.set(semi, state);
+      }
+      state.repeatDistance = difficulty.debrisRepeatDistance;
+      if (state.dropCount >= difficulty.debrisDropsPerSemi) continue;
       const gap = semi.z - playerDistance;
-      if (gap > 0 && gap <= DEBRIS.TRIGGER_GAP) {
-        this.scheduleDrop(semi, playerDistance);
+      if (gap > 0 && gap <= DEBRIS.TRIGGER_GAP &&
+          playerDistance >= state.nextDropDistance) {
+        this.scheduleDrop(semi, playerDistance, state);
       }
     }
 
@@ -163,7 +174,7 @@ export class SemiDebrisField {
     for (const hazard of this.hazards) this.removeModel(hazard.model);
     this.warnings.length = 0;
     this.hazards.length = 0;
-    this.droppedSemis = new WeakSet();
+    this.semiDropState = new WeakMap();
     this.nextId = 1;
   }
 }
