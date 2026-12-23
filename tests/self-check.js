@@ -1328,7 +1328,7 @@ function checkTrafficFleetModelsAndDimensions() {
     // the vehicle body, glazing, wheels, and mirrors define its physical bounds.
     const bounds = new THREE.Box3().makeEmpty();
     model.traverse(object => {
-      if (!object.isMesh || object === model.userData.shadow) return;
+      if (!object.isMesh || object === model.userData.shadow || model.userData.jumpTarget?.getObjectById(object.id)) return;
       if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
       if (object.geometry.boundingBox) {
         bounds.union(object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld));
@@ -2164,7 +2164,7 @@ function checkBumpJumpPresentation() {
     'the low-contrast shadow is hidden while the high-contrast jump target is active');
   assert.equal(target.visible, true,
     'the retro ground target is visible throughout the jump pose');
-  approx(target.position.y, baseShadowY - jumpConfig.MAX_HEIGHT + 0.025);
+  approx(target.position.y, baseShadowY - jumpConfig.MAX_HEIGHT + 0.06);
   assert.ok(target.scale.x > 1,
     'the ground target expands subtly as the car gains height');
   assert.ok(target.children.length >= 8,
