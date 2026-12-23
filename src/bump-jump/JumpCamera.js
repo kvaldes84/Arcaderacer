@@ -77,9 +77,19 @@ export class BumpJumpCamera {
       motionBlur: phase === 'RISE' || phase === 'FALL',
       visibilityAdjusted: safePose.visibilityAdjusted,
       distance: safePose.distance,
-      pitch: safePose.pitch,
-      height: safePose.height
+      pitch: this.getAppliedPitch(),
+      height: safePose.height,
+      normalPitch: safePose.normalPitch,
+      normalHeight: safePose.normalHeight
     };
+  }
+
+  getAppliedPitch() {
+    const direction = this.scratchDirection.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    return Math.atan2(
+      -direction.y,
+      Math.hypot(direction.x, direction.z)
+    ) * 180 / Math.PI;
   }
 
   updateRecovery(dt, normalPose) {
@@ -279,14 +289,16 @@ export class BumpJumpCamera {
       Math.max(this.config.LANDING_HEIGHT_ABOVE_ROAD, Math.min(target.height, 3.2)),
       this.config.LANDING_HEIGHT_ABOVE_ROAD
     ];
-    const pitchValues = [
-      target.pitch,
-      Math.max(target.pitch, 36),
-      Math.max(target.pitch, 42),
-      Math.max(target.pitch, 50),
-      Math.max(target.pitch, 58),
-      Math.max(target.pitch, 64)
-    ];
+    const pitchValues = target.phase === 'SETTLE' || target.phase === 'FALL'
+      ? [
+          target.pitch,
+          Math.max(target.pitch, 36),
+          Math.max(target.pitch, 42),
+          Math.max(target.pitch, 50),
+          Math.max(target.pitch, 58),
+          Math.max(target.pitch, 64)
+        ]
+      : [target.pitch];
 
     for (const distance of [...new Set(distanceValues)]) {
       for (const height of [...new Set(heightValues)]) {
@@ -429,23 +441,26 @@ export class BumpJumpCamera {
 
     const launchView = pose.phase === 'SQUASH' || pose.phase === 'RISE';
     const heldFallView = pose.phase === 'FALL' &&
-      pose.phaseProgress <= this.config.FALL_DIVE_START_PROGRESS;
+      (pose.phaseProgress || 0) <= this.config.FALL_DIVE_START_PROGRESS;
     const normalLandingView = pose.phase === 'SETTLE';
     if (!launchView && !heldFallView && !normalLandingView) {
-      // During the orbit and dive, aim at the player instead of continuing
-      // along the orbit tangent. This keeps the car horizontally centered.
-      // Aim below the visual center so the car sits 35% down from the top.
+      // The camera orbits around the car but always aims at it. The aim point
+      // sits just below the visual center, placing the car 35% down from top.
       const frameNdcY = 1 - 2 * this.config.APEX_FRAME_POSITION;
       const frameAngle = Math.atan(
         frameNdcY * Math.tan(radians(this.camera.fov * 0.5))
       );
+      const horizontalDistance = Math.hypot(
+        carPosition.x - this.camera.position.x,
+        carPosition.z - this.camera.position.z
+      );
       const visualCenterY = carPosition.y + 0.75;
-      const targetY = visualCenterY - Math.tan(frameAngle) * pose.distance;
+      const targetY = visualCenterY - Math.tan(frameAngle) * horizontalDistance;
       this.camera.lookAt(carPosition.x, targetY, carPosition.z);
     } else {
       // Launch: keep the original chase direction so the car shoots upward
-      // through the frame. Early FALL: hold the camera's vertical aim so the
-      // car visibly drops away. SETTLE uses normal-view pitch and yaw behind.
+      // through the frame. Early FALL: hold the camera's vertical aim while
+      // the car drops away. SETTLE uses normal-view height and pitch.
       const pitch = radians(pose.pitch);
       const direction = this.scratchDirection.set(
         Math.sin(yaw) * Math.cos(pitch),
@@ -461,4 +476,4 @@ export class BumpJumpCamera {
     this.camera.fov = pose.fov;
     this.camera.updateProjectionMatrix();
   }
-}}
+}}}
