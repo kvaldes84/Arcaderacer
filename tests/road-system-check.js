@@ -373,6 +373,67 @@ manualRoad.update({
 assert.equal(gapEnemy.bumpJumpDestroyed, true,
   'an NPC that reaches a jump-only gap is destroyed');
 
+// Semis are deliberately held at jump-only gaps rather than destroyed.
+const semiAtGap = {
+  bumpJumpActive: true,
+  bumpJumpDestroyed: false,
+  vehicleType: 'semi',
+  z: (gap.startZ + gap.endZ) / 2,
+  lane: 0,
+  halfLength: 11,
+  halfWidth: 1.56
+};
+manualRoad.update({
+  distance: -100, previousDistance: -101,
+  lateral: 0, previousLateral: 0,
+  enemies: [semiAtGap]
+});
+assert.equal(semiAtGap.bumpJumpDestroyed, false,
+  'a semi is not destroyed by a hazard it must stop before');
+
+// NPCs that miss the narrow bridge or side route are destroyed at the hazard.
+manualPiece = installManualPiece(
+  'narrowBridge', createNarrowBridgePiece({ metrics, seed: 209 })
+);
+const bridgeMidpoint = (manualPiece.data.bridgeStartZ +
+  manualPiece.data.bridgeEndZ) / 2;
+const bridgeMiss = {
+  bumpJumpActive: true,
+  bumpJumpDestroyed: false,
+  vehicleType: 'box-truck',
+  z: bridgeMidpoint,
+  lane: manualPiece.data.bridgeWidth / 2 + 2,
+  halfLength: 3.73,
+  halfWidth: 1.37
+};
+manualRoad.update({
+  distance: -100, previousDistance: -101,
+  lateral: 0, previousLateral: 0,
+  enemies: [bridgeMiss]
+});
+assert.equal(bridgeMiss.bumpJumpDestroyed, true,
+  'a bumper NPC leaving the narrow bridge deck is destroyed');
+
+manualPiece = installManualPiece(
+  'washedOutRoad', createWashedOutRoadPiece({ metrics, seed: 210 })
+);
+const sideRouteMiss = {
+  bumpJumpActive: true,
+  bumpJumpDestroyed: false,
+  vehicleType: 'sedan',
+  z: (manualPiece.data.gapStartZ + manualPiece.data.gapEndZ) / 2,
+  lane: 0,
+  halfLength: 2.2,
+  halfWidth: 1.15
+};
+manualRoad.update({
+  distance: -100, previousDistance: -101,
+  lateral: 0, previousLateral: 0,
+  enemies: [sideRouteMiss]
+});
+assert.equal(sideRouteMiss.bumpJumpDestroyed, true,
+  'a bumper NPC that misses the side bridge is destroyed');
+
 manualPiece = installManualPiece(
   'narrowBridge', createNarrowBridgePiece({ metrics, seed: 201 })
 );
