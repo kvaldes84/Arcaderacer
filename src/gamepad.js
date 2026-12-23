@@ -2,7 +2,7 @@
 // Non-standard mappings are detected but intentionally left for the guided
 // mapping stage; indices are never guessed for those devices.
 
-export const GAMEPAD_CALIBRATION = Object.freeze({
+export const GAMEPAD_CALIBRATION = {
   triggerInner: 0.03,
   triggerOuter: 0.98,
   stickInner: 0.08,
@@ -11,7 +11,7 @@ export const GAMEPAD_CALIBRATION = Object.freeze({
   digitalSteerRiseSeconds: 0.20,
   digitalSteerReleaseSeconds: 0.12,
   menuAxisThreshold: 0.65
-});
+};
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
