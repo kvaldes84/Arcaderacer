@@ -1,5 +1,5 @@
 import { CONFIG, getTrafficVehicleSpec } from '../config.js';
-import { createTrafficVehicle } from '../vehicles.js';
+import { createTrafficVehicle, disposeTrafficVehicleInstance } from '../vehicles.js';
 import { Physics } from '../physics.js';
 import { createRng, seededRange } from '../rng/mulberry32.js';
 import { getBumpJumpDifficulty } from './DifficultyCurve.js';
@@ -38,6 +38,7 @@ export class BumpJumpEnemies {
       car.model.visible = false;
       car.speed = 0;
       car.physics.reset();
+      disposeTrafficVehicleInstance(car.model);
       this.scene.remove?.(car.model);
     }
     this.pool.length = 0;
@@ -442,6 +443,7 @@ export class BumpJumpEnemies {
     if (activeIndex >= 0) this.active.splice(activeIndex, 1);
     const poolIndex = this.pool.indexOf(car);
     if (poolIndex >= 0) this.pool.splice(poolIndex, 1);
+    disposeTrafficVehicleInstance(car.model);
     this.scene.remove?.(car.model);
   }
 
