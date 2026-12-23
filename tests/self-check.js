@@ -2302,7 +2302,10 @@ function checkBumpJumpDifficultyCurve() {
   }
   const boundary = getBumpJumpDifficulty(maxDistance * 0.2);
   assert.equal(boundary.stage, 2, 'each 20 percent boundary advances to the next stage');
-  assert.equal(getBumpJumpDifficulty(maxDistance * 0.8).stage, 5);
+  const stageFiveProgress = getBumpJumpDifficulty(maxDistance * 0.85);
+  assert.equal(stageFiveProgress.stage, 5);
+  assert.ok(stageFiveProgress.distanceToNext > 0,
+    'stage five still shows remaining distance until the 100 percent cap');
   const capped = getBumpJumpDifficulty(maxDistance * 1.5);
   assert.equal(capped.stage, 5, 'difficulty remains at stage five beyond the cap');
   assert.equal(capped.capped, true);
