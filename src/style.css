@@ -292,7 +292,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   background:linear-gradient(180deg,#ffb45f 0%,#f06b3f 100%);
   box-shadow:inset 0 3px 0 #ffffffa8,inset 0 -4px 0 #5b1c3d88,5px 6px 0 #070a16;
   clip-path:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,32px 100%,22px calc(100% + 8px),18px 100%,8px 100%,0 calc(100% - 8px));
-  transform:translate(-12%,-100%);transform-origin:22% 100%;pointer-events:none;white-space:nowrap;
+  transform:translateY(-100%);transform-origin:18px 100%;pointer-events:none;white-space:nowrap;
   font-family:Impact,"Arial Black",system-ui,sans-serif;font-size:clamp(8px,1.05vw,13px);
   font-style:italic;font-weight:1000;letter-spacing:.35px;line-height:1.15;
   text-shadow:1px 1px 0 #17182d,-1px -1px 0 #17182d,1px -1px 0 #17182d,-1px 1px 0 #17182d,0 2px 2px #17182d;
@@ -306,8 +306,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #bump-jump-driver-bubble[data-scenario="mile"]{background:linear-gradient(180deg,#a4fff1 0%,#22aebc 100%)}
 #bump-jump-driver-bubble.is-entering{animation:driver-bubble-pop-in .25s cubic-bezier(.16,.84,.25,1) both}
 #bump-jump-driver-bubble.is-exiting{animation:driver-bubble-pop-out .15s cubic-bezier(.5,0,.85,.25) both}
-@keyframes driver-bubble-pop-in{from{opacity:0;transform:translate(-12%,-100%) scale(.22)}to{opacity:1;transform:translate(-12%,-100%) scale(1)}}
-@keyframes driver-bubble-pop-out{from{opacity:1;transform:translate(-12%,-100%) scale(1)}to{opacity:0;transform:translate(-12%,-100%) scale(.18)}}
+@keyframes driver-bubble-pop-in{from{opacity:0;transform:translateY(-100%) scale(.22)}to{opacity:1;transform:translateY(-100%) scale(1)}}
+@keyframes driver-bubble-pop-out{from{opacity:1;transform:translate(-12%,-100%) scale(1)}to{opacity:0;transform:translateY(-100%) scale(.18)}}
 .reduced-motion #bump-jump-driver-bubble.is-entering{animation:driver-bubble-fade-in .25s ease-out both}
 .reduced-motion #bump-jump-driver-bubble.is-exiting{animation:driver-bubble-fade-out .15s ease-in both}
 @keyframes driver-bubble-fade-in{from{opacity:0}to{opacity:1}}
