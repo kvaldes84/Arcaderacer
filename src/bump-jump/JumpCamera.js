@@ -308,9 +308,12 @@ export class BumpJumpCamera {
       for (const height of [...new Set(heightValues)]) {
         for (const pitch of [...new Set(pitchValues)]) {
           const candidate = { ...target, distance, height, pitch };
+          const landingPhase = target.phase === 'SETTLE' ||
+            (target.phase === 'FALL' &&
+              (target.phaseProgress || 0) > this.config.FALL_DIVE_START_PROGRESS);
           const score = Math.abs(distance - target.distance) * 2.5 +
-            Math.abs(height - target.height) * 1.2 +
-            Math.abs(pitch - target.pitch) * 0.035;
+            Math.abs(height - target.height) * (landingPhase ? 8 : 4) +
+            Math.abs(pitch - target.pitch) * (landingPhase ? 2.0 : 0.035);
           candidates.push({ ...candidate, score });
         }
       }
