@@ -19,11 +19,6 @@ import {
 const alignUp = (value, interval) => Math.ceil(value / interval - 1e-10) * interval;
 const JUMP_HAZARD_TYPES = new Set(['washedOutBridge', 'linkedBridgeJumps']);
 const HAZARD_LOOKAHEAD_MULTIPLIER = 36;
-// Temporary live-test override: exercise the complete Stage 7 hazard mix
-// immediately after mile 2. Remove after the user verifies every road piece.
-const TEST_ROAD_HAZARD_START_MILE = 2;
-const TEST_ROAD_HAZARD_TIER = 7;
-
 function disposePiece(group) {
   if (!group) return;
   group.traverse(node => {
@@ -251,7 +246,7 @@ export class BumpJumpRoadSystem {
     this.history = [];
     this.previewComplete = false;
     this.pathZonesDirty = false;
-    this.stageFiveEntry = 0;
+    this.stageFourEntry = 0;
     this.nextWarningZ = Infinity;
     this.lastPlanned = null;
     this.lastOccurrenceByType = new Map();
@@ -264,18 +259,25 @@ export class BumpJumpRoadSystem {
     this.random = createSeededRandom(this.seed);
     this.metrics = getBumpJumpRoadRuntimeMetrics();
 
-    // Temporary test start replaces the production Stage 5 gate only for
-    // this verification build. The Stage 7 tier enables all five hazard types.
-    this.stageFiveEntry = TEST_ROAD_HAZARD_START_MILE *
-      CONFIG.GAME.GAME_UNITS_PER_MILE;
-    this.testTierOverride = TEST_ROAD_HAZARD_TIER;
-    const tier = getRoadHazardTier(TEST_ROAD_HAZARD_TIER);
+    const stageFour = CONFIG.BUMP_JUMP.LEVELS.find(
+      level => level.id === 'stage-4'
+    );
+    if (!stageFour) return this.pathZones;
+
+    // Begin scheduling at the Stage 4 difficulty-progress boundary.
+    // Hazard variety and spacing now follow the live difficulty tier normally.
+    this.stageFourEntry = this.metrics.vMax *
+      CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS * stageFour.startProgress;
+    const tier = getRoadHazardTier(difficultyStageAt(this.stageFourEntry));
     if (!tier) return this.pathZones;
 
-    // Place the first warning immediately after mile 2 so the test
-    // encounter is reachable without driving through a long empty lead-in.
+    const initialSpacing = uniformBetween(
+      this.random,
+      tier.minSpacingMultiplier * this.metrics.u,
+      tier.maxSpacingMultiplier * this.metrics.u
+    );
     this.nextWarningZ = alignUp(
-      this.stageFiveEntry + CONFIG.ROAD.SEGMENT_LENGTH,
+      this.stageFourEntry + initialSpacing,
       CONFIG.ROAD.SEGMENT_LENGTH
     );
     this.planAhead(0);
@@ -405,19 +407,17 @@ export class BumpJumpRoadSystem {
   }
 
   planAhead(distance) {
-    if (!this.metrics || !this.random || !Number.isFinite(this.stageFiveEntry)) return;
+    if (!this.metrics || !this.random || !Number.isFinite(this.stageFourEntry)) return;
     const lookAhead = HAZARD_LOOKAHEAD_MULTIPLIER * this.metrics.u;
     const targetZ = Math.max(
-      this.stageFiveEntry + lookAhead,
+      this.stageFourEntry + lookAhead,
       distance + lookAhead
     );
     let guard = 0;
 
     while (this.nextWarningZ <= targetZ && guard++ < 32) {
       const stage = difficultyStageAt(this.nextWarningZ);
-      const tier = getRoadHazardTier(
-        this.testTierOverride || stage
-      );
+      const tier = getRoadHazardTier(stage);
       if (!tier) break;
       let warningZ = this.nextWarningZ;
       const excluded = new Set();
@@ -441,9 +441,7 @@ export class BumpJumpRoadSystem {
 
         const piece = this.addPiece(type, warningZ, group);
         const nextStage = difficultyStageAt(piece.zoneEndZ);
-        const nextTier = getRoadHazardTier(
-          this.testTierOverride || nextStage
-        ) || tier;
+        const nextTier = getRoadHazardTier(nextStage) || tier;
         const spacing = uniformBetween(
           this.random,
           nextTier.minSpacingMultiplier * this.metrics.u,
@@ -459,9 +457,7 @@ export class BumpJumpRoadSystem {
 
       if (!placed) {
         // An invalid layout after five attempts deliberately becomes open road.
-        const skipTier = getRoadHazardTier(
-          this.testTierOverride || difficultyStageAt(warningZ)
-        ) || tier;
+        const skipTier = getRoadHazardTier(difficultyStageAt(warningZ)) || tier;
         this.nextWarningZ = alignUp(
           warningZ + skipTier.minSpacingMultiplier * this.metrics.u,
           CONFIG.ROAD.SEGMENT_LENGTH

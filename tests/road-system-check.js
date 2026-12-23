@@ -11,6 +11,7 @@ import {
 } from '../src/bump-jump/EnemyField.js';
 import { BumpJumpController } from '../src/bump-jump/JumpController.js';
 import { BumpJumpInteractions } from '../src/bump-jump/JumpInteractions.js';
+import { getRoadHazardTier } from '../src/bump-jump/RoadHazardPlanner.js';
 import {
   createRockFieldPiece,
   createNarrowBridgePiece,
@@ -98,7 +99,20 @@ for (const name of ['roadMesh', 'shoulder', 'strips', 'edge', 'dashes', 'barrier
     name + ' remains visible when no Bump & Jump hazard is active');
 }
 
-const testStart = 2 * CONFIG.GAME.GAME_UNITS_PER_MILE;
+const stageFour = CONFIG.BUMP_JUMP.LEVELS.find(
+  level => level.id === 'stage-4'
+);
+assert.ok(stageFour, 'Stage 4 difficulty boundary exists');
+const testStart = metrics.vMax *
+  CONFIG.BUMP_JUMP.DIFFICULTY_MAX_SECONDS * stageFour.startProgress;
+const stageFourTier = getRoadHazardTier(
+  Math.min(10, 1 + Math.floor(testStart / CONFIG.GAME.GAME_UNITS_PER_MILE))
+);
+assert.ok(stageFourTier);
+assert.equal(stageFourTier.weights.linkedBridgeJumps, 0,
+  'linked bridge jumps remain locked until Stage 7');
+assert.ok(getRoadHazardTier(7).weights.linkedBridgeJumps > 0,
+  'linked bridge jumps unlock at Stage 7');
 const scene = new THREE.Scene();
 const road = new BumpJumpRoadSystem(scene);
 
@@ -114,14 +128,13 @@ for (let seed = 1; seed <= 64; seed++) {
 }
 assert.notEqual(rockSeed, null, 'the seeded scheduler can produce a rock field');
 
-// The temporary Stage 7 test tier must make every hazard type reachable
-// from the mile-2 test start, including linked bridge jumps.
+// Stage 4's normal weighted tier includes the first four hazards.
+// Linked bridge jumps retain their existing Stage 7 unlock.
 const expectedHazards = new Set([
   'rockField',
   'narrowBridge',
   'washedOutRoad',
-  'washedOutBridge',
-  'linkedBridgeJumps'
+  'washedOutBridge'
 ]);
 const observedHazards = new Set();
 for (let seed = 1; seed <= 256 && observedHazards.size < expectedHazards.size; seed++) {
@@ -129,15 +142,15 @@ for (let seed = 1; seed <= 256 && observedHazards.size < expectedHazards.size; s
   for (const piece of road.pieces) observedHazards.add(piece.type);
 }
 assert.deepEqual([...observedHazards].sort(), [...expectedHazards].sort(),
-  'all five road hazard types can be selected by the mile-2 test scheduler');
+  'all four Stage 4 hazard types can be selected by the production scheduler');
 
 road.reset(rockSeed);
 const zones = road.getPathZones();
-assert.ok(zones.length >= 1, 'the mile-2 test scheduler creates a road hazard preview');
+assert.ok(zones.length >= 1, 'the Stage 4 scheduler creates a road hazard preview');
 assert.equal(zones.length, road.pieces.length);
 for (const piece of road.pieces) {
   assert.ok(piece.warningZ >= testStart,
-    'temporary live-test hazards begin at or after mile 2');
+    'production hazards begin at or after the Stage 4 progress boundary');
   assert.equal(piece.warningZ % CONFIG.ROAD.SEGMENT_LENGTH, 0,
     'each piece starts on a recycled road-segment boundary');
   assert.equal(piece.zoneEndZ % CONFIG.ROAD.SEGMENT_LENGTH, 0,
