@@ -122,9 +122,10 @@ export class AudioEngine {
 
     // Chord bed: four-bar harmonic rhythm; filtered/quiet in the intro and
     // breakdown, wider and brighter in the drops.
+    const outro = section === 7 && sectionBar >= 12;
     const padSections = section === 0 || section === 1 || section === 2 ||
       section === 3 || section === 4 || section === 5 || section === 6 || section === 7;
-    if (padSections && (section !== 0 || sectionBar >= 8) &&
+    if (padSections && !outro && (section !== 0 || sectionBar >= 8) &&
         !(section === 5 && sectionBar < 4)) {
       const padLevel = section === 5 ? 0.018 : (section === 3 || section === 7 ? 0.026 : 0.014);
       for (let i = 0; i < chord.length; i++) {
@@ -136,7 +137,7 @@ export class AudioEngine {
     // Sub-bass: a round sine foundation on the offbeats, leaving the kick's
     // initial transient clear. Root/fifth movement follows the chord changes.
     const subPattern = [0, 7, 0, 12, 0, 7, 10, 7];
-    if (section >= 1 && section !== 5 && section !== 0) {
+    if (section >= 1 && section !== 5 && section !== 0 && !outro) {
       for (let step = 0; step < 8; step++) {
         if (step % 2 === 0) continue;
         const midi = root - 12 + subPattern[step];
@@ -157,8 +158,8 @@ export class AudioEngine {
       [0, 0, 7, 10, 0, 12, 7, 10],
       [0, 12, 7, 10, 0, 7, 12, 10]
     ];
-    if (section === 1 || section === 2 || section === 3 || section === 4 ||
-        section === 6 || section === 7) {
+    if (!outro && (section === 1 || section === 2 || section === 3 || section === 4 ||
+        section === 6 || section === 7)) {
       const pattern = bassPatterns[section === 1 ? 0 : section === 2 ? 1 : section === 4 ? 2 : 3];
       for (let step = 0; step < 16; step++) {
         if (step % 4 === 0) continue;
@@ -179,7 +180,7 @@ export class AudioEngine {
           section === 3 || section === 7 ? 0.082 : 0.058, 1850);
       }
     }
-    const hatLevel = section === 0 ? 0.009 : section === 5 ? 0.006 :
+    const hatLevel = section === 0 || outro ? 0.009 : section === 5 ? 0.006 :
       (section === 3 || section === 7 ? 0.026 : 0.016);
     for (let step = 0; step < 8; step++) {
       if (section === 5 && sectionBar < 8) continue;
@@ -204,7 +205,7 @@ export class AudioEngine {
     const hook = hooks[Math.floor(bar / 4) % hooks.length];
     const melodyActive = section === 2 || section === 3 || section === 4 ||
       section === 6 || section === 7;
-    if (melodyActive && (section !== 2 || sectionBar >= 8)) {
+    if (melodyActive && !outro && (section !== 2 || sectionBar >= 8)) {
       for (let step = 0; step < 8; step++) {
         if (section === 4 && step === 0) continue;
         if (section === 6 && step % 2 === 0 && sectionBar < 12) continue;
@@ -310,12 +311,12 @@ export class AudioEngine {
     oscillator.frequency.exponentialRampToValueAtTime(43, when + 0.145);
     envelope.gain.setValueAtTime(0.0001, when);
     envelope.gain.linearRampToValueAtTime(0.19, when + 0.004);
-    envelope.gain.exponentialRampToValueAtTime(0.001, when + 0.22);
+    envelope.gain.exponentialRampToValueAtTime(0.001, when + 0.17);
     oscillator.connect(envelope);
     envelope.connect(this.musicBus);
     this.trackMusicNode(oscillator);
     oscillator.start(when);
-    oscillator.stop(when + 0.2);
+    oscillator.stop(when + 0.18);
   }
 
   playMusicNoise(when, duration, volume, cutoff) {
