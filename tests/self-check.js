@@ -17,6 +17,7 @@ import { speedToDisplayMph } from '../src/hud.js';
 import { mapPhysicalControl, Input } from '../src/input.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
 import { BumpJumpCollisionSystem } from '../src/bump-jump/CollisionSystem.js';
+import { BumpJumpController } from '../src/bump-jump/JumpController.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -1520,7 +1521,8 @@ function checkPointerReleaseRecovery() {
   const previousNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const win = new FakeEventTarget();
   const controls = [
-    new FakeControl('left'), new FakeControl('right'), new FakeControl('brake')
+    new FakeControl('left'), new FakeControl('right'),
+    new FakeControl('brake'), new FakeControl('jump')
   ];
   globalThis.window = win;
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => null } });
@@ -1566,6 +1568,20 @@ function checkPointerReleaseRecovery() {
       'keyboard steering remains functional after pointer cleanup');
     win.dispatch('keyup', { code: 'ArrowLeft' });
     assert.equal(input.update().right, false);
+
+    const jump = controls.find(control => control.dataset.control === 'jump');
+    jump.dispatch('pointerdown', { pointerId: 15 });
+    assert.equal(input.update().jump, true,
+      'the touch jump button holds the jump input');
+    win.dispatch('pointerup', { pointerId: 15 });
+    assert.equal(input.update().jump, false,
+      'releasing the touch jump button clears the jump input');
+    win.dispatch('keydown', { code: 'Space' });
+    assert.equal(input.update().jump, true,
+      'Space activates the jump input');
+    win.dispatch('keyup', { code: 'Space' });
+    assert.equal(input.update().jump, false,
+      'releasing Space clears the jump input');
   } finally {
     globalThis.window = previousWindow;
     globalThis.document = previousDocument;
@@ -1581,6 +1597,8 @@ function checkPhysicalSteeringMapping() {
     'a physical right press must map to the negative world axis seen on the right side of the screen');
   assert.equal(mapPhysicalControl('brake'), 'brake',
     'non-directional controls must remain unchanged');
+  assert.equal(mapPhysicalControl('jump'), 'jump',
+    'the jump action remains independent of steering-axis conversion');
 
   const input = readFileSync('src/input.js', 'utf8');
   assert.match(input, /pointers\.set\(e\.pointerId,\{control:mapPhysicalControl\(el\.dataset\.control\),element:el\}\)/,
@@ -1589,6 +1607,10 @@ function checkPhysicalSteeringMapping() {
     'gamepad left input must use the same steering conversion');
   assert.match(input, /this\.state\[mapPhysicalControl\('right'\)\]/,
     'gamepad right input must use the same steering conversion');
+  assert.match(input, /Space:'jump'/,
+    'Space is the keyboard jump binding');
+  assert.match(input, /this\.state\.jump\|\|=!!p\.buttons\[0\]\?\.pressed/,
+    'the gamepad south/A button activates jump');
 }
 
 function checkControlMappingTrackResetAndTrafficVisibility() {
@@ -1799,6 +1821,110 @@ function checkBumpJumpEnemyField() {
   assert.equal(fourthMileBatch.length, 4, 'subsequent miles continue to add four opponents');
   assert.equal(fourthMileBatch[3].vehicleType, 'semi', 'each later batch ends with a semi');
   assert.ok(first.getActive().includes(opening[0]), 'existing opponents persist between mile batches');
+}
+
+function checkBumpJumpOffscreenCleanup() {
+  const removedModels = [];
+  const scene = { add() {}, remove(model) { removedModels.push(model); } };
+  const field = new BumpJumpEnemies([], scene);
+  const spawned = field.reset({ seed: 0x10F5C4E, distance: 0, speed: 55 });
+  const target = spawned[0];
+  assert.ok(target, 'an opponent exists for the off-screen lifecycle test');
+
+  // Before the player leaves the opponent's spawn mile, off-screen time does not count.
+  field.updateOffscreenLifecycle(25, 0, () => false);
+  assert.equal(target.bumpJumpAI.offscreenSeconds, 0,
+    'the 10-second timer begins only after the player leaves the spawn mile');
+
+  const nextMile = CONFIG.GAME.GAME_UNITS_PER_MILE;
+  field.updateOffscreenLifecycle(9.5, nextMile, () => false);
+  approx(target.bumpJumpAI.offscreenSeconds, 9.5);
+  field.updateOffscreenLifecycle(1 / 60, nextMile, () => true);
+  assert.equal(target.bumpJumpAI.offscreenSeconds, 0,
+    'being visible again resets the off-screen timer');
+
+  field.updateOffscreenLifecycle(9.5, nextMile, () => false);
+  field.updateOffscreenLifecycle(0.49, nextMile, () => false);
+  assert.ok(field.getActive().includes(target),
+    'an opponent remains active until it has spent a full ten seconds off-screen');
+  field.updateOffscreenLifecycle(0.02, nextMile, () => false);
+  assert.ok(!field.getActive().includes(target),
+    'an opponent is removed after ten continuous off-screen seconds');
+  assert.equal(target.bumpJumpActive, false);
+  assert.equal(target.bumpJumpRemoved, true);
+  assert.equal(target.model.visible, false);
+  assert.ok(!field.pool.includes(target),
+    'a removed opponent no longer occupies the Bump & Jump pool');
+  assert.equal(removedModels.filter(model => model === target.model).length, 1,
+    'the removed opponent model is detached from the scene exactly once');
+}
+
+function checkBumpJumpCoreJump() {
+  const config = CONFIG.BUMP_JUMP.JUMP;
+  const controller = new BumpJumpController();
+  const speed = config.MIN_SPEED + 8;
+  const displayGate = speedToDisplayMph(config.MIN_SPEED, CONFIG.GAME.GAME_UNITS_PER_MILE);
+  assert.equal(displayGate, 31,
+    'the 25 m/s jump gate is approximately 31 displayed mph');
+  assert.equal(controller.canJump(config.MIN_SPEED - 0.01), false,
+    'jumping is blocked below the minimum speed');
+  assert.equal(controller.canJump(config.MIN_SPEED), true,
+    'the minimum speed itself qualifies for a jump');
+
+  const rejected = controller.update(1 / 60, config.MIN_SPEED - 1, true);
+  assert.equal(rejected.launched, false,
+    'holding jump below the speed gate cannot launch');
+  const heldPastGate = controller.update(1 / 60, speed, true);
+  assert.equal(heldPastGate.launched, false,
+    'a held key does not auto-trigger when speed later crosses the gate');
+  controller.update(1 / 60, speed, false);
+
+  const launch = controller.update(1 / 60, speed, true);
+  assert.equal(launch.launched, true,
+    'a fresh jump press launches once the speed gate is satisfied');
+  assert.equal(launch.inAir, true);
+  const takeoffSpeed = launch.preserveSpeed;
+  assert.equal(takeoffSpeed, speed);
+
+  // The apex occurs halfway through the fixed three-second trajectory.
+  for (let frame = 1; frame < 90; frame++) {
+    const state = controller.update(1 / 60, speed - 4, true);
+    assert.equal(state.preserveSpeed, takeoffSpeed,
+      'forward speed remains locked to takeoff speed throughout ascent');
+  }
+  approx(controller.elapsed, config.DURATION_SECONDS / 2);
+  approx(controller.height, config.MAX_HEIGHT);
+  approx(controller.height, 20 * 0.3048);
+  assert.equal(config.DURATION_SECONDS, 3,
+    'the hop lasts three seconds from takeoff to landing');
+
+  for (let frame = 90; frame < 180; frame++) {
+    const state = controller.update(1 / 60, speed - 4, true);
+    assert.equal(state.preserveSpeed, takeoffSpeed,
+      'forward speed remains locked to takeoff speed throughout descent');
+  }
+  assert.equal(controller.airborne, false,
+    'the controller returns to ground state at the end of the three-second hop');
+  assert.equal(controller.height, 0,
+    'the parabolic trajectory lands back at road height');
+  assert.equal(controller.cooldownRemaining, config.COOLDOWN_SECONDS,
+    'landing starts the configured one-second cooldown');
+  assert.equal(controller.canJump(speed), false,
+    'a second jump is blocked during cooldown');
+  assert.ok(config.AIR_STEERING_MULTIPLIER > 0 &&
+    config.AIR_STEERING_MULTIPLIER < 1,
+    'air steering is available but reduced relative to ground steering');
+
+  for (let frame = 0; frame < 59; frame++) {
+    controller.update(1 / 60, speed, false);
+    assert.equal(controller.canJump(speed), false,
+      'jump remains locked during the cooldown');
+  }
+  controller.update(1 / 60, speed, false);
+  assert.equal(controller.canJump(speed), true,
+    'jump becomes ready after the full cooldown');
+  assert.equal(controller.update(1 / 60, speed, true).launched, true,
+    'a fresh press can launch after cooldown expires');
 }
 
 function checkBumpJumpCollisionResponses() {
@@ -2050,7 +2176,8 @@ function checkPureSimulationAndSeedDeterminism() {
     'src/ai/NpcDriver.js', 'src/ai/NpcPlanner.js',
     'src/ai/YoYoGovernor.js', 'src/race/LockedIn.js', 'src/bonus/TimeBank.js',
     'src/scoring/CupState.js', 'src/rng/mulberry32.js',
-    'src/events/EventBus.js', 'src/physics.js', 'src/bump-jump/EnemyField.js', 'src/bump-jump/CollisionSystem.js'
+    'src/events/EventBus.js', 'src/physics.js', 'src/bump-jump/EnemyField.js',
+    'src/bump-jump/CollisionSystem.js', 'src/bump-jump/JumpController.js'
   ];
   for (const path of pureFiles) {
     const source = readFileSync(path, 'utf8');
@@ -2147,7 +2274,7 @@ function checkUiMarkupAndMobileRules() {
   const ids = [
     'start-button', 'endless-button', 'difficulty', 'pause', 'resume', 'mute',
     'cup-countdown', 'cup-screen-next', 'placement-badge',
-    'rank-place', 'rank-total', 'elimination-toast'
+    'rank-place', 'rank-total', 'elimination-toast', 'jump-indicator'
   ];
   for (const id of ids) assert.match(html, new RegExp('id="' + id + '"'));
   const game = readFileSync('src/game.js', 'utf8');
@@ -2170,6 +2297,14 @@ function checkUiMarkupAndMobileRules() {
   assert.match(css, /user-select:none/);
   assert.match(css, /min-width:60px|min-width:48px/);
   assert.match(css, /pointer-events:auto/);
+  assert.match(html, /data-control="jump"/,
+    'mobile controls include a dedicated jump button');
+  assert.match(game, /new BumpJumpEnemies\(\[\], this\.scene\)/,
+    'Bump & Jump opponents use an isolated pool separate from shared traffic');
+  assert.match(game, /new BumpJumpController\(\)/,
+    'the jump controller is created specifically for Bump & Jump');
+  assert.match(css, /#game\.bump-jump-mode #touch-controls \\[data-control="jump"\\]\\{display:grid\\}/,
+    'the touch jump button is visible only in Bump & Jump');
 }
 
 async function checkHeadlessFastForward() {
@@ -2232,6 +2367,8 @@ checkCupPointsValidationAndEvents();
 checkTrafficFleetModelsAndDimensions();
 checkVehicleAndSceneryGroundContact();
 checkBumpJumpEnemyField();
+checkBumpJumpOffscreenCleanup();
+checkBumpJumpCoreJump();
 checkBumpJumpCollisionResponses();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
