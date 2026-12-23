@@ -144,7 +144,7 @@ function makeLoftGeometry(stations, ownedGeometries) {
     const baseA = stationIndex * 10;
     const baseB = (stationIndex + 1) * 10;
     for (let edge = 0; edge < 10; edge++) {
-      const isSideGlass = (edge === 2 || edge === 5) && sMid >= 0.34 && sMid <= 0.62;
+      const isSideGlass = (edge === 2 || edge === 5) && sMid >= 0.34 && sMid <= 0.70;
       const isRoofGlass = (edge === 3 || edge === 4) &&
         ((sMid >= 0.34 && sMid <= 0.44) ||
          (sMid >= 0.44 && sMid <= 0.56) ||
@@ -161,23 +161,20 @@ function makeLoftGeometry(stations, ownedGeometries) {
   }
 
   // Closed front and rear end caps; each cap is triangulated around a centre point.
-  const appendCap = section => {
+  const appendCap = (section, ringBase, reverse) => {
     const centreIndex = positions.length / 3;
     const centre = [0, section[4][1] * 0.55 + section[9][1] * 0.45, section[0][2]];
     positions.push(...centre);
     for (let i = 0; i < 10; i++) {
       const next = (i + 1) % 10;
-      indices.push(centreIndex, i, next);
+      indices.push(centreIndex,
+        ringBase + (reverse ? next : i),
+        ringBase + (reverse ? i : next));
     }
   };
-  // The loft ends at the original 17 fixed stations; cap vertex indices are appended after it.
-  appendCap(sections[0]);
-  const firstCapCenter = positions.length / 3 - 1;
-  for (let i = 0; i < 10; i++) indices.push(firstCapCenter, (i + 1) % 10, i);
-  appendCap(sections[sections.length - 1]);
-  const lastCapCenter = positions.length / 3 - 1;
-  const lastBase = (sections.length - 1) * 10;
-  for (let i = 0; i < 10; i++) indices.push(lastCapCenter, lastBase + i, lastBase + ((i + 1) % 10));
+  // Preserve the exact front/rear station rings and close each end once.
+  appendCap(sections[0], 0, true);
+  appendCap(sections[sections.length - 1], (sections.length - 1) * 10, false);
 
   const geometry = geometryFromFaces(positions, indices);
   ownedGeometries.push(geometry);
@@ -286,7 +283,7 @@ function pointAt(station, index) {
 
 function sideRailPoint(station, side, index = 2, lift = 0.004) {
   const p = pointAt(station, index);
-  return [p[0] * side, p[1] + lift, p[2]];
+  return [Math.abs(p[0]) * side, p[1] + lift, p[2]];
 }
 
 function makeWheelArchPoints(side, axleZ) {
@@ -482,37 +479,37 @@ export function createCamaroIROCZ() {
 
   const frontFaceZ = LENGTH * (0.5 - 0.060);
   const rearFaceZ = LENGTH * (0.5 - 0.940);
-  const frontFasciaPanel = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.83, HEIGHT * 0.31, 0.035), materials.paint);
+  const frontFasciaPanel = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.98, LENGTH * 0.085, 0.035), materials.paint);
   ownedGeometries.push(frontFasciaPanel.geometry);
-  frontFasciaPanel.position.set(0, HEIGHT * 0.075, frontFaceZ - 0.018);
+  frontFasciaPanel.position.set(0, LENGTH * 0.078, frontFaceZ - 0.018);
   frontFasciaPanel.name = 'integrated-front-bumper-fascia';
   frontFascia.add(frontFasciaPanel);
-  const rearFasciaPanel = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.88, HEIGHT * 0.34, 0.035), materials.paint);
+  const rearFasciaPanel = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.96, LENGTH * 0.12, 0.035), materials.paint);
   ownedGeometries.push(rearFasciaPanel.geometry);
-  rearFasciaPanel.position.set(0, HEIGHT * 0.102, rearFaceZ + 0.018);
+  rearFasciaPanel.position.set(0, LENGTH * 0.095, rearFaceZ + 0.018);
   rearFasciaPanel.name = 'integrated-rear-bumper-fascia';
   rearFascia.add(rearFasciaPanel);
 
-  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.82, HEIGHT * 0.065, 0.075), materials.paint);
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.88, LENGTH * 0.045, 0.075), materials.paint);
   ownedGeometries.push(frontBumper.geometry);
-  frontBumper.position.set(0, HEIGHT * 0.042, LENGTH * 0.492);
+  frontBumper.position.set(0, LENGTH * 0.042, LENGTH * 0.492);
   frontBumper.name = 'integrated-body-colour-front-bumper';
   frontFascia.add(frontBumper);
-  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.88, HEIGHT * 0.08, 0.07), materials.paint);
+  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.90, LENGTH * 0.052, 0.07), materials.paint);
   ownedGeometries.push(rearBumper.geometry);
-  rearBumper.position.set(0, HEIGHT * 0.036, -LENGTH * 0.492);
+  rearBumper.position.set(0, LENGTH * 0.036, -LENGTH * 0.492);
   rearBumper.name = 'integrated-body-colour-rear-bumper';
   rearFascia.add(rearBumper);
 
-  const frontAirDam = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.91, HEIGHT * 0.075, 0.055), materials.black);
+  const frontAirDam = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.91, LENGTH * 0.040, 0.055), materials.black);
   ownedGeometries.push(frontAirDam.geometry);
-  frontAirDam.position.set(0, HEIGHT * 0.018, LENGTH * 0.483);
+  frontAirDam.position.set(0, LENGTH * 0.018, LENGTH * 0.483);
   frontAirDam.name = 'front-wraparound-air-dam';
   frontFascia.add(frontAirDam);
 
-  const rearValance = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.90, HEIGHT * 0.08, 0.05), materials.black);
+  const rearValance = new THREE.Mesh(new THREE.BoxGeometry(WIDTH * 0.90, LENGTH * 0.040, 0.05), materials.black);
   ownedGeometries.push(rearValance.geometry);
-  rearValance.position.set(0, HEIGHT * 0.018, -LENGTH * 0.483);
+  rearValance.position.set(0, LENGTH * 0.018, -LENGTH * 0.483);
   rearValance.name = 'rear-black-valance';
   rearFascia.add(rearValance);
 
@@ -628,12 +625,12 @@ export function createCamaroIROCZ() {
 
   const rearQuarterPanels = [];
   for (const side of [-1, 1]) {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.58), materials.paint);
-    ownedGeometries.push(panel.geometry);
-    panel.position.set(side * 0.82, 0.62, -1.78);
-    panel.name = 'painted-fastback-sail-panel';
-    body.add(panel);
-    rearQuarterPanels.push(panel);
+    const sail = makePatchFromPairs(STATIONS, station => {
+      if (station.s < 0.620 - 1e-8 || station.s > 0.700 + 1e-8) return null;
+      const points = sectionPoints(station);
+      return side < 0 ? [points[2], points[3]] : [points[5], points[6]];
+    }, materials.paint, body, ownedGeometries, side < 0 ? 'driver-painted-rear-sail-panel' : 'passenger-painted-rear-sail-panel');
+    if (sail) rearQuarterPanels.push(sail);
   }
 
   // The interior bulkhead, rear seat and parcel shelf close the visual void behind the hatch.
@@ -707,7 +704,7 @@ export function createCamaroIROCZ() {
   // Flush quad rectangular lamps: dark bezels are shallow, lenses sit proud of them.
   const headlights = [];
   const headlightHousings = [];
-  const headlightCenters = [-0.165 * LENGTH, -0.120 * LENGTH, 0.120 * LENGTH, 0.165 * LENGTH];
+  const headlightCenters = [-0.166 * LENGTH, -0.106 * LENGTH, 0.106 * LENGTH, 0.166 * LENGTH];
   for (const x of headlightCenters) {
     const housing = new THREE.Mesh(new THREE.BoxGeometry(LENGTH * 0.052, LENGTH * 0.035, 0.014), materials.black);
     ownedGeometries.push(housing.geometry);
@@ -926,10 +923,7 @@ export function createCamaroIROCZ() {
   ], 0.009, materials.dark, 'rear-bumper-step-crease', ownedGeometries);
 
   const tailPanelEdges = tailBandOutline;
-  const roofToHatchTransition = beam(cabin,
-    [-rearHatchTop.roofHalf, rearHatchTop.topY + 0.010, rearHatchTop.z],
-    [rearHatchTop.roofHalf, rearHatchTop.topY + 0.010, rearHatchTop.z],
-    0.048, 0.05, materials.paint, 'roof-to-hatch-hard-transition', ownedGeometries);
+  const roofToHatchTransition = rearHatchHeader;
 
   const shadowGeometry = new THREE.CircleGeometry(1, 32);
   ownedGeometries.push(shadowGeometry);
