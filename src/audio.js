@@ -263,6 +263,7 @@ export class AudioEngine {
     const filter = this.context.createBiquadFilter();
     const envelope = this.context.createGain();
     source.buffer = this.musicNoiseBuffer;
+    source.loop = true;
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(650 + amount * 900, when);
     filter.frequency.exponentialRampToValueAtTime(5200 + amount * 2200, when + duration);
