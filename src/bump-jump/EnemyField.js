@@ -129,9 +129,9 @@ export class BumpJumpEnemies {
     const baseCount = mileIndex === 0 ? CONFIG.BUMP_JUMP.ENEMIES.FIRST_MILE_COUNT :
       mileIndex === 1 ? CONFIG.BUMP_JUMP.ENEMIES.SECOND_MILE_COUNT :
       CONFIG.BUMP_JUMP.ENEMIES.LATER_MILE_COUNT;
-    const count = Math.max(baseCount, Math.ceil(baseCount * difficulty.enemyCountMultiplier));
-    const semiCount = mileIndex >= 2
-      ? Math.max(1, Math.ceil(count * difficulty.semiRatio)) : 0;
+    const count = clamp(Math.max(2, Math.ceil(baseCount * difficulty.enemyCountMultiplier)), 2, 4);
+    // Exactly one semi is included in each mile's opponent batch.
+    const semiCount = 1;
     const firstSemiIndex = count - semiCount;
     const lanes = CONFIG.TRAFFIC.LANES.slice();
     for (let i = lanes.length - 1; i > 0; i--) {
@@ -329,8 +329,7 @@ export class BumpJumpEnemies {
     while (player.distance >= this.nextSpawnDistance) {
       const spawnMile = Math.floor(player.distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
       this.spawnMileBatch(player.distance, spawnMile, player.speed, difficulty);
-      this.nextSpawnDistance += CONFIG.GAME.GAME_UNITS_PER_MILE *
-        difficulty.spawnIntervalMiles;
+      this.nextSpawnDistance += CONFIG.GAME.GAME_UNITS_PER_MILE;
       difficulty = getBumpJumpDifficulty(player.distance);
     }
 

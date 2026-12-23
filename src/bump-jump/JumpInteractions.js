@@ -40,7 +40,7 @@ export class BumpJumpInteractions {
   }
 
   destroyEnemy(enemy) {
-    if (!enemy || enemy.vehicleType === 'semi' || enemy.bumpJumpDestroyed) return false;
+    if (!enemy || enemy.bumpJumpDestroyed) return false;
     enemy.bumpJumpDestroyed = true;
     enemy.bumpJumpActive = false;
     if (enemy.model) enemy.model.visible = false;
@@ -122,8 +122,7 @@ export class BumpJumpInteractions {
       if (hazard.bumpJumpActive === false || hazard.bumpJumpDestroyed ||
           hazard.bumpJumpCleared) continue;
       for (const enemy of enemies) {
-        if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed ||
-            enemy.vehicleType === 'semi') continue;
+        if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
         if (this.horizontalContactAt(enemy, hazard)) this.destroyEnemy(enemy);
       }
     }

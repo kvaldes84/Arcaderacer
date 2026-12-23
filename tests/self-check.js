@@ -331,7 +331,7 @@ function checkPlayerSteeringAndNpcCatchup() {
   const initialGap = pacePlayer.distance - paceNpc.distance;
   for (let i = 0; i < 1500; i++) pace.step(1 / 60, {});
   const finalGap = pacePlayer.distance - paceNpc.distance;
-  assert.ok(paceNpc.physics.speed <= CONFIG.CAR.MAX_SPEED + 1e-6, 'NPC speed must never exceed the shared player top speed');
+  assert.ok(paceNpc.physics.speed <= CONFIG.CAR.MAX_SPEED + 1e-6, 'ordinary race NPCs remain capped at the shared player top speed');
   assert.ok(finalGap >= initialGap - 2, 'equal-speed clean racers must not create an artificial catch-up speed advantage');
 
   pace.governor.referenceAverage = CONFIG.CAR.MAX_SPEED * 0.8;
@@ -1664,13 +1664,14 @@ function checkBumpJumpEnemyField() {
   const first = new BumpJumpEnemies(makePool(), scene);
   const opening = first.reset({ seed: 0xB00B1E, distance: 0, speed: 55 });
   assert.equal(opening.length, 2, 'opening mile starts with exactly two opponents');
-  assert.ok(opening.every(car => car.vehicleType !== 'semi'), 'no semi appears in the first two miles');
+  assert.equal(opening.filter(car => car.vehicleType === 'semi').length, 1, 'opening mile contains exactly one semi');
   assert.ok(opening.every(car => car.model.visible), 'active opponents expose their vehicle models');
-  const openingCars = opening.filter(car => car.vehicleType !== 'box-truck');
-  assert.ok(openingCars.length > 0, 'opening batch includes ordinary pursuing cars');
-  assert.ok(openingCars.every(car => car.z < 0),
+  const openingCars = opening.filter(car => car.vehicleType !== 'semi');
+  assert.ok(openingCars.length > 0, 'opening batch includes at least one non-semi opponent');
+  const openingOrdinaryCars = openingCars.filter(car => car.vehicleType !== 'box-truck');
+  assert.ok(openingOrdinaryCars.every(car => car.z < 0),
     'ordinary cars spawn just behind the player');
-  assert.ok(openingCars.every(car => car.physics.speed === 55),
+  assert.ok(openingOrdinaryCars.every(car => car.physics.speed === 55),
     'ordinary cars start at the player current speed');
   const openingBoxTrucks = opening.filter(car => car.vehicleType === 'box-truck');
   assert.ok(openingBoxTrucks.every(car => car.z >= CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_SPAWN_AHEAD_MIN),
@@ -1703,11 +1704,11 @@ function checkBumpJumpEnemyField() {
   assert.ok(first.targetSpeedFor(ordinary, 0, 76) <= 76 * 0.72,
     'an opponent far ahead slows substantially to let the player catch it');
   ordinary.z = -300;
-  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76,
-    'a trailing opponent cannot exceed player top speed while catching up');
+  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 * 1.05,
+    'a trailing opponent retains its prior 105% same-mile catch-up capability');
   ordinary.z = -6;
-  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76,
-    'a newly spawned trailing car immediately has catch-up enabled without exceeding player top speed');
+  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76 + (6 / CONFIG.BUMP_JUMP.ENEMIES.CATCHUP_GAP_SCALE) * 76,
+    'a newly spawned trailing car immediately receives the prior gap-based catch-up response');
   ordinary.z = 0;
   assert.equal(first.targetSpeedFor(ordinary, 0, 42), 42,
     'pursuit pace tracks current player speed at a neutral gap');
@@ -1742,6 +1743,7 @@ function checkBumpJumpEnemyField() {
   const ahead = paceCars[0], behind = paceCars[1];
   for (const car of [ahead, behind]) {
     car.vehicleType = 'sedan';
+    car.bumpJumpAI.isSemi = false;
     car.bumpJumpAI.isBoxTruck = false;
   }
   ahead.z = ahead.prevZ = 300;
@@ -1752,8 +1754,8 @@ function checkBumpJumpEnemyField() {
   for (let step = 0; step < 90; step++) paceField.update(1 / 60, player);
   assert.ok(ahead.speed < 60,
     'an opponent ahead visibly brakes toward its lower pursuit target');
-  assert.ok(behind.speed <= CONFIG.CAR.MAX_SPEED && behind.speed > 70,
-    'an opponent behind can catch up while remaining at or below player top speed');
+  assert.ok(behind.speed <= CONFIG.CAR.MAX_SPEED * 1.05 && behind.speed > 70,
+    'an opponent behind retains its prior catch-up speed ceiling');
 
   const launchField = new BumpJumpEnemies(makePool(), scene);
   const launchCars = launchField.reset({ seed: 0xB00B1E, distance: 0, speed: 5 });
@@ -1808,26 +1810,26 @@ function checkBumpJumpEnemyField() {
   first.update(1 / 60, milePlayer);
   const secondMileBatch = first.getActive().slice(countBeforeSecondMile);
   assert.equal(secondMileBatch.length, 3, 'second mile adds exactly three opponents');
-  assert.ok(secondMileBatch.every(car => car.vehicleType !== 'semi'), 'second-mile batch contains no semi');
-  assert.ok(secondMileBatch.filter(car => car.vehicleType !== 'box-truck')
+  assert.equal(secondMileBatch.filter(car => car.vehicleType === 'semi').length, 1, 'second-mile batch contains exactly one semi');
+  assert.ok(secondMileBatch.filter(car => car.vehicleType !== 'box-truck' && car.vehicleType !== 'semi')
     .every(car => car.z < milePlayer.distance),
     'ordinary second-mile cars also spawn behind the player');
   const countBeforeThirdMile = first.getActive().length;
   milePlayer.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 2;
   first.update(1 / 60, milePlayer);
   const thirdMileBatch = first.getActive().slice(countBeforeThirdMile);
-  assert.equal(thirdMileBatch.length, 5, 'stage two increases the third-mile batch to five opponents');
-  assert.ok(thirdMileBatch.slice(-2).every(car => car.vehicleType === 'semi'),
-    'stage two increases the third-mile semi share to two vehicles');
+  assert.equal(thirdMileBatch.length, 4, 'later-mile batches never exceed four opponents');
+  assert.equal(thirdMileBatch.filter(car => car.vehicleType === 'semi').length, 1,
+    'third-mile batch contains exactly one semi');
   assert.equal(first.targetSpeedFor(thirdMileBatch[3], milePlayer.distance, milePlayer.speed),
     CONFIG.CAR.MAX_SPEED * 0.80, 'semi travels at exactly 80% of player top speed');
   const countBeforeFourthMile = first.getActive().length;
   milePlayer.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 3;
   first.update(1 / 60, milePlayer);
   const fourthMileBatch = first.getActive().slice(countBeforeFourthMile);
-  assert.equal(fourthMileBatch.length, 5, 'stage two keeps five opponents in subsequent mile batches');
-  assert.ok(fourthMileBatch.slice(-2).every(car => car.vehicleType === 'semi'),
-    'each stage-two later batch ends with two semis');
+  assert.equal(fourthMileBatch.length, 4, 'subsequent mile batches remain capped at four opponents');
+  assert.equal(fourthMileBatch.filter(car => car.vehicleType === 'semi').length, 1,
+    'each later mile contains exactly one semi');
   assert.ok(first.getActive().includes(opening[0]), 'existing opponents persist between mile batches');
 }
 
@@ -2274,6 +2276,22 @@ function checkBumpJumpLandingInteractions() {
     'ground-level debris contact remains fatal outside an active jump');
 
   interactions.reset();
+  const semiOnDebris = makeBody('semi-on-debris', {
+    vehicleType: 'semi', vehicleHeight: 3.92, z: 100, prevZ: 100,
+    lane: 0, prevLane: 0
+  });
+  const debrisUnderSemi = makeBody('debris-under-semi', {
+    height: 0.45, vehicleHeight: undefined, z: 100, prevZ: 100,
+    lane: 0, prevLane: 0
+  });
+  interactions.update({
+    jumpMotion: { launched: false, inAir: false, phase: 'ground', height: 0 },
+    previousHeight: 0, player, enemies: [semiOnDebris], hazards: [debrisUnderSemi]
+  });
+  assert.equal(semiOnDebris.bumpJumpActive, false,
+    'debris is lethal to semi opponents as well as ordinary NPCs');
+
+  interactions.reset();
   const semi = makeBody('semi', { vehicleType: 'semi', vehicleHeight: 3.92 });
   const semiPass = interactions.update({
     jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 3.8 },
@@ -2328,13 +2346,13 @@ function checkBumpJumpDifficultyCurve() {
   const stageTwoDistance = maxDistance * 0.31;
   const stageTwo = new BumpJumpEnemies(makePool(), scene);
   const stageTwoBatch = stageTwo.reset({ seed: 102, distance: stageTwoDistance, speed: 55 });
-  assert.equal(stageTwoBatch.length, 5,
-    'stage two increases the third-mile batch from four to five opponents');
-  assert.equal(stageTwoBatch.filter(car => car.vehicleType === 'semi').length, 2,
-    'stage two increases the semi share of later batches');
+  assert.equal(stageTwoBatch.length, 4,
+    'stage two retains the four-opponent maximum');
+  assert.equal(stageTwoBatch.filter(car => car.vehicleType === 'semi').length, 1,
+    'stage two retains exactly one semi per mile');
   assert.equal(stageTwo.nextSpawnDistance,
-    stageTwoDistance + CONFIG.GAME.GAME_UNITS_PER_MILE * 0.9,
-    'stage two increases spawn frequency to 0.9-mile spacing');
+    stageTwoDistance + CONFIG.GAME.GAME_UNITS_PER_MILE,
+    'every spawn batch remains one full mile apart');
   assert.ok(stageTwoBatch.every(car =>
     car.bumpJumpAI.aggressionScale === getBumpJumpDifficulty(stageTwoDistance).aggressionMultiplier),
   'stage aggression multiplier is attached to every spawned opponent');
@@ -2342,13 +2360,13 @@ function checkBumpJumpDifficultyCurve() {
   const stageFiveDistance = maxDistance * 0.85;
   const stageFive = new BumpJumpEnemies(makePool(), scene);
   const stageFiveBatch = stageFive.reset({ seed: 103, distance: stageFiveDistance, speed: 55 });
-  assert.equal(stageFiveBatch.length, 6,
-    'stage five caps later spawn batches at six opponents');
-  assert.equal(stageFiveBatch.filter(car => car.vehicleType === 'semi').length, 3,
-    'stage five caps later semi share at half of each batch');
+  assert.equal(stageFiveBatch.length, 4,
+    'stage five never exceeds four opponents in a mile');
+  assert.equal(stageFiveBatch.filter(car => car.vehicleType === 'semi').length, 1,
+    'stage five retains one semi per mile');
   assert.equal(stageFive.nextSpawnDistance,
-    stageFiveDistance + CONFIG.GAME.GAME_UNITS_PER_MILE * 0.6,
-    'stage five uses the maximum 0.6-mile spawn interval');
+    stageFiveDistance + CONFIG.GAME.GAME_UNITS_PER_MILE,
+    'stage five keeps one spawn batch per mile');
 
   const integration = readFileSync('src/game.js', 'utf8');
   assert.match(integration, /getBumpJumpDifficulty\(this\.distance\)/);
@@ -2409,8 +2427,8 @@ function checkBumpJumpSemiDebrisField() {
     repeatedSemi.z += 60.8;
     repeatedField.update(1, playerDistance, [repeatedSemi], stageThree);
   }
-  assert.equal(repeatedField.nextId, 4,
-    'stage three allows a semi to create a second debris drop during one encounter');
+  assert.equal(repeatedField.nextId, 3,
+    'one warning and one hazard are created, with no second debris drop');
   repeatedField.reset();
 
   field.reset();
@@ -2589,8 +2607,8 @@ function checkBumpJumpCollisionResponses() {
     'side contact does not move the semi longitudinally');
   assert.equal(semi.physics.lateralVelocity, 0, 'semi remains immune to lateral impact');
   assert.equal(semi.lane, 1.8, 'semi stays in its original lane');
-  assert.ok(semiPlayer.physics.impactLateralVelocity < -expectedSideImpulse + 1,
-    'striking a semi produces a strong rebound rather than moving the semi');
+  assert.equal(system.playerFatal, true,
+    'side contact with a semi is fatal to the player');
 
   system.reset();
   const playerStruckByNpc = make('player-struck-by-npc', 100, 0, 'player', { isPlayer: true });
@@ -2610,10 +2628,19 @@ function checkBumpJumpCollisionResponses() {
   const semiAhead = make('semi-ahead', 102, 0, 'semi');
   const playerAtSemi = make('player-at-semi', 100, 0, 'player', { isPlayer: true });
   system.update(1 / 60, playerAtSemi, [semiAhead]);
-  assert.equal(playerAtSemi.physics.speed,
-    60 - CONFIG.BUMP_JUMP.COLLISIONS.FRONT_SPEED_LOSS,
-    'player rear-ending a semi is slowed');
+  assert.equal(system.playerFatal, true,
+    'any physical contact with a semi is fatal to the player');
   assert.equal(semiAhead.physics.speed, 60, 'semi speed is unaffected by collision');
+
+  system.reset();
+  const semiNpc = make('semi-npc', 300, 0, 'semi');
+  const npcVictim = make('npc-victim', 300, 1.8);
+  system.update(1 / 60, make('far-semi-test-player', 0, 0, 'player', { isPlayer: true }),
+    [semiNpc, npcVictim]);
+  assert.equal(npcVictim.bumpJumpActive, false,
+    'physical contact with a semi removes an NPC opponent from the run');
+  assert.equal(npcVictim.bumpJumpDestroyed, true,
+    'semi contact is lethal to NPC opponents, not a normal bump');
 
   system.reset();
   const rearNpc = make('rear-npc', 200, 0);

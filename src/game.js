@@ -726,7 +726,10 @@ export class Game {
       return;
     }
     enemies = this.bumpJumpEnemies.getActive();
-    this.bumpJumpCollisions.update(dt, playerState, enemies);
+    if (this.bumpJumpCollisions.update(dt, playerState, enemies)) {
+      this.endBumpJump('SEMI');
+      return;
+    }
     this.distance = playerState.z;
     // Contact responses cannot bleed forward momentum during the committed hop.
     if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;

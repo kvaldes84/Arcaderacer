@@ -135,7 +135,7 @@ export class SemiDebrisField {
         this.semiDropState.set(semi, state);
       }
       state.repeatDistance = difficulty.debrisRepeatDistance;
-      if (state.dropCount >= difficulty.debrisDropsPerSemi) continue;
+      if (state.dropCount >= 1) continue;
       const gap = semi.z - playerDistance;
       if (gap > 0 && gap <= DEBRIS.TRIGGER_GAP &&
           playerDistance >= state.nextDropDistance) {
