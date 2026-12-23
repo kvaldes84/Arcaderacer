@@ -139,7 +139,7 @@ export class Input {
         left: false,
         right: false,
         brake: pad?.ready ? pad.brake : 0,
-        jump: false,
+        jump: pad?.ready ? pad.jump : false,
         // Existing physics stores lateral movement on the opposite world-space
         // sign. The controller's public steering value remains left-negative/right-positive.
         steer: pad?.ready ? -pad.steering : 0,
