@@ -481,4 +481,4 @@ export class BumpJumpCamera {
     this.camera.fov = pose.fov;
     this.camera.updateProjectionMatrix();
   }
-}}}
+}
