@@ -22,6 +22,7 @@ import { BumpJumpCollisionSystem } from '../src/bump-jump/CollisionSystem.js';
 import { BumpJumpController } from '../src/bump-jump/JumpController.js';
 import { BumpJumpCamera } from '../src/bump-jump/JumpCamera.js';
 import { BumpJumpInteractions } from '../src/bump-jump/JumpInteractions.js';
+import { SemiDebrisField } from '../src/bump-jump/SemiDebrisField.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -2289,6 +2290,54 @@ function checkBumpJumpLandingInteractions() {
   assert.match(integration, /bumpJumpInteractions\.update\(/);
   assert.match(integration, /jumpInteractions\.debrisCrash/);
 }
+function checkBumpJumpSemiDebrisField() {
+  const scene = {
+    children: new Set(),
+    add(model) { this.children.add(model); },
+    remove(model) { this.children.delete(model); }
+  };
+  const field = new SemiDebrisField(scene);
+  const semi = {
+    id: 'semi-stage7', vehicleType: 'semi', bumpJumpActive: true,
+    z: 300, lane: -2.5
+  };
+  field.update(1 / 60, 100, [semi]);
+  assert.equal(field.warnings.length, 1,
+    'a semi within the trigger gap starts one visible debris warning');
+  assert.equal(field.hazards.length, 0,
+    'debris is not active during the warning');
+  assert.equal(field.warnings[0].model.visible, true);
+  assert.equal(field.warnings[0].z, 100 + CONFIG.BUMP_JUMP.DEBRIS.TARGET_AHEAD);
+  field.update(CONFIG.BUMP_JUMP.DEBRIS.WARNING_SECONDS - 0.02, 100, [semi]);
+  assert.equal(field.hazards.length, 0,
+    'the warning remains visible until its full duration expires');
+  field.update(0.03, 100, [semi]);
+  assert.equal(field.warnings.length, 0);
+  assert.equal(field.hazards.length, 1,
+    'the warning converts into a live road debris hazard');
+  const hazard = field.hazards[0];
+  assert.equal(hazard.bumpJumpActive, true);
+  assert.equal(hazard.model.visible, true);
+  assert.equal(hazard.lane, semi.lane);
+  assert.equal(hazard.height, CONFIG.BUMP_JUMP.DEBRIS.HEIGHT);
+  field.update(1 / 60, 100, [semi]);
+  assert.equal(field.warnings.length, 0,
+    'each semi can drop only once during its encounter');
+  assert.equal(field.hazards.length, 1);
+  field.update(1 / 60, hazard.z + CONFIG.BUMP_JUMP.DEBRIS.CLEANUP_BEHIND + 1, [semi]);
+  assert.equal(field.hazards.length, 0,
+    'debris is removed after the player has passed it');
+  field.reset();
+  assert.equal(field.warnings.length, 0);
+  assert.equal(field.hazards.length, 0);
+  assert.equal(scene.children.size, 0,
+    'reset removes all warning and debris models from the scene');
+
+  const integration = readFileSync('src/game.js', 'utf8');
+  assert.match(integration, /new SemiDebrisField\(this\.scene\)/);
+  assert.match(integration, /bumpJumpDebris\.update\(dt, this\.distance, enemies\)/);
+  assert.match(integration, /this\.bumpJumpDebris\.reset\(\)/);
+}
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
   const airbornePlayer = {
@@ -2763,6 +2812,7 @@ checkBumpJumpOffscreenCleanup();
 checkBumpJumpCoreJump();
 checkBumpJumpPresentation();
 checkBumpJumpLandingInteractions();
+checkBumpJumpSemiDebrisField();
 checkBumpJumpCollisionResponses();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
