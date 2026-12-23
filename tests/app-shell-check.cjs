@@ -51,6 +51,10 @@ assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), '
 assert.ok(read('src/bump-jump/EnemyField.js').includes('spawnMileBatch(playerDistance, mileIndex, playerSpeed = 0,'), 'New opponents spawn in progressive mile batches');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('playerMile !== ai.spawnMile'), 'Catch-up is limited to the enemy spawn mile');
 assert.ok(read('src/config.js').includes('SEMI_SPEED_FRACTION: 0.70'), 'Semis are configured at 70% of player top speed');
+assert.ok(read('src/config.js').includes('LEVELS: Object.freeze(['), 'Bump & Jump progression is data-driven from centralized level configuration');
+assert.ok(read('src/config.js').includes('PLAN_INTERVAL_SECONDS: 0.10'), 'Bump & Jump AI planning cadence is centrally tunable');
+assert.ok(read('src/bump-jump/EnemyField.js').includes('disposeTrafficVehicleInstance(car.model)'), 'Bump & Jump cleanup releases per-instance vehicle resources');
+assert.ok(read('src/vehicles.js').includes('export function disposeTrafficVehicleInstance'), 'vehicle resource disposal is explicit and limited to owned resources');
 assert.ok(game.includes('this.bumpJumpEnemies?.pool || this.traffic.cars'), 'Expanded enemy pool is hidden when returning to title');
 assert.ok(read('src/hud.js').includes('updateBumpJump({'), 'Bump & Jump HUD updates score, speed and distance without timer or marker data');
 assert.ok(read('src/style.css').includes('#game.bump-jump-mode .timer'), 'Bump & Jump hides the legacy timer and mile gate HUD');
