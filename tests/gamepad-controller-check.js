@@ -80,6 +80,21 @@ function checkStandardControllerLifecycle() {
   assert.equal(controller.current.ready, true);
   assert.equal(controller.current.throttle, 0);
 
+  // Xbox A is standard-mapped button 0 and is the Bump & Jump action.
+  press(first, 0);
+  controller.updateFrame(1 / 60);
+  assert.equal(controller.current.jump, true,
+    'Xbox A sends a held jump signal after controller discovery');
+  assert.equal(actions.filter(item => item.type === 'confirm').length, 1,
+    'the A button remains the menu confirm action');
+  controller.updateFrame(1 / 60);
+  assert.equal(controller.current.jump, true, 'jump remains held while A is held');
+  assert.equal(actions.filter(item => item.type === 'confirm').length, 1,
+    'a held A button does not repeat the menu confirm edge');
+  release(first, 0);
+  controller.updateFrame(1 / 60);
+  assert.equal(controller.current.jump, false, 'jump releases when A is released');
+
   first.axes[0] = -0.98;
   press(first, 7, 0.505);
   press(first, 6, 0.505);
