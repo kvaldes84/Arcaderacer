@@ -151,8 +151,38 @@ export function createCar(color = 0xff315f, style = 0) {
   shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
   shadow.scale.set(1.05 * profile.track, 1.5 * profile.wheelbase, 1);
   root.add(shadow);
+
+  // Bright arcade-style ground reticle replaces the low-contrast shadow
+  // during Bump & Jump. It remains on the road plane as the car rises.
+  const jumpTarget = new THREE.Group();
+  const targetMaterials = [
+    new THREE.MeshBasicMaterial({ color: 0x42f5ff, transparent: true, opacity: 0.96, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xff4bd8, transparent: true, opacity: 0.92, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffe66d, transparent: true, opacity: 0.98, depthWrite: false })
+  ];
+  const addTargetRing = (radius, tube, material, arc = Math.PI * 2, rotation = 0) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 4, 40, arc), material);
+    ring.rotation.x = -Math.PI / 2;
+    ring.rotation.z = rotation;
+    jumpTarget.add(ring);
+  };
+  addTargetRing(1.58, 0.055, targetMaterials[0], Math.PI * 0.43, 0);
+  addTargetRing(1.58, 0.055, targetMaterials[0], Math.PI * 0.43, Math.PI / 2);
+  addTargetRing(1.08, 0.035, targetMaterials[1]);
+  addTargetRing(0.40, 0.045, targetMaterials[2]);
+  const targetBar = new THREE.BoxGeometry(0.12, 0.035, 0.64);
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    const tick = new THREE.Mesh(targetBar, targetMaterials[2]);
+    tick.rotation.y = angle;
+    tick.position.set(Math.sin(angle) * 1.83, 0, Math.cos(angle) * 1.83);
+    jumpTarget.add(tick);
+  }
+  jumpTarget.position.y = shadow.position.y + 0.025;
+  jumpTarget.visible = false;
+  root.add(jumpTarget);
+
   root.userData = {
-    wheels, body, profile, shadow,
+    wheels, body, profile, shadow, jumpTarget,
     shadowBaseY: shadow.position.y,
     shadowBaseScale: shadow.scale.clone(),
     shadowBaseOpacity: shadow.material.opacity,
@@ -543,8 +573,19 @@ export function animateCar(car, speed, steer, dt, jumpPose = null) {
   }
 
   const shadow = car.userData.shadow;
+  const jumpTarget = car.userData.jumpTarget;
   const shadowBaseScale = car.userData.shadowBaseScale;
+  if (jumpTarget) {
+    jumpTarget.visible = !!jumpPose;
+    if (jumpPose) {
+      const height = Math.max(0, jumpPose.height || 0);
+      const heightRatio = THREE.MathUtils.clamp(jumpPose.heightRatio || 0, 0, 1);
+      jumpTarget.position.y = car.userData.shadowBaseY - height + 0.025;
+      jumpTarget.scale.setScalar(1 + heightRatio * 0.42);
+    }
+  }
   if (shadow && shadowBaseScale) {
+    shadow.visible = !jumpPose;
     const baseY = car.userData.shadowBaseY;
     const baseOpacity = car.userData.shadowBaseOpacity;
     if (jumpPose) {
