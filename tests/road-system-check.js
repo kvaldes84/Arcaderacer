@@ -128,8 +128,20 @@ road.update({
   previousLateral: 0,
   enemies: [approachingSemi]
 });
+const timeToHazard = (clearPiece.hazardStartZ - clearPiece.warningZ) / metrics.vMax;
+approachingSemi.z += CONFIG.CAR.MAX_SPEED *
+  CONFIG.BUMP_JUMP.ENEMIES.SEMI_SPEED_FRACTION * timeToHazard;
+assert.ok(approachingSemi.z + approachingSemi.halfLength < clearPiece.hazardStartZ,
+  'the semi clears the hazard boundary before the player arrives');
+road.update({
+  distance: clearPiece.hazardStartZ - 1,
+  previousDistance: clearPiece.hazardStartZ - 2,
+  lateral: 0,
+  previousLateral: 0,
+  enemies: [approachingSemi]
+});
 assert.equal(clearPiece.suppressed, false,
-  'a semi that will clear the hazard before the player reaches it does not suppress the field');
+  'a semi that clears the hazard before the player reaches it does not suppress the field');
 
 // Existing traffic/debris in the field suppresses its boulders.
 road.reset(seed);
