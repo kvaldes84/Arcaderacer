@@ -2427,8 +2427,8 @@ function checkBumpJumpSemiDebrisField() {
     repeatedSemi.z += 60.8;
     repeatedField.update(1, playerDistance, [repeatedSemi], stageThree);
   }
-  assert.equal(repeatedField.nextId, 2,
-    'a semi creates only one debris drop during the entire encounter');
+  assert.equal(repeatedField.nextId, 3,
+    'one warning and one hazard are created, with no second debris drop');
   repeatedField.reset();
 
   field.reset();
