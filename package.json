@@ -7,7 +7,7 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "test": "node tests/self-check.js && node tests/gamepad-controller-check.js && node tests/app-shell-check.cjs",
+    "test": "node tests/self-check.js && node tests/gamepad-controller-check.js && node tests/app-shell-check.cjs && node tests/road-hazard-planner-check.js",
     "test:locked-in-sim": "node tests/locked-in-simulation.js",
     "start": "electron .",
     "dist": "electron-builder",
