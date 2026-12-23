@@ -89,6 +89,7 @@ console.log('App shell checks passed: PWA manifest, offline shell, iOS metadata,
 
 assert.ok(html.includes('id="bump-jump-tutorial"'), 'Bump & Jump should show first-mile bump, jump and semi instructions');
 assert.ok(html.includes('id="bump-jump-rear-warning"'), 'Bump & Jump should expose a rear-threat warning');
+assert.ok(html.includes('id="bump-jump-over-title"'), 'Bump & Jump crash screen should identify the crash cause');
 assert.ok(game.includes('updateBumpJumpRearWarning(enemies)'), 'Bump & Jump should track off-screen enemies behind the player');
 assert.ok(game.includes('this.distance < CONFIG.GAME.GAME_UNITS_PER_MILE'), 'First-mile instructions should end after mile one');
 assert.ok(game.includes('this.audio.jump()') && game.includes('this.audio.landing()'), 'Jump launch and landing should have dedicated sound hooks');
