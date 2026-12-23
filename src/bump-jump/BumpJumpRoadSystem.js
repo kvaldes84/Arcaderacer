@@ -194,8 +194,8 @@ function entityConflictsWithPiece(entity, piece, includeClearPathBlockage = fals
     return includeClearPathBlockage ? onSideBridge : !onSideBridge;
   }
 
-  // NPCs are not jump-capable. A required-jump gap occupied by an active
-  // vehicle or debris is suppressed rather than making that vehicle crash.
+  // A required-jump gap is not a ground route. NPCs are destroyed if they
+  // enter it; debris can still invalidate the scheduled piece before approach.
   return (data.gaps || []).some(gap =>
     overlapsLongitudinalRange(entity, warningZ, {
       start: gap.startZ,
@@ -204,12 +204,7 @@ function entityConflictsWithPiece(entity, piece, includeClearPathBlockage = fals
   );
 }
 
-function hasRoadConflict(piece, enemies, debris) {
-  for (const enemy of enemies || []) {
-    if (!enemy?.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
-    if (entityConflictsWithPiece(enemy, piece, false)) return true;
-  }
-
+function hasDebrisConflict(piece, debris) {
   for (const object of [
     ...(debris?.warnings || []),
     ...(debris?.hazards || [])
@@ -219,6 +214,17 @@ function hasRoadConflict(piece, enemies, debris) {
     if (entityConflictsWithPiece(object, piece, true)) return true;
   }
   return false;
+}
+
+function destroyEnemyAtRoadHazard(enemy, piece) {
+  if (!enemy?.bumpJumpActive || enemy.bumpJumpDestroyed ||
+      enemy.vehicleType === 'semi') return false;
+  if (!entityConflictsWithPiece(enemy, piece, false)) return false;
+  enemy.bumpJumpDestroyed = true;
+  enemy.bumpJumpActive = false;
+  enemy.bumpJumpRoadHazardDestroyed = true;
+  if (enemy.model) enemy.model.visible = false;
+  return true;
 }
 
 function getMarkerRanges(data) {
@@ -511,10 +517,17 @@ export class BumpJumpRoadSystem {
     const playerHalfWidth = CONFIG.CAR.BODY_HALF_WIDTH;
 
     for (const piece of this.pieces) {
-      if (!piece.suppressed &&
-          distance < piece.hazardStartZ + playerHalfLength &&
-          hasRoadConflict(piece, enemies, debris)) {
-        this.suppressPiece(piece);
+      if (!piece.suppressed) {
+        // Pursuing cars and trucks must navigate the designed route or be
+        // destroyed on contact. An NPC can never replace a hazard with asphalt.
+        for (const enemy of enemies || []) {
+          destroyEnemyAtRoadHazard(enemy, piece);
+        }
+        // Debris may still invalidate a route; road vehicles no longer do.
+        if (distance < piece.hazardStartZ + playerHalfLength &&
+            hasDebrisConflict(piece, debris)) {
+          this.suppressPiece(piece);
+        }
       }
       if (piece.suppressed || distance < piece.hazardStartZ ||
           distance > piece.hazardEndZ + playerHalfLength) continue;
@@ -576,6 +589,10 @@ export class BumpJumpRoadSystem {
 
   getPathZones() {
     return this.pathZones;
+  }
+
+  getNpcHazards() {
+    return this.pieces.filter(piece => !piece.suppressed);
   }
 
   clear() {

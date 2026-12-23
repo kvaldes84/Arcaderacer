@@ -2288,7 +2288,10 @@ function checkBumpJumpLandingInteractions() {
   const player = makeBody('player', { isPlayer: true });
   const enemy = makeBody('enemy');
   const stomp = interactions.update({
-    jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 1.4 },
+    jumpMotion: {
+      launched: true, inAir: true, phase: 'fall',
+      height: 1.4, peakReached: true
+    },
     previousHeight: 1.8, player, enemies: [enemy], hazards: []
   });
   assert.equal(stomp.stomped, 1,
@@ -2375,7 +2378,10 @@ function checkBumpJumpLandingInteractions() {
   interactions.reset();
   const semi = makeBody('semi', { vehicleType: 'semi', vehicleHeight: 3.92 });
   const semiPass = interactions.update({
-    jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 3.8 },
+    jumpMotion: {
+      launched: true, inAir: true, phase: 'fall',
+      height: 3.8, peakReached: true
+    },
     previousHeight: 4.1, player, enemies: [semi], hazards: []
   });
   assert.equal(semiPass.stomped, 0);

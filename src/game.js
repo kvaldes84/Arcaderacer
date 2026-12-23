@@ -716,12 +716,15 @@ export class Game {
       this.endBumpJump('RAIL');
       return;
     }
+    // Make newly planned road pieces available to enemy route planning in
+    // this same frame; the road update below still owns player hazard checks.
+    this.bumpJumpRoad.planAhead(this.distance);
     this.bumpJumpEnemies.update(dt, {
       distance: this.distance, lateral: this.physics.lateral,
       lateralVelocity: this.physics.lateralVelocity, steer: this.physics.steer,
       speed: this.physics.speed,
       acceleration: dt > 0 ? (this.physics.speed - previousSpeed) / dt : 0
-    }, this.bumpJumpHazards);
+    }, this.bumpJumpHazards, this.bumpJumpRoad.getNpcHazards());
     this.recordBumpJumpDestroyedEnemies(performance.now());
     let enemies = this.bumpJumpEnemies.getActive();
     const bumpJumpDifficulty = getBumpJumpDifficulty(this.distance);

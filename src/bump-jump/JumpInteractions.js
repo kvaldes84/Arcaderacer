@@ -61,7 +61,9 @@ export class BumpJumpInteractions {
     }
 
     const height = Math.max(0, jumpMotion.height || 0);
-    const descending = jumpMotion.phase === 'fall' || jumpMotion.phase === 'arrival';
+    const descending = jumpMotion.phase === 'drop' ||
+      jumpMotion.phase === 'fall' || jumpMotion.phase === 'arrival';
+    const reachedJumpPeak = jumpMotion.peakReached === true;
     let stomped = 0;
     let cleared = 0;
     let debrisLanding = false;
@@ -70,7 +72,7 @@ export class BumpJumpInteractions {
     if (jumpMotion.inAir) {
       // The player's underside crossing a vehicle roof is a stomp. Semis are
       // deliberately excluded: they remain immune to jump/bump destruction.
-      if (descending && height < previousHeight) {
+      if (reachedJumpPeak && descending && height < previousHeight) {
         for (const enemy of enemies) {
           if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
           const roof = Math.max(0, enemy.vehicleHeight || 0);

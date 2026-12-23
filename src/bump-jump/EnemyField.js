@@ -8,6 +8,78 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
 const ENEMY_TUNING = CONFIG.BUMP_JUMP.ENEMIES;
 
+function samplePathCenter(points, z) {
+  if (!Array.isArray(points) || points.length === 0) return null;
+  if (z <= points[0].z) return points[0].centerX;
+  const last = points[points.length - 1];
+  if (z >= last.z) return last.centerX;
+  let low = 0;
+  let high = points.length - 1;
+  while (low + 1 < high) {
+    const middle = (low + high) >> 1;
+    if (points[middle].z <= z) low = middle;
+    else high = middle;
+  }
+  const a = points[low];
+  const b = points[high];
+  const t = (z - a.z) / Math.max(1e-8, b.z - a.z);
+  return a.centerX + (b.centerX - a.centerX) * t;
+}
+
+export function getRoadHazardRouteTarget(car, roadPieces = []) {
+  const speed = Math.max(0, car?.speed || 0);
+  const lookAhead = Math.max(360, speed * 4.5);
+  const projectedZ = (car?.z || 0) + speed * 0.45;
+  let best = null;
+  let bestStart = Infinity;
+
+  for (const piece of roadPieces) {
+    if (!piece || piece.suppressed || !piece.data ||
+        piece.zoneEndZ < (car?.z || 0) - (car?.halfLength || 0) ||
+        piece.warningZ > (car?.z || 0) + lookAhead) continue;
+
+    const data = piece.data;
+    let lane = null;
+    if (piece.type === 'rockField') {
+      lane = samplePathCenter(
+        data.clearPathPoints,
+        projectedZ - piece.warningZ
+      );
+    } else if (piece.type === 'narrowBridge') {
+      lane = data.centerX;
+    } else if (piece.type === 'washedOutRoad') {
+      lane = data.sideBridgeCenterX;
+    }
+    if (!Number.isFinite(lane)) continue;
+
+    const routeStart = piece.warningZ + data.hazardStartZ;
+    if (routeStart < bestStart) {
+      bestStart = routeStart;
+      best = { lane, piece };
+    }
+  }
+  return best;
+}
+
+export function getSemiRoadHazardStopZ(car, roadPieces = []) {
+  const speed = Math.max(0, car?.speed || 0);
+  const lookAhead = Math.max(500, speed * 8);
+  let nearestStart = Infinity;
+  let stopZ = null;
+
+  for (const piece of roadPieces) {
+    if (!piece || piece.suppressed || !piece.data ||
+        piece.hazardEndZ < (car?.z || 0) - (car?.halfLength || 0) ||
+        piece.warningZ > (car?.z || 0) + lookAhead) continue;
+    if (piece.hazardStartZ < nearestStart) {
+      nearestStart = piece.hazardStartZ;
+      const safeStop = piece.hazardStartZ - (car?.halfLength || 0) - 3;
+      stopZ = Math.max(car?.z || 0, safeStop);
+    }
+  }
+  return stopZ;
+}
+
 export class BumpJumpEnemies {
   constructor(pool, scene) {
     this.pool = pool;
@@ -344,7 +416,7 @@ export class BumpJumpEnemies {
       longitudinalGap <= attackRange ? 'FLANK' : 'PURSUE';
   }
 
-  update(dt, player, hazards = []) {
+  update(dt, player, hazards = [], roadHazards = []) {
     this.clock += dt;
     this.playerLaneHistory.push({
       time: this.clock,
@@ -378,8 +450,27 @@ export class BumpJumpEnemies {
         ai.planRemaining += ENEMY_TUNING.PLAN_INTERVAL_SECONDS;
         if (ai.planRemaining <= 0) ai.planRemaining = ENEMY_TUNING.PLAN_INTERVAL_SECONDS;
       }
+
+      // Semis cannot take the narrow/variable routes, so they brake to a stop
+      // before the next physical hazard. Pursuing cars and trucks follow each
+      // hazard's authored clear route while retaining their attack behavior.
+      ai.roadHazardStopZ = ai.isSemi
+        ? getSemiRoadHazardStopZ(car, roadHazards)
+        : null;
+      const roadRoute = ai.isSemi
+        ? null : getRoadHazardRouteTarget(car, roadHazards);
+      ai.roadHazardRoute = roadRoute?.piece || null;
+      if (roadRoute) ai.targetOffset = roadRoute.lane;
+
       if (ai.paceRemaining <= 0) {
-        const rawTarget = this.targetSpeedFor(car, player.distance, player.speed);
+        let rawTarget = this.targetSpeedFor(car, player.distance, player.speed);
+        if (ai.isSemi && Number.isFinite(ai.roadHazardStopZ)) {
+          const distanceToStop = Math.max(0, ai.roadHazardStopZ - car.z);
+          const brakeAcceleration = Math.max(0.1,
+            CONFIG.CAR.BRAKING * ENEMY_TUNING.MAX_BRAKE_FRACTION);
+          const safeApproachSpeed = Math.sqrt(2 * brakeAcceleration * distanceToStop);
+          rawTarget = Math.min(rawTarget, safeApproachSpeed);
+        }
         const alpha = 1 - Math.exp(-ENEMY_TUNING.PACE_INTERVAL_SECONDS / CONFIG.RACE_PACING.filterTau);
         ai.filteredTargetSpeed += (rawTarget - ai.filteredTargetSpeed) * alpha;
         ai.paceRemaining += ENEMY_TUNING.PACE_INTERVAL_SECONDS;
@@ -431,7 +522,17 @@ export class BumpJumpEnemies {
       car.speed = car.physics.speed;
       car.lane = car.physics.lateral;
       car.lateral = car.lane;
-      car.z += car.speed * dt;
+      const nextZ = car.z + car.speed * dt;
+      if (ai.isSemi && Number.isFinite(ai.roadHazardStopZ) &&
+          nextZ >= ai.roadHazardStopZ) {
+        car.z = ai.roadHazardStopZ;
+        car.physics.speed = 0;
+        car.speed = 0;
+        ai.filteredTargetSpeed = 0;
+        ai.targetSpeed = 0;
+      } else {
+        car.z = nextZ;
+      }
       car.distance = car.z;
     }
   }
