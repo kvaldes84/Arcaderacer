@@ -627,14 +627,9 @@ function createCamaroIROCShellGeometry() {
     for (let edge = 0; edge < 6; edge++) quad(a + edge, b + edge, b + edge + 1, a + edge + 1);
     quad(a + 6, b + 6, b, a); // underside closes the rocker/floor section
   }
-  for (const stationIndex of [0, stations.length - 1]) {
-    const station = stations[stationIndex];
-    const centerIndex = positions.length / 3;
-    positions.push(0, (station.bottomY + station.crownY) * 0.5, station.z);
-    const base = stationIndex * 7;
-    for (let edge = 0; edge < 6; edge++) indices.push(centerIndex, base + edge, base + edge + 1);
-    indices.push(centerIndex, base + 6, base);
-  }
+  // The nose and tail remain open here. Separate fascia panels close the
+  // shell behind the light assemblies, keeping the lenses flush to the skin.
+
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -706,11 +701,27 @@ export function createCamaroIROCZ() {
   shell.name = 'body-shell';
   body.add(shell);
 
+  // The 1987 IROC uses integrated body-colour fascia rather than projecting
+  // chrome bumpers. These backing panels sit just inside the shell ends.
+  const frontFascia = part(body, cube, paint, 0, 0.55, 2.402,
+    1.38, 0.34, 0.06);
+  frontFascia.name = 'front-fascia-integrated-bumper';
+  const rearFascia = part(body, cube, paint, 0, 0.56, -2.402,
+    1.48, 0.34, 0.06);
+  rearFascia.name = 'rear-fascia-panel';
+
   // Third-generation Camaro wedge: long, low hood; tucked front corners;
   // wide rear shoulders; narrow rocker floor and body-colour fascia.
   part(body, cube, dark, 0, 0.225, -0.02, 1.70, 0.105, 4.28);
-  part(body, cube, black, 0, 0.245, 2.365, 1.76, 0.105, 0.12); // front air dam
-  part(body, cube, black, 0, 0.275, -2.365, 1.76, 0.13, 0.12); // rear valance
+  const frontBumper = part(body, cube, paint, 0, 0.445, 2.416,
+    1.74, 0.09, 0.035);
+  frontBumper.name = 'front-bumper-integrated';
+  const rearBumper = part(body, cube, paint, 0, 0.405, -2.416,
+    1.72, 0.12, 0.035);
+  rearBumper.name = 'rear-bumper-integrated';
+  part(body, cube, black, 0, 0.305, 2.405, 1.78, 0.105, 0.05); // front air dam
+  part(body, cube, black, 0, 0.285, -2.405, 1.76, 0.12, 0.05); // rear valance
+  const mirrors = [];
   for (const side of [-1, 1]) {
     // Moulded lower ground-effects skirt and its thin silver/black accent stripe.
     part(body, cube, black, side * 0.872, 0.365, -0.015, 0.105, 0.17, 3.48);
@@ -728,8 +739,13 @@ export function createCamaroIROCZ() {
     createCamaroBeam(body,
       [side * 0.80, 0.90, 0.74], [side * 0.93, 0.96, 0.70],
       0.045, 0.05, black);
-    part(body, cube, paint, side * 0.965, 0.985, 0.68, 0.18, 0.105, 0.30);
-    part(body, cube, black, side * 1.045, 0.985, 0.68, 0.018, 0.065, 0.21);
+    const mirror = part(body, cube, paint, side * 0.965, 0.985, 0.68,
+      0.18, 0.105, 0.30);
+    mirror.name = 'body-colour-sport-mirror';
+    mirrors.push(mirror);
+    const mirrorGlass = part(body, cube, black, side * 1.045, 0.985, 0.68,
+      0.018, 0.065, 0.21);
+    mirrorGlass.name = 'sport-mirror-glass';
   }
 
   // Twin black hood louvres/insets, kept small enough to preserve the long,
@@ -765,18 +781,37 @@ export function createCamaroIROCZ() {
   ], glass, ownedGeometries, cabin);
   rearHatch.name = 'rear-hatch-glass';
 
-  // T-top panels sit flush inside a continuous black roof surround.
+  // The roof is a framed factory-style T-top, not a single flat glass slab:
+  // painted outer rails, a raised centre spine, front/rear headers and two
+  // removable glass panels with a subtle crown across the roof width.
+  const roofRails = [];
+  const tTopPanels = [];
   for (const side of [-1, 1]) {
-    createCamaroPane([
-      [side * 0.57, 1.302, 0.13], [side * 0.16, 1.302, 0.13],
-      [side * 0.16, 1.302, -0.68], [side * 0.57, 1.302, -0.68]
-    ], glass, ownedGeometries, cabin);
+    const rail = createCamaroBeam(cabin,
+      [side * 0.60, 1.275, 0.16], [side * 0.61, 1.255, -0.68],
+      0.075, 0.085, paint);
+    rail.name = 't-top-outer-roof-rail';
+    roofRails.push(rail);
+    const panel = createCamaroPane(side < 0
+      ? [[-0.55, 1.278, 0.13], [-0.105, 1.309, 0.13],
+         [-0.105, 1.294, -0.68], [-0.56, 1.263, -0.68]]
+      : [[0.105, 1.309, 0.13], [0.55, 1.278, 0.13],
+         [0.56, 1.263, -0.68], [0.105, 1.294, -0.68]],
+      glass, ownedGeometries, cabin);
+    panel.name = 't-top-glass-panel';
+    tTopPanels.push(panel);
   }
-  part(cabin, cube, paint, 0, 1.292, -0.275, 0.22, 0.045, 0.94);
-  part(cabin, cube, black, -0.37, 1.294, -0.275, 0.035, 0.025, 0.88);
-  part(cabin, cube, black, 0.37, 1.294, -0.275, 0.035, 0.025, 0.88);
-  part(cabin, cube, black, 0, 1.294, 0.13, 1.16, 0.026, 0.055);
-  part(cabin, cube, black, 0, 1.294, -0.68, 1.16, 0.026, 0.055);
+  const roofSpine = createCamaroBeam(cabin,
+    [0, 1.312, 0.13], [0, 1.296, -0.68], 0.105, 0.09, paint);
+  roofSpine.name = 't-top-centre-spine';
+  const roofFrontHeader = createCamaroBeam(cabin,
+    [-0.61, 1.285, 0.20], [0.61, 1.285, 0.20],
+    0.055, 0.07, paint);
+  roofFrontHeader.name = 'roof-front-header';
+  const roofRearHeader = createCamaroBeam(cabin,
+    [-0.61, 1.265, -0.70], [0.61, 1.265, -0.70],
+    0.055, 0.07, paint);
+  roofRearHeader.name = 'roof-rear-header';
 
   for (const side of [-1, 1]) {
     // Large driver/passenger door glass and the small rear quarter pane.
@@ -804,12 +839,58 @@ export function createCamaroIROCZ() {
     createCamaroBeam(cabin, [side * 0.795, 0.89, 0.88],
       [side * 0.81, 0.865, -0.43], 0.025, 0.035, black);
   }
+
+  // The hatch glass has a complete four-sided reveal. Its side rails are
+  // distinct from the painted rear sail/C-pillar panels beside the glass.
+  const rearHatchFrames = [];
+  for (const side of [-1, 1]) {
+    const frame = createCamaroBeam(cabin,
+      [side * 0.61, 1.285, -0.70], [side * 0.81, 0.755, -2.12],
+      0.038, 0.05, black);
+    frame.name = 'rear-hatch-side-frame';
+    rearHatchFrames.push(frame);
+  }
+  const rearHatchHeader = createCamaroBeam(cabin,
+    [-0.61, 1.285, -0.70], [0.61, 1.285, -0.70],
+    0.04, 0.05, black);
+  rearHatchHeader.name = 'rear-hatch-upper-frame';
+  const rearHatchSill = createCamaroBeam(cabin,
+    [-0.81, 0.755, -2.12], [0.81, 0.755, -2.12],
+    0.04, 0.05, black);
+  rearHatchSill.name = 'rear-hatch-lower-frame';
+
+  const rearQuarterPanels = [];
+  for (const side of [-1, 1]) {
+    const sail = createCamaroPane([
+      [side * 0.61, 1.285, -0.70],
+      [side * 0.64, 1.19, -0.91],
+      [side * 0.91, 0.69, -2.18],
+      [side * 0.81, 0.755, -2.12]
+    ], paint, ownedGeometries, body);
+    sail.name = 'rear-quarter-sail-panel';
+    rearQuarterPanels.push(sail);
+  }
+
+  // A rear seat bulkhead, two headrests and the parcel shelf provide a dark
+  // interior silhouette behind the large hatch glass instead of an empty void.
+  const rearCabinInterior = new THREE.Group();
+  rearCabinInterior.name = 'rear-cabin-interior';
+  cabin.add(rearCabinInterior);
+  const rearSeatBack = part(rearCabinInterior, cube, black,
+    0, 0.91, -1.02, 1.18, 0.34, 0.12);
+  rearSeatBack.name = 'rear-seat-back';
+  const rearParcelShelf = part(rearCabinInterior, cube, dark,
+    0, 0.735, -1.52, 1.34, 0.045, 0.30);
+  rearParcelShelf.name = 'rear-parcel-shelf';
+  for (const side of [-1, 1]) {
+    const headrest = part(rearCabinInterior, cube, black,
+      side * 0.34, 1.12, -1.04, 0.24, 0.15, 0.12);
+    headrest.name = 'rear-seat-headrest';
+  }
+
   createCamaroBeam(cabin, [-0.795, 0.88, 0.91], [0.795, 0.88, 0.91],
     0.035, 0.045, black);
-  createCamaroBeam(cabin, [-0.61, 1.285, 0.20], [0.61, 1.285, 0.20],
-    0.04, 0.055, paint);
-  createCamaroBeam(cabin, [-0.61, 1.285, -0.70], [0.61, 1.285, -0.70],
-    0.04, 0.055, paint);
+
 
   // Rear spoiler is a shallow full-width blade with two supports; the 1987
   // centre stop lamp is integrated into the spoiler rather than the hatch glass.
@@ -821,47 +902,66 @@ export function createCamaroIROCZ() {
   const spoilerStop = part(body, cube, tail, 0, 0.858, -2.326, 0.42, 0.045, 0.025);
   spoilerStop.visible = false;
 
-  // Four recessed square/rectangular headlamps in two pairs, the defining
-  // front-end detail of the third-generation Camaro.
+  // 1987 quad rectangular headlamps are flush mounted on the flat nose;
+  // the black surrounds are shallow gaskets, not deep recesses in the shell.
   const headlights = [];
   const headlightHousings = [];
   for (const x of [-0.625, -0.385, 0.385, 0.625]) {
-    const housing = part(body, cube, black, x, 0.635, 2.393, 0.205, 0.145, 0.055);
-    housing.name = 'recessed-headlamp-housing';
+    const housing = part(body, cube, black, x, 0.635, 2.402,
+      0.205, 0.145, 0.04);
+    housing.name = 'flush-headlamp-surround';
     headlightHousings.push(housing);
-    const lens = part(body, cube, head, x, 0.635, 2.424, 0.155, 0.094, 0.018);
-    lens.name = 'headlamp';
+    const lens = part(body, cube, head, x, 0.635, 2.425,
+      0.16, 0.102, 0.018);
+    lens.name = 'flush-headlamp-lens';
     headlights.push(lens);
   }
-  // Narrow upper grille and amber rectangular fog/driving lamps in the deep nose.
-  part(body, cube, black, 0, 0.545, 2.408, 0.69, 0.095, 0.05);
+
+  // Narrow upper grille and two lower halogen fog/driving lamps.
+  const grille = part(body, cube, black, 0, 0.55, 2.425, 0.69, 0.095, 0.018);
+  grille.name = 'front-grille';
   for (let slat = 0; slat < 3; slat++) {
-    part(body, cube, dark, 0, 0.525 + slat * 0.027, 2.434,
-      0.61, 0.009, 0.008);
+    part(body, cube, dark, 0, 0.53 + slat * 0.027, 2.435,
+      0.61, 0.009, 0.006);
   }
   const fogLights = [];
   for (const x of [-0.60, 0.60]) {
-    const fog = part(body, cube, head, x, 0.405, 2.396, 0.19, 0.082, 0.035);
-    fog.name = 'amber-fog-lamp';
+    const fog = part(body, cube, head, x, 0.385, 2.425,
+      0.19, 0.082, 0.018);
+    fog.name = 'flush-halogen-fog-lamp';
     fogLights.push(fog);
   }
-  part(body, cube, black, 0, 0.335, 2.375, 1.82, 0.12, 0.08);
+  const frontAirDam = part(body, cube, black, 0, 0.305, 2.405,
+    1.82, 0.12, 0.05);
+  frontAirDam.name = 'front-air-dam';
 
-  // Tricolour rear lamps: red, amber and reverse sections in two separate
-  // angular housings, with a dark central rear panel and red brake segments.
+  // Two separated six-section-style rear assemblies. The red lens itself is
+  // the brake surface; do not stack a second red rectangle over the same lens.
   const taillights = [];
+  const taillightHousings = [];
   const brakeLights = [spoilerStop];
   for (const side of [-1, 1]) {
-    part(body, cube, black, side * 0.54, 0.585, -2.405, 0.58, 0.22, 0.06);
-    const redOuter = part(body, cube, tail, side * 0.72, 0.585, -2.425, 0.18, 0.15, 0.020);
-    const amber = part(body, cube, head, side * 0.54, 0.585, -2.425, 0.15, 0.15, 0.020);
-    const redInner = part(body, cube, tail, side * 0.36, 0.585, -2.425, 0.13, 0.15, 0.020);
+    const housing = part(body, cube, black, side * 0.54, 0.585, -2.402,
+      0.58, 0.22, 0.035);
+    housing.name = 'tricolour-taillight-housing';
+    taillightHousings.push(housing);
+    const redOuter = part(body, cube, tail, side * 0.72, 0.585, -2.426,
+      0.18, 0.15, 0.012);
+    const amber = part(body, cube, head, side * 0.54, 0.585, -2.426,
+      0.15, 0.15, 0.012);
+    const redInner = part(body, cube, tail, side * 0.36, 0.585, -2.426,
+      0.13, 0.15, 0.012);
+    redOuter.name = 'outer-red-taillight';
+    amber.name = 'amber-taillight';
+    redInner.name = 'inner-red-taillight';
     taillights.push(redOuter, amber, redInner);
-    const brake = part(body, cube, tail, side * 0.72, 0.585, -2.435, 0.18, 0.15, 0.010);
-    brake.visible = false;
-    brakeLights.push(brake);
   }
-  part(body, cube, black, 0, 0.535, -2.410, 0.40, 0.19, 0.025);
+  const rearPanelTrim = part(body, cube, black, 0, 0.535, -2.421,
+    0.40, 0.19, 0.014);
+  rearPanelTrim.name = 'rear-centre-trim';
+  const rearValance = part(body, cube, black, 0, 0.285, -2.405,
+    1.78, 0.12, 0.05);
+  rearValance.name = 'rear-valance';
   // Amber side markers at the front and rear corners.
   for (const side of [-1, 1]) {
     part(body, cube, head, side * 0.89, 0.50, 1.94, 0.025, 0.075, 0.14);
@@ -906,28 +1006,33 @@ export function createCamaroIROCZ() {
       ring.position.x = side * (WHEEL_WIDTH * 0.47);
       tire.add(ring);
 
-      // Five individual taper-free alloy spokes sit on the outboard wheel face.
+      // Each alloy wheel uses the same five radial spokes, with enough length
+      // to meet the outer rim ring. Positions and handedness mirror by side.
+      const spokes = [];
       for (let spokeIndex = 0; spokeIndex < 5; spokeIndex++) {
         const angle = spokeIndex * Math.PI * 2 / 5;
-        const spoke = new THREE.Mesh(
-          cube, silver
-        );
-        spoke.scale.set(0.045, WHEEL_RADIUS * 0.64, 0.075);
+        const spoke = new THREE.Mesh(cube, silver);
+        spoke.scale.set(0.045, WHEEL_RADIUS * 0.68, 0.065);
         spoke.position.set(
           side * (WHEEL_WIDTH * 0.47),
-          Math.cos(angle) * WHEEL_RADIUS * 0.29,
-          Math.sin(angle) * WHEEL_RADIUS * 0.29
+          Math.cos(angle) * WHEEL_RADIUS * 0.34,
+          Math.sin(angle) * WHEEL_RADIUS * 0.34
         );
         spoke.rotation.x = angle;
+        spoke.name = 'five-spoke-alloy-spoke';
         tire.add(spoke);
+        spokes.push(spoke);
       }
       const centerCap = part(tire, cube, black,
         side * (WHEEL_WIDTH * 0.50), 0, 0, 0.045,
         WHEEL_RADIUS * 0.28, WHEEL_RADIUS * 0.28);
+      centerCap.name = 'alloy-wheel-centre-cap';
       centerCap.rotation.x = Math.PI / 4;
 
+      pivot.name = z === FRONT_AXLE_Z ? 'front-wheel-pivot' : 'rear-wheel-pivot';
       pivot.userData = {
-        tire, front: z === FRONT_AXLE_Z, wheelRadius: WHEEL_RADIUS
+        tire, front: z === FRONT_AXLE_Z, wheelRadius: WHEEL_RADIUS,
+        spokes, hub, rim: ring, centerCap
       };
       wheels.push(pivot);
 
@@ -982,8 +1087,20 @@ export function createCamaroIROCZ() {
 
   root.userData = {
     wheels, body, shell, cabin, windshield, rearHatch, shadow, jumpTarget,
+    frontFascia, rearFascia, frontBumper, rearBumper, mirrors,
+    roofRails, tTopPanels, roofSpine, roofFrontHeader, roofRearHeader,
+    rearHatchFrames, rearHatchHeader, rearHatchSill, rearQuarterPanels,
+    rearCabinInterior, rearSeatBack, rearParcelShelf, taillightHousings,
     rearSpoiler: { stopLamp: spoilerStop }, hoodVents: true,
     groundEffects: true, wheelSpokeCount: 5,
+    externalComponents: {
+      bodyShell: shell,
+      front: { fascia: frontFascia, bumper: frontBumper, grille, headlights, fogLights, airDam: frontAirDam },
+      cabin: { windshield, sideGlass: cabin.children.filter(child => child.name === '' && child.isMesh), roof: { rails: roofRails, spine: roofSpine, panels: tTopPanels, frontHeader: roofFrontHeader, rearHeader: roofRearHeader }, rearGlass: rearHatch, rearGlassFrame: rearHatchFrames, rearSailPanels: rearQuarterPanels, rearInterior: rearCabinInterior },
+      mirrors,
+      rear: { fascia: rearFascia, bumper: rearBumper, taillightHousings, taillights, spoiler: spoilerStop },
+      wheels
+    },
     shadowBaseY: shadow.position.y,
     shadowBaseScale: shadow.scale.clone(),
     shadowBaseOpacity: shadow.material.opacity,
