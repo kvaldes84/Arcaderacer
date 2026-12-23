@@ -689,7 +689,7 @@ export class Game {
     const previousLateral = this.physics.lateral;
     const previousSpeed = this.physics.speed;
     const barrierImpactBefore = this.physics.barrierImpactSerial;
-    const airSteer = Number(controls.right) - Number(controls.left);
+    const airSteer = typeof controls.steer === 'number' ? controls.steer : Number(controls.right) - Number(controls.left);
     const physicsControls = jumpMotion.inAir
       ? {
           ...controls,
