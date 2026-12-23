@@ -2437,6 +2437,8 @@ function checkBumpJumpVehicleResourceLifecycle() {
   assert.ok(owned.materials.length >= 4,
     'ordinary Bump & Jump vehicle tracks its per-instance shadow and target materials');
 
+  const ownedGeometryCount = owned.geometries.length;
+  const ownedMaterialCount = owned.materials.length;
   let ownedGeometryDisposals = 0;
   let ownedMaterialDisposals = 0;
   for (const geometry of owned.geometries) geometry.addEventListener('dispose', () => ownedGeometryDisposals++);
@@ -2461,8 +2463,8 @@ function checkBumpJumpVehicleResourceLifecycle() {
   assert.equal(disposeTrafficVehicleInstance(ordinaryA), true);
   assert.equal(disposeTrafficVehicleInstance(ordinaryA), false,
     'disposing the same vehicle twice is harmless');
-  assert.equal(ownedGeometryDisposals, owned.geometries.length === 0 ? 5 : owned.geometries.length);
-  assert.equal(ownedMaterialDisposals, 4);
+  assert.equal(ownedGeometryDisposals, ownedGeometryCount);
+  assert.equal(ownedMaterialDisposals, ownedMaterialCount);
   assert.equal(sharedGeometryDisposals, 0, 'shared geometry is never disposed with one vehicle');
   assert.equal(sharedMaterialDisposals, 0, 'shared material is never disposed with one vehicle');
   disposeTrafficVehicleInstance(ordinaryB);
