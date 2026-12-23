@@ -16,6 +16,7 @@ import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
 import { BumpJumpInteractions } from './bump-jump/JumpInteractions.js';
 import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
 import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
+import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -38,6 +39,7 @@ export class Game {
     this.bumpJumpInteractions = new BumpJumpInteractions();
     this.bumpJumpDebris = new SemiDebrisField(this.scene);
     this.bumpJumpHazards = this.bumpJumpDebris.hazards;
+    this.bumpJumpDriverBubble = new DriverBubbleController(document.getElementById('game'));
     this.bumpJumpPreviousHeight = 0;
     this.bumpJumpScreenPoint = new THREE.Vector3();
     this.bumpJumpDifficultyElement = document.getElementById('bump-jump-difficulty');
@@ -591,6 +593,7 @@ export class Game {
   }
 
   returnToTitle() {
+    this.bumpJumpDriverBubble.clear();
     this.audio.stopMusic();
     this.input.clear();
     this.cup = null;
@@ -626,6 +629,7 @@ export class Game {
   }
 
   resetBumpJump() {
+    this.bumpJumpDriverBubble.resetRun();
     this.physics.reset();
     this.bumpJumpJump.reset();
     this.bumpJumpCamera.reset();
@@ -710,6 +714,7 @@ export class Game {
       speed: this.physics.speed,
       acceleration: dt > 0 ? (this.physics.speed - previousSpeed) / dt : 0
     }, this.bumpJumpHazards);
+    this.recordBumpJumpDestroyedEnemies(performance.now());
     let enemies = this.bumpJumpEnemies.getActive();
     const bumpJumpDifficulty = getBumpJumpDifficulty(this.distance);
     const warningsBefore = this.bumpJumpDebris.warnings.length;
@@ -732,6 +737,7 @@ export class Game {
       enemies,
       hazards: this.bumpJumpHazards
     });
+    this.recordBumpJumpDestroyedEnemies(performance.now());
     this.bumpJumpPreviousHeight = jumpMotion.height || 0;
     if (jumpInteractions.debrisCrash) {
       this.endBumpJump('DEBRIS');
@@ -739,12 +745,21 @@ export class Game {
     }
     enemies = this.bumpJumpEnemies.getActive();
     const semiFatal = this.bumpJumpCollisions.update(dt, playerState, enemies);
+    const bubbleEventTime = performance.now();
+    for (const npc of this.bumpJumpCollisions.playerBumpEvents) {
+      this.bumpJumpDriverBubble.recordNpcBump(npc, bubbleEventTime);
+    }
+    this.bumpJumpCollisions.playerBumpEvents.length = 0;
+    this.recordBumpJumpDestroyedEnemies(bubbleEventTime);
     if (!semiFatal && this.bumpJumpCollisions.impactedThisStep.has(playerState.id)) this.audio.bump();
     if (semiFatal) {
       this.endBumpJump('SEMI');
       return;
     }
     this.distance = playerState.z;
+    this.bumpJumpDriverBubble.checkMileMarkers(
+      this.distance, CONFIG.GAME.GAME_UNITS_PER_MILE, performance.now()
+    );
     // Contact responses cannot bleed forward momentum during the committed hop.
     if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
     if (jumpInteractions.speedLoss > 0) {
@@ -798,6 +813,16 @@ export class Game {
     });
     this.audio.engine(this.physics.speed);
     this.updateBumpJumpHud();
+  }
+
+  recordBumpJumpDestroyedEnemies(now) {
+    for (const npc of this.bumpJumpEnemies.pool) {
+      if (npc.bumpJumpDestroyed) this.bumpJumpDriverBubble.recordNpcDestruction(npc, now);
+    }
+  }
+
+  updateRealTime(now) {
+    this.bumpJumpDriverBubble.updateRealTime(now, this);
   }
 
   updateBumpJumpTutorial() {
@@ -873,6 +898,7 @@ export class Game {
 
   endBumpJump(reason = 'CRASH') {
     if (this.mode !== 'running' || this.activeMode !== 'BUMP_JUMP') return;
+    this.bumpJumpDriverBubble.clear();
     this.audio.stopMusic();
     this.bumpJumpCamera.interrupt();
     this.r.setJumpMotionBlur?.(false);
