@@ -1,6 +1,5 @@
 import { CONFIG } from '../config.js';
 
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const intervalWithin = (start, end, limit) => {
   const delta = end - start;
   if (Math.abs(delta) < 1e-9) return Math.abs(start) <= limit ? [0, 1] : null;
@@ -81,7 +80,7 @@ export class BumpJumpInteractions {
               if (!this.jumpOutcome) this.jumpOutcome = 'semi';
             } else if (this.destroyEnemy(enemy)) {
               stomped++;
-              if (!this.jumpOutcome) this.jumpOutcome = 'vehicle';
+              if (!this.jumpOutcome || this.jumpOutcome === 'semi') this.jumpOutcome = 'vehicle';
             }
           }
         }
@@ -96,7 +95,7 @@ export class BumpJumpInteractions {
             previousHeight > top && height <= top) {
           this.destroyHazard(hazard, false);
           debrisLanding = true;
-          if (!this.jumpOutcome) this.jumpOutcome = 'debris';
+          if (!this.jumpOutcome || this.jumpOutcome === 'semi') this.jumpOutcome = 'debris';
         } else if (height > top) {
           // Passing over a low obstacle clears it; the descending roof-crossing
           // path above is reserved for a deliberate landing onto debris.
