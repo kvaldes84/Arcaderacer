@@ -482,6 +482,7 @@ export class Track {
     const end = start + C.SEGMENT_LENGTH;
     const epsilon = 1e-5;
     const replaced = this.bumpJumpRoadZones.some(zone =>
+      zone.replaceRoadSurface === true &&
       start >= zone.warningZ - epsilon && end <= zone.zoneEndZ + epsilon
     );
     const removeRails = this.bumpJumpRoadZones.some(zone =>
