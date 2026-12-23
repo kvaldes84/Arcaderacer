@@ -73,8 +73,7 @@ export class BumpJumpInteractions {
       // deliberately excluded: they remain immune to jump/bump destruction.
       if (descending && height < previousHeight) {
         for (const enemy of enemies) {
-          if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed ||
-              enemy.vehicleType === 'semi') continue;
+          if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
           const roof = Math.max(0, enemy.vehicleHeight || 0);
           if (previousHeight > roof && height <= roof &&
               this.horizontalContactAt(player, enemy)) {
