@@ -819,48 +819,49 @@ export function createCamaroIROCZ() {
       [side * 0.70, 0.90, -2.27], 0.06, 0.10, black);
   }
   const spoilerStop = part(body, cube, tail, 0, 0.858, -2.326, 0.42, 0.045, 0.025);
+  spoilerStop.visible = false;
 
   // Four recessed square/rectangular headlamps in two pairs, the defining
   // front-end detail of the third-generation Camaro.
   const headlights = [];
   const headlightHousings = [];
   for (const x of [-0.625, -0.385, 0.385, 0.625]) {
-    const housing = part(body, cube, black, x, 0.635, 2.406, 0.205, 0.145, 0.055);
+    const housing = part(body, cube, black, x, 0.635, 2.393, 0.205, 0.145, 0.055);
     housing.name = 'recessed-headlamp-housing';
     headlightHousings.push(housing);
-    const lens = part(body, cube, head, x, 0.635, 2.438, 0.155, 0.094, 0.020);
+    const lens = part(body, cube, head, x, 0.635, 2.424, 0.155, 0.094, 0.018);
     lens.name = 'headlamp';
     headlights.push(lens);
   }
   // Narrow upper grille and amber rectangular fog/driving lamps in the deep nose.
-  part(body, cube, black, 0, 0.545, 2.425, 0.69, 0.095, 0.05);
+  part(body, cube, black, 0, 0.545, 2.408, 0.69, 0.095, 0.05);
   for (let slat = 0; slat < 3; slat++) {
-    part(body, cube, dark, 0, 0.525 + slat * 0.027, 2.451,
+    part(body, cube, dark, 0, 0.525 + slat * 0.027, 2.434,
       0.61, 0.009, 0.008);
   }
   const fogLights = [];
   for (const x of [-0.60, 0.60]) {
-    const fog = part(body, cube, head, x, 0.405, 2.414, 0.19, 0.082, 0.035);
+    const fog = part(body, cube, head, x, 0.405, 2.396, 0.19, 0.082, 0.035);
     fog.name = 'amber-fog-lamp';
     fogLights.push(fog);
   }
-  part(body, cube, black, 0, 0.335, 2.405, 1.82, 0.12, 0.08);
+  part(body, cube, black, 0, 0.335, 2.375, 1.82, 0.12, 0.08);
 
   // Tricolour rear lamps: red, amber and reverse sections in two separate
   // angular housings, with a dark central rear panel and red brake segments.
   const taillights = [];
   const brakeLights = [spoilerStop];
   for (const side of [-1, 1]) {
-    part(body, cube, black, side * 0.54, 0.585, -2.416, 0.58, 0.22, 0.06);
-    const redOuter = part(body, cube, tail, side * 0.72, 0.585, -2.452, 0.18, 0.15, 0.022);
-    const amber = part(body, cube, head, side * 0.54, 0.585, -2.452, 0.15, 0.15, 0.022);
-    const redInner = part(body, cube, tail, side * 0.36, 0.585, -2.452, 0.13, 0.15, 0.022);
+    part(body, cube, black, side * 0.54, 0.585, -2.405, 0.58, 0.22, 0.06);
+    const redOuter = part(body, cube, tail, side * 0.72, 0.585, -2.425, 0.18, 0.15, 0.020);
+    const amber = part(body, cube, head, side * 0.54, 0.585, -2.425, 0.15, 0.15, 0.020);
+    const redInner = part(body, cube, tail, side * 0.36, 0.585, -2.425, 0.13, 0.15, 0.020);
     taillights.push(redOuter, amber, redInner);
-    const brake = part(body, cube, tail, side * 0.72, 0.585, -2.468, 0.18, 0.15, 0.012);
+    const brake = part(body, cube, tail, side * 0.72, 0.585, -2.435, 0.18, 0.15, 0.010);
     brake.visible = false;
     brakeLights.push(brake);
   }
-  part(body, cube, black, 0, 0.535, -2.445, 0.40, 0.19, 0.03);
+  part(body, cube, black, 0, 0.535, -2.410, 0.40, 0.19, 0.025);
   // Amber side markers at the front and rear corners.
   for (const side of [-1, 1]) {
     part(body, cube, head, side * 0.89, 0.50, 1.94, 0.025, 0.075, 0.14);
@@ -879,11 +880,11 @@ export function createCamaroIROCZ() {
   );
   hubGeometry.rotateZ(Math.PI / 2);
   const rimRingGeometry = new THREE.TorusGeometry(
-    WHEEL_RADIUS * 0.66, 0.026, 5, 16
+    WHEEL_RADIUS * 0.66, 0.026, 4, 12
   );
   rimRingGeometry.rotateY(Math.PI / 2);
   const archGeometry = new THREE.TorusGeometry(
-    WHEEL_RADIUS * 1.14, 0.035, 5, 12, Math.PI
+    WHEEL_RADIUS * 1.14, 0.035, 4, 10, Math.PI
   );
   archGeometry.rotateY(Math.PI / 2);
   ownedGeometries.push(tireGeometry, hubGeometry, rimRingGeometry, archGeometry);
@@ -934,10 +935,6 @@ export function createCamaroIROCZ() {
       const arch = new THREE.Mesh(archGeometry, paint);
       arch.position.set(side * 0.905, WHEEL_CENTER_Y, z);
       body.add(arch);
-      const innerArch = new THREE.Mesh(archGeometry, black);
-      innerArch.scale.set(0.96, 0.96, 0.96);
-      innerArch.position.set(side * 0.888, WHEEL_CENTER_Y, z);
-      body.add(innerArch);
     }
   }
 
@@ -984,7 +981,9 @@ export function createCamaroIROCZ() {
   root.add(jumpTarget);
 
   root.userData = {
-    wheels, body, shell, cabin, shadow, jumpTarget,
+    wheels, body, shell, cabin, windshield, rearHatch, shadow, jumpTarget,
+    rearSpoiler: { stopLamp: spoilerStop }, hoodVents: true,
+    groundEffects: true, wheelSpokeCount: 5,
     shadowBaseY: shadow.position.y,
     shadowBaseScale: shadow.scale.clone(),
     shadowBaseOpacity: shadow.material.opacity,
