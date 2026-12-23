@@ -77,9 +77,13 @@ export class BumpJumpInteractions {
               enemy.vehicleType === 'semi') continue;
           const roof = Math.max(0, enemy.vehicleHeight || 0);
           if (previousHeight > roof && height <= roof &&
-              this.horizontalContactAt(player, enemy) && this.destroyEnemy(enemy)) {
-            stomped++;
-            if (!this.jumpOutcome) this.jumpOutcome = 'vehicle';
+              this.horizontalContactAt(player, enemy)) {
+            if (enemy.vehicleType === 'semi') {
+              if (!this.jumpOutcome) this.jumpOutcome = 'semi';
+            } else if (this.destroyEnemy(enemy)) {
+              stomped++;
+              if (!this.jumpOutcome) this.jumpOutcome = 'vehicle';
+            }
           }
         }
       }
@@ -128,7 +132,8 @@ export class BumpJumpInteractions {
 
     let speedLoss = 0;
     if (!jumpMotion.inAir && this.jumpActive) {
-      const lossMph = this.jumpOutcome ? 20 : 10;
+      const lossMph = this.jumpOutcome === 'vehicle' || this.jumpOutcome === 'debris'
+        ? 20 : this.jumpOutcome === 'semi' ? 0 : 10;
       speedLoss = mphToGameSpeed(lossMph);
       this.jumpActive = false;
       this.jumpOutcome = null;
