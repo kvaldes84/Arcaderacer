@@ -214,8 +214,8 @@ export class BumpJumpCamera {
         const dive = easeIn(t);
         yawOffset = 0;
         distance = lerp(c.TIP_DISTANCE, c.LANDING_DISTANCE, dive);
-        height = lerp(apexHeight, c.LANDING_HEIGHT_ABOVE_ROAD, dive);
-        pitch = lerp(c.TIP_PITCH_DEGREES, c.LANDING_PITCH_DEGREES, dive);
+        height = lerp(apexHeight, normalHeight, dive);
+        pitch = lerp(c.TIP_PITCH_DEGREES, normalPitch, dive);
         const fovReturn = p <= c.FALL_FOV_RETURN_PROGRESS
           ? 0
           : smoothstep((p - c.FALL_FOV_RETURN_PROGRESS) /
@@ -224,8 +224,8 @@ export class BumpJumpCamera {
       }
     } else if (phase === 'SETTLE') {
       distance = c.LANDING_DISTANCE;
-      height = c.LANDING_HEIGHT_ABOVE_ROAD;
-      pitch = c.LANDING_PITCH_DEGREES;
+      height = normalHeight;
+      pitch = normalPitch;
       fovOffset = 0;
     }
 
@@ -426,18 +426,39 @@ export class BumpJumpCamera {
       pose.groundY + pose.height,
       carPosition.z - forwardZ * pose.distance
     );
-    const pitch = radians(pose.pitch);
-    const direction = this.scratchDirection.set(
-      Math.sin(yaw) * Math.cos(pitch),
-      -Math.sin(pitch),
-      Math.cos(yaw) * Math.cos(pitch)
-    );
-    this.camera.lookAt(
-      this.camera.position.x + direction.x * 100,
-      this.camera.position.y + direction.y * 100,
-      this.camera.position.z + direction.z * 100
-    );
+
+    const launchView = pose.phase === 'SQUASH' || pose.phase === 'RISE';
+    const heldFallView = pose.phase === 'FALL' &&
+      pose.phaseProgress <= this.config.FALL_DIVE_START_PROGRESS;
+    const normalLandingView = pose.phase === 'SETTLE';
+    if (!launchView && !heldFallView && !normalLandingView) {
+      // During the orbit and dive, aim at the player instead of continuing
+      // along the orbit tangent. This keeps the car horizontally centered.
+      // Aim below the visual center so the car sits 35% down from the top.
+      const frameNdcY = 1 - 2 * this.config.APEX_FRAME_POSITION;
+      const frameAngle = Math.atan(
+        frameNdcY * Math.tan(radians(this.camera.fov * 0.5))
+      );
+      const visualCenterY = carPosition.y + 0.75;
+      const targetY = visualCenterY - Math.tan(frameAngle) * pose.distance;
+      this.camera.lookAt(carPosition.x, targetY, carPosition.z);
+    } else {
+      // Launch: keep the original chase direction so the car shoots upward
+      // through the frame. Early FALL: hold the camera's vertical aim so the
+      // car visibly drops away. SETTLE uses normal-view pitch and yaw behind.
+      const pitch = radians(pose.pitch);
+      const direction = this.scratchDirection.set(
+        Math.sin(yaw) * Math.cos(pitch),
+        -Math.sin(pitch),
+        Math.cos(yaw) * Math.cos(pitch)
+      );
+      this.camera.lookAt(
+        this.camera.position.x + direction.x * 100,
+        this.camera.position.y + direction.y * 100,
+        this.camera.position.z + direction.z * 100
+      );
+    }
     this.camera.fov = pose.fov;
     this.camera.updateProjectionMatrix();
   }
-}
+}}
