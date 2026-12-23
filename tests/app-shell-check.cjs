@@ -21,6 +21,13 @@ assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated setti
 assert.ok(html.includes('id="graphics-quality"'), 'Settings should expose graphics quality');
 assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settings"'), 'Settings should be reachable before and during a race');
 assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separate Bump & Jump mode');
+assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
+assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
+assert.ok(html.includes('HOLD + DRAG TO ROTATE') && html.includes('AUTO ROTATION · 10 SEC'), 'Showroom should explain manual and automatic rotation');
+assert.ok(read('src/ui/VehicleShowcase.js').includes('ROTATION_SECONDS = 10'), 'Vehicle showroom completes one automatic rotation in ten seconds');
+assert.ok(read('src/ui/VehicleShowcase.js').includes('setPointerCapture'), 'Vehicle showroom supports held mouse and touch dragging');
+assert.ok(entry.includes('showcase.update(raw)'), 'Vehicle showroom animation updates in the app frame loop');
+assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
 assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
@@ -78,7 +85,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v17"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v18"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
