@@ -45,7 +45,7 @@ export class GameRenderer {
       }),
       history: new THREE.WebGLRenderTarget(1, 1, {
         minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat, depthBuffer: false
+        format: THREE.RGBAFormat, depthBuffer: true
       }),
       mask: new THREE.WebGLRenderTarget(1, 1, {
         minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
