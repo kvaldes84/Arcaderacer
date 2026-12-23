@@ -221,7 +221,7 @@ export class BumpJumpEnemies {
     return clamp(projected, -limit, limit);
   }
 
-  chooseAttackLane(car, player, enemies, projectedPlayerLane) {
+  chooseAttackLane(car, player, enemies, projectedPlayerLane, hazards = []) {
     const ai = car.bumpJumpAI;
     const pushDirection = Math.abs(projectedPlayerLane) > 0.55
       ? Math.sign(projectedPlayerLane)
@@ -269,6 +269,40 @@ export class BumpJumpEnemies {
           cost += CONFIG.BUMP_JUMP.ENEMIES.ATTACK_COORDINATION_PENALTY;
         }
       }
+      // Semis are fixed-speed road hazards. Avoid approaching their rear bumper
+      // in the same lane, even when the semi is not part of an attack plan.
+      for (const other of enemies) {
+        if (other === car || !other.bumpJumpActive || other.bumpJumpDestroyed ||
+            other.vehicleType !== 'semi') continue;
+        const gap = other.z - projectedCarZ;
+        const lookAhead = Math.max(95, car.speed * 2.0);
+        if (gap < -8 || gap > lookAhead) continue;
+        const otherLane = other.lane;
+        const clearance = car.halfWidth + other.halfWidth + 0.75;
+        const lateralGap = Math.abs(candidate - otherLane);
+        if (lateralGap < clearance) {
+          const proximity = 1 - lateralGap / clearance;
+          const longitudinal = 1 - Math.max(0, gap) / lookAhead;
+          cost += CONFIG.BUMP_JUMP.ENEMIES.OBSTACLE_PENALTY * 2.0 *
+            proximity * longitudinal;
+        }
+      }
+      // Debris is lethal to every road vehicle, so route around its footprint.
+      for (const hazard of hazards) {
+        if (hazard.bumpJumpActive === false || hazard.bumpJumpDestroyed ||
+            hazard.bumpJumpCleared) continue;
+        const gap = hazard.z - projectedCarZ;
+        const lookAhead = Math.max(100, car.speed * 2.2);
+        if (gap < -8 || gap > lookAhead) continue;
+        const clearance = car.halfWidth + hazard.halfWidth + 0.8;
+        const lateralGap = Math.abs(candidate - hazard.lane);
+        if (lateralGap < clearance) {
+          const proximity = 1 - lateralGap / clearance;
+          const longitudinal = 1 - Math.max(0, gap) / lookAhead;
+          cost += CONFIG.BUMP_JUMP.ENEMIES.OBSTACLE_PENALTY * 2.4 *
+            proximity * longitudinal;
+        }
+      }
       const railDistance = roadLimit - Math.abs(candidate);
       if (railDistance < 1.0) cost += (1.0 - railDistance) * 18;
       if (cost < bestCost) {
@@ -279,7 +313,7 @@ export class BumpJumpEnemies {
     return best;
   }
 
-  planAttack(car, player, enemies) {
+  planAttack(car, player, enemies, hazards = []) {
     const ai = car.bumpJumpAI;
     if (ai.isSemi) {
       ai.attackCommitted = false;
@@ -299,7 +333,7 @@ export class BumpJumpEnemies {
       return;
     }
 
-    ai.targetOffset = this.chooseAttackLane(car, player, enemies, projectedPlayerLane);
+    ai.targetOffset = this.chooseAttackLane(car, player, enemies, projectedPlayerLane, hazards);
     const longitudinalGap = Math.abs(player.distance - car.z);
     const lateralGap = Math.abs(car.lane - projectedPlayerLane);
     const attackAlignment = car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH +
@@ -312,7 +346,7 @@ export class BumpJumpEnemies {
       longitudinalGap <= attackRange ? 'FLANK' : 'PURSUE';
   }
 
-  update(dt, player) {
+  update(dt, player, hazards = []) {
     this.clock += dt;
     this.playerLaneHistory.push({
       time: this.clock,
@@ -342,7 +376,7 @@ export class BumpJumpEnemies {
       ai.planRemaining -= dt * (ai.aggressionScale || 1);
       ai.paceRemaining -= dt;
       if (!ai.isSemi && ai.planRemaining <= 0) {
-        this.planAttack(car, player, enemies);
+        this.planAttack(car, player, enemies, hazards);
         ai.planRemaining += PLAN_INTERVAL;
         if (ai.planRemaining <= 0) ai.planRemaining = PLAN_INTERVAL;
       }

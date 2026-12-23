@@ -50,7 +50,7 @@ assert.ok(!read('src/bump-jump/EnemyField.js').includes('BOX_TRUCK_AHEAD_SPEED_F
 assert.ok(read('src/bump-jump/EnemyField.js').includes('SEMI_SPEED_FRACTION'), 'Semis have a separate slower speed role');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('spawnMileBatch(playerDistance, mileIndex, playerSpeed = 0,'), 'New opponents spawn in progressive mile batches');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('playerMile !== ai.spawnMile'), 'Catch-up is limited to the enemy spawn mile');
-assert.ok(read('src/config.js').includes('SEMI_SPEED_FRACTION: 0.80'), 'Semis are configured at 80% of player top speed');
+assert.ok(read('src/config.js').includes('SEMI_SPEED_FRACTION: 0.70'), 'Semis are configured at 70% of player top speed');
 assert.ok(game.includes('this.bumpJumpEnemies?.pool || this.traffic.cars'), 'Expanded enemy pool is hidden when returning to title');
 assert.ok(read('src/hud.js').includes('updateBumpJump({'), 'Bump & Jump HUD updates score, speed and distance without timer or marker data');
 assert.ok(read('src/style.css').includes('#game.bump-jump-mode .timer'), 'Bump & Jump hides the legacy timer and mile gate HUD');
