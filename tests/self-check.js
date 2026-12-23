@@ -2426,6 +2426,24 @@ function checkBumpJumpLevelConfiguration() {
     'the existing aggression progression is preserved in level data');
   assert.equal(getBumpJumpDifficulty(BUMP_JUMP_DIFFICULTY_MAX_DISTANCE * 0.2).id,
     'stage-2', 'the configured next level starts exactly at its boundary');
+
+  const scene = { add() {}, remove() {} };
+  const spawnField = new BumpJumpEnemies([], scene);
+  spawnField.reset({ seed: 0x10203, distance: 0, speed: CONFIG.CAR.MAX_SPEED });
+  assert.equal(spawnField.getActive().length, 2, 'mile one spawns exactly two opponents');
+  spawnField.spawnMileBatch(CONFIG.GAME.GAME_UNITS_PER_MILE, 1, CONFIG.CAR.MAX_SPEED,
+    getBumpJumpDifficulty(CONFIG.GAME.GAME_UNITS_PER_MILE));
+  const secondMile = spawnField.getActive().slice(2);
+  assert.equal(secondMile.length, 3, 'mile two spawns exactly three opponents');
+  assert.equal(secondMile.filter(car => car.vehicleType === 'semi').length, 1,
+    'mile two includes exactly one semi');
+  spawnField.spawnMileBatch(CONFIG.GAME.GAME_UNITS_PER_MILE * 2, 2, CONFIG.CAR.MAX_SPEED,
+    getBumpJumpDifficulty(CONFIG.GAME.GAME_UNITS_PER_MILE * 2));
+  const thirdMile = spawnField.getActive().slice(5);
+  assert.equal(thirdMile.length, 4, 'mile three and later spawn exactly four opponents');
+  assert.equal(thirdMile.filter(car => car.vehicleType === 'semi').length, 1,
+    'mile three includes exactly one semi');
+  spawnField.reset();
 }
 
 function checkBumpJumpVehicleResourceLifecycle() {
