@@ -312,3 +312,60 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .reduced-motion #bump-jump-driver-bubble.is-exiting{animation:driver-bubble-fade-out .15s ease-in both}
 @keyframes driver-bubble-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes driver-bubble-fade-out{from{opacity:1}to{opacity:0}}
+
+
+/* Controller foundation: clear state feedback without taking touch controls away. */
+.controller-hint,.controller-status,.pause-controller-name,.pause-notice {
+  max-width:min(360px,92vw);
+  margin:4px 0!important;
+  font-size:10px!important;
+  line-height:1.45!important;
+  letter-spacing:.6px!important;
+  text-align:center;
+}
+.controller-hint { color:#8cf8ee!important; }
+.controller-status { color:#ffd18a!important; font-weight:900; }
+.pause-controller-name { color:#8cf8ee!important; }
+.pause-notice { color:#ffb1b1!important; }
+#game.controller-active #touch-controls {
+  opacity:.22;
+  transition:opacity .16s ease;
+}
+#controller-help .controller-help-content {
+  align-items:stretch;
+  justify-content:flex-start;
+  overflow-y:auto;
+  padding:12px 8px calc(18px + var(--sb));
+  text-align:left;
+  gap:8px;
+}
+#controller-help .controller-help-content h2 {
+  align-self:center;
+  text-align:center;
+  margin:6px 0 10px;
+}
+#controller-help .controller-help-content h3 {
+  margin:8px 0 0;
+  color:var(--cyan);
+  font-size:13px;
+  letter-spacing:1px;
+}
+#controller-help .controller-help-content p,
+#controller-help .controller-help-content li {
+  margin:2px 0!important;
+  color:#e4e6f4;
+  font-size:11px!important;
+  line-height:1.5;
+  text-align:left;
+  letter-spacing:0;
+}
+#controller-help .controller-help-content ul {
+  margin:4px 0 5px;
+  padding-left:20px;
+}
+.screen button:focus-visible,
+.screen select:focus-visible {
+  outline:3px solid #8cf8ee;
+  outline-offset:3px;
+  box-shadow:0 0 0 5px #51f2e744;
+}
