@@ -1706,8 +1706,8 @@ function checkBumpJumpEnemyField() {
   assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76,
     'a trailing opponent cannot exceed player top speed while catching up');
   ordinary.z = -6;
-  assert.ok(first.targetSpeedFor(ordinary, 0, 76) > 76,
-    'a newly spawned trailing car immediately has catch-up enabled');
+  assert.equal(first.targetSpeedFor(ordinary, 0, 76), 76,
+    'a newly spawned trailing car immediately has catch-up enabled without exceeding player top speed');
   ordinary.z = 0;
   assert.equal(first.targetSpeedFor(ordinary, 0, 42), 42,
     'pursuit pace tracks current player speed at a neutral gap');
@@ -1752,8 +1752,8 @@ function checkBumpJumpEnemyField() {
   for (let step = 0; step < 90; step++) paceField.update(1 / 60, player);
   assert.ok(ahead.speed < 60,
     'an opponent ahead visibly brakes toward its lower pursuit target');
-  assert.ok(behind.speed > 76,
-    'an opponent behind can physically exceed player top speed to complete catch-up');
+  assert.ok(behind.speed <= CONFIG.CAR.MAX_SPEED && behind.speed > 70,
+    'an opponent behind can catch up while remaining at or below player top speed');
 
   const launchField = new BumpJumpEnemies(makePool(), scene);
   const launchCars = launchField.reset({ seed: 0xB00B1E, distance: 0, speed: 5 });
