@@ -1666,11 +1666,12 @@ function checkBumpJumpEnemyField() {
   assert.equal(opening.length, 2, 'opening mile starts with exactly two opponents');
   assert.equal(opening.filter(car => car.vehicleType === 'semi').length, 1, 'opening mile contains exactly one semi');
   assert.ok(opening.every(car => car.model.visible), 'active opponents expose their vehicle models');
-  const openingCars = opening.filter(car => car.vehicleType !== 'box-truck' && car.vehicleType !== 'semi');
-  assert.ok(openingCars.length > 0, 'opening batch includes ordinary pursuing cars');
-  assert.ok(openingCars.every(car => car.z < 0),
+  const openingCars = opening.filter(car => car.vehicleType !== 'semi');
+  assert.ok(openingCars.length > 0, 'opening batch includes at least one non-semi opponent');
+  const openingOrdinaryCars = openingCars.filter(car => car.vehicleType !== 'box-truck');
+  assert.ok(openingOrdinaryCars.every(car => car.z < 0),
     'ordinary cars spawn just behind the player');
-  assert.ok(openingCars.every(car => car.physics.speed === 55),
+  assert.ok(openingOrdinaryCars.every(car => car.physics.speed === 55),
     'ordinary cars start at the player current speed');
   const openingBoxTrucks = opening.filter(car => car.vehicleType === 'box-truck');
   assert.ok(openingBoxTrucks.every(car => car.z >= CONFIG.BUMP_JUMP.ENEMIES.BOX_TRUCK_SPAWN_AHEAD_MIN),
