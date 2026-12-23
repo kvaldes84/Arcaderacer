@@ -2048,6 +2048,11 @@ function checkBumpJumpPresentation() {
   const apexHeight = jumpConfig.MAX_HEIGHT;
   const apexRootY = CONFIG.CAR.ROOT_GROUND_OFFSET + apexHeight;
   player.position.y = apexRootY;
+  animateCar(player, speed, 0, 1 / 60, {
+    bodyOffsetY: 0, bodyScaleX: 0.98, bodyScaleY: 1.1,
+    bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
+    wheelSpinMultiplier: 0.12, height: apexHeight, heightRatio: 1
+  });
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   cameraState = camera.update(1 / 60, {
     cameraPhase: 'HOLD', phaseProgress: 0.5, height: apexHeight,
@@ -2096,6 +2101,7 @@ function checkBumpJumpPresentation() {
 
   // The jump has landed before SETTLE: return the player root to road height.
   player.position.y -= apexHeight;
+  animateCar(player, speed, 0, 1 / 60, null);
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   const cameraBeforeRecovery = threeCamera.position.clone();
   cameraState = camera.update(1 / 60, {
