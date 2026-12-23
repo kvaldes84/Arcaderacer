@@ -206,7 +206,8 @@ export class GamepadController {
     const info = this.getInfo();
     const signature = [
       info.supported, info.connectedCount, info.active,
-      info.id, info.mapping, info.needsSetup
+      info.id, info.mapping, info.needsSetup,
+      info.pollError?.name || '', info.pollError?.message || ''
     ].join('|');
     if (!force && signature === this.lastStatusSignature) return;
     this.lastStatusSignature = signature;
