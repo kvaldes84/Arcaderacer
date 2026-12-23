@@ -1816,16 +1816,18 @@ function checkBumpJumpEnemyField() {
   milePlayer.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 2;
   first.update(1 / 60, milePlayer);
   const thirdMileBatch = first.getActive().slice(countBeforeThirdMile);
-  assert.equal(thirdMileBatch.length, 4, 'third mile adds exactly four opponents');
-  assert.equal(thirdMileBatch[3].vehicleType, 'semi', 'fourth opponent in third-mile batch is a semi');
+  assert.equal(thirdMileBatch.length, 5, 'stage two increases the third-mile batch to five opponents');
+  assert.ok(thirdMileBatch.slice(-2).every(car => car.vehicleType === 'semi'),
+    'stage two increases the third-mile semi share to two vehicles');
   assert.equal(first.targetSpeedFor(thirdMileBatch[3], milePlayer.distance, milePlayer.speed),
     CONFIG.CAR.MAX_SPEED * 0.80, 'semi travels at exactly 80% of player top speed');
   const countBeforeFourthMile = first.getActive().length;
   milePlayer.distance = CONFIG.GAME.GAME_UNITS_PER_MILE * 3;
   first.update(1 / 60, milePlayer);
   const fourthMileBatch = first.getActive().slice(countBeforeFourthMile);
-  assert.equal(fourthMileBatch.length, 4, 'subsequent miles continue to add four opponents');
-  assert.equal(fourthMileBatch[3].vehicleType, 'semi', 'each later batch ends with a semi');
+  assert.equal(fourthMileBatch.length, 5, 'stage two keeps five opponents in subsequent mile batches');
+  assert.ok(fourthMileBatch.slice(-2).every(car => car.vehicleType === 'semi'),
+    'each stage-two later batch ends with two semis');
   assert.ok(first.getActive().includes(opening[0]), 'existing opponents persist between mile batches');
 }
 
