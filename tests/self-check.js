@@ -23,6 +23,7 @@ import { BumpJumpController } from '../src/bump-jump/JumpController.js';
 import { BumpJumpCamera } from '../src/bump-jump/JumpCamera.js';
 import { BumpJumpInteractions } from '../src/bump-jump/JumpInteractions.js';
 import { SemiDebrisField } from '../src/bump-jump/SemiDebrisField.js';
+import { getBumpJumpDifficulty, BUMP_JUMP_DIFFICULTY_MAX_DISTANCE } from '../src/bump-jump/DifficultyCurve.js';
 
 const approx = (actual, expected, tolerance = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, String(actual) + ' != ' + String(expected));
@@ -2290,6 +2291,69 @@ function checkBumpJumpLandingInteractions() {
   assert.match(integration, /bumpJumpInteractions\.update\(/);
   assert.match(integration, /jumpInteractions\.debrisCrash/);
 }
+function checkBumpJumpDifficultyCurve() {
+  const maxDistance = CONFIG.CAR.MAX_SPEED * 180;
+  assert.equal(BUMP_JUMP_DIFFICULTY_MAX_DISTANCE, maxDistance,
+    'difficulty cap is exactly three minutes at the configured player top speed');
+  for (let stage = 1; stage <= 5; stage++) {
+    const distance = maxDistance * ((stage - 1) / 5 + 0.001);
+    const profile = getBumpJumpDifficulty(distance);
+    assert.equal(profile.stage, stage, 'distance maps to the expected difficulty stage');
+  }
+  const boundary = getBumpJumpDifficulty(maxDistance * 0.2);
+  assert.equal(boundary.stage, 2, 'each 20 percent boundary advances to the next stage');
+  assert.equal(getBumpJumpDifficulty(maxDistance * 0.8).stage, 5);
+  const capped = getBumpJumpDifficulty(maxDistance * 1.5);
+  assert.equal(capped.stage, 5, 'difficulty remains at stage five beyond the cap');
+  assert.equal(capped.capped, true);
+  assert.equal(capped.distanceToNext, 0);
+
+  const makePool = () => TRAFFIC_FLEET.map((spec, index) => ({
+    id: 'difficulty-enemy-' + index, vehicleType: spec.id,
+    halfLength: spec.length / 2, halfWidth: spec.width / 2,
+    model: { visible: false }, physics: new Physics()
+  }));
+  const scene = { add() {}, remove() {} };
+  const stageOne = new BumpJumpEnemies(makePool(), scene);
+  assert.equal(stageOne.reset({ seed: 101, distance: 0, speed: 55 }).length, 2,
+    'stage one preserves the existing opening count');
+  assert.equal(stageOne.nextSpawnDistance, CONFIG.GAME.GAME_UNITS_PER_MILE,
+    'stage one preserves one-mile spawn spacing');
+
+  const stageTwoDistance = maxDistance * 0.21;
+  const stageTwo = new BumpJumpEnemies(makePool(), scene);
+  const stageTwoBatch = stageTwo.reset({ seed: 102, distance: stageTwoDistance, speed: 55 });
+  assert.equal(stageTwoBatch.length, 5,
+    'stage two increases the third-mile batch from four to five opponents');
+  assert.equal(stageTwoBatch.filter(car => car.vehicleType === 'semi').length, 2,
+    'stage two increases the semi share of later batches');
+  assert.equal(stageTwo.nextSpawnDistance,
+    stageTwoDistance + CONFIG.GAME.GAME_UNITS_PER_MILE * 0.9,
+    'stage two increases spawn frequency to 0.9-mile spacing');
+  assert.ok(stageTwoBatch.every(car =>
+    car.bumpJumpAI.aggressionScale === getBumpJumpDifficulty(stageTwoDistance).aggressionMultiplier),
+  'stage aggression multiplier is attached to every spawned opponent');
+
+  const stageFiveDistance = maxDistance * 0.85;
+  const stageFive = new BumpJumpEnemies(makePool(), scene);
+  const stageFiveBatch = stageFive.reset({ seed: 103, distance: stageFiveDistance, speed: 55 });
+  assert.equal(stageFiveBatch.length, 6,
+    'stage five caps later spawn batches at six opponents');
+  assert.equal(stageFiveBatch.filter(car => car.vehicleType === 'semi').length, 3,
+    'stage five caps later semi share at half of each batch');
+  assert.equal(stageFive.nextSpawnDistance,
+    stageFiveDistance + CONFIG.GAME.GAME_UNITS_PER_MILE * 0.6,
+    'stage five uses the maximum 0.6-mile spawn interval');
+
+  const integration = readFileSync('src/game.js', 'utf8');
+  assert.match(integration, /getBumpJumpDifficulty\(this\.distance\)/);
+  assert.match(integration, /bumpJumpDebris\.update\(dt, this\.distance, enemies, bumpJumpDifficulty\)/);
+  assert.match(integration, /bump-jump-difficulty/);
+  const html = readFileSync('index.html', 'utf8');
+  assert.match(html, /id="bump-jump-difficulty"/);
+  const css = readFileSync('src/style.css', 'utf8');
+  assert.match(css, /#game\.bump-jump-mode \.bump-jump-difficulty/);
+}
 function checkBumpJumpSemiDebrisField() {
   const scene = {
     children: new Set(),
@@ -2812,6 +2876,7 @@ checkBumpJumpOffscreenCleanup();
 checkBumpJumpCoreJump();
 checkBumpJumpPresentation();
 checkBumpJumpLandingInteractions();
+checkBumpJumpDifficultyCurve();
 checkBumpJumpSemiDebrisField();
 checkBumpJumpCollisionResponses();
 checkPureSimulationAndSeedDeterminism();
