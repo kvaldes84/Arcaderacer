@@ -668,12 +668,14 @@ export class Game {
       this.effects.emitJumpBurst(
         dustX, dustY, this.distance, jumpPresentation.TAKEOFF_DUST_PARTICLES, 1.15
       );
+      for (let i = 0; i < 7; i++) this.effects.spark(dustX, dustY + 0.12, this.distance);
     }
     if (jumpMotion.phase === 'arrival' && previousJumpPhase !== 'arrival') {
       this.audio.landing();
       this.effects.emitJumpBurst(
         dustX, dustY, this.distance, jumpPresentation.LANDING_DUST_PARTICLES, 0.9
       );
+      for (let i = 0; i < 9; i++) this.effects.spark(dustX, dustY + 0.08, this.distance);
     }
     this.bumpJumpLastPhase = jumpMotion.phase;
     const previousDistance = this.distance;
@@ -734,7 +736,7 @@ export class Game {
     }
     enemies = this.bumpJumpEnemies.getActive();
     const semiFatal = this.bumpJumpCollisions.update(dt, playerState, enemies);
-    if (this.bumpJumpCollisions.impactedThisStep.has(playerState.id)) this.audio.bump();
+    if (!semiFatal && this.bumpJumpCollisions.impactedThisStep.has(playerState.id)) this.audio.bump();
     if (semiFatal) {
       this.endBumpJump('SEMI');
       return;
