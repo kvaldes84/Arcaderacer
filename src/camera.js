@@ -11,7 +11,7 @@ export class ChaseCamera {
     this.normalFov = camera.fov;
   }
 
-  update(dt, distance, lateral, steer, speed, lockedInActive = false) {
+  update(dt, distance, lateral, steer, speed, lockedInActive = false, capturePose = false) {
     const c = CONFIG.CAMERA;
     const ratio = speed / CONFIG.CAR.MAX_SPEED;
     const swayScale = lockedInActive ? 0.55 : 1;
@@ -39,6 +39,7 @@ export class ChaseCamera {
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(this.normalTarget);
 
+    if (!capturePose) return null;
     return {
       position: this.normalPosition.clone(),
       quaternion: this.camera.quaternion.clone(),
