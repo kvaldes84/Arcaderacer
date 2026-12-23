@@ -1863,6 +1863,7 @@ function checkBumpJumpCoreJump() {
   const config = CONFIG.BUMP_JUMP.JUMP;
   const controller = new BumpJumpController();
   const speed = config.MIN_SPEED + 8;
+  const step = 1 / 60;
   const displayGate = speedToDisplayMph(config.MIN_SPEED, CONFIG.GAME.GAME_UNITS_PER_MILE);
   assert.equal(displayGate, 31,
     'the 25 m/s jump gate is approximately 31 displayed mph');
@@ -1870,43 +1871,57 @@ function checkBumpJumpCoreJump() {
     'jumping is blocked below the minimum speed');
   assert.equal(controller.canJump(config.MIN_SPEED), true,
     'the minimum speed itself qualifies for a jump');
+  assert.equal(config.LAUNCH_SECONDS + config.HANG_SECONDS + config.DROP_SECONDS,
+    config.DURATION_SECONDS,
+    'launch, suspension and drop phases total exactly three seconds');
 
-  const rejected = controller.update(1 / 60, config.MIN_SPEED - 1, true);
+  const rejected = controller.update(step, config.MIN_SPEED - 1, true);
   assert.equal(rejected.launched, false,
     'holding jump below the speed gate cannot launch');
-  const heldPastGate = controller.update(1 / 60, speed, true);
+  const heldPastGate = controller.update(step, speed, true);
   assert.equal(heldPastGate.launched, false,
     'a held key does not auto-trigger when speed later crosses the gate');
-  controller.update(1 / 60, speed, false);
+  controller.update(step, speed, false);
 
-  const launch = controller.update(1 / 60, speed, true);
+  const launch = controller.update(step, speed, true);
   assert.equal(launch.launched, true,
     'a fresh jump press launches once the speed gate is satisfied');
   assert.equal(launch.inAir, true);
   const takeoffSpeed = launch.preserveSpeed;
   assert.equal(takeoffSpeed, speed);
 
-  // The apex occurs halfway through the fixed three-second trajectory.
-  for (let frame = 1; frame < 90; frame++) {
-    const state = controller.update(1 / 60, speed - 4, true);
-    assert.equal(state.preserveSpeed, takeoffSpeed,
-      'forward speed remains locked to takeoff speed throughout ascent');
-  }
-  approx(controller.elapsed, config.DURATION_SECONDS / 2);
+  const advanceTo = target => {
+    while (controller.elapsed + 1e-8 < target) {
+      const state = controller.update(step, speed - 4, true);
+      assert.equal(state.preserveSpeed, takeoffSpeed,
+        'forward speed remains locked to takeoff speed throughout the jump');
+    }
+    approx(controller.elapsed, target, 1e-6);
+  };
+
+  advanceTo(0.15);
+  assert.ok(controller.height > config.MAX_HEIGHT * 0.65,
+    'the launch reaches most of its height quickly instead of rising symmetrically');
+  advanceTo(config.LAUNCH_SECONDS);
   approx(controller.height, config.MAX_HEIGHT);
   approx(controller.height, 20 * 0.3048);
-  assert.equal(config.DURATION_SECONDS, 3,
-    'the hop lasts three seconds from takeoff to landing');
+  advanceTo(config.LAUNCH_SECONDS + config.HANG_SECONDS);
+  approx(controller.height, config.MAX_HEIGHT);
+  advanceTo(config.LAUNCH_SECONDS + config.HANG_SECONDS + config.DROP_SECONDS * 0.5);
+  assert.ok(controller.height > config.MAX_HEIGHT * 0.70 &&
+    controller.height < config.MAX_HEIGHT * 0.80,
+    'the drop accelerates downward after the suspended apex');
+  advanceTo(config.DURATION_SECONDS - 0.15);
+  assert.ok(controller.height < config.MAX_HEIGHT * 0.35 &&
+    controller.height > 0,
+    'the car is close to the road shortly before the decisive landing');
 
-  for (let frame = 90; frame < 180; frame++) {
-    const state = controller.update(1 / 60, speed - 4, true);
-    assert.equal(state.preserveSpeed, takeoffSpeed,
-      'forward speed remains locked to takeoff speed throughout descent');
-  }
+  const landing = controller.update(step, speed - 4, true);
+  assert.equal(landing.inAir, true);
   assert.equal(controller.airborne, false,
-    'the controller returns to ground state at the end of the three-second hop');
+    'the controller returns to ground state at the end of the three-second jump');
   assert.equal(controller.height, 0,
-    'the parabolic trajectory lands back at road height');
+    'the drop lands back at road height');
   assert.equal(controller.cooldownRemaining, config.COOLDOWN_SECONDS,
     'landing starts the configured one-second cooldown');
   assert.equal(controller.canJump(speed), false,
@@ -1916,14 +1931,14 @@ function checkBumpJumpCoreJump() {
     'air steering is available but reduced relative to ground steering');
 
   for (let frame = 0; frame < 59; frame++) {
-    controller.update(1 / 60, speed, false);
+    controller.update(step, speed, false);
     assert.equal(controller.canJump(speed), false,
       'jump remains locked during the cooldown');
   }
-  controller.update(1 / 60, speed, false);
+  controller.update(step, speed, false);
   assert.equal(controller.canJump(speed), true,
     'jump becomes ready after the full cooldown');
-  assert.equal(controller.update(1 / 60, speed, true).launched, true,
+  assert.equal(controller.update(step, speed, true).launched, true,
     'a fresh press can launch after cooldown expires');
 }
 
