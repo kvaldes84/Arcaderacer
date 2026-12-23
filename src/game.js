@@ -15,6 +15,7 @@ import { BumpJumpController } from './bump-jump/JumpController.js';
 import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
 import { BumpJumpInteractions } from './bump-jump/JumpInteractions.js';
 import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
+import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -39,6 +40,7 @@ export class Game {
     this.bumpJumpHazards = this.bumpJumpDebris.hazards;
     this.bumpJumpPreviousHeight = 0;
     this.bumpJumpScreenPoint = new THREE.Vector3();
+    this.bumpJumpDifficultyElement = document.getElementById('bump-jump-difficulty');
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
@@ -699,7 +701,8 @@ export class Game {
       acceleration: dt > 0 ? (this.physics.speed - previousSpeed) / dt : 0
     });
     let enemies = this.bumpJumpEnemies.getActive();
-    this.bumpJumpDebris.update(dt, this.distance, enemies);
+    const bumpJumpDifficulty = getBumpJumpDifficulty(this.distance);
+    this.bumpJumpDebris.update(dt, this.distance, enemies, bumpJumpDifficulty);
     const playerState = {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
@@ -779,6 +782,14 @@ export class Game {
   }
 
   updateBumpJumpHud() {
+    const difficulty = getBumpJumpDifficulty(this.distance);
+    if (this.bumpJumpDifficultyElement) {
+      this.bumpJumpDifficultyElement.textContent = difficulty.capped
+        ? 'MAX DIFFICULTY · STAGE 5/5'
+        : 'STAGE ' + difficulty.stage + '/5 · NEXT IN ' +
+          (difficulty.distanceToNext / CONFIG.GAME.GAME_UNITS_PER_MILE).toFixed(2) + ' MI';
+      this.bumpJumpDifficultyElement.dataset.stage = String(difficulty.stage);
+    }
     const jumpStatus = this.bumpJumpJump.airborne
       ? { state: 'airborne', label: 'AIRBORNE' }
       : this.bumpJumpJump.cooldownRemaining > 0
