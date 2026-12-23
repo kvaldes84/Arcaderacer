@@ -493,15 +493,24 @@ export function createTrafficVehicle(index, color = CONFIG.COLORS.TRAFFIC[0]) {
 }
 
 
-export function animateCar(car, speed, steer, dt) {
+export function animateCar(car, speed, steer, dt, jumpPose = null) {
   const safeDt = THREE.MathUtils.clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05);
   const speedRatio = THREE.MathUtils.clamp(speed / CONFIG.CAR.MAX_SPEED, 0, 1);
   const steeringAngle = THREE.MathUtils.clamp(-steer * 0.32, -0.32, 0.32);
+  const wheelSpinMultiplier = jumpPose
+    ? THREE.MathUtils.clamp(jumpPose.wheelSpinMultiplier, 0, 1)
+    : 1;
+
   for (const pivot of car.userData.wheels) {
     if (pivot.userData.front) {
       pivot.rotation.y = THREE.MathUtils.damp(pivot.rotation.y, steeringAngle, 9, safeDt);
     }
-    pivot.userData.tire.rotation.x -= speed * safeDt / Math.max(0.1, CONFIG.CAR.WHEEL_RADIUS);
+    pivot.userData.tire.rotation.x -=
+      speed * safeDt * wheelSpinMultiplier / Math.max(0.1, CONFIG.CAR.WHEEL_RADIUS);
+    // Only the Bump & Jump pose compresses the tires. Normal modes remain at scale 1.
+    pivot.scale.y = jumpPose
+      ? jumpPose.wheelScaleY
+      : THREE.MathUtils.damp(pivot.scale.y, 1, 18, safeDt);
   }
 
   const motion = car.userData.motion;
@@ -510,9 +519,23 @@ export function animateCar(car, speed, steer, dt) {
   motion.phase += safeDt * (5 + speedRatio * 11);
   const suspension = Math.sin(motion.phase) * 0.012 * speedRatio;
   const body = car.userData.body;
-  body.position.y = THREE.MathUtils.damp(body.position.y, suspension, 11, safeDt);
   const lateralLoad = THREE.MathUtils.clamp(steer * speedRatio, -1, 1);
   const pitch = THREE.MathUtils.clamp(-acceleration * 0.0012, -0.045, 0.045);
-  body.rotation.z = THREE.MathUtils.damp(body.rotation.z, -lateralLoad * 0.085, 6, safeDt);
-  body.rotation.x = THREE.MathUtils.damp(body.rotation.x, pitch, 5, safeDt);
+
+  if (jumpPose) {
+    // The jump pose is supplied only by the Bump & Jump player update.
+    // The vehicle root controls height; these transforms animate the chassis
+    // and wheels without moving the root or changing any other game mode.
+    body.position.y = jumpPose.bodyOffsetY;
+    body.scale.x = jumpPose.bodyScaleX;
+    body.scale.y = jumpPose.bodyScaleY;
+    body.rotation.z = jumpPose.bodyRoll;
+    body.rotation.x = jumpPose.bodyPitch;
+  } else {
+    body.position.y = THREE.MathUtils.damp(body.position.y, suspension, 11, safeDt);
+    body.scale.x = THREE.MathUtils.damp(body.scale.x, 1, 18, safeDt);
+    body.scale.y = THREE.MathUtils.damp(body.scale.y, 1, 18, safeDt);
+    body.rotation.z = THREE.MathUtils.damp(body.rotation.z, -lateralLoad * 0.085, 6, safeDt);
+    body.rotation.x = THREE.MathUtils.damp(body.rotation.x, pitch, 5, safeDt);
+  }
 }

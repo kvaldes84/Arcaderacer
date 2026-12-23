@@ -1864,6 +1864,7 @@ function checkBumpJumpCoreJump() {
   const controller = new BumpJumpController();
   const speed = config.MIN_SPEED + 8;
   const step = 1 / 60;
+  const radians = degrees => degrees * Math.PI / 180;
   const displayGate = speedToDisplayMph(config.MIN_SPEED, CONFIG.GAME.GAME_UNITS_PER_MILE);
   assert.equal(displayGate, 31,
     'the 25 m/s jump gate is approximately 31 displayed mph');
@@ -1871,9 +1872,19 @@ function checkBumpJumpCoreJump() {
     'jumping is blocked below the minimum speed');
   assert.equal(controller.canJump(config.MIN_SPEED), true,
     'the minimum speed itself qualifies for a jump');
-  assert.equal(config.LAUNCH_SECONDS + config.HANG_SECONDS + config.DROP_SECONDS,
-    config.DURATION_SECONDS,
-    'launch, suspension and drop phases total exactly three seconds');
+
+  const expectedDuration = config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
+    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS +
+    config.ARRIVAL_SETTLE_SECONDS;
+  approx(config.DURATION_SECONDS, 3.96);
+  approx(config.DURATION_SECONDS, expectedDuration);
+  approx(config.MAX_HEIGHT, 30 * 0.3048);
+  approx(config.RISE_SECONDS, 0.34);
+  approx(config.RISE_TO_24_SECONDS, 0.12);
+  approx(config.APEX_HOLD_SECONDS, 3.00);
+  approx(config.TIP_OVER_SECONDS, 0.10);
+  approx(config.FALL_SECONDS, 0.35);
+  approx(config.ARRIVAL_SETTLE_SECONDS, 0.12);
 
   const rejected = controller.update(step, config.MIN_SPEED - 1, true);
   assert.equal(rejected.launched, false,
@@ -1883,45 +1894,100 @@ function checkBumpJumpCoreJump() {
     'a held key does not auto-trigger when speed later crosses the gate');
   controller.update(step, speed, false);
 
-  const launch = controller.update(step, speed, true);
+  const launch = controller.update(0, speed, true);
   assert.equal(launch.launched, true,
-    'a fresh jump press launches once the speed gate is satisfied');
+    'a fresh jump press launches immediately once the speed gate is satisfied');
   assert.equal(launch.inAir, true);
+  assert.equal(launch.phase, 'squash');
   const takeoffSpeed = launch.preserveSpeed;
   assert.equal(takeoffSpeed, speed);
 
+  let simulatedJumpTime = 0;
   const advanceTo = target => {
-    while (controller.elapsed + 1e-8 < target) {
-      const state = controller.update(step, speed - 4, true);
+    let state = null;
+    while (simulatedJumpTime + 1e-8 < target) {
+      const dt = Math.min(step, target - simulatedJumpTime);
+      state = controller.update(dt, speed - 4, true);
+      simulatedJumpTime += dt;
       assert.equal(state.preserveSpeed, takeoffSpeed,
-        'forward speed remains locked to takeoff speed throughout the jump');
+        'forward speed remains locked to takeoff speed throughout the full jump');
     }
-    approx(controller.elapsed, target, 1e-6);
+    approx(simulatedJumpTime, target, 1e-6);
+    return state;
   };
 
-  advanceTo(0.15);
-  assert.ok(controller.height > config.MAX_HEIGHT * 0.65,
-    'the launch reaches most of its height quickly instead of rising symmetrically');
-  advanceTo(config.LAUNCH_SECONDS);
-  approx(controller.height, config.MAX_HEIGHT);
-  approx(controller.height, 20 * 0.3048);
-  advanceTo(config.LAUNCH_SECONDS + config.HANG_SECONDS);
-  approx(controller.height, config.MAX_HEIGHT);
-  advanceTo(config.LAUNCH_SECONDS + config.HANG_SECONDS + config.DROP_SECONDS * 0.5);
-  assert.ok(controller.height > config.MAX_HEIGHT * 0.70 &&
-    controller.height < config.MAX_HEIGHT * 0.80,
-    'the drop accelerates downward after the suspended apex');
-  advanceTo(config.DURATION_SECONDS - step);
-  assert.ok(controller.height < config.MAX_HEIGHT * 0.10 &&
-    controller.height > 0,
-    'the car is close to the road just before the decisive landing');
+  let state = advanceTo(0.025);
+  assert.equal(state.phase, 'squash');
+  approx(state.height, 0);
+  assert.ok(state.pose.bodyOffsetY < 0,
+    'the chassis compresses downward during ground anticipation');
+  assert.ok(state.pose.bodyScaleY < 1,
+    'the chassis visibly squashes before takeoff');
+  assert.ok(state.pose.wheelScaleY < 1,
+    'the tires flatten slightly during the ground squash');
 
-  const landing = controller.update(step, speed - 4, true);
-  assert.equal(landing.inAir, true);
+  state = advanceTo(config.GROUND_SQUASH_SECONDS);
+  assert.equal(state.phase, 'rise');
+  approx(state.height, 0);
+  approx(state.pose.bodyScaleY, config.LAUNCH_STRETCH_SCALE);
+  approx(state.pose.bodyScaleX, config.LAUNCH_WIDTH_SCALE);
+  approx(state.pose.bodyPitch, -radians(config.LAUNCH_PITCH_DEGREES));
+
+  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_TO_24_SECONDS);
+  approx(state.height, 24 * 0.3048, 1e-5);
+  assert.ok(state.pose.wheelSpinMultiplier < 1,
+    'the wheels begin spinning down during the ascent');
+
+  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS);
+  assert.equal(state.phase, 'apex');
+  approx(state.height, config.MAX_HEIGHT);
+  approx(state.pose.bodyScaleY, config.APEX_STRETCH_SCALE);
+  approx(state.pose.bodyScaleX, 0.98);
+  assert.ok(Math.abs(state.pose.bodyPitch) < radians(0.1),
+    'the nose returns close to level before the apex');
+
+  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS + 1.5);
+  assert.equal(state.phase, 'apex');
+  approx(state.height, config.MAX_HEIGHT);
+  approx(state.pose.wheelSpinMultiplier, config.APEX_WHEEL_SPIN_FRACTION);
+  const fixedApexHeight = state.height;
+
+  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
+    config.APEX_HOLD_SECONDS - 0.001);
+  assert.equal(state.phase, 'apex');
+  approx(state.height, fixedApexHeight);
+  assert.ok(Math.abs(state.pose.bodyRoll) <= radians(config.APEX_BODY_SWAY_DEGREES) + 1e-8,
+    'apex body sway remains subtle while root height stays fixed');
+
+  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
+    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS);
+  assert.equal(state.phase, 'fall');
+  approx(state.height, config.MAX_HEIGHT);
+  approx(state.pose.bodyPitch, radians(config.TIP_OVER_PITCH_DEGREES));
+
+  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
+    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS / 2);
+  assert.equal(state.phase, 'fall');
+  approx(state.height, config.MAX_HEIGHT * 0.75);
+  approx(state.pose.bodyPitch, radians(config.FALL_PITCH_DEGREES));
+
+  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
+    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS);
+  assert.equal(state.phase, 'arrival');
+  approx(state.height, 0);
+  approx(state.pose.bodyOffsetY, -config.ARRIVAL_COMPRESSION);
+  approx(state.pose.wheelScaleY, config.ARRIVAL_TIRE_SCALE);
+
+  state = advanceTo(config.DURATION_SECONDS);
+  assert.equal(state.inAir, true,
+    'the jump remains active through its full arrival-settle phase');
   assert.equal(controller.airborne, false,
-    'the controller returns to ground state at the end of the three-second jump');
-  assert.equal(controller.height, 0,
-    'the drop lands back at road height');
+    'the jump sequence ends only after the 0.12-second landing settle');
+  approx(controller.height, 0);
+  approx(state.preserveSpeed, takeoffSpeed);
+  approx(state.pose.bodyOffsetY, 0);
+  approx(state.pose.bodyScaleY, 1);
+  approx(state.pose.wheelScaleY, 1);
   assert.equal(controller.cooldownRemaining, config.COOLDOWN_SECONDS,
     'landing starts the configured one-second cooldown');
   assert.equal(controller.canJump(speed), false,
@@ -1938,10 +2004,9 @@ function checkBumpJumpCoreJump() {
   controller.update(step, speed, false);
   assert.equal(controller.canJump(speed), true,
     'jump becomes ready after the full cooldown');
-  assert.equal(controller.update(step, speed, true).launched, true,
+  assert.equal(controller.update(0, speed, true).launched, true,
     'a fresh press can launch after cooldown expires');
 }
-
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
   const impactSpeedScale = 0.55 + 0.45 * (60 / CONFIG.CAR.MAX_SPEED);
@@ -2320,6 +2385,11 @@ function checkUiMarkupAndMobileRules() {
     'the jump controller is created specifically for Bump & Jump');
   assert.ok(css.includes('#game.bump-jump-mode #touch-controls [data-control="jump"]{display:grid}'),
     'the touch jump button is visible only in Bump & Jump');
+  const vehicles = readFileSync('src/vehicles.js', 'utf8');
+  assert.match(vehicles, /function animateCar\(car, speed, steer, dt, jumpPose = null\)/,
+    'vehicle model animation accepts a separate optional jump pose');
+  assert.match(game, /animateCar\(this\.player, this\.physics\.speed, this\.physics\.steer, dt, jumpMotion\.pose\)/,
+    'only the Bump & Jump player receives the dedicated jump pose');
   const physics = readFileSync('src/physics.js', 'utf8');
   assert.doesNotMatch(physics, /BumpJump|jumpController/i,
     'core jump implementation does not modify shared vehicle physics');
