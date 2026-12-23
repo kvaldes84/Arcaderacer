@@ -214,7 +214,7 @@ export class BumpJumpEnemies {
     const projected = sample.lane + targetVelocity * seconds +
       (sample.lateralVelocity - targetVelocity) * (1 - decay) / response;
     const limit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
-      CONFIG.CAR.BODY_HALF_WIDTH - 0.4;
+      CONFIG.CAR.BODY_HALF_WIDTH - ENEMY_TUNING.ROAD_EDGE_BUFFER;
     return clamp(projected, -limit, limit);
   }
 
