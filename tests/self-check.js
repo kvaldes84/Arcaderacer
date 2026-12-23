@@ -2303,8 +2303,17 @@ function checkUiMarkupAndMobileRules() {
     'Bump & Jump opponents use an isolated pool separate from shared traffic');
   assert.match(game, /new BumpJumpController\(\)/,
     'the jump controller is created specifically for Bump & Jump');
-  assert.match(css, /#game\.bump-jump-mode #touch-controls \\[data-control="jump"\\]\\{display:grid\\}/,
+  assert.ok(css.includes('#game.bump-jump-mode #touch-controls [data-control="jump"]{display:grid}'),
     'the touch jump button is visible only in Bump & Jump');
+  const physics = readFileSync('src/physics.js', 'utf8');
+  assert.doesNotMatch(physics, /BumpJump|jumpController/i,
+    'core jump implementation does not modify shared vehicle physics');
+  assert.match(game, /this\.physics\.speed = jumpMotion\.preserveSpeed/,
+    'the player retains takeoff speed throughout the hop');
+  assert.match(game, /CONFIG\.BUMP_JUMP\.JUMP\.AIR_STEERING_MULTIPLIER/,
+    'air steering is reduced only in the Bump & Jump update path');
+  assert.match(game, /\.project\(this\.camera\)/,
+    'NPC off-screen timing uses the active camera frustum rather than a distance guess');
 }
 
 async function checkHeadlessFastForward() {
