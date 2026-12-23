@@ -305,6 +305,7 @@ function installManualPiece(type, group) {
   manualRoad.addPiece(type, 0, group);
   return manualRoad.pieces[0];
 }
+let manualPiece;
 
 const manualRock = installManualPiece(
   'rockField',
@@ -344,6 +345,16 @@ assert.equal(getRoadHazardRouteTarget(
 ), null, 'a required-jump gap has no ground route for an NPC');
 
 const gap = manualPiece.data.gaps[0];
+const tooLateJump = manualRoad.update({
+  distance: (gap.startZ + gap.endZ) / 2,
+  previousDistance: (gap.startZ + gap.endZ) / 2,
+  lateral: 0,
+  previousLateral: 0,
+  jumping: true,
+  jumpHeight: 0.5
+});
+assert.equal(tooLateJump.collision, true,
+  'a jump that has not risen clear before the gap remains fatal');
 const gapEnemy = {
   bumpJumpActive: true,
   bumpJumpDestroyed: false,
@@ -362,7 +373,7 @@ manualRoad.update({
 assert.equal(gapEnemy.bumpJumpDestroyed, true,
   'an NPC that reaches a jump-only gap is destroyed');
 
-let manualPiece = installManualPiece(
+manualPiece = installManualPiece(
   'narrowBridge', createNarrowBridgePiece({ metrics, seed: 201 })
 );
 let bridgeMid = (manualPiece.data.bridgeStartZ + manualPiece.data.bridgeEndZ) / 2;
