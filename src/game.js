@@ -607,6 +607,7 @@ export class Game {
   resetBumpJump() {
     this.physics.reset();
     this.bumpJumpJump.reset();
+    this.bumpJumpLastPhase = 'ground';
     this.distance = 0;
     this.score = 0;
     this.time = 0;
@@ -633,7 +634,22 @@ export class Game {
 
   updateBumpJump(dt) {
     const controls = this.input.update();
+    const previousJumpPhase = this.bumpJumpLastPhase || 'ground';
     const jumpMotion = this.bumpJumpJump.update(dt, this.physics.speed, controls.jump);
+    const jumpPresentation = CONFIG.BUMP_JUMP.PRESENTATION;
+    const dustX = roadX(this.distance) + this.physics.lateral;
+    const dustY = roadY(this.distance) + CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.04;
+    if (jumpMotion.launched) {
+      this.effects.emitJumpBurst(
+        dustX, dustY, this.distance, jumpPresentation.TAKEOFF_DUST_PARTICLES, 1.15
+      );
+    }
+    if (jumpMotion.phase === 'arrival' && previousJumpPhase !== 'arrival') {
+      this.effects.emitJumpBurst(
+        dustX, dustY, this.distance, jumpPresentation.LANDING_DUST_PARTICLES, 0.9
+      );
+    }
+    this.bumpJumpLastPhase = jumpMotion.phase;
     const previousDistance = this.distance;
     const previousLateral = this.physics.lateral;
     const previousSpeed = this.physics.speed;
@@ -696,7 +712,17 @@ export class Game {
     this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
     animateCar(this.player, this.physics.speed, this.physics.steer, dt, jumpMotion.pose);
     this.track.update(this.distance);
-    this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
+    const jumpCameraPose = jumpMotion.camera
+      ? {
+          ...jumpMotion.camera,
+          shakeX: this.reducedMotion ? 0 : jumpMotion.camera.shakeX,
+          shakeY: this.reducedMotion ? 0 : jumpMotion.camera.shakeY
+        }
+      : null;
+    this.chase.update(
+      dt, this.distance, this.physics.lateral, this.physics.steer,
+      this.physics.speed, false, jumpCameraPose
+    );
     this.camera.updateMatrixWorld(true);
     this.bumpJumpEnemies.updateOffscreenLifecycle(dt, this.distance, car => {
       const point = this.bumpJumpScreenPoint;

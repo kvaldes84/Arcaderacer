@@ -152,7 +152,10 @@ export function createCar(color = 0xff315f, style = 0) {
   shadow.scale.set(1.05 * profile.track, 1.5 * profile.wheelbase, 1);
   root.add(shadow);
   root.userData = {
-    wheels, body, profile,
+    wheels, body, profile, shadow,
+    shadowBaseY: shadow.position.y,
+    shadowBaseScale: shadow.scale.clone(),
+    shadowBaseOpacity: shadow.material.opacity,
     motion: { phase: 0, lastSpeed: 0 }
   };
   return root;
@@ -537,5 +540,32 @@ export function animateCar(car, speed, steer, dt, jumpPose = null) {
     body.scale.y = THREE.MathUtils.damp(body.scale.y, 1, 18, safeDt);
     body.rotation.z = THREE.MathUtils.damp(body.rotation.z, -lateralLoad * 0.085, 6, safeDt);
     body.rotation.x = THREE.MathUtils.damp(body.rotation.x, pitch, 5, safeDt);
+  }
+
+  const shadow = car.userData.shadow;
+  const shadowBaseScale = car.userData.shadowBaseScale;
+  if (shadow && shadowBaseScale) {
+    const baseY = car.userData.shadowBaseY;
+    const baseOpacity = car.userData.shadowBaseOpacity;
+    if (jumpPose) {
+      const height = Math.max(0, jumpPose.height || 0);
+      const heightRatio = THREE.MathUtils.clamp(jumpPose.heightRatio || 0, 0, 1);
+      const shadowScale = 1 + heightRatio * CONFIG.BUMP_JUMP.PRESENTATION.SHADOW_SCALE_GAIN;
+      const shadowOpacity = 1 - heightRatio * CONFIG.BUMP_JUMP.PRESENTATION.SHADOW_OPACITY_LOSS;
+      shadow.position.y = baseY - height;
+      shadow.scale.set(
+        shadowBaseScale.x * shadowScale,
+        shadowBaseScale.y * shadowScale,
+        shadowBaseScale.z
+      );
+      shadow.material.opacity = baseOpacity * shadowOpacity;
+    } else {
+      shadow.position.y = THREE.MathUtils.damp(shadow.position.y, baseY, 12, safeDt);
+      shadow.scale.x = THREE.MathUtils.damp(shadow.scale.x, shadowBaseScale.x, 12, safeDt);
+      shadow.scale.y = THREE.MathUtils.damp(shadow.scale.y, shadowBaseScale.y, 12, safeDt);
+      shadow.material.opacity = THREE.MathUtils.damp(
+        shadow.material.opacity, baseOpacity, 12, safeDt
+      );
+    }
   }
 }
