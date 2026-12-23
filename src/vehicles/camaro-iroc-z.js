@@ -248,7 +248,9 @@ function beam(parent, start, end, width, depth, material, name, ownedGeometries)
 function tube(parent, points, radius, material, name, ownedGeometries) {
   const vectors = points.map(point => new THREE.Vector3(...point));
   const curve = new THREE.CatmullRomCurve3(vectors, false, 'centripetal', 0.25);
-  const segments = Math.max(6, (points.length - 1) * 2);
+  // One tube segment per authored feature-line span keeps the retro hard edges
+  // and avoids spending the triangle budget on smooth, ornamental tubing.
+  const segments = Math.max(2, points.length - 1);
   const geometry = new THREE.TubeGeometry(curve, segments, radius, 3, false);
   ownedGeometries.push(geometry);
   const mesh = new THREE.Mesh(geometry, material);
@@ -309,7 +311,7 @@ function makeWheelAssembly(root, side, front, materials, ownedGeometries) {
   pivot.position.set(side * track * 0.5, WHEEL_CENTER_Y, axleZ);
   root.add(pivot);
 
-  const tireGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, tireWidth, 16, 1, false);
+  const tireGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, tireWidth, 12, 1, false);
   tireGeometry.rotateZ(Math.PI / 2);
   ownedGeometries.push(tireGeometry);
   const tire = new THREE.Mesh(tireGeometry, materials.black);
@@ -317,7 +319,7 @@ function makeWheelAssembly(root, side, front, materials, ownedGeometries) {
   pivot.add(tire);
 
   const outerFaceX = side * (tireWidth * 0.5 + 0.012);
-  const hubGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS * 0.30, WHEEL_RADIUS * 0.30, 0.065, 12, 1, false);
+  const hubGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS * 0.30, WHEEL_RADIUS * 0.30, 0.065, 10, 1, false);
   hubGeometry.rotateZ(Math.PI / 2);
   ownedGeometries.push(hubGeometry);
   const hub = new THREE.Mesh(hubGeometry, materials.silver);
@@ -325,7 +327,7 @@ function makeWheelAssembly(root, side, front, materials, ownedGeometries) {
   hub.name = 'five-spoke-wheel-hub';
   tire.add(hub);
 
-  const rimGeometry = new THREE.TorusGeometry(WHEEL_RADIUS * 0.76, 0.018, 4, 16);
+  const rimGeometry = new THREE.TorusGeometry(WHEEL_RADIUS * 0.76, 0.018, 3, 12);
   rimGeometry.rotateY(Math.PI / 2);
   ownedGeometries.push(rimGeometry);
   const rim = new THREE.Mesh(rimGeometry, materials.silver);
@@ -350,7 +352,7 @@ function makeWheelAssembly(root, side, front, materials, ownedGeometries) {
     spokes.push(spoke);
   }
 
-  const capGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS * 0.12, WHEEL_RADIUS * 0.12, 0.075, 10, 1, false);
+  const capGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS * 0.12, WHEEL_RADIUS * 0.12, 0.075, 8, 1, false);
   capGeometry.rotateZ(Math.PI / 2);
   ownedGeometries.push(capGeometry);
   const centerCap = new THREE.Mesh(capGeometry, materials.black);
@@ -358,13 +360,7 @@ function makeWheelAssembly(root, side, front, materials, ownedGeometries) {
   centerCap.name = 'alloy-wheel-centre-cap';
   tire.add(centerCap);
 
-  const sidewallRingGeometry = new THREE.TorusGeometry(WHEEL_RADIUS * 0.91, 0.009, 3, 20);
-  sidewallRingGeometry.rotateY(Math.PI / 2);
-  ownedGeometries.push(sidewallRingGeometry);
-  const sidewallRing = new THREE.Mesh(sidewallRingGeometry, materials.dark);
-  sidewallRing.position.x = side * (tireWidth * 0.5 + 0.003);
-  sidewallRing.name = 'tire-sidewall-ring';
-  tire.add(sidewallRing);
+
 
   pivot.userData = {
     tire,
@@ -374,8 +370,7 @@ function makeWheelAssembly(root, side, front, materials, ownedGeometries) {
     spokes,
     hub,
     rim,
-    centerCap,
-    wheelFace: { sidewallRing }
+    centerCap
   };
   return pivot;
 }
@@ -384,7 +379,7 @@ function makeTarget(root, materials, ownedGeometries) {
   const target = new THREE.Group();
   target.name = 'bump-jump-ground-reticle';
   const addRing = (radius, tubeRadius, material, arc = Math.PI * 2, rotation = 0) => {
-    const geometry = new THREE.TorusGeometry(radius, tubeRadius, 4, 32, arc);
+    const geometry = new THREE.TorusGeometry(radius, tubeRadius, 3, 24, arc);
     ownedGeometries.push(geometry);
     const ring = new THREE.Mesh(geometry, material);
     ring.rotation.x = -Math.PI / 2;
@@ -607,6 +602,16 @@ export function createCamaroIROCZ() {
       0.025, 0.03, materials.black, 'side-glass-beltline-seal', ownedGeometries));
   }
 
+  // A distinct B-pillar divider separates the door glass from the rear-quarter pane.
+  const bPillars = [];
+  for (const side of [-1, 1]) {
+    const b = stationLookup(0.560);
+    bPillars.push(beam(cabin,
+      [side * b.w * 0.985, b.shoulderY, b.z],
+      [side * b.roofHalf, b.topY, b.z],
+      0.048, 0.052, materials.paint, 'painted-side-window-b-pillar-divider', ownedGeometries));
+  }
+
   const rearHatchFrames = [];
   const rearHatchTop = stationLookup(0.560);
   const rearHatchBottom = stationLookup(0.700);
@@ -769,6 +774,15 @@ export function createCamaroIROCZ() {
     body.add(rearMarker);
     rearMarkers.push(rearMarker);
   }
+
+  // Continuous recessed black backing completes the full-width tail-lamp band.
+  const tailBandBacking = new THREE.Mesh(
+    new THREE.BoxGeometry(WIDTH * 0.94, LENGTH * 0.070, 0.014), materials.black
+  );
+  ownedGeometries.push(tailBandBacking.geometry);
+  tailBandBacking.position.set(0, LENGTH * 0.112, rearFaceZ + 0.012);
+  tailBandBacking.name = 'full-width-recessed-tail-lamp-band-backing';
+  rearFascia.add(tailBandBacking);
 
   // Recessed, black-backed, separate left/right tricolour tail assemblies.
   const taillights = [];
