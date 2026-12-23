@@ -53,6 +53,12 @@ export function deriveRoadRuntimeMetrics({
     takeoffBandDepth: vMax * 0.07,
     rockWarningLead: 3.00 * vMax,
     maxClearLineShiftDistance: Math.max(vMax, 1.5 * laneChange),
+    narrowBridgeWarningLead: 2 * vMax,
+    washedOutRoadWarningLead: vMax,
+    washedOutRoadRunout: 0.5 * vMax,
+    rollingWindow: 145 * vMax,
+    jumpCountWindow: 60 * vMax,
+    requiredJumpEventWindow: 45 * vMax,
     jumpWarningLead: gap => Math.max(
       vMax * jumpTime - gap + 2.5 * vMax,
       accel
@@ -61,8 +67,46 @@ export function deriveRoadRuntimeMetrics({
   });
 }
 
-export function getRoadHazardTier(stage) {
-  return stage >= 5 ? Object.freeze({
+const ROAD_HAZARD_COOLDOWNS = Object.freeze({
+  rockField: 20,
+  narrowBridge: 25,
+  washedOutRoad: 30,
+  washedOutBridge: 60,
+  linkedBridgeJumps: 180
+});
+
+const ROAD_HAZARD_TIER_DATA = Object.freeze([
+  Object.freeze({
+    minStage: 1,
+    maxStage: 3,
+    minSpacingMultiplier: 20,
+    maxSpacingMultiplier: 40,
+    maxRollingShare: 0.25,
+    weights: Object.freeze({
+      rockField: 40,
+      narrowBridge: 35,
+      washedOutRoad: 25,
+      washedOutBridge: 0,
+      linkedBridgeJumps: 0
+    })
+  }),
+  Object.freeze({
+    minStage: 4,
+    maxStage: 6,
+    minSpacingMultiplier: 14,
+    maxSpacingMultiplier: 30,
+    maxRollingShare: 0.30,
+    weights: Object.freeze({
+      rockField: 30,
+      narrowBridge: 25,
+      washedOutRoad: 30,
+      washedOutBridge: 15,
+      linkedBridgeJumps: 0
+    })
+  }),
+  Object.freeze({
+    minStage: 7,
+    maxStage: 10,
     minSpacingMultiplier: 10,
     maxSpacingMultiplier: 24,
     maxRollingShare: 0.35,
@@ -72,15 +116,25 @@ export function getRoadHazardTier(stage) {
       washedOutRoad: 30,
       washedOutBridge: 20,
       linkedBridgeJumps: 5
-    }),
-    cooldownMultipliers: Object.freeze({
-      rockField: 20,
-      narrowBridge: 25,
-      washedOutRoad: 30,
-      washedOutBridge: 60,
-      linkedBridgeJumps: 180
     })
-  }) : null;
+  })
+]);
+
+export function getRoadHazardTier(stage) {
+  if (!Number.isFinite(stage)) return null;
+  const difficulty = Math.max(1, Math.min(10, Math.floor(stage)));
+  const tier = ROAD_HAZARD_TIER_DATA.find(item =>
+    difficulty >= item.minStage && difficulty <= item.maxStage
+  );
+  if (!tier) return null;
+  return Object.freeze({
+    minSpacingMultiplier: tier.minSpacingMultiplier,
+    maxSpacingMultiplier: tier.maxSpacingMultiplier,
+    maxRollingShare: tier.maxRollingShare,
+    rollingWindowMultiplier: 145,
+    weights: tier.weights,
+    cooldownMultipliers: ROAD_HAZARD_COOLDOWNS
+  });
 }
 
 export function createSeededRandom(seed) {
