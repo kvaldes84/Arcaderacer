@@ -81,8 +81,9 @@ export class GameRenderer {
           float blend = uIntensity * uHistoryValid * (1.0 - foreground);
           vec3 backgroundBlur = mix(current.rgb, history.rgb, 0.52);
           gl_FragColor = vec4(mix(current.rgb, backgroundBlur, blend), current.a);
+          #include <colorspace_fragment>
         }
-      `,
+      `
       depthTest: false,
       depthWrite: false,
       toneMapped: false
