@@ -1608,21 +1608,28 @@ function checkPhysicalSteeringMapping() {
     'the jump action remains independent of steering-axis conversion');
 
   const input = readFileSync('src/input.js', 'utf8');
-  assert.match(input, /pointers\.set\(e\.pointerId,\{control:mapPhysicalControl\(el\.dataset\.control\),element:el\}\)/,
+  const gamepad = readFileSync('src/gamepad.js', 'utf8');
+  assert.match(input, /control: mapPhysicalControl\(element\.dataset\.control\)/,
     'touch buttons must use the physical steering conversion');
-  assert.match(input, /this\.state\[mapPhysicalControl\('left'\)\]/,
-    'gamepad left input must use the same steering conversion');
-  assert.match(input, /this\.state\[mapPhysicalControl\('right'\)\]/,
-    'gamepad right input must use the same steering conversion');
-  assert.match(input, /Space:'jump'/,
-    'Space is the keyboard jump binding');
-  assert.match(input, /this\.state\.jump\|\|=!!p\.buttons\[0\]\?\.pressed/,
-    'the gamepad south/A button activates jump');
+  assert.match(input, /steer: pad\?\.ready \? -pad\.steering : 0/,
+    'controller steering must be converted once to the existing physics sign');
+  assert.match(input, /Space: 'jump'/,
+    'Space remains the keyboard jump binding');
+  assert.match(gamepad, /rawThrottle = buttonValue\(pad\.buttons\?\.\[7\]\)/,
+    'standard mapping right trigger controls gas');
+  assert.match(gamepad, /rawBrake = buttonValue\(pad\.buttons\?\.\[6\]\)/,
+    'standard mapping left trigger controls brake independently');
+  assert.match(gamepad, /confirm: buttonPressed\(pad, 0\)/,
+    'standard mapping A is reserved for menu confirmation');
+  assert.match(gamepad, /back: buttonPressed\(pad, 1\)/,
+    'standard mapping B is reserved for menu back');
+  assert.match(gamepad, /pause: buttonPressed\(pad, 9\)/,
+    'standard mapping menu/start pauses the game');
 }
 
 function checkControlMappingTrackResetAndTrafficVisibility() {
   const input = readFileSync('src/input.js', 'utf8');
-  assert.match(input, /ArrowLeft:'right',KeyA:'right',ArrowRight:'left',KeyD:'left'/,
+  assert.match(input, /ArrowLeft:\s*'right',\s*KeyA:\s*'right',\s*ArrowRight:\s*'left',\s*KeyD:\s*'left'/,
     'keyboard arrow and WASD steering map to the visually correct direction');
 
   const track = readFileSync('src/track.js', 'utf8');
