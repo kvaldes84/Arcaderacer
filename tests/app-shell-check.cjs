@@ -74,7 +74,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v12"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v13"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
@@ -86,3 +86,15 @@ assert.ok(packageJson.build.mac.target.some(item => item.target === 'dmg'), 'mac
 assert.ok(packageJson.build.win.target.some(item => item.target === 'nsis'), 'Windows installer target should be configured');
 
 console.log('App shell checks passed: PWA manifest, offline shell, iOS metadata, fullscreen desktop and Windows/macOS packaging.');
+
+assert.ok(html.includes('id="bump-jump-tutorial"'), 'Bump & Jump should show first-mile bump, jump and semi instructions');
+assert.ok(html.includes('id="bump-jump-rear-warning"'), 'Bump & Jump should expose a rear-threat warning');
+assert.ok(html.includes('id="bump-jump-over-title"'), 'Bump & Jump crash screen should identify the crash cause');
+assert.ok(game.includes('updateBumpJumpRearWarning(enemies)'), 'Bump & Jump should track off-screen enemies behind the player');
+assert.ok(game.includes('this.distance < CONFIG.GAME.GAME_UNITS_PER_MILE'), 'First-mile instructions should end after mile one');
+assert.ok(game.includes('this.audio.jump()') && game.includes('this.audio.landing()'), 'Jump launch and landing should have dedicated sound hooks');
+assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bump()'), 'Bumps and semi debris warnings should have dedicated sound hooks');
+assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
+assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
+assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
+assert.ok(worker.includes('neon-run-shell-v13'), 'Stage 9 should invalidate the prior cached shell');

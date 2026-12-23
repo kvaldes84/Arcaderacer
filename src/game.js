@@ -41,6 +41,8 @@ export class Game {
     this.bumpJumpPreviousHeight = 0;
     this.bumpJumpScreenPoint = new THREE.Vector3();
     this.bumpJumpDifficultyElement = document.getElementById('bump-jump-difficulty');
+    this.bumpJumpTutorialElement = document.getElementById('bump-jump-tutorial');
+    this.bumpJumpRearWarningElement = document.getElementById('bump-jump-rear-warning');
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
@@ -626,6 +628,7 @@ export class Game {
     this.bumpJumpCamera.reset();
     this.r.setJumpMotionBlur?.(false);
     this.bumpJumpLastPhase = 'ground';
+    this.bumpJumpTutorialMessageIndex = -1;
     this.bumpJumpInteractions.reset();
     this.bumpJumpDebris.reset();
     this.bumpJumpPreviousHeight = 0;
@@ -661,14 +664,18 @@ export class Game {
     const dustX = roadX(this.distance) + this.physics.lateral;
     const dustY = roadY(this.distance) + CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.04;
     if (jumpMotion.launched) {
+      this.audio.jump();
       this.effects.emitJumpBurst(
         dustX, dustY, this.distance, jumpPresentation.TAKEOFF_DUST_PARTICLES, 1.15
       );
+      for (let i = 0; i < 7; i++) this.effects.spark(dustX, dustY + 0.12, this.distance);
     }
     if (jumpMotion.phase === 'arrival' && previousJumpPhase !== 'arrival') {
+      this.audio.landing();
       this.effects.emitJumpBurst(
         dustX, dustY, this.distance, jumpPresentation.LANDING_DUST_PARTICLES, 0.9
       );
+      for (let i = 0; i < 9; i++) this.effects.spark(dustX, dustY + 0.08, this.distance);
     }
     this.bumpJumpLastPhase = jumpMotion.phase;
     const previousDistance = this.distance;
@@ -702,7 +709,9 @@ export class Game {
     }, this.bumpJumpHazards);
     let enemies = this.bumpJumpEnemies.getActive();
     const bumpJumpDifficulty = getBumpJumpDifficulty(this.distance);
+    const warningsBefore = this.bumpJumpDebris.warnings.length;
     this.bumpJumpDebris.update(dt, this.distance, enemies, bumpJumpDifficulty);
+    if (this.bumpJumpDebris.warnings.length > warningsBefore) this.audio.semiDrop();
     const playerState = {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
@@ -726,7 +735,9 @@ export class Game {
       return;
     }
     enemies = this.bumpJumpEnemies.getActive();
-    if (this.bumpJumpCollisions.update(dt, playerState, enemies)) {
+    const semiFatal = this.bumpJumpCollisions.update(dt, playerState, enemies);
+    if (!semiFatal && this.bumpJumpCollisions.impactedThisStep.has(playerState.id)) this.audio.bump();
+    if (semiFatal) {
       this.endBumpJump('SEMI');
       return;
     }
@@ -769,6 +780,8 @@ export class Game {
       CONFIG.BUMP_JUMP.JUMP_CAMERA.MOTION_BLUR_INTENSITY
     );
     this.camera.updateMatrixWorld(true);
+    this.updateBumpJumpRearWarning(enemies);
+    this.updateBumpJumpTutorial();
     this.bumpJumpEnemies.updateOffscreenLifecycle(dt, this.distance, car => {
       const point = this.bumpJumpScreenPoint;
       point.set(
@@ -782,6 +795,37 @@ export class Game {
     });
     this.audio.engine(this.physics.speed);
     this.updateBumpJumpHud();
+  }
+
+  updateBumpJumpTutorial() {
+    const element = this.bumpJumpTutorialElement;
+    if (!element) return;
+    const visible = this.distance < CONFIG.GAME.GAME_UNITS_PER_MILE;
+    element.classList.toggle('hidden', !visible);
+  }
+
+  updateBumpJumpRearWarning(enemies) {
+    const element = this.bumpJumpRearWarningElement;
+    if (!element) return;
+    let threat = null;
+    for (const car of enemies) {
+      if (!car.bumpJumpActive || car.bumpJumpDestroyed) continue;
+      const gap = this.distance - car.z;
+      if (gap <= 0 || gap > 105) continue;
+      const point = this.bumpJumpScreenPoint;
+      point.set(car.model.position.x, car.model.position.y + Math.max(0.5, car.vehicleHeight * 0.45), car.model.position.z).project(this.camera);
+      const offscreen = point.z < -1 || point.z > 1 || point.x < -1.04 || point.x > 1.04 || point.y < -1.04 || point.y > 1.04;
+      if (!offscreen) continue;
+      if (!threat || gap < threat.gap) {
+        const side = point.x < -1.04 ? 'LEFT' : point.x > 1.04 ? 'RIGHT' :
+          car.lane < this.physics.lateral - 0.8 ? 'LEFT' : car.lane > this.physics.lateral + 0.8 ? 'RIGHT' : 'CENTER';
+        threat = { gap, side };
+      }
+    }
+    const active = !!threat;
+    element.classList.toggle('hidden', !active);
+    element.classList.toggle('danger', active && threat.gap < 34);
+    if (active) element.textContent = 'REAR THREAT · ' + threat.side;
   }
 
   updateBumpJumpHud() {
@@ -830,12 +874,14 @@ export class Game {
     this.r.setJumpMotionBlur?.(false);
     this.mode = 'over';
     this.input.clear();
-    this.audio.crash();
-    this.hud.showPopup(reason === 'RAIL' ? 'RAIL CRASH' : 'WRECKED');
+    if (reason === 'RAIL') this.audio.railCrash();
+    else if (reason === 'DEBRIS' || reason === 'SEMI') this.audio.debrisImpact();
+    else this.audio.crash();
+    this.hud.showPopup(reason === 'RAIL' ? 'RAIL CRASH' : reason === 'SEMI' ? 'SEMI IMPACT' : 'WRECKED');
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.best = Math.max(this.best, Math.floor(this.score));
     try { localStorage.setItem('neon-run-best', String(this.best)); } catch {}
-    this.hud.showBumpJumpOver(this.score, miles, this.best);
+    this.hud.showBumpJumpOver(this.score, miles, this.best, reason);
   }
 
   startEndless() {

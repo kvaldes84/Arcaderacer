@@ -45,7 +45,10 @@ export class HUD {
     }
   }
 
-  showBumpJumpOver(score, distance, best) {
+  showBumpJumpOver(score, distance, best, reason = 'CRASH') {
+    const cause = reason === 'RAIL' ? 'RAIL CRASH' : reason === 'SEMI' ? 'SEMI IMPACT' :
+      reason === 'DEBRIS' ? 'DEBRIS HIT' : 'RUN OVER';
+    document.getElementById('bump-jump-over-title').textContent = cause;
     document.getElementById('bump-jump-final-score').textContent = Math.floor(score).toLocaleString();
     document.getElementById('bump-jump-final-distance').textContent = distance.toFixed(2) + ' MI';
     document.getElementById('bump-jump-best-score').textContent = best.toLocaleString();

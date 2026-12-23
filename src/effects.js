@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 export class Effects {
   constructor(scene) {
     const count = CONFIG.EFFECTS.DUST_COUNT;
-    this.items = Array.from({ length: count }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0 }));
+    this.items = Array.from({ length: count }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, gravity: 0 }));
     this.sparkItems = Array.from({ length: 20 }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
     this.cursor = 0;
     this.sparkCursor = 0;
@@ -44,6 +44,8 @@ export class Effects {
     particle.y = y;
     particle.z = z;
     particle.vx = (Math.random() - 0.5) * 8;
+    particle.vy = 2;
+    particle.gravity = 0;
     particle.vz = -2 - Math.random() * 6;
   }
 
@@ -60,6 +62,8 @@ export class Effects {
       particle.y = y + Math.random() * 0.12;
       particle.z = z + (Math.random() - 0.5) * 1.0 * safeSpread;
       particle.vx = Math.cos(angle) * speed;
+      particle.vy = 1.0 + Math.random() * 3.8;
+      particle.gravity = 7.5;
       particle.vz = Math.sin(angle) * speed;
     }
   }
@@ -95,7 +99,8 @@ export class Effects {
       if (particle.life > 0) {
         particle.life -= dt;
         particle.x += particle.vx * dt;
-        particle.y += 2 * dt;
+        particle.y += particle.vy * dt;
+        particle.vy -= (particle.gravity || 0) * dt;
         particle.z += particle.vz * dt;
       }
       const index = i * 3;
