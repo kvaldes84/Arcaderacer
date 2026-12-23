@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
-import { createCar } from '../vehicles.js';
+import { createCar, createCamaroIROCZ } from '../vehicles.js';
 
 const ROTATION_SECONDS = 10;
 const TAU = Math.PI * 2;
@@ -32,13 +32,29 @@ export class VehicleShowcase {
     this.buildBackdrop();
     this.buildTurntable();
 
-    this.car = createCar(CONFIG.COLORS.PLAYER, 0);
-    this.car.position.y = 0.09 + CONFIG.CAR.ROOT_GROUND_OFFSET;
-    this.car.rotation.y = -0.34;
-    this.car.scale.setScalar(1.12);
-    this.scene.add(this.car);
+    this.vehicles = [
+      { id: 'default', name: 'DEFAULT VEHICLE', create: () => createCar(CONFIG.COLORS.PLAYER, 0) },
+      { id: 'camaro-iroc-z', name: '1987 CHEVROLET CAMARO IROC-Z', create: () => createCamaroIROCZ() }
+    ];
+    this.vehicles.forEach((entry, index) => {
+      entry.car = entry.create();
+      entry.car.position.y = 0.09 + CONFIG.CAR.ROOT_GROUND_OFFSET;
+      entry.car.rotation.y = -0.34;
+      entry.car.scale.setScalar(1.12);
+      entry.car.visible = index === 0;
+      this.scene.add(entry.car);
+    });
+    this.activeIndex = 0;
+    this.car = this.vehicles[0].car;
 
     this.surface = document.getElementById('showcase-rotate-surface');
+    this.vehicleIndexElement = document.getElementById('showcase-vehicle-index');
+    this.vehicleNameElement = document.getElementById('showcase-vehicle-name');
+    this.previousButton = document.getElementById('showcase-previous');
+    this.nextButton = document.getElementById('showcase-next');
+    this.previousButton?.addEventListener('click', () => this.setVehicle(this.activeIndex - 1));
+    this.nextButton?.addEventListener('click', () => this.setVehicle(this.activeIndex + 1));
+    this.updateVehicleLabel();
     this.bindPointerControls();
     this.resize(innerWidth, innerHeight);
   }
@@ -108,6 +124,30 @@ export class VehicleShowcase {
     pinkRing.rotation.x = Math.PI / 2;
     pinkRing.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.125;
     this.scene.add(pinkRing);
+  }
+
+  updateVehicleLabel() {
+    const entry = this.vehicles[this.activeIndex];
+    if (this.vehicleIndexElement) {
+      this.vehicleIndexElement.textContent = String(this.activeIndex + 1).padStart(2, '0');
+    }
+    if (this.vehicleNameElement) this.vehicleNameElement.textContent = entry.name;
+  }
+
+  setVehicle(index) {
+    if (!this.vehicles.length) return;
+    const nextIndex = ((Math.trunc(index) % this.vehicles.length) + this.vehicles.length) %
+      this.vehicles.length;
+    if (nextIndex === this.activeIndex) return;
+    this.vehicles[this.activeIndex].car.visible = false;
+    this.activeIndex = nextIndex;
+    const entry = this.vehicles[this.activeIndex];
+    this.car = entry.car;
+    this.car.visible = true;
+    this.car.rotation.y = -0.34;
+    this.dragging = false;
+    this.pointerId = null;
+    this.updateVehicleLabel();
   }
 
   bindPointerControls() {

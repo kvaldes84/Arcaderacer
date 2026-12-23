@@ -260,6 +260,7 @@ export function createCar(color = 0xff315f, style = 0) {
     shadowBaseScale: shadow.scale.clone(),
     shadowBaseOpacity: shadow.material.opacity,
     motion: { phase: 0, lastSpeed: 0 },
+    driverWindowAnchor: new THREE.Vector3(-1.12, 1.22, 0.2),
     bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
   };
   return root;
@@ -590,6 +591,300 @@ function createTrafficSemi(color, spec) {
   return finishTrafficModel(root, tractor, wheels, spec, { trailerBody: trailer });
 }
 
+
+function createCamaroIROCShellGeometry() {
+  // Stations run from the short rear deck to the long, low hood (+Z is forward).
+  // Four vertices per station give the body a faceted shoulder, lower sill and
+  // changing hood/deck height without adding dense hidden topology.
+  const stations = [
+    [-2.4385, 0.70, 0.76, 0.25, 0.66],
+    [-2.05,   0.86, 0.90, 0.24, 0.73],
+    [-1.25,   0.91, 0.925, 0.23, 0.78],
+    [-0.20,   0.91, 0.925, 0.23, 0.79],
+    [0.85,    0.91, 0.925, 0.23, 0.80],
+    [1.55,    0.89, 0.90, 0.24, 0.75],
+    [2.05,    0.82, 0.84, 0.25, 0.65],
+    [2.4385,  0.72, 0.74, 0.28, 0.54]
+  ];
+  const positions = [];
+  const indices = [];
+  for (const [z, lowerHalf, upperHalf, bottomY, topY] of stations) {
+    positions.push(
+      -lowerHalf, bottomY, z,
+       lowerHalf, bottomY, z,
+      -upperHalf, topY, z,
+       upperHalf, topY, z
+    );
+  }
+  const quad = (a, b, c, d) => indices.push(a, b, c, a, c, d);
+  for (let i = 0; i < stations.length - 1; i++) {
+    const a = i * 4;
+    const b = (i + 1) * 4;
+    quad(a, b, b + 2, a + 2);         // left flank
+    quad(a + 1, a + 3, b + 3, b + 1); // right flank
+    quad(a + 2, b + 2, b + 3, a + 3); // upper body surface
+    quad(a, a + 1, b + 1, b);         // underside
+  }
+  const rear = 0;
+  const front = (stations.length - 1) * 4;
+  quad(rear, rear + 2, rear + 3, rear + 1);
+  quad(front, front + 1, front + 3, front + 2);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function createCamaroIROCZ() {
+  const LENGTH = 4.877;
+  const WIDTH = 1.850;
+  const HEIGHT = 1.275;
+  const WHEELBASE = 2.565;
+  const WHEEL_TRACK = WIDTH * 0.83;
+  const WHEEL_RADIUS = LENGTH * 0.133 / 2;
+  const WHEEL_WIDTH = 0.26;
+  const WHEEL_CENTER_Y = WHEEL_RADIUS + 0.04;
+  const FRONT_AXLE_Z = 1.24;
+  const REAR_AXLE_Z = FRONT_AXLE_Z - WHEELBASE;
+  const ROOT_GROUND_OFFSET = CONFIG.ROAD.SURFACE_HALF_THICKNESS -
+    (WHEEL_CENTER_Y - WHEEL_RADIUS);
+
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  // The seven standard-material roles and four basic-material roles mirror
+  // the existing car's material approach; the body and cladding use two colors.
+  const dark = sharedMaterial(0x17243a, 0.25);
+  const glass = sharedMaterial(0x78d9e7, 0.16);
+  const black = sharedMaterial(0x111722);
+  const chrome = sharedMaterial(0xd8e3e8, 0.3);
+  const head = sharedMaterial(0xfff0a0, 0.25, 0xffd66b);
+  const tail = sharedMaterial(0xff183c, 0.25, 0xff0022);
+  const paint = sharedMaterial(0x267bd0, 0.35);
+  const ownedGeometries = [];
+  const ownedMaterials = [];
+
+  const shellGeometry = createCamaroIROCShellGeometry();
+  ownedGeometries.push(shellGeometry);
+  const shell = new THREE.Mesh(shellGeometry, paint);
+  shell.material.side = THREE.DoubleSide;
+  shell.material.needsUpdate = true;
+  body.add(shell);
+
+  // Dark undertray, IROC-style lower cladding, deep front air dam and rear valance.
+  part(body, cube, dark, 0, 0.225, -0.02, 1.72, 0.13, 4.40);
+  part(body, cube, black, 0, 0.23, 2.365, 1.80, 0.12, 0.14);
+  part(body, cube, black, 0, 0.31, -2.365, 1.78, 0.17, 0.14);
+  for (const side of [-1, 1]) {
+    part(body, cube, black, side * 0.875, 0.34, -0.05, 0.095, 0.16, 3.60);
+    part(body, cube, dark, side * 0.91, 0.47, -0.05, 0.025, 0.07, 3.16);
+  }
+  // Flat, elongated hood and short rear deck remain visually distinct from the cabin.
+  part(body, cube, paint, 0, 0.807, 1.30, 1.56, 0.018, 1.72);
+  part(body, cube, dark, 0, 0.796, 1.77, 0.045, 0.018, 0.64);
+  part(body, cube, paint, 0, 0.789, -1.74, 1.40, 0.018, 0.86);
+
+  // Large fastback greenhouse: rear glass follows one continuous steep hatch slope.
+  const cabin = new THREE.Group();
+  body.add(cabin);
+  glass.side = THREE.DoubleSide;
+  glass.needsUpdate = true;
+  const windshield = quadGeometry([
+    [-0.82, 0.79, 0.92], [0.82, 0.79, 0.92],
+    [0.63, 1.26, 0.34], [-0.63, 1.26, 0.34]
+  ]);
+  const rearHatchGlass = quadGeometry([
+    [-0.63, 1.26, -0.78], [0.63, 1.26, -0.78],
+    [0.81, 0.75, -2.05], [-0.81, 0.75, -2.05]
+  ]);
+  const leftFrontGlass = quadGeometry([
+    [-0.82, 0.79, 0.92], [-0.82, 0.78, -0.20],
+    [-0.65, 1.24, -0.20], [-0.63, 1.26, 0.34]
+  ]);
+  const rightFrontGlass = quadGeometry([
+    [0.82, 0.79, 0.92], [0.82, 0.78, -0.20],
+    [0.65, 1.24, -0.20], [0.63, 1.26, 0.34]
+  ]);
+  const leftRearGlass = quadGeometry([
+    [-0.82, 0.78, -0.20], [-0.81, 0.75, -2.05],
+    [-0.63, 1.26, -0.78], [-0.65, 1.24, -0.20]
+  ]);
+  const rightRearGlass = quadGeometry([
+    [0.82, 0.78, -0.20], [0.81, 0.75, -2.05],
+    [0.63, 1.26, -0.78], [0.65, 1.24, -0.20]
+  ]);
+  const glassParts = [windshield, rearHatchGlass, leftFrontGlass,
+    rightFrontGlass, leftRearGlass, rightRearGlass];
+  ownedGeometries.push(...glassParts);
+  for (const geometry of glassParts) cabin.add(new THREE.Mesh(geometry, glass));
+
+  // Roof has a steeply laid-back rear edge and sits at the factory height ratio.
+  part(cabin, cube, paint, 0, 1.265, -0.22, 1.30, 0.10, 1.18);
+  const addCamaroBeam = (start, end, width = 0.055, depth = 0.07, material = paint) => {
+    const direction = new THREE.Vector3().subVectors(
+      new THREE.Vector3(...end), new THREE.Vector3(...start)
+    );
+    const beam = new THREE.Mesh(cube, material);
+    beam.position.set(
+      (start[0] + end[0]) * 0.5,
+      (start[1] + end[1]) * 0.5,
+      (start[2] + end[2]) * 0.5
+    );
+    beam.scale.set(width, direction.length(), depth);
+    beam.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0), direction.normalize()
+    );
+    cabin.add(beam);
+  };
+  for (const side of [-1, 1]) {
+    const lowerFront = [side * 0.82, 0.79, 0.92];
+    const upperFront = [side * 0.63, 1.26, 0.34];
+    const lowerMid = [side * 0.82, 0.78, -0.20];
+    const upperMid = [side * 0.65, 1.24, -0.20];
+    const lowerRear = [side * 0.81, 0.75, -2.05];
+    const upperRear = [side * 0.63, 1.26, -0.78];
+    addCamaroBeam(lowerFront, upperFront, 0.065, 0.075); // A-pillar
+    addCamaroBeam(lowerMid, upperMid, 0.055, 0.07); // B-pillar
+    addCamaroBeam(lowerRear, upperRear, 0.065, 0.075); // hatch/C-pillar
+    addCamaroBeam(upperFront, upperRear, 0.05, 0.065); // roof-side rail
+    addCamaroBeam(lowerFront, lowerRear, 0.04, 0.05, dark); // side beltline
+    part(body, cube, black, side * 0.885, 1.00, 0.57, 0.16, 0.10, 0.24);
+  }
+  addCamaroBeam([-0.82, 0.79, 0.92], [0.82, 0.79, 0.92], 0.04, 0.055, dark);
+  addCamaroBeam([-0.63, 1.26, 0.34], [0.63, 1.26, 0.34], 0.045, 0.06);
+  addCamaroBeam([-0.63, 1.26, -0.78], [0.63, 1.26, -0.78], 0.045, 0.06);
+
+  // Separate low-poly fenders and four independent wheels retain steering/spin pivots.
+  const tireGeometry = new THREE.CylinderGeometry(
+    WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_WIDTH, 12
+  );
+  tireGeometry.rotateZ(Math.PI / 2);
+  const hubGeometry = new THREE.CylinderGeometry(
+    WHEEL_RADIUS * 0.385, WHEEL_RADIUS * 0.385, WHEEL_WIDTH + 0.015, 10
+  );
+  hubGeometry.rotateZ(Math.PI / 2);
+  const rimGeometry = new THREE.TorusGeometry(
+    WHEEL_RADIUS * 0.39, 0.035, 6, 14
+  );
+  rimGeometry.rotateY(Math.PI / 2);
+  const archGeometry = new THREE.TorusGeometry(
+    WHEEL_RADIUS * 1.13, 0.042, 5, 18, Math.PI
+  );
+  archGeometry.rotateY(Math.PI / 2);
+  ownedGeometries.push(tireGeometry, hubGeometry, rimGeometry, archGeometry);
+
+  const wheels = [];
+  const wheelX = WHEEL_TRACK / 2;
+  for (const x of [-wheelX, wheelX]) {
+    for (const z of [REAR_AXLE_Z, FRONT_AXLE_Z]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, WHEEL_CENTER_Y, z);
+      root.add(pivot);
+
+      const tire = new THREE.Mesh(tireGeometry, black);
+      pivot.add(tire);
+      const hub = new THREE.Mesh(hubGeometry, chrome);
+      hub.scale.set(0.5, 1, 1);
+      tire.add(hub);
+      const rim = new THREE.Mesh(rimGeometry, chrome);
+      rim.position.x = x < 0 ? -WHEEL_WIDTH * 0.47 : WHEEL_WIDTH * 0.47;
+      tire.add(rim);
+      pivot.userData = { tire, front: z === FRONT_AXLE_Z, wheelRadius: WHEEL_RADIUS };
+      wheels.push(pivot);
+
+      const arch = new THREE.Mesh(archGeometry, paint);
+      arch.position.set(x, WHEEL_CENTER_Y, z);
+      body.add(arch);
+    }
+  }
+
+  // Distinct headlamp and full-width rear lamp meshes; brake segments brighten only
+  // during deceleration in animateCar, without adding any per-car driving statistic.
+  const headlights = [];
+  for (const x of [-0.62, 0.62]) {
+    headlights.push(part(body, cube, head, x, 0.63, 2.405, 0.34, 0.15, 0.045));
+  }
+  const taillights = [
+    part(body, cube, tail, 0, 0.66, -2.405, 1.58, 0.20, 0.045)
+  ];
+  const brakeLights = [];
+  for (const x of [-0.48, 0.48]) {
+    const brake = part(body, cube, tail, x, 0.52, -2.405,
+      0.46, 0.07, 0.048);
+    brake.visible = false;
+    brakeLights.push(brake);
+  }
+  // Dark separators make the full-width taillight read as divided segments.
+  for (const x of [-0.26, 0, 0.26]) {
+    part(body, cube, black, x, 0.66, -2.432, 0.025, 0.19, 0.014);
+  }
+
+  const shadowMaterial = new THREE.MeshBasicMaterial({
+    color: 0x10121d, transparent: true, opacity: 0.27, depthWrite: false
+  });
+  ownedMaterials.push(shadowMaterial);
+  const shadow = new THREE.Mesh(shadowGeo, shadowMaterial);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - ROOT_GROUND_OFFSET;
+  shadow.scale.set(WIDTH / (2 * 1.65), LENGTH / (2 * 1.65), 1);
+  root.add(shadow);
+
+  // Keep the Bump & Jump ground reticle identical to the default car's presentation.
+  const jumpTarget = new THREE.Group();
+  const targetMaterials = [
+    new THREE.MeshBasicMaterial({ color: 0x42f5ff, transparent: true, opacity: 0.96, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xff4bd8, transparent: true, opacity: 0.92, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffe66d, transparent: true, opacity: 0.98, depthWrite: false })
+  ];
+  ownedMaterials.push(...targetMaterials);
+  const addTargetRing = (radius, tube, material, arc = Math.PI * 2, rotation = 0) => {
+    const geometry = new THREE.TorusGeometry(radius, tube, 4, 40, arc);
+    ownedGeometries.push(geometry);
+    const ring = new THREE.Mesh(geometry, material);
+    ring.rotation.x = -Math.PI / 2;
+    ring.rotation.z = rotation;
+    jumpTarget.add(ring);
+  };
+  addTargetRing(1.58, 0.055, targetMaterials[0], Math.PI * 0.43, 0);
+  addTargetRing(1.58, 0.055, targetMaterials[0], Math.PI * 0.43, Math.PI / 2);
+  addTargetRing(1.08, 0.035, targetMaterials[1]);
+  addTargetRing(0.40, 0.045, targetMaterials[2]);
+  const targetBar = new THREE.BoxGeometry(0.12, 0.035, 0.64);
+  ownedGeometries.push(targetBar);
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    const tick = new THREE.Mesh(targetBar, targetMaterials[2]);
+    tick.rotation.y = angle;
+    tick.position.set(Math.sin(angle) * 1.83, 0, Math.cos(angle) * 1.83);
+    jumpTarget.add(tick);
+  }
+  jumpTarget.position.y = shadow.position.y + 0.06;
+  jumpTarget.visible = false;
+  root.add(jumpTarget);
+
+  root.userData = {
+    wheels, body, shell, shadow, jumpTarget,
+    shadowBaseY: shadow.position.y,
+    shadowBaseScale: shadow.scale.clone(),
+    shadowBaseOpacity: shadow.material.opacity,
+    motion: { phase: 0, lastSpeed: 0 },
+    driverWindowAnchor: new THREE.Vector3(-0.75, 0.98, -0.28),
+    headlights, taillights, brakeLights,
+    dimensions: {
+      length: LENGTH, width: WIDTH, height: HEIGHT,
+      wheelbase: WHEELBASE, wheelTrack: WHEEL_TRACK,
+      wheelRadius: WHEEL_RADIUS, wheelWidth: WHEEL_WIDTH
+    },
+    halfWidth: WIDTH / 2,
+    halfLength: LENGTH / 2,
+    vehicleHeight: HEIGHT,
+    rootGroundOffset: ROOT_GROUND_OFFSET,
+    bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
+  };
+  return root;
+}
+
 export function createTrafficVehicle(index, color = CONFIG.COLORS.TRAFFIC[0]) {
   const spec = getTrafficVehicleSpec(index);
   if (spec.kind === 'suv') return createTrafficSUV(color, spec);
@@ -632,7 +927,7 @@ export function animateCar(car, speed, steer, dt, jumpPose = null) {
       pivot.rotation.y = THREE.MathUtils.damp(pivot.rotation.y, steeringAngle, 9, safeDt);
     }
     pivot.userData.tire.rotation.x -=
-      speed * safeDt * wheelSpinMultiplier / Math.max(0.1, CONFIG.CAR.WHEEL_RADIUS);
+      speed * safeDt * wheelSpinMultiplier / Math.max(0.1, pivot.userData.wheelRadius || CONFIG.CAR.WHEEL_RADIUS);
     // Only the Bump & Jump pose compresses the tires. Normal modes remain at scale 1.
     pivot.scale.y = jumpPose
       ? jumpPose.wheelScaleY
@@ -642,6 +937,9 @@ export function animateCar(car, speed, steer, dt, jumpPose = null) {
   const motion = car.userData.motion;
   const acceleration = safeDt > 0 ? (speed - motion.lastSpeed) / safeDt : 0;
   motion.lastSpeed = speed;
+  for (const brakeLight of car.userData.brakeLights || []) {
+    brakeLight.visible = acceleration < -CONFIG.CAR.BRAKING * 0.18;
+  }
   motion.phase += safeDt * (5 + speedRatio * 11);
   const suspension = Math.sin(motion.phase) * 0.012 * speedRatio;
   const body = car.userData.body;
