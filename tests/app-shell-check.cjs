@@ -31,6 +31,11 @@ assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settin
 assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separate Bump & Jump mode');
 assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
 assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
+assert.ok(html.includes('id="showcase-previous"') && html.includes('id="showcase-next"'), 'Garage showroom should browse all completed vehicle models');
+assert.ok(read('src/ui/VehicleShowcase.js').includes('createCamaroIROCZ') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should include and browse the Camaro without applying a driving selection');
+assert.ok(vehicles.includes('export function createCamaroIROCZ()'), 'Camaro IROC-Z should be available as a separate visual model');
+assert.ok(read('src/bump-jump/DriverBubble.js').includes('player.userData?.driverWindowAnchor'), 'Driver bubble should use the current vehicle window anchor');
+
 assert.ok(vehicles.includes('const windshieldGeo = quadGeometry(') && vehicles.includes('const rearGlassGeo = quadGeometry('), 'Sports-car cabin should use sloped front and rear glazing');
 assert.ok(vehicles.includes('const roofGeo = quadGeometry(') && vehicles.includes('addCabinBeam(lowerFront, upperFront') && vehicles.includes('addCabinBeam(lowerRear, upperRear'), 'Sports-car roof should connect to sculpted A- and C-pillars');
 assert.ok(vehicles.includes('sideFrontGlassGeo') && vehicles.includes('sideRearGlassGeo') && vehicles.includes('roof-side rail'), 'Sports-car side windows should sit inside the continuous cabin frame');
@@ -43,7 +48,7 @@ assert.ok(html.includes('id="showcase-hint-dismiss"') && html.includes('id="show
 assert.ok(entry.includes("classList.add('vehicle-showcase-active')") && entry.includes("classList.remove('vehicle-showcase-active')"), 'Showroom state should be explicitly enabled and cleared');
 assert.ok(read('src/style.css').includes('#game.vehicle-showcase-active #hud') && read('src/style.css').includes('#game.vehicle-showcase-active #touch-controls'), 'Race HUD and mobile driving controls must be hidden during the showroom');
 assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
-assert.ok(html.includes('src/main.js?v=18'), 'new Bump & Jump bubble module invalidates cached app entry');
+assert.ok(html.includes('src/main.js?v=19'), 'new Bump & Jump bubble module invalidates cached app entry');
 assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
