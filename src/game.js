@@ -729,7 +729,6 @@ export class Game {
     });
     this.bumpJumpPreviousHeight = jumpMotion.height || 0;
     if (jumpInteractions.debrisCrash) {
-      this.audio.debrisImpact();
       this.endBumpJump('DEBRIS');
       return;
     }
@@ -737,7 +736,6 @@ export class Game {
     const semiFatal = this.bumpJumpCollisions.update(dt, playerState, enemies);
     if (this.bumpJumpCollisions.impactedThisStep.has(playerState.id)) this.audio.bump();
     if (semiFatal) {
-      this.audio.debrisImpact();
       this.endBumpJump('SEMI');
       return;
     }
@@ -875,13 +873,13 @@ export class Game {
     this.mode = 'over';
     this.input.clear();
     if (reason === 'RAIL') this.audio.railCrash();
-    else if (reason === 'DEBRIS') this.audio.debrisImpact();
+    else if (reason === 'DEBRIS' || reason === 'SEMI') this.audio.debrisImpact();
     else this.audio.crash();
     this.hud.showPopup(reason === 'RAIL' ? 'RAIL CRASH' : reason === 'SEMI' ? 'SEMI IMPACT' : 'WRECKED');
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.best = Math.max(this.best, Math.floor(this.score));
     try { localStorage.setItem('neon-run-best', String(this.best)); } catch {}
-    this.hud.showBumpJumpOver(this.score, miles, this.best);
+    this.hud.showBumpJumpOver(this.score, miles, this.best, reason);
   }
 
   startEndless() {
