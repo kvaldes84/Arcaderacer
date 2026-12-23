@@ -147,9 +147,38 @@ export class BumpJumpController {
         wheelSpinMultiplier = lerp(c.APEX_WHEEL_SPIN_FRACTION, 1, settle);
       }
 
+      const heightRatio = clamp(height / c.MAX_HEIGHT, 0, 1);
+      const presentation = CONFIG.BUMP_JUMP.PRESENTATION;
+      let shakeX = 0;
+      let shakeY = 0;
+      if (phase === 'rise') {
+        const riseElapsed = elapsed - squashEnd;
+        const launchEnvelope = 1 - smoothstep(riseElapsed / 0.18);
+        const frequency = presentation.CAMERA_SHAKE_FREQUENCY;
+        shakeX = presentation.CAMERA_TAKEOFF_SHAKE *
+          launchEnvelope * Math.sin(riseElapsed * frequency);
+        shakeY = presentation.CAMERA_TAKEOFF_SHAKE * 0.55 *
+          launchEnvelope * Math.sin(riseElapsed * frequency * 1.19);
+      } else if (phase === 'arrival') {
+        const landingEnvelope = 1 - smoothstep(phaseProgress);
+        const landingTime = phaseProgress * c.ARRIVAL_SETTLE_SECONDS;
+        const frequency = presentation.CAMERA_SHAKE_FREQUENCY;
+        shakeX = presentation.CAMERA_LANDING_SHAKE *
+          landingEnvelope * Math.sin(landingTime * frequency);
+        shakeY = presentation.CAMERA_LANDING_SHAKE * 0.42 *
+          landingEnvelope * Math.sin(landingTime * frequency * 1.13);
+      }
+
       pose = {
         bodyOffsetY, bodyScaleX, bodyScaleY,
-        bodyPitch, bodyRoll, wheelScaleY, wheelSpinMultiplier
+        bodyPitch, bodyRoll, wheelScaleY, wheelSpinMultiplier,
+        height, heightRatio
+      };
+      const camera = {
+        heightFollow: height * presentation.CAMERA_AIR_HEIGHT_FOLLOW,
+        pullback: presentation.CAMERA_AIR_PULLBACK * heightRatio,
+        fovBoost: presentation.CAMERA_AIR_FOV_BOOST * heightRatio,
+        shakeX, shakeY
       };
       this.height = height;
       preserveSpeed = this.forwardSpeed;
@@ -175,7 +204,8 @@ export class BumpJumpController {
       ready: this.canJump(speed),
       phase,
       phaseProgress,
-      pose
+      pose,
+      camera: inAir ? camera : null
     };
   }
 }
