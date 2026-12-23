@@ -21,6 +21,10 @@ export class BumpJumpController {
     this.forwardSpeed = 0;
     this.height = 0;
     this.jumpHeld = false;
+    this.peakReached = false;
+    this.forcedDrop = false;
+    this.dropElapsed = 0;
+    this.dropStartHeight = 0;
   }
 
   canJump(speed) {
@@ -39,10 +43,21 @@ export class BumpJumpController {
     this.jumpHeld = held;
 
     let launched = false;
-    if (pressed && this.canJump(speed)) {
+    if (pressed && this.airborne && !this.forcedDrop) {
+      // A second press during the same jump cuts the current arc and starts
+      // a fast descent. The peakReached flag is retained for stomp eligibility.
+      this.forcedDrop = true;
+      this.dropElapsed = 0;
+      this.dropStartHeight = Math.max(0, this.height);
+    } else if (pressed && this.canJump(speed)) {
       this.airborne = true;
       this.elapsed = 0;
       this.forwardSpeed = speed;
+      this.height = 0;
+      this.peakReached = false;
+      this.forcedDrop = false;
+      this.dropElapsed = 0;
+      this.dropStartHeight = 0;
       launched = true;
     }
 
@@ -71,7 +86,34 @@ export class BumpJumpController {
       let wheelScaleY = 1;
       let wheelSpinMultiplier = 1;
 
-      if (elapsed < squashEnd) {
+      if (this.forcedDrop) {
+        const dropDuration = Math.max(0.10, Math.min(0.20, c.FALL_SECONDS * 0.5));
+        this.dropElapsed += safeDt;
+        phase = 'drop';
+        phaseProgress = clamp(this.dropElapsed / dropDuration, 0, 1);
+        const descent = phaseProgress * phaseProgress;
+        height = this.dropStartHeight * (1 - descent);
+        bodyScaleX = 0.98;
+        bodyScaleY = c.APEX_STRETCH_SCALE;
+        bodyPitch = radians(c.FALL_PITCH_DEGREES) * smoothstep(phaseProgress);
+        wheelSpinMultiplier = c.APEX_WHEEL_SPIN_FRACTION;
+
+        if (phaseProgress >= 1 - 1e-8) {
+          phase = 'arrival';
+          phaseProgress = 1;
+          height = 0;
+          bodyOffsetY = -c.ARRIVAL_COMPRESSION;
+          bodyScaleY = c.ARRIVAL_BODY_SCALE;
+          wheelScaleY = c.ARRIVAL_TIRE_SCALE;
+          bodyPitch = 0;
+          wheelSpinMultiplier = 1;
+          this.airborne = false;
+          this.elapsed = 0;
+          this.cooldownRemaining = c.COOLDOWN_SECONDS;
+          this.forwardSpeed = 0;
+          this.forcedDrop = false;
+        }
+      } else if (elapsed < squashEnd) {
         phase = 'squash';
         phaseProgress = clamp(elapsed / squashEnd, 0, 1);
         const squash = smoothstep(phaseProgress);
@@ -147,6 +189,7 @@ export class BumpJumpController {
         wheelSpinMultiplier = lerp(c.APEX_WHEEL_SPIN_FRACTION, 1, settle);
       }
 
+      if (height >= c.MAX_HEIGHT - 1e-8) this.peakReached = true;
       const heightRatio = clamp(height / c.MAX_HEIGHT, 0, 1);
       pose = {
         bodyOffsetY, bodyScaleX, bodyScaleY,
@@ -172,6 +215,8 @@ export class BumpJumpController {
       inAir,
       airborne: this.airborne,
       height: this.height,
+      peakReached: this.peakReached,
+      forcedDrop: phase === 'drop' || (this.forcedDrop && phase === 'arrival'),
       preserveSpeed,
       cooldownRemaining: this.cooldownRemaining,
       ready: this.canJump(speed),
