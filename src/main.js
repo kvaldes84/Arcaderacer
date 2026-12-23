@@ -76,8 +76,14 @@ async function boot() {
   function updateControllerStatus(info = input.getControllerInfo()) {
     if (!controllerHint || !controllerStatus) return;
     if (!info.supported) {
-      controllerHint.classList.add('hidden');
-      controllerStatus.classList.add('hidden');
+      controllerHint.classList.remove('hidden');
+      controllerStatus.classList.remove('hidden');
+      controllerStatus.textContent = 'GAMEPAD API UNAVAILABLE IN THIS BROWSER';
+      return;
+    }
+    if (info.pollError) {
+      controllerStatus.classList.remove('hidden');
+      controllerStatus.textContent = 'GAMEPAD API ERROR · ' + info.pollError.name;
       return;
     }
     controllerHint.classList.toggle('hidden', info.connectedCount > 0);
@@ -165,6 +171,12 @@ async function boot() {
 
   function backMenu() {
     if (!input.userGestureReady) return;
+    if (!$('controller-test').classList.contains('hidden')) {
+      $('controller-test').classList.add('hidden');
+      $('settings').classList.remove('hidden');
+      $('controller-test-button').focus?.({ preventScroll: true });
+      return;
+    }
     if (!$('controller-help').classList.contains('hidden')) {
       $('controller-help').classList.add('hidden');
       $('settings').classList.remove('hidden');
@@ -221,6 +233,64 @@ async function boot() {
     $('controller-help').classList.add('hidden');
     $('settings').classList.remove('hidden');
     $('controller-help-button').focus?.({ preventScroll: true });
+  });
+
+  function renderControllerDiagnostics() {
+    if ($('controller-test').classList.contains('hidden')) return;
+    const diagnostics = input.getControllerDiagnostics();
+    const lines = [];
+    lines.push('SECURE CONTEXT: ' + (globalThis.isSecureContext ? 'YES' : 'NO'));
+    lines.push('GAMEPAD API: ' + (diagnostics.supported ? 'AVAILABLE' : 'NOT AVAILABLE'));
+    lines.push('getGamepads() poll: ' + (diagnostics.pollError
+      ? diagnostics.pollError.name + ' — ' + diagnostics.pollError.message
+      : 'OK'));
+    lines.push('VISIBLE CONTROLLERS: ' + diagnostics.connectedCount);
+    if (diagnostics.lastEvent) {
+      lines.push('LAST EVENT: ' + diagnostics.lastEvent.type
+        + ' · index ' + diagnostics.lastEvent.index
+        + ' · ' + diagnostics.lastEvent.id);
+    } else {
+      lines.push('LAST EVENT: none');
+    }
+    if (!diagnostics.pads.length) {
+      lines.push('');
+      lines.push('No controller is currently exposed to this page.');
+      lines.push('Keep this screen visible, then press a controller button or move a stick.');
+    }
+    for (const pad of diagnostics.pads) {
+      lines.push('');
+      lines.push('CONTROLLER ' + pad.index + ': ' + pad.id);
+      lines.push('MAPPING: ' + (pad.mapping || '(non-standard / empty)'));
+      lines.push('BUTTONS: ' + pad.buttons.length + '   AXES: ' + pad.axes.length);
+      lines.push('RAW BUTTON VALUES: ' + pad.buttons.map((value, index) =>
+        index + ':' + value.toFixed(2)).join('  '));
+      lines.push('RAW AXES: ' + pad.axes.map((value, index) =>
+        index + ':' + value.toFixed(3)).join('  '));
+      if (pad.index === diagnostics.activeIndex) {
+        lines.push('ACTIVE: YES');
+        lines.push('PROCESSED GAS: ' + diagnostics.sample.throttle.toFixed(3));
+        lines.push('PROCESSED BRAKE: ' + diagnostics.sample.brake.toFixed(3));
+        lines.push('PROCESSED STEER: ' + diagnostics.sample.steering.toFixed(3));
+        if (pad.mapping !== 'standard') {
+          lines.push('NOTE: This controller is visible, but needs guided non-standard mapping before it can drive.');
+        }
+      } else {
+        lines.push('ACTIVE: NO (another controller owns driving, or no input has selected this one)');
+      }
+    }
+    $('controller-test-results').textContent = lines.join('\n');
+  }
+
+  $('controller-test-button').addEventListener('click', () => {
+    $('settings').classList.add('hidden');
+    $('controller-test').classList.remove('hidden');
+    renderControllerDiagnostics();
+    $('controller-test-back').focus?.({ preventScroll: true });
+  });
+  $('controller-test-back').addEventListener('click', () => {
+    $('controller-test').classList.add('hidden');
+    $('settings').classList.remove('hidden');
+    $('controller-test-button').focus?.({ preventScroll: true });
   });
 
   let last = performance.now();
@@ -339,6 +409,7 @@ async function boot() {
     const raw = Math.min((now - last) / 1000, CONFIG.GAME.MAX_FRAME_DELTA);
     last = now;
     input.updateFrame(raw, now);
+    renderControllerDiagnostics();
     if (game.shouldTick()) {
       accumulator += raw;
       let steps = 0;

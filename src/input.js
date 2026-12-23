@@ -181,6 +181,10 @@ export class Input {
     return this.gamepad.getInfo();
   }
 
+  getControllerDiagnostics() {
+    return this.gamepad.getDiagnostics();
+  }
+
   clear() {
     this.keys.clear();
     this.releasePointers();

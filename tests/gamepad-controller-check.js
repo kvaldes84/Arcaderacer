@@ -166,6 +166,11 @@ function checkDisconnectPollingWithoutEvent() {
   });
   events.dispatch('gamepadconnected', { gamepad: pad });
   controller.updateFrame(1 / 60);
+  let diagnostics = controller.getDiagnostics();
+  assert.equal(diagnostics.connectedCount, 1);
+  assert.equal(diagnostics.pads[0].id, pad.id);
+  assert.equal(diagnostics.pads[0].mapping, 'standard');
+  assert.equal(diagnostics.lastEvent.type, 'gamepadconnected');
   press(pad, 0);
   controller.updateFrame(1 / 60);
   assert.equal(controller.getInfo().active, true);
@@ -176,13 +181,39 @@ function checkDisconnectPollingWithoutEvent() {
   controller.updateFrame(1 / 60);
   assert.equal(controller.getInfo().active, false);
   assert.equal(controller.getInfo().connectedCount, 0);
+  diagnostics = controller.getDiagnostics();
+  assert.equal(diagnostics.pads.length, 0);
+  assert.equal(diagnostics.pollError, null);
   assert.equal(controller.current.throttle, 0);
   assert.equal(controller.current.brake, 0);
   assert.equal(controller.current.steering, 0);
   assert.equal(disconnected, 1);
 }
 
+
+function checkPollFailureDiagnostics() {
+  const events = new FakeTarget();
+  const controller = new GamepadController({
+    navigatorRef: {
+      getGamepads() {
+        const error = new Error('Gamepad access blocked by policy');
+        error.name = 'SecurityError';
+        throw error;
+      }
+    },
+    eventTarget: events
+  });
+  controller.updateFrame(1 / 60);
+  const diagnostics = controller.getDiagnostics();
+  assert.equal(diagnostics.supported, true,
+    'a present API remains distinct from a failed API read');
+  assert.equal(diagnostics.connectedCount, 0);
+  assert.equal(diagnostics.pollError.name, 'SecurityError');
+  assert.match(diagnostics.pollError.message, /blocked by policy/);
+}
+
 checkCalibration();
+checkPollFailureDiagnostics();
 checkStandardControllerLifecycle();
 checkDpadAndUnknownMapping();
 checkDisconnectPollingWithoutEvent();
