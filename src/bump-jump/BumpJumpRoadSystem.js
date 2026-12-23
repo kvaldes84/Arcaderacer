@@ -9,7 +9,6 @@ import {
 } from './RoadHazardPlanner.js';
 import { createRockFieldPiece } from './RoadPieces.js';
 
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const alignUp = (value, interval) => Math.ceil(value / interval - 1e-10) * interval;
 
 function disposePiece(group) {
@@ -194,7 +193,7 @@ export class BumpJumpRoadSystem {
         if (hasRoadConflict(piece.group, piece.warningZ, enemies, debris)) {
           piece.suppressed = true;
           piece.data.warningGroup.visible = false;
-          piece.data.obstacleMesh.visible = false;
+          if (piece.data.obstacleMesh) piece.data.obstacleMesh.visible = false;
           piece.data.clearGuides.visible = false;
         }
       }
@@ -213,7 +212,7 @@ export class BumpJumpRoadSystem {
 
         // The jump's existing vertical motion can clear the low-poly boulders.
         const rockTop = rock.radius * (0.72 + rock.heightScale);
-        if (jumpHeight + CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT < rockTop) {
+        if (jumpHeight < rockTop) {
           return { collision: true, reason: 'ROAD HAZARD', hazard: piece.type };
         }
       }
