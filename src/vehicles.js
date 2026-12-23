@@ -593,42 +593,49 @@ function createTrafficSemi(color, spec) {
 
 
 function createCamaroIROCShellGeometry() {
-  // Stations run from the short rear deck to the long, low hood (+Z is forward).
-  // Four vertices per station give the body a faceted shoulder, lower sill and
-  // changing hood/deck height without adding dense hidden topology.
+  // A low, tapered third-generation F-body shell. Each station is a
+  // cross-section through the rocker, beltline, shoulder and hood/deck crown.
   const stations = [
-    [-2.4385, 0.70, 0.76, 0.25, 0.66],
-    [-2.05,   0.86, 0.90, 0.24, 0.73],
-    [-1.25,   0.91, 0.925, 0.23, 0.78],
-    [-0.20,   0.91, 0.925, 0.23, 0.79],
-    [0.85,    0.91, 0.925, 0.23, 0.80],
-    [1.55,    0.89, 0.90, 0.24, 0.75],
-    [2.05,    0.82, 0.84, 0.25, 0.65],
-    [2.4385,  0.72, 0.74, 0.28, 0.54]
+    { z: -2.4385, bottom: 0.68, belt: 0.72, shoulder: 0.69, bottomY: 0.32, beltY: 0.47, shoulderY: 0.60, crownY: 0.64 },
+    { z: -2.16,   bottom: 0.82, belt: 0.88, shoulder: 0.83, bottomY: 0.28, beltY: 0.55, shoulderY: 0.70, crownY: 0.77 },
+    { z: -1.78,   bottom: 0.89, belt: 0.925, shoulder: 0.89, bottomY: 0.25, beltY: 0.61, shoulderY: 0.79, crownY: 0.86 },
+    { z: -1.22,   bottom: 0.90, belt: 0.925, shoulder: 0.89, bottomY: 0.24, beltY: 0.63, shoulderY: 0.79, crownY: 0.85 },
+    { z: -0.48,   bottom: 0.90, belt: 0.92, shoulder: 0.88, bottomY: 0.24, beltY: 0.64, shoulderY: 0.80, crownY: 0.85 },
+    { z:  0.35,   bottom: 0.89, belt: 0.915, shoulder: 0.87, bottomY: 0.25, beltY: 0.65, shoulderY: 0.81, crownY: 0.87 },
+    { z:  1.10,   bottom: 0.87, belt: 0.90, shoulder: 0.86, bottomY: 0.27, beltY: 0.64, shoulderY: 0.80, crownY: 0.86 },
+    { z:  1.72,   bottom: 0.82, belt: 0.87, shoulder: 0.82, bottomY: 0.29, beltY: 0.58, shoulderY: 0.73, crownY: 0.77 },
+    { z:  2.16,   bottom: 0.75, belt: 0.80, shoulder: 0.75, bottomY: 0.32, beltY: 0.47, shoulderY: 0.59, crownY: 0.62 },
+    { z:  2.4385, bottom: 0.66, belt: 0.72, shoulder: 0.67, bottomY: 0.34, beltY: 0.39, shoulderY: 0.48, crownY: 0.51 }
   ];
   const positions = [];
   const indices = [];
-  for (const [z, lowerHalf, upperHalf, bottomY, topY] of stations) {
-    positions.push(
-      -lowerHalf, bottomY, z,
-       lowerHalf, bottomY, z,
-      -upperHalf, topY, z,
-       upperHalf, topY, z
-    );
-  }
+  const crossSection = station => [
+    [-station.bottom, station.bottomY, station.z],
+    [-station.belt, station.beltY, station.z],
+    [-station.shoulder, station.shoulderY, station.z],
+    [0, station.crownY, station.z],
+    [station.shoulder, station.shoulderY, station.z],
+    [station.belt, station.beltY, station.z],
+    [station.bottom, station.bottomY, station.z]
+  ];
+  for (const station of stations) positions.push(...crossSection(station).flat());
+
   const quad = (a, b, c, d) => indices.push(a, b, c, a, c, d);
   for (let i = 0; i < stations.length - 1; i++) {
-    const a = i * 4;
-    const b = (i + 1) * 4;
-    quad(a, b, b + 2, a + 2);         // left flank
-    quad(a + 1, a + 3, b + 3, b + 1); // right flank
-    quad(a + 2, b + 2, b + 3, a + 3); // upper body surface
-    quad(a, a + 1, b + 1, b);         // underside
+    const a = i * 7;
+    const b = (i + 1) * 7;
+    for (let edge = 0; edge < 6; edge++) quad(a + edge, b + edge, b + edge + 1, a + edge + 1);
+    quad(a + 6, b + 6, b, a); // underside closes the rocker/floor section
   }
-  const rear = 0;
-  const front = (stations.length - 1) * 4;
-  quad(rear, rear + 2, rear + 3, rear + 1);
-  quad(front, front + 1, front + 3, front + 2);
+  for (const stationIndex of [0, stations.length - 1]) {
+    const station = stations[stationIndex];
+    const centerIndex = positions.length / 3;
+    positions.push(0, (station.bottomY + station.crownY) * 0.5, station.z);
+    const base = stationIndex * 7;
+    for (let edge = 0; edge < 6; edge++) indices.push(centerIndex, base + edge, base + edge + 1);
+    indices.push(centerIndex, base + 6, base);
+  }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
@@ -636,17 +643,42 @@ function createCamaroIROCShellGeometry() {
   return geometry;
 }
 
+function createCamaroPane(points, material, ownedGeometries, parent) {
+  const geometry = quadGeometry(points);
+  ownedGeometries.push(geometry);
+  const pane = new THREE.Mesh(geometry, material);
+  parent.add(pane);
+  return pane;
+}
+
+function createCamaroBeam(parent, start, end, width, depth, material) {
+  const direction = new THREE.Vector3().subVectors(
+    new THREE.Vector3(...end), new THREE.Vector3(...start)
+  );
+  const beam = new THREE.Mesh(cube, material);
+  beam.position.set(
+    (start[0] + end[0]) * 0.5,
+    (start[1] + end[1]) * 0.5,
+    (start[2] + end[2]) * 0.5
+  );
+  beam.scale.set(width, direction.length(), depth);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  parent.add(beam);
+  return beam;
+}
+
 export function createCamaroIROCZ() {
+  // 1987 factory dimensions in metres. +Z is the nose, -Z is the hatch.
   const LENGTH = 4.877;
   const WIDTH = 1.850;
-  const HEIGHT = 1.275;
+  const HEIGHT = 1.275; // road-to-roof height
   const WHEELBASE = 2.565;
   const WHEEL_TRACK = WIDTH * 0.83;
   const WHEEL_RADIUS = LENGTH * 0.133 / 2;
   const WHEEL_WIDTH = 0.26;
   const WHEEL_CENTER_Y = WHEEL_RADIUS + 0.04;
-  const FRONT_AXLE_Z = 1.24;
-  const REAR_AXLE_Z = FRONT_AXLE_Z - WHEELBASE;
+  const FRONT_AXLE_Z = WHEELBASE / 2;
+  const REAR_AXLE_Z = -WHEELBASE / 2;
   const ROOT_GROUND_OFFSET = CONFIG.ROAD.SURFACE_HALF_THICKNESS -
     (WHEEL_CENTER_Y - WHEEL_RADIUS);
 
@@ -654,15 +686,15 @@ export function createCamaroIROCZ() {
   const body = new THREE.Group();
   root.add(body);
 
-  // The seven standard-material roles and four basic-material roles mirror
-  // the existing car's material approach; the body and cladding use two colors.
-  const dark = sharedMaterial(0x17243a, 0.25);
-  const glass = sharedMaterial(0x78d9e7, 0.16);
-  const black = sharedMaterial(0x111722);
-  const chrome = sharedMaterial(0xd8e3e8, 0.3);
-  const head = sharedMaterial(0xfff0a0, 0.25, 0xffd66b);
-  const tail = sharedMaterial(0xff183c, 0.25, 0xff0022);
-  const paint = sharedMaterial(0x267bd0, 0.35);
+  // Bright Red with black lower ground effects and restrained silver trim.
+  // Seven standard-material roles and four basic-material roles match the default.
+  const paint = sharedMaterial(0xe52b32, 0.30);
+  const black = sharedMaterial(0x11151d, 0.78);
+  const dark = sharedMaterial(0x252a32, 0.45);
+  const silver = sharedMaterial(0xc4cbd0, 0.30);
+  const glass = sharedMaterial(0x17313e, 0.18);
+  const head = sharedMaterial(0xfff2d5, 0.22, 0xffdfad);
+  const tail = sharedMaterial(0xf21e32, 0.25, 0xff001e);
   const ownedGeometries = [];
   const ownedMaterials = [];
 
@@ -671,156 +703,245 @@ export function createCamaroIROCZ() {
   const shell = new THREE.Mesh(shellGeometry, paint);
   shell.material.side = THREE.DoubleSide;
   shell.material.needsUpdate = true;
+  shell.name = 'body-shell';
   body.add(shell);
 
-  // Dark undertray, IROC-style lower cladding, deep front air dam and rear valance.
-  part(body, cube, dark, 0, 0.225, -0.02, 1.72, 0.13, 4.40);
-  part(body, cube, black, 0, 0.23, 2.365, 1.80, 0.12, 0.14);
-  part(body, cube, black, 0, 0.31, -2.365, 1.78, 0.17, 0.14);
+  // Third-generation Camaro wedge: long, low hood; tucked front corners;
+  // wide rear shoulders; narrow rocker floor and body-colour fascia.
+  part(body, cube, dark, 0, 0.225, -0.02, 1.70, 0.105, 4.28);
+  part(body, cube, black, 0, 0.245, 2.365, 1.76, 0.105, 0.12); // front air dam
+  part(body, cube, black, 0, 0.275, -2.365, 1.76, 0.13, 0.12); // rear valance
   for (const side of [-1, 1]) {
-    part(body, cube, black, side * 0.875, 0.34, -0.05, 0.095, 0.16, 3.60);
-    part(body, cube, dark, side * 0.91, 0.47, -0.05, 0.025, 0.07, 3.16);
-  }
-  // Flat, elongated hood and short rear deck remain visually distinct from the cabin.
-  part(body, cube, paint, 0, 0.807, 1.30, 1.56, 0.018, 1.72);
-  part(body, cube, dark, 0, 0.796, 1.77, 0.045, 0.018, 0.64);
-  part(body, cube, paint, 0, 0.789, -1.74, 1.40, 0.018, 0.86);
+    // Moulded lower ground-effects skirt and its thin silver/black accent stripe.
+    part(body, cube, black, side * 0.872, 0.365, -0.015, 0.105, 0.17, 3.48);
+    part(body, cube, silver, side * 0.925, 0.465, -0.015, 0.018, 0.025, 3.10);
+    part(body, cube, dark, side * 0.922, 0.515, -0.015, 0.020, 0.018, 2.82);
 
-  // Large fastback greenhouse: rear glass follows one continuous steep hatch slope.
+    // Low door cut-line, front/rear shut lines and a small recessed handle.
+    part(body, cube, black, side * 0.927, 0.625, 0.08, 0.012, 0.012, 1.30);
+    part(body, cube, dark, side * 0.925, 0.70, 0.86, 0.014, 0.21, 0.018);
+    part(body, cube, dark, side * 0.925, 0.66, -0.68, 0.014, 0.20, 0.018);
+    part(body, cube, black, side * 0.935, 0.78, 0.10, 0.022, 0.045, 0.20);
+    part(body, cube, silver, side * 0.948, 0.80, 0.10, 0.012, 0.018, 0.12);
+
+    // Period-correct compact sport mirror and its short triangular mount.
+    createCamaroBeam(body,
+      [side * 0.80, 0.90, 0.74], [side * 0.93, 0.96, 0.70],
+      0.045, 0.05, black);
+    part(body, cube, paint, side * 0.965, 0.985, 0.68, 0.18, 0.105, 0.30);
+    part(body, cube, black, side * 1.045, 0.985, 0.68, 0.018, 0.065, 0.21);
+  }
+
+  // Twin black hood louvres/insets, kept small enough to preserve the long,
+  // flat and sharply declining hood plane.
+  for (const side of [-1, 1]) {
+    part(body, cube, black, side * 0.43, 0.835, 1.42, 0.255, 0.018, 0.62);
+    for (let slot = 0; slot < 4; slot++) {
+      part(body, cube, silver, side * 0.43, 0.847, 1.20 + slot * 0.135,
+        0.19, 0.008, 0.022);
+    }
+  }
+  // Slim raised hood centre crease and short rear deck lip.
+  part(body, cube, paint, 0, 0.858, 1.16, 0.045, 0.014, 1.32);
+  part(body, cube, paint, 0, 0.812, -2.00, 1.26, 0.025, 0.62);
+
+  // Fastback greenhouse: long raked windshield, compact T-top roof panels,
+  // framed door/quarter glass, and the large sloping rear hatch window.
   const cabin = new THREE.Group();
+  cabin.name = 'cabin';
   body.add(cabin);
   glass.side = THREE.DoubleSide;
   glass.needsUpdate = true;
-  const windshield = quadGeometry([
-    [-0.82, 0.79, 0.92], [0.82, 0.79, 0.92],
-    [0.63, 1.26, 0.34], [-0.63, 1.26, 0.34]
-  ]);
-  const rearHatchGlass = quadGeometry([
-    [-0.63, 1.26, -0.78], [0.63, 1.26, -0.78],
-    [0.81, 0.75, -2.05], [-0.81, 0.75, -2.05]
-  ]);
-  const leftFrontGlass = quadGeometry([
-    [-0.82, 0.79, 0.92], [-0.82, 0.78, -0.20],
-    [-0.65, 1.24, -0.20], [-0.63, 1.26, 0.34]
-  ]);
-  const rightFrontGlass = quadGeometry([
-    [0.82, 0.79, 0.92], [0.82, 0.78, -0.20],
-    [0.65, 1.24, -0.20], [0.63, 1.26, 0.34]
-  ]);
-  const leftRearGlass = quadGeometry([
-    [-0.82, 0.78, -0.20], [-0.81, 0.75, -2.05],
-    [-0.63, 1.26, -0.78], [-0.65, 1.24, -0.20]
-  ]);
-  const rightRearGlass = quadGeometry([
-    [0.82, 0.78, -0.20], [0.81, 0.75, -2.05],
-    [0.63, 1.26, -0.78], [0.65, 1.24, -0.20]
-  ]);
-  const glassParts = [windshield, rearHatchGlass, leftFrontGlass,
-    rightFrontGlass, leftRearGlass, rightRearGlass];
-  ownedGeometries.push(...glassParts);
-  for (const geometry of glassParts) cabin.add(new THREE.Mesh(geometry, glass));
 
-  // Roof has a steeply laid-back rear edge and sits at the factory height ratio.
-  part(cabin, cube, paint, 0, 1.265, -0.22, 1.30, 0.10, 1.18);
-  const addCamaroBeam = (start, end, width = 0.055, depth = 0.07, material = paint) => {
-    const direction = new THREE.Vector3().subVectors(
-      new THREE.Vector3(...end), new THREE.Vector3(...start)
-    );
-    const beam = new THREE.Mesh(cube, material);
-    beam.position.set(
-      (start[0] + end[0]) * 0.5,
-      (start[1] + end[1]) * 0.5,
-      (start[2] + end[2]) * 0.5
-    );
-    beam.scale.set(width, direction.length(), depth);
-    beam.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0), direction.normalize()
-    );
-    cabin.add(beam);
-  };
+  const windshield = createCamaroPane([
+    [-0.795, 0.88, 0.91], [0.795, 0.88, 0.91],
+    [0.61, 1.285, 0.20], [-0.61, 1.285, 0.20]
+  ], glass, ownedGeometries, cabin);
+  windshield.name = 'windshield';
+
+  const rearHatch = createCamaroPane([
+    [-0.61, 1.285, -0.70], [0.61, 1.285, -0.70],
+    [0.81, 0.755, -2.12], [-0.81, 0.755, -2.12]
+  ], glass, ownedGeometries, cabin);
+  rearHatch.name = 'rear-hatch-glass';
+
+  // T-top panels sit flush inside a continuous black roof surround.
   for (const side of [-1, 1]) {
-    const lowerFront = [side * 0.82, 0.79, 0.92];
-    const upperFront = [side * 0.63, 1.26, 0.34];
-    const lowerMid = [side * 0.82, 0.78, -0.20];
-    const upperMid = [side * 0.65, 1.24, -0.20];
-    const lowerRear = [side * 0.81, 0.75, -2.05];
-    const upperRear = [side * 0.63, 1.26, -0.78];
-    addCamaroBeam(lowerFront, upperFront, 0.065, 0.075); // A-pillar
-    addCamaroBeam(lowerMid, upperMid, 0.055, 0.07); // B-pillar
-    addCamaroBeam(lowerRear, upperRear, 0.065, 0.075); // hatch/C-pillar
-    addCamaroBeam(upperFront, upperRear, 0.05, 0.065); // roof-side rail
-    addCamaroBeam(lowerFront, lowerRear, 0.04, 0.05, dark); // side beltline
-    part(body, cube, black, side * 0.885, 1.00, 0.57, 0.16, 0.10, 0.24);
+    createCamaroPane([
+      [side * 0.57, 1.302, 0.13], [side * 0.16, 1.302, 0.13],
+      [side * 0.16, 1.302, -0.68], [side * 0.57, 1.302, -0.68]
+    ], glass, ownedGeometries, cabin);
   }
-  addCamaroBeam([-0.82, 0.79, 0.92], [0.82, 0.79, 0.92], 0.04, 0.055, dark);
-  addCamaroBeam([-0.63, 1.26, 0.34], [0.63, 1.26, 0.34], 0.045, 0.06);
-  addCamaroBeam([-0.63, 1.26, -0.78], [0.63, 1.26, -0.78], 0.045, 0.06);
+  part(cabin, cube, paint, 0, 1.292, -0.275, 0.22, 0.045, 0.94);
+  part(cabin, cube, black, -0.37, 1.294, -0.275, 0.035, 0.025, 0.88);
+  part(cabin, cube, black, 0.37, 1.294, -0.275, 0.035, 0.025, 0.88);
+  part(cabin, cube, black, 0, 1.294, 0.13, 1.16, 0.026, 0.055);
+  part(cabin, cube, black, 0, 1.294, -0.68, 1.16, 0.026, 0.055);
 
-  // Separate low-poly fenders and four independent wheels retain steering/spin pivots.
+  for (const side of [-1, 1]) {
+    // Large driver/passenger door glass and the small rear quarter pane.
+    createCamaroPane([
+      [side * 0.795, 0.89, 0.88], [side * 0.81, 0.865, -0.43],
+      [side * 0.61, 1.265, -0.42], [side * 0.61, 1.285, 0.20]
+    ], glass, ownedGeometries, cabin);
+    createCamaroPane([
+      [side * 0.81, 0.865, -0.43], [side * 0.79, 0.81, -1.04],
+      [side * 0.64, 1.19, -0.91], [side * 0.61, 1.265, -0.42]
+    ], glass, ownedGeometries, cabin);
+
+    // Slender, faceted A/B/C pillars and roof rails define the distinctive
+    // sloped side-window outline without turning the cabin into a box.
+    createCamaroBeam(cabin, [side * 0.795, 0.88, 0.91],
+      [side * 0.61, 1.285, 0.20], 0.058, 0.065, paint);
+    createCamaroBeam(cabin, [side * 0.81, 0.865, -0.43],
+      [side * 0.61, 1.265, -0.42], 0.045, 0.055, dark);
+    createCamaroBeam(cabin, [side * 0.79, 0.81, -1.04],
+      [side * 0.64, 1.19, -0.91], 0.06, 0.07, paint);
+    createCamaroBeam(cabin, [side * 0.61, 1.285, 0.20],
+      [side * 0.61, 1.265, -0.42], 0.05, 0.06, paint);
+    createCamaroBeam(cabin, [side * 0.61, 1.265, -0.42],
+      [side * 0.64, 1.19, -0.91], 0.05, 0.06, paint);
+    createCamaroBeam(cabin, [side * 0.795, 0.89, 0.88],
+      [side * 0.81, 0.865, -0.43], 0.025, 0.035, black);
+  }
+  createCamaroBeam(cabin, [-0.795, 0.88, 0.91], [0.795, 0.88, 0.91],
+    0.035, 0.045, black);
+  createCamaroBeam(cabin, [-0.61, 1.285, 0.20], [0.61, 1.285, 0.20],
+    0.04, 0.055, paint);
+  createCamaroBeam(cabin, [-0.61, 1.285, -0.70], [0.61, 1.285, -0.70],
+    0.04, 0.055, paint);
+
+  // Rear spoiler is a shallow full-width blade with two supports; the 1987
+  // centre stop lamp is integrated into the spoiler rather than the hatch glass.
+  part(body, cube, paint, 0, 0.825, -2.245, 1.68, 0.07, 0.16);
+  for (const side of [-1, 1]) {
+    createCamaroBeam(body, [side * 0.62, 0.76, -2.12],
+      [side * 0.70, 0.90, -2.27], 0.06, 0.10, black);
+  }
+  const spoilerStop = part(body, cube, tail, 0, 0.858, -2.326, 0.42, 0.045, 0.025);
+
+  // Four recessed square/rectangular headlamps in two pairs, the defining
+  // front-end detail of the third-generation Camaro.
+  const headlights = [];
+  const headlightHousings = [];
+  for (const x of [-0.625, -0.385, 0.385, 0.625]) {
+    const housing = part(body, cube, black, x, 0.635, 2.406, 0.205, 0.145, 0.055);
+    housing.name = 'recessed-headlamp-housing';
+    headlightHousings.push(housing);
+    const lens = part(body, cube, head, x, 0.635, 2.438, 0.155, 0.094, 0.020);
+    lens.name = 'headlamp';
+    headlights.push(lens);
+  }
+  // Narrow upper grille and amber rectangular fog/driving lamps in the deep nose.
+  part(body, cube, black, 0, 0.545, 2.425, 0.69, 0.095, 0.05);
+  for (let slat = 0; slat < 3; slat++) {
+    part(body, cube, dark, 0, 0.525 + slat * 0.027, 2.451,
+      0.61, 0.009, 0.008);
+  }
+  const fogLights = [];
+  for (const x of [-0.60, 0.60]) {
+    const fog = part(body, cube, head, x, 0.405, 2.414, 0.19, 0.082, 0.035);
+    fog.name = 'amber-fog-lamp';
+    fogLights.push(fog);
+  }
+  part(body, cube, black, 0, 0.335, 2.405, 1.82, 0.12, 0.08);
+
+  // Tricolour rear lamps: red, amber and reverse sections in two separate
+  // angular housings, with a dark central rear panel and red brake segments.
+  const taillights = [];
+  const brakeLights = [spoilerStop];
+  for (const side of [-1, 1]) {
+    part(body, cube, black, side * 0.54, 0.585, -2.416, 0.58, 0.22, 0.06);
+    const redOuter = part(body, cube, tail, side * 0.72, 0.585, -2.452, 0.18, 0.15, 0.022);
+    const amber = part(body, cube, head, side * 0.54, 0.585, -2.452, 0.15, 0.15, 0.022);
+    const redInner = part(body, cube, tail, side * 0.36, 0.585, -2.452, 0.13, 0.15, 0.022);
+    taillights.push(redOuter, amber, redInner);
+    const brake = part(body, cube, tail, side * 0.72, 0.585, -2.468, 0.18, 0.15, 0.012);
+    brake.visible = false;
+    brakeLights.push(brake);
+  }
+  part(body, cube, black, 0, 0.535, -2.445, 0.40, 0.19, 0.03);
+  // Amber side markers at the front and rear corners.
+  for (const side of [-1, 1]) {
+    part(body, cube, head, side * 0.89, 0.50, 1.94, 0.025, 0.075, 0.14);
+    part(body, cube, head, side * 0.89, 0.49, -1.95, 0.025, 0.075, 0.14);
+  }
+
+  // Four low-poly wheel arches and correctly spaced five-spoke 16-inch wheels.
+  const wheels = [];
+  const wheelX = WHEEL_TRACK / 2;
   const tireGeometry = new THREE.CylinderGeometry(
-    WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_WIDTH, 12
+    WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_WIDTH, 16, 1, false
   );
   tireGeometry.rotateZ(Math.PI / 2);
   const hubGeometry = new THREE.CylinderGeometry(
-    WHEEL_RADIUS * 0.385, WHEEL_RADIUS * 0.385, WHEEL_WIDTH + 0.015, 10
+    WHEEL_RADIUS * 0.38, WHEEL_RADIUS * 0.38, WHEEL_WIDTH + 0.02, 12, 1, false
   );
   hubGeometry.rotateZ(Math.PI / 2);
-  const rimGeometry = new THREE.TorusGeometry(
-    WHEEL_RADIUS * 0.39, 0.035, 6, 14
+  const rimRingGeometry = new THREE.TorusGeometry(
+    WHEEL_RADIUS * 0.66, 0.026, 5, 16
   );
-  rimGeometry.rotateY(Math.PI / 2);
+  rimRingGeometry.rotateY(Math.PI / 2);
   const archGeometry = new THREE.TorusGeometry(
-    WHEEL_RADIUS * 1.13, 0.042, 5, 18, Math.PI
+    WHEEL_RADIUS * 1.14, 0.035, 5, 12, Math.PI
   );
   archGeometry.rotateY(Math.PI / 2);
-  ownedGeometries.push(tireGeometry, hubGeometry, rimGeometry, archGeometry);
+  ownedGeometries.push(tireGeometry, hubGeometry, rimRingGeometry, archGeometry);
 
-  const wheels = [];
-  const wheelX = WHEEL_TRACK / 2;
-  for (const x of [-wheelX, wheelX]) {
+  for (const side of [-1, 1]) {
     for (const z of [REAR_AXLE_Z, FRONT_AXLE_Z]) {
       const pivot = new THREE.Group();
-      pivot.position.set(x, WHEEL_CENTER_Y, z);
+      pivot.position.set(side * wheelX, WHEEL_CENTER_Y, z);
       root.add(pivot);
 
       const tire = new THREE.Mesh(tireGeometry, black);
       pivot.add(tire);
-      const hub = new THREE.Mesh(hubGeometry, chrome);
-      hub.scale.set(0.5, 1, 1);
+      const hub = new THREE.Mesh(hubGeometry, silver);
+      hub.scale.set(0.42, 1, 1);
+      hub.position.x = side * (WHEEL_WIDTH * 0.28);
       tire.add(hub);
-      const rim = new THREE.Mesh(rimGeometry, chrome);
-      rim.position.x = x < 0 ? -WHEEL_WIDTH * 0.47 : WHEEL_WIDTH * 0.47;
-      tire.add(rim);
-      pivot.userData = { tire, front: z === FRONT_AXLE_Z, wheelRadius: WHEEL_RADIUS };
+
+      const ring = new THREE.Mesh(rimRingGeometry, silver);
+      ring.position.x = side * (WHEEL_WIDTH * 0.47);
+      tire.add(ring);
+
+      // Five individual taper-free alloy spokes sit on the outboard wheel face.
+      for (let spokeIndex = 0; spokeIndex < 5; spokeIndex++) {
+        const angle = spokeIndex * Math.PI * 2 / 5;
+        const spoke = new THREE.Mesh(
+          cube, silver
+        );
+        spoke.scale.set(0.045, WHEEL_RADIUS * 0.64, 0.075);
+        spoke.position.set(
+          side * (WHEEL_WIDTH * 0.47),
+          Math.cos(angle) * WHEEL_RADIUS * 0.29,
+          Math.sin(angle) * WHEEL_RADIUS * 0.29
+        );
+        spoke.rotation.x = angle;
+        tire.add(spoke);
+      }
+      const centerCap = part(tire, cube, black,
+        side * (WHEEL_WIDTH * 0.50), 0, 0, 0.045,
+        WHEEL_RADIUS * 0.28, WHEEL_RADIUS * 0.28);
+      centerCap.rotation.x = Math.PI / 4;
+
+      pivot.userData = {
+        tire, front: z === FRONT_AXLE_Z, wheelRadius: WHEEL_RADIUS
+      };
       wheels.push(pivot);
 
+      // Paint arch lips sit on the body skin, above the tire shoulder.
       const arch = new THREE.Mesh(archGeometry, paint);
-      arch.position.set(x, WHEEL_CENTER_Y, z);
+      arch.position.set(side * 0.905, WHEEL_CENTER_Y, z);
       body.add(arch);
+      const innerArch = new THREE.Mesh(archGeometry, black);
+      innerArch.scale.set(0.96, 0.96, 0.96);
+      innerArch.position.set(side * 0.888, WHEEL_CENTER_Y, z);
+      body.add(innerArch);
     }
   }
 
-  // Distinct headlamp and full-width rear lamp meshes; brake segments brighten only
-  // during deceleration in animateCar, without adding any per-car driving statistic.
-  const headlights = [];
-  for (const x of [-0.62, 0.62]) {
-    headlights.push(part(body, cube, head, x, 0.63, 2.405, 0.34, 0.15, 0.045));
-  }
-  const taillights = [
-    part(body, cube, tail, 0, 0.66, -2.405, 1.58, 0.20, 0.045)
-  ];
-  const brakeLights = [];
-  for (const x of [-0.48, 0.48]) {
-    const brake = part(body, cube, tail, x, 0.52, -2.405,
-      0.46, 0.07, 0.048);
-    brake.visible = false;
-    brakeLights.push(brake);
-  }
-  // Dark separators make the full-width taillight read as divided segments.
-  for (const x of [-0.26, 0, 0.26]) {
-    part(body, cube, black, x, 0.66, -2.432, 0.025, 0.19, 0.014);
-  }
-
+  // Footprint shadow is scaled to the body, while the jump target stays on the road.
   const shadowMaterial = new THREE.MeshBasicMaterial({
     color: 0x10121d, transparent: true, opacity: 0.27, depthWrite: false
   });
@@ -831,7 +952,6 @@ export function createCamaroIROCZ() {
   shadow.scale.set(WIDTH / (2 * 1.65), LENGTH / (2 * 1.65), 1);
   root.add(shadow);
 
-  // Keep the Bump & Jump ground reticle identical to the default car's presentation.
   const jumpTarget = new THREE.Group();
   const targetMaterials = [
     new THREE.MeshBasicMaterial({ color: 0x42f5ff, transparent: true, opacity: 0.96, depthWrite: false }),
@@ -864,13 +984,13 @@ export function createCamaroIROCZ() {
   root.add(jumpTarget);
 
   root.userData = {
-    wheels, body, shell, shadow, jumpTarget,
+    wheels, body, shell, cabin, shadow, jumpTarget,
     shadowBaseY: shadow.position.y,
     shadowBaseScale: shadow.scale.clone(),
     shadowBaseOpacity: shadow.material.opacity,
     motion: { phase: 0, lastSpeed: 0 },
-    driverWindowAnchor: new THREE.Vector3(-0.75, 0.98, -0.28),
-    headlights, taillights, brakeLights,
+    driverWindowAnchor: new THREE.Vector3(-0.77, 1.02, 0.00),
+    headlights, headlightHousings, fogLights, taillights, brakeLights,
     dimensions: {
       length: LENGTH, width: WIDTH, height: HEIGHT,
       wheelbase: WHEELBASE, wheelTrack: WHEEL_TRACK,
