@@ -2127,6 +2127,14 @@ function checkBumpJumpPresentation() {
   for (let i = 0; i < 17; i++) {
     normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
     cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
+    const recoveryForward = new THREE.Vector3(0, 0, -1)
+      .applyQuaternion(threeCamera.quaternion);
+    const recoveryUp = new THREE.Vector3(0, 1, 0)
+      .applyQuaternion(threeCamera.quaternion);
+    const recoveryHorizonUp = new THREE.Vector3(0, 1, 0)
+      .addScaledVector(recoveryForward, -recoveryForward.y).normalize();
+    assert.ok(recoveryUp.dot(recoveryHorizonUp) > 0.99999,
+      'camera recovery stays level without introducing roll');
   }
   assert.equal(cameraState.complete, true,
     'camera recovery completes on the fixed 0.30-second boundary');
