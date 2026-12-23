@@ -375,14 +375,14 @@ export class BumpJumpEnemies {
       if (!ai.isSemi && ai.planRemaining <= 0) {
         this.planAttack(car, player, enemies, hazards);
         ai.planRemaining += ENEMY_TUNING.PLAN_INTERVAL_SECONDS;
-        if (ai.planRemaining <= 0) ai.planRemaining = PLAN_INTERVAL;
+        if (ai.planRemaining <= 0) ai.planRemaining = ENEMY_TUNING.PLAN_INTERVAL_SECONDS;
       }
       if (ai.paceRemaining <= 0) {
         const rawTarget = this.targetSpeedFor(car, player.distance, player.speed);
         const alpha = 1 - Math.exp(-ENEMY_TUNING.PACE_INTERVAL_SECONDS / CONFIG.RACE_PACING.filterTau);
         ai.filteredTargetSpeed += (rawTarget - ai.filteredTargetSpeed) * alpha;
         ai.paceRemaining += PACE_INTERVAL;
-        if (ai.paceRemaining <= 0) ai.paceRemaining = PACE_INTERVAL;
+        if (ai.paceRemaining <= 0) ai.paceRemaining = ENEMY_TUNING.PACE_INTERVAL_SECONDS;
       }
 
       ai.attackCooldownRemaining = Math.max(0, ai.attackCooldownRemaining - dt);
