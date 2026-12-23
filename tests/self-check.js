@@ -2391,6 +2391,23 @@ function checkBumpJumpSemiDebrisField() {
   field.update(1 / 60, hazard.z + CONFIG.BUMP_JUMP.DEBRIS.CLEANUP_BEHIND + 1, [semi]);
   assert.equal(field.hazards.length, 0,
     'debris is removed after the player has passed it');
+  const repeatedField = new SemiDebrisField(scene);
+  const repeatedSemi = {
+    id: 'semi-stage8', vehicleType: 'semi', bumpJumpActive: true,
+    z: 1000, lane: 2.5
+  };
+  const stageThree = getBumpJumpDifficulty(BUMP_JUMP_DIFFICULTY_MAX_DISTANCE * 0.41);
+  let playerDistance = 800;
+  repeatedField.update(0.01, playerDistance, [repeatedSemi], stageThree);
+  for (let step = 0; step < 5; step++) {
+    playerDistance += 76;
+    repeatedSemi.z += 60.8;
+    repeatedField.update(1, playerDistance, [repeatedSemi], stageThree);
+  }
+  assert.equal(repeatedField.warnings.length + repeatedField.hazards.length, 2,
+    'stage three allows a semi to create a second debris drop during one encounter');
+  repeatedField.reset();
+
   field.reset();
   assert.equal(field.warnings.length, 0);
   assert.equal(field.hazards.length, 0);
@@ -2399,7 +2416,7 @@ function checkBumpJumpSemiDebrisField() {
 
   const integration = readFileSync('src/game.js', 'utf8');
   assert.match(integration, /new SemiDebrisField\(this\.scene\)/);
-  assert.match(integration, /bumpJumpDebris\.update\(dt, this\.distance, enemies\)/);
+  assert.match(integration, /bumpJumpDebris\.update\(dt, this\.distance, enemies, bumpJumpDifficulty\)/);
   assert.match(integration, /this\.bumpJumpDebris\.reset\(\)/);
 }
 function checkBumpJumpCollisionResponses() {
