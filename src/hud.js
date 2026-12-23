@@ -19,6 +19,7 @@ export class HUD {
     this.placementPlace = $('rank-place');
     this.placementTotal = $('rank-total');
     this.toast = $('elimination-toast');
+    this.jumpIndicator = $('jump-indicator');
     this.start = $('start');
     this.paused = $('paused');
     this.over = $('over');
@@ -33,11 +34,15 @@ export class HUD {
     if (mode === 'BUMP_JUMP') this.setPlacement(0, 0);
   }
 
-  updateBumpJump({ score, speed, distance, unitsPerMile }) {
+  updateBumpJump({ score, speed, distance, unitsPerMile, jumpStatus }) {
     const miles = distance / unitsPerMile;
     this.score.textContent = Math.floor(score).toString().padStart(6, '0');
     this.speed.textContent = speedToDisplayMph(speed, unitsPerMile);
     this.distance.textContent = Math.max(0, miles).toFixed(2);
+    if (this.jumpIndicator && jumpStatus) {
+      this.jumpIndicator.textContent = jumpStatus.label;
+      this.jumpIndicator.dataset.state = jumpStatus.state;
+    }
   }
 
   showBumpJumpOver(score, distance, best) {
