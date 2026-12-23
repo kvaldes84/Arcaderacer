@@ -12,6 +12,7 @@ import { CupState } from './scoring/CupState.js';
 import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
 import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
 import { BumpJumpController } from './bump-jump/JumpController.js';
+import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -22,6 +23,7 @@ export class Game {
     this.camera = renderer.camera;
     this.track = new Track(this.scene);
     this.player = createCar(CONFIG.COLORS.PLAYER, 0);
+    this.player.userData.jumpBlurForeground = true;
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
     // Bump & Jump owns a separate opponent pool so its spawned rivals never
@@ -29,6 +31,7 @@ export class Game {
     this.bumpJumpEnemies = new BumpJumpEnemies([], this.scene);
     this.bumpJumpCollisions = new BumpJumpCollisionSystem();
     this.bumpJumpJump = new BumpJumpController();
+    this.bumpJumpCamera = new BumpJumpCamera(this.camera);
     this.bumpJumpScreenPoint = new THREE.Vector3();
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
@@ -280,6 +283,11 @@ export class Game {
   }
 
   update(dt) {
+    if (this.activeMode === 'BUMP_JUMP' &&
+        this.mode !== 'running' && this.bumpJumpCamera?.recovering) {
+      this.updateBumpJumpCameraRecovery(dt);
+      return;
+    }
     if (this.mode === 'countdown') {
       this.countdownRemaining -= dt;
       const value = Math.max(1, Math.ceil(this.countdownRemaining));
@@ -607,6 +615,8 @@ export class Game {
   resetBumpJump() {
     this.physics.reset();
     this.bumpJumpJump.reset();
+    this.bumpJumpCamera.reset();
+    this.r.setJumpMotionBlur?.(false);
     this.bumpJumpLastPhase = 'ground';
     this.distance = 0;
     this.score = 0;
@@ -712,16 +722,16 @@ export class Game {
     this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
     animateCar(this.player, this.physics.speed, this.physics.steer, dt, jumpMotion.pose);
     this.track.update(this.distance);
-    const jumpCameraPose = jumpMotion.camera
-      ? {
-          ...jumpMotion.camera,
-          shakeX: this.reducedMotion ? 0 : jumpMotion.camera.shakeX,
-          shakeY: this.reducedMotion ? 0 : jumpMotion.camera.shakeY
-        }
-      : null;
-    this.chase.update(
+    const normalCameraPose = this.chase.update(
       dt, this.distance, this.physics.lateral, this.physics.steer,
-      this.physics.speed, false, jumpCameraPose
+      this.physics.speed
+    );
+    const cameraState = this.bumpJumpCamera.update(
+      dt, jumpMotion, this.player, enemies, normalCameraPose, this.reducedMotion
+    );
+    this.r.setJumpMotionBlur?.(
+      !!cameraState.motionBlur,
+      CONFIG.BUMP_JUMP.JUMP_CAMERA.MOTION_BLUR_INTENSITY
     );
     this.camera.updateMatrixWorld(true);
     this.bumpJumpEnemies.updateOffscreenLifecycle(dt, this.distance, car => {
@@ -759,8 +769,22 @@ export class Game {
     });
   }
 
+  updateBumpJumpCameraRecovery(dt) {
+    const normalPose = this.chase.update(
+      dt, this.distance, this.physics.lateral, this.physics.steer,
+      this.physics.speed
+    );
+    const cameraState = this.bumpJumpCamera.update(
+      dt, { cameraPhase: 'none' }, this.player, [], normalPose, this.reducedMotion
+    );
+    if (!cameraState.recovering) this.r.setJumpMotionBlur?.(false);
+    this.camera.updateMatrixWorld(true);
+  }
+
   endBumpJump(reason = 'CRASH') {
     if (this.mode !== 'running' || this.activeMode !== 'BUMP_JUMP') return;
+    this.bumpJumpCamera.interrupt();
+    this.r.setJumpMotionBlur?.(false);
     this.mode = 'over';
     this.input.clear();
     this.audio.crash();
