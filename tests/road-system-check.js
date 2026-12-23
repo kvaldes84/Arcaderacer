@@ -143,14 +143,44 @@ road.update({
 assert.equal(clearPiece.suppressed, false,
   'a semi that clears the hazard before the player reaches it does not suppress the field');
 
-// Existing traffic/debris in the field suppresses its boulders.
+// A pursuer at the same distance but inside the designated clear corridor
+// must not hide a rock field; the current lane does not intersect any boulder.
+road.reset(seed);
+const corridorPiece = road.pieces[0];
+const corridorZ = corridorPiece.warningZ + corridorPiece.data.hazardStartZ + 15;
+const corridorEnemy = {
+  bumpJumpActive: true,
+  bumpJumpDestroyed: false,
+  z: corridorZ,
+  lane: sampleClearPathCenter(
+    corridorPiece.data.clearPathPoints,
+    corridorZ - corridorPiece.warningZ
+  ),
+  halfLength: 10,
+  halfWidth: 1.2
+};
+road.update({
+  distance: corridorPiece.warningZ - 200,
+  previousDistance: corridorPiece.warningZ - 201,
+  lateral: 0,
+  previousLateral: 0,
+  enemies: [corridorEnemy]
+});
+assert.equal(corridorPiece.suppressed, false,
+  'a pursuer in the clear corridor does not suppress the road hazard');
+
+// Existing traffic/debris in the field suppresses its boulders when it actually
+// occupies a boulder footprint.
 road.reset(seed);
 const conflictPiece = road.pieces[0];
+const conflictRock = targetRock;
 const conflict = {
   bumpJumpActive: true,
   bumpJumpDestroyed: false,
-  z: conflictPiece.hazardStartZ + 15,
-  halfLength: 10
+  z: conflictPiece.warningZ + conflictRock.z,
+  lane: conflictRock.x,
+  halfLength: 10,
+  halfWidth: 0.6
 };
 road.update({
   distance: conflictPiece.warningZ - 200,
