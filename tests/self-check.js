@@ -2469,8 +2469,8 @@ function checkBumpJumpVehicleResourceLifecycle() {
   assert.equal(sharedMaterialDisposals, 0, 'shared material is never disposed with one vehicle');
   disposeTrafficVehicleInstance(ordinaryB);
 
-  const truckA = createTrafficVehicle(6, 0x22d7d0);
-  const truckB = createTrafficVehicle(6, 0xffd447);
+  const truckA = createTrafficVehicle(3, 0x22d7d0);
+  const truckB = createTrafficVehicle(3, 0xffd447);
   const archesA = [];
   const archesB = [];
   truckA.traverse(child => { if (child.userData?.isTrafficWheelArch) archesA.push(child); });
