@@ -187,6 +187,7 @@ export class Game {
   }
 
   beginNewCup() {
+    this.audio.stopMusic();
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.cup = new CupState(seed, RULESET);
     this.ensureNpcModels();
@@ -590,6 +591,7 @@ export class Game {
   }
 
   returnToTitle() {
+    this.audio.stopMusic();
     this.input.clear();
     this.cup = null;
     this.raceSim = null;
@@ -620,6 +622,7 @@ export class Game {
     this.mode = 'running';
     this.hud.hideScreens();
     this.hud.setMode('BUMP_JUMP');
+    this.audio.startMusic();
   }
 
   resetBumpJump() {
@@ -870,6 +873,7 @@ export class Game {
 
   endBumpJump(reason = 'CRASH') {
     if (this.mode !== 'running' || this.activeMode !== 'BUMP_JUMP') return;
+    this.audio.stopMusic();
     this.bumpJumpCamera.interrupt();
     this.r.setJumpMotionBlur?.(false);
     this.mode = 'over';
@@ -885,6 +889,7 @@ export class Game {
   }
 
   startEndless() {
+    this.audio.stopMusic();
     this.activeMode = 'ENDLESS';
     this.cup = null;
     this.raceSim = null;
@@ -973,6 +978,7 @@ export class Game {
 
   pause() {
     if (this.mode !== 'running') return;
+    if (this.activeMode === 'BUMP_JUMP') this.audio.stopMusic();
     this.mode = 'paused';
     this.input.clear();
     this.hud.showPaused();
@@ -981,6 +987,7 @@ export class Game {
   resume() {
     if (this.mode !== 'paused') return;
     this.mode = 'running';
+    if (this.activeMode === 'BUMP_JUMP') this.audio.startMusic();
     this.hud.hidePaused();
   }
 
