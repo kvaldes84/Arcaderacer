@@ -248,11 +248,13 @@ export class GamepadController {
 
   updateFrame(dt = 1 / 60) {
     const pads = this.readPads();
-    const seen = new Map(pads.map(pad => [pad.index, safePadName(pad)]));
-    for (const [index, name] of this.eventPads) {
-      if (!seen.has(index)) seen.set(index, name);
+    // Polling is authoritative: discard stale event records when the browser
+    // omits gamepaddisconnected or briefly returns sparse Gamepad slots.
+    const liveIndices = new Set(pads.map(pad => pad.index));
+    for (const index of this.eventPads.keys()) {
+      if (!liveIndices.has(index)) this.eventPads.delete(index);
     }
-    this.connectedCount = seen.size;
+    this.connectedCount = pads.length;
     this.notifyStatus();
 
     if (this.activeIndex !== null) {
