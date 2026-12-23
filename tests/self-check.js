@@ -2038,8 +2038,12 @@ function checkBumpJumpPresentation() {
     'background motion blur is active during RISE');
   assert.ok(cameraState.distance <= cameraConfig.LAUNCH_DISTANCE + 0.7,
     'launch whip reaches the specified close-up distance');
-  assert.ok(Math.abs(threeCamera.rotation.z) < 1e-8,
-    'jump camera does not roll');
+  const cameraDirection = new THREE.Vector3(0, 0, -1).applyQuaternion(threeCamera.quaternion);
+  const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(threeCamera.quaternion);
+  const horizonUp = new THREE.Vector3(0, 1, 0)
+    .addScaledVector(cameraDirection, -cameraDirection.y).normalize();
+  assert.ok(cameraUp.dot(horizonUp) > 0.99999,
+    'jump camera keeps its up axis aligned with the world horizon and never rolls');
 
   const apexHeight = jumpConfig.MAX_HEIGHT;
   const apexRootY = CONFIG.CAR.ROOT_GROUND_OFFSET + apexHeight;
