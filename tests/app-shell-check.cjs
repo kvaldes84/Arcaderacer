@@ -8,6 +8,7 @@ const desktop = read('electron/main.cjs');
 const html = read('index.html');
 const packageJson = JSON.parse(read('package.json'));
 const worker = read('service-worker.js');
+const vehicles = read('src/vehicles.js');
 const game = read('src/game.js');
 const renderer = read('src/renderer.js');
 const input = read('src/input.js');
@@ -23,6 +24,10 @@ assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settin
 assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separate Bump & Jump mode');
 assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
 assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
+assert.ok(vehicles.includes('const windshieldGeo = quadGeometry(') && vehicles.includes('const rearGlassGeo = quadGeometry('), 'Sports-car cabin should use sloped front and rear glazing');
+assert.ok(vehicles.includes('const roofGeo = quadGeometry(') && vehicles.includes('addCabinBeam(lowerFront, upperFront') && vehicles.includes('addCabinBeam(lowerRear, upperRear'), 'Sports-car roof should connect to sculpted A- and C-pillars');
+assert.ok(vehicles.includes('sideFrontGlassGeo') && vehicles.includes('sideRearGlassGeo') && vehicles.includes('roof-side rail'), 'Sports-car side windows should sit inside the continuous cabin frame');
+assert.ok(!vehicles.includes('cabinGeo') && !vehicles.includes('1.17 * profile.roof'), 'Detached upright cabin and window blocks should be removed');
 assert.ok(html.includes('HOLD + DRAG TO ROTATE') && html.includes('AUTO ROTATION · 10 SEC'), 'Showroom should explain manual and automatic rotation');
 assert.ok(read('src/ui/VehicleShowcase.js').includes('ROTATION_SECONDS = 10'), 'Vehicle showroom completes one automatic rotation in ten seconds');
 assert.ok(read('src/ui/VehicleShowcase.js').includes('setPointerCapture'), 'Vehicle showroom supports held mouse and touch dragging');
