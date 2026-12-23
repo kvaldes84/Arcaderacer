@@ -703,18 +703,18 @@ export function createCamaroIROCZ() {
 
   // The 1987 IROC uses integrated body-colour fascia rather than projecting
   // chrome bumpers. These backing panels sit just inside the shell ends.
-  const frontFascia = part(body, cube, paint, 0, 0.55, 2.402,
-    1.38, 0.34, 0.06);
+  const frontFascia = part(body, cube, paint, 0, 0.50, 2.402,
+    1.48, 0.40, 0.06);
   frontFascia.name = 'front-fascia-integrated-bumper';
-  const rearFascia = part(body, cube, paint, 0, 0.56, -2.402,
-    1.48, 0.34, 0.06);
+  const rearFascia = part(body, cube, paint, 0, 0.49, -2.402,
+    1.72, 0.38, 0.06);
   rearFascia.name = 'rear-fascia-panel';
 
   // Third-generation Camaro wedge: long, low hood; tucked front corners;
   // wide rear shoulders; narrow rocker floor and body-colour fascia.
   part(body, cube, dark, 0, 0.225, -0.02, 1.70, 0.105, 4.28);
   const frontBumper = part(body, cube, paint, 0, 0.445, 2.416,
-    1.74, 0.09, 0.035);
+    1.54, 0.09, 0.035);
   frontBumper.name = 'front-bumper-integrated';
   const rearBumper = part(body, cube, paint, 0, 0.405, -2.416,
     1.72, 0.12, 0.035);
@@ -802,7 +802,7 @@ export function createCamaroIROCZ() {
     tTopPanels.push(panel);
   }
   const roofSpine = createCamaroBeam(cabin,
-    [0, 1.312, 0.13], [0, 1.296, -0.68], 0.105, 0.09, paint);
+    [0, 1.312, 0.13], [0, 1.296, -0.68], 0.105, 0.025, paint);
   roofSpine.name = 't-top-centre-spine';
   const roofFrontHeader = createCamaroBeam(cabin,
     [-0.61, 1.285, 0.20], [0.61, 1.285, 0.20],
@@ -813,16 +813,21 @@ export function createCamaroIROCZ() {
     0.055, 0.07, paint);
   roofRearHeader.name = 'roof-rear-header';
 
+  const sideWindows = [];
   for (const side of [-1, 1]) {
     // Large driver/passenger door glass and the small rear quarter pane.
-    createCamaroPane([
+    const doorWindow = createCamaroPane([
       [side * 0.795, 0.89, 0.88], [side * 0.81, 0.865, -0.43],
       [side * 0.61, 1.265, -0.42], [side * 0.61, 1.285, 0.20]
     ], glass, ownedGeometries, cabin);
-    createCamaroPane([
+    doorWindow.name = 'door-side-window';
+    sideWindows.push(doorWindow);
+    const quarterWindow = createCamaroPane([
       [side * 0.81, 0.865, -0.43], [side * 0.79, 0.81, -1.04],
       [side * 0.64, 1.19, -0.91], [side * 0.61, 1.265, -0.42]
     ], glass, ownedGeometries, cabin);
+    quarterWindow.name = 'rear-quarter-window';
+    sideWindows.push(quarterWindow);
 
     // Slender, faceted A/B/C pillars and roof rails define the distinctive
     // sloped side-window outline without turning the cabin into a box.
@@ -1096,7 +1101,7 @@ export function createCamaroIROCZ() {
     externalComponents: {
       bodyShell: shell,
       front: { fascia: frontFascia, bumper: frontBumper, grille, headlights, fogLights, airDam: frontAirDam },
-      cabin: { windshield, sideGlass: cabin.children.filter(child => child.name === '' && child.isMesh), roof: { rails: roofRails, spine: roofSpine, panels: tTopPanels, frontHeader: roofFrontHeader, rearHeader: roofRearHeader }, rearGlass: rearHatch, rearGlassFrame: rearHatchFrames, rearSailPanels: rearQuarterPanels, rearInterior: rearCabinInterior },
+      cabin: { windshield, sideGlass: sideWindows, roof: { rails: roofRails, spine: roofSpine, panels: tTopPanels, frontHeader: roofFrontHeader, rearHeader: roofRearHeader }, rearGlass: rearHatch, rearGlassFrame: rearHatchFrames, rearSailPanels: rearQuarterPanels, rearInterior: rearCabinInterior },
       mirrors,
       rear: { fascia: rearFascia, bumper: rearBumper, taillightHousings, taillights, spoiler: spoilerStop },
       wheels
