@@ -4,8 +4,7 @@ import { roadXBase, roadYBase } from '../track.js';
 import {
   createSeededRandom,
   deriveRoadRuntimeMetrics,
-  getRoadHazardTier,
-  uniformBetween
+  getRoadHazardTier
 } from './RoadHazardPlanner.js';
 import { createRockFieldPiece } from './RoadPieces.js';
 
