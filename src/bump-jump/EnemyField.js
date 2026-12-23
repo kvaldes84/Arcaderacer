@@ -6,11 +6,7 @@ import { getBumpJumpDifficulty } from './DifficultyCurve.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const RANDOM_CAR_TYPES = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
-const PLAN_INTERVAL = 1 / 10;
-const PACE_INTERVAL = 1 / 10;
-const PLAYER_PREDICTION_TIME = 0.42;
-const SIDE_ATTACK_OFFSET = 1.65;
-const SIDE_ATTACK_RANGE = 15;
+const ENEMY_TUNING = CONFIG.BUMP_JUMP.ENEMIES;
 
 export class BumpJumpEnemies {
   constructor(pool, scene) {
@@ -235,7 +231,7 @@ export class BumpJumpEnemies {
     const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
       car.halfWidth - 0.4;
     const attackLane = clamp(
-      projectedPlayerLane + attackSide * SIDE_ATTACK_OFFSET,
+      projectedPlayerLane + attackSide * ENEMY_TUNING.SIDE_ATTACK_OFFSET,
       -roadLimit, roadLimit
     );
 
@@ -321,7 +317,7 @@ export class BumpJumpEnemies {
       return;
     }
     const sample = this.playerSampleAt(this.clock - ai.reactionDelay);
-    const projectedPlayerLane = this.predictPlayerLane(sample, PLAYER_PREDICTION_TIME);
+    const projectedPlayerLane = this.predictPlayerLane(sample, ENEMY_TUNING.PLAYER_PREDICTION_SECONDS);
     if (ai.attackCooldownRemaining > 0) {
       const roadLimit = CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 -
         car.halfWidth - 0.4;
@@ -338,7 +334,7 @@ export class BumpJumpEnemies {
     const lateralGap = Math.abs(car.lane - projectedPlayerLane);
     const attackAlignment = car.halfWidth + CONFIG.CAR.BODY_HALF_WIDTH +
       0.6 * (ai.aggressionScale || 1);
-    const attackRange = SIDE_ATTACK_RANGE * (ai.aggressionScale || 1);
+    const attackRange = ENEMY_TUNING.SIDE_ATTACK_RANGE * (ai.aggressionScale || 1);
     ai.attackCommitted = longitudinalGap <= attackRange &&
       lateralGap <= attackAlignment &&
       Math.abs(ai.targetOffset - projectedPlayerLane) <= attackAlignment + 0.25;
@@ -377,12 +373,12 @@ export class BumpJumpEnemies {
       ai.paceRemaining -= dt;
       if (!ai.isSemi && ai.planRemaining <= 0) {
         this.planAttack(car, player, enemies, hazards);
-        ai.planRemaining += PLAN_INTERVAL;
+        ai.planRemaining += ENEMY_TUNING.PLAN_INTERVAL_SECONDS;
         if (ai.planRemaining <= 0) ai.planRemaining = PLAN_INTERVAL;
       }
       if (ai.paceRemaining <= 0) {
         const rawTarget = this.targetSpeedFor(car, player.distance, player.speed);
-        const alpha = 1 - Math.exp(-PACE_INTERVAL / CONFIG.RACE_PACING.filterTau);
+        const alpha = 1 - Math.exp(-ENEMY_TUNING.PACE_INTERVAL_SECONDS / CONFIG.RACE_PACING.filterTau);
         ai.filteredTargetSpeed += (rawTarget - ai.filteredTargetSpeed) * alpha;
         ai.paceRemaining += PACE_INTERVAL;
         if (ai.paceRemaining <= 0) ai.paceRemaining = PACE_INTERVAL;
