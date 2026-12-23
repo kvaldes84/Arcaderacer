@@ -62,7 +62,7 @@
       <button id="start-button">START CUP</button>
       <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
       <button id="bump-jump-button" class="secondary-button">BUMP &amp; JUMP</button>
-      <button id="vehicle-selection-button" class="secondary-button">VEHICLE SELECTION</button>
+      <button id="vehicle-selection-button" class="secondary-button">GARAGE SHOWCASE</button>
       <button id="open-settings" class="secondary-button">SETTINGS</button>
       <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
     </div>
@@ -74,13 +74,15 @@
         <button id="vehicle-showcase-back" class="showcase-back" type="button">BACK</button>
         <div class="showcase-heading">
           <small>GARAGE PREVIEW</small>
-          <h2 id="vehicle-showcase-title">VEHICLE SELECTION</h2>
+          <h2 id="vehicle-showcase-title">GARAGE SHOWCASE</h2>
         </div>
         <span class="showcase-spacer" aria-hidden="true"></span>
       </div>
+      <button id="showcase-previous" class="showcase-nav showcase-previous" type="button" aria-label="Previous vehicle">‹</button>
+      <button id="showcase-next" class="showcase-nav showcase-next" type="button" aria-label="Next vehicle">›</button>
       <div class="showcase-vehicle-label">
-        <span>01</span>
-        <strong>DEFAULT VEHICLE</strong>
+        <span id="showcase-vehicle-index">01</span>
+        <strong id="showcase-vehicle-name" aria-live="polite">DEFAULT VEHICLE</strong>
         <i></i>
       </div>
       <div id="showcase-hint" class="showcase-hint" role="note">
@@ -207,6 +209,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=18"></script>
+<script type="module" src="./src/main.js?v=19"></script>
 </body>
 </html>
