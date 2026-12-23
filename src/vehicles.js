@@ -596,16 +596,16 @@ function createCamaroIROCShellGeometry() {
   // A low, tapered third-generation F-body shell. Each station is a
   // cross-section through the rocker, beltline, shoulder and hood/deck crown.
   const stations = [
-    { z: -2.4385, bottom: 0.68, belt: 0.72, shoulder: 0.69, bottomY: 0.32, beltY: 0.47, shoulderY: 0.60, crownY: 0.64 },
-    { z: -2.16,   bottom: 0.82, belt: 0.88, shoulder: 0.83, bottomY: 0.28, beltY: 0.55, shoulderY: 0.70, crownY: 0.77 },
+    { z: -2.4385, bottom: 0.82, belt: 0.90, shoulder: 0.84, bottomY: 0.32, beltY: 0.48, shoulderY: 0.62, crownY: 0.66 },
+    { z: -2.16,   bottom: 0.85, belt: 0.91, shoulder: 0.89, bottomY: 0.28, beltY: 0.56, shoulderY: 0.72, crownY: 0.79 },
     { z: -1.78,   bottom: 0.89, belt: 0.925, shoulder: 0.89, bottomY: 0.25, beltY: 0.61, shoulderY: 0.79, crownY: 0.86 },
     { z: -1.22,   bottom: 0.90, belt: 0.925, shoulder: 0.89, bottomY: 0.24, beltY: 0.63, shoulderY: 0.79, crownY: 0.85 },
     { z: -0.48,   bottom: 0.90, belt: 0.92, shoulder: 0.88, bottomY: 0.24, beltY: 0.64, shoulderY: 0.80, crownY: 0.85 },
     { z:  0.35,   bottom: 0.89, belt: 0.915, shoulder: 0.87, bottomY: 0.25, beltY: 0.65, shoulderY: 0.81, crownY: 0.87 },
     { z:  1.10,   bottom: 0.87, belt: 0.90, shoulder: 0.86, bottomY: 0.27, beltY: 0.64, shoulderY: 0.80, crownY: 0.86 },
     { z:  1.72,   bottom: 0.82, belt: 0.87, shoulder: 0.82, bottomY: 0.29, beltY: 0.58, shoulderY: 0.73, crownY: 0.77 },
-    { z:  2.16,   bottom: 0.75, belt: 0.80, shoulder: 0.75, bottomY: 0.32, beltY: 0.47, shoulderY: 0.59, crownY: 0.62 },
-    { z:  2.4385, bottom: 0.66, belt: 0.72, shoulder: 0.67, bottomY: 0.34, beltY: 0.39, shoulderY: 0.48, crownY: 0.51 }
+    { z:  2.16,   bottom: 0.75, belt: 0.80, shoulder: 0.75, bottomY: 0.32, beltY: 0.48, shoulderY: 0.64, crownY: 0.70 },
+    { z:  2.4385, bottom: 0.66, belt: 0.72, shoulder: 0.67, bottomY: 0.34, beltY: 0.43, shoulderY: 0.60, crownY: 0.66 }
   ];
   const positions = [];
   const indices = [];
