@@ -2536,6 +2536,8 @@ function checkBumpJumpEndlessSpawnSoak() {
     'three-minute endless spawn soak keeps the live opponent population bounded');
   assert.ok(field.pool.length <= 4,
     'at the end of the soak only the current mile batch remains');
+  console.log('Bump & Jump 3-minute spawn soak: peak active opponents=' +
+    maxActive + ', ending opponents=' + field.pool.length + '.');
   field.reset();
   assert.equal(field.pool.length, 2,
     'reset releases the old pool and creates only the new opening pair');
