@@ -122,8 +122,7 @@ export class BumpJumpInteractions {
       if (hazard.bumpJumpActive === false || hazard.bumpJumpDestroyed ||
           hazard.bumpJumpCleared) continue;
       for (const enemy of enemies) {
-        if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed ||
-            enemy.vehicleType === 'semi') continue;
+        if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
         if (this.horizontalContactAt(enemy, hazard)) this.destroyEnemy(enemy);
       }
     }
