@@ -39,7 +39,9 @@ export class BumpJumpEnemies {
       car.model.visible = false;
       car.speed = 0;
       car.physics.reset();
+      this.scene.remove?.(car.model);
     }
+    this.pool.length = 0;
 
     // Ordinary cars begin just behind the player and at the player's current
     // speed. Box trucks and semis retain their forward spawn positions.
@@ -93,6 +95,7 @@ export class BumpJumpEnemies {
       isSemi,
       isBoxTruck,
       spawnMile,
+      offscreenSeconds: 0,
       targetOffset: lane,
       planRemaining: seededRange(this.rng, 0.02, 0.12),
       paceRemaining: 0,
@@ -381,6 +384,45 @@ export class BumpJumpEnemies {
       car.lateral = car.lane;
       car.z += car.speed * dt;
       car.distance = car.z;
+    }
+  }
+
+  removeFromGameplay(car) {
+    car.bumpJumpActive = false;
+    car.bumpJumpRemoved = true;
+    car.model.visible = false;
+    const activeIndex = this.active.indexOf(car);
+    if (activeIndex >= 0) this.active.splice(activeIndex, 1);
+    const poolIndex = this.pool.indexOf(car);
+    if (poolIndex >= 0) this.pool.splice(poolIndex, 1);
+    this.scene.remove?.(car.model);
+  }
+
+  updateOffscreenLifecycle(dt, playerDistance, isOnScreen = () => true) {
+    const playerMile = Math.floor(playerDistance / CONFIG.GAME.GAME_UNITS_PER_MILE);
+    const despawnAfter = CONFIG.BUMP_JUMP.ENEMIES.OFFSCREEN_DESPAWN_SECONDS;
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const car = this.active[i];
+      if (!car.bumpJumpActive || car.bumpJumpDestroyed) {
+        this.removeFromGameplay(car);
+        continue;
+      }
+
+      const ai = car.bumpJumpAI;
+      if (!ai || playerMile <= ai.spawnMile) {
+        if (ai) ai.offscreenSeconds = 0;
+        continue;
+      }
+
+      if (isOnScreen(car)) {
+        ai.offscreenSeconds = 0;
+        continue;
+      }
+
+      ai.offscreenSeconds += Math.max(0, dt);
+      if (ai.offscreenSeconds + 1e-9 >= despawnAfter) {
+        this.removeFromGameplay(car);
+      }
     }
   }
 
