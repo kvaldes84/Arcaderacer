@@ -1,6 +1,10 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
-import { createSeededRandom, uniformBetween } from './RoadHazardPlanner.js';
+import {
+  createSeededRandom,
+  getJumpGapLimits,
+  uniformBetween
+} from './RoadHazardPlanner.js';
 
 const DEFAULT_ROAD_WIDTH = CONFIG.ROAD.WIDTH;
 const DEFAULT_SURFACE_THICKNESS = CONFIG.ROAD.SURFACE_THICKNESS;
@@ -154,7 +158,7 @@ function createClearPath(random, hazardStartZ, hazardLength, maxShiftDistance, l
   return points;
 }
 
-function createWarningSigns(group, roadWidth, z) {
+function createWarningSigns(group, roadWidth, z, style = 'rock') {
   const postMaterial = new THREE.MeshStandardMaterial({
     color: 0x51565b, roughness: 0.9, flatShading: true
   });
@@ -170,16 +174,32 @@ function createWarningSigns(group, roadWidth, z) {
     addMesh(group, new THREE.BoxGeometry(0.18, 2.5, 0.18), postMaterial, x, 1.25, z);
     addMesh(group, new THREE.BoxGeometry(2.9, 2.0, 0.18), boardMaterial, x, 3.0, z);
 
-    const firstRock = addMesh(
-      group, new THREE.DodecahedronGeometry(0.62, 0),
-      symbolMaterial, x - 0.38, 3.0, z - 0.12
-    );
-    firstRock.scale.set(1.0, 0.72, 0.35);
-    const secondRock = addMesh(
-      group, new THREE.DodecahedronGeometry(0.48, 0),
-      symbolMaterial, x + 0.48, 2.84, z - 0.12
-    );
-    secondRock.scale.set(1.0, 0.8, 0.35);
+    if (style === 'bridge') {
+      addMesh(group, new THREE.BoxGeometry(1.85, 0.18, 0.22),
+        symbolMaterial, x, 3.15, z - 0.14);
+      for (const offset of [-0.72, 0.72]) {
+        addMesh(group, new THREE.BoxGeometry(0.16, 0.9, 0.20),
+          symbolMaterial, x + offset, 3.58, z - 0.14);
+      }
+    } else if (style === 'gap') {
+      for (const offset of [-0.72, 0.72]) {
+        addMesh(group, new THREE.BoxGeometry(0.22, 1.25, 0.22),
+          symbolMaterial, x + offset, 3.05, z - 0.14);
+      }
+      addMesh(group, new THREE.BoxGeometry(0.55, 0.16, 0.18),
+        symbolMaterial, x, 2.55, z - 0.14);
+    } else {
+      const firstRock = addMesh(
+        group, new THREE.DodecahedronGeometry(0.62, 0),
+        symbolMaterial, x - 0.38, 3.0, z - 0.12
+      );
+      firstRock.scale.set(1.0, 0.72, 0.35);
+      const secondRock = addMesh(
+        group, new THREE.DodecahedronGeometry(0.48, 0),
+        symbolMaterial, x + 0.48, 2.84, z - 0.12
+      );
+      secondRock.scale.set(1.0, 0.8, 0.35);
+    }
   }
 }
 
@@ -245,6 +265,479 @@ function createClearPathGuides(group, points, clearWidth, roadWidth) {
   mesh.instanceMatrix.needsUpdate = true;
   group.add(mesh);
   return mesh;
+}
+
+
+const ROAD_CURVE_STEP = 4;
+const alignUp = (value, interval) => Math.ceil(value / interval - 1e-10) * interval;
+const alignDown = (value, interval) => Math.floor(value / interval + 1e-10) * interval;
+
+function createRoadWarningGroup(group, roadWidth, style = 'rock') {
+  const warningGroup = new THREE.Group();
+  warningGroup.name = 'bump-jump-road-warning-signs';
+  createWarningSigns(warningGroup, roadWidth, 0, style);
+  group.add(warningGroup);
+  return warningGroup;
+}
+
+function createWaterSurface(group, roadWidth, startZ, endZ, options = {}) {
+  const width = options.width ?? roadWidth + 18;
+  const y = options.y ?? -0.9;
+  const material = new THREE.MeshStandardMaterial({
+    color: options.color ?? 0x079edb,
+    roughness: 0.34,
+    metalness: 0.08,
+    flatShading: true
+  });
+  const geometry = new THREE.PlaneGeometry(width, Math.max(0.1, endZ - startZ));
+  geometry.rotateX(-Math.PI / 2);
+  const water = addMesh(
+    group, geometry, material,
+    options.centerX ?? 0, y, (startZ + endZ) / 2
+  );
+  water.name = 'bump-jump-road-hazard-water';
+  water.receiveShadow = true;
+  return water;
+}
+
+function createBridgeDeck(group, width, startZ, endZ, options = {}) {
+  const centerX = options.centerX ?? 0;
+  const depth = endZ - startZ;
+  const deckMaterial = new THREE.MeshStandardMaterial({
+    color: options.color ?? 0x9b9a91,
+    roughness: 0.94,
+    metalness: 0.02,
+    flatShading: true
+  });
+  const deck = addMesh(
+    group,
+    new THREE.BoxGeometry(width, options.thickness ?? 0.28, depth),
+    deckMaterial,
+    centerX,
+    -(options.thickness ?? 0.28) / 2,
+    (startZ + endZ) / 2
+  );
+  deck.name = 'bump-jump-road-hazard-bridge-deck';
+
+  const edgeMaterial = new THREE.MeshStandardMaterial({
+    color: 0xf5e8c8, roughness: 0.9, flatShading: true
+  });
+  for (const side of [-1, 1]) {
+    addMesh(
+      group, new THREE.BoxGeometry(0.16, 0.055, depth),
+      edgeMaterial,
+      centerX + side * (width / 2 - 0.12),
+      0.035,
+      (startZ + endZ) / 2
+    );
+  }
+
+  const plankSpacing = options.plankSpacing ?? 2.8;
+  const plankCount = Math.max(1, Math.floor(depth / plankSpacing));
+  const plankGeometry = new THREE.BoxGeometry(width - 0.22, 0.045, 0.10);
+  const plankMaterial = new THREE.MeshStandardMaterial({
+    color: options.plankColor ?? 0x6e7a7f,
+    roughness: 0.98,
+    flatShading: true
+  });
+  const planks = new THREE.InstancedMesh(plankGeometry, plankMaterial, plankCount);
+  planks.name = 'bump-jump-road-hazard-bridge-planks';
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < plankCount; i++) {
+    dummy.position.set(
+      centerX,
+      0.035,
+      startZ + (i + 0.5) * depth / plankCount
+    );
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    planks.setMatrixAt(i, dummy.matrix);
+  }
+  planks.instanceMatrix.needsUpdate = true;
+  planks.frustumCulled = false;
+  group.add(planks);
+  return deck;
+}
+
+function createTakeoffStrip(group, roadWidth, gapStartZ, depth) {
+  const stripeWidth = Math.max(0.36, depth / 8);
+  const stripeCount = Math.max(2, Math.floor(depth / stripeWidth));
+  const materialA = new THREE.MeshStandardMaterial({
+    color: 0xf5e6cc, roughness: 0.82, flatShading: true
+  });
+  const materialB = new THREE.MeshStandardMaterial({
+    color: 0xf14f43, roughness: 0.82, flatShading: true
+  });
+  const startZ = gapStartZ - depth;
+  for (let i = 0; i < stripeCount; i++) {
+    const material = i % 2 ? materialA : materialB;
+    addMesh(
+      group,
+      new THREE.BoxGeometry(roadWidth, 0.055, depth / stripeCount * 0.62),
+      material,
+      0,
+      0.038,
+      startZ + (i + 0.5) * depth / stripeCount
+    );
+  }
+}
+
+function createSideRouteSigns(group, roadWidth, z, bridgeSide) {
+  const postMaterial = new THREE.MeshStandardMaterial({
+    color: 0x50575d, roughness: 0.9
+  });
+  const boardMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffd05d, roughness: 0.82, flatShading: true
+  });
+  const arrowMaterial = new THREE.MeshStandardMaterial({
+    color: 0x27333a, roughness: 0.9, flatShading: true
+  });
+  for (const side of [-1, 1]) {
+    const x = side * (roadWidth / 2 + 2.1);
+    addMesh(group, new THREE.BoxGeometry(0.16, 2.1, 0.16),
+      postMaterial, x, 1.05, z);
+    addMesh(group, new THREE.BoxGeometry(2.25, 1.35, 0.16),
+      boardMaterial, x, 2.38, z);
+    const direction = bridgeSide;
+    addMesh(group, new THREE.BoxGeometry(1.02, 0.14, 0.12),
+      arrowMaterial, x, 2.38, z - 0.12);
+    const head = addMesh(
+      group, new THREE.ConeGeometry(0.48, 0.78, 4),
+      arrowMaterial, x + direction * 0.55, 2.38, z - 0.12
+    );
+    head.rotation.z = -direction * Math.PI / 2;
+  }
+}
+
+function createLinkedJumpMarker(group, roadWidth) {
+  const x = -roadWidth / 2 - 2.1;
+  const post = new THREE.MeshStandardMaterial({
+    color: 0x4e555b, roughness: 0.9
+  });
+  const board = new THREE.MeshStandardMaterial({
+    color: 0xffd05d, roughness: 0.84, flatShading: true
+  });
+  const ink = new THREE.MeshStandardMaterial({
+    color: 0x27333a, roughness: 0.9, flatShading: true
+  });
+  addMesh(group, new THREE.BoxGeometry(0.16, 2.0, 0.16), post, x, 1.0, 0);
+  addMesh(group, new THREE.BoxGeometry(2.35, 1.55, 0.18), board, x, 2.35, 0);
+  const symbol = new THREE.Group();
+  symbol.position.set(x, 2.35, -0.14);
+  group.add(symbol);
+  const slashA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.95, 0.10), ink);
+  slashA.rotation.z = Math.PI / 4;
+  slashA.position.x = -0.55;
+  const slashB = slashA.clone();
+  slashB.rotation.z = -Math.PI / 4;
+  slashB.position.x = -0.55;
+  symbol.add(slashA, slashB);
+  for (const [yy, xx, ww] of [
+    [0.38, 0.48, 0.55], [0, 0.70, 1.0], [-0.38, 0.48, 0.55]
+  ]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.12, 0.10), ink);
+    bar.position.set(xx, yy, 0);
+    symbol.add(bar);
+  }
+  const diagonal = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.86, 0.10), ink);
+  diagonal.rotation.z = Math.PI / 4;
+  diagonal.position.set(0.94, 0, 0);
+  symbol.add(diagonal);
+}
+
+function pickStepAligned(random, min, max, step = ROAD_CURVE_STEP) {
+  const lower = alignUp(min, step);
+  const upper = alignDown(max, step);
+  if (upper < lower) {
+    throw new RangeError('no valid road-hazard length fits the road geometry step');
+  }
+  const count = Math.floor((upper - lower) / step) + 1;
+  return lower + Math.floor(random() * count) * step;
+}
+
+function makeHazardGroup(name, roadWidth, warningStyle) {
+  const group = new THREE.Group();
+  group.name = name;
+  const warningGroup = createRoadWarningGroup(group, roadWidth, warningStyle);
+  return { group, warningGroup };
+}
+
+function makePieceMetadata(type, roadWidth, properties) {
+  return Object.freeze({
+    type,
+    roadWidth,
+    startsStraight: true,
+    endsStraight: true,
+    startsFlat: true,
+    endsFlat: true,
+    fullWidthAtStart: true,
+    fullWidthAtEnd: true,
+    ...properties
+  });
+}
+
+export function createNarrowBridgePiece({
+  metrics,
+  random,
+  seed = 1,
+  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH
+} = {}) {
+  if (!metrics || typeof metrics !== 'object') {
+    throw new TypeError('runtime road metrics are required');
+  }
+  positive(roadWidth, 'roadWidth');
+  const rng = typeof random === 'function' ? random : createSeededRandom(seed);
+  const bridgeLength = pickStepAligned(
+    rng, metrics.narrowBridgeMinLength, metrics.narrowBridgeMaxLength
+  );
+  const warningLead = metrics.narrowBridgeWarningLead;
+  const bridgeStartZ = alignUp(warningLead, ROAD_CURVE_STEP);
+  const bridgeEndZ = bridgeStartZ + bridgeLength;
+  const totalLength = alignUp(
+    bridgeEndZ + metrics.u,
+    CONFIG.ROAD.SEGMENT_LENGTH
+  );
+  const { group, warningGroup } = makeHazardGroup(
+    'bump-jump-narrow-bridge-piece', roadWidth, 'bridge'
+  );
+  createWaterSurface(group, roadWidth, bridgeStartZ - 8, bridgeEndZ + 8, {
+    width: roadWidth + 18, y: -0.90
+  });
+  createBridgeDeck(group, metrics.narrowBridgeWidth, bridgeStartZ, bridgeEndZ, {
+    color: 0x8d9694, plankColor: 0xb7b6a7, plankSpacing: 2.5
+  });
+
+  return group.userData.roadPiece = makePieceMetadata('narrowBridge', roadWidth, {
+    warningZ: 0,
+    warningLead,
+    hazardStartZ: bridgeStartZ,
+    hazardEndZ: bridgeEndZ,
+    hazardLength: bridgeLength,
+    runout: totalLength - bridgeEndZ,
+    totalLength,
+    zoneEndZ: totalLength,
+    bridgeWidth: metrics.narrowBridgeWidth,
+    bridgeStartZ,
+    bridgeEndZ,
+    centerX: 0,
+    markerRanges: [{ start: bridgeStartZ, end: bridgeEndZ }],
+    hazardRanges: [{ start: bridgeStartZ, end: bridgeEndZ }],
+    replaceSurfaceRanges: [{ start: bridgeStartZ, end: bridgeEndZ }],
+    openRoadRanges: [],
+    openEdgeRanges: [{ start: bridgeStartZ, end: bridgeEndZ }],
+    warningGroup,
+    decorations: group.children.filter(child => child !== warningGroup)
+  });
+}
+
+export function createWashedOutRoadPiece({
+  metrics,
+  random,
+  seed = 1,
+  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH,
+  sideBridgeWidth = metrics?.sideBridgeWidth ?? roadWidth * 0.33
+} = {}) {
+  if (!metrics || typeof metrics !== 'object') {
+    throw new TypeError('runtime road metrics are required');
+  }
+  positive(roadWidth, 'roadWidth');
+  positive(sideBridgeWidth, 'sideBridgeWidth');
+  const rng = typeof random === 'function' ? random : createSeededRandom(seed);
+  const limits = getJumpGapLimits(metrics, metrics.jMin, 0.30, 0.50);
+  const gapLength = pickStepAligned(rng, limits.minGap, limits.maxGap);
+  const gapStartZ = alignUp(metrics.washedOutRoadWarningLead, ROAD_CURVE_STEP);
+  const gapEndZ = gapStartZ + gapLength;
+  const bridgeStartZ = Math.max(0, gapStartZ - metrics.u);
+  const bridgeEndZ = gapEndZ + metrics.washedOutRoadRunout;
+  const side = rng() < 0.5 ? -1 : 1;
+  const bridgeCenterX = side * roadWidth * 0.22;
+  const totalLength = alignUp(
+    bridgeEndZ + metrics.u,
+    CONFIG.ROAD.SEGMENT_LENGTH
+  );
+  const { group, warningGroup } = makeHazardGroup(
+    'bump-jump-washed-out-road-piece', roadWidth, 'gap'
+  );
+  createWaterSurface(group, roadWidth, gapStartZ - 8, gapEndZ + 8, {
+    width: roadWidth + 18, y: -1.05
+  });
+  createBridgeDeck(group, sideBridgeWidth, bridgeStartZ, bridgeEndZ, {
+    centerX: bridgeCenterX,
+    color: 0x9a9380,
+    plankColor: 0xc9ad7d,
+    plankSpacing: 2.25
+  });
+  createSideRouteSigns(
+    group, roadWidth, Math.max(12, gapStartZ - 0.45 * metrics.u), side
+  );
+
+  return group.userData.roadPiece = makePieceMetadata('washedOutRoad', roadWidth, {
+    warningZ: 0,
+    warningLead: metrics.washedOutRoadWarningLead,
+    hazardStartZ: gapStartZ,
+    hazardEndZ: gapEndZ,
+    hazardLength: gapLength,
+    runout: totalLength - gapEndZ,
+    totalLength,
+    zoneEndZ: totalLength,
+    gapStartZ,
+    gapEndZ,
+    gapLength,
+    jumpSpeed: metrics.jMin,
+    sideBridgeWidth,
+    sideBridgeSide: side,
+    sideBridgeCenterX: bridgeCenterX,
+    sideBridgeStartZ: bridgeStartZ,
+    sideBridgeEndZ: bridgeEndZ,
+    markerRanges: [{ start: gapStartZ, end: gapEndZ }],
+    hazardRanges: [{ start: gapStartZ, end: gapEndZ }],
+    replaceSurfaceRanges: [],
+    openRoadRanges: [{ start: gapStartZ, end: gapEndZ }],
+    openEdgeRanges: [{ start: gapStartZ, end: gapEndZ }],
+    warningGroup,
+    decorations: group.children.filter(child => child !== warningGroup)
+  });
+}
+
+function createJumpGapData(metrics, random, fractionMin, fractionMax) {
+  const limits = getJumpGapLimits(
+    metrics, metrics.jMin, fractionMin, fractionMax
+  );
+  const gapLength = pickStepAligned(random, limits.minGap, limits.maxGap);
+  return { gapLength, limits };
+}
+
+function createJumpWaterAndTakeoff(group, roadWidth, gaps, metrics) {
+  const firstGap = gaps[0];
+  const lastGap = gaps[gaps.length - 1];
+  createWaterSurface(group, roadWidth, firstGap.startZ - 8, lastGap.endZ + 8, {
+    width: roadWidth + 22,
+    y: -1.15
+  });
+  for (const gap of gaps) {
+    createTakeoffStrip(
+      group, roadWidth, gap.startZ, metrics.takeoffBandDepth
+    );
+  }
+}
+
+export function createWashedOutBridgePiece({
+  metrics,
+  random,
+  seed = 1,
+  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH
+} = {}) {
+  if (!metrics || typeof metrics !== 'object') {
+    throw new TypeError('runtime road metrics are required');
+  }
+  positive(roadWidth, 'roadWidth');
+  const rng = typeof random === 'function' ? random : createSeededRandom(seed);
+  const { gapLength } = createJumpGapData(metrics, rng, 0.40, 0.60);
+  const gapStartZ = alignUp(
+    metrics.jumpWarningLead(gapLength),
+    ROAD_CURVE_STEP
+  );
+  const gapEndZ = gapStartZ + gapLength;
+  const minimumRunout = metrics.jumpRunout(gapLength);
+  const totalLength = alignUp(
+    gapEndZ + minimumRunout,
+    CONFIG.ROAD.SEGMENT_LENGTH
+  );
+  const gap = { startZ: gapStartZ, endZ: gapEndZ, length: gapLength };
+  const { group, warningGroup } = makeHazardGroup(
+    'bump-jump-washed-out-bridge-piece', roadWidth, 'gap'
+  );
+  createJumpWaterAndTakeoff(group, roadWidth, [gap], metrics);
+
+  return group.userData.roadPiece = makePieceMetadata('washedOutBridge', roadWidth, {
+    warningZ: 0,
+    warningLead: gapStartZ,
+    hazardStartZ: gapStartZ,
+    hazardEndZ: gapEndZ,
+    hazardLength: gapLength,
+    runout: totalLength - gapEndZ,
+    totalLength,
+    zoneEndZ: totalLength,
+    jumpSpeed: metrics.jMin,
+    gapStartZ,
+    gapEndZ,
+    gapLength,
+    gaps: [gap],
+    jumpCount: 1,
+    requiredJumpEvents: 1,
+    markerRanges: [{ start: gapStartZ, end: gapEndZ }],
+    hazardRanges: [{ start: gapStartZ, end: gapEndZ }],
+    replaceSurfaceRanges: [],
+    openRoadRanges: [{ start: gapStartZ, end: gapEndZ }],
+    openEdgeRanges: [{ start: gapStartZ, end: gapEndZ }],
+    warningGroup,
+    decorations: group.children.filter(child => child !== warningGroup)
+  });
+}
+
+export function createLinkedBridgeJumpsPiece({
+  metrics,
+  random,
+  seed = 1,
+  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH
+} = {}) {
+  if (!metrics || typeof metrics !== 'object') {
+    throw new TypeError('runtime road metrics are required');
+  }
+  positive(roadWidth, 'roadWidth');
+  const rng = typeof random === 'function' ? random : createSeededRandom(seed);
+  const first = createJumpGapData(metrics, rng, 0.40, 0.60);
+  const second = createJumpGapData(metrics, rng, 0.40, 0.60);
+  const firstStartZ = alignUp(
+    metrics.jumpWarningLead(first.gapLength),
+    ROAD_CURVE_STEP
+  );
+  const firstEndZ = firstStartZ + first.gapLength;
+  const interGapRun = metrics.airDistanceAtMaxSpeed - first.gapLength +
+    Math.max(2.5 * metrics.u, metrics.accelerationDistance);
+  const secondStartZ = alignUp(
+    firstEndZ + interGapRun,
+    ROAD_CURVE_STEP
+  );
+  const secondEndZ = secondStartZ + second.gapLength;
+  const runout = metrics.jumpRunout(second.gapLength);
+  const totalLength = alignUp(
+    secondEndZ + runout,
+    CONFIG.ROAD.SEGMENT_LENGTH
+  );
+  const gaps = [
+    { startZ: firstStartZ, endZ: firstEndZ, length: first.gapLength },
+    { startZ: secondStartZ, endZ: secondEndZ, length: second.gapLength }
+  ];
+  const { group, warningGroup } = makeHazardGroup(
+    'bump-jump-linked-bridge-jumps-piece', roadWidth, 'gap'
+  );
+  createJumpWaterAndTakeoff(group, roadWidth, gaps, metrics);
+  createLinkedJumpMarker(group, roadWidth);
+
+  return group.userData.roadPiece = makePieceMetadata('linkedBridgeJumps', roadWidth, {
+    warningZ: 0,
+    warningLead: firstStartZ,
+    hazardStartZ: firstStartZ,
+    hazardEndZ: secondEndZ,
+    hazardLength: first.gapLength + second.gapLength,
+    runout: totalLength - secondEndZ,
+    totalLength,
+    zoneEndZ: totalLength,
+    jumpSpeed: metrics.jMin,
+    gaps,
+    jumpCount: 2,
+    requiredJumpEvents: 1,
+    interGapRun,
+    markerRanges: gaps.map(gap => ({ start: gap.startZ, end: gap.endZ })),
+    hazardRanges: gaps.map(gap => ({ start: gap.startZ, end: gap.endZ })),
+    replaceSurfaceRanges: [],
+    openRoadRanges: gaps.map(gap => ({ start: gap.startZ, end: gap.endZ })),
+    openEdgeRanges: gaps.map(gap => ({ start: gap.startZ, end: gap.endZ })),
+    warningGroup,
+    decorations: group.children.filter(child => child !== warningGroup)
+  });
 }
 
 export function createRockFieldPiece({
