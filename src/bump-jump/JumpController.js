@@ -51,7 +51,6 @@ export class BumpJumpController {
     let phase = 'ground';
     let phaseProgress = 0;
     let pose = null;
-    let camera = null;
 
     if (inAir) {
       this.elapsed = Math.min(this.config.DURATION_SECONDS, this.elapsed + safeDt);
