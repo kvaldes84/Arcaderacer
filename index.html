@@ -81,11 +81,13 @@
         <strong>DEFAULT VEHICLE</strong>
         <i></i>
       </div>
-      <div class="showcase-hint">
+      <div id="showcase-hint" class="showcase-hint" role="note">
+        <button id="showcase-hint-dismiss" class="showcase-hint-dismiss" type="button" aria-label="Hide rotation instructions">×</button>
         <span class="showcase-hint-icon" aria-hidden="true">↔</span>
         <strong>HOLD + DRAG TO ROTATE</strong>
         <small>AUTO ROTATION · 10 SEC</small>
       </div>
+      <button id="showcase-hint-open" class="showcase-hint-open hidden" type="button" aria-label="Show rotation instructions">?</button>
     </div>
   </div>
 
@@ -165,6 +167,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=12"></script>
+<script type="module" src="./src/main.js?v=13"></script>
 </body>
 </html>
