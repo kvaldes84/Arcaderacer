@@ -427,12 +427,14 @@ function createComponentMap(components) {
       },
       rearGlass: components.rearHatch,
       rearGlassFrame: components.rearHatchFrames,
+      bPillars: components.bPillars,
       rearSailPanels: components.rearQuarterPanels,
       rearInterior: components.rearCabinInterior
     },
     mirrors: components.mirrors,
     rear: {
       fascia: components.rearFascia, bumper: components.rearBumper,
+      taillightBandBacking: components.tailBandBacking,
       taillightHousings: components.taillightHousings,
       taillights: components.taillights,
       spoiler: {
@@ -975,8 +977,8 @@ export function createCamaroIROCZ() {
     rearFascia, rearBumper, grille, headlights, headlightHousings,
     fogLights, mirrors, windshield, sideWindows, tTopPanels, roofRails,
     roofCentreBar, roofFrontHeader, roofRearHeader, rearHatch,
-    rearHatchFrames, rearHatchHeader, rearHatchSill, rearQuarterPanels,
-    rearCabinInterior, spoilerBlade, spoilerSupports, spoilerStop,
+    rearHatchFrames, rearHatchHeader, rearHatchSill, rearQuarterPanels, bPillars,
+    rearCabinInterior, spoilerBlade, spoilerSupports, spoilerStop, tailBandBacking,
     taillightHousings, taillights, wheelArches, features, wheels: wheelPivots
   };
 
@@ -1012,12 +1014,14 @@ export function createCamaroIROCZ() {
     roofFrontHeader,
     roofRearHeader,
     rearHatchFrames,
+    bPillars,
     rearHatchHeader,
     rearHatchSill,
     rearQuarterPanels,
     rearCabinInterior,
     rearSeatBack,
     rearParcelShelf,
+    taillightBandBacking: tailBandBacking,
     taillightHousings,
     rearSpoiler: { blade: spoilerBlade, supports: spoilerSupports, stopLamp: spoilerStop },
     hoodVents: hoodLouvers,
