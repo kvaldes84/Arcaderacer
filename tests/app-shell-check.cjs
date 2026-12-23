@@ -21,7 +21,7 @@ assert.ok(html.includes('apple-mobile-web-app-capable'), 'HTML should include iO
 assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated settings screen');
 assert.ok(html.includes('id="controller-help"') && html.includes('id="controller-help-button"'), 'Controller help should be reachable from settings');
 assert.ok(html.includes('Controller? Tap the screen, then press any button.'), 'The launch screen should explain controller discovery and the initial touch gesture');
-assert.ok(read('src/gamepad.js').includes("pad.mapping !== 'standard'"), 'Unknown gamepad mappings must not assume standard button indices');
+assert.ok(read('src/gamepad.js').includes("this.activeMapping !== 'standard'"), 'Unknown gamepad mappings must not assume standard button indices');
 assert.ok(read('src/main.js').includes('input.updateFrame(raw, now)'), 'Gamepad polling should run every animation frame, including menus and pause');
 assert.ok(html.includes('id="graphics-quality"'), 'Settings should expose graphics quality');
 assert.ok(html.includes('id="open-settings"') && html.includes('id="pause-settings"'), 'Settings should be reachable before and during a race');
