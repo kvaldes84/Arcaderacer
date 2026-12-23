@@ -10,10 +10,12 @@ export function getBumpJumpDifficulty(distance = 0) {
   const maxDistance = BUMP_JUMP_DIFFICULTY_MAX_DISTANCE;
   const cappedDistance = Math.min(safeDistance, maxDistance);
   const progress = maxDistance > 0 ? cappedDistance / maxDistance : 0;
-  const stageIndex = Math.min(
-    CONFIG.BUMP_JUMP.LEVELS.length - 1,
-    Math.floor(progress * CONFIG.BUMP_JUMP.LEVELS.length)
+  const configuredIndex = CONFIG.BUMP_JUMP.LEVELS.findIndex((level, index) =>
+    progress < level.endProgress || index === CONFIG.BUMP_JUMP.LEVELS.length - 1
   );
+  const stageIndex = configuredIndex < 0
+    ? CONFIG.BUMP_JUMP.LEVELS.length - 1
+    : configuredIndex;
   const level = CONFIG.BUMP_JUMP.LEVELS[stageIndex];
   const nextThreshold = level.endProgress * maxDistance;
   return {
