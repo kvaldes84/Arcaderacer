@@ -785,8 +785,8 @@ export class Game {
     const difficulty = getBumpJumpDifficulty(this.distance);
     if (this.bumpJumpDifficultyElement) {
       this.bumpJumpDifficultyElement.textContent = difficulty.capped
-        ? 'MAX DIFFICULTY · STAGE 5/5'
-        : 'STAGE ' + difficulty.stage + '/5 · NEXT IN ' +
+        ? 'MAX DIFFICULTY · STAGE ' + difficulty.stage + '/' + difficulty.stageCount
+        : 'STAGE ' + difficulty.stage + '/' + difficulty.stageCount + ' · NEXT IN '
           (difficulty.distanceToNext / CONFIG.GAME.GAME_UNITS_PER_MILE).toFixed(2) + ' MI';
       this.bumpJumpDifficultyElement.dataset.stage = String(difficulty.stage);
     }
