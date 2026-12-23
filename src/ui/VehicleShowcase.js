@@ -148,10 +148,6 @@ export class VehicleShowcase {
   }
 
   buildGeometryGuides() {
-    this.geometryGridMaterials = [
-      new THREE.LineBasicMaterial({ color: 0x55cbd5, transparent: true, opacity: 0.34 }),
-      new THREE.LineBasicMaterial({ color: 0xff6497, transparent: true, opacity: 0.55 })
-    ];
     const makeGrid = () => {
       const grid = new THREE.GridHelper(6, 24, 0x55cbd5, 0x344a6e);
       grid.material.transparent = true;
@@ -318,6 +314,7 @@ export class VehicleShowcase {
     this.dragging = false;
     this.pointerId = null;
     this.geometryPanel?.classList.remove('hidden');
+    document.getElementById('vehicle-showcase')?.classList.add('geometry-check-active');
     this.geometryToggle?.classList.add('hidden');
     document.getElementById('showcase-hint')?.classList.add('hidden');
     document.getElementById('showcase-vehicle-label')?.classList.add('hidden');
@@ -337,6 +334,7 @@ export class VehicleShowcase {
     this.geometrySavedTransform = null;
     this.geometryCheckActive = false;
     this.geometryPanel?.classList.add('hidden');
+    document.getElementById('vehicle-showcase')?.classList.remove('geometry-check-active');
     this.geometryToggle?.classList.remove('hidden');
     document.getElementById('showcase-hint')?.classList.remove('hidden');
     document.getElementById('showcase-vehicle-label')?.classList.remove('hidden');
