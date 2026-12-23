@@ -750,12 +750,19 @@ export function createCamaroIROCZ() {
 
   // Twin black hood louvres/insets, kept small enough to preserve the long,
   // flat and sharply declining hood plane.
+  const hoodLouvers = [];
   for (const side of [-1, 1]) {
-    part(body, cube, black, side * 0.43, 0.835, 1.42, 0.255, 0.018, 0.62);
+    const vent = part(body, cube, black, side * 0.43, 0.835, 1.42,
+      0.255, 0.018, 0.62);
+    vent.name = 'hood-louvre-insert';
+    const slats = [];
     for (let slot = 0; slot < 4; slot++) {
-      part(body, cube, silver, side * 0.43, 0.847, 1.20 + slot * 0.135,
-        0.19, 0.008, 0.022);
+      const slat = part(body, cube, silver, side * 0.43, 0.847,
+        1.20 + slot * 0.135, 0.19, 0.008, 0.022);
+      slat.name = 'hood-louvre-slat';
+      slats.push(slat);
     }
+    hoodLouvers.push({ vent, slats });
   }
   // Slim raised hood centre crease and short rear deck lip.
   part(body, cube, paint, 0, 0.858, 1.16, 0.045, 0.014, 1.32);
@@ -899,12 +906,18 @@ export function createCamaroIROCZ() {
 
   // Rear spoiler is a shallow full-width blade with two supports; the 1987
   // centre stop lamp is integrated into the spoiler rather than the hatch glass.
-  part(body, cube, paint, 0, 0.825, -2.245, 1.68, 0.07, 0.16);
+  const spoilerBlade = part(body, cube, paint, 0, 0.825, -2.245,
+    1.68, 0.07, 0.16);
+  spoilerBlade.name = 'rear-spoiler-blade';
+  const spoilerSupports = [];
   for (const side of [-1, 1]) {
-    createCamaroBeam(body, [side * 0.62, 0.76, -2.12],
+    const support = createCamaroBeam(body, [side * 0.62, 0.76, -2.12],
       [side * 0.70, 0.90, -2.27], 0.06, 0.10, black);
+    support.name = 'rear-spoiler-support';
+    spoilerSupports.push(support);
   }
   const spoilerStop = part(body, cube, tail, 0, 0.858, -2.326, 0.42, 0.045, 0.025);
+  spoilerStop.name = 'integrated-third-brake-lamp';
   spoilerStop.visible = false;
 
   // 1987 quad rectangular headlamps are flush mounted on the flat nose;
@@ -968,13 +981,20 @@ export function createCamaroIROCZ() {
     1.78, 0.12, 0.05);
   rearValance.name = 'rear-valance';
   // Amber side markers at the front and rear corners.
+  const sideMarkers = [];
   for (const side of [-1, 1]) {
-    part(body, cube, head, side * 0.89, 0.50, 1.94, 0.025, 0.075, 0.14);
-    part(body, cube, head, side * 0.89, 0.49, -1.95, 0.025, 0.075, 0.14);
+    const frontMarker = part(body, cube, head, side * 0.89, 0.50, 1.94,
+      0.025, 0.075, 0.14);
+    const rearMarker = part(body, cube, head, side * 0.89, 0.49, -1.95,
+      0.025, 0.075, 0.14);
+    frontMarker.name = 'front-amber-side-marker';
+    rearMarker.name = 'rear-amber-side-marker';
+    sideMarkers.push(frontMarker, rearMarker);
   }
 
   // Four low-poly wheel arches and correctly spaced five-spoke 16-inch wheels.
   const wheels = [];
+  const wheelArches = [];
   const wheelX = WHEEL_TRACK / 2;
   const tireGeometry = new THREE.CylinderGeometry(
     WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_WIDTH, 16, 1, false
@@ -1043,8 +1063,10 @@ export function createCamaroIROCZ() {
 
       // Paint arch lips sit on the body skin, above the tire shoulder.
       const arch = new THREE.Mesh(archGeometry, paint);
+      arch.name = 'painted-wheel-arch-lip';
       arch.position.set(side * 0.905, WHEEL_CENTER_Y, z);
       body.add(arch);
+      wheelArches.push(arch);
     }
   }
 
@@ -1096,14 +1118,17 @@ export function createCamaroIROCZ() {
     roofRails, tTopPanels, roofSpine, roofFrontHeader, roofRearHeader,
     rearHatchFrames, rearHatchHeader, rearHatchSill, rearQuarterPanels,
     rearCabinInterior, rearSeatBack, rearParcelShelf, taillightHousings,
-    rearSpoiler: { stopLamp: spoilerStop }, hoodVents: true,
-    groundEffects: true, wheelSpokeCount: 5,
+    rearSpoiler: { blade: spoilerBlade, supports: spoilerSupports, stopLamp: spoilerStop },
+    hoodVents: hoodLouvers, groundEffects: true, wheelSpokeCount: 5,
+    wheelArches, sideMarkers,
     externalComponents: {
       bodyShell: shell,
-      front: { fascia: frontFascia, bumper: frontBumper, grille, headlights, fogLights, airDam: frontAirDam },
-      cabin: { windshield, sideGlass: sideWindows, roof: { rails: roofRails, spine: roofSpine, panels: tTopPanels, frontHeader: roofFrontHeader, rearHeader: roofRearHeader }, rearGlass: rearHatch, rearGlassFrame: rearHatchFrames, rearSailPanels: rearQuarterPanels, rearInterior: rearCabinInterior },
+      hood: { louvers: hoodLouvers, deckLip: body.children.find(child => child.name === '') },
+      front: { fascia: frontFascia, bumper: frontBumper, grille, headlights, headlightHousings, fogLights, airDam: frontAirDam },
+      cabin: { windshield, sideGlass: sideWindows, roof: { rails: roofRails, spine: roofSpine, panels: tTopPanels, frontHeader: roofFrontHeader, rearHeader: roofRearHeader }, rearGlass: rearHatch, rearGlassFrame: rearHatchFrames, rearGlassHeader: rearHatchHeader, rearGlassSill: rearHatchSill, rearSailPanels: rearQuarterPanels, rearInterior: rearCabinInterior },
       mirrors,
-      rear: { fascia: rearFascia, bumper: rearBumper, taillightHousings, taillights, spoiler: spoilerStop },
+      rear: { fascia: rearFascia, bumper: rearBumper, taillightHousings, taillights, sideMarkers, spoiler: { blade: spoilerBlade, supports: spoilerSupports, stopLamp: spoilerStop } },
+      wheelArches,
       wheels
     },
     shadowBaseY: shadow.position.y,
