@@ -270,7 +270,8 @@ export class BumpJumpCamera {
       Math.max(target.distance, this.config.VISIBILITY_MIN_DISTANCE),
       Math.max(target.distance, feet(18)),
       Math.max(target.distance, feet(24)),
-      Math.max(target.distance, feet(32))
+      Math.max(target.distance, feet(32)),
+      Math.max(target.distance, this.config.MAX_VISIBILITY_DISTANCE)
     ];
     const heightValues = [
       target.height,
@@ -286,36 +287,40 @@ export class BumpJumpCamera {
       Math.max(target.pitch, 58),
       Math.max(target.pitch, 64)
     ];
+
     for (const distance of [...new Set(distanceValues)]) {
       for (const height of [...new Set(heightValues)]) {
         for (const pitch of [...new Set(pitchValues)]) {
           const candidate = { ...target, distance, height, pitch };
-          if (this.isVisible(candidate, player, enemies)) {
-            const score = Math.abs(distance - target.distance) * 2.5 +
-              Math.abs(height - target.height) * 1.2 +
-              Math.abs(pitch - target.pitch) * 0.035;
-            candidates.push({ ...candidate, score });
-          }
+          const score = Math.abs(distance - target.distance) * 2.5 +
+            Math.abs(height - target.height) * 1.2 +
+            Math.abs(pitch - target.pitch) * 0.035;
+          candidates.push({ ...candidate, score });
         }
       }
     }
-    if (!candidates.length) {
+
+    // Candidates are ordered from the requested composition to progressively
+    // safer alternatives. Stop as soon as a valid frame is found to keep the
+    // per-frame projection cost bounded.
+    candidates.sort((a, b) => a.score - b.score);
+    for (const candidate of candidates) {
+      if (!this.isVisible(candidate, player, enemies)) continue;
       return {
-        ...target,
-        distance: Math.max(target.distance, this.config.VISIBILITY_MIN_DISTANCE),
-        height: this.config.LANDING_HEIGHT_ABOVE_ROAD,
-        pitch: Math.max(target.pitch, this.config.LANDING_PITCH_DEGREES),
-        visibilityAdjusted: true
+        ...candidate,
+        visibilityAdjusted:
+          Math.abs(candidate.distance - target.distance) > 1e-4 ||
+          Math.abs(candidate.height - target.height) > 1e-4 ||
+          Math.abs(candidate.pitch - target.pitch) > 1e-4
       };
     }
-    candidates.sort((a, b) => a.score - b.score);
-    const best = candidates[0];
+
     return {
-      ...best,
-      visibilityAdjusted:
-        Math.abs(best.distance - target.distance) > 1e-4 ||
-        Math.abs(best.height - target.height) > 1e-4 ||
-        Math.abs(best.pitch - target.pitch) > 1e-4
+      ...target,
+      distance: Math.max(target.distance, this.config.VISIBILITY_MIN_DISTANCE),
+      height: this.config.LANDING_HEIGHT_ABOVE_ROAD,
+      pitch: Math.max(target.pitch, this.config.LANDING_PITCH_DEGREES),
+      visibilityAdjusted: true
     };
   }
 
