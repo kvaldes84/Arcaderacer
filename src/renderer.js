@@ -83,7 +83,7 @@ export class GameRenderer {
           gl_FragColor = vec4(mix(current.rgb, backgroundBlur, blend), current.a);
           #include <colorspace_fragment>
         }
-      `
+      `,
       depthTest: false,
       depthWrite: false,
       toneMapped: false
