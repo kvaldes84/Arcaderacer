@@ -508,7 +508,7 @@ export function createNarrowBridgePiece({
     color: 0x8d9694, plankColor: 0xb7b6a7, plankSpacing: 2.5
   });
 
-  return group.userData.roadPiece = makePieceMetadata('narrowBridge', roadWidth, {
+  group.userData.roadPiece = makePieceMetadata('narrowBridge', roadWidth, {
     warningZ: 0,
     warningLead,
     hazardStartZ: bridgeStartZ,
@@ -529,6 +529,7 @@ export function createNarrowBridgePiece({
     warningGroup,
     decorations: group.children.filter(child => child !== warningGroup)
   });
+  return group;
 }
 
 export function createWashedOutRoadPiece({
@@ -572,7 +573,7 @@ export function createWashedOutRoadPiece({
     group, roadWidth, Math.max(12, gapStartZ - 0.45 * metrics.u), side
   );
 
-  return group.userData.roadPiece = makePieceMetadata('washedOutRoad', roadWidth, {
+  group.userData.roadPiece = makePieceMetadata('washedOutRoad', roadWidth, {
     warningZ: 0,
     warningLead: metrics.washedOutRoadWarningLead,
     hazardStartZ: gapStartZ,
@@ -598,6 +599,7 @@ export function createWashedOutRoadPiece({
     warningGroup,
     decorations: group.children.filter(child => child !== warningGroup)
   });
+  return group;
 }
 
 function createJumpGapData(metrics, random, fractionMin, fractionMax) {
@@ -650,7 +652,7 @@ export function createWashedOutBridgePiece({
   );
   createJumpWaterAndTakeoff(group, roadWidth, [gap], metrics);
 
-  return group.userData.roadPiece = makePieceMetadata('washedOutBridge', roadWidth, {
+  group.userData.roadPiece = makePieceMetadata('washedOutBridge', roadWidth, {
     warningZ: 0,
     warningLead: gapStartZ,
     hazardStartZ: gapStartZ,
@@ -674,6 +676,7 @@ export function createWashedOutBridgePiece({
     warningGroup,
     decorations: group.children.filter(child => child !== warningGroup)
   });
+  return group;
 }
 
 export function createLinkedBridgeJumpsPiece({
@@ -716,7 +719,7 @@ export function createLinkedBridgeJumpsPiece({
   createJumpWaterAndTakeoff(group, roadWidth, gaps, metrics);
   createLinkedJumpMarker(group, roadWidth);
 
-  return group.userData.roadPiece = makePieceMetadata('linkedBridgeJumps', roadWidth, {
+  group.userData.roadPiece = makePieceMetadata('linkedBridgeJumps', roadWidth, {
     warningZ: 0,
     warningLead: firstStartZ,
     hazardStartZ: firstStartZ,
@@ -738,6 +741,7 @@ export function createLinkedBridgeJumpsPiece({
     warningGroup,
     decorations: group.children.filter(child => child !== warningGroup)
   });
+  return group;
 }
 
 export function createRockFieldPiece({
