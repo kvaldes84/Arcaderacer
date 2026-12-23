@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONFIG, DIFFICULTY, TRAFFIC_FLEET, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth, getTimeRules, assertTimeConfig } from '../src/config.js';
 import * as THREE from '../vendor/three.module.js';
-import { createTrafficVehicle } from '../src/vehicles.js';
+import { createTrafficVehicle, createCar, animateCar } from '../src/vehicles.js';
+import { ChaseCamera } from '../src/camera.js';
+import { Effects } from '../src/effects.js';
 import { RULESET } from '../src/rules/ruleset.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 import { LockedInController, LOCKED_IN_STATE } from '../src/race/LockedIn.js';
@@ -2007,6 +2009,93 @@ function checkBumpJumpCoreJump() {
   assert.equal(controller.update(0, speed, true).launched, true,
     'a fresh press can launch after cooldown expires');
 }
+function checkBumpJumpPresentation() {
+  const jumpConfig = CONFIG.BUMP_JUMP.JUMP;
+  const presentation = CONFIG.BUMP_JUMP.PRESENTATION;
+
+  const controller = new BumpJumpController();
+  const speed = jumpConfig.MIN_SPEED + 10;
+  controller.update(0, speed, true);
+  let launchState = controller.update(0.10, speed, true);
+  assert.ok(launchState.camera.heightFollow > 0,
+    'jump camera rises with the vehicle during launch');
+  assert.ok(launchState.camera.pullback > 0,
+    'jump camera pulls back during ascent');
+  assert.ok(launchState.camera.fovBoost > 0,
+    'jump camera widens its field of view during ascent');
+  assert.ok(Math.abs(launchState.camera.shakeX) <= presentation.CAMERA_TAKEOFF_SHAKE,
+    'takeoff shake stays inside its configured amplitude');
+
+  let apexState = null;
+  const apexTime = jumpConfig.GROUND_SQUASH_SECONDS + jumpConfig.RISE_SECONDS + 0.5;
+  let time = 0.10;
+  while (time + 1e-8 < apexTime) {
+    const dt = Math.min(1 / 60, apexTime - time);
+    apexState = controller.update(dt, speed, true);
+    time += dt;
+  }
+  approx(apexState.height, jumpConfig.MAX_HEIGHT);
+  approx(apexState.camera.heightFollow,
+    jumpConfig.MAX_HEIGHT * presentation.CAMERA_AIR_HEIGHT_FOLLOW);
+  approx(apexState.camera.pullback, presentation.CAMERA_AIR_PULLBACK);
+  approx(apexState.camera.fovBoost, presentation.CAMERA_AIR_FOV_BOOST);
+
+  const car = createCar(CONFIG.COLORS.PLAYER, 0);
+  const shadow = car.userData.shadow;
+  const baseShadowY = car.userData.shadowBaseY;
+  const baseShadowScaleX = car.userData.shadowBaseScale.x;
+  const baseShadowOpacity = car.userData.shadowBaseOpacity;
+  const airbornePose = {
+    bodyOffsetY: 0, bodyScaleX: 0.98, bodyScaleY: 1.1,
+    bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
+    wheelSpinMultiplier: 0.12,
+    height: jumpConfig.MAX_HEIGHT, heightRatio: 1
+  };
+  animateCar(car, speed, 0, 1 / 60, airbornePose);
+  approx(shadow.position.y, baseShadowY - jumpConfig.MAX_HEIGHT);
+  assert.ok(shadow.scale.x > baseShadowScaleX,
+    'the road shadow spreads as the car rises');
+  assert.ok(shadow.material.opacity < baseShadowOpacity,
+    'the road shadow fades with jump height');
+  for (let i = 0; i < 120; i++) animateCar(car, speed, 0, 1 / 60, null);
+  assert.ok(Math.abs(shadow.position.y - baseShadowY) < 1e-4,
+    'the shadow smoothly returns to its normal ground position');
+  assert.ok(Math.abs(shadow.material.opacity - baseShadowOpacity) < 1e-4,
+    'the shadow smoothly returns to its normal opacity');
+
+  const threeCamera = new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV, 1, 0.1, 1200);
+  const chase = new ChaseCamera(threeCamera);
+  chase.update(0.1, 40, 0, 0, speed);
+  const baselineY = threeCamera.position.y;
+  const baselineZ = threeCamera.position.z;
+  const baselineFov = threeCamera.fov;
+  chase.update(0.1, 40, 0, 0, speed, false, {
+    heightFollow: 3.5, pullback: 2.0, fovBoost: 3.0, shakeX: 0.04, shakeY: 0.02
+  });
+  assert.ok(threeCamera.position.y > baselineY,
+    'Bump & Jump camera follows the car upward');
+  assert.ok(threeCamera.position.z < baselineZ - 1.0,
+    'Bump & Jump camera moves back from the airborne vehicle');
+  assert.ok(threeCamera.fov > baselineFov,
+    'Bump & Jump camera widens during the jump');
+
+  const scene = new THREE.Scene();
+  const effects = new Effects(scene);
+  const activeBefore = effects.items.filter(particle => particle.life > 0).length;
+  effects.emitJumpBurst(0, 0.15, 50, 9, 1);
+  const activeAfter = effects.items.filter(particle => particle.life > 0).length;
+  assert.equal(activeAfter - activeBefore, 9,
+    'takeoff and landing dust bursts populate the pooled particle system');
+
+  const gameSource = readFileSync('src/game.js', 'utf8');
+  assert.match(gameSource, /jumpMotion\.phase === 'arrival'/,
+    'landing dust is emitted at the start of the arrival settle');
+  assert.match(gameSource, /this\.reducedMotion \? 0 : jumpMotion\.camera\.shakeX/,
+    'reduced-motion preference disables Bump & Jump camera shake');
+  const cameraSource = readFileSync('src/camera.js', 'utf8');
+  assert.match(cameraSource, /jumpPose\?\.heightFollow/,
+    'camera jump offsets are optional and default to normal chase behavior');
+}
 function checkBumpJumpCollisionResponses() {
   const system = new BumpJumpCollisionSystem();
   const impactSpeedScale = 0.55 + 0.45 * (60 / CONFIG.CAR.MAX_SPEED);
@@ -2463,6 +2552,7 @@ checkVehicleAndSceneryGroundContact();
 checkBumpJumpEnemyField();
 checkBumpJumpOffscreenCleanup();
 checkBumpJumpCoreJump();
+checkBumpJumpPresentation();
 checkBumpJumpCollisionResponses();
 checkPureSimulationAndSeedDeterminism();
 checkScreenFlowAndFinalStrings();
