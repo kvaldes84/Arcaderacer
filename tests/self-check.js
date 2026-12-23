@@ -2378,7 +2378,10 @@ function checkBumpJumpLandingInteractions() {
   interactions.reset();
   const semi = makeBody('semi', { vehicleType: 'semi', vehicleHeight: 3.92 });
   const semiPass = interactions.update({
-    jumpMotion: { launched: true, inAir: true, phase: 'fall', height: 3.8 },
+    jumpMotion: {
+      launched: true, inAir: true, phase: 'fall',
+      height: 3.8, peakReached: true
+    },
     previousHeight: 4.1, player, enemies: [semi], hazards: []
   });
   assert.equal(semiPass.stomped, 0);
