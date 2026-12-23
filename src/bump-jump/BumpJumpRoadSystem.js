@@ -154,7 +154,7 @@ export class BumpJumpRoadSystem {
         zoneEndZ,
         centerX,
         centerY,
-        transitionLength: 2 * this.metrics.u,
+        transitionLength: 5 * this.metrics.u,
         openEdgeRanges: []
       };
       this.pieces.push({
@@ -189,7 +189,7 @@ export class BumpJumpRoadSystem {
     const playerHalfWidth = CONFIG.CAR.BODY_HALF_WIDTH;
 
     for (const piece of this.pieces) {
-      if (!piece.suppressed && distance < piece.hazardStartZ - 80) {
+      if (!piece.suppressed && distance < piece.hazardStartZ + playerHalfLength) {
         if (hasRoadConflict(piece.group, piece.warningZ, enemies, debris)) {
           piece.suppressed = true;
           piece.data.warningGroup.visible = false;
