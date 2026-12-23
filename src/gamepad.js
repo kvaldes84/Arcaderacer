@@ -58,7 +58,7 @@ function isNeutral(pad) {
     if (buttonValue(button) > 0.03) return false;
   }
   for (const axis of pad.axes || []) {
-    if (Number.isFinite(axis) && Math.abs(axis) > 0.05) return false;
+    if (Number.isFinite(axis) && Math.abs(axis) > GAMEPAD_CALIBRATION.stickInner) return false;
   }
   return true;
 }
