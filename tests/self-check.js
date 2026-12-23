@@ -1932,8 +1932,7 @@ function checkBumpJumpCoreJump() {
   approx(state.pose.bodyPitch, -radians(config.LAUNCH_PITCH_DEGREES));
 
   state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_TO_24_SECONDS);
-  approx(state.height, 24 * 0.3048, 1e-5,
-    'the launch reaches 24 ft at the specified time');
+  approx(state.height, 24 * 0.3048, 1e-5);
   assert.ok(state.pose.wheelSpinMultiplier < 1,
     'the wheels begin spinning down during the ascent');
 
@@ -1962,22 +1961,19 @@ function checkBumpJumpCoreJump() {
     config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS);
   assert.equal(state.phase, 'fall');
   approx(state.height, config.MAX_HEIGHT);
-  approx(state.pose.bodyPitch, radians(config.TIP_OVER_PITCH_DEGREES),
-    'the tip-over pauses at the specified nose-down angle');
+  approx(state.pose.bodyPitch, radians(config.TIP_OVER_PITCH_DEGREES));
 
   state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
     config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS / 2);
   assert.equal(state.phase, 'fall');
-  approx(state.height, config.MAX_HEIGHT * 0.75,
-    'the first half of the fall covers 25 percent of the height');
+  approx(state.height, config.MAX_HEIGHT * 0.75);
   approx(state.pose.bodyPitch, radians(config.FALL_PITCH_DEGREES));
 
   state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
     config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS);
   assert.equal(state.phase, 'arrival');
   approx(state.height, 0);
-  approx(state.pose.bodyOffsetY, -config.ARRIVAL_COMPRESSION,
-    'landing compresses the chassis by six inches');
+  approx(state.pose.bodyOffsetY, -config.ARRIVAL_COMPRESSION);
   approx(state.pose.wheelScaleY, config.ARRIVAL_TIRE_SCALE);
 
   state = advanceTo(config.DURATION_SECONDS);
