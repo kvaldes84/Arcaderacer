@@ -679,7 +679,7 @@ export class Game {
     });
     if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
     this.distance += this.physics.speed * dt;
-    if (this.physics.barrierImpactSerial !== barrierImpactBefore) {
+    if (this.physics.barrierImpactSerial !== barrierImpactBefore && !jumpMotion.inAir) {
       this.endBumpJump('RAIL');
       return;
     }
@@ -695,7 +695,10 @@ export class Game {
       z: this.distance, distance: this.distance, prevZ: previousDistance,
       lane: this.physics.lateral, prevLane: previousLateral,
       halfLength: CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
-      halfWidth: CONFIG.CAR.BODY_HALF_WIDTH, physics: this.physics
+      halfWidth: CONFIG.CAR.BODY_HALF_WIDTH,
+      bottomHeight: jumpMotion.height || 0,
+      vehicleHeight: CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
+      physics: this.physics
     };
     this.bumpJumpCollisions.update(dt, playerState, enemies);
     this.distance = playerState.z;
