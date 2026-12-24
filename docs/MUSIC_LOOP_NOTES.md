@@ -7,7 +7,7 @@
 - Arrangement: two-bar intro followed by a 32-bar loop (49.231 seconds).
 - Tonal center: E minor; progression uses Em7, Cmaj7, Gmaj7, and D-add9 colors.
 - Sound palette: synthesized four-on-the-floor drums, syncopated bass, stereo arpeggio, melodic lead, and sustained synth harmony.
-- Audio: stereo, 44.1 kHz; game intro and loop are OGG/Vorbis. The 24-bit WAV loop and full preview are retained as a downloadable CI artifact, not committed into the game repository.
+- Audio: stereo, 44.1 kHz; game intro and loop are OGG/Vorbis. A combined OGG preview is generated for listening; the 24-bit WAV loop and full WAV preview are retained as downloadable CI artifacts, not committed into the game repository.
 - Target peak: -1 dBFS before OGG encoding.
 
 ## Rights and provenance
@@ -34,4 +34,4 @@ The composition and synthesis code are original to this project. The renderer us
 
 ## Current status
 
-The first local preview has been rendered and measured. It is a candidate for listening, not yet accepted as the final in-game master. Runtime integration and live-device listening remain open gates.
+The first sample-free candidate is integrated on the feature branch and has a combined OGG preview for listening. It is not accepted as the final in-game master. Runtime listening, loop-boundary listening, in-game mix, and live-device checks remain open gates.
