@@ -138,7 +138,7 @@ export class BumpJumpEnemies {
     const modelBounds = vehicleModelId ? model.userData.vehicleBounds : null;
     const vehicleLength = modelBounds ? modelBounds.length : spec.length;
     const vehicleWidth = modelBounds ? modelBounds.width : spec.width;
-    const vehicleHeight = modelBounds ? modelBounds.height : spec.height;
+    const vehicleHeight = modelBounds ? modelBounds.bumpHeight : spec.height;
     model.userData.jumpBlurForeground = true;
     this.scene.add(model);
     const car = {
