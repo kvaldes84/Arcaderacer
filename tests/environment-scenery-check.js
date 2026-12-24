@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from '../src/config.js';
 import { EnvironmentScenery, ENVIRONMENT_DEFINITIONS } from '../src/EnvironmentScenery.js';
 
 const scene = new THREE.Scene();
@@ -12,6 +13,9 @@ const scenery = new EnvironmentScenery(
 );
 
 assert.equal(ENVIRONMENT_DEFINITIONS.length, 5, 'all five named environments have dedicated definitions');
+assert.deepEqual(ENVIRONMENT_DEFINITIONS.map(environment => environment.id),
+  CONFIG.ENVIRONMENTS.map(environment => environment.prop),
+  'scenery registry order and IDs match the active game environment configuration');
 assert.equal(scenery.environments.length, 5);
 assert.equal(scenery.horizonProfiles.length, 5);
 assert.equal(scenery.props.length, 180, 'scenery uses a fixed-size recycled prop pool');
