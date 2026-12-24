@@ -216,17 +216,19 @@ function makeHorizonProfile(id, parent) {
 
   if (id === 'islands') {
     // Sparse high cloud clusters replace the old low boulder/island silhouettes.
-    addInstances(new THREE.IcosahedronGeometry(1, 1), 0xe6e8e8, 24, i => {
-      const cluster = Math.floor(i / 4);
-      const puff = i % 4;
-      const sy = 10 + (puff % 3) * 3;
-      return {
-        x: (cluster - 2.5) * 235 + (puff - 1.5) * 22,
-        y: 112 + (cluster % 3) * 8 + (puff % 2) * 5,
-        z: 900 + (cluster % 3) * 125,
-        sx: 28 + (puff % 2) * 10, sy, sz: 13 + (puff % 2) * 5
-      };
-    });
+    const cloudGeometry = mergeParts([
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [-0.58, -0.08, 0], scale: [0.78, 0.38, 0.52] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [0.08, 0.02, 0], scale: [0.92, 0.48, 0.62] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [0.72, -0.08, 0], scale: [0.68, 0.34, 0.48] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [-0.18, 0.28, 0], scale: [0.48, 0.36, 0.42] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [0.42, 0.22, 0], scale: [0.42, 0.32, 0.38] }
+    ], 0xe6e8e8);
+    addInstances(cloudGeometry, 0xe6e8e8, 6, i => ({
+      x: (i - 2.5) * 235,
+      y: 120 + (i % 3) * 9,
+      z: 900 + (i % 3) * 125,
+      sx: 42 + (i % 2) * 12, sy: 15 + (i % 2) * 3, sz: 18 + (i % 2) * 5
+    }));
   } else if (id === 'mesas') {
     addInstances(new THREE.CylinderGeometry(1, 1.3, 1, 5), 0x9b6849, 15, i => ({
       x: (i - 7) * 95, y: 24 + (i % 3) * 10, z: 850 + (i % 4) * 115,
@@ -333,26 +335,15 @@ export class EnvironmentScenery {
   createCoastline() {
     const group = new THREE.Group();
     group.name = 'coastline-ocean-and-beach';
-    const beachGeometry = new THREE.PlaneGeometry(48, COAST_SEGMENT_LENGTH, 8, 1);
-    beachGeometry.rotateX(-Math.PI / 2);
-    const beachPositions = beachGeometry.getAttribute('position');
-    for (let i = 0; i < beachPositions.count; i++) {
-      const x = beachPositions.getX(i);
-      beachPositions.setY(i, 0);
-    }
-    beachPositions.needsUpdate = true;
-    beachGeometry.computeVertexNormals();
     const beachMaterial = new THREE.MeshStandardMaterial({
-      color: 0xd9c18f, roughness: 1, flatShading: true
+      color: 0xd9c18f, roughness: 1, flatShading: true, side: THREE.DoubleSide
     });
-    const beach = new THREE.InstancedMesh(beachGeometry, beachMaterial, COAST_SEGMENT_COUNT);
+    const beach = new THREE.Mesh(new THREE.BufferGeometry(), beachMaterial);
     beach.name = 'coast-sandy-shore';
     beach.frustumCulled = false;
 
-    const oceanGeometry = new THREE.PlaneGeometry(COAST_OCEAN_WIDTH, COAST_SEGMENT_LENGTH, 12, 2);
-    oceanGeometry.rotateX(-Math.PI / 2);
     const waterMaterial = new THREE.MeshStandardMaterial({
-      color: 0x12617b, roughness: 0.28, metalness: 0.08
+      color: 0x12617b, roughness: 0.28, metalness: 0.08, side: THREE.DoubleSide
     });
     waterMaterial.onBeforeCompile = shader => {
       shader.uniforms.uTime = { value: waterMaterial.userData.time || 0 };
@@ -372,18 +363,66 @@ export class EnvironmentScenery {
       );
       waterMaterial.userData.shader = shader;
     };
-    waterMaterial.customProgramCacheKey = () => 'coast-ocean-instanced-waves-v2';
-    const ocean = new THREE.InstancedMesh(oceanGeometry, waterMaterial, COAST_SEGMENT_COUNT);
+    waterMaterial.customProgramCacheKey = () => 'coast-ocean-terrain-conformed-waves-v3';
+    const ocean = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial);
     ocean.name = 'coast-animated-ocean';
     ocean.frustumCulled = false;
     group.add(beach, ocean);
     this.scene.add(group);
     group.visible = false;
     return {
-      group, beach, beachGeometry, beachMaterial,
-      ocean, oceanGeometry, waterMaterial,
+      group, beach, beachMaterial,
+      ocean, waterMaterial,
       segmentIndex: Number.NaN, time: 0
     };
+  }
+
+  buildCoastSurfaceGeometry(distance, centerOffset, width, segmentsX, segmentsZ, surfaceLift) {
+    const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
+    template.rotateX(-Math.PI / 2);
+    const templatePositions = template.getAttribute('position');
+    const templateIndices = template.index.array;
+    const verticesPerSegment = templatePositions.count;
+    const positions = new Float32Array(COAST_SEGMENT_COUNT * verticesPerSegment * 3);
+    const indices = new (positions.length / 3 > 65535 ? Uint32Array : Uint16Array)(
+      COAST_SEGMENT_COUNT * templateIndices.length
+    );
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    let vertexOffset = 0;
+    let indexOffset = 0;
+
+    for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
+      const centerZ = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
+        COAST_SEGMENT_LENGTH / 2;
+      for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
+        const localX = templatePositions.getX(vertex);
+        const localZ = templatePositions.getZ(vertex);
+        const worldZ = centerZ + localZ;
+        const point = this.getRoadPoint(worldZ);
+        const previous = this.getRoadPoint(worldZ - 3);
+        const next = this.getRoadPoint(worldZ + 3);
+        const yaw = Math.atan2(next.x - previous.x, 6);
+        const normalX = Math.cos(yaw);
+        const normalZ = -Math.sin(yaw);
+        const offset = centerOffset + localX;
+        const index = (segment * verticesPerSegment + vertex) * 3;
+        positions[index] = point.x + normalX * offset;
+        positions[index + 1] = point.y + surfaceLift;
+        positions[index + 2] = worldZ + normalZ * offset;
+      }
+      for (let i = 0; i < templateIndices.length; i++) {
+        indices[indexOffset++] = templateIndices[i] + vertexOffset;
+      }
+      vertexOffset += verticesPerSegment;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    template.dispose();
+    return geometry;
   }
 
   updateCoastline(distance, force = false) {
@@ -397,35 +436,17 @@ export class EnvironmentScenery {
     const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
     if (!force && segmentIndex === coast.segmentIndex) return;
     coast.segmentIndex = segmentIndex;
-    for (let i = 0; i < COAST_SEGMENT_COUNT; i++) {
-      const z = (segmentIndex + i - 10) * COAST_SEGMENT_LENGTH + COAST_SEGMENT_LENGTH / 2;
-      const point = this.getRoadPoint(z);
-      const previous = this.getRoadPoint(z - 3);
-      const next = this.getRoadPoint(z + 3);
-      const yaw = Math.atan2(next.x - previous.x, 6);
-      const normalX = Math.cos(yaw);
-      const normalZ = -Math.sin(yaw);
 
-      this.dummy.position.set(
-        point.x + normalX * (CONFIG.ROAD.BARRIER_CENTER + 24),
-        point.y + 0.02,
-        z + normalZ * (CONFIG.ROAD.BARRIER_CENTER + 24)
-      );
-      this.dummy.rotation.set(0, yaw, 0);
-      this.dummy.scale.set(1, 1, 1);
-      this.dummy.updateMatrix();
-      coast.beach.setMatrixAt(i, this.dummy.matrix);
-
-      this.dummy.position.set(
-        point.x + normalX * COAST_OCEAN_OFFSET,
-        point.y + 0.01,
-        z + normalZ * COAST_OCEAN_OFFSET
-      );
-      this.dummy.updateMatrix();
-      coast.ocean.setMatrixAt(i, this.dummy.matrix);
-    }
-    coast.beach.instanceMatrix.needsUpdate = true;
-    coast.ocean.instanceMatrix.needsUpdate = true;
+    const oldBeachGeometry = coast.beach.geometry;
+    const oldOceanGeometry = coast.ocean.geometry;
+    coast.beach.geometry = this.buildCoastSurfaceGeometry(
+      distance, CONFIG.ROAD.BARRIER_CENTER + 24, 48, 4, 12, 0.10
+    );
+    coast.ocean.geometry = this.buildCoastSurfaceGeometry(
+      distance, COAST_OCEAN_OFFSET, COAST_OCEAN_WIDTH, 12, 12, 0.14
+    );
+    oldBeachGeometry.dispose();
+    oldOceanGeometry.dispose();
   }
 
   updateCityBlock(block, city) {
