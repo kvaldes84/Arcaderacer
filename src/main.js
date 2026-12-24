@@ -69,7 +69,7 @@ async function boot() {
   const highScores = new HighScoresController();
   game.onRunEnd = run => highScores.offerRun(run);
   const $ = id => document.getElementById(id);
-  const showcase = new VehicleShowcase(renderer, id => game.setPlayerVehicle(id));
+  const showcase = new VehicleShowcase(renderer, (id, paintIndex) => game.setPlayerVehicle(id, paintIndex));
   renderer.setShowcase(showcase);
   const qualitySelect = $('graphics-quality');
   const qualityDescription = $('quality-description');

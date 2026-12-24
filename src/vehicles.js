@@ -83,7 +83,7 @@ function part(parent, geometry, material, x, y, z, sx, sy, sz) {
   return mesh;
 }
 
-export function createCar(color = 0xff315f, style = 0) {
+export function createCar(color = 0xff315f, style = 0, accentColor = null) {
   const profile = VEHICLE_PROFILES[((Math.trunc(style) % VEHICLE_PROFILES.length) + VEHICLE_PROFILES.length) % VEHICLE_PROFILES.length];
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -96,10 +96,17 @@ export function createCar(color = 0xff315f, style = 0) {
   const head = sharedMaterial(0xfff0a0, 0.25, 0xffd66b);
   const tail = sharedMaterial(0xff183c, 0.25, 0xff0022);
   const paint = sharedMaterial(color, 0.35);
+  const accent = accentColor == null ? null : sharedMaterial(accentColor, 0.42);
 
   const shell = new THREE.Mesh(bodyGeo, paint);
   shell.scale.set(...profile.body);
   body.add(shell);
+  if (accent) {
+    for (const side of [-1, 1]) {
+      part(body, cube, accent, side * 0.95 * profile.body[0], 0.49, -0.12,
+        0.025, 0.035, 2.25 * profile.body[2]);
+    }
+  }
   part(body, cube, dark, 0, 0.29, 1.91 * profile.body[2], 1.85 * profile.body[0], 0.19, 0.16);
   part(body, cube, chrome, 0, 0.62, 1.38, 1.5 * profile.body[0], 0.07, 0.5);
   // Distinct front and rear fascia, side skirts and mirrors give each silhouette more depth.
@@ -652,7 +659,7 @@ function createIROCShellGeometry() {
   return geometry;
 }
 
-export function createIROC(color = 0xe32636) {
+export function createIROC(color = 0xe32636, accentColor = null) {
   // IROC is deliberately built in the same low-poly, shared-geometry style
   // as createCar(): one compact shell, a simple greenhouse, box-built trim,
   // and the standard four-wheel chassis. It is an homage, not a dimensioned replica.
@@ -663,6 +670,7 @@ export function createIROC(color = 0xe32636) {
   root.add(body);
 
   const paint = sharedMaterial(color, 0.34);
+  const accent = accentColor == null ? null : sharedMaterial(accentColor, 0.42);
   const dark = sharedMaterial(0x172536, 0.3);
   const black = sharedMaterial(0x10151e, 0.78);
   const glass = sharedMaterial(0x294653, 0.18);
@@ -676,6 +684,11 @@ export function createIROC(color = 0xe32636) {
   const shell = new THREE.Mesh(shellGeometry, paint);
   shell.name = 'iroc-continuous-body-shell';
   body.add(shell);
+  if (accent) {
+    for (const side of [-1, 1]) {
+      part(body, cube, accent, side * 0.985, 0.47, -0.10, 0.025, 0.04, 2.20);
+    }
+  }
 
   // The shell itself forms the hood and nose; no separate hood or painted
   // fascia plank is placed in front of it. Rear deck trim remains simple.

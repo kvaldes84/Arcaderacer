@@ -1,12 +1,22 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
-import { VEHICLE_CATALOG, createVehicleModel, getSelectedVehicleId } from '../vehicles/VehicleCatalog.js';
+import {
+  VEHICLE_CATALOG,
+  createVehicleModel,
+  getSelectedVehicleId,
+  getSelectedPaintIndex
+} from '../vehicles/VehicleCatalog.js';
 
 const ROTATION_SECONDS = 10;
 const TAU = Math.PI * 2;
 
 function basic(color, opacity = 1) {
-  return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 });
+  return new THREE.MeshBasicMaterial({
+    color,
+    transparent: opacity < 1,
+    opacity,
+    depthWrite: opacity === 1
+  });
 }
 
 export class VehicleShowcase {
@@ -36,31 +46,58 @@ export class VehicleShowcase {
     this.vehicles = VEHICLE_CATALOG.map(vehicle => ({
       id: vehicle.id,
       name: vehicle.name,
-      create: () => createVehicleModel(vehicle.id)
+      paints: vehicle.paints,
+      paintIndex: getSelectedPaintIndex(vehicle.id),
+      models: new Map(),
+      create: paintIndex => createVehicleModel(vehicle.id, { paintIndex })
     }));
     this.vehicles.forEach((entry, index) => {
-      entry.car = entry.create();
-      entry.car.position.y = 0.09 + CONFIG.CAR.ROOT_GROUND_OFFSET;
-      entry.car.rotation.y = -0.34;
-      entry.car.scale.setScalar(1.12);
+      entry.car = this.createVehicleVariant(entry, entry.paintIndex);
       entry.car.visible = index === 0;
-      this.scene.add(entry.car);
     });
     this.activeIndex = Math.max(0, this.vehicles.findIndex(vehicle => vehicle.id === getSelectedVehicleId()));
-    this.vehicles.forEach((entry, index) => { entry.car.visible = index === this.activeIndex; });
+    this.vehicles.forEach((entry, index) => {
+      entry.car.visible = index === this.activeIndex;
+    });
     this.car = this.vehicles[this.activeIndex].car;
 
     this.surface = document.getElementById('showcase-rotate-surface');
     this.vehicleIndexElement = document.getElementById('showcase-vehicle-index');
     this.vehicleNameElement = document.getElementById('showcase-vehicle-name');
+    this.paintNameElement = document.getElementById('showcase-paint-name');
+    this.paintSwatchElement = document.getElementById('showcase-paint-swatch');
     this.previousButton = document.getElementById('showcase-previous');
     this.nextButton = document.getElementById('showcase-next');
+    this.paintPreviousButton = document.getElementById('showcase-paint-previous');
+    this.paintNextButton = document.getElementById('showcase-paint-next');
     this.selectButtonElement = document.getElementById('showcase-select');
+
     this.previousButton?.addEventListener('click', () => this.setVehicle(this.activeIndex - 1));
     this.nextButton?.addEventListener('click', () => this.setVehicle(this.activeIndex + 1));
+    this.paintPreviousButton?.addEventListener('click', () => this.setPaint(this.currentEntry().paintIndex - 1));
+    this.paintNextButton?.addEventListener('click', () => this.setPaint(this.currentEntry().paintIndex + 1));
+
     this.updateVehicleLabel();
     this.bindPointerControls();
+    this.bindKeyboardControls();
     this.resize(innerWidth, innerHeight);
+  }
+
+  currentEntry() {
+    return this.vehicles[this.activeIndex];
+  }
+
+  createVehicleVariant(entry, paintIndex) {
+    if (!entry.models.has(paintIndex)) {
+      const model = entry.create(paintIndex);
+      model.position.y = 0.09 + CONFIG.CAR.ROOT_GROUND_OFFSET;
+      model.rotation.y = -0.34;
+      model.scale.setScalar(1.12);
+      model.visible = false;
+      entry.models.set(paintIndex, model);
+      this.scene.add(model);
+    }
+    return entry.models.get(paintIndex);
   }
 
   buildBackdrop() {
@@ -104,7 +141,6 @@ export class VehicleShowcase {
     }
   }
 
-
   buildTurntable() {
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(4.0, 4.25, 0.30, 56),
@@ -131,46 +167,85 @@ export class VehicleShowcase {
     this.scene.add(pinkRing);
   }
 
-
   updateVehicleLabel() {
-    const entry = this.vehicles[this.activeIndex];
+    const entry = this.currentEntry();
+    const selectedPaint = entry.paints[entry.paintIndex];
+    const selected = entry.id === getSelectedVehicleId() &&
+      entry.paintIndex === getSelectedPaintIndex(entry.id);
+
     if (this.vehicleIndexElement) {
       this.vehicleIndexElement.textContent = String(this.activeIndex + 1).padStart(2, '0');
     }
     if (this.vehicleNameElement) this.vehicleNameElement.textContent = entry.name;
-    const selected = entry.id === getSelectedVehicleId();
+    if (this.paintNameElement) this.paintNameElement.textContent = selectedPaint.name;
+    if (this.paintSwatchElement) {
+      this.paintSwatchElement.style.backgroundColor = '#' + selectedPaint.body.toString(16).padStart(6, '0');
+    }
     if (this.selectButtonElement) {
-      this.selectButtonElement.textContent = selected ? 'CURRENTLY SELECTED' : 'SELECT VEHICLE';
+      this.selectButtonElement.textContent = selected ? 'CURRENTLY SELECTED' : 'SELECT VEHICLE + COLOR';
       this.selectButtonElement.disabled = selected;
       this.selectButtonElement.setAttribute('aria-pressed', String(selected));
     }
   }
 
   setVehicle(index) {
-    if (!this.vehicles.length) return;
     const nextIndex = ((Math.trunc(index) % this.vehicles.length) + this.vehicles.length) %
       this.vehicles.length;
     if (nextIndex === this.activeIndex) return;
-    this.vehicles[this.activeIndex].car.visible = false;
+
+    this.car.visible = false;
     this.activeIndex = nextIndex;
-    const entry = this.vehicles[this.activeIndex];
-    this.car = entry.car;
+    const entry = this.currentEntry();
+    this.car = this.createVehicleVariant(entry, entry.paintIndex);
     this.car.visible = true;
-    this.car.rotation.y = -0.34;
     this.dragging = false;
     this.pointerId = null;
     this.updateVehicleLabel();
   }
 
+  setPaint(index) {
+    const entry = this.currentEntry();
+    const nextIndex = ((Math.trunc(index) % entry.paints.length) + entry.paints.length) %
+      entry.paints.length;
+    if (nextIndex === entry.paintIndex) return;
+
+    this.car.visible = false;
+    entry.paintIndex = nextIndex;
+    this.car = this.createVehicleVariant(entry, nextIndex);
+    this.car.visible = true;
+    this.updateVehicleLabel();
+  }
+
   selectCurrentVehicle() {
-    const entry = this.vehicles[this.activeIndex];
+    const entry = this.currentEntry();
     if (!entry) return false;
-    if (entry.id === getSelectedVehicleId()) return true;
+    if (entry.id === getSelectedVehicleId() &&
+        entry.paintIndex === getSelectedPaintIndex(entry.id)) return true;
     if (typeof this.onSelect !== 'function') return false;
-    const applied = this.onSelect(entry.id);
+
+    const applied = this.onSelect(entry.id, entry.paintIndex);
     if (applied === false) return false;
     this.updateVehicleLabel();
     return true;
+  }
+
+  bindKeyboardControls() {
+    window.addEventListener('keydown', event => {
+      if (!this.active || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        this.setVehicle(this.activeIndex - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.setVehicle(this.activeIndex + 1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        this.setPaint(this.currentEntry().paintIndex - 1);
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        this.setPaint(this.currentEntry().paintIndex + 1);
+      }
+    });
   }
 
   bindPointerControls() {

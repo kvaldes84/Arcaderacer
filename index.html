@@ -144,7 +144,7 @@
   </div>
 
   <div id="vehicle-showcase" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="vehicle-showcase-title">
-    <div id="showcase-rotate-surface" aria-label="Hold and drag to rotate the vehicle">
+    <div id="showcase-rotate-surface" tabindex="0" aria-label="Vehicle showroom. Left and right arrows change vehicles; up and down arrows change paint. Hold and drag to rotate.">
       <div class="showcase-header">
         <button id="vehicle-showcase-back" class="showcase-back" type="button">BACK</button>
         <div class="showcase-heading">
@@ -156,17 +156,22 @@
       <nav class="showcase-nav-group" aria-label="Browse vehicles">
         <button id="showcase-previous" class="showcase-nav showcase-previous" type="button" aria-label="Previous vehicle" title="Previous vehicle">‹</button>
         <button id="showcase-next" class="showcase-nav showcase-next" type="button" aria-label="Next vehicle" title="Next vehicle">›</button>
+        <button id="showcase-paint-previous" class="showcase-nav showcase-paint-nav" type="button" aria-label="Previous paint" title="Previous paint · Up arrow">↑</button>
+        <button id="showcase-paint-next" class="showcase-nav showcase-paint-nav" type="button" aria-label="Next paint" title="Next paint · Down arrow">↓</button>
       </nav>
       <div id="showcase-vehicle-label" class="showcase-vehicle-label">
         <span id="showcase-vehicle-index">01</span>
-        <strong id="showcase-vehicle-name" aria-live="polite">DEFAULT VEHICLE</strong>
+        <strong id="showcase-vehicle-name" aria-live="polite">MAIN</strong>
         <i></i>
+        <span id="showcase-paint-swatch" class="showcase-paint-swatch" aria-hidden="true"></span>
+        <small id="showcase-paint-name" class="showcase-paint-name" aria-live="polite">NEON CRIMSON</small>
       </div>
       <button id="showcase-select" class="showcase-select" type="button">CURRENTLY SELECTED</button>
       <div id="showcase-hint" class="showcase-hint" role="note">
         <button id="showcase-hint-dismiss" class="showcase-hint-dismiss" type="button" aria-label="Hide rotation instructions">×</button>
         <span class="showcase-hint-icon" aria-hidden="true">↔</span>
         <strong>HOLD + DRAG TO ROTATE</strong>
+        <small>← / → VEHICLE · ↑ / ↓ PAINT</small>
         <small>AUTO ROTATION · 10 SEC</small>
       </div>
       <button id="showcase-hint-open" class="showcase-hint-open hidden" type="button" aria-label="Show rotation instructions">?</button>
@@ -331,6 +336,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=29"></script>
+<script type="module" src="./src/main.js?v=30"></script>
 </body>
 </html>
