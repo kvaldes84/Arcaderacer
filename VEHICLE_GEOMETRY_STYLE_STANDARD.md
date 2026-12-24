@@ -42,7 +42,7 @@ No badges, logos, manufacturer marks, or real licence plates.
 
 IROC is a Camaro IROC-Z-inspired arcade coupe. It is not a 1987 Camaro replica and does not use the former 17-station body loft, fixed factory dimensions, or exact post-style ratio targets.
 
-Its visual cues are intentionally broad: a long low hood, wide planted body, sloped coupe greenhouse with dark T-top panels, squared front fascia, quad rectangular headlamps, dark lower ground effects, simple five-spoke wheels, a wide rear lamp panel and a modest rear spoiler. Build it with the same geometry and component approach as the existing player cars. Keep the model deliberately light and avoid excessive ornamentation.
+Its visual cues are intentionally broad: a long, nearly level hood that flows into the front nose as one continuous low-poly shell, a wide planted body, sloped coupe greenhouse with dark T-top panels, four rectangular headlamps and a small grille mounted directly on the nose face, dark lower ground effects, simple five-spoke wheels, a wide rear lamp panel and a modest rear spoiler. Do not add a separate painted fascia backing block or a disconnected hood slab. Build it with the same simple geometry and component approach as the existing player cars. Keep the model deliberately light and avoid excessive ornamentation.
 
 The model factory is \`src/vehicles.js\` (\`createIROC\`). The Garage Showcase label is simply \`IROC\`. Its dimensions are allowed to follow the established game chassis scale rather than a designer-imposed factory dimension sheet.
 
