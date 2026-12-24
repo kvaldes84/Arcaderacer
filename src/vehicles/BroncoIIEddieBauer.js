@@ -179,7 +179,7 @@ function addWheel(root, body, wheels, ownedGeometries, mats, x, z, front) {
 
   const arch = new THREE.Mesh(archGeometry, mats.lower);
   arch.name = front ? 'bronco-front-wheel-arch-lip' : 'bronco-rear-wheel-arch-lip';
-  arch.position.set(x * 1.01, CONFIG.CAR.WHEEL_CENTER_Y - 0.02, z);
+  arch.position.set(Math.sign(x) * 0.87, CONFIG.CAR.WHEEL_CENTER_Y - 0.02, z);
   body.add(arch);
 }
 
