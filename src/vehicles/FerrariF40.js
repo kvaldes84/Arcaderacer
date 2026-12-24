@@ -133,7 +133,7 @@ function addWheel(root, body, wheels, ownedGeometries, mats, x, z, front, radius
   body.add(arch);
 }
 
-export function createFerrariF40() {
+export function createFerrariF40(bodyColor = 0xe51b2b) {
   const root = new THREE.Group();
   root.name = 'player-ferrari-f40-1988';
   const body = new THREE.Group();
@@ -141,7 +141,7 @@ export function createFerrariF40() {
   root.add(body);
 
   const mats = {
-    paint: material(0xe51b2b, 0.34),
+    paint: material(bodyColor, 0.34),
     dark: material(0x1a2027, 0.48),
     black: material(0x0d1117, 0.84),
     glass: material(0x263d49, 0.2),
