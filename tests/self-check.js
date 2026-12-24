@@ -1666,10 +1666,12 @@ function checkControlMappingTrackResetAndTrafficVisibility() {
     'keyboard arrow and WASD steering map to the visually correct direction');
 
   const track = readFileSync('src/track.js', 'utf8');
+  const scenery = readFileSync('src/EnvironmentScenery.js', 'utf8');
   const game = readFileSync('src/game.js', 'utf8');
   assert.match(track, /reset\(distance = 0\)/);
   assert.match(track, /this\.segments\[i\]\.start = cycleStart \+ i \* C\.SEGMENT_LENGTH/);
-  assert.match(track, /prop\.z = distance \+ 50 \+ i \* 19/);
+  assert.match(track, /this\.environmentScenery\.reset\(distance, environmentIndex\)/);
+  assert.match(scenery, /prop\.z = distance \+ 50 \+ prop\.slot \* PROP_SPACING/);
   assert.match(game, /this\.track\.reset\(Math\.max\(0, this\.distance\)\)/,
     'each new heat explicitly resets the road and scenery ring');
   assert.match(game, /this\.track\.reset\(0\)/,
