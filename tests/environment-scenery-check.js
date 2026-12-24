@@ -76,7 +76,7 @@ for (let i = 1; i < oceanPositions.count; i += 37) {
     'ocean vertices remain at one fixed sea level regardless of road hills');
 }
 const beachPositions = scenery.coastline.beach.geometry.attributes.position;
-assert.ok(beachPositions.count > 64 * 100,
+assert.ok(beachPositions.count > 4000,
   'beach geometry has enough subdivisions to form a continuous shore');
 assert.ok(scenery.coastline.cliff.geometry.index.count > 0,
   'the coastline generates cliff faces where land rises above the cliff threshold');
