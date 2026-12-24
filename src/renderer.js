@@ -206,8 +206,11 @@ export class GameRenderer {
 
   render() {
     if (this.showcase?.active) {
-      this.renderer.setRenderTarget(null);
-      this.renderer.render(this.showcase.scene, this.showcase.camera);
+      if (typeof this.showcase.render === 'function') this.showcase.render(this.renderer);
+      else {
+        this.renderer.setRenderTarget(null);
+        this.renderer.render(this.showcase.scene, this.showcase.camera);
+      }
       return;
     }
     if (this.jumpMotionBlurEnabled) {
