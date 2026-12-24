@@ -53,7 +53,7 @@ assert.ok(html.includes('id="showcase-hint-dismiss"') && html.includes('id="show
 assert.ok(entry.includes("classList.add('vehicle-showcase-active')") && entry.includes("classList.remove('vehicle-showcase-active')"), 'Showroom state should be explicitly enabled and cleared');
 assert.ok(read('src/style.css').includes('#game.vehicle-showcase-active #hud') && read('src/style.css').includes('#game.vehicle-showcase-active #touch-controls'), 'Race HUD and mobile driving controls must be hidden during the showroom');
 assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
-assert.ok(html.includes('src/main.js?v=23'), 'new Bump & Jump bubble module invalidates cached app entry');
+assert.ok(html.includes('src/main.js?v=24'), 'new Bump & Jump bubble module invalidates cached app entry');
 assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
@@ -117,7 +117,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v38"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v39"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-intro.ogg"), 'Service worker should precache the soundtrack intro');
 assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-loop.ogg"), 'Service worker should precache the soundtrack loop');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
@@ -143,16 +143,21 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v38'), 'IROC and F40 previews should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v39'), 'IROC and F40 previews should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
-assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('loadRaceMusicBuffers()') && audio.includes('startLegacyMusic()'), 'Rendered race theme should load through AudioEngine with the legacy fallback retained');
+assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('loadRaceMusicBuffers()') && !audio.includes('this.startLegacyMusic()'), 'Rendered race theme should load through AudioEngine without restoring the replaced legacy song');
 assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
-assert.ok(game.includes('this.audio.startMusic();') && game.includes('this.audio.stopMusic();'), 'Bump & Jump should start and stop its soundtrack with the run lifecycle');
-assert.ok(game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.stopMusic();") && game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.startMusic();"), 'Music should pause and resume only in Bump & Jump');
-assert.ok(game.includes('this.audio.stopMusic();\n    const seed ='), 'Starting Cup mode should ensure Bump & Jump music is stopped');
-assert.ok(game.includes('startEndless() {\n    this.audio.stopMusic();'), 'Starting Endless mode should ensure Bump & Jump music is stopped');
-
-assert.ok(audio.includes('this.musicTempo = 160'), 'Bump & Jump retrowave soundtrack should run at 160 BPM');
-assert.ok(audio.includes('this.musicLoopBars = 128') && audio.includes('this.musicLoopDuration = this.musicLoopBars * 4 * 60 / this.musicTempo'), 'Soundtrack should use a 128-bar loop lasting 192 seconds at 160 BPM');
-assert.ok(audio.includes('const hooks = [') && audio.includes('const section = Math.floor(bar / 16)') && audio.includes('playMusicSweep('), 'Full song should include a melodic hook, eight evolving sections and build sweeps');
+assert.ok(game.includes('this.audio.startMusic();') && game.includes('this.audio.stopMusic();'), 'Every game mode should start and stop the shared soundtrack');
+const countdownStart = game.slice(game.indexOf("if (this.mode === 'countdown')"), game.indexOf("if (this.mode === 'running')"));
+const endlessStart = game.slice(game.indexOf('  startEndless()'), game.indexOf('  resetEndless()'));
+const bumpJumpStart = game.slice(game.indexOf('  startBumpJump()'), game.indexOf('  resetBumpJump()'));
+const pauseBlock = game.slice(game.indexOf('  pause()'), game.indexOf('  end()'));
+const resumeBlock = game.slice(game.indexOf('  resume()'), game.indexOf('  end()'));
+assert.ok(countdownStart.includes('this.audio.startMusic()'), 'Elimination Cup should start the shared soundtrack');
+assert.ok(endlessStart.includes('this.audio.startMusic()'), 'Endless should start the shared soundtrack');
+assert.ok(bumpJumpStart.includes('this.audio.startMusic()'), 'Bump & Jump should start the replacement soundtrack');
+assert.ok(pauseBlock.includes('this.audio.stopMusic()') && resumeBlock.includes('this.audio.startMusic()'), 'All modes should stop and resume music consistently');
+assert.ok(audio.includes("arcaderacer-race-theme-intro.ogg") && audio.includes("arcaderacer-race-theme-loop.ogg") && audio.includes('loopSource.loop = true'), 'Every mode should use the new rendered intro and looping soundtrack');
+assert.ok(!audio.includes('this.startLegacyMusic()'), 'The replaced Bump & Jump song must not return as a fallback');
+assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
