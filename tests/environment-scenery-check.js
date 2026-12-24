@@ -61,7 +61,7 @@ roadOffset += 25;
 scenery.refreshRoadAlignment();
 const alignmentAfter = new THREE.Matrix4();
 alignmentMesh.getMatrixAt(alignmentProp.slot, alignmentAfter);
-assert.equal(alignmentAfter.elements[12] - alignmentBefore.elements[12], 25,
+assert.ok(Math.abs(alignmentAfter.elements[12] - alignmentBefore.elements[12] - 25) < 1e-4,
   'scenery matrices refresh when the underlying road path changes');
 
 const initialZ = scenery.props[0].z;
