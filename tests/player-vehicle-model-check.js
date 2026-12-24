@@ -57,9 +57,8 @@ assert.ok(wheels.every(pivot =>
   pivot.userData.front === (pivot.position.z > 0) &&
   pivot.userData.wheelRadius === CONFIG.CAR.WHEEL_RADIUS),
   'all wheels use the established tire and pivot structure');
-assert.ok(wheels.every(pivot =>
-  pivot.userData.tire.children.some(child => child.geometry === pivot.userData.tire.children[0].geometry)),
-  'the wheel assemblies retain their child geometry');
+assert.ok(wheels.every(pivot => pivot.userData.tire.children.length === 7),
+  'each wheel uses the same hub, rim and five simple spokes');
 
 assert.ok(irocBounds.size.z > irocBounds.size.x,
   'the model has a sports-coupe lengthwise silhouette');
@@ -79,8 +78,8 @@ assert.equal(data.rootGroundOffset, CONFIG.CAR.ROOT_GROUND_OFFSET,
   'the model aligns to the existing road ground offset');
 assert.equal(data.brakeLights.length, 1,
   'there is one simple integrated high-mounted brake lamp');
-assert.equal(data.brakeLights[0], data.rearSpoilerStop || data.brakeLights[0],
-  'the brake lamp is a single defined model component');
+assert.equal(data.brakeLights[0], data.rearSpoilerStop,
+  'the brake lamp is the single defined spoiler stop-lamp component');
 
 const named = [];
 car.traverse(object => { if (object.name) named.push(object.name); });
