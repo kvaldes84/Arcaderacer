@@ -19,15 +19,21 @@ export function attachVehicleGeometryBounds(root) {
   const size = new THREE.Vector3();
   bounds.getSize(size);
   const roadSurfaceY = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
+  const min = bounds.min.toArray();
+  const max = bounds.max.toArray();
+  // Collision boxes stay centred on the vehicle root, so use the farther
+  // extent on either side to guarantee the complete body is enclosed.
+  const halfWidth = Math.max(Math.abs(min[0]), Math.abs(max[0]));
+  const halfLength = Math.max(Math.abs(min[2]), Math.abs(max[2]));
   const geometryBounds = Object.freeze({
-    min: Object.freeze(bounds.min.toArray()),
-    max: Object.freeze(bounds.max.toArray()),
-    width: size.x,
+    min: Object.freeze(min),
+    max: Object.freeze(max),
+    width: halfWidth * 2,
     height: size.y,
     heightAboveRoad: Math.max(0, bounds.max.y - roadSurfaceY),
-    length: size.z,
-    halfWidth: size.x / 2,
-    halfLength: size.z / 2
+    length: halfLength * 2,
+    halfWidth,
+    halfLength
   });
   root.userData.geometryBounds = geometryBounds;
   // Non-default models use their measured physical envelope in every mode.
