@@ -114,7 +114,7 @@ assert.ok(read('src/config.js').includes('LEVELS: Object.freeze(['), 'Bump & Jum
 assert.ok(read('src/config.js').includes('PLAN_INTERVAL_SECONDS: 0.10'), 'Bump & Jump AI planning cadence is centrally tunable');
 assert.ok(read('src/bump-jump/EnemyField.js').includes('disposeTrafficVehicleInstance(car.model)'), 'Bump & Jump cleanup releases per-instance vehicle resources');
 assert.ok(read('src/vehicles.js').includes('export function disposeTrafficVehicleInstance'), 'vehicle resource disposal is explicit and limited to owned resources');
-assert.ok(game.includes('this.bumpJumpEnemies?.pool || this.traffic.cars'), 'Expanded enemy pool is hidden when returning to title');
+assert.ok(game.includes('for (const car of this.bumpJumpEnemies?.pool || [])') && game.includes('for (const car of this.traffic.cars)'), 'Expanded enemy and traffic pools are hidden when returning to title');
 assert.ok(read('src/hud.js').includes('updateBumpJump({'), 'Bump & Jump HUD updates score, speed and distance without timer or marker data');
 assert.ok(read('src/style.css').includes('#game.bump-jump-mode .timer'), 'Bump & Jump hides the legacy timer and mile gate HUD');
 assert.ok(entry.includes("bindSettingsButton('open-settings'"), 'Title settings button should use the shared click and touch activation handler');
