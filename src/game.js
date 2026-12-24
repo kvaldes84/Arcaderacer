@@ -59,6 +59,7 @@ export class Game {
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
     this.audio = new AudioEngine();
+    this.onRunEnd = null;
 
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
@@ -609,6 +610,8 @@ export class Game {
     const finalResult = this.cup.finish();
     this.mode = 'final-result';
     this.hud.showFinalResult(finalResult.standings, finalResult.playerPlace, () => this.beginNewCup());
+    const playerStanding = finalResult.standings.find(entry => entry.id === 'player');
+    this.onRunEnd?.({ mode: 'ELIMINATION_CUP', score: playerStanding?.total || 0, distanceMeters: this.distance });
   }
 
   setPlayerVehicle(id) {
@@ -984,6 +987,7 @@ export class Game {
     this.best = Math.max(this.best, Math.floor(this.score));
     try { localStorage.setItem('neon-run-best', String(this.best)); } catch {}
     this.hud.showBumpJumpOver(this.score, miles, this.best, reason);
+    this.onRunEnd?.({ mode: 'BUMP_JUMP', score: Math.floor(this.score), distanceMeters: this.distance });
   }
 
   startEndless() {
@@ -1107,6 +1111,7 @@ export class Game {
       // Storage is optional; the run remains playable without it.
     }
     this.hud.showGameOver(this.score, miles, this.best);
+    this.onRunEnd?.({ mode: 'ENDLESS', score: Math.floor(this.score), distanceMeters: this.distance });
   }
 
   shouldTick() {

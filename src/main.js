@@ -1,3 +1,29 @@
+// Electron's legacy file:// origin uses a separate localStorage namespace.
+// The desktop host passes its existing key/value pairs on the first secure-origin
+// launch. Restore only missing keys so current values are never overwritten.
+function restoreLegacyStorageFromLaunchUrl() {
+  if (location.protocol !== 'arcaderacer:') return;
+  const encoded = new URLSearchParams(location.search).get('legacyStorage');
+  if (!encoded) return;
+  try {
+    let base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    base64 += '='.repeat((4 - base64.length % 4) % 4);
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+    const entries = JSON.parse(new TextDecoder().decode(bytes));
+    if (Array.isArray(entries)) {
+      for (const pair of entries) {
+        if (!Array.isArray(pair) || typeof pair[0] !== 'string' || typeof pair[1] !== 'string') continue;
+        if (localStorage.getItem(pair[0]) === null) localStorage.setItem(pair[0], pair[1]);
+      }
+    }
+    history.replaceState(null, '', location.pathname);
+  } catch (error) {
+    console.warn('Legacy local saves could not be migrated:', error);
+  }
+}
+restoreLegacyStorageFromLaunchUrl();
+
 async function boot() {
   // Update the service worker before loading modules so a previous cache cannot
   // keep an older game build active after a GitHub Pages deployment.
@@ -25,13 +51,14 @@ async function boot() {
     }
   }
 
-  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }, { VehicleShowcase }] = await Promise.all([
+  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }, { VehicleShowcase }, { HighScoresController }] = await Promise.all([
     import('./renderer.js'),
     import('./input.js'),
     import('./hud.js'),
     import('./game.js'),
     import('./config.js'),
-    import('./ui/VehicleShowcase.js')
+    import('./ui/VehicleShowcase.js'),
+    import('./high-scores/HighScoresController.js')
   ]);
 
   const container = document.getElementById('game');
@@ -39,6 +66,8 @@ async function boot() {
   const hud = new HUD();
   const input = new Input();
   const game = new Game(renderer, hud, input);
+  const highScores = new HighScoresController();
+  game.onRunEnd = run => highScores.offerRun(run);
   const $ = id => document.getElementById(id);
   const showcase = new VehicleShowcase(renderer, id => game.setPlayerVehicle(id));
   renderer.setShowcase(showcase);
@@ -187,6 +216,14 @@ async function boot() {
       closeSettings();
       return;
     }
+    if (highScores.isInitialsOpen) {
+      highScores.cancelInitials();
+      return;
+    }
+    if (highScores.isOpen) {
+      highScores.close();
+      return;
+    }
     if (!$('vehicle-showcase').classList.contains('hidden')) {
       closeVehicleSelection();
       return;
@@ -207,6 +244,7 @@ async function boot() {
       }
       return;
     }
+    if (highScores.handleControllerAction(action)) return;
     if (action.type === 'navigate') {
       if (game.mode !== 'running' && game.mode !== 'countdown') navigateMenu(action.direction);
       return;
@@ -356,6 +394,8 @@ async function boot() {
     $('start').classList.remove('hidden');
   }
   bindSettingsButton('vehicle-selection-button', openVehicleSelection);
+  bindSettingsButton('high-scores-button', () => highScores.open());
+  bindSettingsButton('high-scores-back', () => highScores.close());
   bindSettingsButton('vehicle-showcase-back', closeVehicleSelection);
   bindSettingsButton('showcase-select', () => showcase.selectCurrentVehicle());
   bindSettingsButton('showcase-hint-dismiss', () => showcase.setHintVisible(false));

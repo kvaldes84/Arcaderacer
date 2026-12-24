@@ -174,3 +174,23 @@ assert.ok(pauseBlock.includes('this.audio.stopMusic()') && resumeBlock.includes(
 assert.ok(audio.includes("arcaderacer-race-theme-intro.ogg") && audio.includes("arcaderacer-race-theme-loop.ogg") && audio.includes('loopSource.loop = true'), 'Every mode should use the new rendered intro and looping soundtrack');
 assert.ok(!audio.includes('this.startLegacyMusic()'), 'The replaced Bump & Jump song must not return as a fallback');
 assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
+
+const highScoresControllerSource = read('src/high-scores/HighScoresController.js');
+const highScoresServiceSource = read('src/high-scores/HighScoresService.js');
+const highScoresWorkerSource = read('worker/index.js');
+const highScoresCss = read('src/style.css');
+const highScoresWrangler = read('wrangler.toml');
+assert.ok(html.includes('id="high-scores-button"') && html.includes('id="high-scores"'), 'Title should expose a dedicated High Scores screen');
+assert.ok(html.includes('id="high-score-mode"') && html.includes('id="high-scores-table"'), 'High Scores screen should switch modes and render a leaderboard');
+assert.ok(html.includes('id="high-score-initial-0"') && html.includes('id="high-score-initials-confirm"'), 'Initials entry should provide three cycling letters and confirm');
+assert.ok(game.includes("mode: 'ELIMINATION_CUP'") && game.includes("mode: 'ENDLESS'") && game.includes("mode: 'BUMP_JUMP'"), 'Every gameplay mode should report its final score');
+assert.ok(highScoresControllerSource.includes('cycleLetter') && highScoresControllerSource.includes('confirmLetter'), 'Initials entry should support classic letter cycling');
+assert.ok(highScoresServiceSource.includes('SUBMISSION_QUEUE_KEY') && highScoresServiceSource.includes('HIGH_SCORES_REFRESH_INTERVAL_MS'), 'Client should cache boards and queue failed submissions');
+assert.ok(highScoresCss.includes('high-score-road') && highScoresCss.includes('prefers-reduced-motion'), 'Leaderboard animation must have a reduced-motion path');
+assert.ok(highScoresWorkerSource.includes('Access-Control-Allow-Origin') && highScoresWorkerSource.includes('MAX_BODY_BYTES'), 'Worker should enforce CORS and request-size limits');
+assert.ok(highScoresWrangler.includes('name = "arcaderacer-api"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
+assert.ok(packageJson.scripts.test.includes('high-scores-worker-check.js'), 'npm test should run the local Worker integration suite');
+assert.ok(worker.includes('neon-run-shell-v40'), 'Service worker cache should be invalidated for the new client modules');
+
+assert.ok(desktop.includes("scheme: 'arcaderacer'") && desktop.includes("loadURL('arcaderacer://app/index.html' + migrationQuery)"), 'Electron should use the exact secure origin allowed by the score API');
+assert.ok(entry.includes('restoreLegacyStorageFromLaunchUrl') && entry.includes('legacyStorage'), 'Secure Electron origin must preserve existing localStorage values');
