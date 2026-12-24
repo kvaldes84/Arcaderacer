@@ -7,6 +7,8 @@ import {
 
 const BOARD_CACHE_KEY = 'neon-run-global-high-scores-v1';
 const SUBMISSION_QUEUE_KEY = 'neon-run-high-score-queue-v1';
+const LAST_FETCH_ATTEMPT_KEY = 'neon-run-high-score-last-fetch-v1';
+const LAST_QUEUE_RETRY_KEY = 'neon-run-high-score-last-retry-v1';
 const MAX_QUEUE_SIZE = 20;
 
 function getStorage() {
@@ -53,6 +55,8 @@ export class HighScoresService {
     this.storage = storage;
     this.now = now;
     this.memoryQueue = [];
+    this.lastFetchAttemptAt = Number(safeRead(this.storage, LAST_FETCH_ATTEMPT_KEY, 0)) || 0;
+    this.lastQueueRetryAt = Number(safeRead(this.storage, LAST_QUEUE_RETRY_KEY, 0)) || 0;
   }
 
   get configured() {
@@ -86,9 +90,15 @@ export class HighScoresService {
     if (!this.configured) {
       return { available: false, configured: false, cached: !!cached, boards: cached?.boards || emptyBoards() };
     }
-    if (!force && cached && this.now() - cached.fetchedAt < HIGH_SCORES_REFRESH_INTERVAL_MS) {
+    const now = this.now();
+    if (!force && cached && now - cached.fetchedAt < HIGH_SCORES_REFRESH_INTERVAL_MS) {
       return { available: true, configured: true, cached: true, boards: cached.boards };
     }
+    if (!force && this.lastFetchAttemptAt && now - this.lastFetchAttemptAt < HIGH_SCORES_REFRESH_INTERVAL_MS) {
+      return { available: !!cached, configured: true, cached: !!cached, boards: cached?.boards || emptyBoards() };
+    }
+    this.lastFetchAttemptAt = now;
+    safeWrite(this.storage, LAST_FETCH_ATTEMPT_KEY, now);
     try {
       const response = await this.request('/scores', { method: 'GET', headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error('Leaderboard request failed: ' + response.status);
@@ -160,8 +170,15 @@ export class HighScoresService {
     return result;
   }
   async retryQueued() {
-    if (!this.configured) return { attempted: 0, accepted: 0 };
+    if (!this.configured) return { attempted: 0, accepted: 0, entries: [] };
     const queue = this.readQueue();
+    if (!queue.length) return { attempted: 0, accepted: 0, entries: [] };
+    const now = this.now();
+    if (this.lastQueueRetryAt && now - this.lastQueueRetryAt < HIGH_SCORES_REFRESH_INTERVAL_MS) {
+      return { attempted: 0, accepted: 0, entries: [] };
+    }
+    this.lastQueueRetryAt = now;
+    safeWrite(this.storage, LAST_QUEUE_RETRY_KEY, now);
     const remaining = [];
     let accepted = 0;
     const acceptedEntries = [];

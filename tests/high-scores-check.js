@@ -55,6 +55,38 @@ assert.equal(service.qualifies('ENDLESS', 101), true, 'a score above the tenth e
 assert.equal(service.qualifies('BUMP_JUMP', 10), true, 'boards are separated by mode');
 assert.equal(service.qualifies('ELIMINATION_CUP', 16), false, 'Cup scores cannot exceed the 15-point ruleset');
 
+let failedFetchCount = 0;
+const throttledFetch = new HighScoresService({
+  apiBaseUrl: 'https://throttled.example.test',
+  storage: new MemoryStorage(),
+  now: () => now,
+  fetchImpl: async () => { failedFetchCount++; throw new Error('offline'); }
+});
+await throttledFetch.fetchBoards();
+await throttledFetch.fetchBoards();
+assert.equal(failedFetchCount, 1, 'failed GET attempts must also be throttled');
+now += 180001;
+await throttledFetch.fetchBoards();
+assert.equal(failedFetchCount, 2, 'a failed GET may retry after the refresh interval');
+
+let retryPostCount = 0;
+const throttledQueue = new HighScoresService({
+  apiBaseUrl: 'https://queue.example.test',
+  storage: new MemoryStorage(),
+  now: () => now,
+  fetchImpl: async () => {
+    retryPostCount++;
+    return new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+  }
+});
+throttledQueue.queueSubmission({ mode: 'BUMP_JUMP', initials: 'ABC', score: 100, distanceMeters: 161 });
+await throttledQueue.retryQueued();
+await throttledQueue.retryQueued();
+assert.equal(retryPostCount, 1, 'queued submissions must not retry repeatedly on rapid screen opens');
+now += 180001;
+await throttledQueue.retryQueued();
+assert.equal(retryPostCount, 2, 'queued submissions retry after the throttle interval');
+
 const offline = new HighScoresService({
   apiBaseUrl: 'https://offline.example.test',
   storage: new MemoryStorage(),
