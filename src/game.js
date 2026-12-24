@@ -1,7 +1,11 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, RULESET, DIFFICULTY } from './config.js';
 import { Track, roadX, roadY } from './track.js';
-import { createCar, animateCar } from './vehicles.js';
+import { animateCar } from './vehicles.js';
+import {
+  createVehicleModel, createOpponentVehicleModel,
+  getSelectedVehicleId, setSelectedVehicleId
+} from './vehicles/VehicleCatalog.js';
 import { Traffic } from './traffic.js';
 import { Physics } from './physics.js';
 import { ChaseCamera } from './camera.js';
@@ -28,8 +32,11 @@ export class Game {
     this.camera = renderer.camera;
     this.track = new Track(this.scene);
     this.bumpJumpRoad = new BumpJumpRoadSystem(this.scene);
-    this.player = createCar(CONFIG.COLORS.PLAYER, 0);
+    this.playerVehicleId = getSelectedVehicleId();
+    this.playerVehicleModels = new Map();
+    this.player = createVehicleModel(this.playerVehicleId);
     this.player.userData.jumpBlurForeground = true;
+    this.playerVehicleModels.set(this.playerVehicleId, this.player);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
     // Bump & Jump owns a separate opponent pool so its spawned rivals never
@@ -207,7 +214,7 @@ export class Game {
       if (racer.isPlayer) continue;
       let model = this.npcModels.get(racer.id);
       if (!model) {
-        model = createCar(racer.livery, racer.style);
+        model = createOpponentVehicleModel(racer.vehicleModelId, racer.livery, racer.style);
         this.scene.add(model);
         this.npcModels.set(racer.id, model);
       }
@@ -594,6 +601,29 @@ export class Game {
     const finalResult = this.cup.finish();
     this.mode = 'final-result';
     this.hud.showFinalResult(finalResult.standings, finalResult.playerPlace, () => this.beginNewCup());
+  }
+
+  setPlayerVehicle(id) {
+    if (this.mode !== 'start') return false;
+    const selectedId = setSelectedVehicleId(id);
+    if (selectedId === this.playerVehicleId) return true;
+
+    let model = this.playerVehicleModels.get(selectedId);
+    if (!model) {
+      model = createVehicleModel(selectedId);
+      model.userData.jumpBlurForeground = true;
+      this.playerVehicleModels.set(selectedId, model);
+      this.scene.add(model);
+    }
+
+    if (this.player) this.player.visible = false;
+    model.position.set(0, 0, 0);
+    model.rotation.set(0, 0, 0);
+    model.scale.setScalar(1);
+    model.visible = true;
+    this.player = model;
+    this.playerVehicleId = selectedId;
+    return true;
   }
 
   returnToTitle() {
