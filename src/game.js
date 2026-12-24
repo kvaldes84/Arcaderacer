@@ -205,6 +205,7 @@ export class Game {
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
     this.track.setFixedEnvironment(next);
+    this.track.setNextMarker(1);
     this.track.reset(0);
     return next;
   }
