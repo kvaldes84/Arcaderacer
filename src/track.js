@@ -269,9 +269,14 @@ export class Track {
     this.scene.fog = new THREE.Fog(0xf6a78f, C.FOG_NEAR, C.FOG_FAR);
     this.horizon = new THREE.Group();
     this.scene.add(this.horizon);
-    const sun = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffe7a0 }));
-    sun.position.set(0, 90, 850);
-    this.horizon.add(sun);
+    // Keep the moon behind every environment's far mountain/skyline layer.
+    this.moon = new THREE.Mesh(
+      new THREE.SphereGeometry(48, 20, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffedc4, depthWrite: false })
+    );
+    this.moon.name = 'horizon-moon';
+    this.moon.position.set(0, 90, 1600);
+    this.horizon.add(this.moon);
   }
 
   buildRoad() {

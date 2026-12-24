@@ -7,6 +7,8 @@ const HIDDEN_SCALE = 0.001;
 const COAST_SEGMENT_LENGTH = 60;
 const COAST_SEGMENT_COUNT = 64;
 const CITY_BLOCK_COUNT = 160;
+const COAST_OCEAN_WIDTH = 180;
+const COAST_OCEAN_OFFSET = CONFIG.ROAD.BARRIER_CENTER + 24 + 24 + COAST_OCEAN_WIDTH / 2;
 const ENVIRONMENT_DEFINITIONS = Object.freeze([
   {
     id: 'coast',
@@ -213,29 +215,46 @@ function makeHorizonProfile(id, parent) {
   };
 
   if (id === 'islands') {
-    addInstances(new THREE.IcosahedronGeometry(1, 1), 0x777e83, 18, i => ({
-      x: (i - 8.5) * 78, y: 25 + (i % 4) * 5, z: 870 + (i % 3) * 90,
-      sx: 35 + (i % 5) * 7, sy: 24 + (i % 4) * 8, sz: 24 + (i % 6) * 6
-    }));
+    // Sparse high cloud clusters replace the old low boulder/island silhouettes.
+    addInstances(new THREE.IcosahedronGeometry(1, 1), 0xe6e8e8, 24, i => {
+      const cluster = Math.floor(i / 4);
+      const puff = i % 4;
+      const sy = 10 + (puff % 3) * 3;
+      return {
+        x: (cluster - 2.5) * 235 + (puff - 1.5) * 22,
+        y: 112 + (cluster % 3) * 8 + (puff % 2) * 5,
+        z: 900 + (cluster % 3) * 125,
+        sx: 28 + (puff % 2) * 10, sy, sz: 13 + (puff % 2) * 5
+      };
+    });
   } else if (id === 'mesas') {
     addInstances(new THREE.CylinderGeometry(1, 1.3, 1, 5), 0x9b6849, 15, i => ({
       x: (i - 7) * 95, y: 24 + (i % 3) * 10, z: 850 + (i % 4) * 115,
       sx: 45 + (i % 4) * 10, sy: 55 + (i % 3) * 16, sz: 45 + (i % 5) * 8
     }));
   } else if (id === 'ridge') {
-    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x536e68, 20, i => ({
-      x: (i - 9.5) * 75, y: 35 + (i % 5) * 8, z: 850 + (i % 4) * 100,
-      sx: 62 + (i % 3) * 8, sy: 90 + (i % 4) * 14, sz: 48 + (i % 5) * 8
-    }));
-    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x244f3d, 42, i => ({
-      x: (i - 20.5) * 34, y: 16 + (i % 4) * 5, z: 760 + (i % 3) * 42,
-      sx: 12 + (i % 3) * 3, sy: 35 + (i % 5) * 9, sz: 12 + (i % 4) * 3
-    }));
+    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x536e68, 20, i => {
+      const sy = 90 + (i % 4) * 14;
+      return {
+        x: (i - 9.5) * 75, y: sy / 2, z: 850 + (i % 4) * 100,
+        sx: 62 + (i % 3) * 8, sy, sz: 48 + (i % 5) * 8
+      };
+    });
+    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x244f3d, 42, i => {
+      const sy = 35 + (i % 5) * 9;
+      return {
+        x: (i - 20.5) * 34, y: sy / 2, z: 760 + (i % 3) * 42,
+        sx: 12 + (i % 3) * 3, sy, sz: 12 + (i % 4) * 3
+      };
+    });
   } else if (id === 'skyline') {
-    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x626a89, 54, i => ({
-      x: (i - 26.5) * 28, y: 25 + (i % 7) * 11, z: 820 + (i % 5) * 78,
-      sx: 22 + (i % 4) * 7, sy: 48 + (i % 8) * 12, sz: 20 + (i % 3) * 7
-    }));
+    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x626a89, 54, i => {
+      const sy = 48 + (i % 8) * 12;
+      return {
+        x: (i - 26.5) * 28, y: sy / 2, z: 820 + (i % 5) * 78,
+        sx: 22 + (i % 4) * 7, sy, sz: 20 + (i % 3) * 7
+      };
+    });
   } else if (id === 'peaks') {
     addInstances(new THREE.ConeGeometry(1, 1, 6), 0x9aaebc, 18, i => ({
       x: (i - 8.5) * 84, y: 50 + (i % 4) * 12, z: 840 + (i % 5) * 95,
@@ -319,7 +338,7 @@ export class EnvironmentScenery {
     const beachPositions = beachGeometry.getAttribute('position');
     for (let i = 0; i < beachPositions.count; i++) {
       const x = beachPositions.getX(i);
-      beachPositions.setY(i, -x / 48);
+      beachPositions.setY(i, 0);
     }
     beachPositions.needsUpdate = true;
     beachGeometry.computeVertexNormals();
@@ -330,45 +349,30 @@ export class EnvironmentScenery {
     beach.name = 'coast-sandy-shore';
     beach.frustumCulled = false;
 
-    const oceanGeometry = new THREE.PlaneGeometry(340, COAST_SEGMENT_LENGTH, 1, 1);
+    const oceanGeometry = new THREE.PlaneGeometry(COAST_OCEAN_WIDTH, COAST_SEGMENT_LENGTH, 12, 2);
     oceanGeometry.rotateX(-Math.PI / 2);
-    const waterMaterial = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `
-        #include <common>
-        uniform float uTime;
-        varying vec2 vUv;
-        varying float vWave;
-        void main() {
-          vUv = uv;
-          vec3 transformed = position;
-          float waveA = sin(position.x * 0.075 + position.z * 0.11 + uTime * 1.35) * 0.20;
-          float waveB = sin(position.x * 0.035 - position.z * 0.065 + uTime * 0.82) * 0.13;
-          vWave = waveA + waveB;
-          transformed.y += vWave;
-          vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(transformed, 1.0);
-          gl_Position = projectionMatrix * mvPosition;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        varying vec2 vUv;
-        varying float vWave;
-        void main() {
-          float ripple = sin(vUv.x * 86.0 + vUv.y * 47.0 + uTime * 1.7 + vWave * 4.0);
-          float foam = smoothstep(0.72, 0.96, ripple);
-          float depth = 0.30 + 0.22 * sin(vUv.x * 8.0 + vUv.y * 5.0 + uTime * 0.35);
-          vec3 deep = vec3(0.018, 0.20, 0.34);
-          vec3 shallow = vec3(0.035, 0.43, 0.53);
-          vec3 color = mix(deep, shallow, depth);
-          color = mix(color, vec3(0.60, 0.82, 0.82), foam * 0.16);
-          gl_FragColor = vec4(color, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-      depthWrite: true
+    const waterMaterial = new THREE.MeshStandardMaterial({
+      color: 0x12617b, roughness: 0.28, metalness: 0.08
     });
+    waterMaterial.onBeforeCompile = shader => {
+      shader.uniforms.uTime = { value: waterMaterial.userData.time || 0 };
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        '#include <common>\nuniform float uTime;\nvarying float vOceanWave;'
+      ).replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nfloat waveA = sin(position.x * 0.075 + position.z * 0.11 + uTime * 1.35) * 0.20;\nfloat waveB = sin(position.x * 0.035 - position.z * 0.065 + uTime * 0.82) * 0.13;\nvOceanWave = waveA + waveB;\ntransformed.y += vOceanWave;'
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <common>',
+        '#include <common>\nuniform float uTime;\nvarying float vOceanWave;'
+      ).replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\nfloat ripple = sin(vOceanWave * 18.0 + uTime * 1.7);\nfloat foam = smoothstep(0.62, 0.96, ripple);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.82, 0.86), foam * 0.24);\ndiffuseColor.rgb *= 0.90 + 0.10 * sin(uTime * 0.6 + vOceanWave * 5.0);'
+      );
+      waterMaterial.userData.shader = shader;
+    };
+    waterMaterial.customProgramCacheKey = () => 'coast-ocean-instanced-waves-v2';
     const ocean = new THREE.InstancedMesh(oceanGeometry, waterMaterial, COAST_SEGMENT_COUNT);
     ocean.name = 'coast-animated-ocean';
     ocean.frustumCulled = false;
@@ -386,7 +390,10 @@ export class EnvironmentScenery {
     const coast = this.coastline;
     if (!coast) return;
     coast.time += 1 / 60;
-    coast.waterMaterial.uniforms.uTime.value = coast.time;
+    coast.waterMaterial.userData.time = coast.time;
+    if (coast.waterMaterial.userData.shader) {
+      coast.waterMaterial.userData.shader.uniforms.uTime.value = coast.time;
+    }
     const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
     if (!force && segmentIndex === coast.segmentIndex) return;
     coast.segmentIndex = segmentIndex;
@@ -401,7 +408,7 @@ export class EnvironmentScenery {
 
       this.dummy.position.set(
         point.x + normalX * (CONFIG.ROAD.BARRIER_CENTER + 24),
-        point.y - 0.9,
+        point.y + 0.02,
         z + normalZ * (CONFIG.ROAD.BARRIER_CENTER + 24)
       );
       this.dummy.rotation.set(0, yaw, 0);
@@ -410,9 +417,9 @@ export class EnvironmentScenery {
       coast.beach.setMatrixAt(i, this.dummy.matrix);
 
       this.dummy.position.set(
-        point.x + normalX * (CONFIG.ROAD.BARRIER_CENTER + 48 + 170),
-        point.y - 1.4,
-        z + normalZ * (CONFIG.ROAD.BARRIER_CENTER + 48 + 170)
+        point.x + normalX * COAST_OCEAN_OFFSET,
+        point.y + 0.01,
+        z + normalZ * COAST_OCEAN_OFFSET
       );
       this.dummy.updateMatrix();
       coast.ocean.setMatrixAt(i, this.dummy.matrix);
