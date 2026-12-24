@@ -107,10 +107,15 @@ for (const prop of scenery.props) {
   const yaw = Math.atan2(next.x - previous.x, 6);
   const normalX = Math.cos(yaw);
   const normalZ = -Math.sin(yaw);
-  const signedOffset = (matrix.elements[12] - point.x) * normalX +
-    (matrix.elements[14] - prop.z) * normalZ;
-  assert.equal(Math.sign(signedOffset), prop.side,
-    'coast prop is placed on its assigned side of the road');
+  const dx = matrix.elements[12] - point.x;
+  const dz = matrix.elements[14] - prop.z;
+  const signedOffset = dx * normalX + dz * normalZ;
+  const alongRoadOffset = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  assert.ok(Math.abs(signedOffset) > 0, 'coast prop is offset from the road');
+  assert.ok(Math.abs(signedOffset * prop.side - prop.offset) < 1e-3,
+    'coast prop follows the same perpendicular shoreline alignment as beach and ocean');
+  assert.ok(Math.abs(alongRoadOffset) < 1e-3,
+    'coast prop does not drift along the road tangent on curves');
   if (prop.side < 0) {
     const footprint = Math.max(
       Math.abs(archetype.geometry.boundingBox.min.x),
@@ -118,8 +123,15 @@ for (const prop of scenery.props) {
       Math.abs(archetype.geometry.boundingBox.min.z),
       Math.abs(archetype.geometry.boundingBox.max.z)
     ) * prop.size;
-    assert.ok(Math.abs(signedOffset) + footprint < 59.5,
-      'shoreline props remain within the beach and cannot extend into the ocean');
+    const beachMinimum = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
+    assert.ok(Math.abs(signedOffset) - footprint > beachMinimum,
+      'shoreline prop footprint stays beyond the land-side beach boundary');
+    assert.ok(Math.abs(signedOffset) + footprint < beachMinimum + 48,
+      'shoreline prop footprint stays fully inside the beach and clear of the ocean');
+    const beachT = (Math.abs(signedOffset) - beachMinimum) / 48;
+    const expectedBeachY = point.y > 1.5 ? 0.015 : point.y + (0 - point.y) * beachT + 0.015;
+    assert.ok(Math.abs(matrix.elements[13] - expectedBeachY) < 1e-3,
+      'shoreline props rest on the sloped beach surface rather than the road elevation');
   }
 }
 const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
