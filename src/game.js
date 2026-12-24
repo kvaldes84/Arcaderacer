@@ -4,7 +4,7 @@ import { Track, roadX, roadY } from './track.js';
 import { animateCar } from './vehicles.js';
 import {
   createVehicleModel, createOpponentVehicleModel,
-  getSelectedVehicleId, setSelectedVehicleId
+  getSelectedVehicleId, setSelectedVehicleId, getSelectedPaintIndex, setSelectedPaintIndex
 } from './vehicles/VehicleCatalog.js';
 import { Traffic } from './traffic.js';
 import { Physics } from './physics.js';
@@ -34,10 +34,11 @@ export class Game {
     this.track = new Track(this.scene);
     this.bumpJumpRoad = new BumpJumpRoadSystem(this.scene);
     this.playerVehicleId = getSelectedVehicleId();
+    this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
     this.playerVehicleModels = new Map();
-    this.player = createVehicleModel(this.playerVehicleId);
+    this.player = createVehicleModel(this.playerVehicleId, { paintIndex: this.playerPaintIndex });
     this.player.userData.jumpBlurForeground = true;
-    this.playerVehicleModels.set(this.playerVehicleId, this.player);
+    this.playerVehicleModels.set(this.playerVehicleKey(this.playerVehicleId, this.playerPaintIndex), this.player);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
     this.traffic.setPlayerBounds(this.player.userData.vehicleBounds);
@@ -655,19 +656,21 @@ export class Game {
     this.onRunEnd?.({ mode: 'ELIMINATION_CUP', score: playerStanding?.total || 0, distanceMeters: this.distance });
   }
 
-  setPlayerVehicle(id) {
+  playerVehicleKey(id, paintIndex) { return id + ':' + paintIndex; }
+
+  setPlayerVehicle(id, paintIndex = getSelectedPaintIndex(id)) {
     if (this.mode !== 'start') return false;
     const selectedId = setSelectedVehicleId(id);
-    if (selectedId === this.playerVehicleId) return true;
-
-    let model = this.playerVehicleModels.get(selectedId);
+    const selectedPaintIndex = setSelectedPaintIndex(selectedId, paintIndex);
+    const key = this.playerVehicleKey(selectedId, selectedPaintIndex);
+    if (key === this.playerVehicleKey(this.playerVehicleId, this.playerPaintIndex)) return true;
+    let model = this.playerVehicleModels.get(key);
     if (!model) {
-      model = createVehicleModel(selectedId);
+      model = createVehicleModel(selectedId, { paintIndex: selectedPaintIndex });
       model.userData.jumpBlurForeground = true;
-      this.playerVehicleModels.set(selectedId, model);
+      this.playerVehicleModels.set(key, model);
       this.scene.add(model);
     }
-
     if (this.player) this.player.visible = false;
     model.position.set(0, 0, 0);
     model.rotation.set(0, 0, 0);
@@ -675,6 +678,7 @@ export class Game {
     model.visible = true;
     this.player = model;
     this.playerVehicleId = selectedId;
+    this.playerPaintIndex = selectedPaintIndex;
     this.traffic.setPlayerBounds(this.player.userData.vehicleBounds);
     return true;
   }
