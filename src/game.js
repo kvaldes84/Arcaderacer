@@ -67,6 +67,7 @@ export class Game {
     this.difficulty = 'NORMAL';
     this.selectedEnvironmentIndex = 0;
     this.cupEnvironmentIndices = null;
+    this.cupEnvironmentPrepared = false;
     try {
       const savedEnvironment = Number(localStorage.getItem('neon-run-location'));
       if (Number.isInteger(savedEnvironment) && savedEnvironment >= 0 &&
@@ -200,6 +201,7 @@ export class Game {
 
   prepareCupEnvironments(random = Math.random) {
     this.cupEnvironmentIndices = chooseCupEnvironments(CONFIG.ENVIRONMENTS.length, random);
+    this.cupEnvironmentPrepared = true;
     return [...this.cupEnvironmentIndices];
   }
 
@@ -229,10 +231,11 @@ export class Game {
   }
 
   beginNewCup() {
-    if (!Array.isArray(this.cupEnvironmentIndices) || this.cupEnvironmentIndices.length !== 3 ||
-        new Set(this.cupEnvironmentIndices).size !== 3) {
+    if (!this.cupEnvironmentPrepared || !Array.isArray(this.cupEnvironmentIndices) ||
+        this.cupEnvironmentIndices.length !== 3 || new Set(this.cupEnvironmentIndices).size !== 3) {
       this.prepareCupEnvironments();
     }
+    this.cupEnvironmentPrepared = false;
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
