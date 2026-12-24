@@ -36,6 +36,9 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
     assert.equal(item.mesh.count, 180, 'each archetype uses a fixed-size instanced pool');
     assert.ok(item.geometry.attributes.position.count > 0, item.id + ' has renderable geometry');
     assert.ok(item.geometry.boundingBox.min.y >= -0.15, item.id + ' does not sink materially below the ground plane');
+    const halfWidth = Math.max(Math.abs(item.geometry.boundingBox.min.x), Math.abs(item.geometry.boundingBox.max.x));
+    assert.ok(item.offset[0] >= CONFIG.ROAD.BARRIER_CENTER + halfWidth * item.scale[1] + 0.5,
+      item.id + ' remains clear of the road barrier at maximum scale');
   }
   scenery.setEnvironment(environmentIndex, environmentIndex * 1000);
   assert.equal(scenery.activeIndex, environmentIndex);
