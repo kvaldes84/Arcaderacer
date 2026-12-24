@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from '../src/config.js';
 import { EnvironmentScenery, ENVIRONMENT_DEFINITIONS } from '../src/EnvironmentScenery.js';
@@ -54,9 +55,25 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
 }
 
 scenery.setEnvironment(0, 0);
+const coastHorizon = scenery.horizonProfiles[0];
+assert.equal(coastHorizon.children[0].count, 24,
+  'coast distance scene contains sparse cloud puffs instead of low boulder silhouettes');
+const firstCloud = new THREE.Matrix4();
+coastHorizon.children[0].getMatrixAt(0, firstCloud);
+assert.ok(firstCloud.elements[13] > 100, 'coast clouds sit high in the sky');
 assert.equal(scenery.coastline.group.visible, true, 'the coast displays a dedicated shoreline and ocean');
 assert.equal(scenery.coastline.beach.count, 64, 'the beach uses a recycled instanced segment pool');
 assert.equal(scenery.coastline.ocean.count, 64, 'the animated ocean uses a recycled instanced segment pool');
+assert.ok(scenery.coastline.waterMaterial.isMeshStandardMaterial,
+  'ocean uses the standard instanced material path for reliable rendering');
+assert.equal(scenery.coastline.oceanGeometry.parameters.width, 180,
+  'ocean is positioned close enough to the shore to remain visible from the road');
+const oceanMatrix = new THREE.Matrix4();
+scenery.coastline.ocean.getMatrixAt(0, oceanMatrix);
+const oceanSegmentZ = -570;
+const expectedOceanY = Math.sin(oceanSegmentZ * 0.002) * 2 - CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.01;
+assert.ok(Math.abs(oceanMatrix.elements[13] - expectedOceanY) < 1e-4,
+  'ocean surface is above the terrain mesh rather than hidden beneath it');
 assert.ok(scenery.props.every(prop => prop.side === -1),
   'coast props remain on the land side opposite the ocean');
 const oceanTimeBefore = scenery.coastline.waterMaterial.uniforms.uTime.value;
@@ -64,10 +81,27 @@ scenery.update(1, 0);
 assert.ok(scenery.coastline.waterMaterial.uniforms.uTime.value > oceanTimeBefore,
   'ocean waves animate while the coast environment is active');
 
+const forestHorizon = scenery.horizonProfiles[2];
+for (const layer of forestHorizon.children) {
+  const matrix = new THREE.Matrix4();
+  layer.getMatrixAt(0, matrix);
+  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  assert.ok(Math.abs(matrix.elements[13] - scaleY / 2) < 1e-4,
+    'forest mountain and distant tree silhouettes sit on the horizon ground line');
+}
+
 scenery.setEnvironment(3, 1000);
 const city = scenery.environments[3];
 assert.equal(city.cityBlocks.mesh.count, 160, 'city has a separate dense building layer');
 assert.equal(city.group.visible, true, 'city building layer is visible with the city environment');
+const cityHorizon = scenery.horizonProfiles[3].children[0];
+const cityBuildingMatrix = new THREE.Matrix4();
+cityHorizon.getMatrixAt(0, cityBuildingMatrix);
+const cityBuildingHeight = Math.hypot(
+  cityBuildingMatrix.elements[4], cityBuildingMatrix.elements[5], cityBuildingMatrix.elements[6]
+);
+assert.ok(Math.abs(cityBuildingMatrix.elements[13] - cityBuildingHeight / 2) < 1e-4,
+  'distant city buildings are grounded instead of floating above the skyline base');
 const firstCityBlockZ = city.cityBlocks.props[0].z;
 scenery.update(firstCityBlockZ + 101, 3);
 assert.ok(city.cityBlocks.props[0].z > firstCityBlockZ,
@@ -93,6 +127,12 @@ assert.equal(scenery.props[0].z - scenery.props[179].z, 19,
 scenery.update(initialZ + scenery.ringLength * 2 + 150, scenery.activeIndex);
 assert.ok(scenery.props[0].z >= initialZ + scenery.ringLength * 2,
   'large distance advances recycle props until they are ahead of the player');
+
+const trackSource = readFileSync(new URL('../src/track.js', import.meta.url), 'utf8');
+assert.match(trackSource, /this\.moon\.position\.set\(0, 90, 1600\)/,
+  'moon is placed behind the farthest environment horizon geometry');
+assert.match(trackSource, /this\.horizon\.add\(this\.moon\)/,
+  'moon remains part of the shared background scene');
 
 scenery.reset(0, 0);
 assert.equal(scenery.activeIndex, 0);
