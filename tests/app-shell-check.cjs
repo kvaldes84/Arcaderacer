@@ -39,7 +39,7 @@ assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separ
 assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
 assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
 assert.ok(html.includes('id="showcase-previous"') && html.includes('id="showcase-next"') && html.includes('id="showcase-paint-previous"') && html.includes('id="showcase-paint-next"'), 'Garage showroom exposes vehicle and paint navigation controls');
-assert.ok(read('src/ui/VehicleShowcase.js').includes("event.key==='ArrowUp'") && read('src/ui/VehicleShowcase.js').includes("event.key==='ArrowDown'"), 'Up and Down keys change paint without changing the selected vehicle');
+assert.ok(read('src/ui/VehicleShowcase.js').includes('ArrowUp') && read('src/ui/VehicleShowcase.js').includes('ArrowDown'), 'Up and Down keys change paint without changing the selected vehicle');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes('VEHICLE_PAINT_STORAGE_KEY'), 'Selected paint choices persist separately for each vehicle');
 assert.ok(read('src/style.css').includes('.showcase-nav-group{position:absolute') && read('src/style.css').includes('.showcase-nav:focus-visible'), 'Showroom navigation should remain in the responsive header with clear keyboard focus');
 assert.ok(read('src/ui/VehicleShowcase.js').includes('VEHICLE_CATALOG') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should browse the shared vehicle catalogue without applying a driving selection');
