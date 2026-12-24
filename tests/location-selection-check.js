@@ -64,6 +64,10 @@ assert.match(track, /Math\.floor\(mile \/ 3\) % CONFIG\.ENVIRONMENTS\.length/,
   'the original distance-based environment rotation remains the fallback');
 assert.match(config, /name: 'COAST'[\s\S]*name: 'DESERT'[\s\S]*name: 'FOREST'[\s\S]*name: 'CITY'[\s\S]*name: 'SNOW'/,
   'the five selectable destinations match the existing environment registry');
+assert.match(css, /\.location-preview-art::after\{[^}]*top:84%;bottom:-22%/,
+  'large environment preview road begins at the base of its horizon artwork');
+assert.match(css, /\.location-card-art::after\{[^}]*top:90%;bottom:-35%/,
+  'small environment preview road begins at the base of its horizon artwork');
 assert.match(css, /@media\(max-width:720px\)/,
   'location cards reflow for mobile viewports');
 assert.match(css, /@media\(orientation:landscape\) and \(max-height:520px\)/,
