@@ -49,10 +49,10 @@ for (const id of vehicleIds) {
   measured.getSize(measuredSize);
   assert.ok(data.geometryBounds && data.vehicleBounds,
     id + ' exposes measured physical geometry and a gameplay collision envelope');
-  assert.ok(Math.abs(data.geometryBounds.halfWidth - measuredSize.x / 2) < 1e-6,
-    id + ' geometry width is measured from its physical body envelope');
-  assert.ok(Math.abs(data.geometryBounds.halfLength - measuredSize.z / 2) < 1e-6,
-    id + ' geometry length is measured from its physical body envelope');
+  assert.equal(data.geometryBounds.halfWidth, Math.max(Math.abs(measured.min.x), Math.abs(measured.max.x)),
+    id + ' geometry width encloses the body on both sides of the vehicle root');
+  assert.equal(data.geometryBounds.halfLength, Math.max(Math.abs(measured.min.z), Math.abs(measured.max.z)),
+    id + ' geometry length encloses the body at both ends of the vehicle root');
   assert.ok(Math.abs(data.geometryBounds.height - measuredSize.y) < 1e-6,
     id + ' geometry height is measured from its physical body envelope');
 
