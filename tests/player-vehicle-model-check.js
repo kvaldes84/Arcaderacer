@@ -58,8 +58,11 @@ const shellFront = Array.from({ length: 6 }, (_, i) => ({
   y: shellPositions.getY(shellFrontStart + i),
   z: shellPositions.getZ(shellFrontStart + i)
 }));
-assert.ok(shellFront.every(point => Math.abs(point.z - 2.10) < 0.001),
-  'the nose terminates in one continuous front body face');
+assert.ok(shellFront[0].z > shellFront[2].z &&
+  shellFront[2].z > shellFront[3].z,
+  'the nose face sweeps rearward from the lower bumper to the hood edge');
+assert.ok(shellFront[3].z < 2.0 && shellFront[0].z > 2.0,
+  'the front has a visible sleek upper setback instead of a vertical wall');
 assert.ok(shellFront[3].y > 0.75,
   'the hood remains high at the leading edge instead of dropping behind a fascia block');
 assert.ok(shellPositions.getY(5 * 6 + 3) >= shellFront[3].y,
@@ -73,6 +76,12 @@ car.traverse(object => {
 assert.ok(frontFeatureNames.includes('iroc-front-grille') &&
   frontFeatureNames.filter(name => name.startsWith('iroc-headlamp-lens-')).length === 4,
   'the grille and four lamps are separate inset details on the shell face');
+const grille = car.getObjectByName('iroc-front-grille');
+const headlamp = car.getObjectByName('iroc-headlamp-lens-1');
+assert.ok(grille.rotation.x < -0.6 && headlamp.rotation.x < -0.6,
+  'front details follow the rake of the slanted nose');
+assert.ok(headlamp.position.z < grille.position.z,
+  'headlamps sit higher and farther back along the swept nose than the grille');
 assert.equal(wheels.length, 4, 'four standard wheel pivots are present');
 assert.equal(frontWheels.length, 2, 'two front wheel pivots steer');
 assert.equal(rearWheels.length, 2, 'two rear wheel pivots remain fixed');
