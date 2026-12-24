@@ -132,7 +132,7 @@ function removeWindshieldShellFace(geometry) {
     const normalLength = Math.hypot(nx,ny,nz) || 1;
     const xs = [0,1,2].map(j => position.getX(i+j));
     const occupiesWindshieldOpening = [0,1,2].every(j =>
-      ys[j] > 1.15 && ys[j] < 1.76 && zs[j] > 0.35 && zs[j] < 0.96
+      ys[j] > 1.15 && ys[j] < 1.90 && zs[j] > 0.35 && zs[j] < 0.96
     );
     const spansWindshieldWidth = Math.min(...xs) < -0.80 && Math.max(...xs) > 0.80;
     const windshieldFace = occupiesWindshieldOpening && spansWindshieldWidth &&
