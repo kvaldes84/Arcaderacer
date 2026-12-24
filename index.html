@@ -80,6 +80,14 @@
         <div class="location-index" id="location-index" aria-live="polite">01 <span>/ 05</span></div>
       </header>
 
+      <section id="cup-route-preview" class="cup-route-preview hidden" aria-label="Randomly selected Cup heat environments">
+        <div id="cup-route-cards" class="cup-route-cards"></div>
+        <div class="cup-route-countdown">
+          <span id="cup-route-countdown-label">RACE STARTING IN 3 SECONDS</span>
+          <div class="cup-route-progress-track" aria-hidden="true"><span id="cup-route-progress"></span></div>
+        </div>
+      </section>
+
       <section id="location-preview" class="location-preview" data-environment="coast" aria-labelledby="location-name">
         <div class="location-preview-art" aria-hidden="true"></div>
         <div class="location-preview-shade" aria-hidden="true"></div>
@@ -323,6 +331,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=27"></script>
+<script type="module" src="./src/main.js?v=28"></script>
 </body>
 </html>

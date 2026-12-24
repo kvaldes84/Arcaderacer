@@ -13,6 +13,7 @@ import { Effects } from './effects.js';
 import { AudioEngine } from './audio.js';
 import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
+import { chooseCupEnvironments } from './scoring/CupEnvironmentRotation.js';
 import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
 import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
 import { BumpJumpController } from './bump-jump/JumpController.js';
@@ -65,6 +66,8 @@ export class Game {
     this.activeMode = CONFIG.MODE;
     this.difficulty = 'NORMAL';
     this.selectedEnvironmentIndex = 0;
+    this.cupEnvironmentIndices = null;
+    this.cupEnvironmentPrepared = false;
     try {
       const savedEnvironment = Number(localStorage.getItem('neon-run-location'));
       if (Number.isInteger(savedEnvironment) && savedEnvironment >= 0 &&
@@ -196,6 +199,12 @@ export class Game {
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
   }
 
+  prepareCupEnvironments(random = Math.random) {
+    this.cupEnvironmentIndices = chooseCupEnvironments(CONFIG.ENVIRONMENTS.length, random);
+    this.cupEnvironmentPrepared = true;
+    return [...this.cupEnvironmentIndices];
+  }
+
   setSelectedEnvironment(index) {
     const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
       ? index : 0;
@@ -222,7 +231,11 @@ export class Game {
   }
 
   beginNewCup() {
-    this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
+    if (!this.cupEnvironmentPrepared || !Array.isArray(this.cupEnvironmentIndices) ||
+        this.cupEnvironmentIndices.length !== 3 || new Set(this.cupEnvironmentIndices).size !== 3) {
+      this.prepareCupEnvironments();
+    }
+    this.cupEnvironmentPrepared = false;
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
@@ -293,6 +306,11 @@ export class Game {
 
   beginHeat(heat) {
     this.heatNumber = heat;
+    const environmentIndex = this.cupEnvironmentIndices?.[heat - 1];
+    if (!Number.isInteger(environmentIndex)) {
+      throw new Error(`Missing unique Cup environment for heat ${heat}.`);
+    }
+    this.track.setFixedEnvironment(environmentIndex);
     this.playerOut = false;
     this.heatRecorded = false;
     this.lastHeatResult = null;
