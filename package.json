@@ -25,6 +25,7 @@
     "files": [
       "index.html",
       "src/**/*",
+      "assets/**/*",
       "vendor/**/*",
       "electron/**/*",
       "package.json",
