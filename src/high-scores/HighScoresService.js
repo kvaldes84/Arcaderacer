@@ -169,12 +169,12 @@ export class HighScoresService {
     }
     return result;
   }
-  async retryQueued() {
+  async retryQueued({ force = false } = {}) {
     if (!this.configured) return { attempted: 0, accepted: 0, entries: [] };
     const queue = this.readQueue();
     if (!queue.length) return { attempted: 0, accepted: 0, entries: [] };
     const now = this.now();
-    if (this.lastQueueRetryAt && now - this.lastQueueRetryAt < HIGH_SCORES_REFRESH_INTERVAL_MS) {
+    if (!force && this.lastQueueRetryAt && now - this.lastQueueRetryAt < HIGH_SCORES_REFRESH_INTERVAL_MS) {
       return { attempted: 0, accepted: 0, entries: [] };
     }
     this.lastQueueRetryAt = now;

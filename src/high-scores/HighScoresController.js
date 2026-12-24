@@ -228,7 +228,7 @@ export class HighScoresController {
     this.pendingRun = null;
     this.showToast('SCORE QUEUED · SUBMITTING');
     // Submit in the background after the entry is safely queued locally.
-    void this.service.retryQueued().then(result => {
+    void this.service.retryQueued({ force: true }).then(result => {
       if (result.accepted > 0) {
         this.highlightEntry(result.entries[result.entries.length - 1]);
         this.showToast('GLOBAL SCORE SAVED');
