@@ -91,3 +91,22 @@ The current Camaro is being built as a Bright Red 1987 IROC-Z with the optional 
 - Four matching 16-inch five-spoke alloy wheels with consistent tyres, hubs, rims and arch lips.
 
 Primary reference: [1987 Chevrolet Camaro brochure](https://xr793.com/wp-content/uploads/2017/07/1987-Chevrolet-Camaro.pdf). It identifies the quad rectangular headlamps, IROC-Z 16-inch aluminium wheels, body-colour ground-effects panels, halogen fog lamps, sport mirrors, rear spoiler with integral high-mounted stop lamp, and IROC-specific trim.
+
+
+## 8. 1988 Ferrari F40 component target
+
+The next model is a bright-red, early-production 1988 road-going F40, not an F40 LM or later race conversion. Keep its defining exterior forms distinct and connected:
+
+- Low, broad wedge-shaped composite body with a very low, flat front clam and sharply tapered nose.
+- Closed, flush pop-up headlamp covers with the lamps beneath them; separate lower fog lamps and front air openings.
+- Low two-seat greenhouse: raked windshield, framed door glass, rear quarter glass, roof panel, A/B/C structure, and side mirrors.
+- Deep side air intakes behind the doors, with visible dark recesses and red body lips.
+- Rear engine cover and sloping rear screen with repeated horizontal louvres; distinct engine-cover ventilation slots.
+- Full-width high fixed rear wing with two supports and endplates.
+- Four separate round rear lamp lenses, two per side, above a dark rear grille and lower valance.
+- Matching five-spoke wheel faces, with visibly wider rear tyres and wheel package.
+- Bright red body, dark openings/trim, dark glazing, and restrained metallic wheel details.
+
+The chosen early road-car reference uses the standard 1988 body rather than LM aero/bodywork. The FIA historic homologation file supplies period exterior photographs and identifies the F40; the Museum of Modern Art's Ferrari exhibition catalogue records the production-era dimensions and documents the functional rear wing. References: [FIA historic homologation file](https://historicdb.fia.com/sites/default/files/car_attachment/1601077201/homologation_form_number_293_group_b.pdf), [MoMA — Designed for Speed: Three Automobiles by Ferrari](https://assets.moma.org/documents/moma_catalogue_411_300063104.pdf).
+
+The showcase model remains visual-only. It must use the established root/body convention, four independent wheel pivots, the shared wheel animation path, shadow, Bump & Jump reticle, driver-window anchor, actual-mesh component map, and the 4,497-triangle ceiling. Shared driving physics and mode behavior remain unchanged.
