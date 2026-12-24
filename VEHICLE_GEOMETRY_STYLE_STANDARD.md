@@ -1,10 +1,10 @@
 # Vehicle Geometry and Shared Stylization Standard
 
-This standard is the common geometric language for the four preview cars. It supplements `VEHICLE_COMPONENT_BLUEPRINT.md` and is mandatory for each model, including the Camaro, Ferrari F40, Mustang GT, and Bronco II.
+This document retains the common proportion rules for vehicle projects that use factory-derived dimensions. Those rules do not control the new IROC preview model: IROC is a stylized arcade coupe, not an attempt to reproduce a particular production Camaro.
 
-## 1. Shared style pass
+## 1. Optional shared style pass
 
-Apply these factors to factory reference dimensions before building/faceting any model. They are common multipliers, not individual visual tuning controls.
+For future vehicles that still use fixed design references, these are the common style-pass factors:
 
 | Parameter | Factor |
 |---|---:|
@@ -16,39 +16,38 @@ Apply these factors to factory reference dimensions before building/faceting any
 | Coupe roof height | ×1.00 |
 | Bronco II roof height only | ×1.02 |
 
-When shortening front and rear overhang, move the axles outward by the removed amount so the wheelbase grows accordingly. Rebuild the wheel arches after wheel diameter/track changes so tyre clearance is preserved. Keep the vehicle's natural tumblehome when widening its roof and beltline.
+When applying these factors, rebuild wheel arches to preserve tyre clearance. Keep the vehicle's natural tumblehome when widening its roof and beltline. IROC is not subject to these factory-dimension multipliers.
 
-Apply the pass before any body facets or crease work. Never change multipliers per vehicle to make one model look more attractive.
+## 2. Post-style targets retained for other vehicle projects
 
-## 2. Post-style proportion targets
-
-All ratios are measured against the post-style vehicle length.
+These ratios remain relevant only to their respective planned factory-inspired models. They do not define the IROC model.
 
 | Vehicle | Width / L | Height / L | Wheelbase / L | Wheel diameter / L | Relative length |
 |---|---:|---:|---:|---:|---:|
-| 1987 Camaro IROC-Z | 0.398 | 0.261 | 0.564 | 0.149 | 1.000 |
 | 1988 Ferrari F40 | 0.469 | 0.255 | 0.589 | 0.159 front / 0.168 rear | 0.908 |
 | 1989 Mustang GT 5.0 | 0.404 | 0.290 | 0.595 | 0.157 | 0.935 |
 | 1986 Ford Bronco II | 0.450 | 0.440 | 0.626 | 0.196 | 0.824 |
 
-Camaro front/rear track targets are 0.317L / 0.316L. The Bronco receives the only roof-height adjustment. The Ferrari retains the wider rear tyre/wheel package.
+The Bronco receives the only roof-height adjustment. The Ferrari retains the wider rear tyre/wheel package. No Camaro/IROC factory ratio table is maintained.
 
-## 3. Component-first modelling
+## 3. Component-first modelling principles
 
-Before creating meshes, establish the exact model year, generation, trim, body configuration, and factory/optional equipment. Build a component inventory covering the main shell, fascia and bumpers, grille/openings, headlamps and auxiliary lamps, windshield, door/quarter glazing, rear glass, cabin pillars/rails, roof structure, mirrors, rear fascia, tail lamps, brake lamps, spoiler, wheels, tires, arches, trim, and runtime anchors.
+Before creating meshes for a vehicle based on a real design, establish its intended generation and the major visual components: body shell, fascia, grille/openings, headlamps, windshield, side/rear glazing, roof structure, mirrors, rear lights, spoiler, wheels, tyres, arches, and running trim.
 
-Build the silhouette from measured stations/cross-sections with a consistent point count and a closed floor. The body surface must retain its main feature edges. Detail is separate geometry only after the large shell and glazing topology are correct. Glass requires complete frames and adjoining opaque body/cabin structure; lights need distinct housing, bezel, and lens placements. Build one canonical wheel assembly for all four corners, then apply axle-specific tire widths where required.
+Use the established player-car model conventions: a compact low-poly shell, small groups of box-built trim pieces, shared sloped coupe-glass geometry, connected cabin beams, common wheel geometry, four steering pivots, the existing shadow and the Bump & Jump ground reticle. Prioritize silhouette and recognizable large forms over tiny surface details.
 
 No badges, logos, manufacturer marks, or real licence plates.
 
-## 4. Camaro station source and implementation
+## 4. IROC model
 
-The 1987 Camaro IROC-Z follows the 17 mandatory longitudinal stations in the owner-provided `Camaro IROC-Z Remodel Brief`. The first five values in each row are the exact normalized station position, half-width, top height, beltline height, and sill height. Roof half-width is an additional model contour value used to construct the greenhouse. The source of truth is `src/vehicles/camaro-iroc-z.js`, in `RAW_STATIONS`.
+IROC is a Camaro IROC-Z-inspired arcade coupe. It is not a 1987 Camaro replica and does not use the former 17-station body loft, fixed factory dimensions, or exact post-style ratio targets.
 
-The body is generated as a single faceted loft mesh, with separate physical glazing, roof T-top structure, pillars, sail panels, fascia parts, lights, trim and running gear. The 3D showcase's Geometry Check uses orthographic side/front/top cameras and reports actual mesh measurements against post-style ratios. Its visual-review record is revision keyed and is not equivalent to formal geometry acceptance while an explicit specification conflict remains unresolved.
+Its visual cues are intentionally broad: a long low hood, wide planted body, sloped coupe greenhouse with dark T-top panels, squared front fascia, quad rectangular headlamps, dark lower ground effects, simple five-spoke wheels, a wide rear lamp panel and a modest rear spoiler. Build it with the same geometry and component approach as the existing player cars. Keep the model deliberately light and avoid excessive ornamentation.
+
+The model factory is \`src/vehicles.js\` (\`createIROC\`). The Garage Showcase label is simply \`IROC\`. Its dimensions are allowed to follow the established game chassis scale rather than a designer-imposed factory dimension sheet.
 
 ## 5. Acceptance
 
-A model must pass automated ratio, component, light, wheel-animation, anchor, shadow, physics-preservation, material-budget, and triangle-budget checks. The showcase's orthographic and turntable views are still subject to the owner's visual inspection. CI success does not count as visual approval. Do not start the next vehicle until the current model has been accepted at its visual gate.
+Automated checks verify the expected player-car structure, four wheel pivots, steering/spin animation, driver-window anchor, shadow, reticle, stop lamp, unchanged shared physics, and a deliberately modest triangle count. CI success does not count as visual approval. The owner must inspect the live Garage Showcase before the next vehicle-model task proceeds.
 
-Triangle budget is 4,497 per player vehicle (25% over the audited 3,598-triangle default). Shared player physics constants remain unchanged during the four visual-model tasks.
+The user-facing preview is not a gameplay vehicle selection. Task F and persistent vehicle selection remain separate work and must not be added as part of this model rebuild.
