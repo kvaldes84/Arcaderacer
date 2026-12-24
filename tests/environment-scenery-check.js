@@ -19,6 +19,7 @@ assert.deepEqual(ENVIRONMENT_DEFINITIONS.map(environment => environment.id),
 assert.equal(scenery.environments.length, 5);
 assert.equal(scenery.horizonProfiles.length, 5);
 assert.equal(scenery.props.length, 180, 'scenery uses a fixed-size recycled prop pool');
+assert.equal(scenery.ringLength, 180 * 19, 'the scenery recycle ring preserves uniform prop spacing');
 
 const expectedArchetypes = [
   ['palm', 'dune', 'coastal-rock'],
@@ -52,6 +53,9 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
 }
 
 const initialZ = scenery.props[0].z;
+scenery.update(initialZ + 101, scenery.activeIndex);
+assert.equal(scenery.props[0].z - scenery.props[179].z, 19,
+  'recycled first prop remains evenly spaced after the final prop');
 scenery.update(initialZ + scenery.ringLength * 2 + 150, scenery.activeIndex);
 assert.ok(scenery.props[0].z >= initialZ + scenery.ringLength * 2,
   'large distance advances recycle props until they are ahead of the player');
