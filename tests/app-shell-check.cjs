@@ -198,7 +198,7 @@ assert.ok(highScoresCss.includes('high-score-road') && highScoresCss.includes('p
 assert.ok(highScoresWorkerSource.includes('Access-Control-Allow-Origin') && highScoresWorkerSource.includes('MAX_BODY_BYTES'), 'Worker should enforce CORS and request-size limits');
 assert.ok(highScoresWrangler.includes('name = "arcaderacer"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
 assert.ok(packageJson.scripts.test.includes('high-scores-worker-check.js'), 'npm test should run the local Worker integration suite');
-assert.ok(worker.includes('neon-run-shell-v43'), 'Service worker cache should be invalidated for the new client modules');
+assert.ok(worker.includes('neon-run-shell-v44'), 'Service worker cache should be invalidated for the new client modules');
 
 assert.ok(desktop.includes("scheme: 'arcaderacer'") && desktop.includes("loadURL('arcaderacer://app/index.html' + migrationQuery)"), 'Electron should use the exact secure origin allowed by the score API');
 assert.ok(entry.includes('restoreLegacyStorageFromLaunchUrl') && entry.includes('legacyStorage'), 'Secure Electron origin must preserve existing localStorage values');
