@@ -284,7 +284,12 @@ export class Game {
       difficulty: this.difficulty,
       lockedInEnabled: this.lockedInEnabled,
       ruleset: RULESET,
-      roadXAt: roadX
+      roadXAt: roadX,
+      playerVehicleId: this.playerVehicleId,
+      playerVehicleBounds: this.player.userData.vehicleBounds,
+      vehicleBoundsByRacerId: Object.fromEntries(
+        [...this.npcModels].map(([id, model]) => [id, model.userData.vehicleBounds])
+      )
     });
     this.bindRaceEvents(this.raceSim);
     this.physics = this.raceSim.getPlayer().physics;
@@ -740,6 +745,7 @@ export class Game {
       : controls;
     const result = this.physics.update(dt, {
       ...physicsControls,
+      vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
       impactLateralResponse: CONFIG.BUMP_JUMP.COLLISIONS.IMPACT_LATERAL_RESPONSE
     });
     if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
@@ -781,14 +787,15 @@ export class Game {
       this.endBumpJump(roadHazardResult.reason || 'ROAD HAZARD');
       return;
     }
+    const playerBounds = this.player.userData.vehicleBounds;
     const playerState = {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
       lane: this.physics.lateral, prevLane: previousLateral,
-      halfLength: CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
-      halfWidth: CONFIG.CAR.BODY_HALF_WIDTH,
+      halfLength: playerBounds?.bumpHalfLength ?? CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      halfWidth: playerBounds?.bumpHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
       bottomHeight: jumpMotion.height || 0,
-      vehicleHeight: CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
+      vehicleHeight: playerBounds?.bumpHeight ?? CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
       physics: this.physics
     };
     const jumpInteractions = this.bumpJumpInteractions.update({
@@ -1012,7 +1019,10 @@ export class Game {
     const controls = this.input.update();
     const previous = this.distance;
     const previousLateral = this.physics.lateral;
-    const result = this.physics.update(dt, controls);
+    const result = this.physics.update(dt, {
+      ...controls,
+      vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH
+    });
     this.distance += this.physics.speed * dt;
     const miles = (this.distance - previous) / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.score += miles * CONFIG.SCORING.POINTS_PER_MILE * (1 + CONFIG.SCORING.SPEED_WEIGHT * result.ratio);
