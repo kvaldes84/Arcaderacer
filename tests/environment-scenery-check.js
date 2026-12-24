@@ -90,6 +90,19 @@ for (const layer of forestHorizon.children) {
     'forest mountain and distant tree silhouettes sit on the horizon ground line');
 }
 
+scenery.setEnvironment(2, 2000);
+const forest = scenery.environments[2];
+for (const prop of scenery.props) {
+  const archetype = forest.archetypes[prop.archetypeIndex];
+  const matrix = new THREE.Matrix4();
+  archetype.mesh.getMatrixAt(prop.slot, matrix);
+  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  const worldBottom = matrix.elements[13] + archetype.geometry.boundingBox.min.y * scaleY;
+  const expectedGround = Math.sin(prop.z * 0.002) * 2 - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+  assert.ok(Math.abs(worldBottom - expectedGround) < 1e-3,
+    'forest roadside props contact the actual ground mesh instead of floating');
+}
+
 scenery.setEnvironment(3, 1000);
 const city = scenery.environments[3];
 assert.equal(city.cityBlocks.mesh.count, 160, 'city has a separate dense building layer');
@@ -103,6 +116,12 @@ const cityBuildingHeight = Math.hypot(
 assert.ok(Math.abs(cityBuildingMatrix.elements[13] - cityBuildingHeight / 2) < 1e-4,
   'distant city buildings are grounded instead of floating above the skyline base');
 const firstCityBlockZ = city.cityBlocks.props[0].z;
+const cityBlockMatrix = new THREE.Matrix4();
+city.cityBlocks.mesh.getMatrixAt(0, cityBlockMatrix);
+const cityBlockHeight = Math.hypot(cityBlockMatrix.elements[4], cityBlockMatrix.elements[5], cityBlockMatrix.elements[6]);
+const cityBlockGround = Math.sin(firstCityBlockZ * 0.002) * 2 - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+assert.ok(Math.abs(cityBlockMatrix.elements[13] - cityBlockHeight / 2 - cityBlockGround) < 1e-3,
+  'midground city buildings rest on the terrain ground line');
 scenery.update(firstCityBlockZ + 101, 3);
 assert.ok(city.cityBlocks.props[0].z > firstCityBlockZ,
   'city buildings recycle ahead of the player without accumulating objects');
