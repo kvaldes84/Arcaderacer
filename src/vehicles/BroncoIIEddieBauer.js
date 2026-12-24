@@ -249,7 +249,7 @@ function makeWheel(root, wheels, owned, m, side, z, front) {
   wheels.push(pivot);
 }
 
-export function createBroncoII() {
+export function createBroncoII({ body: bodyColor = 0x74323a, secondary: lowerColor = 0xc8b99d } = {}) {
   const root=new THREE.Group();
   root.name='player-1989-ford-bronco-ii-eddie-bauer-4x4';
   const body=new THREE.Group();
@@ -257,7 +257,7 @@ export function createBroncoII() {
   body.position.y=BODY_LIFT;
   root.add(body);
   const m={
-    paint:mat(0x74323a,0.38,0.12), lower:mat(0xc8b99d,0.48,0.08),
+    paint:mat(bodyColor,0.38,0.12), lower:mat(lowerColor,0.48,0.08),
     accent:mat(bodyColor === lowerColor ? 0x9ba1a6 : 0xe8d9b8,0.42,0.08), accentDark:mat(bodyColor === lowerColor ? 0x62686d : 0x522c31,0.42,0.08),
     dark:mat(0x202329,0.58), black:mat(0x0b0e12,0.88),
     glass:mat(0x1d3039,0.20,0.08), chrome:mat(0xc4cbd0,0.25,0.72),
