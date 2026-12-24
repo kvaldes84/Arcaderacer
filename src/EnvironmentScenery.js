@@ -247,6 +247,11 @@ export class EnvironmentScenery {
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
     }));
+    if (CONFIG.ENVIRONMENTS.length !== ENVIRONMENT_DEFINITIONS.length ||
+      ENVIRONMENT_DEFINITIONS.some((definition, index) =>
+        CONFIG.ENVIRONMENTS[index]?.prop !== definition.id)) {
+      throw new Error('Environment scenery definitions must match CONFIG.ENVIRONMENTS order and IDs');
+    }
     this.environments = ENVIRONMENT_DEFINITIONS.map(definition => this.createEnvironment(definition));
     this.horizonProfiles = ENVIRONMENT_DEFINITIONS.map(definition =>
       makeHorizonProfile(definition.horizon, this.horizonParent)
