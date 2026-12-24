@@ -19,6 +19,12 @@ assert.equal(manifest.start_url, './', 'PWA start URL should be relative for pro
 assert.ok(html.includes('rel="manifest"'), 'HTML should link the PWA manifest');
 assert.ok(html.includes('apple-mobile-web-app-capable'), 'HTML should include iOS home-screen metadata');
 assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated settings screen');
+assert.ok(html.includes('id="quit-to-main-menu"') && html.includes('QUIT TO MAIN MENU'), 'The shared pause screen should expose a quit-to-main-menu action in every mode');
+assert.ok(entry.includes("bindSettingsButton('quit-to-main-menu', quitToMainMenu)"), 'Quit-to-menu should use the existing mobile-safe menu-button activation path');
+const returnToTitleBlock = game.slice(game.indexOf('  returnToTitle() {'), game.indexOf('  startBumpJump() {'));
+assert.ok(returnToTitleBlock.includes("this.mode = 'start'") && returnToTitleBlock.includes('this.audio.stopMusic()') && returnToTitleBlock.includes('this.input.clear()') && returnToTitleBlock.includes('this.hud.showStart()'), 'Quitting a paused run should stop the mode, clear active input, and restore the main menu');
+const sharedPauseBlock = game.slice(game.indexOf('  pause() {'), game.indexOf('  resume() {'));
+assert.ok(sharedPauseBlock.includes("this.mode = 'paused'") && sharedPauseBlock.includes('this.hud.showPaused()'), 'All game modes must continue using the shared pause screen');
 assert.ok(html.includes('id="controller-help"') && html.includes('id="controller-help-button"'), 'Controller help should be reachable from settings');
 assert.ok(html.includes('id="controller-test"') && html.includes('id="controller-test-button"'), 'A live controller diagnostic screen should be reachable from settings');
 assert.ok(read('src/gamepad.js').includes('getDiagnostics()'), 'Gamepad API diagnostics should expose poll errors, ids, mapping and raw inputs');
@@ -66,7 +72,7 @@ assert.ok(html.includes('id="showcase-hint-dismiss"') && html.includes('id="show
 assert.ok(entry.includes("classList.add('vehicle-showcase-active')") && entry.includes("classList.remove('vehicle-showcase-active')"), 'Showroom state should be explicitly enabled and cleared');
 assert.ok(read('src/style.css').includes('#game.vehicle-showcase-active #hud') && read('src/style.css').includes('#game.vehicle-showcase-active #touch-controls'), 'Race HUD and mobile driving controls must be hidden during the showroom');
 assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
-assert.ok(html.includes('src/main.js?v=25'), 'new Bump & Jump bubble module invalidates cached app entry');
+assert.ok(html.includes('src/main.js?v=26'), 'new Bump & Jump bubble module invalidates cached app entry');
 assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
@@ -130,7 +136,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v40"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v41"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-intro.ogg"), 'Service worker should precache the soundtrack intro');
 assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-loop.ogg"), 'Service worker should precache the soundtrack loop');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
