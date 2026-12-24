@@ -416,6 +416,7 @@ async function boot() {
       option.setAttribute('aria-pressed', String(selected));
     }
     const isBumpJump = pendingLocationMode === 'BUMP_JUMP';
+    $('location-screen').querySelector('.location-header small').textContent = 'NEON RUN · WORLD SELECT';
     $('location-heading').textContent = 'CHOOSE YOUR LOCATION';
     $('location-mode-label').textContent = isBumpJump
       ? 'BUMP & JUMP · ENDLESS SCORE ATTACK'
@@ -438,6 +439,7 @@ async function boot() {
     $('location-screen').classList.remove('hidden');
     $('location-screen').classList.add('cup-route-preview-active');
     $('location-index').classList.add('hidden');
+    $('location-screen').querySelector('.location-header small').textContent = 'NEON RUN · CUP TOUR';
     $('location-heading').textContent = 'YOUR CUP ROUTE';
     $('location-mode-label').textContent = 'THREE HEATS · THREE DISTINCT LOCATIONS';
 
