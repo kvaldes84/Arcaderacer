@@ -232,6 +232,8 @@ export class Track {
   constructor(scene) {
     this.scene = scene;
     this.distance = 0;
+    // A selected environment overrides distance-based rotation for fixed-location modes.
+    this.fixedEnvironmentIndex = null;
     this.theme = -1;
     this.nextMarkerZ = CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.segments = [];
@@ -376,6 +378,17 @@ export class Track {
     this.scene.add(this.gate);
   }
 
+  setFixedEnvironment(index = null) {
+    if (index === null) {
+      this.fixedEnvironmentIndex = null;
+      return;
+    }
+    if (!Number.isInteger(index) || index < 0 || index >= CONFIG.ENVIRONMENTS.length) {
+      throw new RangeError('Invalid fixed environment index');
+    }
+    this.fixedEnvironmentIndex = index;
+  }
+
   applyTheme(index) {
     if (index === this.theme) return;
     this.theme = index;
@@ -455,7 +468,8 @@ export class Track {
     // only advances segments and props, so a new heat must explicitly rewind them.
     this.theme = -1;
     const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
-    const environmentIndex = Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length;
+    const environmentIndex = this.fixedEnvironmentIndex ??
+      (Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
     this.environmentScenery.reset(distance, environmentIndex);
     this.applyTheme(environmentIndex);
     this.update(distance);
@@ -539,7 +553,8 @@ export class Track {
     this.updateGround();
     this.horizon.position.z = distance;
     const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
-    const environmentIndex = Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length;
+    const environmentIndex = this.fixedEnvironmentIndex ??
+      (Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
     this.applyTheme(environmentIndex);
     this.environmentScenery.update(distance, environmentIndex);
     this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);

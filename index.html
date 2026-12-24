@@ -69,6 +69,72 @@
     </div>
   </div>
 
+  <div id="location-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="location-heading">
+    <div class="location-panel">
+      <header class="location-header">
+        <div>
+          <small>NEON RUN · WORLD SELECT</small>
+          <h2 id="location-heading">CHOOSE YOUR LOCATION</h2>
+          <p id="location-mode-label">ELIMINATION CUP · THREE HEATS</p>
+        </div>
+        <div class="location-index" id="location-index" aria-live="polite">01 <span>/ 05</span></div>
+      </header>
+
+      <section id="location-preview" class="location-preview" data-environment="coast" aria-labelledby="location-name">
+        <div class="location-preview-art" aria-hidden="true"></div>
+        <div class="location-preview-shade" aria-hidden="true"></div>
+        <div class="location-preview-copy">
+          <small>SELECTED DESTINATION</small>
+          <h3 id="location-name">COAST</h3>
+          <p id="location-description">Sunlit shoreline roads, open water and rugged coastal edges.</p>
+          <span id="location-landmark">THE PACIFIC COAST</span>
+        </div>
+        <div class="location-preview-stamp" aria-hidden="true">REGION <b id="location-stamp-number">01</b></div>
+      </section>
+
+      <div class="location-options-heading">
+        <strong>SELECT A REGION</strong>
+        <span>ONE LOCATION · YOUR ENTIRE RUN</span>
+      </div>
+      <div class="location-options" role="group" aria-label="Available racing locations">
+        <button id="location-coast" class="location-option is-selected" type="button" data-environment-index="0" aria-pressed="true">
+          <span class="location-card-art coast" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>COAST</b><small>SHORELINE DRIVE</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-desert" class="location-option" type="button" data-environment-index="1" aria-pressed="false">
+          <span class="location-card-art desert" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>DESERT</b><small>RED ROCK COUNTRY</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-forest" class="location-option" type="button" data-environment-index="2" aria-pressed="false">
+          <span class="location-card-art forest" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>FOREST</b><small>EVERGREEN PASS</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-city" class="location-option" type="button" data-environment-index="3" aria-pressed="false">
+          <span class="location-card-art city" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>CITY</b><small>NEON BOULEVARD</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-snow" class="location-option" type="button" data-environment-index="4" aria-pressed="false">
+          <span class="location-card-art snow" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>SNOW</b><small>ALPINE HIGHWAY</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+
+      <footer class="location-footer">
+        <p id="location-run-rule">The selected location stays active for all three heats.</p>
+        <p id="location-error" class="location-error hidden" role="alert"></p>
+        <div class="location-actions">
+          <button id="location-back" class="secondary-button" type="button">BACK</button>
+          <button id="location-start" type="button">START CUP</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
   <div id="vehicle-showcase" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="vehicle-showcase-title">
     <div id="showcase-rotate-surface" aria-label="Hold and drag to rotate the vehicle">
       <div class="showcase-header">
@@ -257,6 +323,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=26"></script>
+<script type="module" src="./src/main.js?v=27"></script>
 </body>
 </html>

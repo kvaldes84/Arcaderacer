@@ -221,6 +221,10 @@ async function boot() {
       $('controller-help-button').focus?.({ preventScroll: true });
       return;
     }
+    if (!$('location-screen').classList.contains('hidden')) {
+      closeLocationSelection();
+      return;
+    }
     if (!$('settings').classList.contains('hidden')) {
       closeSettings();
       return;
@@ -349,7 +353,10 @@ async function boot() {
     if (!input.userGestureReady) return;
     button.disabled = true;
     try {
-      if (mode !== 'ENDLESS') game.setDifficulty($('difficulty').value);
+      if (mode !== 'ENDLESS') {
+        game.setDifficulty($('difficulty').value);
+        game.setSelectedEnvironment(selectedLocationIndex);
+      }
       await game.start(mode);
       last = performance.now();
       accumulator = 0;
@@ -364,9 +371,71 @@ async function boot() {
         $('start').querySelector('div').append(message);
       }
       message.textContent = 'Unable to start. Check audio availability and try again.';
+      if (mode !== 'ENDLESS') {
+        const locationError = $('location-error');
+        if (locationError) {
+          locationError.textContent = message.textContent;
+          locationError.classList.remove('hidden');
+        }
+      }
     } finally {
       button.disabled = false;
     }
+  }
+
+  const locationDetails = [
+    { id: 'coast', name: 'COAST', description: 'Sunlit shoreline roads, open water and rugged coastal edges.', landmark: 'THE PACIFIC COAST' },
+    { id: 'desert', name: 'DESERT', description: 'Wide-open desert highways framed by red rock mesas and dry country.', landmark: 'RED ROCK COUNTRY' },
+    { id: 'forest', name: 'FOREST', description: 'A winding evergreen route through dense pines, rocky shoulders and distant ridgelines.', landmark: 'EVERGREEN PASS' },
+    { id: 'city', name: 'CITY', description: 'A fast urban boulevard beneath a layered skyline and glowing city lights.', landmark: 'NEON BOULEVARD' },
+    { id: 'snow', name: 'SNOW', description: 'A crisp alpine highway surrounded by snow-covered peaks and winter forest.', landmark: 'ALPINE HIGHWAY' }
+  ];
+  let pendingLocationMode = 'ELIMINATION_CUP';
+  let selectedLocationIndex = game.selectedEnvironmentIndex;
+
+  function updateLocationSelection(index) {
+    const safeIndex = Number.isInteger(index) && index >= 0 && index < locationDetails.length ? index : 0;
+    selectedLocationIndex = game.setSelectedEnvironment(safeIndex);
+    const location = locationDetails[selectedLocationIndex];
+    const preview = $('location-preview');
+    preview.dataset.environment = location.id;
+    $('location-name').textContent = location.name;
+    $('location-description').textContent = location.description;
+    $('location-landmark').textContent = location.landmark;
+    $('location-index').innerHTML = String(selectedLocationIndex + 1).padStart(2, '0') + ' <span>/ 05</span>';
+    $('location-stamp-number').textContent = String(selectedLocationIndex + 1).padStart(2, '0');
+    for (let i = 0; i < locationDetails.length; i++) {
+      const option = $('location-' + locationDetails[i].id);
+      const selected = i === selectedLocationIndex;
+      option.classList.toggle('is-selected', selected);
+      option.setAttribute('aria-pressed', String(selected));
+    }
+    const isBumpJump = pendingLocationMode === 'BUMP_JUMP';
+    $('location-heading').textContent = 'CHOOSE YOUR LOCATION';
+    $('location-mode-label').textContent = isBumpJump
+      ? 'BUMP & JUMP · ENDLESS SCORE ATTACK'
+      : 'ELIMINATION CUP · THREE HEATS';
+    $('location-run-rule').textContent = isBumpJump
+      ? 'This location stays active for the entire run. One crash ends the run.'
+      : 'The selected location stays active for all three heats.';
+    $('location-start').textContent = isBumpJump ? 'START BUMP & JUMP' : 'START CUP';
+    $('location-error').classList.add('hidden');
+    $('location-error').textContent = '';
+  }
+
+  function openLocationSelection(mode) {
+    pendingLocationMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : 'ELIMINATION_CUP';
+    $('start').classList.add('hidden');
+    $('location-screen').classList.remove('hidden');
+    updateLocationSelection(game.selectedEnvironmentIndex);
+    $('location-' + locationDetails[selectedLocationIndex].id).focus?.({ preventScroll: true });
+  }
+
+  function closeLocationSelection() {
+    $('location-screen').classList.add('hidden');
+    $('start').classList.remove('hidden');
+    const returnButton = pendingLocationMode === 'BUMP_JUMP' ? $('bump-jump-button') : $('start-button');
+    returnButton.focus?.({ preventScroll: true });
   }
 
   let settingsReturnScreen = 'start';
@@ -403,6 +472,11 @@ async function boot() {
     $('start').classList.remove('hidden');
   }
   bindSettingsButton('vehicle-selection-button', openVehicleSelection);
+  for (let index = 0; index < locationDetails.length; index++) {
+    bindSettingsButton('location-' + locationDetails[index].id, () => updateLocationSelection(index));
+  }
+  bindSettingsButton('location-back', closeLocationSelection);
+  bindSettingsButton('location-start', () => startGame($('location-start'), pendingLocationMode));
   bindSettingsButton('high-scores-button', () => highScores.open());
   bindSettingsButton('high-scores-back', () => highScores.close());
   bindSettingsButton('vehicle-showcase-back', closeVehicleSelection);
@@ -421,9 +495,9 @@ async function boot() {
     try { localStorage.setItem('neon-run-quality', quality); } catch {}
   });
 
-  $('start-button').addEventListener('click', () => startGame($('start-button'), CONFIG.MODE));
+  $('start-button').addEventListener('click', () => openLocationSelection(CONFIG.MODE));
   $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
-  $('bump-jump-button').addEventListener('click', () => startGame($('bump-jump-button'), 'BUMP_JUMP'));
+  $('bump-jump-button').addEventListener('click', () => openLocationSelection('BUMP_JUMP'));
   $('bump-jump-restart').addEventListener('click', () => startGame($('bump-jump-restart'), 'BUMP_JUMP'));
   $('bump-jump-title').addEventListener('click', () => game.returnToTitle());
   $('restart').addEventListener('click', () => startGame($('restart'), 'ENDLESS'));
