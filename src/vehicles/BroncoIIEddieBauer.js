@@ -3,9 +3,10 @@ import { CONFIG } from '../config.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const HALF_WIDTH = 0.865;
-const TIRE_RADIUS = 0.3445;
-const TIRE_WIDTH = 0.205;
-const WHEEL_Y = CONFIG.CAR.WHEEL_CENTER_Y - 0.02;
+const TIRE_RADIUS = 0.44;
+const TIRE_WIDTH = 0.25;
+const BODY_LIFT = TIRE_RADIUS - 0.3445;
+const WHEEL_Y = CONFIG.CAR.WHEEL_CENTER_Y - 0.02 + BODY_LIFT;
 const FRONT_Z = 1.19;
 const REAR_Z = -1.20;
 const FRONT_TRACK = 56.7 * 0.0254;
@@ -62,11 +63,11 @@ function bodyProfile() {
   const s = new THREE.Shape();
   s.moveTo(-2.10, 0.32);
   s.lineTo(-1.66, 0.32);
-  s.bezierCurveTo(-1.62, 0.68, -1.46, 0.82, -1.20, 0.83);
-  s.bezierCurveTo(-0.94, 0.82, -0.77, 0.68, -0.74, 0.32);
+  s.bezierCurveTo(-1.62, 0.68, -1.46, 0.85, -1.20, 0.86);
+  s.bezierCurveTo(-0.94, 0.85, -0.77, 0.68, -0.74, 0.32);
   s.lineTo(0.73, 0.32);
-  s.bezierCurveTo(0.77, 0.68, 0.94, 0.82, 1.19, 0.83);
-  s.bezierCurveTo(1.45, 0.82, 1.62, 0.68, 1.66, 0.32);
+  s.bezierCurveTo(0.77, 0.68, 0.94, 0.85, 1.19, 0.86);
+  s.bezierCurveTo(1.45, 0.85, 1.62, 0.68, 1.66, 0.32);
   s.lineTo(1.96, 0.32);
   s.lineTo(1.96, 0.94);
   s.lineTo(1.80, 1.12);
@@ -85,11 +86,11 @@ function lowerAccentProfile() {
   const s = new THREE.Shape();
   s.moveTo(-2.08,0.34);
   s.lineTo(-1.66,0.34);
-  s.bezierCurveTo(-1.62,0.68,-1.46,0.82,-1.20,0.83);
-  s.bezierCurveTo(-0.94,0.82,-0.77,0.68,-0.74,0.34);
+  s.bezierCurveTo(-1.62,0.68,-1.46,0.85,-1.20,0.86);
+  s.bezierCurveTo(-0.94,0.85,-0.77,0.68,-0.74,0.34);
   s.lineTo(0.73,0.34);
-  s.bezierCurveTo(0.77,0.68,0.94,0.82,1.19,0.83);
-  s.bezierCurveTo(1.45,0.82,1.62,0.68,1.66,0.34);
+  s.bezierCurveTo(0.77,0.68,0.94,0.85,1.19,0.86);
+  s.bezierCurveTo(1.45,0.85,1.62,0.68,1.66,0.34);
   s.lineTo(1.94,0.34);
   s.lineTo(1.94,0.84);
   s.lineTo(-2.08,0.84);
@@ -125,9 +126,9 @@ function wheelArchLip(parent, side, centerZ, name, materials, owned) {
   const x = side * (HALF_WIDTH + 0.012);
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(x,0.35,centerZ+0.46),
-    new THREE.Vector3(x,0.67,centerZ+0.34),
-    new THREE.Vector3(x,0.82,centerZ),
-    new THREE.Vector3(x,0.67,centerZ-0.34),
+    new THREE.Vector3(x,0.69,centerZ+0.34),
+    new THREE.Vector3(x,0.85,centerZ),
+    new THREE.Vector3(x,0.69,centerZ-0.34),
     new THREE.Vector3(x,0.35,centerZ-0.46)
   ]);
   const g = new THREE.TubeGeometry(curve,14,0.021,3,false);
@@ -156,7 +157,7 @@ function makeWheel(root, wheels, owned, m, side, z, front) {
   hubG.rotateZ(Math.PI/2);
   const spokeG = new THREE.BoxGeometry(0.026,0.145,0.042);
   const lugG = new THREE.CircleGeometry(0.014,5);
-  const sidewallG = new THREE.TorusGeometry(0.295,0.006,2,10);
+  const sidewallG = new THREE.TorusGeometry(0.39,0.006,2,10);
   sidewallG.rotateY(Math.PI/2);
   owned.push(tireG,rimG,dishG,hubG,spokeG,lugG,sidewallG);
 
@@ -204,6 +205,7 @@ export function createBroncoII() {
   root.name='player-1989-ford-bronco-ii-eddie-bauer-4x4';
   const body=new THREE.Group();
   body.name='bronco-sprung-body';
+  body.position.y=BODY_LIFT;
   root.add(body);
   const m={
     paint:mat(0x74323a,0.38,0.12), lower:mat(0xc8b99d,0.48,0.08),
@@ -266,7 +268,7 @@ export function createBroncoII() {
   for(const side of [-1,1]) beam(body,'bronco-front-bumper-corner-return',[side*0.86,0.47,2.015],[side*0.96,0.46,1.80],0.12,0.12,m.chrome);
 
   // Raked windscreen and two framed side-window openings.
-  quad(body,'bronco-windshield-glass',[[-0.78,1.18,0.90],[0.78,1.18,0.90],[0.70,1.77,0.39],[-0.70,1.77,0.39]],m.glass,ownedGeometries);
+  quad(body,'bronco-windshield-glass',[[-0.78,1.18,0.95],[0.78,1.18,0.95],[0.70,1.77,0.45],[-0.70,1.77,0.45]],m.glass,ownedGeometries);
   for(const side of [-1,1]){
     quad(body,'bronco-front-door-glass',[[side*0.872,1.21,0.82],[side*0.872,1.21,0.04],[side*0.872,1.68,0.04],[side*0.872,1.68,0.37]],m.glass,ownedGeometries);
     quad(body,'bronco-rear-privacy-quarter-glass',[[side*0.872,1.21,0],[side*0.872,1.21,-1.56],[side*0.872,1.66,-1.53],[side*0.872,1.68,-0.02]],m.glass,ownedGeometries);
@@ -277,24 +279,24 @@ export function createBroncoII() {
     beam(body,'bronco-side-window-beltline',[side*0.872,1.20,0.82],[side*0.872,1.20,-1.56],0.035,0.04,m.dark);
   }
   beam(body,'bronco-windshield-header',[-0.70,1.80,0.39],[0.70,1.80,0.39],0.055,0.075,m.paint);
-  beam(body,'bronco-windshield-cowl',[-0.78,1.18,0.90],[0.78,1.18,0.90],0.04,0.05,m.dark);
+  beam(body,'bronco-windshield-cowl',[-0.78,1.18,0.95],[0.78,1.18,0.95],0.04,0.05,m.dark);
   beam(body,'bronco-rear-roof-header',[-0.76,1.84,-1.70],[0.76,1.84,-1.70],0.07,0.08,m.paint);
 
   box(body,'bronco-interior-cabin-backdrop',m.dark,[0,1.43,-0.48],[1.46,0.50,2.40]);
   box(body,'bronco-interior-floor',m.black,[0,1.12,-0.36],[1.45,0.08,2.80]);
-  for(const side of [-1,1]) beam(body,'bronco-front-windshield-wiper',[side*0.58,1.195,0.91],[side*0.16,1.195,0.97],0.015,0.015,m.dark);
+  for(const side of [-1,1]) beam(body,'bronco-front-windshield-wiper',[side*0.58,1.195,0.96],[side*0.16,1.195,1.02],0.015,0.015,m.dark);
 
   // Separate, framed rear liftgate glass with defroster and powered wiper.
-  quad(body,'bronco-rear-window-glass',[[-0.70,1.13,-2.085],[0.70,1.13,-2.085],[0.70,1.62,-1.86],[-0.70,1.62,-1.86]],m.glass,ownedGeometries);
-  beam(body,'bronco-rear-window-upper-frame',[-0.73,1.64,-1.84],[0.73,1.64,-1.84],0.055,0.065,m.paint);
-  beam(body,'bronco-rear-window-lower-sill',[-0.73,1.12,-2.09],[0.73,1.12,-2.09],0.06,0.07,m.lower);
-  for(const side of [-1,1]) beam(body,'bronco-rear-window-side-frame',[side*0.72,1.12,-2.09],[side*0.72,1.64,-1.84],0.06,0.07,m.paint);
+  quad(body,'bronco-rear-window-glass',[[-0.70,1.13,-2.12],[0.70,1.13,-2.12],[0.70,1.62,-2.00],[-0.70,1.62,-2.00]],m.glass,ownedGeometries);
+  beam(body,'bronco-rear-window-upper-frame',[-0.73,1.64,-1.99],[0.73,1.64,-1.99],0.055,0.065,m.paint);
+  beam(body,'bronco-rear-window-lower-sill',[-0.73,1.12,-2.13],[0.73,1.12,-2.13],0.06,0.07,m.lower);
+  for(const side of [-1,1]) beam(body,'bronco-rear-window-side-frame',[side*0.72,1.12,-2.13],[side*0.72,1.64,-1.99],0.06,0.07,m.paint);
   for(let i=0;i<6;i++){
-    const y=1.19+i*0.065, z=-2.055+(y-1.13)*0.47;
+    const y=1.19+i*0.065, z=-2.12+(y-1.13)*0.245;
     beam(body,'bronco-rear-window-defroster-line',[-0.61,y,z],[0.61,y,z],0.008,0.008,m.accent);
   }
-  beam(body,'bronco-rear-window-wiper-arm',[-0.08,1.22,-2.04],[0.34,1.42,-1.95],0.022,0.022,m.dark);
-  box(body,'bronco-rear-window-wiper-blade',m.black,[0.39,1.44,-1.94],[0.27,0.022,0.03],[0,0,-0.12]);
+  beam(body,'bronco-rear-window-wiper-arm',[-0.08,1.22,-2.11],[0.34,1.42,-2.06],0.022,0.022,m.dark);
+  box(body,'bronco-rear-window-wiper-blade',m.black,[0.39,1.44,-2.055],[0.27,0.022,0.03],[0,0,-0.12]);
 
   // Lower tailgate, vertical rear lamps and step bumper.
   box(body,'bronco-rear-liftgate-lower-panel',m.lower,[0,0.75,-2.085],[1.63,0.72,0.055]);
@@ -315,9 +317,9 @@ export function createBroncoII() {
   box(body,'bronco-rear-bumper-step-pad',m.dark,[0,0.51,-2.275],[0.74,0.03,0.02]);
 
   // Full-size upright spare tyre on its corner-hinged swingaway carrier.
-  const spareG=new THREE.CylinderGeometry(TIRE_RADIUS,TIRE_RADIUS,0.205,12); spareG.rotateX(Math.PI/2);
-  const coverG=new THREE.CylinderGeometry(0.29,0.29,0.035,12); coverG.rotateX(Math.PI/2);
-  const ringG=new THREE.TorusGeometry(0.27,0.014,3,10);
+  const spareG=new THREE.CylinderGeometry(TIRE_RADIUS,TIRE_RADIUS,TIRE_WIDTH,12); spareG.rotateX(Math.PI/2);
+  const coverG=new THREE.CylinderGeometry(0.385,0.385,0.035,12); coverG.rotateX(Math.PI/2);
+  const ringG=new THREE.TorusGeometry(0.36,0.014,3,10);
   const hubG=new THREE.SphereGeometry(0.075,10,8); hubG.scale(1,0.8,0.25);
   ownedGeometries.push(spareG,coverG,ringG,hubG);
   const spare=new THREE.Mesh(spareG,m.tire); spare.name='bronco-swingaway-spare-tire'; spare.position.set(0,0.77,-2.23); body.add(spare);
@@ -336,7 +338,7 @@ export function createBroncoII() {
   box(body,'bronco-underbody-centre-pan',m.black,[0,0.38,-0.10],[1.36,0.15,2.50]);
   for(const side of [-1,1]) box(body,'bronco-ladder-frame-rail',m.dark,[side*0.58,0.36,-0.10],[0.10,0.12,2.75]);
   const transfer=box(body,'bronco-transfer-case-low-point',m.dark,[0,0.36,-0.25],[0.35,0.12,0.44]);
-  const transferCaseClearance=(transfer.position.y-transfer.scale.y/2)-(WHEEL_Y-TIRE_RADIUS);
+  const transferCaseClearance=(transfer.position.y-transfer.scale.y/2+body.position.y)-(WHEEL_Y-TIRE_RADIUS);
   for(const z of [FRONT_Z,REAR_Z]){
     box(body,z>0?'bronco-front-axle-tube':'bronco-rear-axle-tube',m.dark,[0,0.34,z],[FRONT_TRACK,0.075,0.075]);
     const g=new THREE.SphereGeometry(0.105,12,8);
@@ -384,13 +386,13 @@ export function createBroncoII() {
     wheels,body,cabin:body,shell,shadow,jumpTarget,
     shadowBaseY:shadow.position.y,shadowBaseScale:shadow.scale.clone(),
     shadowBaseOpacity:shadow.material.opacity,motion:{phase:0,lastSpeed:0},
-    driverWindowAnchor:new THREE.Vector3(-0.88,1.43,0.47),
+    driverWindowAnchor:new THREE.Vector3(-0.88,1.43+BODY_LIFT,0.47),
     externalComponents,vehicleName:'1989 Ford Bronco II Eddie Bauer 4x4',
     rootGroundOffset:CONFIG.CAR.ROOT_GROUND_OFFSET,brakeLights:[],rearLampComponents,
     dimensions:{
       wheelbase:94*0.0254,overallLength:161.9*0.0254,bodyWidth:68*0.0254,
       overallHeight:70.4*0.0254,frontTrack:FRONT_TRACK,rearTrack:REAR_TRACK,
-      tireDiameter:TIRE_RADIUS*2,transferCaseClearance,
+      tireDiameter:TIRE_RADIUS*2,truckTireLift:BODY_LIFT,transferCaseClearance,
       windshieldRakeDegrees:Math.atan2(0.90-0.39,1.77-1.18)*180/Math.PI,
       rearGlassRakeDegrees:Math.atan2(2.085-1.86,1.62-1.13)*180/Math.PI
     },

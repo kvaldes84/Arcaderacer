@@ -44,7 +44,7 @@ const sideWindowLength = name => {
 };
 const contactY = car.userData.wheels[0].position.y -
   car.userData.wheels[0].userData.wheelRadius;
-const roofHeight = shellBounds.max.y - contactY;
+const roofHeight = shellBounds.max.y + car.userData.body.position.y - contactY;
 const headlamp = named(car, 'bronco-front-headlamp-lens')[0];
 const dims = car.userData.dimensions;
 
@@ -56,7 +56,7 @@ assert.ok(shellSize.x > 1.72 && shellSize.x < 1.74,
   'solid shell matches Ford 68-inch body width');
 assert.ok(Math.abs(shellSize.z - 4.06) < 0.04,
   'body length follows the 29.6-inch front and 38.2-inch rear overhangs around the 94-inch wheelbase');
-assert.ok(Math.abs(roofHeight - 70.4 * 0.0254) < 0.01,
+assert.ok(Math.abs(roofHeight - (70.4 * 0.0254 + (0.44 - 0.3445))) < 0.01,
   'roof height above tyre contact matches Ford 70.4-inch 4WD height');
 assert.ok(bodySize.x > 2.0 && bodySize.x < 2.3,
   'body envelope includes close-mounted swingaway mirrors without an oversized track');
@@ -93,11 +93,11 @@ assert.ok(Math.abs(Math.abs(front[0].position.x - front[1].position.x) - 56.7 * 
 assert.ok(Math.abs(Math.abs(rear[0].position.x - rear[1].position.x) - 56.9 * 0.0254) < 1e-9,
   'rear tread follows the 56.9-inch factory dimension');
 assert.ok(car.userData.wheels.every(w =>
-  Math.abs(w.userData.wheelRadius - 0.3445) < 1e-9 &&
-  Math.abs(w.userData.wheelWidth - 0.205) < 1e-9 &&
+  Math.abs(w.userData.wheelRadius - 0.44) < 1e-9 &&
+  Math.abs(w.userData.wheelWidth - 0.25) < 1e-9 &&
   w.userData.tire?.isMesh &&
-  Math.abs(w.position.y - (CONFIG.CAR.WHEEL_CENTER_Y - 0.02)) < 1e-9),
-  'all four P205/75R15 tyres match the intended diameter and width');
+  Math.abs(w.position.y - (CONFIG.CAR.WHEEL_CENTER_Y - 0.02 + 0.44 - 0.3445)) < 1e-9),
+  'all four truck tyres are larger and wider than the standard car wheels');
 assert.equal(named(car, 'bronco-five-spoke-alloy-detail').length, 20,
   'each of four 15-inch alloy wheels has five spokes on both faces');
 assert.equal(named(car, 'bronco-five-lug-wheel-hub').length, 4);
@@ -105,11 +105,11 @@ assert.equal(named(car, 'bronco-fifteen-inch-alloy-rim').length, 4);
 assert.equal(named(car, 'bronco-outlined-white-letter-sidewall-ring').length, 4);
 assert.equal(named(car, 'bronco-front-wheel-arch-lip').length, 2);
 assert.equal(named(car, 'bronco-rear-wheel-arch-lip').length, 2);
-assert.ok(Math.abs(dims.transferCaseClearance - 9.3 * 0.0254) < 0.01,
+assert.ok(Math.abs(dims.transferCaseClearance - (9.3 * 0.0254 + 0.44 - 0.3445)) < 0.01,
   'transfer-case underside reproduces the 9.3-inch unloaded ground clearance');
 assert.ok(named(car, 'bronco-front-differential-housing').every(mesh =>
-  Math.abs(mesh.position.y - mesh.geometry.parameters.radius * 0.88 -
-    contactY - 7.3 * 0.0254) < 0.02),
+  Math.abs(mesh.position.y + car.userData.body.position.y - mesh.geometry.parameters.radius * 0.88 -
+    contactY - (7.3 * 0.0254 + 0.44 - 0.3445)) < 0.02),
   'front differential sits lower than the transfer case, near the 7.3-inch axle clearance');
 assert.equal(named(car, 'bronco-underbody-centre-pan').length, 1);
 assert.equal(named(car, 'bronco-ladder-frame-rail').length, 2);
@@ -127,6 +127,10 @@ assert.equal(named(car, 'bronco-front-fog-lamp').length, 0);
 assert.equal(named(car, 'bronco-grille-guard').length, 0);
 
 assert.equal(named(car, 'bronco-windshield-glass').length, 1);
+assert.ok(boundsOf(named(car, 'bronco-windshield-glass')[0]).max.z > 0.44,
+  'windshield glazing sits ahead of the painted shell face instead of being covered by it');
+assert.ok(boundsOf(named(car, 'bronco-rear-window-glass')[0]).max.z < -1.99,
+  'rear glazing sits outside the rear body face instead of being covered by it');
 assert.equal(named(car, 'bronco-front-door-glass').length, 2);
 assert.equal(named(car, 'bronco-rear-privacy-quarter-glass').length, 2);
 assert.ok(sideWindowHeight('bronco-front-door-glass') >= 0.46 &&
