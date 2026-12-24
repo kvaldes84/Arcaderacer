@@ -72,6 +72,13 @@ export class Traffic {
     }
   }
 
+  setPlayerBounds(bounds) {
+    this.playerState.halfWidth = Number.isFinite(bounds?.halfWidth)
+      ? bounds.halfWidth : CONFIG.TIME.CAR_WIDTH / 2;
+    this.playerState.halfLength = Number.isFinite(bounds?.halfLength)
+      ? bounds.halfLength : CONFIG.TRAFFIC.COLLISION_DISTANCE / 2;
+  }
+
   spawn(car, initial = false, distance = 0) {
     car.z = distance + CONFIG.TRAFFIC.SPAWN_MIN +
       Math.random() * (CONFIG.TRAFFIC.SPAWN_MAX - CONFIG.TRAFFIC.SPAWN_MIN);
