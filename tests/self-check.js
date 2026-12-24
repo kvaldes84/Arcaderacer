@@ -302,18 +302,19 @@ function checkRoadsideBarrierCollision() {
   }
 
   const track = readFileSync('src/track.js', 'utf8');
+  const environmentScenery = readFileSync('src/EnvironmentScenery.js', 'utf8');
   assert.match(track, /createPairedRoadsideGeometry\(startZ, C\.BARRIER_CENTER, C\.BARRIER_THICKNESS/);
   assert.match(track, /createAsphaltTexture\(\)/, 'road surface uses a repeating asphalt grain texture');
   assert.match(track, /setAttribute\('uv'/, 'road geometry supplies texture coordinates');
-  assert.match(track, /new THREE\.InstancedMesh\(new THREE\.IcosahedronGeometry\(4\.1, 1\)/,
-    'scenery includes a broadleaf tree crown variant');
-  assert.match(track, /this\.crowns = \[/, 'scenery supports multiple tree silhouettes');
-  assert.match(track, /prop\.type === 1 \? CONFIG\.SCENERY\.TREE_TRUNK_HEIGHT \+ 2\.8/,
-    'broadleaf crowns overlap the trunk top so no visible gap remains');
-  assert.match(track, /prop\.type === 2 \? CONFIG\.SCENERY\.TREE_TRUNK_HEIGHT \+ \(CONFIG\.SCENERY\.TREE_CROWN_HEIGHT \* 1\.25 \* 0\.88 \/ 2\) - 1\.3/,
-    'tall conical crowns overlap the trunk top after instance scaling');
-  assert.match(track, /this\.shrubs = new THREE\.InstancedMesh/,
-    'scenery includes low shrub clusters');
+  assert.match(track, /new EnvironmentScenery/);
+  assert.match(track, /environmentScenery\?\.refreshRoadAlignment\(\)/,
+    'temporary road-path changes also refresh roadside scenery alignment');
+  assert.match(environmentScenery, /function makeHorizonProfile/);
+  assert.match(environmentScenery, /'palm'/);
+  assert.match(environmentScenery, /'cactus'/);
+  assert.match(environmentScenery, /'pine'/);
+  assert.match(environmentScenery, /'lowrise'/);
+  assert.match(environmentScenery, /'snow-pine'/);
   assert.match(track, /for \(const laneOffset of \[-4\.75, 0, 4\.75\]\)/,
     'road markings divide all four lanes');
 }
@@ -1408,36 +1409,24 @@ function checkTrafficFleetModelsAndDimensions() {
 }
 
 function checkVehicleAndSceneryGroundContact() {
-  const trunkTop = CONFIG.SCENERY.TREE_TRUNK_HEIGHT;
-  const standardCrownBottom = CONFIG.SCENERY.TREE_TRUNK_HEIGHT +
-    CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2 - 2 -
-    CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2;
-  const broadleafCrownBottom = CONFIG.SCENERY.TREE_TRUNK_HEIGHT + 2.8 - 4.1 * 1.05;
-  const tallCrownHalfHeight = CONFIG.SCENERY.TREE_CROWN_HEIGHT * 1.25 * 0.88 / 2;
-  const tallCrownBottom = CONFIG.SCENERY.TREE_TRUNK_HEIGHT + tallCrownHalfHeight -
-    1.3 - tallCrownHalfHeight;
-  assert.ok(standardCrownBottom < trunkTop, 'standard conical crown overlaps its trunk');
-  assert.ok(broadleafCrownBottom < trunkTop, 'broadleaf crown overlaps its trunk');
-  assert.ok(tallCrownBottom < trunkTop, 'scaled tall conical crown overlaps its trunk');
   const wheelBottom = CONFIG.CAR.ROOT_GROUND_OFFSET +
     CONFIG.CAR.WHEEL_CENTER_Y - CONFIG.CAR.WHEEL_RADIUS;
   approx(wheelBottom, CONFIG.ROAD.SURFACE_HALF_THICKNESS);
   approx(CONFIG.ROAD.SURFACE_THICKNESS / 2, CONFIG.ROAD.SURFACE_HALF_THICKNESS);
-  const groundY = -CONFIG.ROAD.SURFACE_HALF_THICKNESS;
-  approx(groundY + CONFIG.ROAD.SURFACE_HALF_THICKNESS, 0);
-  approx(groundY + CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2 -
-    CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2, groundY);
-  approx(groundY + CONFIG.SCENERY.ROCK_RADIUS - CONFIG.SCENERY.ROCK_RADIUS, groundY);
-  approx(groundY + CONFIG.SCENERY.BUILDING_HEIGHT / 2 -
-    CONFIG.SCENERY.BUILDING_HEIGHT / 2, groundY);
-  approx(groundY + CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2 -
-    CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2, groundY);
+  approx(-CONFIG.ROAD.SURFACE_HALF_THICKNESS + CONFIG.ROAD.SURFACE_HALF_THICKNESS, 0);
 
   const track = readFileSync('src/track.js', 'utf8');
+  const environmentScenery = readFileSync('src/EnvironmentScenery.js', 'utf8');
   const game = readFileSync('src/game.js', 'utf8');
   const traffic = readFileSync('src/traffic.js', 'utf8');
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
   assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
+  assert.match(track, /new EnvironmentScenery/);
+  assert.match(environmentScenery, /PROP_COUNT = 180/);
+  assert.match(environmentScenery, /new THREE\.InstancedMesh\(geometry, material, PROP_COUNT\)/);
+  assert.match(environmentScenery, /vertexColors: true/);
+  assert.match(environmentScenery, /function makeHorizonProfile/);
+  assert.match(environmentScenery, /while \(prop\.z < distance - 100\)/);
   assert.match(track, /function createRoadGeometry\(startZ\)/);
   assert.match(track, /road: new THREE\.MeshStandardMaterial\(\{ color: 0x41475f, map: createAsphaltTexture\(\)/);
   assert.match(track, /ROAD_CURVE_STEP = 4/);
@@ -1472,10 +1461,6 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /segment\.strips\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.barrierPosts\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.dashes\.computeBoundingSphere\(\)/);
-  assert.match(track, /TREE_TRUNK_HEIGHT \/ 2/);
-  assert.match(track, /prop\.type === 5 \? CONFIG\.SCENERY\.ROCK_RADIUS/);
-  assert.match(track, /prop\.type === 3 \? CONFIG\.SCENERY\.BUILDING_HEIGHT \/ 2/);
-  assert.match(track, /prop\.type === 4 \? CONFIG\.SCENERY\.SIGN_POLE_HEIGHT \/ 2/);
   assert.match(game, /roadY\(racer\.distance\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
   assert.match(traffic, /roadY\(car\.z\) \+ car\.model\.userData\.rootGroundOffset/);
   assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
@@ -1683,10 +1668,12 @@ function checkControlMappingTrackResetAndTrafficVisibility() {
     'keyboard arrow and WASD steering map to the visually correct direction');
 
   const track = readFileSync('src/track.js', 'utf8');
+  const scenery = readFileSync('src/EnvironmentScenery.js', 'utf8');
   const game = readFileSync('src/game.js', 'utf8');
   assert.match(track, /reset\(distance = 0\)/);
   assert.match(track, /this\.segments\[i\]\.start = cycleStart \+ i \* C\.SEGMENT_LENGTH/);
-  assert.match(track, /prop\.z = distance \+ 50 \+ i \* 19/);
+  assert.match(track, /this\.environmentScenery\.reset\(distance, environmentIndex\)/);
+  assert.match(scenery, /prop\.z = distance \+ 50 \+ prop\.slot \* PROP_SPACING/);
   assert.match(game, /this\.track\.reset\(Math\.max\(0, this\.distance\)\)/,
     'each new heat explicitly resets the road and scenery ring');
   assert.match(game, /this\.track\.reset\(0\)/,

@@ -1,0 +1,405 @@
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from './config.js';
+
+const PROP_COUNT = 180;
+const PROP_SPACING = 19;
+const HIDDEN_SCALE = 0.001;
+const ENVIRONMENT_DEFINITIONS = Object.freeze([
+  {
+    id: 'coast',
+    props: [
+      { id: 'palm', color: 0x4d986c, weight: 0.46, scale: [0.78, 1.18], offset: [22, 54] },
+      { id: 'dune', color: 0xd6b77b, weight: 0.30, scale: [0.75, 1.45], offset: [28, 60] },
+      { id: 'coastal-rock', color: 0x8c8d91, weight: 0.24, scale: [0.7, 1.65], offset: [22, 56] }
+    ],
+    horizon: 'islands'
+  },
+  {
+    id: 'desert',
+    props: [
+      { id: 'cactus', color: 0x54885a, weight: 0.34, scale: [0.72, 1.28], offset: [20, 55] },
+      { id: 'mesa', color: 0xb97843, weight: 0.40, scale: [0.78, 1.55], offset: [34, 70] },
+      { id: 'dry-shrub', color: 0x9b7548, weight: 0.26, scale: [0.65, 1.35], offset: [18, 52] }
+    ],
+    horizon: 'mesas'
+  },
+  {
+    id: 'forest',
+    props: [
+      { id: 'pine', color: 0x246b4b, weight: 0.56, scale: [0.78, 1.42], offset: [24, 58] },
+      { id: 'forest-rock', color: 0x747d72, weight: 0.24, scale: [0.7, 1.55], offset: [22, 55] },
+      { id: 'stump', color: 0x79523c, weight: 0.20, scale: [0.75, 1.3], offset: [18, 50] }
+    ],
+    horizon: 'ridge'
+  },
+  {
+    id: 'city',
+    props: [
+      { id: 'lowrise', color: 0xb36c67, weight: 0.43, scale: [0.8, 1.45], offset: [42, 97] },
+      { id: 'tower', color: 0x727d9b, weight: 0.31, scale: [0.75, 1.55], offset: [48, 103] },
+      { id: 'streetlight', color: 0xe9c77d, weight: 0.26, scale: [0.8, 1.2], offset: [22, 55] }
+    ],
+    horizon: 'skyline'
+  },
+  {
+    id: 'snow',
+    props: [
+      { id: 'snow-pine', color: 0x467d83, weight: 0.48, scale: [0.8, 1.4], offset: [24, 58] },
+      { id: 'snowbank', color: 0xe5edf2, weight: 0.30, scale: [0.8, 1.5], offset: [28, 60] },
+      { id: 'ice-rock', color: 0x8fa8b8, weight: 0.22, scale: [0.75, 1.5], offset: [22, 55] }
+    ],
+    horizon: 'peaks'
+  }
+]);
+
+function hash01(value) {
+  let x = Math.imul(value | 0, 0x45d9f3b);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  x = (x ^ (x >>> 16)) >>> 0;
+  return x / 4294967296;
+}
+
+function mergeParts(parts, defaultColor) {
+  const positions = [];
+  const colors = [];
+  const indices = [];
+  let vertexOffset = 0;
+  for (const part of parts) {
+    const geometry = part.geometry;
+    const matrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(...(part.position || [0, 0, 0])),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(part.rotation || [0, 0, 0]))),
+      new THREE.Vector3(...(part.scale || [1, 1, 1]))
+    );
+    geometry.applyMatrix4(matrix);
+    const attribute = geometry.getAttribute('position');
+    const partColor = new THREE.Color(part.color ?? defaultColor);
+    for (let i = 0; i < attribute.count; i++) {
+      positions.push(attribute.getX(i), attribute.getY(i), attribute.getZ(i));
+      colors.push(partColor.r, partColor.g, partColor.b);
+    }
+    if (geometry.index) {
+      for (const index of geometry.index.array) indices.push(index + vertexOffset);
+    } else {
+      for (let i = 0; i < attribute.count; i++) indices.push(i + vertexOffset);
+    }
+    vertexOffset += attribute.count;
+    geometry.dispose();
+  }
+  const result = new THREE.BufferGeometry();
+  result.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  result.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  result.setIndex(indices);
+  result.computeVertexNormals();
+  result.computeBoundingBox();
+  result.computeBoundingSphere();
+  return result;
+}
+
+function makePropGeometry(id, defaultColor) {
+  const cylinder = (radiusTop, radiusBottom, height, segments = 5) =>
+    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments, 1);
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const cone = (radius, height, segments = 5) => new THREE.ConeGeometry(radius, height, segments);
+  const sphere = () => new THREE.IcosahedronGeometry(1, 1);
+  const parts = [];
+
+  if (id === 'palm') {
+    parts.push({ geometry: cylinder(0.28, 0.48, 12, 5), position: [0, 6, 0], rotation: [0, 0, -0.035], color: 0x79513a });
+    for (let i = 0; i < 7; i++) {
+      const angle = i * Math.PI * 2 / 7;
+      parts.push({
+        geometry: cone(0.62, 7.2, 4),
+        position: [Math.cos(angle) * 2.1, 11.3, Math.sin(angle) * 2.1],
+        rotation: [Math.sin(angle) * 0.55, -angle, Math.cos(angle) * 0.55],
+        color: 0x4d986c
+      });
+    }
+  } else if (id === 'dune') {
+    parts.push({ geometry: sphere(), position: [0, 2.1, 0], scale: [6.8, 2.1, 4.8] });
+    parts.push({ geometry: sphere(), position: [3.4, 1.5, 1.2], scale: [3.8, 1.5, 3.0] });
+  } else if (id === 'coastal-rock' || id === 'forest-rock' || id === 'ice-rock') {
+    parts.push({ geometry: sphere(), position: [0, 3.0, 0], scale: [3.8, 3.0, 3.1] });
+    parts.push({ geometry: sphere(), position: [2.1, 2.0, -0.8], scale: [2.4, 2.0, 2.5] });
+  } else if (id === 'cactus') {
+    parts.push({ geometry: cylinder(0.62, 0.82, 8, 6), position: [0, 4, 0], color: 0x4f8654 });
+    parts.push({ geometry: cylinder(0.38, 0.48, 3.1, 5), position: [1.05, 4.7, 0], rotation: [0, 0, -Math.PI / 2] });
+    parts.push({ geometry: cylinder(0.34, 0.43, 2.6, 5), position: [1.95, 6.0, 0] });
+    parts.push({ geometry: cylinder(0.34, 0.44, 2.6, 5), position: [-1.0, 5.1, 0], rotation: [0, 0, Math.PI / 2] });
+    parts.push({ geometry: cylinder(0.30, 0.4, 2.2, 5), position: [-1.85, 6.2, 0] });
+  } else if (id === 'mesa') {
+    parts.push({ geometry: cylinder(5.6, 8.8, 16, 5), position: [0, 8, 0] });
+    parts.push({ geometry: cylinder(6.4, 6.8, 2.2, 5), position: [0, 16.2, 0], color: 0xd29a62 });
+  } else if (id === 'dry-shrub') {
+    parts.push({ geometry: sphere(), position: [0, 1.6, 0], scale: [2.8, 1.6, 2.4] });
+    parts.push({ geometry: cylinder(0.12, 0.2, 2.8, 4), position: [0.6, 2.3, 0], rotation: [0, 0, -0.5] });
+    parts.push({ geometry: cylinder(0.12, 0.2, 2.4, 4), position: [-0.7, 2.1, 0], rotation: [0, 0, 0.55] });
+  } else if (id === 'pine' || id === 'snow-pine') {
+    parts.push({ geometry: cylinder(0.32, 0.55, 10, 5), position: [0, 5, 0], color: 0x76533e });
+    const snow = id === 'snow-pine';
+    for (let i = 0; i < 3; i++) {
+      const radius = 4.8 - i * 1.0;
+      const height = 8.2 - i * 0.9;
+      parts.push({ geometry: cone(radius, height, 6), position: [0, 4.1 + i * 3.4, 0], color: snow ? 0x477c69 : 0x246b4b });
+      if (snow) {
+        parts.push({
+          geometry: cone(radius * 0.76, height * 0.78, 6),
+          position: [0, 4.45 + i * 3.4, 0],
+          scale: [1.0, 0.18, 1.0],
+          color: 0xeaf2f5
+        });
+      }
+    }
+  } else if (id === 'stump') {
+    parts.push({ geometry: cylinder(1.0, 1.3, 2.2, 6), position: [0, 1.1, 0] });
+    parts.push({ geometry: cylinder(1.1, 1.0, 0.18, 6), position: [0, 2.2, 0], color: 0xc19a70 });
+  } else if (id === 'lowrise') {
+    parts.push({ geometry: box(9, 12, 8), position: [0, 6, 0] });
+    parts.push({ geometry: box(7, 3, 7), position: [0.6, 13.5, 0], color: 0xd49a79 });
+    parts.push({ geometry: box(3, 1.2, 3), position: [-1.4, 15.6, 0], color: 0x8f6875 });
+  } else if (id === 'tower') {
+    parts.push({ geometry: box(7, 20, 7), position: [0, 10, 0] });
+    parts.push({ geometry: box(5.5, 4, 5.5), position: [0, 22, 0], color: 0x8999ad });
+    parts.push({ geometry: box(2.2, 3, 2.2), position: [0, 25.5, 0], color: 0xe0b77c });
+  } else if (id === 'streetlight') {
+    parts.push({ geometry: cylinder(0.10, 0.14, 11, 5), position: [0, 5.5, 0], color: 0x59616a });
+    parts.push({ geometry: cylinder(0.10, 0.10, 3.0, 5), position: [1.3, 10.8, 0], rotation: [0, 0, Math.PI / 2] });
+    parts.push({ geometry: box(0.8, 0.35, 0.65), position: [2.55, 10.65, 0], color: 0xffe4a2 });
+  } else if (id === 'snowbank') {
+    parts.push({ geometry: sphere(), position: [0, 1.6, 0], scale: [6.2, 1.6, 4.2] });
+    parts.push({ geometry: sphere(), position: [2.6, 1.7, 0.5], scale: [3.0, 1.7, 2.8] });
+  }
+
+  return mergeParts(parts, defaultColor);
+}
+
+function makeHorizonProfile(id, parent) {
+  const group = new THREE.Group();
+  parent.add(group);
+  const addInstances = (geometry, color, count, configure) => {
+    const mesh = new THREE.InstancedMesh(
+      geometry,
+      new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
+      count
+    );
+    mesh.frustumCulled = false;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const spec = configure(i);
+      dummy.position.set(spec.x, spec.y, spec.z);
+      dummy.rotation.set(spec.rx || 0, spec.ry || 0, spec.rz || 0);
+      dummy.scale.set(spec.sx, spec.sy, spec.sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+  };
+
+  if (id === 'islands') {
+    addInstances(new THREE.IcosahedronGeometry(1, 1), 0x777e83, 18, i => ({
+      x: (i - 8.5) * 78, y: 25 + (i % 4) * 5, z: 870 + (i % 3) * 90,
+      sx: 35 + (i % 5) * 7, sy: 24 + (i % 4) * 8, sz: 24 + (i % 6) * 6
+    }));
+  } else if (id === 'mesas') {
+    addInstances(new THREE.CylinderGeometry(1, 1.3, 1, 5), 0x9b6849, 15, i => ({
+      x: (i - 7) * 95, y: 24 + (i % 3) * 10, z: 850 + (i % 4) * 115,
+      sx: 45 + (i % 4) * 10, sy: 55 + (i % 3) * 16, sz: 45 + (i % 5) * 8
+    }));
+  } else if (id === 'ridge') {
+    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x536e68, 20, i => ({
+      x: (i - 9.5) * 75, y: 35 + (i % 5) * 8, z: 850 + (i % 4) * 100,
+      sx: 62 + (i % 3) * 8, sy: 90 + (i % 4) * 14, sz: 48 + (i % 5) * 8
+    }));
+    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x244f3d, 42, i => ({
+      x: (i - 20.5) * 34, y: 16 + (i % 4) * 5, z: 760 + (i % 3) * 42,
+      sx: 12 + (i % 3) * 3, sy: 35 + (i % 5) * 9, sz: 12 + (i % 4) * 3
+    }));
+  } else if (id === 'skyline') {
+    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x626a89, 28, i => ({
+      x: (i - 13.5) * 48, y: 28 + (i % 6) * 12, z: 880 + (i % 4) * 90,
+      sx: 24 + (i % 4) * 8, sy: 55 + (i % 7) * 13, sz: 22 + (i % 3) * 7
+    }));
+  } else if (id === 'peaks') {
+    addInstances(new THREE.ConeGeometry(1, 1, 6), 0x9aaebc, 18, i => ({
+      x: (i - 8.5) * 84, y: 50 + (i % 4) * 12, z: 840 + (i % 5) * 95,
+      sx: 58 + (i % 4) * 12, sy: 145 + (i % 5) * 18, sz: 55 + (i % 3) * 10
+    }));
+  }
+  return group;
+}
+
+export class EnvironmentScenery {
+  constructor(scene, getRoadPoint, horizonParent) {
+    if (!scene || typeof getRoadPoint !== 'function' || !horizonParent) {
+      throw new TypeError('EnvironmentScenery requires a scene, road-position resolver and horizon parent');
+    }
+    this.scene = scene;
+    this.getRoadPoint = getRoadPoint;
+    this.horizonParent = horizonParent;
+    this.ringLength = Math.max(
+      CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
+      PROP_COUNT * PROP_SPACING
+    );
+    this.dummy = new THREE.Object3D();
+    this.distance = 0;
+    this.activeIndex = -1;
+    this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
+      slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
+    }));
+    if (CONFIG.ENVIRONMENTS.length !== ENVIRONMENT_DEFINITIONS.length ||
+      ENVIRONMENT_DEFINITIONS.some((definition, index) =>
+        CONFIG.ENVIRONMENTS[index]?.prop !== definition.id)) {
+      throw new Error('Environment scenery definitions must match CONFIG.ENVIRONMENTS order and IDs');
+    }
+    this.environments = ENVIRONMENT_DEFINITIONS.map(definition => this.createEnvironment(definition));
+    this.horizonProfiles = ENVIRONMENT_DEFINITIONS.map(definition =>
+      makeHorizonProfile(definition.horizon, this.horizonParent)
+    );
+    for (const group of this.horizonProfiles) group.visible = false;
+  }
+
+  createEnvironment(definition) {
+    const group = new THREE.Group();
+    group.name = 'environment-' + definition.id;
+    const archetypes = definition.props.map(spec => {
+      const geometry = makePropGeometry(spec.id, spec.color);
+      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true });
+      const mesh = new THREE.InstancedMesh(geometry, material, PROP_COUNT);
+      mesh.name = definition.id + '-' + spec.id;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(mesh);
+      return { ...spec, geometry, material, mesh };
+    });
+    this.scene.add(group);
+    group.visible = false;
+    return { ...definition, group, archetypes };
+  }
+
+  selectArchetype(environment, value) {
+    let total = 0;
+    for (const spec of environment.props) total += spec.weight;
+    let pick = value * total;
+    for (let i = 0; i < environment.props.length; i++) {
+      pick -= environment.props[i].weight;
+      if (pick <= 0) return i;
+    }
+    return environment.props.length - 1;
+  }
+
+  updateProp(prop, environment) {
+    const point = this.getRoadPoint(prop.z);
+    const seed = prop.slot * 977 + prop.generation * 7919 + this.activeIndex * 104729;
+    const archetypeIndex = this.selectArchetype(environment, hash01(seed));
+    const archetype = environment.archetypes[archetypeIndex];
+    const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
+    prop.side = hash01(seed + 31) < 0.5 ? -1 : 1;
+    prop.offset = archetype.offset[0] +
+      hash01(seed + 47) * (archetype.offset[1] - archetype.offset[0]);
+    prop.archetypeIndex = archetypeIndex;
+    prop.size = size;
+    prop.rotation = (hash01(seed + 61) - 0.5) * 0.28;
+
+    for (let i = 0; i < environment.archetypes.length; i++) {
+      const entry = environment.archetypes[i];
+      const active = i === archetypeIndex;
+      this.dummy.position.set(
+        point.x + prop.side * prop.offset,
+        point.y,
+        prop.z
+      );
+      this.dummy.rotation.set(0, prop.rotation, 0);
+      const scale = active ? size : HIDDEN_SCALE;
+      this.dummy.scale.setScalar(scale);
+      this.dummy.updateMatrix();
+      entry.mesh.setMatrixAt(prop.slot, this.dummy.matrix);
+      if (active) {
+        const variation = 0.88 + hash01(seed + 73) * 0.22;
+        const tint = new THREE.Color(variation, variation, variation);
+        entry.mesh.setColorAt(prop.slot, tint);
+      }
+    }
+  }
+
+  setEnvironment(index, distance = this.distance) {
+    const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
+    if (nextIndex === this.activeIndex) return;
+    this.activeIndex = nextIndex;
+    this.distance = distance;
+    for (let i = 0; i < this.environments.length; i++) {
+      this.environments[i].group.visible = i === nextIndex;
+      this.horizonProfiles[i].visible = i === nextIndex;
+    }
+    const environment = this.environments[nextIndex];
+    for (const prop of this.props) {
+      prop.z = distance + 50 + prop.slot * PROP_SPACING;
+      prop.generation = Math.floor(distance / this.ringLength);
+      this.updateProp(prop, environment);
+    }
+    for (const entry of environment.archetypes) {
+      entry.mesh.instanceMatrix.needsUpdate = true;
+      if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  refreshRoadAlignment() {
+    if (this.activeIndex < 0) return;
+    const environment = this.environments[this.activeIndex];
+    for (const prop of this.props) this.updateProp(prop, environment);
+    for (const entry of environment.archetypes) {
+      entry.mesh.instanceMatrix.needsUpdate = true;
+      if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  reset(distance, index) {
+    this.distance = distance;
+    this.activeIndex = -1;
+    this.setEnvironment(index, distance);
+  }
+
+  update(distance, index) {
+    this.distance = distance;
+    if (index !== this.activeIndex) this.setEnvironment(index, distance);
+    const environment = this.environments[this.activeIndex];
+    let changed = false;
+    for (const prop of this.props) {
+      if (prop.z >= distance - 100) continue;
+      while (prop.z < distance - 100) {
+        prop.z += this.ringLength;
+        prop.generation++;
+      }
+      this.updateProp(prop, environment);
+      changed = true;
+    }
+    if (changed) {
+      for (const entry of environment.archetypes) {
+        entry.mesh.instanceMatrix.needsUpdate = true;
+        if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+      }
+    }
+  }
+
+  dispose() {
+    for (const environment of this.environments) {
+      this.scene.remove(environment.group);
+      for (const entry of environment.archetypes) {
+        entry.mesh.dispose();
+        entry.geometry.dispose();
+        entry.material.dispose();
+      }
+    }
+    for (const group of this.horizonProfiles) {
+      group.parent?.remove(group);
+      group.traverse(object => {
+        if (!object.isInstancedMesh) return;
+        object.dispose();
+        object.geometry.dispose();
+        object.material.dispose();
+      });
+    }
+  }
+}
+
+export { ENVIRONMENT_DEFINITIONS };
