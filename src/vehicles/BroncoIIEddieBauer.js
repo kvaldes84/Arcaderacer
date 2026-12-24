@@ -418,37 +418,37 @@ export function createBroncoII() {
 
   const spareTire = new THREE.Mesh(spareTireGeometry, mats.tire);
   spareTire.name = 'bronco-swingaway-spare-tire';
-  spareTire.position.set(0, 1.00, -2.15);
+  spareTire.position.set(0, 0.70, -2.15);
   body.add(spareTire);
 
   const spareCover = new THREE.Mesh(spareCoverGeometry, mats.black);
   spareCover.name = 'bronco-swingaway-spare-cargo-cover';
-  spareCover.position.set(0, 1.00, -2.285);
+  spareCover.position.set(0, 0.70, -2.285);
   body.add(spareCover);
 
   const spareCoverRing = new THREE.Mesh(spareCoverRingGeometry, mats.accent);
   spareCoverRing.name = 'bronco-spare-cover-outer-ring';
-  spareCoverRing.position.set(0, 1.00, -2.312);
+  spareCoverRing.position.set(0, 0.70, -2.312);
   body.add(spareCoverRing);
 
   const spareHub = new THREE.Mesh(spareHubGeometry, mats.lower);
   spareHub.name = 'bronco-spare-cover-centre-medallion';
-  spareHub.position.set(0, 1.00, -2.314);
+  spareHub.position.set(0, 0.70, -2.314);
   body.add(spareHub);
 
   const carrier = mats.chrome;
-  beam(body, 'bronco-spare-carrier-upper-arm', [0.36, 1.42, -2.32],
-    [0.99, 1.42, -2.32], 0.055, 0.06, carrier);
-  beam(body, 'bronco-spare-carrier-lower-arm', [0.36, 0.58, -2.32],
-    [0.99, 0.58, -2.32], 0.055, 0.06, carrier);
-  beam(body, 'bronco-spare-carrier-hinge-post', [0.99, 0.58, -2.32],
-    [0.99, 1.42, -2.32], 0.075, 0.075, carrier);
-  beam(body, 'bronco-spare-carrier-upper-brace', [0.36, 1.42, -2.32],
-    [0.02, 1.25, -2.32], 0.045, 0.05, carrier);
-  beam(body, 'bronco-spare-carrier-lower-brace', [0.36, 0.58, -2.32],
-    [0.02, 0.75, -2.32], 0.045, 0.05, carrier);
+  beam(body, 'bronco-spare-carrier-upper-arm', [0.36, 1.12, -2.32],
+    [0.99, 1.12, -2.32], 0.055, 0.06, carrier);
+  beam(body, 'bronco-spare-carrier-lower-arm', [0.36, 0.28, -2.32],
+    [0.99, 0.28, -2.32], 0.055, 0.06, carrier);
+  beam(body, 'bronco-spare-carrier-hinge-post', [0.99, 0.28, -2.32],
+    [0.99, 1.12, -2.32], 0.075, 0.075, carrier);
+  beam(body, 'bronco-spare-carrier-upper-brace', [0.36, 1.12, -2.32],
+    [0.02, 0.97, -2.32], 0.045, 0.05, carrier);
+  beam(body, 'bronco-spare-carrier-lower-brace', [0.36, 0.28, -2.32],
+    [0.02, 0.43, -2.32], 0.045, 0.05, carrier);
   box(body, 'bronco-spare-carrier-hinge-cover', mats.dark,
-    [1.00, 0.99, -2.25], [0.09, 0.24, 0.12]);
+    [1.00, 0.70, -2.25], [0.09, 0.24, 0.12]);
 
   // Four identical five-spoke wheels, with the factory 15-inch cast-aluminium
   // face and outlined-white-letter all-season tyre treatment.
