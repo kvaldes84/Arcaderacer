@@ -991,7 +991,7 @@ export function createCamaroIROCZ() {
     roofCentreBar, roofFrontHeader, roofRearHeader, rearHatch,
     rearHatchFrames, rearHatchHeader, rearHatchSill, rearQuarterPanels, bPillars,
     rearCabinInterior, spoilerBlade, spoilerSupports, spoilerStop, tailBandBacking,
-    taillightHousings, taillights, wheelArches, features, wheels: wheelPivots,
+    groundEffects, taillightHousings, taillights, wheelArches, features, wheels: wheelPivots,
     exhaustTip
   };
 
