@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Arcaderacer's original, sample-free race theme.
+"""Render Arcaderacer's original, sample-free race theme.\n\nThe script is deterministic and is also run in GitHub Actions to build the game assets.
 
 All musical material and synthesis are original. No external recordings,
 SoundFonts, sample packs, or generative-service outputs are used.
