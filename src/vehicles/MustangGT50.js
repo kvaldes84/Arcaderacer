@@ -139,7 +139,7 @@ function addWheel(root, body, wheels, ownedGeometries, mats, x, z, front) {
   body.add(arch);
 }
 
-export function createMustangGT50() {
+export function createMustangGT50(bodyColor = 0x454b55, lowerColor = 0x92979c) {
   const root = new THREE.Group();
   root.name = 'player-1989-mustang-gt-50-hatchback';
   const body = new THREE.Group();
@@ -147,8 +147,8 @@ export function createMustangGT50() {
   root.add(body);
 
   const mats = {
-    paint: mat(0x454b55, 0.34, 0.42),
-    lower: mat(0x92979c, 0.48, 0.28),
+    paint: mat(bodyColor, 0.34, 0.42),
+    lower: mat(lowerColor, 0.48, 0.28),
     dark: mat(0x1b2027, 0.58),
     black: mat(0x0b0e13, 0.84),
     glass: mat(0x253b48, 0.2, 0.08),
