@@ -43,17 +43,16 @@ for (const id of vehicleIds) {
   model.updateMatrixWorld(true);
   const measured = new THREE.Box3().makeEmpty();
   measured.expandByObject(data.body, true);
-  for (const wheel of data.wheels) measured.expandByObject(wheel, true);
   const measuredSize = new THREE.Vector3();
   measured.getSize(measuredSize);
   assert.ok(data.geometryBounds && data.vehicleBounds,
     id + ' exposes measured physical geometry and a gameplay collision envelope');
   assert.ok(Math.abs(data.geometryBounds.halfWidth - measuredSize.x / 2) < 1e-6,
-    id + ' geometry width is measured from its body and four wheels');
+    id + ' geometry width is measured from its physical body envelope');
   assert.ok(Math.abs(data.geometryBounds.halfLength - measuredSize.z / 2) < 1e-6,
-    id + ' geometry length is measured from its body and four wheels');
+    id + ' geometry length is measured from its physical body envelope');
   assert.ok(Math.abs(data.geometryBounds.height - measuredSize.y) < 1e-6,
-    id + ' geometry height is measured from its body and four wheels');
+    id + ' geometry height is measured from its physical body envelope');
 
   assert.equal(data.wheels?.length, 4, id + ' exposes the four shared wheel pivots');
   assert.ok(data.motion && data.shadow?.isMesh && data.jumpTarget?.isGroup,
