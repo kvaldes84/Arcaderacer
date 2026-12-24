@@ -590,29 +590,44 @@ export class EnvironmentScenery {
       : (hash01(seed + 31) < 0.5 ? -1 : 1);
     prop.offset = archetype.offset[0] +
       hash01(seed + 47) * (archetype.offset[1] - archetype.offset[0]);
+    const horizontalFootprint = Math.max(
+      Math.abs(archetype.geometry.boundingBox.min.x),
+      Math.abs(archetype.geometry.boundingBox.max.x),
+      Math.abs(archetype.geometry.boundingBox.min.z),
+      Math.abs(archetype.geometry.boundingBox.max.z)
+    ) * size;
     if (this.activeIndex === 0 && prop.side < 0) {
-      const horizontalFootprint = Math.max(
-        Math.abs(archetype.geometry.boundingBox.min.x),
-        Math.abs(archetype.geometry.boundingBox.max.x),
-        Math.abs(archetype.geometry.boundingBox.min.z),
-        Math.abs(archetype.geometry.boundingBox.max.z)
-      ) * size;
-      const beachSafeMaximum = COAST_SHORE_OFFSET + COAST_BEACH_WIDTH -
-        horizontalFootprint - 1.5;
-      prop.offset = Math.min(prop.offset, beachSafeMaximum);
+      const beachMinimum = COAST_SHORE_OFFSET + horizontalFootprint + 1.5;
+      const beachMaximum = COAST_SHORE_OFFSET + COAST_BEACH_WIDTH - horizontalFootprint - 1.5;
+      prop.offset = THREE.MathUtils.clamp(prop.offset, beachMinimum, beachMaximum);
     }
     prop.archetypeIndex = archetypeIndex;
     prop.size = size;
     prop.rotation = (hash01(seed + 61) - 0.5) * 0.28;
 
+    const previous = this.getRoadPoint(prop.z - 3);
+    const next = this.getRoadPoint(prop.z + 3);
+    const yaw = Math.atan2(next.x - previous.x, 6);
+    const normalX = Math.cos(yaw);
+    const normalZ = -Math.sin(yaw);
+    const worldX = this.activeIndex === 0
+      ? point.x + prop.side * normalX * prop.offset
+      : point.x + prop.side * prop.offset;
+    const worldZ = this.activeIndex === 0
+      ? prop.z + prop.side * normalZ * prop.offset
+      : prop.z;
+    let groundY = point.y;
+    if (this.activeIndex === 0 && prop.side < 0) {
+      const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
+      groundY = point.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
+        ? COAST_SEA_LEVEL + 0.015
+        : point.y + (COAST_SEA_LEVEL - point.y) * beachT + 0.015;
+    }
+
     for (let i = 0; i < environment.archetypes.length; i++) {
       const entry = environment.archetypes[i];
       const active = i === archetypeIndex;
-      this.dummy.position.set(
-        point.x + prop.side * prop.offset,
-        point.y,
-        prop.z
-      );
+      this.dummy.position.set(worldX, groundY, worldZ);
       this.dummy.rotation.set(0, prop.rotation, 0);
       const scale = active ? size : HIDDEN_SCALE;
       this.dummy.scale.setScalar(scale);
