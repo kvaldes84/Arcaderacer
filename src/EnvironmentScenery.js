@@ -408,7 +408,7 @@ export class EnvironmentScenery {
 
       this.dummy.position.set(
         point.x + normalX * (CONFIG.ROAD.BARRIER_CENTER + 24),
-        point.y - 0.9,
+        point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.02,
         z + normalZ * (CONFIG.ROAD.BARRIER_CENTER + 24)
       );
       this.dummy.rotation.set(0, yaw, 0);
@@ -418,7 +418,7 @@ export class EnvironmentScenery {
 
       this.dummy.position.set(
         point.x + normalX * COAST_OCEAN_OFFSET,
-        point.y - 1.4,
+        point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.01,
         z + normalZ * COAST_OCEAN_OFFSET
       );
       this.dummy.updateMatrix();
