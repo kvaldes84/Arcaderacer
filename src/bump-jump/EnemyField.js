@@ -135,6 +135,10 @@ export class BumpJumpEnemies {
     const model = vehicleModelId
       ? createVehicleModel(vehicleModelId)
       : createTrafficVehicle(index, CONFIG.COLORS.TRAFFIC[this.pool.length % CONFIG.COLORS.TRAFFIC.length]);
+    const modelBounds = vehicleModelId ? model.userData.vehicleBounds : null;
+    const vehicleLength = modelBounds ? modelBounds.length : spec.length;
+    const vehicleWidth = modelBounds ? modelBounds.width : spec.width;
+    const vehicleHeight = modelBounds ? modelBounds.height : spec.height;
     model.userData.jumpBlurForeground = true;
     this.scene.add(model);
     const car = {
@@ -142,11 +146,11 @@ export class BumpJumpEnemies {
       isTrafficVehicle: true,
       vehicleType: spec.id,
       vehicleModelId: vehicleModelId || spec.id,
-      vehicleLength: spec.length,
-      vehicleWidth: spec.width,
-      vehicleHeight: spec.height,
-      halfLength: spec.length / 2,
-      halfWidth: spec.width / 2,
+      vehicleLength,
+      vehicleWidth,
+      vehicleHeight,
+      halfLength: modelBounds?.halfLength ?? spec.length / 2,
+      halfWidth: modelBounds?.halfWidth ?? spec.width / 2,
       model, z: 0, prevZ: 0, distance: 0,
       lane: 0, prevLane: 0, lateral: 0,
       speed: 0, cruiseSpeed: 0,
