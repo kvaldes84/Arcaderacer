@@ -36,6 +36,17 @@ assert.ok(read('src/style.css').includes('.showcase-nav-group{justify-self:end')
 assert.ok(read('src/ui/VehicleShowcase.js').includes('VEHICLE_CATALOG') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should browse the shared vehicle catalogue without applying a driving selection');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'iroc'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'f40'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'mustang'"), 'Shared vehicle catalogue should include the IROC, Ferrari F40, and Mustang');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'bronco2'"), 'Shared vehicle catalogue should include the 1989 Bronco II Eddie Bauer preview');
+const raceSim = read('src/race/RaceSim.js');
+const vehicleBounds = read('src/vehicles/VehicleBounds.js');
+const bumpEnemies = read('src/bump-jump/EnemyField.js');
+assert.ok(vehicleBounds.includes('bounds.expandByObject(body, true)') && vehicleBounds.includes('bounds.expandByObject(wheel, true)'), 'Vehicle collision envelopes are measured from physical body and wheel geometry');
+assert.ok(read('src/vehicles/VehicleCatalog.js').includes('applyDefaultVehicleBounds'), 'The original default vehicle retains its established collision envelope');
+assert.ok(game.includes('playerVehicleBounds: this.player.userData.vehicleBounds') && game.includes('vehicleBoundsByRacerId:'), 'Selected vehicle bounds are passed into the Cup simulation');
+assert.ok(raceSim.includes('vehicleHalfLength(a) + vehicleHalfLength(b)') && raceSim.includes('vehicleHalfWidth(a) + vehicleHalfWidth(b)'), 'Cup racer contacts use each model envelope rather than one global default box');
+assert.ok(game.includes('playerBounds?.bumpHalfLength') && game.includes('playerBounds?.bumpHalfWidth') && game.includes('playerBounds?.bumpHeight'), 'Bump & Jump player hitbox uses the selected model length, width, and height');
+assert.ok(game.includes('vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth'), 'Endless and Bump & Jump road barriers use the selected model width');
+assert.ok(bumpEnemies.includes('const modelBounds = vehicleModelId ? model.userData.vehicleBounds : null'), 'Bump & Jump model-based opponents use their rendered geometry for collision bounds');
+
 assert.ok(html.includes('id="showcase-select"') && read('src/main.js').includes('showcase.selectCurrentVehicle()'), 'Garage should expose an explicit action to apply the selected player vehicle');
 assert.ok(vehicles.includes('export function createIROC('), 'The Camaro-inspired IROC should be available as a separate visual model');
 assert.ok(!html.includes('showcase-geometry-panel') && !read('src/ui/VehicleShowcase.js').includes('geometryCheckActive'), 'The former dimension-driven geometry review UI should be removed from the simplified IROC');
