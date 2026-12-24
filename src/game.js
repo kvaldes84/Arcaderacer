@@ -198,7 +198,6 @@ export class Game {
   }
 
   beginNewCup() {
-    this.audio.stopMusic();
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
@@ -320,6 +319,7 @@ export class Game {
         this.raceSim.start();
         this.mode = 'running';
         this.hud.hideScreens();
+        this.audio.startMusic();
         this.audio.go();
       }
       return;
@@ -517,6 +517,7 @@ export class Game {
 
   handlePlayerOut() {
     if (this.playerOut) return;
+    this.audio.stopMusic();
     this.playerOut = true;
     this.input.clear();
     this.mode = 'loss';
@@ -571,6 +572,7 @@ export class Game {
 
   showWin() {
     if (this.mode === 'result' && this.lossReady) return;
+    this.audio.stopMusic();
     this.mode = 'result';
     this.lossReady = true;
     this.endScreenRemaining = CONFIG.GAME.RESULT_SCREEN_SECONDS;
@@ -974,7 +976,6 @@ export class Game {
   }
 
   startEndless() {
-    this.audio.stopMusic();
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
     this.activeMode = 'ENDLESS';
@@ -986,6 +987,7 @@ export class Game {
     this.resetEndless();
     this.mode = 'running';
     this.hud.hideScreens();
+    this.audio.startMusic();
   }
 
   resetEndless() {
@@ -1065,7 +1067,7 @@ export class Game {
 
   pause() {
     if (this.mode !== 'running') return;
-    if (this.activeMode === 'BUMP_JUMP') this.audio.stopMusic();
+    this.audio.stopMusic();
     this.mode = 'paused';
     this.input.clear();
     this.hud.showPaused();
@@ -1074,12 +1076,13 @@ export class Game {
   resume() {
     if (this.mode !== 'paused') return;
     this.mode = 'running';
-    if (this.activeMode === 'BUMP_JUMP') this.audio.startMusic();
+    this.audio.startMusic();
     this.hud.hidePaused();
   }
 
   end() {
     if (this.mode !== 'running') return;
+    this.audio.stopMusic();
     this.mode = 'over';
     this.input.clear();
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
