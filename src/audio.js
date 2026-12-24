@@ -87,11 +87,8 @@ export class AudioEngine {
       this.trackMusicNode(loopSource);
       loopSource.start(startAt + intro.duration);
     }).catch(error => {
-      console.warn('Pre-rendered race music unavailable; using the retained legacy theme.', error);
-      if (this.musicActive && playbackToken === this.musicPlaybackToken) {
-        this.stopMusic();
-        this.startLegacyMusic();
-      }
+      console.warn('Pre-rendered race music unavailable; soundtrack playback is disabled.', error);
+      if (this.musicActive && playbackToken === this.musicPlaybackToken) this.stopMusic();
     });
   }
 
