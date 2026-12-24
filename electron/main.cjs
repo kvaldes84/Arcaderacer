@@ -45,7 +45,7 @@ function registerAppProtocol() {
 
     let relativePath;
     try {
-      relativePath = decodeURIComponent(url.pathname).replace(/^\\/+/, '');
+      relativePath = decodeURIComponent(url.pathname).replace(/^[/]+/, '');
     } catch {
       return new Response('Bad request', { status: 400 });
     }
@@ -64,7 +64,7 @@ function registerAppProtocol() {
       });
       const range = request.headers.get('range');
       if (range) {
-        const match = /^bytes=(\\d*)-(\\d*)$/.exec(range);
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
         if (!match) return new Response(null, { status: 416 });
         const start = match[1] ? Number(match[1]) : 0;
         const end = match[2] ? Math.min(Number(match[2]), data.length - 1) : data.length - 1;
