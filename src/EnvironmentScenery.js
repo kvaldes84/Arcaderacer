@@ -408,7 +408,7 @@ export class EnvironmentScenery {
 
       this.dummy.position.set(
         point.x + normalX * (CONFIG.ROAD.BARRIER_CENTER + 24),
-        point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.02,
+        point.y + 0.02,
         z + normalZ * (CONFIG.ROAD.BARRIER_CENTER + 24)
       );
       this.dummy.rotation.set(0, yaw, 0);
@@ -418,7 +418,7 @@ export class EnvironmentScenery {
 
       this.dummy.position.set(
         point.x + normalX * COAST_OCEAN_OFFSET,
-        point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.01,
+        point.y + 0.01,
         z + normalZ * COAST_OCEAN_OFFSET
       );
       this.dummy.updateMatrix();
@@ -442,7 +442,7 @@ export class EnvironmentScenery {
     const normalZ = -Math.sin(yaw);
     this.dummy.position.set(
       point.x + block.side * normalX * offset,
-      point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + height / 2,
+      point.y + height / 2,
       block.z + block.side * normalZ * offset
     );
     this.dummy.rotation.set(0, yaw, 0);
@@ -513,7 +513,7 @@ export class EnvironmentScenery {
       const active = i === archetypeIndex;
       this.dummy.position.set(
         point.x + prop.side * prop.offset,
-        point.y - (this.activeIndex === 2 ? CONFIG.ROAD.SURFACE_HALF_THICKNESS : 0),
+        point.y,
         prop.z
       );
       this.dummy.rotation.set(0, prop.rotation, 0);
