@@ -637,10 +637,9 @@ export class EnvironmentScenery {
       }
     }
     this.scene.remove(this.coastline.group);
-    for (const mesh of [this.coastline.beach, this.coastline.ocean]) mesh.dispose();
-    this.coastline.beachGeometry.dispose();
+    this.coastline.beach.geometry.dispose();
+    this.coastline.ocean.geometry.dispose();
     this.coastline.beachMaterial.dispose();
-    this.coastline.oceanGeometry.dispose();
     this.coastline.waterMaterial.dispose();
     for (const group of this.horizonProfiles) {
       group.parent?.remove(group);
