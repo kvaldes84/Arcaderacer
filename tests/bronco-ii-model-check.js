@@ -35,13 +35,16 @@ const report = triangleReport(car);
 const bounds = new THREE.Box3().setFromObject(car.userData.body);
 const size = new THREE.Vector3();
 bounds.getSize(size);
+const vehicleBounds = new THREE.Box3().setFromObject(car);
+const vehicleSize = new THREE.Vector3();
+vehicleBounds.getSize(vehicleSize);
 
 assert.equal(car.name, 'player-1989-ford-bronco-ii-eddie-bauer-4x4');
 assert.equal(car.userData.vehicleName, '1989 Ford Bronco II Eddie Bauer 4x4');
 assert.ok(car.userData.shell?.isMesh, 'Bronco II has a dedicated continuous lower body shell');
 assert.ok(car.userData.cabin?.isGroup, 'Bronco II has a separate enclosed SUV greenhouse');
 assert.ok(size.x > 2.35 && size.x < 2.75, 'body envelope includes the bright swingaway mirrors');
-assert.ok(size.y > 1.65 && size.y < 1.95, 'upright roof has the expected compact-SUV height');
+assert.ok(vehicleSize.y > 1.60 && vehicleSize.y < 1.90, 'upright roof has the expected compact-SUV height including tyres');
 assert.ok(size.z > 4.20 && size.z < 4.75, 'overall envelope includes the rear spare carrier');
 
 assert.equal(car.userData.wheels.length, 4, 'four independent wheel pivots exist');
@@ -145,7 +148,8 @@ assert.deepEqual({ ...CONFIG.CAR }, physicsBefore,
   'Bronco II animation leaves shared driving physics unchanged');
 
 console.log('1989 Ford Bronco II Eddie Bauer model check:', JSON.stringify({
-  bounds: { width: size.x, height: size.y, length: size.z },
+  bodyBounds: { width: size.x, height: size.y, length: size.z },
+  completeVehicleBounds: { width: vehicleSize.x, height: vehicleSize.y, length: vehicleSize.z },
   triangleReport: report,
   wheels: { front: front.length, rear: rear.length },
   fiveSpokeDetails: named(car, 'bronco-five-spoke-wheel-detail').length,
