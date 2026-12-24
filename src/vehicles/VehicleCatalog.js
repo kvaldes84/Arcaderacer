@@ -21,7 +21,7 @@ export const VEHICLE_CATALOG = Object.freeze([
       paint('arctic-white', 'ARCTIC WHITE', 0xe9edf0, 0x24ddeb),
       paint('voltage-purple', 'VOLTAGE PURPLE', 0x7139c8, 0xc7f23a)
     ]),
-    create: p => createCar(p.body, 0)
+    create: p => createCar(p.body, 0, p.secondary === p.body ? null : p.secondary)
   }),
   Object.freeze({
     id: 'iroc', name: 'IROC',
@@ -31,7 +31,7 @@ export const VEHICLE_CATALOG = Object.freeze([
       paint('midnight-black', 'MIDNIGHT BLACK', 0x171a20, 0xc6a15b),
       paint('atlantic-blue', 'ATLANTIC BLUE', 0x174c91, 0xbfc8d0)
     ]),
-    create: p => createIROC(p.body)
+    create: p => createIROC(p.body, p.secondary === p.body ? null : p.secondary)
   }),
   Object.freeze({
     id: 'f40', name: 'F40',
