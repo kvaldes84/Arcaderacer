@@ -163,7 +163,7 @@ function makeWheel(root, wheels, owned, m, side, z, front) {
   const tire = new THREE.Mesh(tireG,m.tire);
   tire.name = front ? 'bronco-front-p205-tire' : 'bronco-rear-p205-tire';
   pivot.add(tire);
-  for (const face of [-1,1]) {
+  for (const face of [side]) {
     const faceX = face*TIRE_WIDTH*0.43;
     const dish = new THREE.Mesh(dishG,m.wheel);
     dish.name = 'bronco-six-inch-alloy-wheel-dish';
