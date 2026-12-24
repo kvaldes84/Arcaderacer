@@ -130,7 +130,7 @@ function wheelArchLip(parent, side, centerZ, name, materials, owned) {
     new THREE.Vector3(x,0.67,centerZ-0.34),
     new THREE.Vector3(x,0.35,centerZ-0.46)
   ]);
-  const g = new THREE.TubeGeometry(curve,20,0.021,5,false);
+  const g = new THREE.TubeGeometry(curve,14,0.021,3,false);
   owned.push(g);
   const mesh = new THREE.Mesh(g,materials.lower);
   mesh.name = name;
@@ -146,17 +146,17 @@ function makeWheel(root, wheels, owned, m, side, z, front) {
   pivot.position.set(x,WHEEL_Y,z);
   root.add(pivot);
 
-  const tireG = new THREE.CylinderGeometry(TIRE_RADIUS,TIRE_RADIUS,TIRE_WIDTH,20);
+  const tireG = new THREE.CylinderGeometry(TIRE_RADIUS,TIRE_RADIUS,TIRE_WIDTH,12);
   tireG.rotateZ(Math.PI/2);
-  const rimG = new THREE.TorusGeometry(0.185,0.018,4,20);
+  const rimG = new THREE.TorusGeometry(0.185,0.018,3,10);
   rimG.rotateY(Math.PI/2);
-  const dishG = new THREE.CylinderGeometry(0.176,0.176,0.025,20);
+  const dishG = new THREE.CylinderGeometry(0.176,0.176,0.025,12);
   dishG.rotateZ(Math.PI/2);
-  const hubG = new THREE.CylinderGeometry(0.06,0.06,0.04,12);
+  const hubG = new THREE.CylinderGeometry(0.06,0.06,0.04,8);
   hubG.rotateZ(Math.PI/2);
   const spokeG = new THREE.BoxGeometry(0.026,0.145,0.042);
-  const lugG = new THREE.SphereGeometry(0.018,6,5);
-  const sidewallG = new THREE.TorusGeometry(0.295,0.006,3,20);
+  const lugG = new THREE.CircleGeometry(0.014,5);
+  const sidewallG = new THREE.TorusGeometry(0.295,0.006,2,10);
   sidewallG.rotateY(Math.PI/2);
   owned.push(tireG,rimG,dishG,hubG,spokeG,lugG,sidewallG);
 
@@ -180,9 +180,10 @@ function makeWheel(root, wheels, owned, m, side, z, front) {
       spoke.position.set(faceX,Math.cos(a)*0.105,Math.sin(a)*0.105);
       spoke.rotation.x=a;
       tire.add(spoke);
-      const lug=new THREE.Mesh(lugG,m.chrome);
-      lug.name='bronco-wheel-lug-nut';
-      lug.position.set(faceX+face*0.012,Math.cos(a)*0.064,Math.sin(a)*0.064);
+      const lug=new THREE.Mesh(lugG,m.dark);
+      lug.name='bronco-wheel-lug-recess';
+      lug.rotation.y=Math.PI/2;
+      lug.position.set(faceX+face*0.013,Math.cos(a)*0.064,Math.sin(a)*0.064);
       tire.add(lug);
     }
     const hub=new THREE.Mesh(hubG,m.chrome);
@@ -314,9 +315,9 @@ export function createBroncoII() {
   box(body,'bronco-rear-bumper-step-pad',m.dark,[0,0.51,-2.275],[0.74,0.03,0.02]);
 
   // Full-size upright spare tyre on its corner-hinged swingaway carrier.
-  const spareG=new THREE.CylinderGeometry(TIRE_RADIUS,TIRE_RADIUS,0.205,20); spareG.rotateX(Math.PI/2);
-  const coverG=new THREE.CylinderGeometry(0.29,0.29,0.035,16); coverG.rotateX(Math.PI/2);
-  const ringG=new THREE.TorusGeometry(0.27,0.014,4,16);
+  const spareG=new THREE.CylinderGeometry(TIRE_RADIUS,TIRE_RADIUS,0.205,12); spareG.rotateX(Math.PI/2);
+  const coverG=new THREE.CylinderGeometry(0.29,0.29,0.035,12); coverG.rotateX(Math.PI/2);
+  const ringG=new THREE.TorusGeometry(0.27,0.014,3,10);
   const hubG=new THREE.SphereGeometry(0.075,10,8); hubG.scale(1,0.8,0.25);
   ownedGeometries.push(spareG,coverG,ringG,hubG);
   const spare=new THREE.Mesh(spareG,m.tire); spare.name='bronco-swingaway-spare-tire'; spare.position.set(0,0.77,-2.23); body.add(spare);
@@ -368,7 +369,7 @@ export function createBroncoII() {
   ];
   ownedMaterials.push(...targetMats);
   for(const [radius,tube,material] of [[1.58,0.05,targetMats[0]],[1.08,0.032,targetMats[1]],[0.39,0.042,targetMats[2]]]){
-    const g=new THREE.TorusGeometry(radius,tube,4,32); ownedGeometries.push(g);
+    const g=new THREE.TorusGeometry(radius,tube,3,24); ownedGeometries.push(g);
     const ringMesh=new THREE.Mesh(g,material); ringMesh.rotation.x=-Math.PI/2; jumpTarget.add(ringMesh);
   }
   jumpTarget.position.y=shadow.position.y+0.06; jumpTarget.visible=false; root.add(jumpTarget);
