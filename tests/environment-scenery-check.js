@@ -79,7 +79,7 @@ const beachPositions = scenery.coastline.beach.geometry.attributes.position;
 assert.ok(beachPositions.count > 64 * 100,
   'beach geometry has enough subdivisions to form a continuous shore');
 assert.ok(scenery.coastline.cliff.geometry.index.count > 0,
-  'the coastline generates cliff faces where land rises above the cliff threshold');}
+  'the coastline generates cliff faces where land rises above the cliff threshold');
 assert.ok(scenery.props.every(prop => prop.side === -1),
   'coast props remain on the land side opposite the ocean');
 const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
