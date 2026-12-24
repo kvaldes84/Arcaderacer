@@ -119,33 +119,30 @@ function removeWindshieldShellFace(geometry) {
   const attributes = source.attributes;
   const kept = Object.fromEntries(Object.keys(attributes).map(key => [key, []]));
   const position = attributes.position;
-  const count = position.count;
-  for (let i = 0; i < count; i += 3) {
-    let windshieldFace = true;
-    for (let j = 0; j < 3; j++) {
-      const y = position.getY(i + j);
-      const z = position.getZ(i + j);
-      const expectedY = 1.19 + (0.90 - z) * (0.66 / 0.52);
-      if (z < 0.35 || z > 0.92 || Math.abs(y - expectedY) > 0.012) {
-        windshieldFace = false;
-        break;
-      }
-    }
+  for (let i = 0; i < position.count; i += 3) {
+    const xs = [0,1,2].map(j => position.getX(i+j));
+    const ys = [0,1,2].map(j => position.getY(i+j));
+    const zs = [0,1,2].map(j => position.getZ(i+j));
+    const xSpan = Math.max(...xs) - Math.min(...xs);
+    const centerY = (ys[0]+ys[1]+ys[2])/3;
+    const centerZ = (zs[0]+zs[1]+zs[2])/3;
+    const expectedY = 1.19 + (0.90 - centerZ) * (0.66 / 0.52);
+    const windshieldFace = xSpan > 1.60 && centerZ > 0.35 && centerZ < 0.93 &&
+      Math.abs(centerY - expectedY) < 0.045;
     if (windshieldFace) continue;
     for (const [key, attribute] of Object.entries(attributes)) {
       for (let j = 0; j < 3; j++) {
         for (let k = 0; k < attribute.itemSize; k++) {
-          kept[key].push(attribute.array[(i + j) * attribute.itemSize + k]);
+          kept[key].push(attribute.array[(i+j)*attribute.itemSize+k]);
         }
       }
     }
   }
   const result = new THREE.BufferGeometry();
   for (const [key, values] of Object.entries(kept)) {
-    const sourceAttribute = attributes[key];
+    const attribute = attributes[key];
     result.setAttribute(key, new THREE.BufferAttribute(
-      new sourceAttribute.array.constructor(values), sourceAttribute.itemSize,
-      sourceAttribute.normalized
+      new attribute.array.constructor(values), attribute.itemSize, attribute.normalized
     ));
   }
   result.computeBoundingBox();
