@@ -353,10 +353,10 @@ async function boot() {
     if (!input.userGestureReady) return;
     button.disabled = true;
     try {
-      if (mode !== 'ENDLESS') {
-        game.setDifficulty($('difficulty').value);
-        game.setSelectedEnvironment(selectedLocationIndex);
-      }
+      if (mode !== 'ENDLESS') game.setDifficulty($('difficulty').value);
+      if (mode === 'BUMP_JUMP') game.setSelectedEnvironment(selectedLocationIndex);
+      $('location-screen').classList.add('hidden');
+      $('location-screen').classList.remove('cup-route-preview-active');
       await game.start(mode);
       last = performance.now();
       accumulator = 0;
@@ -390,8 +390,9 @@ async function boot() {
     { id: 'city', name: 'CITY', description: 'A fast urban boulevard beneath a layered skyline and glowing city lights.', landmark: 'NEON BOULEVARD' },
     { id: 'snow', name: 'SNOW', description: 'A crisp alpine highway surrounded by snow-covered peaks and winter forest.', landmark: 'ALPINE HIGHWAY' }
   ];
-  let pendingLocationMode = 'ELIMINATION_CUP';
+  let pendingLocationMode = 'BUMP_JUMP';
   let selectedLocationIndex = game.selectedEnvironmentIndex;
+  let cupRouteTimer = null;
 
   function updateLocationSelection(index) {
     const safeIndex = Number.isInteger(index) && index >= 0 && index < locationDetails.length ? index : 0;
@@ -423,8 +424,63 @@ async function boot() {
     $('location-error').textContent = '';
   }
 
+  function openCupRoutePreview() {
+    pendingLocationMode = 'ELIMINATION_CUP';
+    if (cupRouteTimer !== null) window.clearTimeout(cupRouteTimer);
+    const cupEnvironments = game.prepareCupEnvironments();
+    $('start').classList.add('hidden');
+    $('location-screen').classList.remove('hidden');
+    $('location-screen').classList.add('cup-route-preview-active');
+    $('location-index').classList.add('hidden');
+    $('location-heading').textContent = 'YOUR CUP ROUTE';
+    $('location-mode-label').textContent = 'THREE HEATS · THREE DISTINCT LOCATIONS';
+
+    const cards = $('cup-route-cards');
+    cards.replaceChildren();
+    cupEnvironments.forEach((environmentIndex, heatIndex) => {
+      const location = locationDetails[environmentIndex];
+      const card = document.createElement('article');
+      card.className = 'cup-route-card';
+
+      const heat = document.createElement('small');
+      heat.className = 'cup-route-heat';
+      heat.textContent = 'Heat #' + (heatIndex + 1);
+
+      const art = document.createElement('span');
+      art.className = 'location-card-art ' + location.id;
+      art.setAttribute('aria-hidden', 'true');
+
+      const name = document.createElement('strong');
+      name.className = 'cup-route-name';
+      name.textContent = location.name;
+
+      const landmark = document.createElement('span');
+      landmark.className = 'cup-route-landmark';
+      landmark.textContent = location.landmark;
+
+      card.append(heat, art, name, landmark);
+      cards.append(card);
+    });
+
+    $('cup-route-preview').classList.remove('hidden');
+    $('cup-route-countdown-label').textContent = 'RACE STARTING IN 3 SECONDS';
+    const progress = $('cup-route-progress');
+    progress.style.animation = 'none';
+    void progress.offsetWidth;
+    progress.style.animation = '';
+    $('location-heading').focus?.({ preventScroll: true });
+
+    cupRouteTimer = window.setTimeout(() => {
+      cupRouteTimer = null;
+      startGame($('start-button'), 'ELIMINATION_CUP');
+    }, 3000);
+  }
+
   function openLocationSelection(mode) {
     pendingLocationMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : 'ELIMINATION_CUP';
+    $('location-screen').classList.remove('cup-route-preview-active');
+    $('cup-route-preview').classList.add('hidden');
+    $('location-index').classList.remove('hidden');
     $('start').classList.add('hidden');
     $('location-screen').classList.remove('hidden');
     updateLocationSelection(game.selectedEnvironmentIndex);
@@ -432,7 +488,14 @@ async function boot() {
   }
 
   function closeLocationSelection() {
+    if (cupRouteTimer !== null) {
+      window.clearTimeout(cupRouteTimer);
+      cupRouteTimer = null;
+    }
     $('location-screen').classList.add('hidden');
+    $('location-screen').classList.remove('cup-route-preview-active');
+    $('cup-route-preview').classList.add('hidden');
+    $('location-index').classList.remove('hidden');
     $('start').classList.remove('hidden');
     const returnButton = pendingLocationMode === 'BUMP_JUMP' ? $('bump-jump-button') : $('start-button');
     returnButton.focus?.({ preventScroll: true });
@@ -495,7 +558,7 @@ async function boot() {
     try { localStorage.setItem('neon-run-quality', quality); } catch {}
   });
 
-  $('start-button').addEventListener('click', () => openLocationSelection(CONFIG.MODE));
+  $('start-button').addEventListener('click', openCupRoutePreview);
   $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
   $('bump-jump-button').addEventListener('click', () => openLocationSelection('BUMP_JUMP'));
   $('bump-jump-restart').addEventListener('click', () => startGame($('bump-jump-restart'), 'BUMP_JUMP'));
