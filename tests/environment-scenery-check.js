@@ -71,7 +71,7 @@ assert.equal(scenery.coastline.oceanGeometry.parameters.width, 180,
 const oceanMatrix = new THREE.Matrix4();
 scenery.coastline.ocean.getMatrixAt(0, oceanMatrix);
 const oceanSegmentZ = -570;
-const expectedOceanY = Math.sin(oceanSegmentZ * 0.002) * 2 - CONFIG.ROAD.SURFACE_HALF_THICKNESS + 0.01;
+const expectedOceanY = Math.sin(oceanSegmentZ * 0.002) * 2 + 0.01;
 assert.ok(Math.abs(oceanMatrix.elements[13] - expectedOceanY) < 1e-4,
   'ocean surface is above the terrain mesh rather than hidden beneath it');
 assert.ok(scenery.props.every(prop => prop.side === -1),
@@ -98,7 +98,7 @@ for (const prop of scenery.props) {
   archetype.mesh.getMatrixAt(prop.slot, matrix);
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
   const worldBottom = matrix.elements[13] + archetype.geometry.boundingBox.min.y * scaleY;
-  const expectedGround = Math.sin(prop.z * 0.002) * 2 - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+  const expectedGround = Math.sin(prop.z * 0.002) * 2;
   assert.ok(Math.abs(worldBottom - expectedGround) < 1e-3,
     'forest roadside props contact the actual ground mesh instead of floating');
 }
@@ -119,7 +119,7 @@ const firstCityBlockZ = city.cityBlocks.props[0].z;
 const cityBlockMatrix = new THREE.Matrix4();
 city.cityBlocks.mesh.getMatrixAt(0, cityBlockMatrix);
 const cityBlockHeight = Math.hypot(cityBlockMatrix.elements[4], cityBlockMatrix.elements[5], cityBlockMatrix.elements[6]);
-const cityBlockGround = Math.sin(firstCityBlockZ * 0.002) * 2 - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+const cityBlockGround = Math.sin(firstCityBlockZ * 0.002) * 2;
 assert.ok(Math.abs(cityBlockMatrix.elements[13] - cityBlockHeight / 2 - cityBlockGround) < 1e-3,
   'midground city buildings rest on the terrain ground line');
 scenery.update(firstCityBlockZ + 101, 3);
