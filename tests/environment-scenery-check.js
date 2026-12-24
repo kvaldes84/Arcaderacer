@@ -73,6 +73,8 @@ scenery.update(firstCityBlockZ + 101, 3);
 assert.ok(city.cityBlocks.props[0].z > firstCityBlockZ,
   'city buildings recycle ahead of the player without accumulating objects');
 
+// Restore the snow environment before checking road-path alignment below.
+scenery.setEnvironment(4, 4000);
 const alignmentProp = scenery.props[0];
 const alignmentMesh = scenery.environments[4].archetypes[alignmentProp.archetypeIndex].mesh;
 const alignmentBefore = new THREE.Matrix4();
