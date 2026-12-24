@@ -6,11 +6,11 @@ The game remains playable without completing these steps. The backend uses the e
 
 1. Open the Cloudflare dashboard.
 2. Tap **Workers & Pages**.
-3. Open the Worker named **arcaderacer-api**.
-4. If the existing Worker has a different name, stop and tell the maintainer its exact name before changing anything. The repository is configured for `arcaderacer-api`.
+3. Open the Worker named **arcaderacer**.
+4. If the existing Worker has a different name, stop and tell the maintainer its exact name before changing anything. The repository is configured for `arcaderacer`.
 5. Under the Worker, open **Settings → Builds**. Confirm it is connected to the GitHub repository `kvaldes84/Arcaderacer`, production branch `main`, and repository root directory `/`. Keep the normal deploy command `npx wrangler deploy`; no GitHub Actions deploy workflow or repository secret is needed.
 
-Cloudflare requires the dashboard Worker name to match `name = "arcaderacer-api"` in `wrangler.toml`.
+Cloudflare requires the dashboard Worker name to match `name = "arcaderacer"` in `wrangler.toml`.
 
 ## 2. Create the score table in the existing D1 database
 
@@ -37,9 +37,9 @@ The SQL is safe to run again. It creates the table and index only if they do not
 
 ## 3. Enable the Worker's public URL
 
-1. In **Workers & Pages**, open **arcaderacer-api**.
+1. In **Workers & Pages**, open **arcaderacer**.
 2. On the Worker overview page, find its **workers.dev** address. If workers.dev is disabled, open **Settings → Domains & Routes** and enable the workers.dev subdomain.
-3. Copy the full URL, for example `https://arcaderacer-api.<your-account-subdomain>.workers.dev`.
+3. Copy the full URL, for example `https://arcaderacer.<your-account-subdomain>.workers.dev`.
 4. Send that URL to the maintainer in this chat. Do not send API tokens, account credentials, or secrets.
 
 The account subdomain is not present in the repository, so the client API URL is deliberately left blank until this exact address is known. After you send the URL, the maintainer will add it to the single client configuration file and publish that small follow-up change; no dashboard secret is required.

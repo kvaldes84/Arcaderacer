@@ -1,4 +1,4 @@
-name = "arcaderacer-api"
+name = "arcaderacer"
 main = "worker/index.js"
 compatibility_date = "2026-12-24"
 workers_dev = true

@@ -49,7 +49,7 @@ Quota exhaustion is not converted into paid usage by this code. Cloudflare's fre
 
 ## Hosting and deployment
 
-The Worker is configured as `arcaderacer-api` in the repository-root `wrangler.toml`, with D1 binding `DB` pointing to the existing `arcaderacer-scores` database. The existing Cloudflare Workers Builds Git integration is the deployment path. No GitHub Actions deployment workflow or repository token is added.
+The Worker is configured as `arcaderacer` in the repository-root `wrangler.toml`, with D1 binding `DB` pointing to the existing `arcaderacer-scores` database. The existing Cloudflare Workers Builds Git integration is the deployment path. No GitHub Actions deployment workflow or repository token is added.
 
 The production API URL is intentionally blank in `src/high-scores/config.js` until the deployed Worker's actual `workers.dev` URL is confirmed. This avoids guessing the account subdomain.
 
