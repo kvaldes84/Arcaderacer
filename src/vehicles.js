@@ -186,7 +186,7 @@ export function createCar(color = 0xff315f, style = 0) {
       // Wheels are mounted to the chassis root, not the sprung body, so body roll
       // and suspension motion do not make the tires float or tilt with the shell.
       root.add(steeringPivot);
-      const fender = new THREE.Mesh(irocFenderGeometry, paint);
+      const fender = new THREE.Mesh(fenderGeo, paint);
       fender.position.set(x * 1.015, CONFIG.CAR.WHEEL_CENTER_Y, z);
       body.add(fender);
 
@@ -723,7 +723,7 @@ export function createIROC(color = 0xe32636) {
       steeringPivot.position.set(x, CONFIG.CAR.WHEEL_CENTER_Y, z);
       root.add(steeringPivot);
 
-      const fender = new THREE.Mesh(fenderGeo, paint);
+      const fender = new THREE.Mesh(irocFenderGeometry, paint);
       fender.position.set(x * 1.015, CONFIG.CAR.WHEEL_CENTER_Y, z);
       body.add(fender);
 
