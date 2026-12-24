@@ -431,9 +431,9 @@ export class Track {
     // only advances segments and props, so a new heat must explicitly rewind them.
     this.theme = -1;
     const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
-    this.applyTheme(Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
     const environmentIndex = Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length;
     this.environmentScenery.reset(distance, environmentIndex);
+    this.applyTheme(environmentIndex);
     this.update(distance);
   }
 
