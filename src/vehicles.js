@@ -805,6 +805,7 @@ export function createIROC(color = 0xe32636) {
     vehicleHeight: 1.30,
     rootGroundOffset: CONFIG.CAR.ROOT_GROUND_OFFSET,
     rearSpoiler: spoiler,
+    rearSpoilerStop: spoilerStop,
     taillights: tail,
     brakeLights: [spoilerStop],
     bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
