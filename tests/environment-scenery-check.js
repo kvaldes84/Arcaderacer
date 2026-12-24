@@ -76,9 +76,9 @@ assert.ok(Math.abs(oceanMatrix.elements[13] - expectedOceanY) < 1e-4,
   'ocean surface is above the terrain mesh rather than hidden beneath it');
 assert.ok(scenery.props.every(prop => prop.side === -1),
   'coast props remain on the land side opposite the ocean');
-const oceanTimeBefore = scenery.coastline.waterMaterial.uniforms.uTime.value;
+const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
 scenery.update(1, 0);
-assert.ok(scenery.coastline.waterMaterial.uniforms.uTime.value > oceanTimeBefore,
+assert.ok(scenery.coastline.waterMaterial.userData.time > oceanTimeBefore,
   'ocean waves animate while the coast environment is active');
 
 const forestHorizon = scenery.horizonProfiles[2];
