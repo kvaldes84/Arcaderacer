@@ -1,6 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, getTrafficVehicleSpec } from './config.js';
-import { createCamaroIROCZ as createCamaroIROCZLofted } from './vehicles/camaro-iroc-z.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const bodyGeo = new THREE.BufferGeometry();
@@ -593,8 +592,223 @@ function createTrafficSemi(color, spec) {
 }
 
 
-export function createCamaroIROCZ() {
-  return createCamaroIROCZLofted();
+export function createIROC(color = 0xe32636) {
+  // IROC is deliberately built in the same low-poly, shared-geometry style
+  // as createCar(): one compact shell, a simple greenhouse, box-built trim,
+  // and the standard four-wheel chassis. It is an homage, not a dimensioned replica.
+  const root = new THREE.Group();
+  root.name = 'player-iroc';
+  const body = new THREE.Group();
+  body.name = 'iroc-sprung-body';
+  root.add(body);
+
+  const paint = sharedMaterial(color, 0.34);
+  const dark = sharedMaterial(0x172536, 0.3);
+  const black = sharedMaterial(0x10151e, 0.78);
+  const glass = sharedMaterial(0x294653, 0.18);
+  const chrome = sharedMaterial(0xc8d1d8, 0.32);
+  const head = sharedMaterial(0xffedc2, 0.22, 0xffdca0);
+  const tail = sharedMaterial(0xef2437, 0.22, 0x8f0717);
+  const amber = sharedMaterial(0xffa13a, 0.3, 0x602100);
+
+  const shell = new THREE.Mesh(bodyGeo, paint);
+  shell.scale.set(1.09, 0.88, 1.12);
+  body.add(shell);
+
+  // The long, low hood and short rear deck create the main silhouette.
+  part(body, cube, paint, 0, 0.78, 1.03, 1.92, 0.08, 1.42);
+  part(body, cube, paint, 0, 0.77, -1.43, 1.92, 0.09, 0.78);
+  part(body, cube, black, 0, 0.27, 0, 2.03, 0.13, 3.82);
+
+  // Low, squared-off front fascia with a narrow grille and quad rectangular lamps.
+  part(body, cube, paint, 0, 0.62, 2.06, 1.92, 0.28, 0.10);
+  part(body, cube, black, 0, 0.53, 2.125, 1.80, 0.17, 0.045);
+  part(body, cube, dark, 0, 0.65, 2.135, 0.46, 0.075, 0.025);
+  for (const x of [-0.86, -0.63, 0.63, 0.86]) {
+    part(body, cube, black, x, 0.75, 2.135, 0.19, 0.145, 0.035);
+    part(body, cube, head, x, 0.75, 2.158, 0.155, 0.108, 0.018);
+  }
+  for (const x of [-0.48, 0.48]) {
+    part(body, cube, amber, x, 0.48, 2.15, 0.17, 0.055, 0.018);
+  }
+  part(body, cube, black, 0, 0.36, 2.13, 1.96, 0.12, 0.10);
+
+  // Rear fascia: wide dark panel, paired red lamps, a modest spoiler and bumper.
+  part(body, cube, black, 0, 0.66, -2.075, 1.92, 0.31, 0.08);
+  for (const x of [-0.72, 0.72]) {
+    part(body, cube, tail, x, 0.69, -2.125, 0.43, 0.19, 0.035);
+  }
+  part(body, cube, amber, 0, 0.65, -2.12, 0.28, 0.07, 0.028);
+  part(body, cube, black, 0, 0.38, -2.105, 1.96, 0.13, 0.10);
+  const spoiler = part(body, cube, black, 0, 1.00, -1.82, 1.82, 0.075, 0.18);
+  part(body, cube, black, -0.58, 0.92, -1.78, 0.075, 0.17, 0.12);
+  part(body, cube, black, 0.58, 0.92, -1.78, 0.075, 0.17, 0.12);
+  const spoilerStop = part(body, cube, tail, 0, 0.98, -1.918, 0.34, 0.025, 0.012);
+  spoilerStop.visible = false;
+
+  // The greenhouse reuses the game's established sloped glass shapes and beam layout.
+  const cabin = new THREE.Group();
+  cabin.position.set(0, 0.025, -0.20);
+  cabin.scale.set(1.03, 0.82, 0.90);
+  body.add(cabin);
+  glass.side = THREE.DoubleSide;
+  glass.needsUpdate = true;
+  cabin.add(new THREE.Mesh(windshieldGeo, glass));
+  cabin.add(new THREE.Mesh(rearGlassGeo, glass));
+  cabin.add(new THREE.Mesh(roofGeo, paint));
+  for (let i = 0; i < 2; i++) {
+    const side = i === 0 ? -1 : 1;
+    const panes = sideGlassGeometries[i];
+    cabin.add(new THREE.Mesh(panes.front, glass));
+    cabin.add(new THREE.Mesh(panes.rear, glass));
+  }
+
+  const addCabinBeam = (start, end, width = 0.065, depth = 0.075, material = paint) => {
+    const direction = new THREE.Vector3().subVectors(
+      new THREE.Vector3(...end), new THREE.Vector3(...start)
+    );
+    const beam = new THREE.Mesh(cube, material);
+    beam.position.set(
+      (start[0] + end[0]) * 0.5,
+      (start[1] + end[1]) * 0.5,
+      (start[2] + end[2]) * 0.5
+    );
+    beam.scale.set(width, direction.length(), depth);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    cabin.add(beam);
+  };
+  for (const side of [-1, 1]) {
+    const lowerFront = [side * 0.775, 0.88, 0.84];
+    const upperFront = [side * 0.60, 1.52, 0.18];
+    const lowerMid = [side * 0.75, 0.86, -0.18];
+    const upperMid = [side * 0.60, 1.50, -0.18];
+    const lowerRear = [side * 0.72, 0.84, -0.95];
+    const upperRear = [side * 0.58, 1.48, -0.42];
+    addCabinBeam(lowerFront, upperFront, 0.075, 0.085);
+    addCabinBeam(lowerMid, upperMid, 0.065, 0.08);
+    addCabinBeam(lowerRear, upperRear, 0.075, 0.085);
+    addCabinBeam(upperFront, upperRear, 0.055, 0.07);
+    addCabinBeam(lowerFront, lowerRear, 0.045, 0.055, dark);
+    // A single dark roof insert on each side suggests an optional T-top.
+    part(cabin, cube, glass, side * 0.29, 1.545, -0.12, 0.43, 0.018, 0.38);
+  }
+  addCabinBeam([-0.775, 0.88, 0.84], [0.775, 0.88, 0.84], 0.045, 0.055, dark);
+  addCabinBeam([-0.60, 1.52, 0.18], [0.60, 1.52, 0.18], 0.055, 0.07);
+  addCabinBeam([-0.58, 1.48, -0.42], [0.58, 1.48, -0.42], 0.05, 0.065);
+  addCabinBeam([-0.72, 0.86, -0.95], [0.72, 0.86, -0.95], 0.045, 0.055, dark);
+
+  // Simple sport mirrors and dark ground-effect skirts.
+  for (const side of [-1, 1]) {
+    part(body, cube, dark, side * 0.96, 0.91, 0.48, 0.10, 0.09, 0.18);
+    part(body, cube, black, side * 1.055, 0.91, 0.48, 0.08, 0.07, 0.14);
+    part(body, cube, black, side * 1.02, 0.34, -0.02, 0.10, 0.16, 2.72);
+    part(body, cube, chrome, side * 1.035, 0.29, -0.02, 0.025, 0.035, 2.18);
+  }
+
+  // Small wheel-arch lips and one shared wheel recipe keep the running gear consistent.
+  const wheels = [];
+  const wheelX = 1.04;
+  const frontZ = 1.17;
+  const rearZ = -1.17;
+  const spokeGeometry = new THREE.BoxGeometry(0.035, 0.255, 0.055);
+  const irocFenderGeometry = new THREE.TorusGeometry(
+    CONFIG.CAR.WHEEL_RADIUS * 1.12, 0.055, 3, 12, Math.PI
+  );
+  irocFenderGeometry.rotateY(Math.PI / 2);
+  const ownedGeometries = [spokeGeometry, irocFenderGeometry];
+  for (const x of [-wheelX, wheelX]) {
+    for (const z of [rearZ, frontZ]) {
+      const front = z === frontZ;
+      const steeringPivot = new THREE.Group();
+      steeringPivot.position.set(x, CONFIG.CAR.WHEEL_CENTER_Y, z);
+      root.add(steeringPivot);
+
+      const fender = new THREE.Mesh(irocFenderGeometry, paint);
+      fender.position.set(x * 1.015, CONFIG.CAR.WHEEL_CENTER_Y, z);
+      body.add(fender);
+
+      const tire = new THREE.Mesh(wheelGeo, black);
+      steeringPivot.add(tire);
+      const hub = new THREE.Mesh(hubGeo, chrome);
+      hub.scale.set(0.5, 1, 1);
+      tire.add(hub);
+      for (let spokeIndex = 0; spokeIndex < 5; spokeIndex++) {
+        const angle = spokeIndex * Math.PI * 2 / 5;
+        const spoke = new THREE.Mesh(spokeGeometry, chrome);
+        spoke.position.set(
+          (x < 0 ? -0.17 : 0.17),
+          Math.cos(angle) * 0.13,
+          Math.sin(angle) * 0.13
+        );
+        spoke.rotation.x = angle;
+        tire.add(spoke);
+      }
+      steeringPivot.userData = {
+        tire, front, wheelRadius: CONFIG.CAR.WHEEL_RADIUS
+      };
+      wheels.push(steeringPivot);
+    }
+  }
+
+  // Compact footprint shadow and the game's existing Bump & Jump ground marker.
+  const ownedMaterials = [];
+  const shadowMaterial = new THREE.MeshBasicMaterial({
+    color: 0x10121d, transparent: true, opacity: 0.27, depthWrite: false
+  });
+  ownedMaterials.push(shadowMaterial);
+  const shadow = new THREE.Mesh(shadowGeo, shadowMaterial);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
+  shadow.scale.set(1.14, 1.62, 1);
+  root.add(shadow);
+
+  const jumpTarget = new THREE.Group();
+  const targetMaterials = [
+    new THREE.MeshBasicMaterial({ color: 0x42f5ff, transparent: true, opacity: 0.96, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xff4bd8, transparent: true, opacity: 0.92, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffe66d, transparent: true, opacity: 0.98, depthWrite: false })
+  ];
+  ownedMaterials.push(...targetMaterials);
+  const addTargetRing = (radius, tube, material, arc = Math.PI * 2, rotation = 0) => {
+    const geometry = new THREE.TorusGeometry(radius, tube, 4, 32, arc);
+    ownedGeometries.push(geometry);
+    const ring = new THREE.Mesh(geometry, material);
+    ring.rotation.x = -Math.PI / 2;
+    ring.rotation.z = rotation;
+    jumpTarget.add(ring);
+  };
+  addTargetRing(1.58, 0.055, targetMaterials[0], Math.PI * 0.43, 0);
+  addTargetRing(1.58, 0.055, targetMaterials[0], Math.PI * 0.43, Math.PI / 2);
+  addTargetRing(1.08, 0.035, targetMaterials[1]);
+  addTargetRing(0.40, 0.045, targetMaterials[2]);
+  const targetBar = new THREE.BoxGeometry(0.12, 0.035, 0.64);
+  ownedGeometries.push(targetBar);
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    const tick = new THREE.Mesh(targetBar, targetMaterials[2]);
+    tick.rotation.y = angle;
+    tick.position.set(Math.sin(angle) * 1.83, 0, Math.cos(angle) * 1.83);
+    jumpTarget.add(tick);
+  }
+  jumpTarget.position.y = shadow.position.y + 0.06;
+  jumpTarget.visible = false;
+  root.add(jumpTarget);
+
+  root.userData = {
+    wheels, body, cabin, shell, shadow, jumpTarget,
+    shadowBaseY: shadow.position.y,
+    shadowBaseScale: shadow.scale.clone(),
+    shadowBaseOpacity: shadow.material.opacity,
+    motion: { phase: 0, lastSpeed: 0 },
+    driverWindowAnchor: new THREE.Vector3(-0.80, 0.96, 0.12),
+    vehicleName: 'IROC',
+    rootGroundOffset: CONFIG.CAR.ROOT_GROUND_OFFSET,
+    rearSpoiler: spoiler,
+    rearSpoilerStop: spoilerStop,
+    taillights: tail,
+    brakeLights: [spoilerStop],
+    bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
+  };
+  return root;
 }
 
 export function createTrafficVehicle(index, color = CONFIG.COLORS.TRAFFIC[0]) {
