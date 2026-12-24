@@ -32,8 +32,10 @@ assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separ
 assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
 assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
 assert.ok(html.includes('id="showcase-previous"') && html.includes('id="showcase-next"'), 'Garage showroom should browse all completed vehicle models');
-assert.ok(read('src/ui/VehicleShowcase.js').includes('createIROC') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should include and browse the IROC preview without applying a driving selection');
-assert.ok(read('src/ui/VehicleShowcase.js').includes('createBroncoII') && read('src/ui/VehicleShowcase.js').includes("id: 'bronco2'"), 'Garage showroom should include the 1989 Bronco II Eddie Bauer preview');
+assert.ok(read('src/ui/VehicleShowcase.js').includes('VEHICLE_CATALOG') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should browse the shared vehicle catalogue without applying a driving selection');
+assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'iroc'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'f40'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'mustang'"), 'Shared vehicle catalogue should include the IROC, Ferrari F40, and Mustang');
+assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'bronco2'"), 'Shared vehicle catalogue should include the 1989 Bronco II Eddie Bauer preview');
+assert.ok(html.includes('id="showcase-select"') && read('src/main.js').includes('showcase.selectCurrentVehicle()'), 'Garage should expose an explicit action to apply the selected player vehicle');
 assert.ok(vehicles.includes('export function createIROC('), 'The Camaro-inspired IROC should be available as a separate visual model');
 assert.ok(!html.includes('showcase-geometry-panel') && !read('src/ui/VehicleShowcase.js').includes('geometryCheckActive'), 'The former dimension-driven geometry review UI should be removed from the simplified IROC');
 assert.ok(read('src/bump-jump/DriverBubble.js').includes('player.userData?.driverWindowAnchor'), 'Driver bubble should use the current vehicle window anchor');
@@ -114,7 +116,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v35"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v36"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
@@ -137,7 +139,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v35'), 'IROC and F40 previews should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v36'), 'IROC and F40 previews should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('scheduleMusicBar(startTime, bar)'), 'Original full techno composition should be generated and sequenced locally');

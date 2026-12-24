@@ -1,5 +1,6 @@
 import { CONFIG, getTrafficVehicleSpec } from '../config.js';
 import { createTrafficVehicle, disposeTrafficVehicleInstance } from '../vehicles.js';
+import { createVehicleModel, NPC_CAR_VEHICLE_IDS } from '../vehicles/VehicleCatalog.js';
 import { Physics } from '../physics.js';
 import { createRng, seededRange } from '../rng/mulberry32.js';
 import { getBumpJumpDifficulty } from './DifficultyCurve.js';
@@ -125,13 +126,22 @@ export class BumpJumpEnemies {
   createPooledCar(typeIndex) {
     const index = typeIndex % 8;
     const spec = getTrafficVehicleSpec(index);
-    const model = createTrafficVehicle(index, CONFIG.COLORS.TRAFFIC[this.pool.length % CONFIG.COLORS.TRAFFIC.length]);
+    let vehicleModelId = null;
+    if (index < 6 && this.rng() < 0.34) {
+      vehicleModelId = index === 3 || index === 4
+        ? 'bronco2'
+        : NPC_CAR_VEHICLE_IDS[Math.floor(this.rng() * NPC_CAR_VEHICLE_IDS.length)];
+    }
+    const model = vehicleModelId
+      ? createVehicleModel(vehicleModelId)
+      : createTrafficVehicle(index, CONFIG.COLORS.TRAFFIC[this.pool.length % CONFIG.COLORS.TRAFFIC.length]);
     model.userData.jumpBlurForeground = true;
     this.scene.add(model);
     const car = {
       id: 'bump-enemy-' + this.pool.length,
       isTrafficVehicle: true,
       vehicleType: spec.id,
+      vehicleModelId: vehicleModelId || spec.id,
       vehicleLength: spec.length,
       vehicleWidth: spec.width,
       vehicleHeight: spec.height,

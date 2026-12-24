@@ -8,6 +8,7 @@ import { NpcDriver } from '../ai/NpcDriver.js';
 import { RacePaceGovernor } from '../ai/YoYoGovernor.js';
 import { RaceDirector } from './RaceDirector.js';
 import { LockedInController } from './LockedIn.js';
+import { NPC_RACER_VEHICLE_IDS } from '../vehicles/VehicleCatalog.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -109,6 +110,11 @@ export class RaceSim {
         isPlayer,
         livery: entry.livery,
         style: entry.style || 0,
+        vehicleModelId: isPlayer ? 'default' : (
+          entry.vehicleModelId || NPC_RACER_VEHICLE_IDS[
+            seededInt(profileRng, 0, NPC_RACER_VEHICLE_IDS.length - 1)
+          ]
+        ),
         aiProfile: isPlayer ? null : {
           reactionDelay,
           skillOffset,

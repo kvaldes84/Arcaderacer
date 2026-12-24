@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from '../src/config.js';
+import { Physics } from '../src/physics.js';
+import { animateCar, createTrafficVehicle } from '../src/vehicles.js';
+import {
+  VEHICLE_CATALOG, NPC_RACER_VEHICLE_IDS, getSelectedVehicleId,
+  setSelectedVehicleId, createVehicleModel
+} from '../src/vehicles/VehicleCatalog.js';
+import { RaceSim } from '../src/race/RaceSim.js';
+import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
+import { createRng } from '../src/rng/mulberry32.js';
+
+const values = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  }
+});
+
+assert.equal(getSelectedVehicleId(), 'default',
+  'a fresh install defaults to the original player vehicle');
+assert.equal(setSelectedVehicleId('f40'), 'f40');
+assert.equal(getSelectedVehicleId(), 'f40',
+  'the selected vehicle is restored from the one persistent selection key');
+assert.equal(setSelectedVehicleId('not-a-vehicle'), 'default',
+  'invalid saved IDs safely fall back to the default vehicle');
+values.clear();
+
+const taskAPhysics = JSON.stringify(CONFIG.CAR);
+const physicsBaseline = new Physics();
+const vehicleIds = VEHICLE_CATALOG.map(vehicle => vehicle.id);
+assert.deepEqual(vehicleIds, ['default', 'iroc', 'f40', 'mustang', 'bronco2'],
+  'the catalogue contains the default and exactly four approved new vehicles');
+
+for (const id of vehicleIds) {
+  const model = createVehicleModel(id);
+  const data = model.userData;
+  assert.equal(data.wheels?.length, 4, id + ' exposes the four shared wheel pivots');
+  assert.ok(data.motion && data.shadow?.isMesh && data.jumpTarget?.isGroup,
+    id + ' exposes the shared animation, shadow, and jump-reticle interfaces');
+  assert.ok(data.driverWindowAnchor?.isVector3,
+    id + ' exposes its driver-window anchor');
+  assert.equal(data.rootGroundOffset, CONFIG.CAR.ROOT_GROUND_OFFSET,
+    id + ' uses the shared player root-ground offset');
+  assert.ok(Array.isArray(data.brakeLights),
+    id + ' exposes a consistent brake-light collection');
+  assert.ok(data.wheels.every(wheel => wheel.userData.tire?.isMesh),
+    id + ' has animated tire meshes on all four pivots');
+  const wheelBefore = data.wheels.map(wheel => wheel.userData.tire.rotation.x);
+  animateCar(model, 38, 0.35, 1 / 60);
+  assert.ok(data.wheels.every((wheel, index) =>
+    Math.abs(wheel.userData.tire.rotation.x - wheelBefore[index]) > 0),
+  id + ' wheels animate through the shared animation function');
+  assert.equal(JSON.stringify(CONFIG.CAR), taskAPhysics,
+    id + ' construction and animation do not alter any Task A vehicle physics value');
+  assert.deepEqual(new Physics(), physicsBaseline,
+    id + ' uses the same Physics class and initial state as every other vehicle');
+  assert.equal(data.halfWidth, undefined,
+    id + ' does not define a model-specific collision width');
+  assert.equal(data.halfLength, undefined,
+    id + ' does not define a model-specific collision length');
+}
+
+const cupOpponentModels = new Set();
+for (let seed = 1; seed <= 80; seed++) {
+  const sim = new RaceSim({ seed });
+  for (const racer of sim.racers) {
+    if (!racer.isPlayer) cupOpponentModels.add(racer.vehicleModelId);
+  }
+}
+for (const id of NPC_RACER_VEHICLE_IDS) {
+  assert.ok(cupOpponentModels.has(id), 'Cup NPC randomization includes ' + id);
+}
+
+const enemyField = new BumpJumpEnemies([], new THREE.Scene());
+enemyField.rng = createRng(0x5eedf00d);
+const bumpEnemyModels = new Set();
+for (let i = 0; i < 360; i++) {
+  const typeIndex = [0, 1, 2, 3, 4, 5][i % 6];
+  const enemy = enemyField.createPooledCar(typeIndex);
+  if (['iroc', 'f40', 'mustang', 'bronco2'].includes(enemy.vehicleModelId)) {
+    bumpEnemyModels.add(enemy.vehicleModelId);
+  }
+}
+for (const id of ['iroc', 'f40', 'mustang', 'bronco2']) {
+  assert.ok(bumpEnemyModels.has(id), 'Bump & Jump enemy randomization includes ' + id);
+}
+
+for (let index = 0; index < 8; index++) {
+  const trafficModel = createTrafficVehicle(index);
+  assert.ok(!['player-iroc', 'player-ferrari-f40-1988',
+    'player-1989-mustang-gt-50-hatchback',
+    'player-1989-ford-bronco-ii-eddie-bauer-4x4'].includes(trafficModel.name),
+  'civilian traffic type ' + index + ' does not use a new player model');
+}
+
+console.log('Task F vehicle selection checks passed:', JSON.stringify({
+  selectableVehicles: vehicleIds,
+  cupOpponentModels: [...cupOpponentModels].sort(),
+  bumpJumpEnemyModels: [...bumpEnemyModels].sort(),
+  civilianTrafficUnchanged: true,
+  physicsValuesIdentical: true
+}));

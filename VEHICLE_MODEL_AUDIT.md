@@ -41,7 +41,7 @@ Collision is currently configuration-based rather than derived from the player m
 | Cup racer-to-racer lateral envelope | 2.15 total |
 | Cup racer-to-racer longitudinal envelope | 4.20 total |
 
-The later selection step must provide per-model collision dimensions while leaving all driving physics constants unchanged. Other racers and traffic keep their own existing collision envelopes.
+Task F must not introduce per-model collision dimensions. Selecting a player car changes only its rendered model; every selected model retains the exact existing player collision envelope and all shared physics constants. This preserves identical collision behaviour across the five selectable visuals. Other racers and traffic keep their existing collision envelopes.
 
 ## 4. Physics baseline (must remain identical)
 
@@ -102,3 +102,14 @@ The player physics configuration is treated as immutable during Tasks B–E. New
 All subsequent player models must follow `VEHICLE_COMPONENT_BLUEPRINT.md`. This expands the original baseline audit into a required exterior inventory, assembly order, adjacency rules, component metadata map, and component-level test expectations. It requires a distinct visual review gate for each vehicle before starting the next model.
 
 The Camaro correction specifically addresses the component failures found during the first visual review: rear hatch perimeter framing and sail panels, T-top structural rails and centre bar, rear-cabin silhouette, flush front lamps, non-overlapping rear lamp components, and a consistent four-wheel detail assembly.
+
+## 9. Task F — shared player vehicle selection
+
+- One central vehicle catalogue defines the default car and the four approved player models.
+- A fresh install selects the default car. The one selected ID is saved in local storage and restored on the next session.
+- The Garage Showcase is the only selection interface. Browsing is preview-only; the explicit Select Vehicle action changes the saved selection.
+- The Game player model is the single player reference used by Cup, Endless, and Bump & Jump. Changing the selection replaces that shared visual root; there are no per-mode vehicle settings.
+- All five models use the same Physics class and unchanged CONFIG.CAR values. The Task A collision envelope is also shared unchanged; no model-specific hitboxes or vehicle performance values are introduced.
+- Cup opponents and Bump & Jump pursuers may randomly use the four new models. The civilian Traffic fleet remains unchanged and does not use these player models.
+- Automated checks cover saved selection, model runtime compatibility, wheel animation, shared physics invariance, opponent randomization, and exclusion from civilian traffic.
+- Live acceptance remains required in every mode: verify the selected model, wheel animation, lights, driver bubble, jumps, bumps, and collision response. Record any mode that fails to display the selected model.

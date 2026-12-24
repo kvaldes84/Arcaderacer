@@ -40,7 +40,7 @@ async function boot() {
   const input = new Input();
   const game = new Game(renderer, hud, input);
   const $ = id => document.getElementById(id);
-  const showcase = new VehicleShowcase(renderer);
+  const showcase = new VehicleShowcase(renderer, id => game.setPlayerVehicle(id));
   renderer.setShowcase(showcase);
   const qualitySelect = $('graphics-quality');
   const qualityDescription = $('quality-description');
@@ -357,6 +357,7 @@ async function boot() {
   }
   bindSettingsButton('vehicle-selection-button', openVehicleSelection);
   bindSettingsButton('vehicle-showcase-back', closeVehicleSelection);
+  bindSettingsButton('showcase-select', () => showcase.selectCurrentVehicle());
   bindSettingsButton('showcase-hint-dismiss', () => showcase.setHintVisible(false));
   bindSettingsButton('showcase-hint-open', () => showcase.setHintVisible(true));
   bindSettingsButton('open-settings', () => openSettings('start'));
