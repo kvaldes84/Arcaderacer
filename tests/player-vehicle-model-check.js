@@ -47,8 +47,32 @@ assert.equal(car.name, 'player-iroc', 'new preview model is identified as IROC')
 assert.equal(data.vehicleName, 'IROC', 'showcase name is IROC, not a production Camaro model name');
 assert.ok(data.shell?.isMesh && data.body?.isGroup && data.cabin?.isGroup,
   'IROC uses a conventional body shell and separate simple coupe cabin');
-assert.equal(data.shell.geometry, defaultShell.geometry,
-  'IROC reuses the same low-poly body-shell geometry as the existing player cars');
+assert.notEqual(data.shell.geometry, defaultShell.geometry,
+  'IROC has its own low-poly continuous shell while leaving the shared cars unchanged');
+const shellPositions = data.shell.geometry.getAttribute('position');
+assert.equal(shellPositions.count, 42,
+  'the IROC body shell uses seven connected six-point cross-sections');
+const shellFrontStart = shellPositions.count - 6;
+const shellFront = Array.from({ length: 6 }, (_, i) => ({
+  x: shellPositions.getX(shellFrontStart + i),
+  y: shellPositions.getY(shellFrontStart + i),
+  z: shellPositions.getZ(shellFrontStart + i)
+}));
+assert.ok(shellFront.every(point => Math.abs(point.z - 2.10) < 0.001),
+  'the nose terminates in one continuous front body face');
+assert.ok(shellFront[3].y > 0.75,
+  'the hood remains high at the leading edge instead of dropping behind a fascia block');
+assert.ok(shellPositions.getY(5 * 6 + 3) >= shellFront[3].y,
+  'the hood line flows gently forward into the front edge');
+const frontFeatureNames = [];
+car.traverse(object => {
+  if (object.name.startsWith('iroc-front-') || object.name.startsWith('iroc-headlamp-')) {
+    frontFeatureNames.push(object.name);
+  }
+});
+assert.ok(frontFeatureNames.includes('iroc-front-grille') &&
+  frontFeatureNames.filter(name => name.startsWith('iroc-headlamp-lens-')).length === 4,
+  'the grille and four lamps are separate inset details on the shell face');
 assert.equal(wheels.length, 4, 'four standard wheel pivots are present');
 assert.equal(frontWheels.length, 2, 'two front wheel pivots steer');
 assert.equal(rearWheels.length, 2, 'two rear wheel pivots remain fixed');
