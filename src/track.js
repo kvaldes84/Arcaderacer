@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
+import { EnvironmentScenery } from './EnvironmentScenery.js';
 const C = CONFIG.ROAD;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
@@ -239,7 +240,12 @@ export class Track {
     this.dummy = new THREE.Object3D();
     this.buildSky();
     this.buildRoad();
-    this.buildProps();
+    this.environmentScenery = new EnvironmentScenery(
+      scene,
+      z => ({ x: roadX(z), y: groundY(z) }),
+      this.horizon
+    );
+    this.environmentScenery.reset(0, 0);
     this.buildGate();
     this.applyTheme(0);
   }
@@ -266,19 +272,6 @@ export class Track {
     const sun = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffe7a0 }));
     sun.position.set(0, 90, 850);
     this.horizon.add(sun);
-    for (let layer = 0; layer < 3; layer++) {
-      const group = new THREE.Group();
-      for (let i = 0; i < 24; i++) {
-        const height = 55 + Math.random() * 90;
-        const mesh = new THREE.Mesh(
-          new THREE.ConeGeometry(65 + Math.random() * 55, height, 5),
-          material([0x7771a1, 0x595c83, 0x3f4969][layer])
-        );
-        mesh.position.set((i - 12) * 145, height / 2 - 15, 1050 + layer * 170);
-        group.add(mesh);
-      }
-      this.horizon.add(group);
-    }
   }
 
   buildRoad() {
@@ -342,102 +335,6 @@ export class Track {
     this.ground.position.set(roadX(this.distance), 0, this.distance + 500);
   }
 
-  buildProps() {
-    const count = 180;
-    this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, CONFIG.SCENERY.TREE_TRUNK_HEIGHT, 5), material(0x79503b), count);
-    this.crowns = [
-      new THREE.InstancedMesh(new THREE.ConeGeometry(4.5, CONFIG.SCENERY.TREE_CROWN_HEIGHT, 5), material(0x168c75), count),
-      new THREE.InstancedMesh(new THREE.IcosahedronGeometry(4.1, 1), material(0x168c75), count),
-      new THREE.InstancedMesh(new THREE.ConeGeometry(3.1, CONFIG.SCENERY.TREE_CROWN_HEIGHT * 1.25, 6), material(0x168c75), count)
-    ];
-    this.shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5, 0), material(0x168c75), count);
-    this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(CONFIG.SCENERY.ROCK_RADIUS, 0), material(0x827c83), count);
-    this.buildings = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(0xd76b61), count);
-    this.signPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.12, CONFIG.SCENERY.SIGN_POLE_HEIGHT, 5), material(0xece7df), count);
-    this.signs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(0xffdf6b), count);
-    this.scene.add(this.trunks, ...this.crowns, this.shrubs, this.rocks, this.buildings, this.signPoles, this.signs);
-    for (const mesh of [this.trunks, ...this.crowns, this.shrubs, this.rocks, this.buildings, this.signPoles, this.signs]) mesh.frustumCulled = false;
-    this.props = Array.from({ length: count }, (_, i) => ({
-      z: 50 + i * 19, side: i % 2 ? 1 : -1, offset: 15 + Math.random() * 48, type: i % 6
-    }));
-    this.updateProps();
-  }
-
-  randomPropType() {
-    const random = Math.random();
-    const kind = CONFIG.ENVIRONMENTS[this.theme]?.prop || 'coast';
-    return kind === 'city'
-      ? (random < 0.38 ? 3 : random < 0.68 ? 4 : random < 0.82 ? 5 : 6)
-      : kind === 'desert'
-        ? (random < 0.38 ? 5 : random < 0.58 ? 6 : random < 0.78 ? 4 : 3)
-        : kind === 'forest'
-          ? (random < 0.34 ? 0 : random < 0.58 ? 1 : random < 0.78 ? 2 : random < 0.9 ? 6 : 5)
-          : kind === 'snow'
-            ? (random < 0.36 ? 0 : random < 0.58 ? 2 : random < 0.78 ? 5 : 6)
-            : (random < 0.28 ? 0 : random < 0.48 ? 1 : random < 0.64 ? 2 : random < 0.82 ? 6 : 5);
-  }
-
-  updateProps() {
-    const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
-    for (let i = 0; i < this.props.length; i++) {
-      const prop = this.props[i];
-      if (prop.z < this.distance - 100) {
-        prop.z += total;
-        prop.offset = 15 + Math.random() * 48;
-        prop.type = this.randomPropType();
-      }
-      const x = roadX(prop.z) + prop.side * prop.offset;
-      const y = groundY(prop.z);
-      const tree = prop.type < 3;
-      const shrub = prop.type === 6;
-
-      this.dummy.position.set(x, y + (tree ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2 : 0), prop.z);
-      this.dummy.scale.set(tree ? 1 : 0.001, tree ? 1 : 0.001, tree ? 1 : 0.001);
-      this.dummy.updateMatrix();
-      this.trunks.setMatrixAt(i, this.dummy.matrix);
-
-      const crownY = prop.type === 1 ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + 2.8 :
-        prop.type === 2 ? CONFIG.SCENERY.TREE_TRUNK_HEIGHT + (CONFIG.SCENERY.TREE_CROWN_HEIGHT * 1.25 * 0.88 / 2) - 1.3 :
-          CONFIG.SCENERY.TREE_TRUNK_HEIGHT + (CONFIG.SCENERY.TREE_CROWN_HEIGHT / 2) - 2;
-      for (let crownType = 0; crownType < this.crowns.length; crownType++) {
-        const active = prop.type === crownType;
-        this.dummy.position.set(x, y + (active ? crownY : 0), prop.z);
-        this.dummy.scale.setScalar(active ? (crownType === 1 ? 1.05 : crownType === 2 ? 0.88 : 1) : 0.001);
-        this.dummy.updateMatrix();
-        this.crowns[crownType].setMatrixAt(i, this.dummy.matrix);
-      }
-
-      this.dummy.position.set(x, y + (shrub ? 1.1 : 0), prop.z);
-      this.dummy.scale.setScalar(shrub ? 1 : 0.001);
-      this.dummy.updateMatrix();
-      this.shrubs.setMatrixAt(i, this.dummy.matrix);
-
-      // DodecahedronGeometry is centered on its origin; half-height is its radius.
-      this.dummy.position.set(x, y + (prop.type === 5 ? CONFIG.SCENERY.ROCK_RADIUS : 0), prop.z);
-      this.dummy.scale.setScalar(prop.type === 5 ? 1 : 0.001);
-      this.dummy.updateMatrix();
-      this.rocks.setMatrixAt(i, this.dummy.matrix);
-
-      this.dummy.position.set(x, y + (prop.type === 3 ? CONFIG.SCENERY.BUILDING_HEIGHT / 2 : 0), prop.z);
-      this.dummy.scale.set(prop.type === 3 ? 5 : 0.001, prop.type === 3 ? CONFIG.SCENERY.BUILDING_HEIGHT : 0.001, prop.type === 3 ? 5 : 0.001);
-      this.dummy.updateMatrix();
-      this.buildings.setMatrixAt(i, this.dummy.matrix);
-
-      this.dummy.position.set(x, y + (prop.type === 4 ? CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2 : 0), prop.z);
-      this.dummy.scale.set(prop.type === 4 ? 0.18 : 0.001, prop.type === 4 ? 1 : 0.001, prop.type === 4 ? 0.18 : 0.001);
-      this.dummy.updateMatrix();
-      this.signPoles.setMatrixAt(i, this.dummy.matrix);
-
-      this.dummy.position.set(x, y + (prop.type === 4 ? CONFIG.SCENERY.SIGN_POLE_HEIGHT : 0), prop.z);
-      this.dummy.scale.set(prop.type === 4 ? CONFIG.SCENERY.SIGN_WIDTH : 0.001, prop.type === 4 ? CONFIG.SCENERY.SIGN_HEIGHT : 0.001, prop.type === 4 ? CONFIG.SCENERY.SIGN_DEPTH : 0.001);
-      this.dummy.updateMatrix();
-      this.signs.setMatrixAt(i, this.dummy.matrix);
-    }
-    for (const mesh of [this.trunks, ...this.crowns, this.shrubs, this.rocks, this.buildings, this.signPoles, this.signs]) {
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-  }
-
   buildGate() {
     this.gate = new THREE.Group();
     const glow = new THREE.MeshStandardMaterial({ color: 0x51f2e7, emissive: 0x25d9ca, emissiveIntensity: 2 });
@@ -470,8 +367,7 @@ export class Track {
     this.skyTexture.needsUpdate = true;
     this.ground.material.color.set(theme.ground);
     for (const segment of this.segments) segment.group.children[0].material.color.set(theme.road);
-    for (const crown of this.crowns) crown.material.color.set(theme.trees);
-    this.shrubs.material.color.set(theme.trees);
+    this.environmentScenery?.setEnvironment(index, this.distance);
     this.horizon.position.z = this.distance;
   }
 
@@ -536,12 +432,8 @@ export class Track {
     this.theme = -1;
     const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
     this.applyTheme(Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
-    for (let i = 0; i < this.props.length; i++) {
-      const prop = this.props[i];
-      prop.z = distance + 50 + i * 19;
-      prop.offset = 15 + Math.random() * 48;
-      prop.type = this.randomPropType();
-    }
+    const environmentIndex = Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length;
+    this.environmentScenery.reset(distance, environmentIndex);
     this.update(distance);
   }
 
@@ -622,8 +514,9 @@ export class Track {
     this.updateGround();
     this.horizon.position.z = distance;
     const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
-    this.applyTheme(Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
-    this.updateProps();
+    const environmentIndex = Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length;
+    this.applyTheme(environmentIndex);
+    this.environmentScenery.update(distance, environmentIndex);
     this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
   }
 }
