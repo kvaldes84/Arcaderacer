@@ -343,6 +343,16 @@ export class EnvironmentScenery {
     }
   }
 
+  refreshRoadAlignment() {
+    if (this.activeIndex < 0) return;
+    const environment = this.environments[this.activeIndex];
+    for (const prop of this.props) this.updateProp(prop, environment);
+    for (const entry of environment.archetypes) {
+      entry.mesh.instanceMatrix.needsUpdate = true;
+      if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   reset(distance, index) {
     this.distance = distance;
     this.activeIndex = -1;
