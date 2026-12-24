@@ -223,7 +223,10 @@ export class EnvironmentScenery {
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
     this.horizonParent = horizonParent;
-    this.ringLength = CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH;
+    this.ringLength = Math.max(
+      CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
+      PROP_COUNT * PROP_SPACING + 100
+    );
     this.dummy = new THREE.Object3D();
     this.distance = 0;
     this.activeIndex = -1;
@@ -344,8 +347,10 @@ export class EnvironmentScenery {
     let changed = false;
     for (const prop of this.props) {
       if (prop.z >= distance - 100) continue;
-      prop.z += this.ringLength;
-      prop.generation++;
+      while (prop.z < distance - 100) {
+        prop.z += this.ringLength;
+        prop.generation++;
+      }
       this.updateProp(prop, environment);
       changed = true;
     }
