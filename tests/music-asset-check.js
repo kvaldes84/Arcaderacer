@@ -7,6 +7,17 @@ const loop = new URL('../assets/audio/arcaderacer-race-theme-loop.ogg', import.m
 assert.ok(statSync(intro).size > 10000, 'Soundtrack intro OGG should be present and non-empty');
 assert.ok(statSync(loop).size > 100000, 'Soundtrack loop OGG should be present and non-empty');
 
+const gameSource = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+const countdownStart = gameSource.slice(gameSource.indexOf("if (this.mode === 'countdown')"), gameSource.indexOf("if (this.mode === 'running')"));
+const endlessStart = gameSource.slice(gameSource.indexOf('  startEndless()'), gameSource.indexOf('  resetEndless()'));
+const pauseBlock = gameSource.slice(gameSource.indexOf('  pause()'), gameSource.indexOf('  end()'));
+const resumeBlock = gameSource.slice(gameSource.indexOf('  resume()'), gameSource.indexOf('  end()'));
+assert.ok(countdownStart.includes('this.audio.startMusic()'), 'Elimination Cup should start the soundtrack when the race begins');
+assert.ok(endlessStart.includes('this.audio.startMusic()'), 'Endless should start the soundtrack when the run begins');
+assert.ok(gameSource.slice(gameSource.indexOf('  startBumpJump()'), gameSource.indexOf('  resetBumpJump()')).includes('this.audio.startMusic()'), 'Bump & Jump should continue to start the soundtrack');
+assert.ok(pauseBlock.includes('this.audio.stopMusic()'), 'Pausing any mode should stop the soundtrack');
+assert.ok(resumeBlock.includes('this.audio.startMusic()'), 'Resuming any mode should restart the soundtrack');
+
 const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
 assert.ok(audioSource.includes('loadRaceMusicBuffers()'), 'AudioEngine should load the rendered music buffers');
 assert.ok(audioSource.includes('loopSource.loop = true'), 'Rendered loop should repeat using AudioBufferSourceNode looping');
