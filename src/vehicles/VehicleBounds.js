@@ -1,7 +1,8 @@
 import * as THREE from '../../vendor/three.module.js';
 
-// Measure only the physical body assembly and four wheel assemblies. Shadows and
-// the Bump & Jump ground reticle are presentation effects, not vehicle geometry.
+// Measure the physical body assembly, including mirrors, bumpers, and body-mounted
+// equipment. Wheels are excluded to match the default car's established body envelope.
+// Shadows and the Bump & Jump ground reticle are presentation effects, not geometry.
 export function attachVehicleGeometryBounds(root) {
   const body = root.userData?.body;
   const wheels = root.userData?.wheels;
@@ -12,7 +13,6 @@ export function attachVehicleGeometryBounds(root) {
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().makeEmpty();
   bounds.expandByObject(body, true);
-  for (const wheel of wheels) bounds.expandByObject(wheel, true);
   if (bounds.isEmpty()) throw new Error('Vehicle geometry bounds could not be measured.');
 
   const size = new THREE.Vector3();
