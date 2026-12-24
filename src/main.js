@@ -157,6 +157,15 @@ async function boot() {
     accumulator = 0;
   }
 
+  function quitToMainMenu() {
+    if (game.mode !== 'paused') return;
+    pauseNotice.textContent = '';
+    game.returnToTitle();
+    last = performance.now();
+    accumulator = 0;
+    $('start-button').focus?.({ preventScroll: true });
+  }
+
   function activeScreen() {
     return [...document.querySelectorAll('.screen')].find(screen =>
       !screen.classList.contains('hidden')
@@ -402,6 +411,7 @@ async function boot() {
   bindSettingsButton('showcase-hint-open', () => showcase.setHintVisible(true));
   bindSettingsButton('open-settings', () => openSettings('start'));
   bindSettingsButton('pause-settings', () => openSettings('paused'));
+  bindSettingsButton('quit-to-main-menu', quitToMainMenu);
   bindSettingsButton('settings-back', closeSettings);
   qualitySelect.addEventListener('change', () => {
     const quality = ['AUTO', 'HIGH', 'LOW'].includes(qualitySelect.value) ? qualitySelect.value : 'AUTO';
