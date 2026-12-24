@@ -21,7 +21,7 @@ assert.ok(resumeBlock.includes('this.audio.startMusic()'), 'Resuming any mode sh
 const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
 assert.ok(audioSource.includes('loadRaceMusicBuffers()'), 'AudioEngine should load the rendered music buffers');
 assert.ok(audioSource.includes('loopSource.loop = true'), 'Rendered loop should repeat using AudioBufferSourceNode looping');
-assert.ok(audioSource.includes('startLegacyMusic()'), 'Legacy procedural music should remain available as a fallback');
+assert.ok(!audioSource.slice(audioSource.indexOf('loadRaceMusicBuffers()'), audioSource.indexOf('async loadRaceMusicBuffers()')).includes('startLegacyMusic()'), 'The replaced legacy Bump & Jump song must never start as a fallback');
 
 class FakeGain {
   constructor() {
@@ -94,6 +94,6 @@ fallbackEngine.startMusic();
 await new Promise(resolve => setImmediate(resolve));
 console.warn = originalWarn;
 globalThis.fetch = originalFetch;
-assert.ok(legacyFallbackStarted, 'Legacy music should start if the rendered files cannot be loaded');
+assert.ok(!legacyFallbackStarted && !fallbackEngine.musicActive, 'The replaced legacy song must not resume if rendered soundtrack assets fail to load');
 
 console.log('Race soundtrack checks passed: asset files, intro-to-loop timing, repeat, stop and fallback.');
