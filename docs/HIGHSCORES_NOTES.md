@@ -18,8 +18,8 @@ A board holds at most 10 entries. A new entry is accepted when the board has few
 
 - `GET /scores` returns the Top 10 for every registered mode.
 - `POST /scores` accepts only `mode`, `initials`, `score`, and `distanceMeters`; it normalizes initials to uppercase, validates the mode and score, assigns the UTC timestamp, inserts only qualifying entries, and prunes the board.
-- The browser calls the API only when the High Scores screen opens, no more than once every three minutes. It does not poll.
-- The browser caches the last boards and queues failed submissions in local storage. Queued submissions are retried when the High Scores screen next opens.
+- Board GET requests happen only when the High Scores screen opens, no more than once every three minutes, including after a failed request. There is no polling.
+- A qualifying score is queued locally before its immediate POST after initials confirmation. Failed queued entries are retried when the High Scores screen next opens, at most once every three minutes; a newly entered score can trigger an immediate retry.
 - If the API URL is blank, the UI reports that global scores are unavailable and does not interrupt gameplay.
 - Local best-score formats are unchanged.
 
