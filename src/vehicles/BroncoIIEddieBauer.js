@@ -216,6 +216,11 @@ export function createBroncoII() {
   };
   const ownedGeometries=[];
   const ownedMaterials=Object.values(m);
+  // The extruded profile is transformed into X/Y/Z with a reflection; use
+  // double-sided surfaces so both exterior body flanks and all glazing render.
+  m.paint.side=THREE.DoubleSide;
+  m.lower.side=THREE.DoubleSide;
+  m.glass.side=THREE.DoubleSide;
   const shell=new THREE.Mesh(extrudeBody(bodyProfile(),ownedGeometries),m.paint);
   shell.name='bronco-main-body-shell';
   body.add(shell);
@@ -384,7 +389,9 @@ export function createBroncoII() {
     dimensions:{
       wheelbase:94*0.0254,overallLength:161.9*0.0254,bodyWidth:68*0.0254,
       overallHeight:70.4*0.0254,frontTrack:FRONT_TRACK,rearTrack:REAR_TRACK,
-      tireDiameter:TIRE_RADIUS*2,transferCaseClearance
+      tireDiameter:TIRE_RADIUS*2,transferCaseClearance,
+      windshieldRakeDegrees:Math.atan2(0.90-0.39,1.77-1.18)*180/Math.PI,
+      rearGlassRakeDegrees:Math.atan2(2.085-1.86,1.62-1.13)*180/Math.PI
     },
     bumpJumpOwnedResources:{geometries:ownedGeometries,materials:ownedMaterials}
   };
