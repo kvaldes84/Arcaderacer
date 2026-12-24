@@ -39,7 +39,7 @@ assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'bronco2'"), 'Sha
 const raceSim = read('src/race/RaceSim.js');
 const vehicleBounds = read('src/vehicles/VehicleBounds.js');
 const bumpEnemies = read('src/bump-jump/EnemyField.js');
-assert.ok(vehicleBounds.includes('bounds.expandByObject(body, true)') && vehicleBounds.includes('bounds.expandByObject(wheel, true)'), 'Vehicle collision envelopes are measured from physical body and wheel geometry');
+assert.ok(vehicleBounds.includes('bounds.expandByObject(body, true)') && !vehicleBounds.includes('bounds.expandByObject(wheel, true)'), 'Vehicle collision envelopes use the same body-only measurement convention as the default model');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes('applyDefaultVehicleBounds'), 'The original default vehicle retains its established collision envelope');
 assert.ok(game.includes('playerVehicleBounds: this.player.userData.vehicleBounds') && game.includes('vehicleBoundsByRacerId:'), 'Selected vehicle bounds are passed into the Cup simulation');
 assert.ok(raceSim.includes('vehicleHalfLength(a) + vehicleHalfLength(b)') && raceSim.includes('vehicleHalfWidth(a) + vehicleHalfWidth(b)'), 'Cup racer contacts use each model envelope rather than one global default box');
