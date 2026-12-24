@@ -39,6 +39,7 @@ export class Game {
     this.playerVehicleModels.set(this.playerVehicleId, this.player);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
+    this.traffic.setPlayerBounds(this.player.userData.vehicleBounds);
     // Bump & Jump owns a separate opponent pool so its spawned rivals never
     // enter the ordinary traffic list used by Cup and Endless modes.
     this.bumpJumpEnemies = new BumpJumpEnemies([], this.scene);
@@ -630,6 +631,7 @@ export class Game {
     model.visible = true;
     this.player = model;
     this.playerVehicleId = selectedId;
+    this.traffic.setPlayerBounds(this.player.userData.vehicleBounds);
     return true;
   }
 
