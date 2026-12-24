@@ -38,6 +38,9 @@ const boundsAudit = [];
 const trafficManager = new Traffic(new THREE.Scene());
 assert.deepEqual(vehicleIds, ['default', 'iroc', 'f40', 'mustang', 'bronco2'],
   'the catalogue contains the default and exactly four approved new vehicles');
+assert.deepEqual(VEHICLE_CATALOG.map(vehicle => vehicle.name),
+  ['MAIN', 'IROC', 'F40', 'GT', 'BRONCO II'],
+  'vehicle selection displays the approved concise names in catalogue order');
 
 for (const id of vehicleIds) {
   const model = createVehicleModel(id);
