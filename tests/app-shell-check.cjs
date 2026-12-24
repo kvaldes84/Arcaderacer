@@ -148,11 +148,16 @@ assert.ok(worker.includes('neon-run-shell-v39'), 'IROC and F40 previews should i
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('loadRaceMusicBuffers()') && !audio.includes('this.startLegacyMusic()'), 'Rendered race theme should load through AudioEngine without restoring the replaced legacy song');
 assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
-assert.ok(game.includes('this.audio.startMusic();') && game.includes('this.audio.stopMusic();'), 'Bump & Jump should start and stop its soundtrack with the run lifecycle');
-assert.ok(game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.stopMusic();") && game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.startMusic();"), 'Music should pause and resume only in Bump & Jump');
-assert.ok(game.includes('this.audio.stopMusic();\n    const seed ='), 'Starting Cup mode should ensure Bump & Jump music is stopped');
-assert.ok(game.includes('startEndless() {\n    this.audio.stopMusic();'), 'Starting Endless mode should ensure Bump & Jump music is stopped');
-
-assert.ok(audio.includes('this.musicTempo = 160'), 'Bump & Jump retrowave soundtrack should run at 160 BPM');
-assert.ok(audio.includes('this.musicLoopBars = 128') && audio.includes('this.musicLoopDuration = this.musicLoopBars * 4 * 60 / this.musicTempo'), 'Soundtrack should use a 128-bar loop lasting 192 seconds at 160 BPM');
-assert.ok(audio.includes('const hooks = [') && audio.includes('const section = Math.floor(bar / 16)') && audio.includes('playMusicSweep('), 'Full song should include a melodic hook, eight evolving sections and build sweeps');
+assert.ok(game.includes('this.audio.startMusic();') && game.includes('this.audio.stopMusic();'), 'Every game mode should start and stop the shared soundtrack');
+const countdownStart = game.slice(game.indexOf("if (this.mode === 'countdown')"), game.indexOf("if (this.mode === 'running')"));
+const endlessStart = game.slice(game.indexOf('  startEndless()'), game.indexOf('  resetEndless()'));
+const bumpJumpStart = game.slice(game.indexOf('  startBumpJump()'), game.indexOf('  resetBumpJump()'));
+const pauseBlock = game.slice(game.indexOf('  pause()'), game.indexOf('  end()'));
+const resumeBlock = game.slice(game.indexOf('  resume()'), game.indexOf('  end()'));
+assert.ok(countdownStart.includes('this.audio.startMusic()'), 'Elimination Cup should start the shared soundtrack');
+assert.ok(endlessStart.includes('this.audio.startMusic()'), 'Endless should start the shared soundtrack');
+assert.ok(bumpJumpStart.includes('this.audio.startMusic()'), 'Bump & Jump should start the replacement soundtrack');
+assert.ok(pauseBlock.includes('this.audio.stopMusic()') && resumeBlock.includes('this.audio.startMusic()'), 'All modes should stop and resume music consistently');
+assert.ok(audio.includes("arcaderacer-race-theme-intro.ogg") && audio.includes("arcaderacer-race-theme-loop.ogg") && audio.includes('loopSource.loop = true'), 'Every mode should use the new rendered intro and looping soundtrack');
+assert.ok(!audio.includes('this.startLegacyMusic()'), 'The replaced Bump & Jump song must not return as a fallback');
+assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
