@@ -504,14 +504,13 @@ export class BumpJumpRoadSystem {
     previousLateral = lateral,
     jumpHeight = 0,
     jumping = false,
+    playerHalfLength = CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+    playerHalfWidth = CONFIG.CAR.BODY_HALF_WIDTH,
     enemies = [],
     debris = null
   } = {}) {
     this.planAhead(distance);
     this.removePassedPieces(distance);
-    const playerHalfLength = CONFIG.TRAFFIC.COLLISION_DISTANCE / 2;
-    const playerHalfWidth = CONFIG.CAR.BODY_HALF_WIDTH;
-
     for (const piece of this.pieces) {
       if (!piece.suppressed) {
         // Pursuing cars and trucks must navigate the designed route or be
