@@ -33,6 +33,7 @@ values.clear();
 const taskAPhysics = JSON.stringify(CONFIG.CAR);
 const physicsBaseline = new Physics();
 const vehicleIds = VEHICLE_CATALOG.map(vehicle => vehicle.id);
+const boundsAudit = [];
 assert.deepEqual(vehicleIds, ['default', 'iroc', 'f40', 'mustang', 'bronco2'],
   'the catalogue contains the default and exactly four approved new vehicles');
 
@@ -111,6 +112,20 @@ for (const id of vehicleIds) {
   const simNpc = sim.racers.find(racer => racer.id === 'npc-1');
   assert.equal(simNpc.halfWidth, data.vehicleBounds.halfWidth,
     id + ' Cup opponent model bounds can be assigned from its rendered model');
+  boundsAudit.push({
+    id,
+    geometry: {
+      width: Number(data.geometryBounds.width.toFixed(3)),
+      height: Number(data.geometryBounds.height.toFixed(3)),
+      length: Number(data.geometryBounds.length.toFixed(3))
+    },
+    collision: {
+      halfWidth: Number(data.vehicleBounds.halfWidth.toFixed(3)),
+      halfLength: Number(data.vehicleBounds.halfLength.toFixed(3)),
+      barrierHalfWidth: Number(data.vehicleBounds.barrierHalfWidth.toFixed(3)),
+      bumpHeight: Number(data.vehicleBounds.bumpHeight.toFixed(3))
+    }
+  });
 }
 
 const cupOpponentModels = new Set();
@@ -152,8 +167,9 @@ for (let index = 0; index < 8; index++) {
   'civilian traffic type ' + index + ' does not use a new player model');
 }
 
-console.log('Task F vehicle selection checks passed:', JSON.stringify({
+console.log('Task F vehicle selection and geometry-bounds checks passed:', JSON.stringify({
   selectableVehicles: vehicleIds,
+  boundsAudit,
   cupOpponentModels: [...cupOpponentModels].sort(),
   bumpJumpEnemyModels: [...bumpEnemyModels].sort(),
   civilianTrafficUnchanged: true,
