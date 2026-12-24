@@ -39,6 +39,7 @@ export class Game {
     this.playerVehicleModels.set(this.playerVehicleId, this.player);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
+    this.traffic.setPlayerBounds(this.player.userData.vehicleBounds);
     // Bump & Jump owns a separate opponent pool so its spawned rivals never
     // enter the ordinary traffic list used by Cup and Endless modes.
     this.bumpJumpEnemies = new BumpJumpEnemies([], this.scene);
@@ -284,7 +285,12 @@ export class Game {
       difficulty: this.difficulty,
       lockedInEnabled: this.lockedInEnabled,
       ruleset: RULESET,
-      roadXAt: roadX
+      roadXAt: roadX,
+      playerVehicleId: this.playerVehicleId,
+      playerVehicleBounds: this.player.userData.vehicleBounds,
+      vehicleBoundsByRacerId: Object.fromEntries(
+        [...this.npcModels].map(([id, model]) => [id, model.userData.vehicleBounds])
+      )
     });
     this.bindRaceEvents(this.raceSim);
     this.physics = this.raceSim.getPlayer().physics;
@@ -625,6 +631,7 @@ export class Game {
     model.visible = true;
     this.player = model;
     this.playerVehicleId = selectedId;
+    this.traffic.setPlayerBounds(this.player.userData.vehicleBounds);
     return true;
   }
 
@@ -705,6 +712,7 @@ export class Game {
 
   updateBumpJump(dt) {
     const controls = this.input.update();
+    const playerBounds = this.player.userData.vehicleBounds;
     const previousJumpPhase = this.bumpJumpLastPhase || 'ground';
     const jumpMotion = this.bumpJumpJump.update(dt, this.physics.speed, controls.jump);
     const jumpPresentation = CONFIG.BUMP_JUMP.PRESENTATION;
@@ -740,6 +748,7 @@ export class Game {
       : controls;
     const result = this.physics.update(dt, {
       ...physicsControls,
+      vehicleHalfWidth: playerBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
       impactLateralResponse: CONFIG.BUMP_JUMP.COLLISIONS.IMPACT_LATERAL_RESPONSE
     });
     if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
@@ -770,6 +779,8 @@ export class Game {
       previousLateral,
       jumpHeight: jumpMotion.height || 0,
       jumping: !!jumpMotion.inAir,
+      playerHalfLength: playerBounds?.bumpHalfLength ?? CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      playerHalfWidth: playerBounds?.bumpHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
       enemies,
       debris: this.bumpJumpDebris
     });
@@ -785,10 +796,10 @@ export class Game {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
       lane: this.physics.lateral, prevLane: previousLateral,
-      halfLength: CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
-      halfWidth: CONFIG.CAR.BODY_HALF_WIDTH,
+      halfLength: playerBounds?.bumpHalfLength ?? CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      halfWidth: playerBounds?.bumpHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
       bottomHeight: jumpMotion.height || 0,
-      vehicleHeight: CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
+      vehicleHeight: playerBounds?.bumpHeight ?? CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
       physics: this.physics
     };
     const jumpInteractions = this.bumpJumpInteractions.update({
@@ -1012,7 +1023,10 @@ export class Game {
     const controls = this.input.update();
     const previous = this.distance;
     const previousLateral = this.physics.lateral;
-    const result = this.physics.update(dt, controls);
+    const result = this.physics.update(dt, {
+      ...controls,
+      vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH
+    });
     this.distance += this.physics.speed * dt;
     const miles = (this.distance - previous) / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.score += miles * CONFIG.SCORING.POINTS_PER_MILE * (1 + CONFIG.SCORING.SPEED_WEIGHT * result.ratio);

@@ -9,6 +9,7 @@ import {
 } from '../src/vehicles/VehicleCatalog.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
+import { Traffic } from '../src/traffic.js';
 import { createRng } from '../src/rng/mulberry32.js';
 
 const values = new Map();
@@ -33,12 +34,28 @@ values.clear();
 const taskAPhysics = JSON.stringify(CONFIG.CAR);
 const physicsBaseline = new Physics();
 const vehicleIds = VEHICLE_CATALOG.map(vehicle => vehicle.id);
+const boundsAudit = [];
+const trafficManager = new Traffic(new THREE.Scene());
 assert.deepEqual(vehicleIds, ['default', 'iroc', 'f40', 'mustang', 'bronco2'],
   'the catalogue contains the default and exactly four approved new vehicles');
 
 for (const id of vehicleIds) {
   const model = createVehicleModel(id);
   const data = model.userData;
+  model.updateMatrixWorld(true);
+  const measured = new THREE.Box3().makeEmpty();
+  measured.expandByObject(data.body, true);
+  const measuredSize = new THREE.Vector3();
+  measured.getSize(measuredSize);
+  assert.ok(data.geometryBounds && data.vehicleBounds,
+    id + ' exposes measured physical geometry and a gameplay collision envelope');
+  assert.equal(data.geometryBounds.halfWidth, Math.max(Math.abs(measured.min.x), Math.abs(measured.max.x)),
+    id + ' geometry width encloses the body on both sides of the vehicle root');
+  assert.equal(data.geometryBounds.halfLength, Math.max(Math.abs(measured.min.z), Math.abs(measured.max.z)),
+    id + ' geometry length encloses the body at both ends of the vehicle root');
+  assert.ok(Math.abs(data.geometryBounds.height - measuredSize.y) < 1e-6,
+    id + ' geometry height is measured from its physical body envelope');
+
   assert.equal(data.wheels?.length, 4, id + ' exposes the four shared wheel pivots');
   assert.ok(data.motion && data.shadow?.isMesh && data.jumpTarget?.isGroup,
     id + ' exposes the shared animation, shadow, and jump-reticle interfaces');
@@ -59,10 +76,65 @@ for (const id of vehicleIds) {
     id + ' construction and animation do not alter any Task A vehicle physics value');
   assert.deepEqual(new Physics(), physicsBaseline,
     id + ' uses the same Physics class and initial state as every other vehicle');
-  assert.equal(data.halfWidth, undefined,
-    id + ' does not define a model-specific collision width');
-  assert.equal(data.halfLength, undefined,
-    id + ' does not define a model-specific collision length');
+  if (id === 'default') {
+    assert.equal(data.vehicleBounds.halfWidth, CONFIG.TIME.CAR_WIDTH / 2,
+      'default collision width remains unchanged');
+    assert.equal(data.vehicleBounds.halfLength, CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      'default collision length remains unchanged');
+    assert.equal(data.vehicleBounds.barrierHalfWidth, CONFIG.CAR.BODY_HALF_WIDTH,
+      'default barrier envelope remains unchanged');
+    assert.equal(data.vehicleBounds.bumpHeight, CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
+      'default Bump & Jump vertical envelope remains unchanged');
+  } else {
+    assert.equal(data.vehicleBounds.halfWidth, data.geometryBounds.halfWidth,
+      id + ' collision width exactly follows its measured geometry');
+    assert.equal(data.vehicleBounds.halfLength, data.geometryBounds.halfLength,
+      id + ' collision length exactly follows its measured geometry');
+    assert.equal(data.vehicleBounds.barrierHalfWidth, data.geometryBounds.halfWidth,
+      id + ' road-edge and barrier width exactly follows its measured geometry');
+    assert.equal(data.vehicleBounds.bumpHeight, data.geometryBounds.heightAboveRoad,
+      id + ' Bump & Jump vertical envelope reaches the measured roof from road level');
+  }
+
+  trafficManager.setPlayerBounds(data.vehicleBounds);
+  assert.equal(trafficManager.playerState.halfWidth, data.vehicleBounds.halfWidth,
+    id + ' Endless traffic collision width uses the selected model envelope');
+  assert.equal(trafficManager.playerState.halfLength, data.vehicleBounds.halfLength,
+    id + ' Endless traffic collision length uses the selected model envelope');
+
+  const sim = new RaceSim({
+    seed: 0xB0A + vehicleIds.indexOf(id),
+    playerVehicleId: id,
+    playerVehicleBounds: data.vehicleBounds,
+    vehicleBoundsByRacerId: { 'npc-1': data.vehicleBounds }
+  });
+  const simPlayer = sim.getPlayer();
+  assert.equal(simPlayer.vehicleModelId, id,
+    id + ' selected model identity reaches the Cup simulation');
+  assert.equal(simPlayer.halfWidth, data.vehicleBounds.halfWidth,
+    id + ' Cup collision width uses the selected model envelope');
+  assert.equal(simPlayer.halfLength, data.vehicleBounds.halfLength,
+    id + ' Cup collision length uses the selected model envelope');
+  assert.equal(simPlayer.barrierHalfWidth, data.vehicleBounds.barrierHalfWidth,
+    id + ' Cup barrier width uses the selected model envelope');
+  const simNpc = sim.racers.find(racer => racer.id === 'npc-1');
+  assert.equal(simNpc.halfWidth, data.vehicleBounds.halfWidth,
+    id + ' Cup opponent model bounds can be assigned from its rendered model');
+  boundsAudit.push({
+    id,
+    geometry: {
+      width: Number(data.geometryBounds.width.toFixed(3)),
+      height: Number(data.geometryBounds.height.toFixed(3)),
+      roofAboveRoad: Number(data.geometryBounds.heightAboveRoad.toFixed(3)),
+      length: Number(data.geometryBounds.length.toFixed(3))
+    },
+    collision: {
+      halfWidth: Number(data.vehicleBounds.halfWidth.toFixed(3)),
+      halfLength: Number(data.vehicleBounds.halfLength.toFixed(3)),
+      barrierHalfWidth: Number(data.vehicleBounds.barrierHalfWidth.toFixed(3)),
+      bumpHeight: Number(data.vehicleBounds.bumpHeight.toFixed(3))
+    }
+  });
 }
 
 const cupOpponentModels = new Set();
@@ -84,6 +156,12 @@ for (let i = 0; i < 360; i++) {
   const enemy = enemyField.createPooledCar(typeIndex);
   if (['iroc', 'f40', 'mustang', 'bronco2'].includes(enemy.vehicleModelId)) {
     bumpEnemyModels.add(enemy.vehicleModelId);
+    assert.equal(enemy.halfWidth, enemy.model.userData.vehicleBounds.halfWidth,
+      enemy.vehicleModelId + ' Bump & Jump enemy width matches its rendered geometry');
+    assert.equal(enemy.halfLength, enemy.model.userData.vehicleBounds.halfLength,
+      enemy.vehicleModelId + ' Bump & Jump enemy length matches its rendered geometry');
+    assert.equal(enemy.vehicleHeight, enemy.model.userData.vehicleBounds.bumpHeight,
+      enemy.vehicleModelId + ' Bump & Jump enemy height matches its rendered geometry');
   }
 }
 for (const id of ['iroc', 'f40', 'mustang', 'bronco2']) {
@@ -98,8 +176,9 @@ for (let index = 0; index < 8; index++) {
   'civilian traffic type ' + index + ' does not use a new player model');
 }
 
-console.log('Task F vehicle selection checks passed:', JSON.stringify({
+console.log('Task F vehicle selection and geometry-bounds checks passed:', JSON.stringify({
   selectableVehicles: vehicleIds,
+  boundsAudit,
   cupOpponentModels: [...cupOpponentModels].sort(),
   bumpJumpEnemyModels: [...bumpEnemyModels].sort(),
   civilianTrafficUnchanged: true,

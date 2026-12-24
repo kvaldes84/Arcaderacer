@@ -31,7 +31,10 @@ export class RaceSim {
     lockedInEnabled = CONFIG.LOCKED_IN.enabled,
     fullSpeedNpcBaseline = lockedInEnabled,
     ruleset = RULESET,
-    roadXAt = () => 0
+    roadXAt = () => 0,
+    playerVehicleId = 'default',
+    playerVehicleBounds = null,
+    vehicleBoundsByRacerId = {}
   } = {}) {
     this.seed = seed >>> 0;
     this.heat = heat;
@@ -44,6 +47,9 @@ export class RaceSim {
     this.timeRules = assertTimeConfig(this.difficulty);
     this.unitsPerMile = CONFIG.TIME.UNITS_PER_MILE;
     this.roadXAt = roadXAt;
+    this.playerVehicleId = playerVehicleId;
+    this.playerVehicleBounds = playerVehicleBounds;
+    this.vehicleBoundsByRacerId = vehicleBoundsByRacerId || {};
     this.events = new EventBus();
     this.bonusLog = [];
     this.clock = 0;
@@ -104,17 +110,21 @@ export class RaceSim {
       const personalities = ['cautious', 'balanced', 'aggressive', 'defensive'];
       const personality = personalities[seededInt(profileRng, 0, personalities.length - 1)];
       const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0);
+      const vehicleModelId = isPlayer ? this.playerVehicleId : (entry.vehicleModelId || NPC_RACER_VEHICLE_IDS[seededInt(profileRng, 0, NPC_RACER_VEHICLE_IDS.length - 1)]);
+      const vehicleBounds = isPlayer ? this.playerVehicleBounds : this.vehicleBoundsByRacerId[entry.id];
       const racer = {
         id: entry.id,
         name: entry.name,
         isPlayer,
         livery: entry.livery,
         style: entry.style || 0,
-        vehicleModelId: isPlayer ? 'default' : (
-          entry.vehicleModelId || NPC_RACER_VEHICLE_IDS[
-            seededInt(profileRng, 0, NPC_RACER_VEHICLE_IDS.length - 1)
-          ]
-        ),
+        vehicleModelId,
+        halfWidth: vehicleBounds?.halfWidth,
+        halfLength: vehicleBounds?.halfLength,
+        barrierHalfWidth: vehicleBounds?.barrierHalfWidth,
+        bumpHalfWidth: vehicleBounds?.bumpHalfWidth,
+        bumpHalfLength: vehicleBounds?.bumpHalfLength,
+        vehicleHeight: vehicleBounds?.bumpHeight,
         aiProfile: isPlayer ? null : {
           reactionDelay,
           skillOffset,
@@ -564,7 +574,7 @@ export class RaceSim {
         const previousLongitudinal = aPreviousDistance - bPreviousDistance;
         const currentLongitudinal = a.distance - b.distance;
         const longitudinalRange = intervalWithin(
-          previousLongitudinal, currentLongitudinal, CONFIG.TRAFFIC.COLLISION_DISTANCE
+          previousLongitudinal, currentLongitudinal, vehicleHalfLength(a) + vehicleHalfLength(b)
         );
         if (!longitudinalRange) continue;
 
@@ -581,7 +591,7 @@ export class RaceSim {
           contactFraction = clamp(-previousSide / sideDelta, low, high);
         }
         const contactSide = previousSide + sideDelta * contactFraction;
-        if (Math.abs(contactSide) >= CONFIG.TRAFFIC.COLLISION_LATERAL) continue;
+        if (Math.abs(contactSide) >= vehicleHalfWidth(a) + vehicleHalfWidth(b)) continue;
 
         const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
         const last = this.pairContactAt.get(key) ?? -Infinity;
@@ -682,7 +692,10 @@ export class RaceSim {
       }
 
       const barrierImpactSerial = racer.physics.barrierImpactSerial;
-      racer.physics.update(dt, controls);
+      racer.physics.update(dt, {
+        ...controls,
+        vehicleHalfWidth: racer.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH
+      });
       if (racer.physics.barrierImpactSerial !== barrierImpactSerial) racer.lockedInCollision = true;
       // Keep the simulation/render-facing lateral coordinate synchronized with physics.
       racer.lateral = racer.physics.lateral;

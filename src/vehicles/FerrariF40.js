@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
+import { attachVehicleGeometryBounds } from './VehicleBounds.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 
@@ -345,5 +346,6 @@ export function createFerrariF40() {
     rearLampComponents,
     bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
   };
+  attachVehicleGeometryBounds(root);
   return root;
 }

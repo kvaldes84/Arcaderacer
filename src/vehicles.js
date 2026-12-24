@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, getTrafficVehicleSpec } from './config.js';
+import { attachVehicleGeometryBounds } from './vehicles/VehicleBounds.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const bodyGeo = new THREE.BufferGeometry();
@@ -265,6 +266,7 @@ export function createCar(color = 0xff315f, style = 0) {
     brakeLights: [],
     bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
   };
+  attachVehicleGeometryBounds(root);
   return root;
 }
 
@@ -876,6 +878,7 @@ export function createIROC(color = 0xe32636) {
     brakeLights: [spoilerStop],
     bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
   };
+  attachVehicleGeometryBounds(root);
   return root;
 }
 
