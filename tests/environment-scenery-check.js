@@ -66,25 +66,20 @@ coastHorizon.children[0].getMatrixAt(0, firstCloud);
 assert.ok(firstCloud.elements[13] > 100, 'coast clouds sit high in the sky');
 assert.equal(scenery.coastline.group.visible, true, 'the coast displays a dedicated shoreline and ocean');
 assert.ok(scenery.coastline.beach.isMesh && scenery.coastline.ocean.isMesh,
-  'shoreline and ocean use terrain-conformed surface meshes');
+  'shoreline and ocean use distinct surface meshes');
 assert.ok(scenery.coastline.waterMaterial.isMeshStandardMaterial,
   'ocean uses the standard material path for reliable rendering');
-assert.ok(scenery.coastline.ocean.geometry.attributes.position.count > 64 * 100,
-  'ocean surface has enough subdivisions to follow changing terrain elevation');
-const beachPositions = scenery.coastline.beach.geometry.attributes.position;
+assert.ok(scenery.coastline.cliff.isMesh, 'coastal high ground has a dedicated cliff-face mesh');
 const oceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-for (let i = 0; i < beachPositions.count; i += 17) {
-  const z = beachPositions.getZ(i);
-  const expectedY = Math.sin(z * 0.002) * 2 + 0.10;
-  assert.ok(Math.abs(beachPositions.getY(i) - expectedY) < 0.015,
-    'beach vertices conform to the ground height along hills');
+for (let i = 1; i < oceanPositions.count; i += 37) {
+  assert.ok(Math.abs(oceanPositions.getY(i)) < 1e-5,
+    'ocean vertices remain at one fixed sea level regardless of road hills');
 }
-for (let i = 0; i < oceanPositions.count; i += 29) {
-  const z = oceanPositions.getZ(i);
-  const expectedY = Math.sin(z * 0.002) * 2 + 0.14;
-  assert.ok(Math.abs(oceanPositions.getY(i) - expectedY) < 0.015,
-    'ocean vertices conform to the ground height along hills');
-}
+const beachPositions = scenery.coastline.beach.geometry.attributes.position;
+assert.ok(beachPositions.count > 64 * 100,
+  'beach geometry has enough subdivisions to form a continuous shore');
+assert.ok(scenery.coastline.cliff.geometry.index.count > 0,
+  'the coastline generates cliff faces where land rises above the cliff threshold');}
 assert.ok(scenery.props.every(prop => prop.side === -1),
   'coast props remain on the land side opposite the ocean');
 const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
