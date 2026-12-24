@@ -136,7 +136,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v31'), 'IROC preview should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v32'), 'IROC preview should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('scheduleMusicBar(startTime, bar)'), 'Original full techno composition should be generated and sequenced locally');
