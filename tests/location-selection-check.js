@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Track } from '../src/track.js';
 
 const html = readFileSync('index.html', 'utf8');
 const css = readFileSync('src/style.css', 'utf8');
@@ -35,6 +36,14 @@ assert.match(game, /this\.track\.setFixedEnvironment\(this\.selectedEnvironmentI
   'Cup and Bump & Jump apply the selected fixed environment');
 assert.match(game, /this\.track\.setFixedEnvironment\(null\)/,
   'Endless explicitly clears the fixed environment override');
+const trackControl = Object.create(Track.prototype);
+trackControl.fixedEnvironmentIndex = null;
+trackControl.setFixedEnvironment(4);
+assert.equal(trackControl.fixedEnvironmentIndex, 4, 'fixed environment accepts the Snow registry index');
+trackControl.setFixedEnvironment(null);
+assert.equal(trackControl.fixedEnvironmentIndex, null, 'fixed environment can be cleared for Endless');
+assert.throws(() => trackControl.setFixedEnvironment(5), RangeError,
+  'fixed environment rejects indices outside the five registered environments');
 assert.match(track, /this\.fixedEnvironmentIndex \?\?/,
   'track reset and updates honor a fixed environment when supplied');
 assert.match(track, /Math\.floor\(mile \/ 3\) % CONFIG\.ENVIRONMENTS\.length/,
