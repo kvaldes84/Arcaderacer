@@ -261,6 +261,8 @@ export function createCar(color = 0xff315f, style = 0) {
     shadowBaseOpacity: shadow.material.opacity,
     motion: { phase: 0, lastSpeed: 0 },
     driverWindowAnchor: new THREE.Vector3(-1.12, 1.22, 0.2),
+    rootGroundOffset: CONFIG.CAR.ROOT_GROUND_OFFSET,
+    brakeLights: [],
     bumpJumpOwnedResources: { geometries: ownedGeometries, materials: ownedMaterials }
   };
   return root;
