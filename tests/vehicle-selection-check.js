@@ -12,11 +12,14 @@ import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
 import { createRng } from '../src/rng/mulberry32.js';
 
 const values = new Map();
-globalThis.localStorage = {
-  getItem: key => values.has(key) ? values.get(key) : null,
-  setItem: (key, value) => values.set(key, String(value)),
-  removeItem: key => values.delete(key)
-};
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  }
+});
 
 assert.equal(getSelectedVehicleId(), 'default',
   'a fresh install defaults to the original player vehicle');
