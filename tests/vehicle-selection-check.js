@@ -90,8 +90,8 @@ for (const id of vehicleIds) {
       id + ' collision length exactly follows its measured geometry');
     assert.equal(data.vehicleBounds.barrierHalfWidth, data.geometryBounds.halfWidth,
       id + ' road-edge and barrier width exactly follows its measured geometry');
-    assert.equal(data.vehicleBounds.bumpHeight, data.geometryBounds.height,
-      id + ' Bump & Jump vertical envelope exactly follows its measured geometry');
+    assert.equal(data.vehicleBounds.bumpHeight, data.geometryBounds.heightAboveRoad,
+      id + ' Bump & Jump vertical envelope reaches the measured roof from road level');
   }
 
   const sim = new RaceSim({
@@ -117,6 +117,7 @@ for (const id of vehicleIds) {
     geometry: {
       width: Number(data.geometryBounds.width.toFixed(3)),
       height: Number(data.geometryBounds.height.toFixed(3)),
+      roofAboveRoad: Number(data.geometryBounds.heightAboveRoad.toFixed(3)),
       length: Number(data.geometryBounds.length.toFixed(3))
     },
     collision: {
@@ -151,7 +152,7 @@ for (let i = 0; i < 360; i++) {
       enemy.vehicleModelId + ' Bump & Jump enemy width matches its rendered geometry');
     assert.equal(enemy.halfLength, enemy.model.userData.vehicleBounds.halfLength,
       enemy.vehicleModelId + ' Bump & Jump enemy length matches its rendered geometry');
-    assert.equal(enemy.vehicleHeight, enemy.model.userData.vehicleBounds.height,
+    assert.equal(enemy.vehicleHeight, enemy.model.userData.vehicleBounds.bumpHeight,
       enemy.vehicleModelId + ' Bump & Jump enemy height matches its rendered geometry');
   }
 }
