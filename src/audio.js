@@ -151,13 +151,13 @@ export class AudioEngine {
       [67, 71, 76, 79, 76, 74, 71, 69],
       [67, 71, 74, 76, 79, 76, 74, 71],
       [69, 72, 76, 79, 81, 79, 76, 72],
-      [71, 74, 79, 83, 81, 79, 74, 71]
+      [71, 75, 78, 81, 78, 75, 73, 71]
     ];
     const liftPhrases = [
       [72, 76, 79, 83, 81, 79, 76, 74],
       [74, 78, 81, 86, 83, 81, 78, 76],
       [76, 79, 83, 86, 88, 86, 83, 79],
-      [74, 78, 81, 86, 83, 81, 78, 74]
+      [75, 78, 81, 83, 81, 78, 75, 71]
     ];
     const phraseIndex = Math.floor(barInSection / 2) % 4;
     const phrase = section === 'B' ? liftPhrases[phraseIndex] : hookPhrases[phraseIndex];
