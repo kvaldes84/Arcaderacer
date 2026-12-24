@@ -6,9 +6,10 @@ import { EnvironmentScenery, ENVIRONMENT_DEFINITIONS } from '../src/EnvironmentS
 const scene = new THREE.Scene();
 const horizon = new THREE.Group();
 scene.add(horizon);
+let roadOffset = 0;
 const scenery = new EnvironmentScenery(
   scene,
-  z => ({ x: Math.sin(z * 0.001) * 12, y: Math.sin(z * 0.002) * 2 }),
+  z => ({ x: roadOffset + Math.sin(z * 0.001) * 12, y: Math.sin(z * 0.002) * 2 }),
   horizon
 );
 
@@ -51,6 +52,17 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
     'only one environment horizon profile is visible at a time');
   assert.ok(scenery.props.every(prop => prop.archetypeIndex >= 0 && prop.archetypeIndex < 3));
 }
+
+const alignmentProp = scenery.props[0];
+const alignmentMesh = scenery.environments[4].archetypes[alignmentProp.archetypeIndex].mesh;
+const alignmentBefore = new THREE.Matrix4();
+alignmentMesh.getMatrixAt(alignmentProp.slot, alignmentBefore);
+roadOffset += 25;
+scenery.refreshRoadAlignment();
+const alignmentAfter = new THREE.Matrix4();
+alignmentMesh.getMatrixAt(alignmentProp.slot, alignmentAfter);
+assert.equal(alignmentAfter.elements[12] - alignmentBefore.elements[12], 25,
+  'scenery matrices refresh when the underlying road path changes');
 
 const initialZ = scenery.props[0].z;
 scenery.update(initialZ + 101, scenery.activeIndex);
