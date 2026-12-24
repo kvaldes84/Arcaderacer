@@ -338,7 +338,7 @@ export class EnvironmentScenery {
     const beachPositions = beachGeometry.getAttribute('position');
     for (let i = 0; i < beachPositions.count; i++) {
       const x = beachPositions.getX(i);
-      beachPositions.setY(i, -x / 48);
+      beachPositions.setY(i, 0);
     }
     beachPositions.needsUpdate = true;
     beachGeometry.computeVertexNormals();
