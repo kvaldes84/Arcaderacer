@@ -130,7 +130,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v39"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v40"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-intro.ogg"), 'Service worker should precache the soundtrack intro');
 assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-loop.ogg"), 'Service worker should precache the soundtrack loop');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
@@ -156,7 +156,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v39'), 'IROC and F40 previews should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v40'), 'IROC and F40 previews should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('loadRaceMusicBuffers()') && !audio.includes('this.startLegacyMusic()'), 'Rendered race theme should load through AudioEngine without restoring the replaced legacy song');
