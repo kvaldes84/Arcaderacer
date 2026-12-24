@@ -59,8 +59,9 @@ function hash01(value) {
   return x / 4294967296;
 }
 
-function mergeParts(parts) {
+function mergeParts(parts, defaultColor) {
   const positions = [];
+  const colors = [];
   const indices = [];
   let vertexOffset = 0;
   for (const part of parts) {
@@ -72,8 +73,10 @@ function mergeParts(parts) {
     );
     geometry.applyMatrix4(matrix);
     const attribute = geometry.getAttribute('position');
+    const partColor = new THREE.Color(part.color ?? defaultColor);
     for (let i = 0; i < attribute.count; i++) {
       positions.push(attribute.getX(i), attribute.getY(i), attribute.getZ(i));
+      colors.push(partColor.r, partColor.g, partColor.b);
     }
     if (geometry.index) {
       for (const index of geometry.index.array) indices.push(index + vertexOffset);
@@ -85,13 +88,14 @@ function mergeParts(parts) {
   }
   const result = new THREE.BufferGeometry();
   result.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  result.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   result.setIndex(indices);
   result.computeVertexNormals();
   result.computeBoundingSphere();
   return result;
 }
 
-function makePropGeometry(id) {
+function makePropGeometry(id, defaultColor) {
   const cylinder = (radiusTop, radiusBottom, height, segments = 5) =>
     new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments, 1);
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -100,13 +104,14 @@ function makePropGeometry(id) {
   const parts = [];
 
   if (id === 'palm') {
-    parts.push({ geometry: cylinder(0.28, 0.48, 12, 5), position: [0, 6, 0], rotation: [0, 0, -0.035] });
+    parts.push({ geometry: cylinder(0.28, 0.48, 12, 5), position: [0, 6, 0], rotation: [0, 0, -0.035], color: 0x79513a });
     for (let i = 0; i < 7; i++) {
       const angle = i * Math.PI * 2 / 7;
       parts.push({
         geometry: cone(0.62, 7.2, 4),
         position: [Math.cos(angle) * 2.1, 11.3, Math.sin(angle) * 2.1],
-        rotation: [Math.sin(angle) * 0.55, -angle, Math.cos(angle) * 0.55]
+        rotation: [Math.sin(angle) * 0.55, -angle, Math.cos(angle) * 0.55],
+        color: 0x4d986c
       });
     }
   } else if (id === 'dune') {
@@ -116,44 +121,45 @@ function makePropGeometry(id) {
     parts.push({ geometry: sphere(), position: [0, 2.1, 0], scale: [3.8, 3.0, 3.1] });
     parts.push({ geometry: sphere(), position: [2.1, 1.4, -0.8], scale: [2.4, 2.0, 2.5] });
   } else if (id === 'cactus') {
-    parts.push({ geometry: cylinder(0.62, 0.82, 8, 6), position: [0, 4, 0] });
+    parts.push({ geometry: cylinder(0.62, 0.82, 8, 6), position: [0, 4, 0], color: 0x4f8654 });
     parts.push({ geometry: cylinder(0.38, 0.48, 3.1, 5), position: [1.05, 4.7, 0], rotation: [0, 0, -Math.PI / 2] });
     parts.push({ geometry: cylinder(0.34, 0.43, 2.6, 5), position: [1.95, 6.0, 0] });
     parts.push({ geometry: cylinder(0.34, 0.44, 2.6, 5), position: [-1.0, 5.1, 0], rotation: [0, 0, Math.PI / 2] });
     parts.push({ geometry: cylinder(0.30, 0.4, 2.2, 5), position: [-1.85, 6.2, 0] });
   } else if (id === 'mesa') {
     parts.push({ geometry: cylinder(5.6, 8.8, 16, 5), position: [0, 8, 0] });
-    parts.push({ geometry: cylinder(6.4, 6.8, 2.2, 5), position: [0, 16.2, 0] });
+    parts.push({ geometry: cylinder(6.4, 6.8, 2.2, 5), position: [0, 16.2, 0], color: 0xd29a62 });
   } else if (id === 'dry-shrub') {
     parts.push({ geometry: sphere(), position: [0, 1.2, 0], scale: [2.8, 1.6, 2.4] });
     parts.push({ geometry: cylinder(0.12, 0.2, 2.8, 4), position: [0.6, 2.3, 0], rotation: [0, 0, -0.5] });
     parts.push({ geometry: cylinder(0.12, 0.2, 2.4, 4), position: [-0.7, 2.1, 0], rotation: [0, 0, 0.55] });
   } else if (id === 'pine' || id === 'snow-pine') {
-    parts.push({ geometry: cylinder(0.32, 0.55, 10, 5), position: [0, 5, 0] });
+    parts.push({ geometry: cylinder(0.32, 0.55, 10, 5), position: [0, 5, 0], color: 0x76533e });
     const snow = id === 'snow-pine';
     for (let i = 0; i < 3; i++) {
       const radius = 4.8 - i * 1.0;
       const height = 8.2 - i * 0.9;
-      parts.push({ geometry: cone(radius, height, 6), position: [0, 4.0 + i * 3.4, 0] });
+      parts.push({ geometry: cone(radius, height, 6), position: [0, 4.0 + i * 3.4, 0], color: snow ? 0x477c69 : 0x246b4b });
       if (snow) {
         parts.push({
           geometry: cone(radius * 0.76, height * 0.78, 6),
           position: [0, 4.45 + i * 3.4, 0],
-          scale: [1.0, 0.18, 1.0]
+          scale: [1.0, 0.18, 1.0],
+          color: 0xeaf2f5
         });
       }
     }
   } else if (id === 'stump') {
     parts.push({ geometry: cylinder(1.0, 1.3, 2.2, 6), position: [0, 1.1, 0] });
-    parts.push({ geometry: cylinder(1.1, 1.0, 0.18, 6), position: [0, 2.2, 0] });
+    parts.push({ geometry: cylinder(1.1, 1.0, 0.18, 6), position: [0, 2.2, 0], color: 0xc19a70 });
   } else if (id === 'lowrise') {
     parts.push({ geometry: box(9, 12, 8), position: [0, 6, 0] });
-    parts.push({ geometry: box(7, 3, 7), position: [0.6, 13.5, 0] });
-    parts.push({ geometry: box(3, 1.2, 3), position: [-1.4, 15.6, 0] });
+    parts.push({ geometry: box(7, 3, 7), position: [0.6, 13.5, 0], color: 0xd49a79 });
+    parts.push({ geometry: box(3, 1.2, 3), position: [-1.4, 15.6, 0], color: 0x8f6875 });
   } else if (id === 'tower') {
     parts.push({ geometry: box(7, 20, 7), position: [0, 10, 0] });
-    parts.push({ geometry: box(5.5, 4, 5.5), position: [0, 22, 0] });
-    parts.push({ geometry: box(2.2, 3, 2.2), position: [0, 25.5, 0] });
+    parts.push({ geometry: box(5.5, 4, 5.5), position: [0, 22, 0], color: 0x8999ad });
+    parts.push({ geometry: box(2.2, 3, 2.2), position: [0, 25.5, 0], color: 0xe0b77c });
   } else if (id === 'streetlight') {
     parts.push({ geometry: cylinder(0.10, 0.14, 11, 5), position: [0, 5.5, 0] });
     parts.push({ geometry: cylinder(0.10, 0.10, 3.0, 5), position: [1.3, 10.8, 0], rotation: [0, 0, Math.PI / 2] });
@@ -163,7 +169,7 @@ function makePropGeometry(id) {
     parts.push({ geometry: sphere(), position: [2.6, 1.3, 0.5], scale: [3.0, 1.7, 2.8] });
   }
 
-  return mergeParts(parts);
+  return mergeParts(parts, defaultColor);
 }
 
 function makeHorizonProfile(id, parent) {
@@ -252,8 +258,8 @@ export class EnvironmentScenery {
     const group = new THREE.Group();
     group.name = 'environment-' + definition.id;
     const archetypes = definition.props.map(spec => {
-      const geometry = makePropGeometry(spec.id);
-      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
+      const geometry = makePropGeometry(spec.id, spec.color);
+      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true });
       const mesh = new THREE.InstancedMesh(geometry, material, PROP_COUNT);
       mesh.name = definition.id + '-' + spec.id;
       mesh.frustumCulled = false;
@@ -305,9 +311,8 @@ export class EnvironmentScenery {
       this.dummy.updateMatrix();
       entry.mesh.setMatrixAt(prop.slot, this.dummy.matrix);
       if (active) {
-        const tint = new THREE.Color(entry.color);
         const variation = 0.88 + hash01(seed + 73) * 0.22;
-        tint.multiplyScalar(variation);
+        const tint = new THREE.Color(variation, variation, variation);
         entry.mesh.setColorAt(prop.slot, tint);
       }
     }
