@@ -410,8 +410,10 @@ export class EnvironmentScenery {
         positions[index + 1] = point.y + surfaceLift;
         positions[index + 2] = worldZ + normalZ * offset;
       }
-      for (let i = 0; i < templateIndices.length; i++) {
+      for (let i = 0; i < templateIndices.length; i += 3) {
         indices[indexOffset++] = templateIndices[i] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 2] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 1] + vertexOffset;
       }
       vertexOffset += verticesPerSegment;
     }
