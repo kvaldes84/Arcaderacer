@@ -31,6 +31,7 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
   for (const item of environment.archetypes) {
     assert.equal(item.mesh.count, 180, 'each archetype uses a fixed-size instanced pool');
     assert.ok(item.geometry.attributes.position.count > 0, item.id + ' has renderable geometry');
+    assert.ok(item.geometry.boundingBox.min.y >= -0.15, item.id + ' does not sink materially below the ground plane');
   }
   scenery.setEnvironment(environmentIndex, environmentIndex * 1000);
   assert.equal(scenery.activeIndex, environmentIndex);
