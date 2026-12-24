@@ -77,7 +77,7 @@ const rightFront = frontWheels.find(pivot => pivot.position.x > 0);
 const leftRear = rearWheels.find(pivot => pivot.position.x < 0);
 const rightRear = rearWheels.find(pivot => pivot.position.x > 0);
 
-assert.equal(data.geometryRevision, 'camaro-iroc-z-loft-v3',
+assert.equal(data.geometryRevision, 'camaro-iroc-z-loft-v4',
   'geometry revision is exposed for QA confirmation invalidation');
 assert.equal(data.geometryProfile.length, 17,
   'all 17 exact brief stations are present');
@@ -134,6 +134,8 @@ assert.ok(data.windshield?.isMesh && data.rearHatch?.isMesh,
   'windshield and fastback hatch glass are separate physical meshes');
 assert.equal(data.rearHatchFrames.length, 2,
   'rear hatch glass has two distinct side reveal rails');
+assert.equal(data.bPillars.length, 2,
+  'both side windows have a structural B-pillar divider between the door and quarter glass');
 assert.equal(data.rearQuarterPanels.length, 2,
   'both rear sail panels are present as separate painted shell components');
 assert.ok(data.rearCabinInterior?.isGroup &&
@@ -157,6 +159,8 @@ assert.ok(data.headlights.every((lens, index) =>
   lens.position.z > data.headlightHousings[index].position.z &&
   lens.position.z - data.headlightHousings[index].position.z >= 0.009),
   'headlight lenses sit on the exterior plane, not deep inside the fascia');
+assert.ok(data.taillightBandBacking?.isMesh,
+  'the six separate tail lenses sit over one continuous recessed black tail-lamp band');
 assert.equal(data.taillightHousings.length, 2,
   'rear has two separately mounted black-backed light assemblies');
 assert.equal(data.taillights.length, 6,
