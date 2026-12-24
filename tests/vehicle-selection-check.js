@@ -9,6 +9,7 @@ import {
 } from '../src/vehicles/VehicleCatalog.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
+import { Traffic } from '../src/traffic.js';
 import { createRng } from '../src/rng/mulberry32.js';
 
 const values = new Map();
@@ -94,6 +95,12 @@ for (const id of vehicleIds) {
       id + ' Bump & Jump vertical envelope reaches the measured roof from road level');
   }
 
+  trafficManager.setPlayerBounds(data.vehicleBounds);
+  assert.equal(trafficManager.playerState.halfWidth, data.vehicleBounds.halfWidth,
+    id + ' Endless traffic collision width uses the selected model envelope');
+  assert.equal(trafficManager.playerState.halfLength, data.vehicleBounds.halfLength,
+    id + ' Endless traffic collision length uses the selected model envelope');
+
   const sim = new RaceSim({
     seed: 0xB0A + vehicleIds.indexOf(id),
     playerVehicleId: id,
@@ -140,6 +147,7 @@ for (const id of NPC_RACER_VEHICLE_IDS) {
   assert.ok(cupOpponentModels.has(id), 'Cup NPC randomization includes ' + id);
 }
 
+const trafficManager = new Traffic(new THREE.Scene());
 const enemyField = new BumpJumpEnemies([], new THREE.Scene());
 enemyField.rng = createRng(0x5eedf00d);
 const bumpEnemyModels = new Set();
