@@ -125,9 +125,13 @@ function removeWindshieldShellFace(geometry) {
     const centerY = (ys[0]+ys[1]+ys[2])/3;
     const centerZ = (zs[0]+zs[1]+zs[2])/3;
     const expectedY = 1.19 + (0.90 - centerZ) * (0.66 / 0.52);
-    const normals = attributes.normal;
-    const windshieldNormal = normals.getY(i) > 0.5 && normals.getZ(i) > 0.5 &&
-      Math.abs(normals.getX(i)) < 0.05;
+    const ax = position.getX(i), ay = position.getY(i), az = position.getZ(i);
+    const abx = position.getX(i+1)-ax, aby = position.getY(i+1)-ay, abz = position.getZ(i+1)-az;
+    const acx = position.getX(i+2)-ax, acy = position.getY(i+2)-ay, acz = position.getZ(i+2)-az;
+    const nx = aby*acz-abz*acy, ny = abz*acx-abx*acz, nz = abx*acy-aby*acx;
+    const normalLength = Math.hypot(nx,ny,nz) || 1;
+    const windshieldNormal = ny/normalLength > 0.5 && nz/normalLength > 0.5 &&
+      Math.abs(nx/normalLength) < 0.05;
     const windshieldFace = windshieldNormal && centerZ > 0.35 && centerZ < 0.93 &&
       Math.abs(centerY - expectedY) < 0.12;
     if (windshieldFace) continue;
