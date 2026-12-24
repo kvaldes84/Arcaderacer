@@ -186,7 +186,7 @@ export function createCar(color = 0xff315f, style = 0) {
       // Wheels are mounted to the chassis root, not the sprung body, so body roll
       // and suspension motion do not make the tires float or tilt with the shell.
       root.add(steeringPivot);
-      const fender = new THREE.Mesh(fenderGeo, paint);
+      const fender = new THREE.Mesh(irocFenderGeometry, paint);
       fender.position.set(x * 1.015, CONFIG.CAR.WHEEL_CENTER_Y, z);
       body.add(fender);
 
@@ -711,7 +711,11 @@ export function createIROC(color = 0xe32636) {
   const frontZ = 1.17;
   const rearZ = -1.17;
   const spokeGeometry = new THREE.BoxGeometry(0.035, 0.255, 0.055);
-  const ownedGeometries = [spokeGeometry];
+  const irocFenderGeometry = new THREE.TorusGeometry(
+    CONFIG.CAR.WHEEL_RADIUS * 1.12, 0.055, 3, 12, Math.PI
+  );
+  irocFenderGeometry.rotateY(Math.PI / 2);
+  const ownedGeometries = [spokeGeometry, irocFenderGeometry];
   for (const x of [-wheelX, wheelX]) {
     for (const z of [rearZ, frontZ]) {
       const front = z === frontZ;
@@ -728,9 +732,6 @@ export function createIROC(color = 0xe32636) {
       const hub = new THREE.Mesh(hubGeo, chrome);
       hub.scale.set(0.5, 1, 1);
       tire.add(hub);
-      const rim = new THREE.Mesh(rimGeo, chrome);
-      rim.position.x = x < 0 ? -0.158 : 0.158;
-      tire.add(rim);
       for (let spokeIndex = 0; spokeIndex < 5; spokeIndex++) {
         const angle = spokeIndex * Math.PI * 2 / 5;
         const spoke = new THREE.Mesh(spokeGeometry, chrome);
