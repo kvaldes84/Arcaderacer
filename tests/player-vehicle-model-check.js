@@ -87,8 +87,10 @@ assert.ok(named.includes('iroc-sprung-body'), 'body group is named');
 assert.ok(named.includes('front-wheel-pivot') === false,
   'wheel pivots follow the same unnamed group convention as the default car');
 
-assert.ok(!('geometryProfile' in data) && !('geometryTargets' in data) && !('geometryCheck' in data),
-  'IROC does not carry the old station model, fixed ratio targets, or geometry review metadata');
+assert.ok(!('geometryProfile' in data) && !('geometryTargets' in data) &&
+  !('geometryCheck' in data) && !('halfWidth' in data) && !('halfLength' in data) &&
+  !('dimensions' in data),
+  'IROC does not carry fixed body dimensions, station targets, or geometry review metadata');
 assert.ok(report.triangles < 3000,
   'the simplified IROC model stays substantially lighter than the audited default car');
 assert.ok(report.materialTypes.includes('MeshStandardMaterial') &&
