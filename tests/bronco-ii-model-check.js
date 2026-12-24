@@ -47,6 +47,10 @@ const sideWindowHeight = name => {
   return mesh.geometry.boundingBox.max.y - mesh.geometry.boundingBox.min.y;
 };
 const headlamp = named(car, 'bronco-front-headlamp-lens')[0];
+const roofPanel = named(car, 'bronco-roof-panel')[0];
+roofPanel.geometry.computeBoundingBox();
+const roofHeightAboveTyreContact = roofPanel.geometry.boundingBox.max.y -
+  (car.userData.wheels[0].position.y - car.userData.wheels[0].userData.wheelRadius);
 
 assert.equal(car.name, 'player-1989-ford-bronco-ii-eddie-bauer-4x4');
 assert.equal(car.userData.vehicleName, '1989 Ford Bronco II Eddie Bauer 4x4');
@@ -55,7 +59,9 @@ assert.ok(car.userData.cabin?.isGroup, 'Bronco II has a separate enclosed SUV gr
 assert.ok(size.x > 2.05 && size.x < 2.35, 'body envelope includes the narrow body and bright swingaway mirrors');
 assert.ok(shellSize.x > 1.70 && shellSize.x < 1.80,
   'body shell matches the 68-inch factory body width in this model scale');
-assert.ok(vehicleSize.y > 1.74 && vehicleSize.y < 1.82, 'roof and tyre contact points reproduce the 70.4-inch 4WD height proportion');
+assert.ok(vehicleSize.y > 1.60 && vehicleSize.y < 1.90, 'complete model remains within the compact-SUV height envelope');
+assert.ok(Math.abs(roofHeightAboveTyreContact - 1.788) < 0.03,
+  'roof panel to tyre contact height follows the factory 70.4-inch 4WD overall height');
 assert.ok(size.z > 4.20 && size.z < 4.75, 'overall envelope includes the rear spare carrier');
 
 assert.equal(car.userData.wheels.length, 4, 'four independent wheel pivots exist');
@@ -186,6 +192,7 @@ assert.deepEqual({ ...CONFIG.CAR }, physicsBefore,
 
 console.log('1989 Ford Bronco II Eddie Bauer model check:', JSON.stringify({
   bodyBounds: { width: size.x, height: size.y, length: size.z },
+  roofHeightAboveTyreContact,
   shellBounds: { width: shellSize.x, height: shellSize.y, length: shellSize.z },
   windowHeights: {
     frontDoor: sideWindowHeight('bronco-front-door-glass'),
