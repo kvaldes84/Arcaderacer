@@ -25,7 +25,7 @@ assert.match(main, /openLocationSelection\('BUMP_JUMP'\)/,
   'Bump & Jump opens the location screen instead of launching immediately');
 assert.match(main, /game\.setSelectedEnvironment\(selectedLocationIndex\)/,
   'the chosen environment is passed into the game before launch');
-assert.match(main, /aria-pressed/ === false ? /$^/ : /setAttribute\('aria-pressed'/,
+assert.match(main, /setAttribute\\('aria-pressed'/,
   'selected destination is exposed to assistive technology');
 assert.match(game, /localStorage\.getItem\('neon-run-location'\)/,
   'the last selected destination is restored on the same device');
