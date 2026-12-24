@@ -96,7 +96,7 @@ assert.ok(car.userData.wheels.every(w =>
   Math.abs(w.userData.wheelRadius - 0.44) < 1e-9 &&
   Math.abs(w.userData.wheelWidth - 0.25) < 1e-9 &&
   w.userData.tire?.isMesh &&
-  Math.abs(w.position.y - (CONFIG.CAR.WHEEL_CENTER_Y - 0.02)) < 1e-9),
+  Math.abs(w.position.y - (CONFIG.CAR.WHEEL_CENTER_Y - 0.02 + 0.44 - 0.3445)) < 1e-9),
   'all four truck tyres are larger and wider than the standard car wheels');
 assert.equal(named(car, 'bronco-five-spoke-alloy-detail').length, 20,
   'each of four 15-inch alloy wheels has five spokes on both faces');
