@@ -59,10 +59,58 @@ for (const id of vehicleIds) {
     id + ' construction and animation do not alter any Task A vehicle physics value');
   assert.deepEqual(new Physics(), physicsBaseline,
     id + ' uses the same Physics class and initial state as every other vehicle');
-  assert.equal(data.halfWidth, undefined,
-    id + ' does not define a model-specific collision width');
-  assert.equal(data.halfLength, undefined,
-    id + ' does not define a model-specific collision length');
+  model.updateMatrixWorld(true);
+  const measured = new THREE.Box3().makeEmpty();
+  measured.expandByObject(data.body, true);
+  for (const wheel of data.wheels) measured.expandByObject(wheel, true);
+  const measuredSize = new THREE.Vector3();
+  measured.getSize(measuredSize);
+  assert.ok(data.geometryBounds && data.vehicleBounds,
+    id + ' exposes measured physical geometry and a gameplay collision envelope');
+  assert.ok(Math.abs(data.geometryBounds.halfWidth - measuredSize.x / 2) < 1e-6,
+    id + ' geometry width is measured from its body and four wheels');
+  assert.ok(Math.abs(data.geometryBounds.halfLength - measuredSize.z / 2) < 1e-6,
+    id + ' geometry length is measured from its body and four wheels');
+  assert.ok(Math.abs(data.geometryBounds.height - measuredSize.y) < 1e-6,
+    id + ' geometry height is measured from its body and four wheels');
+  if (id === 'default') {
+    assert.equal(data.vehicleBounds.halfWidth, CONFIG.TIME.CAR_WIDTH / 2,
+      'default collision width remains unchanged');
+    assert.equal(data.vehicleBounds.halfLength, CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      'default collision length remains unchanged');
+    assert.equal(data.vehicleBounds.barrierHalfWidth, CONFIG.CAR.BODY_HALF_WIDTH,
+      'default barrier envelope remains unchanged');
+    assert.equal(data.vehicleBounds.bumpHeight, CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT,
+      'default Bump & Jump vertical envelope remains unchanged');
+  } else {
+    assert.equal(data.vehicleBounds.halfWidth, data.geometryBounds.halfWidth,
+      id + ' collision width exactly follows its measured geometry');
+    assert.equal(data.vehicleBounds.halfLength, data.geometryBounds.halfLength,
+      id + ' collision length exactly follows its measured geometry');
+    assert.equal(data.vehicleBounds.barrierHalfWidth, data.geometryBounds.halfWidth,
+      id + ' road-edge and barrier width exactly follows its measured geometry');
+    assert.equal(data.vehicleBounds.bumpHeight, data.geometryBounds.height,
+      id + ' Bump & Jump vertical envelope exactly follows its measured geometry');
+  }
+
+  const sim = new RaceSim({
+    seed: 0xB0A + vehicleIds.indexOf(id),
+    playerVehicleId: id,
+    playerVehicleBounds: data.vehicleBounds,
+    vehicleBoundsByRacerId: { 'npc-1': data.vehicleBounds }
+  });
+  const simPlayer = sim.getPlayer();
+  assert.equal(simPlayer.vehicleModelId, id,
+    id + ' selected model identity reaches the Cup simulation');
+  assert.equal(simPlayer.halfWidth, data.vehicleBounds.halfWidth,
+    id + ' Cup collision width uses the selected model envelope');
+  assert.equal(simPlayer.halfLength, data.vehicleBounds.halfLength,
+    id + ' Cup collision length uses the selected model envelope');
+  assert.equal(simPlayer.barrierHalfWidth, data.vehicleBounds.barrierHalfWidth,
+    id + ' Cup barrier width uses the selected model envelope');
+  const simNpc = sim.racers.find(racer => racer.id === 'npc-1');
+  assert.equal(simNpc.halfWidth, data.vehicleBounds.halfWidth,
+    id + ' Cup opponent model bounds can be assigned from its rendered model');
 }
 
 const cupOpponentModels = new Set();
@@ -84,6 +132,12 @@ for (let i = 0; i < 360; i++) {
   const enemy = enemyField.createPooledCar(typeIndex);
   if (['iroc', 'f40', 'mustang', 'bronco2'].includes(enemy.vehicleModelId)) {
     bumpEnemyModels.add(enemy.vehicleModelId);
+    assert.equal(enemy.halfWidth, enemy.model.userData.vehicleBounds.halfWidth,
+      enemy.vehicleModelId + ' Bump & Jump enemy width matches its rendered geometry');
+    assert.equal(enemy.halfLength, enemy.model.userData.vehicleBounds.halfLength,
+      enemy.vehicleModelId + ' Bump & Jump enemy length matches its rendered geometry');
+    assert.equal(enemy.vehicleHeight, enemy.model.userData.vehicleBounds.height,
+      enemy.vehicleModelId + ' Bump & Jump enemy height matches its rendered geometry');
   }
 }
 for (const id of ['iroc', 'f40', 'mustang', 'bronco2']) {
