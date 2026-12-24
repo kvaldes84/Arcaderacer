@@ -43,6 +43,7 @@ assert.ok(read('src/ui/VehicleShowcase.js').includes("event.key==='ArrowUp'") &&
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes('VEHICLE_PAINT_STORAGE_KEY'), 'Selected paint choices persist separately for each vehicle');
 assert.ok(read('src/style.css').includes('.showcase-nav-group{position:absolute') && read('src/style.css').includes('.showcase-nav:focus-visible'), 'Showroom navigation should remain in the responsive header with clear keyboard focus');
 assert.ok(read('src/ui/VehicleShowcase.js').includes('VEHICLE_CATALOG') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should browse the shared vehicle catalogue without applying a driving selection');
+assert.ok(read('src/main.js').includes('(id, paintIndex) => game.setPlayerVehicle(id, paintIndex)'), 'Garage applies both the chosen vehicle and paint to the player model');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'iroc'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'f40'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'mustang'"), 'Shared vehicle catalogue should include the IROC, Ferrari F40, and Mustang');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'bronco2'"), 'Shared vehicle catalogue should include the 1989 Bronco II Eddie Bauer preview');
 const raceSim = read('src/race/RaceSim.js');
