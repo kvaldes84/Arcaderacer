@@ -305,11 +305,11 @@ export function createBroncoII() {
   body.add(cabin);
   quad(cabin, 'bronco-windshield-glass', [
     [-0.80, 1.18, 0.86], [0.80, 1.18, 0.86],
-    [0.71, 1.65, 0.36], [-0.71, 1.65, 0.36]
+    [0.71, 1.75, 0.36], [-0.71, 1.75, 0.36]
   ], mats.glass, ownedGeometries);
   quad(cabin, 'bronco-roof-panel', [
-    [-0.74, 1.73, 0.36], [0.74, 1.73, 0.36],
-    [0.75, 1.73, -1.40], [-0.75, 1.73, -1.40]
+    [-0.74, 1.84, 0.36], [0.74, 1.84, 0.36],
+    [0.75, 1.84, -1.40], [-0.75, 1.84, -1.40]
   ], mats.paint, ownedGeometries);
   quad(cabin, 'bronco-rear-window-glass', [
     [-0.73, 1.12, -1.965], [0.73, 1.12, -1.965],
@@ -319,29 +319,29 @@ export function createBroncoII() {
   for (const side of [-1, 1]) {
     quad(cabin, 'bronco-front-door-glass', [
       [side * 0.87, 1.18, 0.80], [side * 0.87, 1.18, 0.10],
-      [side * 0.76, 1.65, 0.10], [side * 0.76, 1.65, 0.36]
+      [side * 0.76, 1.82, 0.10], [side * 0.76, 1.72, 0.36]
     ], mats.glass, ownedGeometries);
     quad(cabin, 'bronco-rear-privacy-quarter-glass', [
       [side * 0.87, 1.18, 0.04], [side * 0.87, 1.18, -1.28],
-      [side * 0.76, 1.65, -1.28], [side * 0.76, 1.65, 0.04]
+      [side * 0.76, 1.82, -1.28], [side * 0.76, 1.72, 0.04]
     ], mats.glass, ownedGeometries);
 
     beam(cabin, 'bronco-a-pillar', [side * 0.87, 1.18, 0.86],
-      [side * 0.71, 1.72, 0.36], 0.075, 0.085, mats.paint);
+      [side * 0.71, 1.82, 0.36], 0.075, 0.085, mats.paint);
     beam(cabin, 'bronco-b-pillar', [side * 0.87, 1.18, 0.10],
       [side * 0.76, 1.72, 0.10], 0.09, 0.10, mats.paint);
     beam(cabin, 'bronco-c-pillar', [side * 0.87, 1.18, -1.28],
       [side * 0.76, 1.72, -1.28], 0.18, 0.15, mats.paint);
-    beam(cabin, 'bronco-roof-side-rail', [side * 0.71, 1.74, 0.36],
-      [side * 0.75, 1.74, -1.40], 0.075, 0.085, mats.paint);
+    beam(cabin, 'bronco-roof-side-rail', [side * 0.71, 1.83, 0.36],
+      [side * 0.75, 1.83, -1.40], 0.075, 0.085, mats.paint);
     beam(cabin, 'bronco-side-window-beltline', [side * 0.87, 1.18, 0.86],
       [side * 0.87, 1.18, -1.28], 0.045, 0.055, mats.dark);
   }
 
-  beam(cabin, 'bronco-windshield-header', [-0.71, 1.65, 0.36],
-    [0.71, 1.65, 0.36], 0.06, 0.08, mats.paint);
-  beam(cabin, 'bronco-rear-roof-header', [-0.75, 1.73, -1.40],
-    [0.75, 1.73, -1.40], 0.07, 0.08, mats.paint);
+  beam(cabin, 'bronco-windshield-header', [-0.71, 1.75, 0.36],
+    [0.71, 1.75, 0.36], 0.06, 0.08, mats.paint);
+  beam(cabin, 'bronco-rear-roof-header', [-0.75, 1.84, -1.40],
+    [0.75, 1.84, -1.40], 0.07, 0.08, mats.paint);
   beam(cabin, 'bronco-windshield-cowl', [-0.80, 1.18, 0.86],
     [0.80, 1.18, 0.86], 0.045, 0.06, mats.dark);
   beam(cabin, 'bronco-rear-window-upper-frame', [-0.76, 1.64, -1.97],
