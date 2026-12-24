@@ -34,7 +34,6 @@ export class VehicleShowcase {
 
     this.buildBackdrop();
     this.buildTurntable();
-    this.buildGeometryGuides();
 
     this.vehicles = [
       { id: 'default', name: 'DEFAULT VEHICLE', create: () => createCar(CONFIG.COLORS.PLAYER, 0) },
@@ -48,6 +47,7 @@ export class VehicleShowcase {
       entry.car.visible = index === 0;
       this.scene.add(entry.car);
     });
+    this.buildGeometryGuides();
     this.activeIndex = 0;
     this.car = this.vehicles[0].car;
 
@@ -167,6 +167,55 @@ export class VehicleShowcase {
     this.geometryFrontGrid.rotation.x = Math.PI / 2;
     this.geometryFrontGrid.position.z = 0;
     this.scene.add(this.geometryFrontGrid);
+
+    this.geometryGuideMaterial = new THREE.LineBasicMaterial({
+      color: 0x7afff3, transparent: true, opacity: 0.96, depthTest: false
+    });
+    const camaro = this.vehicles.find(vehicle => vehicle.id === 'camaro-iroc-z')?.car;
+    const profile = camaro?.userData?.geometryProfile || [];
+    const dimensions = camaro?.userData?.dimensions;
+    this.geometrySideGuide = new THREE.Group();
+    this.geometryFrontGuide = new THREE.Group();
+    this.geometryTopGuide = new THREE.Group();
+
+    if (profile.length && dimensions) {
+      const sideOffsetX = dimensions.width * 0.5 + 0.022;
+      const sideOutline = [
+        ...profile.map(station => new THREE.Vector3(sideOffsetX, station.topY, station.z)),
+        ...profile.slice().reverse().map(station => new THREE.Vector3(sideOffsetX, station.sillY, station.z))
+      ];
+      const sideGeometry = new THREE.BufferGeometry().setFromPoints(sideOutline);
+      this.geometrySideGuide.add(new THREE.LineLoop(sideGeometry, this.geometryGuideMaterial));
+
+      const front = profile.find(station => Math.abs(station.s - 0.060) < 1e-8);
+      if (front) {
+        const shoulderY = front.beltY + Math.min(0.035, (front.topY - front.beltY) * 0.34);
+        const section = [
+          [-front.w, front.sillY], [-front.w, front.beltY],
+          [-front.w * 0.985, shoulderY], [-front.roofHalf, front.topY],
+          [0, front.topY], [front.roofHalf, front.topY],
+          [front.w * 0.985, shoulderY], [front.w, front.beltY],
+          [front.w, front.sillY], [0, front.sillY]
+        ];
+        const frontZ = front.z + 0.032;
+        const frontGeometry = new THREE.BufferGeometry().setFromPoints(
+          section.map(([x, y]) => new THREE.Vector3(x, y, frontZ))
+        );
+        this.geometryFrontGuide.add(new THREE.LineLoop(frontGeometry, this.geometryGuideMaterial));
+      }
+
+      const topOutline = [
+        ...profile.map(station => new THREE.Vector3(-station.w, dimensions.height + 0.025, station.z)),
+        ...profile.slice().reverse().map(station => new THREE.Vector3(station.w, dimensions.height + 0.025, station.z))
+      ];
+      const topGeometry = new THREE.BufferGeometry().setFromPoints(topOutline);
+      this.geometryTopGuide.add(new THREE.LineLoop(topGeometry, this.geometryGuideMaterial));
+    }
+
+    this.geometrySideGuide.visible = false;
+    this.geometryFrontGuide.visible = false;
+    this.geometryTopGuide.visible = false;
+    this.scene.add(this.geometrySideGuide, this.geometryFrontGuide, this.geometryTopGuide);
 
     this.geometryCameras = {
       side: new THREE.OrthographicCamera(-3, 3, 2, -2, 0.1, 40),
@@ -376,8 +425,14 @@ export class VehicleShowcase {
       renderer.setViewport(viewport.x, webglY, viewport.w, viewport.h);
       renderer.setScissor(viewport.x, webglY, viewport.w, viewport.h);
       renderer.clear(true, true, true);
+      this.geometrySideGuide.visible = viewport.id === 'side';
+      this.geometryFrontGuide.visible = viewport.id === 'front';
+      this.geometryTopGuide.visible = viewport.id === 'top';
       renderer.render(this.scene, camera);
     }
+    this.geometrySideGuide.visible = false;
+    this.geometryFrontGuide.visible = false;
+    this.geometryTopGuide.visible = false;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, width, height);
   }
