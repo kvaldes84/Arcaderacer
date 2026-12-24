@@ -20,7 +20,7 @@ const ROOT_GROUND_OFFSET = CONFIG.ROAD.SURFACE_HALF_THICKNESS -
   (WHEEL_CENTER_Y - WHEEL_RADIUS);
 const MATERIAL_BUDGET = 11;
 const TRIANGLE_BUDGET = 4497;
-const GEOMETRY_REVISION = 'camaro-iroc-z-loft-v4';
+const GEOMETRY_REVISION = 'camaro-iroc-z-loft-v5';
 
 const RAW_STATIONS = [
   [0.000, 0.158, 0.075, 0.070, 0.040, 0.144],
@@ -72,6 +72,7 @@ function createMaterials(ownedMaterials) {
     ownedMaterials.push(material);
     return material;
   };
+  const amber = basic(0xffa63a, 0.98);
   return {
     paint: standard(0xe32636, 0.29),
     black: standard(0x11151c, 0.70),
@@ -83,7 +84,8 @@ function createMaterials(ownedMaterials) {
     shadow: basic(0x10121d, 0.27),
     targetCyan: basic(0x42f5ff, 0.96),
     targetPink: basic(0xff4bd8, 0.92),
-    targetYellow: basic(0xffe66d, 0.98)
+    targetYellow: amber,
+    amber
   };
 }
 
@@ -431,6 +433,7 @@ function createComponentMap(components) {
       rearSailPanels: components.rearQuarterPanels,
       rearInterior: components.rearCabinInterior
     },
+    trim: { exhaustTip: components.exhaustTip, groundEffects: components.groundEffects },
     mirrors: components.mirrors,
     rear: {
       fascia: components.rearFascia, bumper: components.rearBumper,
@@ -763,13 +766,13 @@ export function createCamaroIROCZ() {
   const frontMarkers = [];
   const rearMarkers = [];
   for (const side of [-1, 1]) {
-    const frontMarker = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.085, 0.14), materials.head);
+    const frontMarker = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.085, 0.14), materials.amber);
     ownedGeometries.push(frontMarker.geometry);
     frontMarker.position.set(side * WIDTH * 0.485, LENGTH * 0.085, LENGTH * 0.397);
     frontMarker.name = 'front-amber-side-marker';
     body.add(frontMarker);
     frontMarkers.push(frontMarker);
-    const rearMarker = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.085, 0.14), materials.head);
+    const rearMarker = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.085, 0.14), materials.amber);
     ownedGeometries.push(rearMarker.geometry);
     rearMarker.position.set(side * WIDTH * 0.478, LENGTH * 0.085, -LENGTH * 0.40);
     rearMarker.name = 'rear-amber-side-marker';
@@ -798,7 +801,7 @@ export function createCamaroIROCZ() {
     rearFascia.add(housing);
     taillightHousings.push(housing);
     const segmentXs = [side * LENGTH * 0.142, side * LENGTH * 0.094, side * LENGTH * 0.046];
-    const segmentMats = [materials.tail, materials.head, materials.tail];
+    const segmentMats = [materials.tail, materials.amber, materials.tail];
     for (let segment = 0; segment < 3; segment++) {
       const lens = new THREE.Mesh(new THREE.BoxGeometry(LENGTH * 0.044, LENGTH * 0.036, 0.010), segmentMats[segment]);
       ownedGeometries.push(lens.geometry);
@@ -808,6 +811,15 @@ export function createCamaroIROCZ() {
       taillights.push(lens);
     }
   }
+
+  // Single short stainless exhaust outlet, recessed within the rear bumper envelope.
+  const exhaustGeometry = new THREE.CylinderGeometry(0.034, 0.034, 0.040, 8, 1, false);
+  exhaustGeometry.rotateX(Math.PI / 2);
+  ownedGeometries.push(exhaustGeometry);
+  const exhaustTip = new THREE.Mesh(exhaustGeometry, materials.silver);
+  exhaustTip.position.set(WIDTH * 0.30, LENGTH * 0.048, -LENGTH * 0.496);
+  exhaustTip.name = 'stainless-rear-exhaust-tip';
+  rearFascia.add(exhaustTip);
 
   const tailBandOutline = [];
   tailBandOutline.push(tube(rearFascia, [
@@ -979,7 +991,8 @@ export function createCamaroIROCZ() {
     roofCentreBar, roofFrontHeader, roofRearHeader, rearHatch,
     rearHatchFrames, rearHatchHeader, rearHatchSill, rearQuarterPanels, bPillars,
     rearCabinInterior, spoilerBlade, spoilerSupports, spoilerStop, tailBandBacking,
-    taillightHousings, taillights, wheelArches, features, wheels: wheelPivots
+    taillightHousings, taillights, wheelArches, features, wheels: wheelPivots,
+    exhaustTip
   };
 
   const measured = {
@@ -1029,6 +1042,7 @@ export function createCamaroIROCZ() {
     wheelSpokeCount: 5,
     wheelArches,
     sideMarkers: { front: frontMarkers, rear: rearMarkers },
+    exhaustTip,
     grille,
     headlightHousings,
     headlights,
