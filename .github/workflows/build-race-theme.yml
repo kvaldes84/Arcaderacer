@@ -7,6 +7,12 @@ on:
     paths:
       - "scripts/generate_race_theme.py"
       - ".github/workflows/build-race-theme.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/generate_race_theme.py"
+      - ".github/workflows/build-race-theme.yml"
   workflow_dispatch:
 
 permissions:
