@@ -27,8 +27,6 @@ assert.match(html, /id="location-back"/, 'location screen can return to the titl
 assert.match(main, /start-button'\)\.addEventListener\('click', openCupRoutePreview\)/,
   'Start Cup opens the automatic three-environment reveal');
 assert.match(main, /openLocationSelection\('BUMP_JUMP'\)/,
-  'Bump & Jump opens the location screen instead of launching immediately');
-assert.match(main, /openLocationSelection\('BUMP_JUMP'\)/,
   'Bump & Jump retains its player-selected location screen');
 assert.match(main, /game\.prepareCupEnvironments\(\)/,
   'Cup previews the same randomized environments that will be raced');
