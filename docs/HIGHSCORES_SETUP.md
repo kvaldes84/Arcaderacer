@@ -39,10 +39,9 @@ The SQL is safe to run again. It creates the table and index only if they do not
 
 1. In **Workers & Pages**, open **arcaderacer**.
 2. On the Worker overview page, find its **workers.dev** address. If workers.dev is disabled, open **Settings → Domains & Routes** and enable the workers.dev subdomain.
-3. Copy the full URL, for example `https://arcaderacer.<your-account-subdomain>.workers.dev`.
-4. Send that URL to the maintainer in this chat. Do not send API tokens, account credentials, or secrets.
+3. Confirm the Worker address is `https://arcaderacer.aigamedev1984-7ac.workers.dev`.
 
-The account subdomain is not present in the repository, so the client API URL is deliberately left blank until this exact address is known. After you send the URL, the maintainer will add it to the single client configuration file and publish that small follow-up change; no dashboard secret is required.
+The production client is configured to use this address in `src/high-scores/config.js`; no dashboard secret is required. Do not send API tokens, account credentials, or secrets.
 
 The Worker CORS allowlist includes the game’s GitHub Pages origin, the Electron desktop origin `arcaderacer://app`, and localhost development origins.
 
@@ -73,7 +72,7 @@ The next `GET /scores` reflects the changes. The game stores no player accounts 
 
 ## 5. How to check it works
 
-After the Worker has deployed, the score table has been created, and the exact Worker URL has been added to the client configuration:
+After the Worker has deployed, the score table has been created, and the configured client has been published:
 
 1. Open the Worker's full web address in a browser and add `/scores` to the end.
 2. Expect JSON containing `modes` and a `boards` object with separate arrays for `ELIMINATION_CUP`, `ENDLESS`, and `BUMP_JUMP`. Empty arrays are normal before any scores have been submitted.
