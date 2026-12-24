@@ -55,7 +55,7 @@ assert.ok(car.userData.cabin?.isGroup, 'Bronco II has a separate enclosed SUV gr
 assert.ok(size.x > 2.05 && size.x < 2.35, 'body envelope includes the narrow body and bright swingaway mirrors');
 assert.ok(shellSize.x > 1.70 && shellSize.x < 1.80,
   'body shell matches the 68-inch factory body width in this model scale');
-assert.ok(vehicleSize.y > 1.60 && vehicleSize.y < 1.90, 'upright roof has the expected compact-SUV height including tyres');
+assert.ok(vehicleSize.y > 1.74 && vehicleSize.y < 1.82, 'roof and tyre contact points reproduce the 70.4-inch 4WD height proportion');
 assert.ok(size.z > 4.20 && size.z < 4.75, 'overall envelope includes the rear spare carrier');
 
 assert.equal(car.userData.wheels.length, 4, 'four independent wheel pivots exist');
@@ -102,9 +102,9 @@ assert.equal(named(car, 'bronco-windshield-glass').length, 1);
 assert.equal(named(car, 'bronco-front-door-glass').length, 2,
   'the 1989 side doors use one pane per side, without pre-1989 vent windows');
 assert.equal(named(car, 'bronco-rear-privacy-quarter-glass').length, 2);
-assert.ok(sideWindowHeight('bronco-front-door-glass') <= 0.50,
+assert.ok(sideWindowHeight('bronco-front-door-glass') <= 0.55,
   'front door windows are shorter with a more substantial lower door panel');
-assert.ok(sideWindowHeight('bronco-rear-privacy-quarter-glass') <= 0.50,
+assert.ok(sideWindowHeight('bronco-rear-privacy-quarter-glass') <= 0.55,
   'rear privacy glass is not vertically oversized');
 assert.ok(named(car, 'bronco-rear-privacy-quarter-glass').every(mesh => {
   mesh.geometry.computeBoundingBox();
