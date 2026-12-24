@@ -592,6 +592,61 @@ function createTrafficSemi(color, spec) {
 }
 
 
+function createIROCShellGeometry() {
+  // Seven simple cross-sections make the hood, nose, sides and lower body one
+  // continuous shell. The top line stays nearly level until the front edge.
+  const sections = [
+    { z: -2.12, width: 0.93, hoodWidth: 0.84, lowerY: 0.27, sideY: 0.58, topY: 0.74 },
+    { z: -1.45, width: 1.00, hoodWidth: 0.88, lowerY: 0.26, sideY: 0.63, topY: 0.82 },
+    { z: -0.35, width: 1.04, hoodWidth: 0.91, lowerY: 0.25, sideY: 0.62, topY: 0.84 },
+    { z: 0.75, width: 1.04, hoodWidth: 0.91, lowerY: 0.25, sideY: 0.61, topY: 0.84 },
+    { z: 1.55, width: 1.02, hoodWidth: 0.90, lowerY: 0.26, sideY: 0.60, topY: 0.83 },
+    { z: 1.92, width: 1.00, hoodWidth: 0.88, lowerY: 0.27, sideY: 0.57, topY: 0.81 },
+    { z: 2.10, width: 0.98, hoodWidth: 0.86, lowerY: 0.28, sideY: 0.54, topY: 0.79 }
+  ];
+  const positions = [];
+  for (const section of sections) {
+    const { z, width, hoodWidth, lowerY, sideY, topY } = section;
+    positions.push(
+      -width, lowerY, z,
+       width, lowerY, z,
+       width, sideY, z,
+       hoodWidth, topY, z,
+      -hoodWidth, topY, z,
+      -width, sideY, z
+    );
+  }
+
+  const indices = [];
+  for (let sectionIndex = 0; sectionIndex < sections.length - 1; sectionIndex++) {
+    const current = sectionIndex * 6;
+    const next = (sectionIndex + 1) * 6;
+    for (let edge = 0; edge < 6; edge++) {
+      const nextEdge = (edge + 1) % 6;
+      indices.push(
+        current + edge, current + nextEdge, next + nextEdge,
+        current + edge, next + nextEdge, next + edge
+      );
+    }
+  }
+
+  // Close the rear and front ends with the same six-sided shell profile.
+  for (let edge = 1; edge < 5; edge++) {
+    indices.push(0, edge + 1, edge);
+  }
+  const front = (sections.length - 1) * 6;
+  for (let edge = 1; edge < 5; edge++) {
+    indices.push(front, front + edge, front + edge + 1);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 export function createIROC(color = 0xe32636) {
   // IROC is deliberately built in the same low-poly, shared-geometry style
   // as createCar(): one compact shell, a simple greenhouse, box-built trim,
@@ -611,27 +666,33 @@ export function createIROC(color = 0xe32636) {
   const tail = sharedMaterial(0xef2437, 0.22, 0x8f0717);
   const amber = sharedMaterial(0xffa13a, 0.3, 0x602100);
 
-  const shell = new THREE.Mesh(bodyGeo, paint);
-  shell.scale.set(1.09, 0.88, 1.12);
+  const shellGeometry = createIROCShellGeometry();
+  const ownedGeometries = [shellGeometry];
+  const shell = new THREE.Mesh(shellGeometry, paint);
+  shell.name = 'iroc-continuous-body-shell';
   body.add(shell);
 
-  // The long, low hood and short rear deck create the main silhouette.
-  part(body, cube, paint, 0, 0.78, 1.03, 1.92, 0.08, 1.42);
+  // The shell itself forms the hood and nose; no separate hood or painted
+  // fascia plank is placed in front of it. Rear deck trim remains simple.
   part(body, cube, paint, 0, 0.77, -1.43, 1.92, 0.09, 0.78);
   part(body, cube, black, 0, 0.27, 0, 2.03, 0.13, 3.82);
 
-  // Low, squared-off front fascia with a narrow grille and quad rectangular lamps.
-  part(body, cube, paint, 0, 0.62, 2.06, 1.92, 0.28, 0.10);
-  part(body, cube, black, 0, 0.53, 2.125, 1.80, 0.17, 0.045);
-  part(body, cube, dark, 0, 0.65, 2.135, 0.46, 0.075, 0.025);
-  for (const x of [-0.86, -0.63, 0.63, 0.86]) {
-    part(body, cube, black, x, 0.75, 2.135, 0.19, 0.145, 0.035);
-    part(body, cube, head, x, 0.75, 2.158, 0.155, 0.108, 0.018);
+  // Headlamps, grille and markers sit almost flush on the shell's front face.
+  const grille = part(body, cube, black, 0, 0.49, 2.113, 0.58, 0.09, 0.026);
+  grille.name = 'iroc-front-grille';
+  for (const [index, x] of [-0.77, -0.54, 0.54, 0.77].entries()) {
+    const width = Math.abs(x) > 0.7 ? 0.19 : 0.16;
+    const bezel = part(body, cube, black, x, 0.665, 2.112,
+      width + 0.035, 0.14, 0.025);
+    bezel.name = 'iroc-headlamp-bezel-' + (index + 1);
+    const lens = part(body, cube, head, x, 0.665, 2.125,
+      width, 0.105, 0.012);
+    lens.name = 'iroc-headlamp-lens-' + (index + 1);
   }
-  for (const x of [-0.48, 0.48]) {
-    part(body, cube, amber, x, 0.48, 2.15, 0.17, 0.055, 0.018);
+  for (const [index, x] of [-0.42, 0.42].entries()) {
+    const marker = part(body, cube, amber, x, 0.395, 2.112, 0.14, 0.045, 0.016);
+    marker.name = 'iroc-front-marker-' + (index + 1);
   }
-  part(body, cube, black, 0, 0.36, 2.13, 1.96, 0.12, 0.10);
 
   // Rear fascia: wide dark panel, paired red lamps, a modest spoiler and bumper.
   part(body, cube, black, 0, 0.66, -2.075, 1.92, 0.31, 0.08);
@@ -715,7 +776,7 @@ export function createIROC(color = 0xe32636) {
     CONFIG.CAR.WHEEL_RADIUS * 1.12, 0.055, 3, 12, Math.PI
   );
   irocFenderGeometry.rotateY(Math.PI / 2);
-  const ownedGeometries = [spokeGeometry, irocFenderGeometry];
+  ownedGeometries.push(spokeGeometry, irocFenderGeometry);
   for (const x of [-wheelX, wheelX]) {
     for (const z of [rearZ, frontZ]) {
       const front = z === frontZ;
