@@ -130,12 +130,12 @@ function addWheel(root, body, wheels, ownedGeometries, mats, x, z, front) {
   tireGeometry.rotateZ(Math.PI / 2);
   const hubGeometry = new THREE.CylinderGeometry(radius * 0.34, radius * 0.34, width + 0.02, 12);
   hubGeometry.rotateZ(Math.PI / 2);
-  const rimGeometry = new THREE.TorusGeometry(radius * 0.72, 0.024, 4, 16);
+  const rimGeometry = new THREE.TorusGeometry(radius * 0.72, 0.024, 3, 12);
   rimGeometry.rotateY(Math.PI / 2);
   const spokeGeometry = new THREE.BoxGeometry(0.045, radius * 0.78, 0.055);
-  const whitewallGeometry = new THREE.TorusGeometry(radius * 0.90, 0.008, 3, 12);
+  const whitewallGeometry = new THREE.TorusGeometry(radius * 0.90, 0.008, 3, 8);
   whitewallGeometry.rotateY(Math.PI / 2);
-  const archGeometry = new THREE.TorusGeometry(radius * 1.15, 0.052, 3, 12, Math.PI);
+  const archGeometry = new THREE.TorusGeometry(radius * 1.15, 0.052, 3, 8, Math.PI);
   archGeometry.rotateY(Math.PI / 2);
   ownedGeometries.push(
     tireGeometry, hubGeometry, rimGeometry, spokeGeometry, whitewallGeometry, archGeometry
