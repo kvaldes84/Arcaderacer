@@ -162,9 +162,9 @@ function makePropGeometry(id, defaultColor) {
     parts.push({ geometry: box(5.5, 4, 5.5), position: [0, 22, 0], color: 0x8999ad });
     parts.push({ geometry: box(2.2, 3, 2.2), position: [0, 25.5, 0], color: 0xe0b77c });
   } else if (id === 'streetlight') {
-    parts.push({ geometry: cylinder(0.10, 0.14, 11, 5), position: [0, 5.5, 0] });
+    parts.push({ geometry: cylinder(0.10, 0.14, 11, 5), position: [0, 5.5, 0], color: 0x59616a });
     parts.push({ geometry: cylinder(0.10, 0.10, 3.0, 5), position: [1.3, 10.8, 0], rotation: [0, 0, Math.PI / 2] });
-    parts.push({ geometry: box(0.8, 0.35, 0.65), position: [2.55, 10.65, 0] });
+    parts.push({ geometry: box(0.8, 0.35, 0.65), position: [2.55, 10.65, 0], color: 0xffe4a2 });
   } else if (id === 'snowbank') {
     parts.push({ geometry: sphere(), position: [0, 1.6, 0], scale: [6.2, 1.6, 4.2] });
     parts.push({ geometry: sphere(), position: [2.6, 1.7, 0.5], scale: [3.0, 1.7, 2.8] });
@@ -210,6 +210,10 @@ function makeHorizonProfile(id, parent) {
     addInstances(new THREE.ConeGeometry(1, 1, 5), 0x536e68, 20, i => ({
       x: (i - 9.5) * 75, y: 35 + (i % 5) * 8, z: 850 + (i % 4) * 100,
       sx: 62 + (i % 3) * 8, sy: 90 + (i % 4) * 14, sz: 48 + (i % 5) * 8
+    }));
+    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x244f3d, 42, i => ({
+      x: (i - 20.5) * 34, y: 16 + (i % 4) * 5, z: 760 + (i % 3) * 42,
+      sx: 12 + (i % 3) * 3, sy: 35 + (i % 5) * 9, sz: 12 + (i % 4) * 3
     }));
   } else if (id === 'skyline') {
     addInstances(new THREE.BoxGeometry(1, 1, 1), 0x626a89, 28, i => ({
