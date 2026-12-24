@@ -15,9 +15,6 @@ on:
       - ".github/workflows/build-race-theme.yml"
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -48,11 +45,3 @@ jobs:
             assets/audio/arcaderacer-race-theme-preview.wav
             assets/audio/arcaderacer-race-theme-preview.ogg
           retention-days: 30
-      - name: Commit compressed game audio
-        if: github.event_name != 'pull_request'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/audio/arcaderacer-race-theme-loop.ogg assets/audio/arcaderacer-race-theme-intro.ogg assets/audio/arcaderacer-race-theme-preview.ogg
-          git commit -m "Render original race soundtrack [skip ci]" || echo "No soundtrack changes to commit"
-          git push
