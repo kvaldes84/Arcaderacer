@@ -135,7 +135,7 @@ assert.ok(car.userData.driverWindowAnchor instanceof THREE.Vector3 &&
 assert.ok(car.userData.bumpJumpOwnedResources?.geometries.length > 0 &&
   car.userData.bumpJumpOwnedResources?.materials.length > 0,
   'the model tracks its own disposable geometry and material resources');
-assert.ok(report.triangles <= 4497, 'Bronco II stays within the audited triangle ceiling');
+assert.ok(report.triangles <= 4497, `Bronco II triangle ceiling: ${report.triangles} actual, 4497 allowed`);
 assert.deepEqual({ ...CONFIG.CAR }, physicsBefore,
   'creating the Bronco II does not change shared driving physics');
 
