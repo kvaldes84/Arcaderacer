@@ -1,0 +1,47 @@
+name: Build original race soundtrack
+
+on:
+  push:
+    branches:
+      - feature/professional-race-soundtrack
+    paths:
+      - "scripts/generate_race_theme.py"
+      - ".github/workflows/build-race-theme.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/generate_race_theme.py"
+      - ".github/workflows/build-race-theme.yml"
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out soundtrack branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/professional-race-soundtrack
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install audio tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy soundfile
+      - name: Render original soundtrack
+        run: python scripts/generate_race_theme.py
+      - name: Retain lossless production masters
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcaderacer-race-theme-masters
+          path: |
+            assets/audio/arcaderacer-race-theme-loop.wav
+            assets/audio/arcaderacer-race-theme-preview.wav
+            assets/audio/arcaderacer-race-theme-preview.ogg
+          retention-days: 30

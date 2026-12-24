@@ -17,6 +17,8 @@ export class AudioEngine {
     this.musicLoopDuration = this.musicLoopBars * 4 * 60 / this.musicTempo;
     this.musicBarIndex = 0;
     this.musicNextBarTime = 0;
+    this.musicBufferPromise = null;
+    this.musicPlaybackToken = 0;
   }
 
   async start() {
@@ -58,6 +60,69 @@ export class AudioEngine {
   // two builds, two drops, a breakdown, a peak and a one-bar seam
   // that returns to the opening kick/hat pattern.
   startMusic() {
+    if (!this.context || !this.master || this.musicActive) return;
+    this.musicBus = this.context.createGain();
+    this.musicBus.gain.setValueAtTime(0.0001, this.context.currentTime);
+    this.musicBus.gain.setTargetAtTime(0.34, this.context.currentTime, 0.16);
+    this.musicBus.connect(this.master);
+    this.musicActive = true;
+    const playbackToken = this.musicPlaybackToken = (this.musicPlaybackToken || 0) + 1;
+
+    this.loadRaceMusicBuffers().then(({ intro, loop }) => {
+      if (!this.musicActive || playbackToken !== this.musicPlaybackToken ||
+          !this.context || !this.musicBus) return;
+      const startAt = this.context.currentTime + 0.04;
+      const introSource = this.context.createBufferSource();
+      introSource.buffer = intro;
+      introSource.connect(this.musicBus);
+      this.trackMusicNode(introSource);
+      introSource.start(startAt);
+
+      const loopSource = this.context.createBufferSource();
+      loopSource.buffer = loop;
+      loopSource.loop = true;
+      loopSource.loopStart = 0;
+      loopSource.loopEnd = loop.duration;
+      loopSource.connect(this.musicBus);
+      this.trackMusicNode(loopSource);
+      loopSource.start(startAt + intro.duration);
+    }).catch(error => {
+      console.warn('Pre-rendered race music unavailable; using the retained legacy theme.', error);
+      if (this.musicActive && playbackToken === this.musicPlaybackToken) {
+        this.stopMusic();
+        this.startLegacyMusic();
+      }
+    });
+  }
+
+  async loadRaceMusicBuffers() {
+    if (!this.musicBufferPromise) {
+      this.musicBufferPromise = (async () => {
+        const introUrl = new URL('../assets/audio/arcaderacer-race-theme-intro.ogg', import.meta.url);
+        const loopUrl = new URL('../assets/audio/arcaderacer-race-theme-loop.ogg', import.meta.url);
+        const [introResponse, loopResponse] = await Promise.all([fetch(introUrl), fetch(loopUrl)]);
+        if (!introResponse.ok || !loopResponse.ok) {
+          throw new Error('Race music files could not be fetched.');
+        }
+        const [introData, loopData] = await Promise.all([
+          introResponse.arrayBuffer(),
+          loopResponse.arrayBuffer()
+        ]);
+        const [intro, loop] = await Promise.all([
+          this.context.decodeAudioData(introData),
+          this.context.decodeAudioData(loopData)
+        ]);
+        return { intro, loop };
+      })().catch(error => {
+        this.musicBufferPromise = null;
+        throw error;
+      });
+    }
+    return this.musicBufferPromise;
+  }
+
+  // Retained fallback for rollback and for environments that cannot decode OGG.
+  startLegacyMusic() {
     if (!this.context || !this.master || this.musicActive) return;
     this.musicBus = this.context.createGain();
     this.musicBus.gain.setValueAtTime(0.0001, this.context.currentTime);
@@ -354,6 +419,7 @@ export class AudioEngine {
 
   stopMusic() {
     this.musicActive = false;
+    this.musicPlaybackToken = (this.musicPlaybackToken || 0) + 1;
     if (this.musicTimer !== null) clearTimeout(this.musicTimer);
     this.musicTimer = null;
     const now = this.context?.currentTime || 0;

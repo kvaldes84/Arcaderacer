@@ -117,11 +117,14 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v37"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v38"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-intro.ogg"), 'Service worker should precache the soundtrack intro');
+assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-loop.ogg"), 'Service worker should precache the soundtrack loop');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
 assert.equal(packageJson.main, 'electron/main.cjs', 'Electron entry point should be configured');
+assert.ok(packageJson.build.files.includes('assets/**/*'), 'Desktop package should include the rendered soundtrack');
 assert.ok(packageJson.build.files.includes('vendor/**/*'), 'Desktop package should include vendored Three.js');
 assert.ok(packageJson.build.files.includes('manifest.webmanifest'), 'Desktop package should include the linked manifest');
 assert.ok(packageJson.build.files.includes('icons/**/*'), 'Desktop package should include the linked app icon');
@@ -140,10 +143,10 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v37'), 'IROC and F40 previews should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v38'), 'IROC and F40 previews should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
-assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('scheduleMusicBar(startTime, bar)'), 'Original full techno composition should be generated and sequenced locally');
+assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('loadRaceMusicBuffers()') && audio.includes('startLegacyMusic()'), 'Rendered race theme should load through AudioEngine with the legacy fallback retained');
 assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
 assert.ok(game.includes('this.audio.startMusic();') && game.includes('this.audio.stopMusic();'), 'Bump & Jump should start and stop its soundtrack with the run lifecycle');
 assert.ok(game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.stopMusic();") && game.includes("if (this.activeMode === 'BUMP_JUMP') this.audio.startMusic();"), 'Music should pause and resume only in Bump & Jump');
