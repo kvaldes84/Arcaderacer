@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Track } from '../src/track.js';
+import { chooseCupEnvironments } from '../src/scoring/CupEnvironmentRotation.js';
 
 const html = readFileSync('index.html', 'utf8');
 const css = readFileSync('src/style.css', 'utf8');
@@ -18,14 +19,25 @@ for (const id of ['coast', 'desert', 'forest', 'city', 'snow']) {
   assert.match(css, new RegExp('location-card-art\\.' + id),
     id + ' has a distinct illustrated preview');
 }
-assert.match(html, /id="location-start"/, 'location screen has an explicit start action');
+assert.match(html, /id="location-start"/, 'Bump & Jump location screen has an explicit start action');
+assert.match(html, /id="cup-route-preview"/, 'Cup has a dedicated three-heat environment reveal');
+assert.match(html, /id="cup-route-cards"/, 'Cup reveal displays all three heat environment cards');
+assert.match(html, /id="cup-route-countdown-label"/, 'Cup reveal communicates the three-second transition');
 assert.match(html, /id="location-back"/, 'location screen can return to the title menu');
-assert.match(main, /openLocationSelection\(CONFIG\.MODE\)/,
-  'Start Cup opens the location screen instead of launching immediately');
+assert.match(main, /start-button'\)\.addEventListener\('click', openCupRoutePreview\)/,
+  'Start Cup opens the automatic three-environment reveal');
 assert.match(main, /openLocationSelection\('BUMP_JUMP'\)/,
   'Bump & Jump opens the location screen instead of launching immediately');
-assert.match(main, /game\.setSelectedEnvironment\(selectedLocationIndex\)/,
-  'the chosen environment is passed into the game before launch');
+assert.match(main, /openLocationSelection\('BUMP_JUMP'\)/,
+  'Bump & Jump retains its player-selected location screen');
+assert.match(main, /game\.prepareCupEnvironments\(\)/,
+  'Cup previews the same randomized environments that will be raced');
+assert.match(main, /Heat #/,
+  'Cup reveal labels each environment with its heat number');
+assert.match(main, /setTimeout\([\s\S]*?3000\)/,
+  'Cup transitions automatically after three seconds');
+assert.match(main, /mode === 'BUMP_JUMP'\) game\.setSelectedEnvironment\(selectedLocationIndex\)/,
+  'only Bump & Jump uses the player-selected location');
 assert.match(main, /setAttribute\('aria-pressed'/,
   'selected destination is exposed to assistive technology');
 assert.match(game, /localStorage\.getItem\('neon-run-location'\)/,
@@ -33,7 +45,11 @@ assert.match(game, /localStorage\.getItem\('neon-run-location'\)/,
 assert.match(game, /localStorage\.setItem\('neon-run-location'/,
   'the selected destination is saved on the same device');
 assert.match(game, /this\.track\.setFixedEnvironment\(this\.selectedEnvironmentIndex\)/,
-  'Cup and Bump & Jump apply the selected fixed environment');
+  'Bump & Jump applies the selected fixed environment');
+assert.match(game, /chooseCupEnvironments\(CONFIG\.ENVIRONMENTS\.length, random\)/,
+  'Cup chooses three distinct registered environments without replacement');
+assert.match(game, /this\.track\.setFixedEnvironment\(environmentIndex\)/,
+  'each Cup heat fixes the track to its assigned environment');
 assert.match(game, /this\.track\.setFixedEnvironment\(null\)/,
   'Endless explicitly clears the fixed environment override');
 const trackControl = Object.create(Track.prototype);
@@ -54,7 +70,17 @@ assert.match(css, /@media\(max-width:720px\)/,
   'location cards reflow for mobile viewports');
 assert.match(css, /@media\(orientation:landscape\) and \(max-height:520px\)/,
   'location selection has a compact landscape layout');
-assert.match(serviceWorker, /neon-run-shell-v42/,
+assert.match(serviceWorker, /neon-run-shell-v43/,
   'the service worker cache is versioned for the updated UI');
 
-console.log('Location selection checks passed: five destinations, mode routing, fixed-run environment, Endless rotation fallback, mobile layout and cache refresh.');
+
+const firstRoute = chooseCupEnvironments(5, () => 0);
+const secondRoute = chooseCupEnvironments(5, () => 0.999999);
+assert.equal(firstRoute.length, 3, 'Cup route contains exactly three environments');
+assert.equal(new Set(firstRoute).size, 3, 'no environment repeats within a Cup');
+assert.ok(firstRoute.every(index => index >= 0 && index < 5), 'Cup route uses only registered environments');
+assert.equal(secondRoute.length, 3, 'a new Cup route still contains three environments');
+assert.equal(new Set(secondRoute).size, 3, 'a new Cup route also contains no repeats');
+assert.throws(() => chooseCupEnvironments(2), RangeError, 'Cup selection requires at least three environments');
+
+console.log('Location selection checks passed: unique random Cup environments, three-second heat reveal, Bump & Jump location choice, Endless rotation fallback, mobile layout and cache refresh.');
