@@ -302,18 +302,17 @@ function checkRoadsideBarrierCollision() {
   }
 
   const track = readFileSync('src/track.js', 'utf8');
+  const environmentScenery = readFileSync('src/EnvironmentScenery.js', 'utf8');
   assert.match(track, /createPairedRoadsideGeometry\(startZ, C\.BARRIER_CENTER, C\.BARRIER_THICKNESS/);
   assert.match(track, /createAsphaltTexture\(\)/, 'road surface uses a repeating asphalt grain texture');
   assert.match(track, /setAttribute\('uv'/, 'road geometry supplies texture coordinates');
-  assert.match(track, /new THREE\.InstancedMesh\(new THREE\.IcosahedronGeometry\(4\.1, 1\)/,
-    'scenery includes a broadleaf tree crown variant');
-  assert.match(track, /this\.crowns = \[/, 'scenery supports multiple tree silhouettes');
-  assert.match(track, /prop\.type === 1 \? CONFIG\.SCENERY\.TREE_TRUNK_HEIGHT \+ 2\.8/,
-    'broadleaf crowns overlap the trunk top so no visible gap remains');
-  assert.match(track, /prop\.type === 2 \? CONFIG\.SCENERY\.TREE_TRUNK_HEIGHT \+ \(CONFIG\.SCENERY\.TREE_CROWN_HEIGHT \* 1\.25 \* 0\.88 \/ 2\) - 1\.3/,
-    'tall conical crowns overlap the trunk top after instance scaling');
-  assert.match(track, /this\.shrubs = new THREE\.InstancedMesh/,
-    'scenery includes low shrub clusters');
+  assert.match(track, /new EnvironmentScenery/);
+  assert.match(environmentScenery, /function makeHorizonProfile/);
+  assert.match(environmentScenery, /'palm'/);
+  assert.match(environmentScenery, /'cactus'/);
+  assert.match(environmentScenery, /'pine'/);
+  assert.match(environmentScenery, /'lowrise'/);
+  assert.match(environmentScenery, /'snow-pine'/);
   assert.match(track, /for \(const laneOffset of \[-4\.75, 0, 4\.75\]\)/,
     'road markings divide all four lanes');
 }
