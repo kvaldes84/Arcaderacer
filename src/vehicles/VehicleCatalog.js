@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { applyDefaultVehicleBounds } from './VehicleBounds.js';
 import { createCar, createIROC } from '../vehicles.js';
 import { createFerrariF40 } from './FerrariF40.js';
 import { createMustangGT50 } from './MustangGT50.js';
@@ -46,7 +47,7 @@ export function setSelectedVehicleId(id) {
 export function createVehicleModel(id, options = {}) {
   const normalized = normalizeVehicleId(id);
   if (normalized === 'default') {
-    return createCar(options.color ?? CONFIG.COLORS.PLAYER, options.style ?? 0);
+    return applyDefaultVehicleBounds(createCar(options.color ?? CONFIG.COLORS.PLAYER, options.style ?? 0), CONFIG);
   }
   return VEHICLE_CATALOG.find(vehicle => vehicle.id === normalized).create();
 }
@@ -54,6 +55,6 @@ export function createVehicleModel(id, options = {}) {
 export function createOpponentVehicleModel(id, color, style = 0) {
   const normalized = normalizeVehicleId(id);
   return normalized === 'default'
-    ? createCar(color ?? CONFIG.COLORS.PLAYER, style)
+    ? applyDefaultVehicleBounds(createCar(color ?? CONFIG.COLORS.PLAYER, style), CONFIG)
     : createVehicleModel(normalized);
 }
