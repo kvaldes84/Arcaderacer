@@ -371,6 +371,10 @@ async function boot() {
         $('start').querySelector('div').append(message);
       }
       message.textContent = 'Unable to start. Check audio availability and try again.';
+      $('location-screen').classList.add('hidden');
+      $('location-screen').classList.remove('cup-route-preview-active');
+      $('cup-route-preview').classList.add('hidden');
+      $('start').classList.remove('hidden');
       if (mode !== 'ENDLESS') {
         const locationError = $('location-error');
         if (locationError) {
@@ -426,6 +430,8 @@ async function boot() {
 
   function openCupRoutePreview() {
     pendingLocationMode = 'ELIMINATION_CUP';
+    // Unlock Web Audio during the player's click; the race itself starts after the three-second reveal.
+    game.audio.start().catch(error => console.warn('Audio could not be unlocked before the Cup:', error));
     if (cupRouteTimer !== null) window.clearTimeout(cupRouteTimer);
     const cupEnvironments = game.prepareCupEnvironments();
     $('start').classList.add('hidden');
