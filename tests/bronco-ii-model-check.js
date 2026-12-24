@@ -55,7 +55,6 @@ assert.ok(car.userData.cabin?.isGroup, 'Bronco II has a separate enclosed SUV gr
 assert.ok(size.x > 2.05 && size.x < 2.35, 'body envelope includes the narrow body and bright swingaway mirrors');
 assert.ok(shellSize.x > 1.70 && shellSize.x < 1.80,
   'body shell matches the 68-inch factory body width in this model scale');
-assert.ok(Math.abs(shellSize.min ?? 0) < 2, 'shell bounds are finite and centered within the model envelope');
 assert.ok(vehicleSize.y > 1.60 && vehicleSize.y < 1.90, 'upright roof has the expected compact-SUV height including tyres');
 assert.ok(size.z > 4.20 && size.z < 4.75, 'overall envelope includes the rear spare carrier');
 
