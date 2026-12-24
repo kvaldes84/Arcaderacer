@@ -40,6 +40,21 @@ assert.deepEqual(vehicleIds, ['default', 'iroc', 'f40', 'mustang', 'bronco2'],
 for (const id of vehicleIds) {
   const model = createVehicleModel(id);
   const data = model.userData;
+  model.updateMatrixWorld(true);
+  const measured = new THREE.Box3().makeEmpty();
+  measured.expandByObject(data.body, true);
+  for (const wheel of data.wheels) measured.expandByObject(wheel, true);
+  const measuredSize = new THREE.Vector3();
+  measured.getSize(measuredSize);
+  assert.ok(data.geometryBounds && data.vehicleBounds,
+    id + ' exposes measured physical geometry and a gameplay collision envelope');
+  assert.ok(Math.abs(data.geometryBounds.halfWidth - measuredSize.x / 2) < 1e-6,
+    id + ' geometry width is measured from its body and four wheels');
+  assert.ok(Math.abs(data.geometryBounds.halfLength - measuredSize.z / 2) < 1e-6,
+    id + ' geometry length is measured from its body and four wheels');
+  assert.ok(Math.abs(data.geometryBounds.height - measuredSize.y) < 1e-6,
+    id + ' geometry height is measured from its body and four wheels');
+
   assert.equal(data.wheels?.length, 4, id + ' exposes the four shared wheel pivots');
   assert.ok(data.motion && data.shadow?.isMesh && data.jumpTarget?.isGroup,
     id + ' exposes the shared animation, shadow, and jump-reticle interfaces');
@@ -60,20 +75,6 @@ for (const id of vehicleIds) {
     id + ' construction and animation do not alter any Task A vehicle physics value');
   assert.deepEqual(new Physics(), physicsBaseline,
     id + ' uses the same Physics class and initial state as every other vehicle');
-  model.updateMatrixWorld(true);
-  const measured = new THREE.Box3().makeEmpty();
-  measured.expandByObject(data.body, true);
-  for (const wheel of data.wheels) measured.expandByObject(wheel, true);
-  const measuredSize = new THREE.Vector3();
-  measured.getSize(measuredSize);
-  assert.ok(data.geometryBounds && data.vehicleBounds,
-    id + ' exposes measured physical geometry and a gameplay collision envelope');
-  assert.ok(Math.abs(data.geometryBounds.halfWidth - measuredSize.x / 2) < 1e-6,
-    id + ' geometry width is measured from its body and four wheels');
-  assert.ok(Math.abs(data.geometryBounds.halfLength - measuredSize.z / 2) < 1e-6,
-    id + ' geometry length is measured from its body and four wheels');
-  assert.ok(Math.abs(data.geometryBounds.height - measuredSize.y) < 1e-6,
-    id + ' geometry height is measured from its body and four wheels');
   if (id === 'default') {
     assert.equal(data.vehicleBounds.halfWidth, CONFIG.TIME.CAR_WIDTH / 2,
       'default collision width remains unchanged');
