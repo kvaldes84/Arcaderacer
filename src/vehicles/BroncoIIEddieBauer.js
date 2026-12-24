@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
+import { attachVehicleGeometryBounds } from './VehicleBounds.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const HALF_WIDTH = 0.865;
@@ -448,5 +449,6 @@ export function createBroncoII() {
     },
     bumpJumpOwnedResources:{geometries:ownedGeometries,materials:ownedMaterials}
   };
+  attachVehicleGeometryBounds(root);
   return root;
 }
