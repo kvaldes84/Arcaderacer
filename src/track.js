@@ -444,6 +444,7 @@ export class Track {
     if (roadPathChanged) {
       for (const segment of this.segments) segment.geometryStart = Number.NaN;
       this.roadPathVersion = getBumpJumpRoadPathVersion();
+      this.environmentScenery?.refreshRoadAlignment();
     }
     for (const segment of this.segments) {
       while (segment.start + C.SEGMENT_LENGTH < distance - C.SEGMENT_LENGTH) segment.start += total;
