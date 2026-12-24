@@ -7,7 +7,7 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "test": "node tests/self-check.js && node tests/gamepad-controller-check.js && node tests/app-shell-check.cjs && node tests/music-asset-check.js && node tests/road-hazard-planner-check.js && node tests/road-pieces-check.js && node tests/road-system-check.js && node tests/vehicle-model-audit.js && node tests/player-vehicle-model-check.js && node tests/vehicle-selection-check.js && node tests/ferrari-f40-model-check.js && node tests/mustang-gt-50-model-check.js && node tests/bronco-ii-model-check.js",
+    "test": "node tests/self-check.js && node tests/gamepad-controller-check.js && node tests/app-shell-check.cjs && node tests/music-asset-check.js && node tests/road-hazard-planner-check.js && node tests/road-pieces-check.js && node tests/road-system-check.js && node tests/vehicle-model-audit.js && node tests/player-vehicle-model-check.js && node tests/vehicle-selection-check.js && node tests/ferrari-f40-model-check.js && node tests/mustang-gt-50-model-check.js && node tests/bronco-ii-model-check.js && node tests/high-scores-check.js && node tests/high-scores-worker-check.js",
     "test:locked-in-sim": "node tests/locked-in-simulation.js",
     "start": "electron .",
     "dist": "electron-builder",
@@ -16,7 +16,8 @@
   },
   "devDependencies": {
     "electron": "45.8.2",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "wrangler": "^4.36.0"
   },
   "build": {
     "appId": "com.arcaderacer.neonrun",

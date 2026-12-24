@@ -63,6 +63,7 @@
       <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
       <button id="bump-jump-button" class="secondary-button">BUMP &amp; JUMP</button>
       <button id="vehicle-selection-button" class="secondary-button">GARAGE SHOWCASE</button>
+      <button id="high-scores-button" class="secondary-button">HIGH SCORES</button>
       <button id="open-settings" class="secondary-button">SETTINGS</button>
       <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
     </div>
@@ -184,6 +185,49 @@
     </div>
   </div>
 
+  <div id="high-scores" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="high-scores-title">
+    <div class="high-scores-panel">
+      <div class="high-scores-scenery" aria-hidden="true"></div>
+      <small>GLOBAL ARCADE LEADERBOARD</small>
+      <h2 id="high-scores-title">HIGH SCORES</h2>
+      <p id="high-scores-status" role="status" aria-live="polite">GLOBAL SCORES UNAVAILABLE</p>
+      <label for="high-score-mode">SELECT MODE</label>
+      <select id="high-score-mode" aria-label="Leaderboard mode">
+        <option value="ELIMINATION_CUP">ELIMINATION CUP</option>
+        <option value="ENDLESS">ENDLESS</option>
+        <option value="BUMP_JUMP">BUMP &amp; JUMP</option>
+      </select>
+      <div class="high-scores-table-wrap">
+        <table id="high-scores-table" class="high-scores-table" aria-label="Top ten global scores"></table>
+      </div>
+      <p class="high-scores-public-note">GLOBAL SCORES ARE PUBLIC · TOP 10 PER MODE</p>
+      <button id="high-scores-back" class="secondary-button">BACK TO MENU</button>
+    </div>
+  </div>
+
+  <div id="high-score-initials" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="high-score-entry-title">
+    <div class="high-score-entry-panel">
+      <small id="high-score-entry-mode">HIGH SCORE</small>
+      <h2 id="high-score-entry-title">ENTER INITIALS</h2>
+      <p>NEW HIGH SCORE</p>
+      <strong id="high-score-entry-score" class="high-score-entry-score">0</strong>
+      <div class="high-score-initials" aria-label="Three-letter initials">
+        <span id="high-score-initial-0" class="selected">A</span>
+        <span id="high-score-initial-1">A</span>
+        <span id="high-score-initial-2">A</span>
+      </div>
+      <p id="high-score-entry-instructions">SELECT LETTER 1 OF 3 · CONFIRM TO ADVANCE</p>
+      <div class="high-score-entry-controls">
+        <button id="high-score-letter-previous" class="secondary-button" aria-label="Previous letter">◀</button>
+        <button id="high-score-letter-next" class="secondary-button" aria-label="Next letter">▶</button>
+        <button id="high-score-initials-confirm">CONFIRM</button>
+      </div>
+      <button id="high-score-initials-cancel" class="secondary-button">CANCEL</button>
+    </div>
+  </div>
+
+  <div id="high-score-toast" role="status" aria-live="polite"></div>
+
   <div id="cup-countdown" class="screen hidden" aria-live="assertive">
     <div><small id="cup-countdown-label">HEAT 1 / 3</small><h2 id="countdown-value">3</h2></div>
   </div>
@@ -212,6 +256,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=24"></script>
+<script type="module" src="./src/main.js?v=25"></script>
 </body>
 </html>
