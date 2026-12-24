@@ -8,45 +8,45 @@ const ENVIRONMENT_DEFINITIONS = Object.freeze([
   {
     id: 'coast',
     props: [
-      { id: 'palm', color: 0x4d986c, weight: 0.46, scale: [0.78, 1.18] },
-      { id: 'dune', color: 0xd6b77b, weight: 0.30, scale: [0.75, 1.45] },
-      { id: 'coastal-rock', color: 0x8c8d91, weight: 0.24, scale: [0.7, 1.65] }
+      { id: 'palm', color: 0x4d986c, weight: 0.46, scale: [0.78, 1.18], offset: [22, 54] },
+      { id: 'dune', color: 0xd6b77b, weight: 0.30, scale: [0.75, 1.45], offset: [28, 60] },
+      { id: 'coastal-rock', color: 0x8c8d91, weight: 0.24, scale: [0.7, 1.65], offset: [22, 56] }
     ],
     horizon: 'islands'
   },
   {
     id: 'desert',
     props: [
-      { id: 'cactus', color: 0x54885a, weight: 0.34, scale: [0.72, 1.28] },
-      { id: 'mesa', color: 0xb97843, weight: 0.40, scale: [0.78, 1.55] },
-      { id: 'dry-shrub', color: 0x9b7548, weight: 0.26, scale: [0.65, 1.35] }
+      { id: 'cactus', color: 0x54885a, weight: 0.34, scale: [0.72, 1.28], offset: [20, 55] },
+      { id: 'mesa', color: 0xb97843, weight: 0.40, scale: [0.78, 1.55], offset: [34, 70] },
+      { id: 'dry-shrub', color: 0x9b7548, weight: 0.26, scale: [0.65, 1.35], offset: [18, 52] }
     ],
     horizon: 'mesas'
   },
   {
     id: 'forest',
     props: [
-      { id: 'pine', color: 0x246b4b, weight: 0.56, scale: [0.78, 1.42] },
-      { id: 'forest-rock', color: 0x747d72, weight: 0.24, scale: [0.7, 1.55] },
-      { id: 'stump', color: 0x79523c, weight: 0.20, scale: [0.75, 1.3] }
+      { id: 'pine', color: 0x246b4b, weight: 0.56, scale: [0.78, 1.42], offset: [24, 58] },
+      { id: 'forest-rock', color: 0x747d72, weight: 0.24, scale: [0.7, 1.55], offset: [22, 55] },
+      { id: 'stump', color: 0x79523c, weight: 0.20, scale: [0.75, 1.3], offset: [18, 50] }
     ],
     horizon: 'ridge'
   },
   {
     id: 'city',
     props: [
-      { id: 'lowrise', color: 0xb36c67, weight: 0.43, scale: [0.8, 1.45] },
-      { id: 'tower', color: 0x727d9b, weight: 0.31, scale: [0.75, 1.55] },
-      { id: 'streetlight', color: 0xe9c77d, weight: 0.26, scale: [0.8, 1.2] }
+      { id: 'lowrise', color: 0xb36c67, weight: 0.43, scale: [0.8, 1.45], offset: [42, 97] },
+      { id: 'tower', color: 0x727d9b, weight: 0.31, scale: [0.75, 1.55], offset: [48, 103] },
+      { id: 'streetlight', color: 0xe9c77d, weight: 0.26, scale: [0.8, 1.2], offset: [22, 55] }
     ],
     horizon: 'skyline'
   },
   {
     id: 'snow',
     props: [
-      { id: 'snow-pine', color: 0x467d83, weight: 0.48, scale: [0.8, 1.4] },
-      { id: 'snowbank', color: 0xe5edf2, weight: 0.30, scale: [0.8, 1.5] },
-      { id: 'ice-rock', color: 0x8fa8b8, weight: 0.22, scale: [0.75, 1.5] }
+      { id: 'snow-pine', color: 0x467d83, weight: 0.48, scale: [0.8, 1.4], offset: [24, 58] },
+      { id: 'snowbank', color: 0xe5edf2, weight: 0.30, scale: [0.8, 1.5], offset: [28, 60] },
+      { id: 'ice-rock', color: 0x8fa8b8, weight: 0.22, scale: [0.75, 1.5], offset: [22, 55] }
     ],
     horizon: 'peaks'
   }
@@ -295,9 +295,8 @@ export class EnvironmentScenery {
     const archetype = environment.archetypes[archetypeIndex];
     const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
     prop.side = hash01(seed + 31) < 0.5 ? -1 : 1;
-    prop.offset = archetype.id === 'lowrise' || archetype.id === 'tower'
-      ? 42 + hash01(seed + 47) * 55
-      : 18 + hash01(seed + 47) * 46;
+    prop.offset = archetype.offset[0] +
+      hash01(seed + 47) * (archetype.offset[1] - archetype.offset[0]);
     prop.archetypeIndex = archetypeIndex;
     prop.size = size;
     prop.rotation = (hash01(seed + 61) - 0.5) * 0.28;
