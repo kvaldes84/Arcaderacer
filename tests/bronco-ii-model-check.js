@@ -5,204 +5,197 @@ import { createBroncoII } from '../src/vehicles/BroncoIIEddieBauer.js';
 import { animateCar } from '../src/vehicles.js';
 
 function triangleReport(root) {
-  let triangles = 0;
-  let meshes = 0;
-  const materials = new Set();
+  let triangles = 0, meshes = 0;
   root.traverse(object => {
     if (!object.isMesh || !object.geometry) return;
     meshes++;
     triangles += (object.geometry.index?.count ??
       object.geometry.getAttribute('position')?.count ?? 0) / 3;
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-      if (material) materials.add(material.type);
-    }
   });
-  return { triangles, meshes, materialTypes: [...materials].sort() };
+  return { triangles, meshes };
 }
-
 function named(root, name) {
   const matches = [];
-  root.traverse(object => {
-    if (object.name === name) matches.push(object);
-  });
+  root.traverse(object => { if (object.name === name) matches.push(object); });
   return matches;
+}
+function boundsOf(mesh) {
+  mesh.geometry.computeBoundingBox();
+  return mesh.geometry.boundingBox;
 }
 
 const physicsBefore = { ...CONFIG.CAR };
 const car = createBroncoII();
 car.updateMatrixWorld(true);
 const report = triangleReport(car);
-const bounds = new THREE.Box3().setFromObject(car.userData.body);
-const size = new THREE.Vector3();
-bounds.getSize(size);
-const vehicleBounds = new THREE.Box3().setFromObject(car);
-const vehicleSize = new THREE.Vector3();
-vehicleBounds.getSize(vehicleSize);
-car.userData.shell.geometry.computeBoundingBox();
+const shellBounds = boundsOf(car.userData.shell);
 const shellSize = new THREE.Vector3();
-car.userData.shell.geometry.boundingBox.getSize(shellSize);
+shellBounds.getSize(shellSize);
+const bodyBounds = new THREE.Box3().setFromObject(car.userData.body);
+const bodySize = new THREE.Vector3();
+bodyBounds.getSize(bodySize);
 const sideWindowHeight = name => {
-  const mesh = named(car, name)[0];
-  mesh.geometry.computeBoundingBox();
-  return mesh.geometry.boundingBox.max.y - mesh.geometry.boundingBox.min.y;
+  const b = boundsOf(named(car, name)[0]);
+  return b.max.y - b.min.y;
 };
+const sideWindowLength = name => {
+  const b = boundsOf(named(car, name)[0]);
+  return b.max.z - b.min.z;
+};
+const contactY = car.userData.wheels[0].position.y -
+  car.userData.wheels[0].userData.wheelRadius;
+const roofHeight = shellBounds.max.y - contactY;
 const headlamp = named(car, 'bronco-front-headlamp-lens')[0];
-const roofPanel = named(car, 'bronco-roof-panel')[0];
-roofPanel.geometry.computeBoundingBox();
-const roofHeightAboveTyreContact = roofPanel.geometry.boundingBox.max.y -
-  (car.userData.wheels[0].position.y - car.userData.wheels[0].userData.wheelRadius);
+const dims = car.userData.dimensions;
 
 assert.equal(car.name, 'player-1989-ford-bronco-ii-eddie-bauer-4x4');
 assert.equal(car.userData.vehicleName, '1989 Ford Bronco II Eddie Bauer 4x4');
-assert.ok(car.userData.shell?.isMesh, 'Bronco II has a dedicated continuous lower body shell');
-assert.ok(car.userData.cabin?.isGroup, 'Bronco II has a separate enclosed SUV greenhouse');
-assert.ok(size.x > 2.05 && size.x < 2.35, 'body envelope includes the narrow body and bright swingaway mirrors');
-assert.ok(shellSize.x > 1.70 && shellSize.x < 1.80,
-  'body shell matches the 68-inch factory body width in this model scale');
-assert.ok(vehicleSize.y > 1.60 && vehicleSize.y < 1.90, 'complete model remains within the compact-SUV height envelope');
-assert.ok(Math.abs(roofHeightAboveTyreContact - 1.788) < 0.03,
-  'roof panel to tyre contact height follows the factory 70.4-inch 4WD overall height');
-assert.ok(size.z > 4.20 && size.z < 4.75, 'overall envelope includes the rear spare carrier');
+assert.ok(car.userData.shell?.isMesh, 'one solid extruded body shell is present');
+assert.ok(car.userData.cabin?.isGroup, 'the enclosed greenhouse uses the assembled body root');
+assert.ok(shellSize.x > 1.72 && shellSize.x < 1.74,
+  'solid shell matches Ford 68-inch body width');
+assert.ok(Math.abs(shellSize.z - 4.06) < 0.04,
+  'body length follows the 29.6-inch front and 38.2-inch rear overhangs around the 94-inch wheelbase');
+assert.ok(Math.abs(roofHeight - 70.4 * 0.0254) < 0.01,
+  'roof height above tyre contact matches Ford 70.4-inch 4WD height');
+assert.ok(bodySize.x > 2.0 && bodySize.x < 2.3,
+  'body envelope includes close-mounted swingaway mirrors without an oversized track');
+assert.equal(named(car, 'bronco-interior-cabin-backdrop').length, 1);
+assert.ok(Math.abs(dims.wheelbase - 94 * 0.0254) < 1e-9);
+assert.ok(Math.abs(dims.overallLength - 161.9 * 0.0254) < 1e-9);
+assert.ok(Math.abs(dims.bodyWidth - 68 * 0.0254) < 1e-9);
+assert.ok(Math.abs(dims.overallHeight - 70.4 * 0.0254) < 1e-9);
+assert.ok(dims.windshieldRakeDegrees > 38 && dims.windshieldRakeDegrees < 43,
+  'windshield has the factory-style rearward rake rather than an upright flat pane');
+assert.ok(dims.rearGlassRakeDegrees > 22 && dims.rearGlassRakeDegrees < 27,
+  'rear liftgate glass has a distinct rearward angle');
+const shellRay = new THREE.Raycaster();
+shellRay.set(new THREE.Vector3(2,0.40,1.19),new THREE.Vector3(-1,0,0));
+shellRay.far=3;
+assert.equal(shellRay.intersectObject(car.userData.shell,false).length,0,
+  'the front wheel arch is a real opening in the solid body profile');
+shellRay.set(new THREE.Vector3(2,1.40,0.30),new THREE.Vector3(-1,0,0));
+shellRay.far=3;
+assert.equal(shellRay.intersectObject(car.userData.shell,false).length,0,
+  'the side-window aperture is cut through the body shell');
+shellRay.set(new THREE.Vector3(2,0.96,0.30),new THREE.Vector3(-1,0,0));
+shellRay.far=3;
+assert.ok(shellRay.intersectObject(car.userData.shell,false).length>0,
+  'the painted lower door/body structure remains solid below the window');
 
-assert.equal(car.userData.wheels.length, 4, 'four independent wheel pivots exist');
-const front = car.userData.wheels.filter(wheel => wheel.userData.front);
-const rear = car.userData.wheels.filter(wheel => !wheel.userData.front);
+assert.equal(car.userData.wheels.length, 4);
+const front = car.userData.wheels.filter(w => w.userData.front);
+const rear = car.userData.wheels.filter(w => !w.userData.front);
 assert.equal(front.length, 2);
 assert.equal(rear.length, 2);
-assert.ok(Math.abs(Math.abs(front[0].position.x - front[1].position.x) - 1.44) < 1e-9,
-  'wheel track matches the factory 56.7-inch front tread');
-assert.ok(Math.abs(Math.abs(rear[0].position.x - rear[1].position.x) - 1.44) < 1e-9,
-  'wheel track matches the factory 56.9-inch rear tread');
-assert.ok(car.userData.wheels.every(wheel =>
-  wheel.userData.wheelRadius === 0.345 && wheel.userData.wheelWidth === 0.205 &&
-  wheel.userData.tire?.isMesh && Math.abs(wheel.position.y - (CONFIG.CAR.WHEEL_CENTER_Y - 0.02)) < 1e-9),
-  'all four 15-inch all-season wheel assemblies expose matching tyre dimensions and spin nodes');
-assert.equal(named(car, 'bronco-five-spoke-wheel-detail').length, 20,
-  'all four factory-style cast-aluminium wheels have five matching spokes');
+assert.ok(Math.abs(Math.abs(front[0].position.x - front[1].position.x) - 56.7 * 0.0254) < 1e-9,
+  'front tread follows the 56.7-inch factory dimension');
+assert.ok(Math.abs(Math.abs(rear[0].position.x - rear[1].position.x) - 56.9 * 0.0254) < 1e-9,
+  'rear tread follows the 56.9-inch factory dimension');
+assert.ok(car.userData.wheels.every(w =>
+  Math.abs(w.userData.wheelRadius - 0.3445) < 1e-9 &&
+  Math.abs(w.userData.wheelWidth - 0.205) < 1e-9 &&
+  w.userData.tire?.isMesh &&
+  Math.abs(w.position.y - (CONFIG.CAR.WHEEL_CENTER_Y - 0.02)) < 1e-9),
+  'all four P205/75R15 tyres match the intended diameter and width');
+assert.equal(named(car, 'bronco-five-spoke-alloy-detail').length, 20,
+  'each of four 15-inch alloy wheels has five spokes on both faces');
 assert.equal(named(car, 'bronco-five-lug-wheel-hub').length, 4);
-assert.equal(named(car, 'bronco-five-spoke-wheel-rim').length, 4);
-assert.equal(named(car, 'bronco-outlined-white-letter-sidewall-ring').length, 8,
-  'outlined white-letter sidewall treatment is repeated on both sides of all four tyres');
+assert.equal(named(car, 'bronco-fifteen-inch-alloy-rim').length, 4);
+assert.equal(named(car, 'bronco-outlined-white-letter-sidewall-ring').length, 4);
 assert.equal(named(car, 'bronco-front-wheel-arch-lip').length, 2);
 assert.equal(named(car, 'bronco-rear-wheel-arch-lip').length, 2);
-assert.ok(named(car, 'bronco-front-wheel-arch-lip').every(mesh =>
-  Math.abs(Math.abs(mesh.position.x) - 0.87) < 1e-9),
-  'front arch lips sit on the narrowed body side instead of inside the tyre');
-assert.ok(named(car, 'bronco-rear-wheel-arch-lip').every(mesh =>
-  Math.abs(Math.abs(mesh.position.x) - 0.87) < 1e-9),
-  'rear arch lips sit on the narrowed body side instead of inside the tyre');
-assert.ok(Math.abs((CONFIG.CAR.WHEEL_CENTER_Y - 0.02) - 0.345 - 0.065) < 1e-9,
-  '27.1-inch tyre radius keeps the original showroom ground contact without changing shared settings');
+assert.ok(Math.abs(dims.transferCaseClearance - 9.3 * 0.0254) < 0.01,
+  'transfer-case underside reproduces the 9.3-inch unloaded ground clearance');
+assert.ok(named(car, 'bronco-front-differential-housing').every(mesh =>
+  Math.abs(mesh.position.y - mesh.geometry.parameters.radius * 0.88 -
+    contactY - 7.3 * 0.0254) < 0.02),
+  'front differential sits lower than the transfer case, near the 7.3-inch axle clearance');
+assert.equal(named(car, 'bronco-underbody-centre-pan').length, 1);
+assert.equal(named(car, 'bronco-ladder-frame-rail').length, 2);
 
-assert.equal(named(car, 'bronco-front-headlamp-lens').length, 2,
-  'the 1989 aero front end has two separate rectangular headlamp lenses');
-assert.equal(named(car, 'bronco-front-headlamp-bright-frame').length, 2);
-assert.ok(headlamp.scale.x <= 0.30 && headlamp.scale.y <= 0.22,
-  'headlamp lenses stay compact within the 1989 grille/headlamp layout');
-assert.equal(named(car, 'bronco-front-amber-turn-signal').length, 2);
+assert.equal(named(car, 'bronco-front-headlamp-lens').length, 2);
+assert.ok(headlamp.scale.x <= 0.25 && headlamp.scale.y <= 0.18,
+  'headlamp lenses remain compact, not oversized blocks');
 assert.equal(named(car, 'bronco-front-grille-opening').length, 1);
 assert.equal(named(car, 'bronco-front-grille-horizontal-bar').length, 4);
 assert.equal(named(car, 'bronco-front-grille-vertical-bar').length, 3);
 assert.equal(named(car, 'bronco-front-oval-emblem').length, 1);
-assert.equal(named(car, 'bronco-front-bright-wraparound-bumper').length, 1);
-assert.equal(named(car, 'bronco-front-bumper-rub-strip').length, 1);
 assert.equal(named(car, 'bronco-front-amber-turn-signal').length, 2);
-assert.equal(named(car, 'bronco-front-fog-lamp').length, 0,
-  'the XL Sport-only fog lamps are not added to this Eddie Bauer configuration');
-assert.equal(named(car, 'bronco-grille-guard').length, 0,
-  'the XL Sport-only brush/grille guard is not added');
+assert.equal(named(car, 'bronco-front-bright-wraparound-bumper').length, 1);
+assert.equal(named(car, 'bronco-front-fog-lamp').length, 0);
+assert.equal(named(car, 'bronco-grille-guard').length, 0);
 
 assert.equal(named(car, 'bronco-windshield-glass').length, 1);
-assert.equal(named(car, 'bronco-front-door-glass').length, 2,
-  'the 1989 side doors use one pane per side, without pre-1989 vent windows');
+assert.equal(named(car, 'bronco-front-door-glass').length, 2);
 assert.equal(named(car, 'bronco-rear-privacy-quarter-glass').length, 2);
-assert.ok(sideWindowHeight('bronco-front-door-glass') <= 0.55,
-  'front door windows are shorter with a more substantial lower door panel');
-assert.ok(sideWindowHeight('bronco-rear-privacy-quarter-glass') <= 0.55,
-  'rear privacy glass is not vertically oversized');
-assert.ok(named(car, 'bronco-rear-privacy-quarter-glass').every(mesh => {
-  mesh.geometry.computeBoundingBox();
-  return mesh.geometry.boundingBox.max.z - mesh.geometry.boundingBox.min.z <= 1.35;
-}), 'rear privacy glass has a thicker rear pillar and shorter side profile');
-assert.equal(named(car, 'bronco-rear-window-glass').length, 1);
-assert.equal(named(car, 'bronco-roof-panel').length, 1);
+assert.ok(sideWindowHeight('bronco-front-door-glass') >= 0.46 &&
+  sideWindowHeight('bronco-front-door-glass') <= 0.49,
+  'front door glass has a controlled, compact height');
+assert.ok(sideWindowHeight('bronco-rear-privacy-quarter-glass') >= 0.44 &&
+  sideWindowHeight('bronco-rear-privacy-quarter-glass') <= 0.48,
+  'privacy quarter glass is smaller than the earlier oversized pane');
+assert.ok(sideWindowLength('bronco-rear-privacy-quarter-glass') > 1.50 &&
+  sideWindowLength('bronco-rear-privacy-quarter-glass') < 1.60,
+  'rear quarter glass fills the cabin bay but leaves a substantial C-pillar');
 assert.equal(named(car, 'bronco-a-pillar').length, 2);
 assert.equal(named(car, 'bronco-b-pillar').length, 2);
 assert.equal(named(car, 'bronco-c-pillar').length, 2);
 assert.equal(named(car, 'bronco-roof-side-rail').length, 2);
 assert.equal(named(car, 'bronco-rear-window-side-frame').length, 2);
 assert.equal(named(car, 'bronco-swingaway-mirror-housing').length, 2);
-assert.equal(named(car, 'bronco-swingaway-mirror-stem').length, 2);
 assert.equal(named(car, 'bronco-front-windshield-wiper').length, 2);
 assert.equal(named(car, 'bronco-rear-window-defroster-line').length, 6);
 assert.equal(named(car, 'bronco-rear-window-wiper-arm').length, 1);
 assert.equal(named(car, 'bronco-rear-window-wiper-blade').length, 1);
 
-assert.ok(named(car, 'bronco-eddie-bauer-two-tone-side-panel').every(mesh => {
-  mesh.geometry.computeBoundingBox();
-  return mesh.geometry.boundingBox.max.y <= 0.90;
-}), 'lower two-tone panels follow tight wheel-arch contours rather than oversized cut-outs');
-assert.equal(named(car, 'bronco-eddie-bauer-two-tone-side-panel').length, 2,
-  'the Cabernet Red and Light Sandalwood scheme has shaped left/right lower panels');
+assert.equal(named(car, 'bronco-eddie-bauer-two-tone-side-panel').length, 2);
 assert.equal(named(car, 'bronco-upper-accent-stripe').length, 2);
 assert.equal(named(car, 'bronco-lower-accent-stripe').length, 2);
 assert.equal(named(car, 'bronco-fuel-filler-door').length, 1);
-assert.equal(named(car, 'bronco-rear-bright-step-bumper').length, 1);
-assert.equal(named(car, 'bronco-rear-bumper-rub-strip').length, 1);
+assert.equal(named(car, 'bronco-rear-liftgate-lower-panel').length, 1);
 assert.equal(named(car, 'bronco-rear-taillight-housing').length, 2);
 assert.equal(named(car, 'bronco-rear-taillight-red-upper').length, 2);
 assert.equal(named(car, 'bronco-rear-taillight-amber-section').length, 2);
 assert.equal(named(car, 'bronco-rear-taillight-reverse-section').length, 2);
-
+assert.equal(named(car, 'bronco-rear-bright-step-bumper').length, 1);
 assert.equal(named(car, 'bronco-swingaway-spare-tire').length, 1);
 assert.equal(named(car, 'bronco-swingaway-spare-cargo-cover').length, 1);
 assert.equal(named(car, 'bronco-spare-carrier-hinge-post').length, 1);
-assert.equal(named(car, 'bronco-spare-carrier-upper-arm').length, 1);
-assert.equal(named(car, 'bronco-spare-carrier-lower-arm').length, 1);
-assert.equal(named(car, 'bronco-spare-carrier-upper-brace').length, 1);
-assert.equal(named(car, 'bronco-spare-carrier-lower-brace').length, 1);
-assert.equal(named(car, 'bronco-rear-liftgate-lower-panel').length, 1);
 
-assert.ok(car.userData.externalComponents &&
-  car.userData.externalComponents['main-body-shell']?.[0] === car.userData.shell,
-  'component map references the actual continuous body-shell mesh');
-assert.equal(car.userData.externalComponents['five-spoke-wheel-detail']?.length, 20,
-  'component map exposes the actual twenty wheel spokes');
+assert.ok(car.userData.externalComponents?.['main-body-shell']?.[0] === car.userData.shell,
+  'component map references the actual solid body shell');
+assert.equal(car.userData.externalComponents['five-spoke-alloy-detail']?.length, 20);
 assert.equal(car.userData.externalComponents['rear-privacy-quarter-glass']?.length, 2);
 assert.equal(car.userData.externalComponents['rear-window-defroster-line']?.length, 6);
-assert.ok(car.userData.shadow?.isMesh && car.userData.jumpTarget?.isGroup,
-  'standard ground shadow and Bump & Jump reticle remain available');
+assert.ok(car.userData.shadow?.isMesh && car.userData.jumpTarget?.isGroup);
 assert.ok(car.userData.driverWindowAnchor instanceof THREE.Vector3 &&
-  car.userData.driverWindowAnchor.x < 0,
-  'driver bubble anchor is on the left-side front window');
+  car.userData.driverWindowAnchor.x < 0);
 assert.ok(car.userData.bumpJumpOwnedResources?.geometries.length > 0 &&
-  car.userData.bumpJumpOwnedResources?.materials.length > 0,
-  'the model tracks its own disposable geometry and material resources');
-assert.ok(report.triangles <= 4497, `Bronco II triangle ceiling: ${report.triangles} actual, 4497 allowed`);
+  car.userData.bumpJumpOwnedResources?.materials.length > 0);
+assert.ok(report.triangles <= 4497,
+  'Bronco II triangle ceiling: ' + report.triangles + ' actual, 4497 allowed');
 assert.deepEqual({ ...CONFIG.CAR }, physicsBefore,
   'creating the Bronco II does not change shared driving physics');
 
-animateCar(car, 48, 0.5, 0.05);
-assert.ok(front.every(wheel => Math.abs(wheel.rotation.y) > 0),
+animateCar(car,48,0.5,0.05);
+assert.ok(front.every(w => Math.abs(w.rotation.y)>0),
   'front wheels steer through the shared animation path');
-assert.ok(car.userData.wheels.every(wheel => Math.abs(wheel.userData.tire.rotation.x) > 0),
+assert.ok(car.userData.wheels.every(w => Math.abs(w.userData.tire.rotation.x)>0),
   'all four tyres spin through the shared animation path');
 assert.deepEqual({ ...CONFIG.CAR }, physicsBefore,
   'Bronco II animation leaves shared driving physics unchanged');
 
-console.log('1989 Ford Bronco II Eddie Bauer model check:', JSON.stringify({
-  bodyBounds: { width: size.x, height: size.y, length: size.z },
-  roofHeightAboveTyreContact,
+console.log('1989 Ford Bronco II Eddie Bauer silhouette rebuild:', JSON.stringify({
   shellBounds: { width: shellSize.x, height: shellSize.y, length: shellSize.z },
+  roofHeightAboveTyreContact: roofHeight,
+  bodyBounds: { width: bodySize.x, height: bodySize.y, length: bodySize.z },
   windowHeights: {
     frontDoor: sideWindowHeight('bronco-front-door-glass'),
     rearQuarter: sideWindowHeight('bronco-rear-privacy-quarter-glass')
   },
-  frontTread: Math.abs(front[0].position.x - front[1].position.x),
-  completeVehicleBounds: { width: vehicleSize.x, height: vehicleSize.y, length: vehicleSize.z },
+  dimensions: dims,
   triangleReport: report,
-  wheels: { front: front.length, rear: rear.length },
-  fiveSpokeDetails: named(car, 'bronco-five-spoke-wheel-detail').length,
-  rearLampUnits: named(car, 'bronco-rear-taillight-housing').length,
-  swingawaySpare: named(car, 'bronco-swingaway-spare-tire').length
+  wheelAssemblies: car.userData.wheels.length,
+  spokes: named(car, 'bronco-five-spoke-alloy-detail').length
 }));
