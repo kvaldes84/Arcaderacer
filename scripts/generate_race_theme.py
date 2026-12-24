@@ -216,4 +216,5 @@ sf.write(OUT/"arcaderacer-race-theme-loop.ogg", loop, SR, format="OGG", subtype=
 sf.write(OUT/"arcaderacer-race-theme-intro.ogg", intro, SR, format="OGG", subtype="VORBIS")
 sf.write(OUT/"arcaderacer-race-theme-loop.wav", loop, SR, subtype="PCM_24")
 sf.write(OUT/"arcaderacer-race-theme-preview.wav", np.concatenate([intro,loop]), SR, subtype="PCM_16")
+sf.write(OUT/"arcaderacer-race-theme-preview.ogg", mix, SR, format="OGG", subtype="VORBIS")
 print(f"Rendered {BPM:.0f} BPM; {LOOP_BARS} bars / {len(loop)/SR:.3f}s loop; {INTRO_BARS}-bar intro.")
