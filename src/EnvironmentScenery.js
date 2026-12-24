@@ -227,6 +227,9 @@ function makeHorizonProfile(id, parent) {
 
 export class EnvironmentScenery {
   constructor(scene, getRoadPoint, horizonParent) {
+    if (!scene || typeof getRoadPoint !== 'function' || !horizonParent) {
+      throw new TypeError('EnvironmentScenery requires a scene, road-position resolver and horizon parent');
+    }
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
     this.horizonParent = horizonParent;
@@ -243,14 +246,6 @@ export class EnvironmentScenery {
     this.environments = ENVIRONMENT_DEFINITIONS.map(definition => this.createEnvironment(definition));
     this.horizonProfiles = ENVIRONMENT_DEFINITIONS.map(definition =>
       makeHorizonProfile(definition.horizon, this.horizonParent)
-    );
-    for (const group of this.horizonProfiles) group.visible = false;
-  }
-
-  setHorizonParent(parent) {
-    this.horizonParent = parent;
-    this.horizonProfiles = ENVIRONMENT_DEFINITIONS.map(definition =>
-      makeHorizonProfile(definition.horizon, parent)
     );
     for (const group of this.horizonProfiles) group.visible = false;
   }
