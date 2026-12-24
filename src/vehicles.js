@@ -602,18 +602,19 @@ function createIROCShellGeometry() {
     { z: 0.75, width: 1.04, hoodWidth: 0.91, lowerY: 0.25, sideY: 0.61, topY: 0.84 },
     { z: 1.55, width: 1.02, hoodWidth: 0.90, lowerY: 0.26, sideY: 0.60, topY: 0.83 },
     { z: 1.92, width: 1.00, hoodWidth: 0.88, lowerY: 0.27, sideY: 0.57, topY: 0.81 },
-    { z: 2.10, width: 0.98, hoodWidth: 0.86, lowerY: 0.28, sideY: 0.54, topY: 0.79 }
+    { z: 2.10, frontSlope: 0.88, width: 0.98, hoodWidth: 0.86, lowerY: 0.28, sideY: 0.54, topY: 0.79 }
   ];
   const positions = [];
   for (const section of sections) {
     const { z, width, hoodWidth, lowerY, sideY, topY } = section;
+    const frontSlope = section.frontSlope || 0;
     positions.push(
       -width, lowerY, z,
        width, lowerY, z,
-       width, sideY, z,
-       hoodWidth, topY, z,
-      -hoodWidth, topY, z,
-      -width, sideY, z
+       width, sideY, z - frontSlope * (sideY - lowerY),
+       hoodWidth, topY, z - frontSlope * (topY - lowerY),
+      -hoodWidth, topY, z - frontSlope * (topY - lowerY),
+      -width, sideY, z - frontSlope * (sideY - lowerY)
     );
   }
 
@@ -677,21 +678,25 @@ export function createIROC(color = 0xe32636) {
   part(body, cube, paint, 0, 0.77, -1.43, 1.92, 0.09, 0.78);
   part(body, cube, black, 0, 0.27, 0, 2.03, 0.13, 3.82);
 
-  // Headlamps, grille and markers sit almost flush on the shell's front face.
-  const grille = part(body, cube, black, 0, 0.49, 2.113, 0.58, 0.09, 0.026);
-  grille.name = 'iroc-front-grille';
+  // The nose sweeps rearward as it rises. Each front detail is tilted to
+  // sit in that same plane rather than standing vertically on the bumper.
+  const frontDetail = (material, x, y, z, width, height, depth, name) => {
+    const mesh = part(body, cube, material, x, y, z, width, height, depth);
+    mesh.rotation.x = -0.72;
+    mesh.name = name;
+    return mesh;
+  };
+  frontDetail(black, 0, 0.49, 2.015, 0.58, 0.09, 0.026, 'iroc-front-grille');
   for (const [index, x] of [-0.77, -0.54, 0.54, 0.77].entries()) {
     const width = Math.abs(x) > 0.7 ? 0.19 : 0.16;
-    const bezel = part(body, cube, black, x, 0.665, 2.112,
-      width + 0.035, 0.14, 0.025);
-    bezel.name = 'iroc-headlamp-bezel-' + (index + 1);
-    const lens = part(body, cube, head, x, 0.665, 2.125,
-      width, 0.105, 0.012);
-    lens.name = 'iroc-headlamp-lens-' + (index + 1);
+    frontDetail(black, x, 0.665, 1.94, width + 0.035, 0.14, 0.025,
+      'iroc-headlamp-bezel-' + (index + 1));
+    frontDetail(head, x, 0.665, 1.95, width, 0.105, 0.012,
+      'iroc-headlamp-lens-' + (index + 1));
   }
   for (const [index, x] of [-0.42, 0.42].entries()) {
-    const marker = part(body, cube, amber, x, 0.395, 2.112, 0.14, 0.045, 0.016);
-    marker.name = 'iroc-front-marker-' + (index + 1);
+    frontDetail(amber, x, 0.395, 2.075, 0.14, 0.045, 0.016,
+      'iroc-front-marker-' + (index + 1));
   }
 
   // Rear fascia: wide dark panel, paired red lamps, a modest spoiler and bumper.
