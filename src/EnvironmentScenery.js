@@ -4,6 +4,9 @@ import { CONFIG } from './config.js';
 const PROP_COUNT = 180;
 const PROP_SPACING = 19;
 const HIDDEN_SCALE = 0.001;
+const COAST_SEGMENT_LENGTH = 60;
+const COAST_SEGMENT_COUNT = 64;
+const CITY_BLOCK_COUNT = 160;
 const ENVIRONMENT_DEFINITIONS = Object.freeze([
   {
     id: 'coast',
@@ -35,9 +38,9 @@ const ENVIRONMENT_DEFINITIONS = Object.freeze([
   {
     id: 'city',
     props: [
-      { id: 'lowrise', color: 0xb36c67, weight: 0.43, scale: [0.8, 1.45], offset: [42, 97] },
-      { id: 'tower', color: 0x727d9b, weight: 0.31, scale: [0.75, 1.55], offset: [48, 103] },
-      { id: 'streetlight', color: 0xe9c77d, weight: 0.26, scale: [0.8, 1.2], offset: [22, 55] }
+      { id: 'lowrise', color: 0xb36c67, weight: 0.56, scale: [0.8, 1.45], offset: [25, 55] },
+      { id: 'tower', color: 0x727d9b, weight: 0.39, scale: [0.75, 1.55], offset: [28, 60] },
+      { id: 'streetlight', color: 0xe9c77d, weight: 0.05, scale: [0.8, 1.2], offset: [22, 55] }
     ],
     horizon: 'skyline'
   },
@@ -66,9 +69,14 @@ function mergeParts(parts, defaultColor) {
   let vertexOffset = 0;
   for (const part of parts) {
     const geometry = part.geometry;
+    const rotation = part.direction
+      ? new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0), new THREE.Vector3(...part.direction).normalize()
+      )
+      : new THREE.Quaternion().setFromEuler(new THREE.Euler(...(part.rotation || [0, 0, 0])));
     const matrix = new THREE.Matrix4().compose(
       new THREE.Vector3(...(part.position || [0, 0, 0])),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(part.rotation || [0, 0, 0]))),
+      rotation,
       new THREE.Vector3(...(part.scale || [1, 1, 1]))
     );
     geometry.applyMatrix4(matrix);
@@ -106,13 +114,14 @@ function makePropGeometry(id, defaultColor) {
 
   if (id === 'palm') {
     parts.push({ geometry: cylinder(0.28, 0.48, 12, 5), position: [0, 6, 0], rotation: [0, 0, -0.035], color: 0x79513a });
-    for (let i = 0; i < 7; i++) {
-      const angle = i * Math.PI * 2 / 7;
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI * 2 / 8;
+      const direction = [Math.cos(angle) * 0.82, -0.36, Math.sin(angle) * 0.82];
       parts.push({
-        geometry: cone(0.62, 7.2, 4),
-        position: [Math.cos(angle) * 2.1, 11.3, Math.sin(angle) * 2.1],
-        rotation: [Math.sin(angle) * 0.55, -angle, Math.cos(angle) * 0.55],
-        color: 0x4d986c
+        geometry: cone(0.48, 7.4, 5),
+        position: [Math.cos(angle) * 3.0, 10.1, Math.sin(angle) * 3.0],
+        direction,
+        color: i % 2 ? 0x43875e : 0x559f70
       });
     }
   } else if (id === 'dune') {
@@ -142,11 +151,18 @@ function makePropGeometry(id, defaultColor) {
       const height = 8.2 - i * 0.9;
       parts.push({ geometry: cone(radius, height, 6), position: [0, 4.1 + i * 3.4, 0], color: snow ? 0x477c69 : 0x246b4b });
       if (snow) {
+        // Keep the upper snow highlight and add a broader lower-edge snow lip to each tier.
         parts.push({
           geometry: cone(radius * 0.76, height * 0.78, 6),
           position: [0, 4.45 + i * 3.4, 0],
           scale: [1.0, 0.18, 1.0],
           color: 0xeaf2f5
+        });
+        parts.push({
+          geometry: cone(radius * 0.88, height * 0.30, 6),
+          position: [0, 2.65 + i * 3.4, 0],
+          scale: [1.0, 0.72, 1.0],
+          color: 0xf4f8fa
         });
       }
     }
@@ -216,9 +232,9 @@ function makeHorizonProfile(id, parent) {
       sx: 12 + (i % 3) * 3, sy: 35 + (i % 5) * 9, sz: 12 + (i % 4) * 3
     }));
   } else if (id === 'skyline') {
-    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x626a89, 28, i => ({
-      x: (i - 13.5) * 48, y: 28 + (i % 6) * 12, z: 880 + (i % 4) * 90,
-      sx: 24 + (i % 4) * 8, sy: 55 + (i % 7) * 13, sz: 22 + (i % 3) * 7
+    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x626a89, 54, i => ({
+      x: (i - 26.5) * 28, y: 25 + (i % 7) * 11, z: 820 + (i % 5) * 78,
+      sx: 22 + (i % 4) * 7, sy: 48 + (i % 8) * 12, sz: 20 + (i % 3) * 7
     }));
   } else if (id === 'peaks') {
     addInstances(new THREE.ConeGeometry(1, 1, 6), 0x9aaebc, 18, i => ({
@@ -257,6 +273,7 @@ export class EnvironmentScenery {
       makeHorizonProfile(definition.horizon, this.horizonParent)
     );
     for (const group of this.horizonProfiles) group.visible = false;
+    this.coastline = this.createCoastline();
   }
 
   createEnvironment(definition) {
@@ -272,9 +289,192 @@ export class EnvironmentScenery {
       group.add(mesh);
       return { ...spec, geometry, material, mesh };
     });
+    let cityBlocks = null;
+    if (definition.id === 'city') {
+      const geometry = new THREE.BoxGeometry(1, 1, 1);
+      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true });
+      const mesh = new THREE.InstancedMesh(geometry, material, CITY_BLOCK_COUNT);
+      mesh.name = 'city-dense-building-layer';
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(mesh);
+      cityBlocks = {
+        geometry, material, mesh,
+        props: Array.from({ length: CITY_BLOCK_COUNT }, (_, slot) => ({
+          slot, generation: 0, z: 0, side: slot % 2 ? -1 : 1
+        }))
+      };
+    }
     this.scene.add(group);
     group.visible = false;
-    return { ...definition, group, archetypes };
+    return { ...definition, group, archetypes, cityBlocks };
+  }
+
+
+  createCoastline() {
+    const group = new THREE.Group();
+    group.name = 'coastline-ocean-and-beach';
+    const beachGeometry = new THREE.PlaneGeometry(48, COAST_SEGMENT_LENGTH, 8, 1);
+    beachGeometry.rotateX(-Math.PI / 2);
+    const beachPositions = beachGeometry.getAttribute('position');
+    for (let i = 0; i < beachPositions.count; i++) {
+      const x = beachPositions.getX(i);
+      beachPositions.setY(i, -x / 48);
+    }
+    beachPositions.needsUpdate = true;
+    beachGeometry.computeVertexNormals();
+    const beachMaterial = new THREE.MeshStandardMaterial({
+      color: 0xd9c18f, roughness: 1, flatShading: true
+    });
+    const beach = new THREE.InstancedMesh(beachGeometry, beachMaterial, COAST_SEGMENT_COUNT);
+    beach.name = 'coast-sandy-shore';
+    beach.frustumCulled = false;
+
+    const oceanGeometry = new THREE.PlaneGeometry(340, COAST_SEGMENT_LENGTH, 1, 1);
+    oceanGeometry.rotateX(-Math.PI / 2);
+    const waterMaterial = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        #include <common>
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vWave;
+        void main() {
+          vUv = uv;
+          vec3 transformed = position;
+          float waveA = sin(position.x * 0.075 + position.z * 0.11 + uTime * 1.35) * 0.20;
+          float waveB = sin(position.x * 0.035 - position.z * 0.065 + uTime * 0.82) * 0.13;
+          vWave = waveA + waveB;
+          transformed.y += vWave;
+          vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(transformed, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vWave;
+        void main() {
+          float ripple = sin(vUv.x * 86.0 + vUv.y * 47.0 + uTime * 1.7 + vWave * 4.0);
+          float foam = smoothstep(0.72, 0.96, ripple);
+          float depth = 0.30 + 0.22 * sin(vUv.x * 8.0 + vUv.y * 5.0 + uTime * 0.35);
+          vec3 deep = vec3(0.018, 0.20, 0.34);
+          vec3 shallow = vec3(0.035, 0.43, 0.53);
+          vec3 color = mix(deep, shallow, depth);
+          color = mix(color, vec3(0.60, 0.82, 0.82), foam * 0.16);
+          gl_FragColor = vec4(color, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+      depthWrite: true
+    });
+    const ocean = new THREE.InstancedMesh(oceanGeometry, waterMaterial, COAST_SEGMENT_COUNT);
+    ocean.name = 'coast-animated-ocean';
+    ocean.frustumCulled = false;
+    group.add(beach, ocean);
+    this.scene.add(group);
+    group.visible = false;
+    return {
+      group, beach, beachGeometry, beachMaterial,
+      ocean, oceanGeometry, waterMaterial,
+      segmentIndex: Number.NaN, time: 0
+    };
+  }
+
+  updateCoastline(distance, force = false) {
+    const coast = this.coastline;
+    if (!coast) return;
+    coast.time += 1 / 60;
+    coast.waterMaterial.uniforms.uTime.value = coast.time;
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    if (!force && segmentIndex === coast.segmentIndex) return;
+    coast.segmentIndex = segmentIndex;
+    for (let i = 0; i < COAST_SEGMENT_COUNT; i++) {
+      const z = (segmentIndex + i - 10) * COAST_SEGMENT_LENGTH + COAST_SEGMENT_LENGTH / 2;
+      const point = this.getRoadPoint(z);
+      const previous = this.getRoadPoint(z - 3);
+      const next = this.getRoadPoint(z + 3);
+      const yaw = Math.atan2(next.x - previous.x, 6);
+      const normalX = Math.cos(yaw);
+      const normalZ = -Math.sin(yaw);
+
+      this.dummy.position.set(
+        point.x + normalX * (CONFIG.ROAD.BARRIER_CENTER + 24),
+        point.y - 0.9,
+        z + normalZ * (CONFIG.ROAD.BARRIER_CENTER + 24)
+      );
+      this.dummy.rotation.set(0, yaw, 0);
+      this.dummy.scale.set(1, 1, 1);
+      this.dummy.updateMatrix();
+      coast.beach.setMatrixAt(i, this.dummy.matrix);
+
+      this.dummy.position.set(
+        point.x + normalX * (CONFIG.ROAD.BARRIER_CENTER + 48 + 170),
+        point.y - 1.4,
+        z + normalZ * (CONFIG.ROAD.BARRIER_CENTER + 48 + 170)
+      );
+      this.dummy.updateMatrix();
+      coast.ocean.setMatrixAt(i, this.dummy.matrix);
+    }
+    coast.beach.instanceMatrix.needsUpdate = true;
+    coast.ocean.instanceMatrix.needsUpdate = true;
+  }
+
+  updateCityBlock(block, city) {
+    const point = this.getRoadPoint(block.z);
+    const previous = this.getRoadPoint(block.z - 3);
+    const next = this.getRoadPoint(block.z + 3);
+    const yaw = Math.atan2(next.x - previous.x, 6);
+    const seed = block.slot * 977 + block.generation * 7919 + 0x51f15e;
+    const width = 12 + hash01(seed + 1) * 7;
+    const height = 18 + hash01(seed + 2) * 34;
+    const depth = 14 + hash01(seed + 3) * 10;
+    const offset = 58 + hash01(seed + 4) * 38;
+    const normalX = Math.cos(yaw);
+    const normalZ = -Math.sin(yaw);
+    this.dummy.position.set(
+      point.x + block.side * normalX * offset,
+      point.y + height / 2,
+      block.z + block.side * normalZ * offset
+    );
+    this.dummy.rotation.set(0, yaw, 0);
+    this.dummy.scale.set(width, height, depth);
+    this.dummy.updateMatrix();
+    city.mesh.setMatrixAt(block.slot, this.dummy.matrix);
+    const palette = [0x68748b, 0x8b7d91, 0x9b7778, 0x667d8b, 0x8b8b98, 0x6f7188];
+    const color = new THREE.Color(palette[Math.floor(hash01(seed + 5) * palette.length)]);
+    city.mesh.setColorAt(block.slot, color);
+  }
+
+  updateCityBlocks(environment, distance, force = false) {
+    const city = environment?.cityBlocks;
+    if (!city) return;
+    const spacing = this.ringLength / CITY_BLOCK_COUNT;
+    let changed = false;
+    for (const block of city.props) {
+      if (force || block.z === 0) {
+        block.z = distance + 60 + block.slot * spacing;
+        block.generation = Math.floor(distance / this.ringLength);
+        this.updateCityBlock(block, city);
+        changed = true;
+        continue;
+      }
+      let recycled = false;
+      while (block.z < distance - 100) {
+        block.z += this.ringLength;
+        block.generation++;
+        recycled = true;
+      }
+      if (recycled) {
+        this.updateCityBlock(block, city);
+        changed = true;
+      }
+    }
+    if (changed) {
+      city.mesh.instanceMatrix.needsUpdate = true;
+      if (city.mesh.instanceColor) city.mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   selectArchetype(environment, value) {
@@ -294,7 +494,7 @@ export class EnvironmentScenery {
     const archetypeIndex = this.selectArchetype(environment, hash01(seed));
     const archetype = environment.archetypes[archetypeIndex];
     const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
-    prop.side = hash01(seed + 31) < 0.5 ? -1 : 1;
+    prop.side = this.activeIndex === 0 ? -1 : (hash01(seed + 31) < 0.5 ? -1 : 1);
     prop.offset = archetype.offset[0] +
       hash01(seed + 47) * (archetype.offset[1] - archetype.offset[0]);
     prop.archetypeIndex = archetypeIndex;
@@ -331,6 +531,7 @@ export class EnvironmentScenery {
       this.environments[i].group.visible = i === nextIndex;
       this.horizonProfiles[i].visible = i === nextIndex;
     }
+    this.coastline.group.visible = nextIndex === 0;
     const environment = this.environments[nextIndex];
     for (const prop of this.props) {
       prop.z = distance + 50 + prop.slot * PROP_SPACING;
@@ -341,6 +542,8 @@ export class EnvironmentScenery {
       entry.mesh.instanceMatrix.needsUpdate = true;
       if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
     }
+    if (nextIndex === 0) this.updateCoastline(distance, true);
+    if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
   }
 
   refreshRoadAlignment() {
@@ -351,6 +554,8 @@ export class EnvironmentScenery {
       entry.mesh.instanceMatrix.needsUpdate = true;
       if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
     }
+    if (this.activeIndex === 0) this.updateCoastline(this.distance, true);
+    if (this.activeIndex === 3) this.updateCityBlocks(environment, this.distance, true);
   }
 
   reset(distance, index) {
@@ -379,6 +584,8 @@ export class EnvironmentScenery {
         if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
       }
     }
+    if (this.activeIndex === 0) this.updateCoastline(distance);
+    if (this.activeIndex === 3) this.updateCityBlocks(environment, distance);
   }
 
   dispose() {
@@ -390,6 +597,21 @@ export class EnvironmentScenery {
         entry.material.dispose();
       }
     }
+    for (const environment of this.environments) {
+      if (environment.cityBlocks) {
+        const city = environment.cityBlocks;
+        environment.group.remove(city.mesh);
+        city.mesh.dispose();
+        city.geometry.dispose();
+        city.material.dispose();
+      }
+    }
+    this.scene.remove(this.coastline.group);
+    for (const mesh of [this.coastline.beach, this.coastline.ocean]) mesh.dispose();
+    this.coastline.beachGeometry.dispose();
+    this.coastline.beachMaterial.dispose();
+    this.coastline.oceanGeometry.dispose();
+    this.coastline.waterMaterial.dispose();
     for (const group of this.horizonProfiles) {
       group.parent?.remove(group);
       group.traverse(object => {
