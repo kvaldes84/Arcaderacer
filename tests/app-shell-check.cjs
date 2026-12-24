@@ -32,8 +32,10 @@ assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separ
 assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
 assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
 assert.ok(html.includes('id="showcase-previous"') && html.includes('id="showcase-next"'), 'Garage showroom should browse all completed vehicle models');
-assert.ok(read('src/ui/VehicleShowcase.js').includes('createIROC') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should include and browse the IROC preview without applying a driving selection');
-assert.ok(read('src/ui/VehicleShowcase.js').includes('createBroncoII') && read('src/ui/VehicleShowcase.js').includes("id: 'bronco2'"), 'Garage showroom should include the 1989 Bronco II Eddie Bauer preview');
+assert.ok(read('src/ui/VehicleShowcase.js').includes('VEHICLE_CATALOG') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should browse the shared vehicle catalogue without applying a driving selection');
+assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'iroc'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'f40'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'mustang'"), 'Shared vehicle catalogue should include the IROC, Ferrari F40, and Mustang');
+assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'bronco2'"), 'Shared vehicle catalogue should include the 1989 Bronco II Eddie Bauer preview');
+assert.ok(html.includes('id="showcase-select"') && read('src/main.js').includes('showcase.selectCurrentVehicle()'), 'Garage should expose an explicit action to apply the selected player vehicle');
 assert.ok(vehicles.includes('export function createIROC('), 'The Camaro-inspired IROC should be available as a separate visual model');
 assert.ok(!html.includes('showcase-geometry-panel') && !read('src/ui/VehicleShowcase.js').includes('geometryCheckActive'), 'The former dimension-driven geometry review UI should be removed from the simplified IROC');
 assert.ok(read('src/bump-jump/DriverBubble.js').includes('player.userData?.driverWindowAnchor'), 'Driver bubble should use the current vehicle window anchor');
