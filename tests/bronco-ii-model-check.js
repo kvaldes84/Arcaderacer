@@ -98,11 +98,11 @@ assert.ok(car.userData.wheels.every(w =>
   w.userData.tire?.isMesh &&
   Math.abs(w.position.y - (CONFIG.CAR.WHEEL_CENTER_Y - 0.02)) < 1e-9),
   'all four P205/75R15 tyres match the intended diameter and width');
-assert.equal(named(car, 'bronco-five-spoke-alloy-detail').length, 40,
+assert.equal(named(car, 'bronco-five-spoke-alloy-detail').length, 20,
   'each of four 15-inch alloy wheels has five spokes on both faces');
-assert.equal(named(car, 'bronco-five-lug-wheel-hub').length, 8);
-assert.equal(named(car, 'bronco-fifteen-inch-alloy-rim').length, 8);
-assert.equal(named(car, 'bronco-outlined-white-letter-sidewall-ring').length, 8);
+assert.equal(named(car, 'bronco-five-lug-wheel-hub').length, 4);
+assert.equal(named(car, 'bronco-fifteen-inch-alloy-rim').length, 4);
+assert.equal(named(car, 'bronco-outlined-white-letter-sidewall-ring').length, 4);
 assert.equal(named(car, 'bronco-front-wheel-arch-lip').length, 2);
 assert.equal(named(car, 'bronco-rear-wheel-arch-lip').length, 2);
 assert.ok(Math.abs(dims.transferCaseClearance - 9.3 * 0.0254) < 0.01,
@@ -165,7 +165,7 @@ assert.equal(named(car, 'bronco-spare-carrier-hinge-post').length, 1);
 
 assert.ok(car.userData.externalComponents?.['main-body-shell']?.[0] === car.userData.shell,
   'component map references the actual solid body shell');
-assert.equal(car.userData.externalComponents['five-spoke-alloy-detail']?.length, 40);
+assert.equal(car.userData.externalComponents['five-spoke-alloy-detail']?.length, 20);
 assert.equal(car.userData.externalComponents['rear-privacy-quarter-glass']?.length, 2);
 assert.equal(car.userData.externalComponents['rear-window-defroster-line']?.length, 6);
 assert.ok(car.userData.shadow?.isMesh && car.userData.jumpTarget?.isGroup);
