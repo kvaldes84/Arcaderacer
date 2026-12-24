@@ -132,22 +132,35 @@ The showcase model is visual-only. Preserve the root/body convention, four indep
 
 ## 10. 1989 Ford Bronco II Eddie Bauer 4×4 component target
 
-The selected configuration is a 1989 Bronco II Eddie Bauer 4×4 in the factory two-tone Cabernet Red and Light Sandalwood treatment. It is the 1989 aerodynamic-front-end body, not an earlier 1984–88 nose or the XL Sport trim.
+The selected configuration is a 1989 Bronco II Eddie Bauer 4×4 in Cabernet Red and Light Sandalwood. Use the 1989 aerodynamic front-end body, not the 1984–88 nose or XL Sport trim.
 
-Factory proportion targets from the 1989 brochure:
+### Factory dimensional references
 
-- 94.0-inch wheelbase (2.388 m), 161.9-inch overall length (4.112 m), 68.0-inch body width (1.727 m), and 70.4-inch 4WD overall height (1.788 m).
-- Front/rear tread: 56.7/56.9 inches (1.440/1.445 m). Standard P205/75R15 tyre diameter is approximately 27.1 inches (0.688 m).
-- Keep the compact, upright two-door proportions: the lower doors and rear quarters must remain substantial below the glass; do not cut the wheel arches far above the tyre; the roof must retain the full-height SUV profile.
-- 1989 aero front fascia with paired modest rectangular headlamps in bright surrounds, central bright grille with horizontal/vertical bars and oval emblem, amber indicators, and bright wraparound bumper with a black rub strip.
-- Closed two-door greenhouse with raked windshield, one main door pane per side, rear privacy quarter glass, solid A/B/C pillars, painted roof, roof-side rails, and a framed upright rear window. Keep glass subordinate to the body side, with a substantial rear C-pillar and full lower door panels. Do not add the optional flip-open lower rear glass.
-- Bright low-mounted western swingaway mirrors on distinct mounting stems.
-- Cabernet Red upper body, shaped Light Sandalwood lower side treatment, and two narrow Eddie Bauer accent stripes on each side. The accent follows the mid-bodyside chamfer; the lower panels wrap closely around the correct tyre-sized wheel openings.
-- Rear liftgate with separate lower panel, vertical red/amber/clear rear lamp sections, bright rear step bumper, and the outside swingaway spare carrier with its cargo cover and visible hinge/bracing.
-- Rear window defroster lines and a separate rear wiper arm/blade.
-- Four consistent five-spoke 15×6 cast-aluminium wheel faces, five-lug hubs, P205/75R15 all-season tyres and outlined white-letter sidewall treatment. Wheel track must follow the 56.7/56.9-inch factory tread, not a wide sport-truck stance.
-- No optional roof rack, XL Sport fog lamps, or XL Sport brush/grille guard.
+- Wheelbase: 94.0 in (2.388 m); overall length: 161.9 in (4.112 m).
+- Front/rear overhang: 29.6/38.2 in (0.752/0.970 m).
+- Body width: 68.0 in (1.727 m); 4WD height: 70.4 in (1.788 m).
+- Front/rear tread: 56.7/56.9 in (1.440/1.445 m).
+- Standard P205/75R15 all-season tyre: approximately 27.1 in (0.689 m) diameter; standard 15×6-inch wheel.
+- Unloaded transfer-case ground clearance: 9.3 in (0.236 m); front/rear axle clearance: 7.3/7.4 in (0.185/0.188 m).
+- 4WD approach/departure/breakover angles: 16.1°/15.1°/10.4°.
 
-Primary reference: [1989 Ford Bronco II sales brochure](https://autocatalogarchive.com/wp-content/uploads/2016/08/Ford-Bronco-II-1989.pdf). The brochure identifies the Eddie Bauer two-tone paint and dual stripes, outlined white-letter all-season tyres, cast-aluminium wheels, privacy rear-quarter glass, bright low-mount western swingaway mirrors, outside swingaway spare carrier with cover, and rear-window wiper/washer/defroster. Its dimensions page supplies the factory wheelbase, body width, tread, length and 4WD height, with front/rear/side orthographic drawings. The selected build omits separately listed options and XL Sport-only equipment.
+### Form and construction
 
-The showcase model is visual-only. Preserve the root/body convention, four independent wheel pivots, shared wheel animation, shadow, Bump & Jump reticle, driver-window anchor, actual-mesh component map, owned-resource disposal, and 4,497-triangle ceiling. Do not change shared physics, collision tuning, cup mode, or any other game mode.
+- Build a complete compact two-door SUV volume from one extruded side profile, with real cut-outs for front and rear wheel arches and both side-window apertures. Do not construct the body as a flat slab with windows and fenders attached on top.
+- Preserve the distinctive Bronco II side silhouette: short, gently descending hood; substantially raked windshield; long, nearly flat raised roof; large but proportionate rear privacy window; thick rear C-pillar; angled rear roof/tailgate transition; upright rear body.
+- The body must remain substantial below the glass. Keep both lower doors and rear quarters tall enough to read as SUV sheet metal, not a low sports-truck body.
+- Use P205/75R15 tyres at approximately 27.1 inches diameter and the factory 56.7/56.9-inch track. The tyre sidewall must be visible around a proportionate 15-inch wheel face; do not use a wide low-profile sports-car tyre or oversized alloy face.
+- Show real clearance below the vehicle: transfer case approximately 9.3 inches above ground, axle housings approximately 7.3/7.4 inches, with clear separation from the rocker/body sides. Do not lower the body to the tyre tops or raise it into a lifted-truck stance.
+- 1989 aero nose with a compact rectangular headlamp at each corner, amber indicators below/outboard, a centred divided grille and Ford oval, and a bright wraparound bumper. Do not make the headlights dominate the front face.
+- Windshield glass and its A-pillars must share a consistent rearward rake. The rear hatch glass has a separate, shallower rake and proper frame.
+- Eddie Bauer two-tone body: Cabernet Red upper paint, Light Sandalwood lower side/liftgate accent below the mid-bodyside chamfer, and two fine accent stripes. Shape the lower panels around the actual wheel openings.
+- Bright low-mounted western swingaway mirrors, rear privacy quarter glass, rear-window wiper/washer/defroster, vertical rear lamps, outside swingaway spare with cargo cover, and rear step bumper.
+- Omit XL Sport-only fog lamps, grille guard, deep-dish wheels and flip-open rear glass.
+
+### Runtime and verification requirements
+
+The model remains showcase-only. Preserve four independent wheel pivots, the shared steering/spin animation contract, shadow, Bump & Jump reticle, driver-window anchor, component map and owned-resource disposal. Keep the existing shared physics and every game mode unchanged. Keep the 4,497-triangle ceiling.
+
+Automated checks must measure the factory body width, roof height relative to tyre contact, front/rear track, tyre dimensions, transfer-case clearance, wheel-arch cut-outs, side-window cut-outs, windshield/rear-glass angles, headlamp proportions, wheel animation and unchanged shared physics.
+
+Primary references: [1989 Ford Bronco II factory brochure](https://autocatalogarchive.com/wp-content/uploads/2016/08/Ford-Bronco-II-1989.pdf), particularly its Eddie Bauer pages and dimensions/side/front/rear drawings on page 14; [1989 brochure dimensions table](https://kurumacatalog.com/wp-content/uploads/2021/01/1989_Ford_Bronco_catalog.pdf#page=14).
