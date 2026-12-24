@@ -34,6 +34,7 @@ function beam(parent, name, start, end, width, depth, material) {
 }
 
 function quad(parent, name, points, material) {
+  material.side = THREE.DoubleSide;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
