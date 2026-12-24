@@ -239,7 +239,7 @@ export class EnvironmentScenery {
     this.horizonParent = horizonParent;
     this.ringLength = Math.max(
       CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
-      PROP_COUNT * PROP_SPACING + 100
+      PROP_COUNT * PROP_SPACING
     );
     this.dummy = new THREE.Object3D();
     this.distance = 0;
