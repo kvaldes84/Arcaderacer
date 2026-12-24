@@ -307,6 +307,8 @@ function checkRoadsideBarrierCollision() {
   assert.match(track, /createAsphaltTexture\(\)/, 'road surface uses a repeating asphalt grain texture');
   assert.match(track, /setAttribute\('uv'/, 'road geometry supplies texture coordinates');
   assert.match(track, /new EnvironmentScenery/);
+  assert.match(track, /environmentScenery\?\.refreshRoadAlignment\(\)/,
+    'temporary road-path changes also refresh roadside scenery alignment');
   assert.match(environmentScenery, /function makeHorizonProfile/);
   assert.match(environmentScenery, /'palm'/);
   assert.match(environmentScenery, /'cactus'/);
