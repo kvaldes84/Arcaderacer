@@ -8,11 +8,11 @@ import { createBroncoII } from './BroncoIIEddieBauer.js';
 export const VEHICLE_SELECTION_STORAGE_KEY = 'arcaderacer-selected-player-vehicle';
 
 export const VEHICLE_CATALOG = Object.freeze([
-  Object.freeze({ id: 'default', name: 'DEFAULT VEHICLE', create: () => createCar(CONFIG.COLORS.PLAYER, 0) }),
+  Object.freeze({ id: 'default', name: 'MAIN', create: () => createCar(CONFIG.COLORS.PLAYER, 0) }),
   Object.freeze({ id: 'iroc', name: 'IROC', create: () => createIROC() }),
-  Object.freeze({ id: 'f40', name: '1988 FERRARI F40', create: () => createFerrariF40() }),
-  Object.freeze({ id: 'mustang', name: '1989 MUSTANG GT 5.0', create: () => createMustangGT50() }),
-  Object.freeze({ id: 'bronco2', name: '1989 BRONCO II EDDIE BAUER 4×4', create: () => createBroncoII() })
+  Object.freeze({ id: 'f40', name: 'F40', create: () => createFerrariF40() }),
+  Object.freeze({ id: 'mustang', name: 'GT', create: () => createMustangGT50() }),
+  Object.freeze({ id: 'bronco2', name: 'BRONCO II', create: () => createBroncoII() })
 ]);
 
 const VEHICLE_IDS = new Set(VEHICLE_CATALOG.map(vehicle => vehicle.id));
