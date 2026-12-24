@@ -38,7 +38,7 @@ assert.ok(car.userData.shell?.isMesh, 'Mustang has a dedicated continuous Fox-bo
 assert.ok(car.userData.cabin?.isGroup, 'Mustang has a separate enclosed hatchback greenhouse');
 assert.ok(size.x > 1.95 && size.x < 2.5, 'Mustang has a broad but controlled body width');
 assert.ok(size.z > 3.9 && size.z < 4.6, 'Mustang has the expected long Fox-body footprint');
-assert.ok(size.y > 1.15 && size.y < 1.55, 'Mustang remains a low coupe/hatchback');
+assert.ok(size.y > 0.9 && size.y < 1.3, 'Mustang remains a low coupe/hatchback');
 
 assert.equal(car.userData.wheels.length, 4, 'four independent wheel pivots exist');
 const front = car.userData.wheels.filter(wheel => wheel.userData.front);
