@@ -464,7 +464,9 @@ export function createBroncoII() {
     color: 0x10121d, transparent: true, opacity: 0.29, depthWrite: false
   });
   ownedMaterials.push(shadowMaterial);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.72, 24), shadowMaterial);
+  const shadowGeometry = new THREE.CircleGeometry(1.72, 24);
+  ownedGeometries.push(shadowGeometry);
+  const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
   shadow.name = 'bronco-ground-shadow';
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
