@@ -7,8 +7,11 @@ const HIDDEN_SCALE = 0.001;
 const COAST_SEGMENT_LENGTH = 60;
 const COAST_SEGMENT_COUNT = 64;
 const CITY_BLOCK_COUNT = 160;
+const COAST_SHORE_OFFSET = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
+const COAST_BEACH_WIDTH = 48;
+const COAST_SEA_LEVEL = 0;
+const COAST_CLIFF_THRESHOLD = 1.5;
 const COAST_OCEAN_WIDTH = 180;
-const COAST_OCEAN_OFFSET = CONFIG.ROAD.BARRIER_CENTER + 24 + 24 + COAST_OCEAN_WIDTH / 2;
 const ENVIRONMENT_DEFINITIONS = Object.freeze([
   {
     id: 'coast',
@@ -436,8 +439,8 @@ export class EnvironmentScenery {
     const positions = [];
     const indices = [];
     const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
-    const seaLevel = 0;
-    const cliffThreshold = 1.5;
+    const seaLevel = COAST_SEA_LEVEL;
+    const cliffThreshold = COAST_CLIFF_THRESHOLD;
     for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
       const centerZ = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
         COAST_SEGMENT_LENGTH / 2;
@@ -483,10 +486,10 @@ export class EnvironmentScenery {
     if (!force && segmentIndex === coast.segmentIndex) return;
     coast.segmentIndex = segmentIndex;
 
-    const shoreOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
-    const beachWidth = 48;
-    const seaLevel = 0;
-    const cliffThreshold = 1.5;
+    const shoreOffset = COAST_SHORE_OFFSET;
+    const beachWidth = COAST_BEACH_WIDTH;
+    const seaLevel = COAST_SEA_LEVEL;
+    const cliffThreshold = COAST_CLIFF_THRESHOLD;
     const oldBeach = coast.beach.geometry;
     const oldCliff = coast.cliff.geometry;
     const oldOcean = coast.ocean.geometry;
@@ -579,9 +582,25 @@ export class EnvironmentScenery {
     const archetypeIndex = this.selectArchetype(environment, hash01(seed));
     const archetype = environment.archetypes[archetypeIndex];
     const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
-    prop.side = this.activeIndex === 0 ? -1 : (hash01(seed + 31) < 0.5 ? -1 : 1);
+    // Coast scenery frames both sides of the road. The negative side is the
+    // shoreline side, so keep those props entirely inside the beach band.
+    // Alternating coast slots guarantees the opposite side is never barren.
+    prop.side = this.activeIndex === 0
+      ? (prop.slot % 2 === 0 ? -1 : 1)
+      : (hash01(seed + 31) < 0.5 ? -1 : 1);
     prop.offset = archetype.offset[0] +
       hash01(seed + 47) * (archetype.offset[1] - archetype.offset[0]);
+    if (this.activeIndex === 0 && prop.side < 0) {
+      const horizontalFootprint = Math.max(
+        Math.abs(archetype.geometry.boundingBox.min.x),
+        Math.abs(archetype.geometry.boundingBox.max.x),
+        Math.abs(archetype.geometry.boundingBox.min.z),
+        Math.abs(archetype.geometry.boundingBox.max.z)
+      ) * size;
+      const beachSafeMaximum = COAST_SHORE_OFFSET + COAST_BEACH_WIDTH -
+        horizontalFootprint - 1.5;
+      prop.offset = Math.min(prop.offset, beachSafeMaximum);
+    }
     prop.archetypeIndex = archetypeIndex;
     prop.size = size;
     prop.rotation = (hash01(seed + 61) - 0.5) * 0.28;
