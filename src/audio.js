@@ -13,7 +13,9 @@ export class AudioEngine {
     this.musicNoiseBuffer = null;
     this.musicNextLoopTime = 0;
     this.musicTempo = 160;
-    this.musicLoopBars = 128;
+    this.musicLoopBars = 32;
+    this.legacyMusicLoopBars = 128;
+    this.musicUseLegacy = false;
     this.musicLoopDuration = this.musicLoopBars * 4 * 60 / this.musicTempo;
     this.musicBarIndex = 0;
     this.musicNextBarTime = 0;
@@ -64,7 +66,7 @@ export class AudioEngine {
     this.musicBus.gain.setTargetAtTime(0.34, this.context.currentTime, 0.16);
     this.musicBus.connect(this.master);
     this.musicActive = true;
-    this.musicBarIndex = 0;
+    this.musicBarIndex = this.musicUseLegacy ? 0 : -2;
     this.musicNextBarTime = this.context.currentTime + 0.12;
     this.scheduleMusicAhead();
   }
@@ -73,15 +75,161 @@ export class AudioEngine {
     if (!this.musicActive || !this.context) return;
     const horizon = this.context.currentTime + 1.35;
     const barDuration = 4 * 60 / this.musicTempo;
+    const loopBars = this.musicUseLegacy ? this.legacyMusicLoopBars : this.musicLoopBars;
     while (this.musicNextBarTime < horizon) {
       this.scheduleMusicBar(this.musicNextBarTime, this.musicBarIndex);
       this.musicNextBarTime += barDuration;
-      this.musicBarIndex = (this.musicBarIndex + 1) % this.musicLoopBars;
+      this.musicBarIndex++;
+      if (this.musicBarIndex >= loopBars) this.musicBarIndex = 0;
     }
     this.musicTimer = setTimeout(() => this.scheduleMusicAhead(), 180);
   }
 
   scheduleMusicBar(startTime, bar) {
+    if (this.musicUseLegacy) {
+      this.scheduleLegacyMusicBar(startTime, bar);
+      return;
+    }
+    if (bar < 0) {
+      this.scheduleMusicIntroBar(startTime, bar + 2);
+      return;
+    }
+
+    const beat = 60 / this.musicTempo;
+    const eighth = beat / 2;
+    const loopBar = bar % this.musicLoopBars;
+    const section = loopBar < 8 ? 'A' : loopBar < 16 ? 'A_PRIME' : loopBar < 24 ? 'B' : 'TURNAROUND';
+    const barInSection = loopBar % 8;
+    const chordProgressions = {
+      A: [40, 36, 43, 47],
+      A_PRIME: [40, 36, 43, 47],
+      B: [36, 38, 40, 47],
+      TURNAROUND: [40, 36, 43, 47]
+    };
+    const chordRoot = chordProgressions[section][Math.floor(barInSection / 2)];
+    const chordVoicings = {
+      40: [52, 55, 59, 64], // Em7
+      36: [48, 52, 55, 59], // Cmaj7
+      43: [50, 55, 59, 62], // G6
+      38: [50, 54, 57, 62], // Dsus2 colour
+      47: [47, 51, 54, 57]  // B7 dominant turnaround
+    };
+    const chord = chordVoicings[chordRoot];
+    const isFinalBar = loopBar === this.musicLoopBars - 1;
+
+    // Continuous four-on-the-floor drums: no breakdown or kick-less bars.
+    for (let beatIndex = 0; beatIndex < 4; beatIndex++) {
+      this.playMusicKick(startTime + beatIndex * beat);
+    }
+    for (const beatIndex of [1, 3]) {
+      this.playMusicNoise(startTime + beatIndex * beat, 0.085, 0.060, 1850);
+    }
+    for (let eighthIndex = 0; eighthIndex < 8; eighthIndex++) {
+      this.playMusicNoise(startTime + eighthIndex * eighth, 0.035,
+        eighthIndex % 2 === 0 ? 0.014 : 0.020, 7900);
+    }
+
+    // Quiet sustained chord colour leaves the midrange lead in front.
+    for (const note of chord) {
+      this.playMusicNote(note, startTime, beat * 3.72, 'triangle', 0.008, 1050);
+    }
+
+    // Bass alternates root, fifth and octave movement on the offbeats.
+    const bassPattern = section === 'A_PRIME'
+      ? [0, 7, 12, 7, 0, 10, 7, 12]
+      : section === 'B'
+        ? [0, 7, 10, 7, 12, 7, 10, 7]
+        : [0, 7, 0, 12, 0, 7, 10, 7];
+    for (let eighthIndex = 0; eighthIndex < 8; eighthIndex++) {
+      const midi = chordRoot - 12 + bassPattern[eighthIndex];
+      this.playMusicNote(midi, startTime + eighthIndex * eighth,
+        eighth * 0.78, 'sawtooth', eighthIndex % 2 ? 0.040 : 0.030, 520);
+    }
+
+    // A four-bar original hook: mid-register, stepwise with a few clear leaps.
+    const hookPhrases = [
+      [67, 71, 76, 79, 76, 74, 71, 69],
+      [67, 71, 74, 76, 79, 76, 74, 71],
+      [69, 72, 76, 79, 81, 79, 76, 72],
+      [71, 74, 79, 83, 81, 79, 74, 71]
+    ];
+    const liftPhrases = [
+      [72, 76, 79, 83, 81, 79, 76, 74],
+      [74, 78, 81, 86, 83, 81, 78, 76],
+      [76, 79, 83, 86, 88, 86, 83, 79],
+      [74, 78, 81, 86, 83, 81, 78, 74]
+    ];
+    const phraseIndex = Math.floor(barInSection / 2) % 4;
+    const phrase = section === 'B' ? liftPhrases[phraseIndex] : hookPhrases[phraseIndex];
+    for (let eighthIndex = 0; eighthIndex < 8; eighthIndex++) {
+      let note = phrase[eighthIndex];
+      if (section === 'A_PRIME' && eighthIndex === 7) note -= 2;
+      if (section === 'TURNAROUND' && barInSection >= 6 && eighthIndex >= 6) note += 2;
+      const noteTime = startTime + eighthIndex * eighth;
+      const noteLength = eighth * (eighthIndex === 3 || eighthIndex === 7 ? 0.48 : 0.68);
+      this.playMusicNote(note, noteTime, noteLength, 'square', 0.043, 2350);
+    }
+
+    // Counter-arpeggio enters in A-prime and returns during the turnaround.
+    if (section === 'A_PRIME' || section === 'TURNAROUND') {
+      const arp = [chord[0] + 12, chord[2] + 12, chord[1] + 12, chord[3] + 12];
+      for (let eighthIndex = 0; eighthIndex < 8; eighthIndex++) {
+        if (eighthIndex % 2 === 0) {
+          this.playMusicNote(arp[(eighthIndex + barInSection) % 4],
+            startTime + eighthIndex * eighth, eighth * 0.42,
+            'triangle', 0.016, 3200);
+        }
+      }
+    }
+
+    // Two-bar turnaround: B7 remains audible through the final bar and
+    // resolves directly to E minor on the next loop's first downbeat.
+    if (isFinalBar) {
+      for (let sixteenth = 0; sixteenth < 16; sixteenth++) {
+        if (sixteenth % 2 === 0) {
+          this.playMusicNoise(startTime + 3 * beat + sixteenth * (beat / 16),
+            0.042, 0.018 + sixteenth * 0.0015, 2200 + sixteenth * 170);
+        }
+      }
+    } else if (loopBar % 8 === 7) {
+      for (let sixteenth = 0; sixteenth < 8; sixteenth++) {
+        if (sixteenth % 2 === 0) {
+          this.playMusicNoise(startTime + 3 * beat + sixteenth * (beat / 16),
+            0.040, 0.020, 2300 + sixteenth * 180);
+        }
+      }
+    }
+  }
+
+  scheduleMusicIntroBar(startTime, introBar) {
+    const beat = 60 / this.musicTempo;
+    const eighth = beat / 2;
+    // Two-bar pickup. The recognizable hook fragment arrives during bar 2,
+    // before the 32-bar loop begins; the intro is never repeated on loopback.
+    for (let beatIndex = 0; beatIndex < 4; beatIndex++) {
+      this.playMusicKick(startTime + beatIndex * beat);
+    }
+    this.playMusicNote(40, startTime, beat * 3.8, 'sawtooth', 0.035, 500);
+    if (introBar === 0) {
+      for (let beatIndex = 1; beatIndex < 4; beatIndex++) {
+        this.playMusicNoise(startTime + beatIndex * beat, 0.07, 0.035, 2100);
+      }
+      this.playMusicNote(64, startTime + beat * 2, beat * 0.8, 'square', 0.025, 1800);
+      this.playMusicNote(67, startTime + beat * 3, beat * 0.8, 'square', 0.028, 1900);
+    } else {
+      for (let sixteenth = 0; sixteenth < 16; sixteenth++) {
+        if (sixteenth >= 8) {
+          this.playMusicNoise(startTime + sixteenth * (beat / 4), 0.035,
+            0.018 + (sixteenth - 8) * 0.006, 2200 + sixteenth * 140);
+        }
+      }
+      const hookPickup = [67, 71, 76, 79];
+      hookPickup.forEach((note, index) => this.playMusicNote(note,
+        startTime + index * eighth, eighth * 0.72, 'square', 0.042, 2200));
+    }
+  }
+
+  scheduleLegacyMusicBar(startTime, bar) {
     const beat = 60 / this.musicTempo;
     const eighth = beat / 2;
     const sixteenth = beat / 4;
@@ -97,7 +245,7 @@ export class AudioEngine {
       [48, 52, 55, 58]  // C7, leading back to F minor
     ];
     const chord = chordVoicings[chordIndex];
-    const isSeamBar = bar === this.musicLoopBars - 1;
+    const isSeamBar = bar === this.legacyMusicLoopBars - 1;
     const isOpeningBar = bar === 0;
 
     // The first and last bars are intentionally identical: kick on all
