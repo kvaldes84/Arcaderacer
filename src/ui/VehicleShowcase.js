@@ -229,7 +229,8 @@ export class VehicleShowcase {
     this.geometryCameras.front.up.set(0, 1, 0);
     this.geometryCameras.front.lookAt(0, 0.66, 0);
     this.geometryCameras.top.position.set(0, 12, 0);
-    this.geometryCameras.top.up.set(0, 0, -1);
+    // Orient the plan view lengthwise across its landscape viewport.
+    this.geometryCameras.top.up.set(1, 0, 0);
     this.geometryCameras.top.lookAt(0, 0.66, 0);
   }
 
