@@ -188,7 +188,7 @@ assert.ok(highScoresControllerSource.includes('cycleLetter') && highScoresContro
 assert.ok(highScoresServiceSource.includes('SUBMISSION_QUEUE_KEY') && highScoresServiceSource.includes('HIGH_SCORES_REFRESH_INTERVAL_MS'), 'Client should cache boards and queue failed submissions');
 assert.ok(highScoresCss.includes('high-score-road') && highScoresCss.includes('prefers-reduced-motion'), 'Leaderboard animation must have a reduced-motion path');
 assert.ok(highScoresWorkerSource.includes('Access-Control-Allow-Origin') && highScoresWorkerSource.includes('MAX_BODY_BYTES'), 'Worker should enforce CORS and request-size limits');
-assert.ok(highScoresWrangler.includes('name = "arcaderacer-api"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
+assert.ok(highScoresWrangler.includes('name = "arcaderacer"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
 assert.ok(packageJson.scripts.test.includes('high-scores-worker-check.js'), 'npm test should run the local Worker integration suite');
 assert.ok(worker.includes('neon-run-shell-v40'), 'Service worker cache should be invalidated for the new client modules');
 
