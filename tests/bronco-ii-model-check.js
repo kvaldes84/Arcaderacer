@@ -131,6 +131,18 @@ assert.ok(boundsOf(named(car, 'bronco-windshield-glass')[0]).max.z > 0.44,
   'windshield glazing sits ahead of the painted shell face instead of being covered by it');
 assert.ok(boundsOf(named(car, 'bronco-rear-window-glass')[0]).max.z < -1.99,
   'rear glazing sits outside the rear body face instead of being covered by it');
+const windshieldRay = new THREE.Raycaster();
+windshieldRay.set(new THREE.Vector3(0,1.45,1.20),new THREE.Vector3(0,0,-1));
+windshieldRay.far=0.90;
+const windshieldShellHits=windshieldRay.intersectObject(car.userData.shell,false);
+if (windshieldShellHits.length) {
+  const g=car.userData.shell.geometry, p=g.attributes.position, h=windshieldShellHits[0], base=h.faceIndex*3;
+  console.log('WINDSHIELD OFFENDING TRIANGLE',JSON.stringify({point:h.point.toArray(),vertices:[0,1,2].map(j=>[p.getX(base+j),p.getY(base+j),p.getZ(base+j)]),normal:[h.face.normal.x,h.face.normal.y,h.face.normal.z]}));
+}
+assert.equal(windshieldShellHits.length,0,
+  'no painted body-shell panel protrudes through the front windshield');
+assert.ok(windshieldRay.intersectObject(named(car,'bronco-windshield-glass')[0],false).length>0,
+  'the windshield glass remains visible after removing the shell panel');
 assert.equal(named(car, 'bronco-front-door-glass').length, 2);
 assert.equal(named(car, 'bronco-rear-privacy-quarter-glass').length, 2);
 assert.ok(sideWindowHeight('bronco-front-door-glass') >= 0.46 &&

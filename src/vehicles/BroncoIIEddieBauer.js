@@ -111,6 +111,54 @@ function extrudeBody(shape, owned) {
   owned.push(g);
   return g;
 }
+// Remove the red body-shell face that closes the windshield opening.
+// The side-profile extrusion otherwise creates a solid panel across the
+// windshield plane, behind the separate glass mesh.
+function removeWindshieldShellFace(geometry) {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry;
+  const attributes = source.attributes;
+  const kept = Object.fromEntries(Object.keys(attributes).map(key => [key, []]));
+  const position = attributes.position;
+  for (let i = 0; i < position.count; i += 3) {
+    const ys = [0,1,2].map(j => position.getY(i+j));
+    const zs = [0,1,2].map(j => position.getZ(i+j));
+    const centerY = (ys[0]+ys[1]+ys[2])/3;
+    const centerZ = (zs[0]+zs[1]+zs[2])/3;
+    const expectedY = 1.19 + (0.90 - centerZ) * (0.66 / 0.52);
+    const ax = position.getX(i), ay = position.getY(i), az = position.getZ(i);
+    const abx = position.getX(i+1)-ax, aby = position.getY(i+1)-ay, abz = position.getZ(i+1)-az;
+    const acx = position.getX(i+2)-ax, acy = position.getY(i+2)-ay, acz = position.getZ(i+2)-az;
+    const nx = aby*acz-abz*acy, ny = abz*acx-abx*acz, nz = abx*acy-aby*acx;
+    const normalLength = Math.hypot(nx,ny,nz) || 1;
+    const xs = [0,1,2].map(j => position.getX(i+j));
+    const occupiesWindshieldOpening = [0,1,2].every(j =>
+      ys[j] > 1.15 && ys[j] < 1.90 && zs[j] > 0.35 && zs[j] < 0.96
+    );
+    const spansWindshieldWidth = Math.min(...xs) < -0.80 && Math.max(...xs) > 0.80;
+    const windshieldFace = occupiesWindshieldOpening && spansWindshieldWidth &&
+      Math.abs(nx/normalLength) < 0.05;
+    if (windshieldFace) continue;
+    for (const [key, attribute] of Object.entries(attributes)) {
+      for (let j = 0; j < 3; j++) {
+        for (let k = 0; k < attribute.itemSize; k++) {
+          kept[key].push(attribute.array[(i+j)*attribute.itemSize+k]);
+        }
+      }
+    }
+  }
+  const result = new THREE.BufferGeometry();
+  for (const [key, values] of Object.entries(kept)) {
+    const attribute = attributes[key];
+    result.setAttribute(key, new THREE.BufferAttribute(
+      new attribute.array.constructor(values), attribute.itemSize, attribute.normalized
+    ));
+  }
+  result.computeBoundingBox();
+  result.computeBoundingSphere();
+  if (source !== geometry) source.dispose();
+  return result;
+}
+
 function sideSurface(shape, side, offset, owned) {
   const g = new THREE.ShapeGeometry(shape, 8);
   const p = g.getAttribute('position');
@@ -224,7 +272,9 @@ export function createBroncoII() {
   m.paint.side=THREE.DoubleSide;
   m.lower.side=THREE.DoubleSide;
   m.glass.side=THREE.DoubleSide;
-  const shell=new THREE.Mesh(extrudeBody(bodyProfile(),ownedGeometries),m.paint);
+  const shellGeometry=removeWindshieldShellFace(extrudeBody(bodyProfile(),ownedGeometries));
+  ownedGeometries.push(shellGeometry);
+  const shell=new THREE.Mesh(shellGeometry,m.paint);
   shell.name='bronco-main-body-shell';
   body.add(shell);
 
@@ -282,7 +332,7 @@ export function createBroncoII() {
   beam(body,'bronco-windshield-cowl',[-0.78,1.18,0.95],[0.78,1.18,0.95],0.04,0.05,m.dark);
   beam(body,'bronco-rear-roof-header',[-0.76,1.84,-1.70],[0.76,1.84,-1.70],0.07,0.08,m.paint);
 
-  box(body,'bronco-interior-cabin-backdrop',m.dark,[0,1.43,-0.48],[1.46,0.50,2.40]);
+  box(body,'bronco-interior-cabin-backdrop',m.dark,[0,1.43,-0.64],[1.46,0.50,2.40]);
   box(body,'bronco-interior-floor',m.black,[0,1.12,-0.36],[1.45,0.08,2.80]);
   for(const side of [-1,1]) beam(body,'bronco-front-windshield-wiper',[side*0.58,1.195,0.96],[side*0.16,1.195,1.02],0.015,0.015,m.dark);
 
