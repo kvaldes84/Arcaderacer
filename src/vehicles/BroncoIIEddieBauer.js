@@ -332,14 +332,14 @@ export function createBroncoII() {
       [side * 0.76, 1.82, 0.10], 0.09, 0.10, mats.paint);
     beam(cabin, 'bronco-c-pillar', [side * 0.87, 1.18, -1.28],
       [side * 0.76, 1.82, -1.28], 0.18, 0.15, mats.paint);
-    beam(cabin, 'bronco-roof-side-rail', [side * 0.71, 1.83, 0.36],
-      [side * 0.75, 1.83, -1.40], 0.075, 0.085, mats.paint);
+    beam(cabin, 'bronco-roof-side-rail', [side * 0.71, 1.78, 0.36],
+      [side * 0.75, 1.78, -1.40], 0.075, 0.12, mats.paint);
     beam(cabin, 'bronco-side-window-beltline', [side * 0.87, 1.18, 0.86],
       [side * 0.87, 1.18, -1.28], 0.045, 0.055, mats.dark);
   }
 
-  beam(cabin, 'bronco-windshield-header', [-0.71, 1.75, 0.36],
-    [0.71, 1.75, 0.36], 0.06, 0.08, mats.paint);
+  beam(cabin, 'bronco-windshield-header', [-0.71, 1.80, 0.36],
+    [0.71, 1.80, 0.36], 0.06, 0.10, mats.paint);
   beam(cabin, 'bronco-rear-roof-header', [-0.75, 1.84, -1.40],
     [0.75, 1.84, -1.40], 0.07, 0.08, mats.paint);
   beam(cabin, 'bronco-windshield-cowl', [-0.80, 1.18, 0.86],
