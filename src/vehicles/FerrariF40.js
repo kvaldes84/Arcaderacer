@@ -325,6 +325,12 @@ export function createFerrariF40() {
   root.add(jumpTarget);
 
   const driverWindowAnchor = new THREE.Vector3(-0.88, 0.92, 0.18);
+  const externalComponents = {};
+  root.traverse(object => {
+    if (!object.name.startsWith('f40-')) return;
+    const key = object.name.replace(/^f40-/, '').replace(/-\\d+$/, '');
+    (externalComponents[key] ||= []).push(object);
+  });
   root.userData = {
     wheels, body, cabin, shell, shadow, jumpTarget,
     shadowBaseY: shadow.position.y,
@@ -332,6 +338,7 @@ export function createFerrariF40() {
     shadowBaseOpacity: shadow.material.opacity,
     motion: { phase: 0, lastSpeed: 0 },
     driverWindowAnchor,
+    externalComponents,
     vehicleName: '1988 Ferrari F40',
     rootGroundOffset: CONFIG.CAR.ROOT_GROUND_OFFSET,
     brakeLights: [],
