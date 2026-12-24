@@ -79,6 +79,14 @@ assert.equal(named(car, 'bronco-outlined-white-letter-sidewall-ring').length, 8,
   'outlined white-letter sidewall treatment is repeated on both sides of all four tyres');
 assert.equal(named(car, 'bronco-front-wheel-arch-lip').length, 2);
 assert.equal(named(car, 'bronco-rear-wheel-arch-lip').length, 2);
+assert.ok(named(car, 'bronco-front-wheel-arch-lip').every(mesh =>
+  Math.abs(Math.abs(mesh.position.x) - 0.87) < 1e-9),
+  'front arch lips sit on the narrowed body side instead of inside the tyre');
+assert.ok(named(car, 'bronco-rear-wheel-arch-lip').every(mesh =>
+  Math.abs(Math.abs(mesh.position.x) - 0.87) < 1e-9),
+  'rear arch lips sit on the narrowed body side instead of inside the tyre');
+assert.ok(Math.abs((CONFIG.CAR.WHEEL_CENTER_Y - 0.02) - 0.345 - 0.065) < 1e-9,
+  '27.1-inch tyre radius keeps the original showroom ground contact without changing shared settings');
 
 assert.equal(named(car, 'bronco-front-headlamp-lens').length, 2,
   'the 1989 aero front end has two separate rectangular headlamp lenses');
