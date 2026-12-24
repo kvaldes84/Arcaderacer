@@ -816,8 +816,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .location-preview-art::after{
   content:"";
   position:absolute;
-  left:36%;right:36%;bottom:-22%;
-  height:78%;
+  left:36%;right:36%;
+  top:84%;bottom:-22%;
   background:linear-gradient(90deg,#202a3a 0 47%,#f4d18c 48% 49%,#202a3a 50% 100%);
   clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);
   filter:drop-shadow(0 0 12px #1119);
@@ -911,7 +911,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   clip-path:polygon(0 74%,16% 40%,27% 62%,40% 15%,52% 58%,65% 27%,78% 68%,90% 39%,100% 65%,100% 100%,0 100%);
 }
 .location-card-art::after{
-  content:"";position:absolute;left:40%;right:40%;bottom:-35%;height:85%;
+  content:"";position:absolute;left:40%;right:40%;top:90%;bottom:-35%;
   background:linear-gradient(90deg,#202a3a 0 47%,#f4d18c 48% 49%,#202a3a 50% 100%);
   clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);
 }
