@@ -1411,15 +1411,7 @@ function checkVehicleAndSceneryGroundContact() {
     CONFIG.CAR.WHEEL_CENTER_Y - CONFIG.CAR.WHEEL_RADIUS;
   approx(wheelBottom, CONFIG.ROAD.SURFACE_HALF_THICKNESS);
   approx(CONFIG.ROAD.SURFACE_THICKNESS / 2, CONFIG.ROAD.SURFACE_HALF_THICKNESS);
-  const groundY = -CONFIG.ROAD.SURFACE_HALF_THICKNESS;
-  approx(groundY + CONFIG.ROAD.SURFACE_HALF_THICKNESS, 0);
-  approx(groundY + CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2 -
-    CONFIG.SCENERY.TREE_TRUNK_HEIGHT / 2, groundY);
-  approx(groundY + CONFIG.SCENERY.ROCK_RADIUS - CONFIG.SCENERY.ROCK_RADIUS, groundY);
-  approx(groundY + CONFIG.SCENERY.BUILDING_HEIGHT / 2 -
-    CONFIG.SCENERY.BUILDING_HEIGHT / 2, groundY);
-  approx(groundY + CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2 -
-    CONFIG.SCENERY.SIGN_POLE_HEIGHT / 2, groundY);
+  approx(-CONFIG.ROAD.SURFACE_HALF_THICKNESS + CONFIG.ROAD.SURFACE_HALF_THICKNESS, 0);
 
   const track = readFileSync('src/track.js', 'utf8');
   const environmentScenery = readFileSync('src/EnvironmentScenery.js', 'utf8');
