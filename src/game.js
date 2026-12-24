@@ -712,6 +712,7 @@ export class Game {
 
   updateBumpJump(dt) {
     const controls = this.input.update();
+    const playerBounds = this.player.userData.vehicleBounds;
     const previousJumpPhase = this.bumpJumpLastPhase || 'ground';
     const jumpMotion = this.bumpJumpJump.update(dt, this.physics.speed, controls.jump);
     const jumpPresentation = CONFIG.BUMP_JUMP.PRESENTATION;
@@ -747,7 +748,7 @@ export class Game {
       : controls;
     const result = this.physics.update(dt, {
       ...physicsControls,
-      vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
+      vehicleHalfWidth: playerBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
       impactLateralResponse: CONFIG.BUMP_JUMP.COLLISIONS.IMPACT_LATERAL_RESPONSE
     });
     if (jumpMotion.preserveSpeed !== null) this.physics.speed = jumpMotion.preserveSpeed;
@@ -778,6 +779,8 @@ export class Game {
       previousLateral,
       jumpHeight: jumpMotion.height || 0,
       jumping: !!jumpMotion.inAir,
+      playerHalfLength: playerBounds?.bumpHalfLength ?? CONFIG.TRAFFIC.COLLISION_DISTANCE / 2,
+      playerHalfWidth: playerBounds?.bumpHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH,
       enemies,
       debris: this.bumpJumpDebris
     });
@@ -789,7 +792,6 @@ export class Game {
       this.endBumpJump(roadHazardResult.reason || 'ROAD HAZARD');
       return;
     }
-    const playerBounds = this.player.userData.vehicleBounds;
     const playerState = {
       id: 'bump-player', isPlayer: true,
       z: this.distance, distance: this.distance, prevZ: previousDistance,
