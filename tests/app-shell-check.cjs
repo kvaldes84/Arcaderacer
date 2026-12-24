@@ -181,6 +181,7 @@ const highScoresWorkerSource = read('worker/index.js');
 const highScoresCss = read('src/style.css');
 const highScoresWrangler = read('wrangler.toml');
 assert.ok(html.includes('id="high-scores-button"') && html.includes('id="high-scores"'), 'Title should expose a dedicated High Scores screen');
+assert.ok(highScoresCss.includes('#game{touch-action:pan-y}') && highScoresCss.includes('#start>div{min-height:0;max-height:100%;overflow-y:auto') && highScoresCss.includes('-webkit-overflow-scrolling:touch'), 'Mobile title menu must allow vertical touch scrolling while canvas gestures remain separately controlled');
 assert.ok(html.includes('id="high-score-mode"') && html.includes('id="high-scores-table"'), 'High Scores screen should switch modes and render a leaderboard');
 assert.ok(html.includes('id="high-score-initial-0"') && html.includes('id="high-score-initials-confirm"'), 'Initials entry should provide three cycling letters and confirm');
 assert.ok(game.includes("mode: 'ELIMINATION_CUP'") && game.includes("mode: 'ENDLESS'") && game.includes("mode: 'BUMP_JUMP'"), 'Every gameplay mode should report its final score');
