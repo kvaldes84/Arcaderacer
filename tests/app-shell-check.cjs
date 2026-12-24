@@ -45,6 +45,7 @@ assert.ok(game.includes('playerVehicleBounds: this.player.userData.vehicleBounds
 assert.ok(read('src/traffic.js').includes('setPlayerBounds(bounds)') && game.includes('this.traffic.setPlayerBounds(this.player.userData.vehicleBounds)'), 'Endless traffic collision and planning use the selected player vehicle bounds on startup and selection changes');
 assert.ok(raceSim.includes('vehicleHalfLength(a) + vehicleHalfLength(b)') && raceSim.includes('vehicleHalfWidth(a) + vehicleHalfWidth(b)'), 'Cup racer contacts use each model envelope rather than one global default box');
 assert.ok(game.includes('playerBounds?.bumpHalfLength') && game.includes('playerBounds?.bumpHalfWidth') && game.includes('playerBounds?.bumpHeight'), 'Bump & Jump player hitbox uses the selected model length, width, and height');
+assert.ok(read('src/bump-jump/BumpJumpRoadSystem.js').includes('playerHalfLength = CONFIG.TRAFFIC.COLLISION_DISTANCE / 2') && game.includes('playerHalfLength: playerBounds?.bumpHalfLength'), 'Bump & Jump road hazard hitboxes use the selected model footprint');
 assert.ok(game.includes('vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth'), 'Endless and Bump & Jump road barriers use the selected model width');
 assert.ok(bumpEnemies.includes('const modelBounds = vehicleModelId ? model.userData.vehicleBounds : null'), 'Bump & Jump model-based opponents use their rendered geometry for collision bounds');
 
