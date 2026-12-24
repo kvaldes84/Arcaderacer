@@ -57,8 +57,8 @@ assert.ok(wheels.every(pivot =>
   pivot.userData.front === (pivot.position.z > 0) &&
   pivot.userData.wheelRadius === CONFIG.CAR.WHEEL_RADIUS),
   'all wheels use the established tire and pivot structure');
-assert.ok(wheels.every(pivot => pivot.userData.tire.children.length === 7),
-  'each wheel uses the same hub, rim and five simple spokes');
+assert.ok(wheels.every(pivot => pivot.userData.tire.children.length === 6),
+  'each wheel uses the same hub and five simple spokes without extra rim detailing');
 
 assert.ok(irocBounds.size.z > irocBounds.size.x,
   'the model has a sports-coupe lengthwise silhouette');
@@ -89,8 +89,8 @@ assert.ok(named.includes('front-wheel-pivot') === false,
 
 assert.ok(!('geometryProfile' in data) && !('geometryTargets' in data) && !('geometryCheck' in data),
   'IROC does not carry the old station model, fixed ratio targets, or geometry review metadata');
-assert.ok(report.triangles < 3598,
-  'the simplified IROC model uses fewer triangles than the audited default car');
+assert.ok(report.triangles < 3000,
+  'the simplified IROC model stays substantially lighter than the audited default car');
 assert.ok(report.materialTypes.includes('MeshStandardMaterial') &&
   report.materialTypes.includes('MeshBasicMaterial'),
   'model uses the same material families as the existing player cars');
