@@ -128,3 +128,22 @@ The selected configuration is the 1989 model-year Fox-body Mustang GT 5.0, three
 Factory reference: [1989 Ford Mustang sales brochure](https://xr793.com/wp-content/uploads/2016/10/1989-Ford-Mustang.pdf). The GT equipment list identifies flush aerodynamic halogen headlamps, round Hella fog lamps, GT front air dam, flared rocker mouldings with spats, louvered wraparound taillamps, 16-spoke cast-aluminum wheels, and the hatchback wing with integrated stop lamp. The brochure's GT page shows the hatchback and the 5.0-litre High Output V8. Use the hatchback illustration/photos as the visual target, not the convertible.
 
 The showcase model is visual-only. Preserve the root/body convention, four independent wheel pivots, shared wheel animation, shadow, Bump & Jump reticle, driver-window anchor, actual-mesh component map, and 4,497-triangle ceiling. Do not change shared physics, collision tuning, cup mode, or any other game mode.
+
+
+## 10. 1989 Ford Bronco II Eddie Bauer 4×4 component target
+
+The selected configuration is a 1989 Bronco II Eddie Bauer 4×4 in the factory two-tone Cabernet Red and Light Sandalwood treatment. It is the 1989 aerodynamic-front-end body, not an earlier 1984–88 nose or the XL Sport trim.
+
+- Compact, upright two-door SUV proportions: short front overhang, squared hood and fenders, upright tail, broad wheel openings and a full-height roof.
+- 1989 aero front fascia with paired rectangular headlamps in bright surrounds, central bright grille with horizontal/vertical bars and oval emblem, amber indicators, and bright wraparound bumper with a black rub strip.
+- Closed two-door greenhouse with raked windshield, one main door pane per side, large rear privacy quarter glass, solid A/B/C pillars, painted roof, roof-side rails, and a framed upright rear window. Do not add the optional flip-open lower rear glass.
+- Bright low-mounted western swingaway mirrors on distinct mounting stems.
+- Cabernet Red upper body, shaped Light Sandalwood lower side treatment, and two narrow Eddie Bauer accent stripes on each side. Keep the lower panels clear of the tyres and wheel openings.
+- Rear liftgate with separate lower panel, vertical red/amber/clear rear lamp sections, bright rear step bumper, and the outside swingaway spare carrier with its cargo cover and visible hinge/bracing.
+- Rear window defroster lines and a separate rear wiper arm/blade.
+- Four consistent five-spoke 15×6 cast-aluminium wheel faces, five-lug hubs, P205/75R15 all-season tyres and outlined white-letter sidewall treatment. Use matching wheel/tyre assemblies at all four corners.
+- No optional roof rack, XL Sport fog lamps, or XL Sport brush/grille guard.
+
+Primary reference: [1989 Ford Bronco II sales brochure](https://autocatalogarchive.com/wp-content/uploads/2016/08/Ford-Bronco-II-1989.pdf). The Eddie Bauer equipment listing identifies the two-tone paint and dual stripes, outlined white-letter all-season tyres, cast-aluminium wheels, privacy rear-quarter glass, bright low-mount western swingaway mirrors, outside swingaway spare carrier with cover, and rear-window wiper/washer/defroster. The selected build omits separately listed options and XL Sport-only equipment.
+
+The showcase model is visual-only. Preserve the root/body convention, four independent wheel pivots, shared wheel animation, shadow, Bump & Jump reticle, driver-window anchor, actual-mesh component map, owned-resource disposal, and 4,497-triangle ceiling. Do not change shared physics, collision tuning, cup mode, or any other game mode.
