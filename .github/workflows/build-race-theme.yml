@@ -39,10 +39,18 @@ jobs:
           python -m pip install numpy scipy soundfile
       - name: Render original soundtrack
         run: python scripts/generate_race_theme.py
-      - name: Commit rendered game audio
+      - name: Retain lossless production masters
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcaderacer-race-theme-masters
+          path: |
+            assets/audio/arcaderacer-race-theme-loop.wav
+            assets/audio/arcaderacer-race-theme-preview.wav
+          retention-days: 30
+      - name: Commit compressed game audio
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/audio/arcaderacer-race-theme-loop.ogg assets/audio/arcaderacer-race-theme-intro.ogg assets/audio/arcaderacer-race-theme-loop.wav assets/audio/arcaderacer-race-theme-preview.wav
+          git add assets/audio/arcaderacer-race-theme-loop.ogg assets/audio/arcaderacer-race-theme-intro.ogg
           git commit -m "Render original race soundtrack [skip ci]" || echo "No soundtrack changes to commit"
           git push
