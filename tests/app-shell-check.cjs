@@ -117,11 +117,14 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v37"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v38"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-intro.ogg"), 'Service worker should precache the soundtrack intro');
+assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-loop.ogg"), 'Service worker should precache the soundtrack loop');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
 assert.equal(packageJson.main, 'electron/main.cjs', 'Electron entry point should be configured');
+assert.ok(packageJson.build.files.includes('assets/**/*'), 'Desktop package should include the rendered soundtrack');
 assert.ok(packageJson.build.files.includes('vendor/**/*'), 'Desktop package should include vendored Three.js');
 assert.ok(packageJson.build.files.includes('manifest.webmanifest'), 'Desktop package should include the linked manifest');
 assert.ok(packageJson.build.files.includes('icons/**/*'), 'Desktop package should include the linked app icon');
