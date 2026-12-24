@@ -437,7 +437,7 @@ export class EnvironmentScenery {
     const indices = [];
     const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
     const seaLevel = 0;
-    const cliffThreshold = 2.0;
+    const cliffThreshold = 1.5;
     for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
       const centerZ = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
         COAST_SEGMENT_LENGTH / 2;
@@ -486,7 +486,7 @@ export class EnvironmentScenery {
     const shoreOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
     const beachWidth = 48;
     const seaLevel = 0;
-    const cliffThreshold = 2.0;
+    const cliffThreshold = 1.5;
     const oldBeach = coast.beach.geometry;
     const oldCliff = coast.cliff.geometry;
     const oldOcean = coast.ocean.geometry;
