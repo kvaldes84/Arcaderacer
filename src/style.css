@@ -1035,3 +1035,5 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 @media(prefers-reduced-motion:reduce){
   #location-screen .location-option,.location-preview-art,.location-card-check{transition:none}
 }
+
+.location-error{margin:0!important;color:#ffb1b1!important;font-size:10px!important;font-weight:850;letter-spacing:.4px;text-align:right}
