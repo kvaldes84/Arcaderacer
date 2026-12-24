@@ -23,6 +23,7 @@ assert.ok(html.includes('id="quit-to-main-menu"') && html.includes('QUIT TO MAIN
 assert.ok(entry.includes("bindSettingsButton('quit-to-main-menu', quitToMainMenu)"), 'Quit-to-menu should use the existing mobile-safe menu-button activation path');
 const returnToTitleBlock = game.slice(game.indexOf('  returnToTitle() {'), game.indexOf('  startBumpJump() {'));
 assert.ok(returnToTitleBlock.includes("this.mode = 'start'") && returnToTitleBlock.includes('this.audio.stopMusic()') && returnToTitleBlock.includes('this.input.clear()') && returnToTitleBlock.includes('this.hud.showStart()'), 'Quitting a paused run should stop the mode, clear active input, and restore the main menu');
+assert.ok(returnToTitleBlock.includes('for (const car of this.bumpJumpEnemies?.pool || [])') && returnToTitleBlock.includes('for (const car of this.traffic.cars)'), 'Returning to the title must hide both Bump & Jump opponents and Endless traffic regardless of the previous mode');
 const sharedPauseBlock = game.slice(game.indexOf('  pause() {'), game.indexOf('  resume() {'));
 assert.ok(sharedPauseBlock.includes("this.mode = 'paused'") && sharedPauseBlock.includes('this.hud.showPaused()'), 'All game modes must continue using the shared pause screen');
 assert.ok(html.includes('id="controller-help"') && html.includes('id="controller-help-button"'), 'Controller help should be reachable from settings');
