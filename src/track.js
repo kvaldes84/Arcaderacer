@@ -284,6 +284,10 @@ export class Track {
     groundGeometry.rotateX(-Math.PI / 2);
     this.ground = new THREE.Mesh(groundGeometry, material(0x419d80));
     this.ground.frustumCulled = false;
+    this.groundBaseX = Float32Array.from(
+      Array.from({ length: groundGeometry.attributes.position.count }, (_, i) =>
+        groundGeometry.attributes.position.getX(i))
+    );
     this.scene.add(this.ground);
     this.updateGround();
 
@@ -331,13 +335,27 @@ export class Track {
 
   updateGround() {
     const positions = this.ground.geometry.attributes.position;
+    const coastActive = this.theme === 0;
+    const groundOriginX = roadX(this.distance);
+    const shoreOffset = C.BARRIER_CENTER + C.BARRIER_THICKNESS / 2 + 0.12;
     for (let i = 0; i < positions.count; i++) {
       const worldZ = this.distance + 500 + positions.getZ(i);
       positions.setY(i, groundY(worldZ));
+      if (this.groundBaseX[i] < 0) {
+        if (coastActive) {
+          const yaw = Math.atan2(roadX(worldZ + 3) - roadX(worldZ - 3), 6);
+          const coastEdgeX = roadX(worldZ) - Math.cos(yaw) * shoreOffset;
+          positions.setX(i, coastEdgeX - groundOriginX);
+        } else {
+          positions.setX(i, this.groundBaseX[i]);
+        }
+      } else {
+        positions.setX(i, this.groundBaseX[i]);
+      }
     }
     positions.needsUpdate = true;
     this.ground.geometry.computeVertexNormals();
-    this.ground.position.set(roadX(this.distance), 0, this.distance + 500);
+    this.ground.position.set(groundOriginX, 0, this.distance + 500);
   }
 
   buildGate() {
@@ -374,6 +392,7 @@ export class Track {
     for (const segment of this.segments) segment.group.children[0].material.color.set(theme.road);
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.horizon.position.z = this.distance;
+    this.updateGround();
   }
 
   setNextMarker(mile) {

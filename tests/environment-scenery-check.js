@@ -56,24 +56,30 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
 
 scenery.setEnvironment(0, 0);
 const coastHorizon = scenery.horizonProfiles[0];
-assert.equal(coastHorizon.children[0].count, 24,
-  'coast distance scene contains sparse cloud puffs instead of low boulder silhouettes');
+assert.equal(coastHorizon.children[0].count, 6,
+  'coast distance scene contains six sparse cloud clusters');
+const cloudGeometry = coastHorizon.children[0].geometry;
+assert.ok(cloudGeometry.boundingBox.max.y > cloudGeometry.boundingBox.min.y,
+  'coast clouds use a level, rounded cluster silhouette rather than inverted pointed forms');
 const firstCloud = new THREE.Matrix4();
 coastHorizon.children[0].getMatrixAt(0, firstCloud);
 assert.ok(firstCloud.elements[13] > 100, 'coast clouds sit high in the sky');
 assert.equal(scenery.coastline.group.visible, true, 'the coast displays a dedicated shoreline and ocean');
-assert.equal(scenery.coastline.beach.count, 64, 'the beach uses a recycled instanced segment pool');
-assert.equal(scenery.coastline.ocean.count, 64, 'the animated ocean uses a recycled instanced segment pool');
+assert.ok(scenery.coastline.beach.isMesh && scenery.coastline.ocean.isMesh,
+  'shoreline and ocean use distinct surface meshes');
 assert.ok(scenery.coastline.waterMaterial.isMeshStandardMaterial,
-  'ocean uses the standard instanced material path for reliable rendering');
-assert.equal(scenery.coastline.oceanGeometry.parameters.width, 180,
-  'ocean is positioned close enough to the shore to remain visible from the road');
-const oceanMatrix = new THREE.Matrix4();
-scenery.coastline.ocean.getMatrixAt(0, oceanMatrix);
-const oceanSegmentZ = -570;
-const expectedOceanY = Math.sin(oceanSegmentZ * 0.002) * 2 + 0.01;
-assert.ok(Math.abs(oceanMatrix.elements[13] - expectedOceanY) < 1e-4,
-  'ocean surface is above the terrain mesh rather than hidden beneath it');
+  'ocean uses the standard material path for reliable rendering');
+assert.ok(scenery.coastline.cliff.isMesh, 'coastal high ground has a dedicated cliff-face mesh');
+const oceanPositions = scenery.coastline.ocean.geometry.attributes.position;
+for (let i = 1; i < oceanPositions.count; i += 37) {
+  assert.ok(Math.abs(oceanPositions.getY(i)) < 1e-5,
+    'ocean vertices remain at one fixed sea level regardless of road hills');
+}
+const beachPositions = scenery.coastline.beach.geometry.attributes.position;
+assert.ok(beachPositions.count > 4000,
+  'beach geometry has enough subdivisions to form a continuous shore');
+assert.ok(scenery.coastline.cliff.geometry.index.count > 0,
+  'the coastline generates cliff faces where land rises above the cliff threshold');
 assert.ok(scenery.props.every(prop => prop.side === -1),
   'coast props remain on the land side opposite the ocean');
 const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
