@@ -219,9 +219,10 @@ function makeHorizonProfile(id, parent) {
 }
 
 export class EnvironmentScenery {
-  constructor(scene, getRoadPoint) {
+  constructor(scene, getRoadPoint, horizonParent) {
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
+    this.horizonParent = horizonParent;
     this.ringLength = CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH;
     this.dummy = new THREE.Object3D();
     this.distance = 0;
