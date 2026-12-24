@@ -342,6 +342,13 @@ export class EnvironmentScenery {
     beach.name = 'coast-sandy-shore';
     beach.frustumCulled = false;
 
+    const cliffMaterial = new THREE.MeshStandardMaterial({
+      color: 0x8b7866, roughness: 1, flatShading: true, side: THREE.DoubleSide
+    });
+    const cliff = new THREE.Mesh(new THREE.BufferGeometry(), cliffMaterial);
+    cliff.name = 'coast-cliff-face';
+    cliff.frustumCulled = false;
+
     const waterMaterial = new THREE.MeshStandardMaterial({
       color: 0x12617b, roughness: 0.28, metalness: 0.08, side: THREE.DoubleSide
     });
@@ -352,32 +359,31 @@ export class EnvironmentScenery {
         '#include <common>\nuniform float uTime;\nvarying float vOceanWave;'
       ).replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nfloat waveA = sin(position.x * 0.075 + position.z * 0.11 + uTime * 1.35) * 0.20;\nfloat waveB = sin(position.x * 0.035 - position.z * 0.065 + uTime * 0.82) * 0.13;\nvOceanWave = waveA + waveB;\ntransformed.y += vOceanWave;'
+        '#include <begin_vertex>\nvOceanWave = sin(position.x * 0.075 + position.z * 0.11 + uTime * 1.35) + sin(position.x * 0.035 - position.z * 0.065 + uTime * 0.82) * 0.65;'
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <common>',
         '#include <common>\nuniform float uTime;\nvarying float vOceanWave;'
       ).replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\nfloat ripple = sin(vOceanWave * 18.0 + uTime * 1.7);\nfloat foam = smoothstep(0.62, 0.96, ripple);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.82, 0.86), foam * 0.24);\ndiffuseColor.rgb *= 0.90 + 0.10 * sin(uTime * 0.6 + vOceanWave * 5.0);'
+        '#include <color_fragment>\nfloat ripple = sin(vOceanWave * 3.0 + uTime * 1.7);\nfloat foam = smoothstep(0.72, 0.96, ripple);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.82, 0.86), foam * 0.24);\ndiffuseColor.rgb *= 0.94 + 0.06 * sin(uTime * 0.6 + vOceanWave);'
       );
       waterMaterial.userData.shader = shader;
     };
-    waterMaterial.customProgramCacheKey = () => 'coast-ocean-terrain-conformed-waves-v3';
+    waterMaterial.customProgramCacheKey = () => 'coast-static-sea-level-ripples-v4';
     const ocean = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial);
-    ocean.name = 'coast-animated-ocean';
+    ocean.name = 'coast-static-ocean';
     ocean.frustumCulled = false;
-    group.add(beach, ocean);
+    group.add(beach, cliff, ocean);
     this.scene.add(group);
     group.visible = false;
     return {
-      group, beach, beachMaterial,
-      ocean, waterMaterial,
-      segmentIndex: Number.NaN, time: 0
+      group, beach, beachMaterial, cliff, cliffMaterial,
+      ocean, waterMaterial, segmentIndex: Number.NaN, time: 0
     };
   }
 
-  buildCoastSurfaceGeometry(distance, centerOffset, width, segmentsX, segmentsZ, surfaceLift) {
+  buildCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt) {
     const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
     template.rotateX(-Math.PI / 2);
     const templatePositions = template.getAttribute('position');
@@ -395,20 +401,19 @@ export class EnvironmentScenery {
       const centerZ = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
         COAST_SEGMENT_LENGTH / 2;
       for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
-        const localX = templatePositions.getX(vertex);
-        const localZ = templatePositions.getZ(vertex);
-        const worldZ = centerZ + localZ;
+        const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
+        const worldZ = centerZ + templatePositions.getZ(vertex);
         const point = this.getRoadPoint(worldZ);
         const previous = this.getRoadPoint(worldZ - 3);
         const next = this.getRoadPoint(worldZ + 3);
         const yaw = Math.atan2(next.x - previous.x, 6);
         const normalX = Math.cos(yaw);
         const normalZ = -Math.sin(yaw);
-        const offset = centerOffset + localX;
+        const offset = startOffset + lateralT * width;
         const index = (segment * verticesPerSegment + vertex) * 3;
-        positions[index] = point.x + normalX * offset;
-        positions[index + 1] = point.y + surfaceLift;
-        positions[index + 2] = worldZ + normalZ * offset;
+        positions[index] = point.x - normalX * offset;
+        positions[index + 1] = heightAt(point.y, lateralT, worldZ);
+        positions[index + 2] = worldZ - normalZ * offset;
       }
       for (let i = 0; i < templateIndices.length; i += 3) {
         indices[indexOffset++] = templateIndices[i] + vertexOffset;
@@ -427,6 +432,45 @@ export class EnvironmentScenery {
     return geometry;
   }
 
+  buildCoastCliffGeometry(distance) {
+    const positions = [];
+    const indices = [];
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    const seaLevel = 0;
+    const cliffThreshold = 2.0;
+    for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
+      const centerZ = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
+        COAST_SEGMENT_LENGTH / 2;
+      const rows = 12;
+      for (let row = 0; row <= rows; row++) {
+        const worldZ = centerZ - COAST_SEGMENT_LENGTH / 2 + COAST_SEGMENT_LENGTH * row / rows;
+        const point = this.getRoadPoint(worldZ);
+        const previous = this.getRoadPoint(worldZ - 3);
+        const next = this.getRoadPoint(worldZ + 3);
+        const yaw = Math.atan2(next.x - previous.x, 6);
+        const normalX = Math.cos(yaw);
+        const normalZ = -Math.sin(yaw);
+        const landY = point.y;
+        const cliffTop = landY > seaLevel + cliffThreshold ? landY : seaLevel;
+        const x = point.x - normalX * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        const z = worldZ - normalZ * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        positions.push(x, cliffTop, z, x, seaLevel + 0.015, z);
+        if (row === 0) continue;
+        const a = (segment * (rows + 1) + row - 1) * 2;
+        const b = a + 2;
+        if (cliffTop > seaLevel + cliffThreshold || positions[a * 3 + 1] > seaLevel + cliffThreshold) {
+          indices.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+
   updateCoastline(distance, force = false) {
     const coast = this.coastline;
     if (!coast) return;
@@ -439,16 +483,27 @@ export class EnvironmentScenery {
     if (!force && segmentIndex === coast.segmentIndex) return;
     coast.segmentIndex = segmentIndex;
 
-    const oldBeachGeometry = coast.beach.geometry;
-    const oldOceanGeometry = coast.ocean.geometry;
+    const shoreOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
+    const beachWidth = 48;
+    const seaLevel = 0;
+    const cliffThreshold = 2.0;
+    const oldBeach = coast.beach.geometry;
+    const oldCliff = coast.cliff.geometry;
+    const oldOcean = coast.ocean.geometry;
     coast.beach.geometry = this.buildCoastSurfaceGeometry(
-      distance, CONFIG.ROAD.BARRIER_CENTER + 24, 48, 4, 12, 0.10
+      distance, shoreOffset, beachWidth, 4, 12,
+      (landY, t) => landY > seaLevel + cliffThreshold
+        ? seaLevel + 0.015
+        : landY + (seaLevel - landY) * t + 0.015
     );
+    coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
     coast.ocean.geometry = this.buildCoastSurfaceGeometry(
-      distance, COAST_OCEAN_OFFSET, COAST_OCEAN_WIDTH, 12, 12, 0.14
+      distance, shoreOffset + beachWidth, 180, 12, 12,
+      () => seaLevel
     );
-    oldBeachGeometry.dispose();
-    oldOceanGeometry.dispose();
+    oldBeach.dispose();
+    oldCliff.dispose();
+    oldOcean.dispose();
   }
 
   updateCityBlock(block, city) {
@@ -638,8 +693,10 @@ export class EnvironmentScenery {
     }
     this.scene.remove(this.coastline.group);
     this.coastline.beach.geometry.dispose();
+    this.coastline.cliff.geometry.dispose();
     this.coastline.ocean.geometry.dispose();
     this.coastline.beachMaterial.dispose();
+    this.coastline.cliffMaterial.dispose();
     this.coastline.waterMaterial.dispose();
     for (const group of this.horizonProfiles) {
       group.parent?.remove(group);
