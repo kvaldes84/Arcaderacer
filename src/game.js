@@ -64,6 +64,14 @@ export class Game {
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
     this.difficulty = 'NORMAL';
+    this.selectedEnvironmentIndex = 0;
+    try {
+      const savedEnvironment = Number(localStorage.getItem('neon-run-location'));
+      if (Number.isInteger(savedEnvironment) && savedEnvironment >= 0 &&
+          savedEnvironment < CONFIG.ENVIRONMENTS.length) {
+        this.selectedEnvironmentIndex = savedEnvironment;
+      }
+    } catch {}
     this.lockedInEnabled = CONFIG.LOCKED_IN.enabled;
     this.reducedMotion = false;
     try {
@@ -188,6 +196,19 @@ export class Game {
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
   }
 
+  setSelectedEnvironment(index) {
+    const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
+      ? index : 0;
+    this.selectedEnvironmentIndex = next;
+    try { localStorage.setItem('neon-run-location', String(next)); } catch {}
+    // Also use the real 3D track as the location-screen preview.
+    this.bumpJumpRoad.clear();
+    this.track.clearBumpJumpRoadZones();
+    this.track.setFixedEnvironment(next);
+    this.track.reset(0);
+    return next;
+  }
+
   setLockedInEnabled(enabled) {
     this.lockedInEnabled = !!enabled;
     try { localStorage.setItem('neon-run-locked-in', String(this.lockedInEnabled)); } catch {}
@@ -200,6 +221,7 @@ export class Game {
   }
 
   beginNewCup() {
+    this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
@@ -653,12 +675,14 @@ export class Game {
     for (const car of this.traffic.cars) car.model.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.mode = 'start';
+    this.track.setFixedEnvironment(null);
     this.activeMode = CONFIG.MODE;
     this.hud.setMode('DEFAULT');
     this.hud.showStart();
   }
 
   startBumpJump() {
+    this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
     this.raceSim = null;
@@ -992,6 +1016,8 @@ export class Game {
   }
 
   startEndless() {
+    // Endless deliberately retains its original distance-based environment rotation.
+    this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
     this.activeMode = 'ENDLESS';
