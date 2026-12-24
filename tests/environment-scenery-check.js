@@ -71,17 +71,57 @@ assert.ok(scenery.coastline.waterMaterial.isMeshStandardMaterial,
   'ocean uses the standard material path for reliable rendering');
 assert.ok(scenery.coastline.cliff.isMesh, 'coastal high ground has a dedicated cliff-face mesh');
 const oceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-for (let i = 1; i < oceanPositions.count; i += 37) {
+for (let i = 0; i < oceanPositions.count; i++) {
   assert.ok(Math.abs(oceanPositions.getY(i)) < 1e-5,
-    'ocean vertices remain at one fixed sea level regardless of road hills');
+    'every ocean vertex remains at one fixed sea level regardless of road hills');
+}
+const sampledRoadHeights = [];
+for (let z = -500; z <= 3000; z += 100) sampledRoadHeights.push(scenery.getRoadPoint(z).y);
+assert.ok(Math.min(...sampledRoadHeights) < -1.5 && Math.max(...sampledRoadHeights) > 1.5,
+  'the test road contains both rising and falling hills beneath the coast scene');
+const oceanWorldYBeforeRebuild = oceanPositions.getY(0);
+scenery.update(60, 0);
+const rebuiltOceanPositions = scenery.coastline.ocean.geometry.attributes.position;
+for (let i = 0; i < rebuiltOceanPositions.count; i++) {
+  assert.ok(Math.abs(rebuiltOceanPositions.getY(i) - oceanWorldYBeforeRebuild) < 1e-5,
+    'ocean remains level after shoreline geometry recycles across changing road elevations');
 }
 const beachPositions = scenery.coastline.beach.geometry.attributes.position;
 assert.ok(beachPositions.count > 4000,
   'beach geometry has enough subdivisions to form a continuous shore');
 assert.ok(scenery.coastline.cliff.geometry.index.count > 0,
   'the coastline generates cliff faces where land rises above the cliff threshold');
-assert.ok(scenery.props.every(prop => prop.side === -1),
-  'coast props remain on the land side opposite the ocean');
+const coastPropsOnShoreSide = scenery.props.filter(prop => prop.side === -1);
+const coastPropsOnInlandSide = scenery.props.filter(prop => prop.side === 1);
+assert.equal(coastPropsOnShoreSide.length, 90,
+  'coast props are balanced between shoreline and inland sides');
+assert.equal(coastPropsOnInlandSide.length, 90,
+  'the inland side receives the same number of props as the shoreline side');
+for (const prop of scenery.props) {
+  const archetype = scenery.environments[0].archetypes[prop.archetypeIndex];
+  const matrix = new THREE.Matrix4();
+  archetype.mesh.getMatrixAt(prop.slot, matrix);
+  const point = scenery.getRoadPoint(prop.z);
+  const previous = scenery.getRoadPoint(prop.z - 3);
+  const next = scenery.getRoadPoint(prop.z + 3);
+  const yaw = Math.atan2(next.x - previous.x, 6);
+  const normalX = Math.cos(yaw);
+  const normalZ = -Math.sin(yaw);
+  const signedOffset = (matrix.elements[12] - point.x) * normalX +
+    (matrix.elements[14] - prop.z) * normalZ;
+  assert.equal(Math.sign(signedOffset), prop.side,
+    'coast prop is placed on its assigned side of the road');
+  if (prop.side < 0) {
+    const footprint = Math.max(
+      Math.abs(archetype.geometry.boundingBox.min.x),
+      Math.abs(archetype.geometry.boundingBox.max.x),
+      Math.abs(archetype.geometry.boundingBox.min.z),
+      Math.abs(archetype.geometry.boundingBox.max.z)
+    ) * prop.size;
+    assert.ok(Math.abs(signedOffset) + footprint < 59.5,
+      'shoreline props remain within the beach and cannot extend into the ocean');
+  }
+}
 const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
 scenery.update(1, 0);
 assert.ok(scenery.coastline.waterMaterial.userData.time > oceanTimeBefore,
