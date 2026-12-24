@@ -5,7 +5,7 @@ import { Physics } from '../src/physics.js';
 import { animateCar, createTrafficVehicle } from '../src/vehicles.js';
 import {
   VEHICLE_CATALOG, NPC_RACER_VEHICLE_IDS, getSelectedVehicleId,
-  setSelectedVehicleId, createVehicleModel
+  setSelectedVehicleId, getSelectedPaintIndex, setSelectedPaintIndex, createVehicleModel
 } from '../src/vehicles/VehicleCatalog.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
@@ -29,6 +29,12 @@ assert.equal(getSelectedVehicleId(), 'f40',
   'the selected vehicle is restored from the one persistent selection key');
 assert.equal(setSelectedVehicleId('not-a-vehicle'), 'default',
   'invalid saved IDs safely fall back to the default vehicle');
+assert.deepEqual(VEHICLE_CATALOG.map(vehicle => vehicle.paints.length), [4,4,4,4,4], 'each vehicle has four paint designs');
+assert.equal(getSelectedPaintIndex('bronco2'), 0, 'Bronco II defaults to its Eddie Bauer two-tone design');
+assert.equal(setSelectedPaintIndex('bronco2', 3), 3, 'Bronco II can select the fourth paint');
+assert.equal(getSelectedPaintIndex('bronco2'), 3, 'Bronco II paint choice persists');
+const broncoPaints = VEHICLE_CATALOG.find(vehicle => vehicle.id === 'bronco2').paints;
+assert.equal(broncoPaints[3].secondary, broncoPaints[3].body, 'Bronco II silver-gray design is one-tone');
 values.clear();
 
 const taskAPhysics = JSON.stringify(CONFIG.CAR);
