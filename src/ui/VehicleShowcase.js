@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
 import { createCar, createIROC } from '../vehicles.js';
 import { createFerrariF40 } from '../vehicles/FerrariF40.js';
+import { createMustangGT50 } from '../vehicles/MustangGT50.js';
 
 const ROTATION_SECONDS = 10;
 const TAU = Math.PI * 2;
@@ -36,7 +37,8 @@ export class VehicleShowcase {
     this.vehicles = [
       { id: 'default', name: 'DEFAULT VEHICLE', create: () => createCar(CONFIG.COLORS.PLAYER, 0) },
       { id: 'iroc', name: 'IROC', create: () => createIROC() },
-      { id: 'f40', name: '1988 FERRARI F40', create: () => createFerrariF40() }
+      { id: 'f40', name: '1988 FERRARI F40', create: () => createFerrariF40() },
+      { id: 'mustang', name: '1989 MUSTANG GT 5.0', create: () => createMustangGT50() }
     ];
     this.vehicles.forEach((entry, index) => {
       entry.car = entry.create();

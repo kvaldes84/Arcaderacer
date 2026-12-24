@@ -110,3 +110,21 @@ The next model is a bright-red, early-production 1988 road-going F40, not an F40
 The chosen early road-car reference uses the standard 1988 body rather than LM aero/bodywork. The FIA historic homologation file supplies period exterior photographs and identifies the F40; the Museum of Modern Art's Ferrari exhibition catalogue records the production-era dimensions and documents the functional rear wing. References: [FIA historic homologation file](https://historicdb.fia.com/sites/default/files/car_attachment/1601077201/homologation_form_number_293_group_b.pdf), [MoMA — Designed for Speed: Three Automobiles by Ferrari](https://assets.moma.org/documents/moma_catalogue_411_300063104.pdf).
 
 The showcase model remains visual-only. It must use the established root/body convention, four independent wheel pivots, the shared wheel animation path, shadow, Bump & Jump reticle, driver-window anchor, actual-mesh component map, and the 4,497-triangle ceiling. Shared driving physics and mode behavior remain unchanged.
+
+## 9. 1989 Ford Mustang GT 5.0 hatchback component target
+
+The selected configuration is the 1989 model-year Fox-body Mustang GT 5.0, three-door hatchback, in Dark Gray Metallic with the factory titanium lower-body treatment. It is not an LX 5.0, convertible, Saleen, or later 1990–93 facelift.
+
+- Low, long-hood Fox-body silhouette with squared shoulders, short rear deck/hatch and broad front/rear fenders.
+- 1987–93 aero front nose with two flush halogen headlamp assemblies, amber corner markers, compact centre grille, GT front air dam and paired round Hella-style fog lamps.
+- Framed windshield, door glass, flush rear quarter glass, hatch glass, roof panel, A/B/C pillars, roof rails and solid rear sail/quarter panels.
+- Dual remote side mirrors and black/titanium bodyside protection.
+- GT-specific flared rocker mouldings with integrated front/rear spats.
+- Single hatchback rear spoiler with integrated high-mounted stop lamp.
+- Wraparound tri-colour taillamp assemblies with the 1989 GT louvered overlays; keep red, amber and reverse lens sections separate and visible beneath the slats.
+- Four consistent factory-style 16-spoke cast-aluminum turbine wheels with matching tyres, hubs, rims and wheel arches.
+- Dark Gray Metallic upper body, titanium lower aero/rocker treatment, dark glazing and trim, metallic wheel faces.
+
+Factory reference: [1989 Ford Mustang sales brochure](https://xr793.com/wp-content/uploads/2016/10/1989-Ford-Mustang.pdf). The GT equipment list identifies flush aerodynamic halogen headlamps, round Hella fog lamps, GT front air dam, flared rocker mouldings with spats, louvered wraparound taillamps, 16-spoke cast-aluminum wheels, and the hatchback wing with integrated stop lamp. The brochure's GT page shows the hatchback and the 5.0-litre High Output V8. Use the hatchback illustration/photos as the visual target, not the convertible.
+
+The showcase model is visual-only. Preserve the root/body convention, four independent wheel pivots, shared wheel animation, shadow, Bump & Jump reticle, driver-window anchor, actual-mesh component map, and 4,497-triangle ceiling. Do not change shared physics, collision tuning, cup mode, or any other game mode.
