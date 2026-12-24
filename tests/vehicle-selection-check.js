@@ -35,6 +35,7 @@ const taskAPhysics = JSON.stringify(CONFIG.CAR);
 const physicsBaseline = new Physics();
 const vehicleIds = VEHICLE_CATALOG.map(vehicle => vehicle.id);
 const boundsAudit = [];
+const trafficManager = new Traffic(new THREE.Scene());
 assert.deepEqual(vehicleIds, ['default', 'iroc', 'f40', 'mustang', 'bronco2'],
   'the catalogue contains the default and exactly four approved new vehicles');
 
@@ -147,7 +148,6 @@ for (const id of NPC_RACER_VEHICLE_IDS) {
   assert.ok(cupOpponentModels.has(id), 'Cup NPC randomization includes ' + id);
 }
 
-const trafficManager = new Traffic(new THREE.Scene());
 const enemyField = new BumpJumpEnemies([], new THREE.Scene());
 enemyField.rng = createRng(0x5eedf00d);
 const bumpEnemyModels = new Set();
