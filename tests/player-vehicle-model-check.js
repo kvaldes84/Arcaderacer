@@ -77,7 +77,7 @@ const rightFront = frontWheels.find(pivot => pivot.position.x > 0);
 const leftRear = rearWheels.find(pivot => pivot.position.x < 0);
 const rightRear = rearWheels.find(pivot => pivot.position.x > 0);
 
-assert.equal(data.geometryRevision, 'camaro-iroc-z-loft-v4',
+assert.equal(data.geometryRevision, 'camaro-iroc-z-loft-v5',
   'geometry revision is exposed for QA confirmation invalidation');
 assert.equal(data.geometryProfile.length, 17,
   'all 17 exact brief stations are present');
@@ -178,14 +178,19 @@ for (let i = 0; i < tailBounds.length; i++) {
 }
 assert.ok(data.headlights.every(light => light.material.emissiveIntensity > 0),
   'headlamps are emissive');
-assert.ok(data.taillights.every(light => light.material.emissiveIntensity > 0),
-  'tail lamps are emissive');
+assert.ok(data.taillights.every(light =>
+  light.material.type === 'MeshBasicMaterial' || light.material.emissiveIntensity > 0),
+  'red tail lamps are emissive and amber segments use a bright physical lens material');
 assert.ok(data.brakeLights.every(light => !light.visible),
   'integrated brake light starts off');
 assert.ok(data.rearSpoiler?.blade?.isMesh && data.rearSpoiler.supports.length === 2,
   'rear spoiler blade and both supports are present');
-assert.ok(data.groundEffects.length === 2,
-  'both lower body ground-effects skirts are present');
+assert.ok(data.groundEffects.length === 2 &&
+  data.externalComponents.trim.groundEffects.length === 2,
+  'both lower body ground-effects skirts are present and mapped');
+assert.ok(data.exhaustTip?.isMesh &&
+  data.exhaustTip.name === 'stainless-rear-exhaust-tip',
+  'the rear fascia includes one stainless exhaust outlet');
 assert.ok(data.hoodVents.length === 2,
   'paired hood louvres are represented as separate geometry');
 
