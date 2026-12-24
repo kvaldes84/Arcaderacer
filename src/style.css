@@ -726,3 +726,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   .high-score-initials span {width:48px;height:50px;font-size:32px}
   .high-score-entry-panel h2 {font-size:32px}
 }
+
+/* Allow vertical touch scrolling in the title menu without changing canvas/game gestures. */
+#game{touch-action:pan-y}
+#start.screen{touch-action:pan-y}
+#start>div{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
