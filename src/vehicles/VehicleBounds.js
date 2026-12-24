@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.module.js';
+import { CONFIG } from '../config.js';
 
 // Measure the physical body assembly, including mirrors, bumpers, and body-mounted
 // equipment. Wheels are excluded to match the default car's established body envelope.
@@ -17,11 +18,13 @@ export function attachVehicleGeometryBounds(root) {
 
   const size = new THREE.Vector3();
   bounds.getSize(size);
+  const roadSurfaceY = CONFIG.ROAD.SURFACE_HALF_THICKNESS - CONFIG.CAR.ROOT_GROUND_OFFSET;
   const geometryBounds = Object.freeze({
     min: Object.freeze(bounds.min.toArray()),
     max: Object.freeze(bounds.max.toArray()),
     width: size.x,
     height: size.y,
+    heightAboveRoad: Math.max(0, bounds.max.y - roadSurfaceY),
     length: size.z,
     halfWidth: size.x / 2,
     halfLength: size.z / 2
@@ -33,7 +36,7 @@ export function attachVehicleGeometryBounds(root) {
     barrierHalfWidth: geometryBounds.halfWidth,
     bumpHalfWidth: geometryBounds.halfWidth,
     bumpHalfLength: geometryBounds.halfLength,
-    bumpHeight: geometryBounds.height
+    bumpHeight: geometryBounds.heightAboveRoad
   });
   return root;
 }
