@@ -32,8 +32,9 @@ assert.ok(html.includes('id="bump-jump-button"'), 'Title should expose the separ
 assert.ok(html.includes('id="vehicle-selection-button"'), 'Title should expose the vehicle selection menu');
 assert.ok(html.includes('id="vehicle-showcase"') && html.includes('id="showcase-rotate-surface"'), 'Vehicle selection should have a dedicated interactive showroom screen');
 assert.ok(html.includes('id="showcase-previous"') && html.includes('id="showcase-next"'), 'Garage showroom should browse all completed vehicle models');
-assert.ok(read('src/ui/VehicleShowcase.js').includes('createCamaroIROCZ') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should include and browse the Camaro without applying a driving selection');
-assert.ok(vehicles.includes('export function createCamaroIROCZ()'), 'Camaro IROC-Z should be available as a separate visual model');
+assert.ok(read('src/ui/VehicleShowcase.js').includes('createIROC') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should include and browse the IROC preview without applying a driving selection');
+assert.ok(vehicles.includes('export function createIROC('), 'The Camaro-inspired IROC should be available as a separate visual model');
+assert.ok(!html.includes('showcase-geometry-panel') && !read('src/ui/VehicleShowcase.js').includes('geometryCheckActive'), 'The former dimension-driven geometry review UI should be removed from the simplified IROC');
 assert.ok(read('src/bump-jump/DriverBubble.js').includes('player.userData?.driverWindowAnchor'), 'Driver bubble should use the current vehicle window anchor');
 
 assert.ok(vehicles.includes('const windshieldGeo = quadGeometry(') && vehicles.includes('const rearGlassGeo = quadGeometry('), 'Sports-car cabin should use sloped front and rear glazing');
@@ -48,7 +49,7 @@ assert.ok(html.includes('id="showcase-hint-dismiss"') && html.includes('id="show
 assert.ok(entry.includes("classList.add('vehicle-showcase-active')") && entry.includes("classList.remove('vehicle-showcase-active')"), 'Showroom state should be explicitly enabled and cleared');
 assert.ok(read('src/style.css').includes('#game.vehicle-showcase-active #hud') && read('src/style.css').includes('#game.vehicle-showcase-active #touch-controls'), 'Race HUD and mobile driving controls must be hidden during the showroom');
 assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
-assert.ok(html.includes('src/main.js?v=22'), 'new Bump & Jump bubble module invalidates cached app entry');
+assert.ok(html.includes('src/main.js?v=23'), 'new Bump & Jump bubble module invalidates cached app entry');
 assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
@@ -112,7 +113,7 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v28"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v29"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
