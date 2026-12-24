@@ -610,8 +610,12 @@ export class EnvironmentScenery {
     const yaw = Math.atan2(next.x - previous.x, 6);
     const normalX = Math.cos(yaw);
     const normalZ = -Math.sin(yaw);
-    const worldX = point.x + prop.side * normalX * prop.offset;
-    const worldZ = prop.z + prop.side * normalZ * prop.offset;
+    const worldX = this.activeIndex === 0
+      ? point.x + prop.side * normalX * prop.offset
+      : point.x + prop.side * prop.offset;
+    const worldZ = this.activeIndex === 0
+      ? prop.z + prop.side * normalZ * prop.offset
+      : prop.z;
     let groundY = point.y;
     if (this.activeIndex === 0 && prop.side < 0) {
       const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
