@@ -65,6 +65,23 @@ assert.ok(Math.abs(dims.wheelbase - 94 * 0.0254) < 1e-9);
 assert.ok(Math.abs(dims.overallLength - 161.9 * 0.0254) < 1e-9);
 assert.ok(Math.abs(dims.bodyWidth - 68 * 0.0254) < 1e-9);
 assert.ok(Math.abs(dims.overallHeight - 70.4 * 0.0254) < 1e-9);
+assert.ok(dims.windshieldRakeDegrees > 38 && dims.windshieldRakeDegrees < 43,
+  'windshield has the factory-style rearward rake rather than an upright flat pane');
+assert.ok(dims.rearGlassRakeDegrees > 22 && dims.rearGlassRakeDegrees < 27,
+  'rear liftgate glass has a distinct rearward angle');
+const shellRay = new THREE.Raycaster();
+shellRay.set(new THREE.Vector3(2,0.40,1.19),new THREE.Vector3(-1,0,0));
+shellRay.far=3;
+assert.equal(shellRay.intersectObject(car.userData.shell,false).length,0,
+  'the front wheel arch is a real opening in the solid body profile');
+shellRay.set(new THREE.Vector3(2,1.40,0.30),new THREE.Vector3(-1,0,0));
+shellRay.far=3;
+assert.equal(shellRay.intersectObject(car.userData.shell,false).length,0,
+  'the side-window aperture is cut through the body shell');
+shellRay.set(new THREE.Vector3(2,0.96,0.30),new THREE.Vector3(-1,0,0));
+shellRay.far=3;
+assert.ok(shellRay.intersectObject(car.userData.shell,false).length>0,
+  'the painted lower door/body structure remains solid below the window');
 
 assert.equal(car.userData.wheels.length, 4);
 const front = car.userData.wheels.filter(w => w.userData.front);
