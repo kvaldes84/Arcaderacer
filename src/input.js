@@ -45,7 +45,7 @@ export class Input {
       Space: 'jump'
     };
     const menuScreenVisible = () =>
-      !!document.querySelector('.screen:not(.hidden)');
+      !!document.querySelector?.('.screen:not(.hidden)');
     window.addEventListener('keydown', event => {
       if (event.isTrusted) this.markUserGesture();
       const control = map[event.code];
