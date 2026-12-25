@@ -20,6 +20,11 @@ export class BumpJumpCamera {
     this.scratchDirection = new THREE.Vector3();
     this.targetPosition = new THREE.Vector3();
     this.targetQuaternion = new THREE.Quaternion();
+    this.peakPlayer = {
+      position: new THREE.Vector3(),
+      rotation: new THREE.Euler(),
+      userData: null
+    };
     this.recoveryDirection = new THREE.Vector3();
     this.normalDirection = new THREE.Vector3();
     this.scratchPoint = new THREE.Vector3();
@@ -73,18 +78,24 @@ export class BumpJumpCamera {
 
     // Use the established peak HOLD composition as the target. The view itself
     // stays familiar; only the transition into and out of it is blended.
+    const peakHeight = CONFIG.BUMP_JUMP.JUMP.MAX_HEIGHT;
+    this.peakPlayer.position.copy(player.position);
+    this.peakPlayer.position.y = player.position.y -
+      (jumpState.height || 0) + peakHeight;
+    this.peakPlayer.rotation.copy(player.rotation);
+    this.peakPlayer.userData = player.userData;
     const peakState = {
       phase: 'HOLD',
       phaseProgress: 1,
-      height: jumpState.height || 0,
+      height: peakHeight,
       phaseDurations: {
         RISE: CONFIG.BUMP_JUMP.JUMP.RISE_SECONDS,
         HOLD: 2
       }
     };
-    const target = this.phasePose('HOLD', peakState, player, normalPose);
-    const safePose = this.fitVisibility(target, player, enemies);
-    this.applyPose(safePose, player.position, player.rotation.y);
+    const target = this.phasePose('HOLD', peakState, this.peakPlayer, normalPose);
+    const safePose = this.fitVisibility(target, this.peakPlayer, enemies);
+    this.applyPose(safePose, this.peakPlayer.position, this.peakPlayer.rotation.y);
     this.targetPosition.copy(this.camera.position);
     this.targetQuaternion.copy(this.camera.quaternion);
     const targetFov = this.camera.fov;
