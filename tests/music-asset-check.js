@@ -33,6 +33,8 @@ assert.ok(audioSource.includes("new URL('../assets/audio/Menu background.mp3'"),
 assert.ok(audioSource.includes("'Race music.mp3'"), 'AudioEngine should reference race track one');
 assert.ok(audioSource.includes("'Race music 2.mp3'"), 'AudioEngine should reference race track two');
 assert.ok(audioSource.includes('source.loop = true'), 'Background music should loop continuously');
+const preloadBlock = audioSource.slice(audioSource.indexOf('  preloadRaceMusic()'), audioSource.indexOf('  requestMusic('));
+assert.ok(preloadBlock.includes('await response.arrayBuffer()') && !preloadBlock.includes('loadMusicBuffer('), 'Cup countdown should cache compressed race tracks without decoding both into memory');
 assert.ok(audioSource.includes('setPaused(value)'), 'AudioEngine should expose non-interrupting pause attenuation');
 assert.ok(audioSource.includes('this.paused ? 0.5 : 1'), 'Pause should reduce the complete master mix by exactly 50%');
 

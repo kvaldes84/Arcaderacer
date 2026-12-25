@@ -83,14 +83,19 @@ export class AudioEngine {
   }
 
   preloadRaceMusic() {
-    return this.start().then(() => Promise.all([
-      'Race music.mp3', 'Race music 2.mp3'
-    ].map(name => this.loadMusicBuffer(
-      new URL('../assets/audio/' + name, import.meta.url)
-    ).catch(error => {
-      console.warn('Race music preload failed for ' + name + ':', error);
-      return null;
-    }))));
+    // Fetch both compressed files during the Cup countdown so the selected
+    // song is ready at GO, without decoding and retaining both large MP3s.
+    const files = ['Race music.mp3', 'Race music 2.mp3'];
+    return Promise.all(files.map(async name => {
+      try {
+        const url = new URL('../assets/audio/' + name, import.meta.url);
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Music asset could not be fetched: ' + name);
+        await response.arrayBuffer();
+      } catch (error) {
+        console.warn('Race music preload failed for ' + name + ':', error);
+      }
+    }));
   }
 
   requestMusic(key, url) {
@@ -126,6 +131,12 @@ export class AudioEngine {
       if (this.context.state !== 'running') {
         this.pendingMusic = pending;
         return;
+      }
+      // Retain only the active decoded track. During a transition, the old
+      // source itself keeps its buffer alive until its fade completes.
+      const activeCacheKey = pending.url.href || String(pending.url);
+      for (const cacheKey of this.musicBuffers.keys()) {
+        if (cacheKey !== activeCacheKey) this.musicBuffers.delete(cacheKey);
       }
 
       const now = this.context.currentTime;
