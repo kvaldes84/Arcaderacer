@@ -53,14 +53,15 @@ async function boot() {
     }
   }
 
-  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }, { VehicleShowcase }, { HighScoresController }] = await Promise.all([
+  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }, { VehicleShowcase }, { HighScoresController }, vehicleCatalog] = await Promise.all([
     import('./renderer.js'),
     import('./input.js'),
     import('./hud.js'),
     import('./game.js'),
     import('./config.js'),
     import('./ui/VehicleShowcase.js'),
-    import('./high-scores/HighScoresController.js')
+    import('./high-scores/HighScoresController.js'),
+    import('./vehicles/VehicleCatalog.js')
   ]);
 
   const container = document.getElementById('game');
@@ -86,7 +87,22 @@ async function boot() {
   // Load the three independent global boards before the first run can finish.
   void highScores.refresh();
   const $ = id => document.getElementById(id);
-  const showcase = new VehicleShowcase(renderer, (id, paintIndex) => game.setPlayerVehicle(id, paintIndex));
+  const { VEHICLE_CATALOG, getSelectedVehicleId, getSelectedPaintIndex } = vehicleCatalog;
+  function updateVehicleSummary() {
+    const id = getSelectedVehicleId();
+    const vehicle = VEHICLE_CATALOG.find(entry => entry.id === id) || VEHICLE_CATALOG[0];
+    const paint = vehicle.paints[getSelectedPaintIndex(vehicle.id)] || vehicle.paints[0];
+    $('selected-vehicle-name').textContent = vehicle.name;
+    $('selected-vehicle-paint').textContent = paint.name;
+    $('location-vehicle-name').textContent = vehicle.name;
+    $('location-vehicle-paint').textContent = paint.name;
+  }
+  const showcase = new VehicleShowcase(renderer, (id, paintIndex) => {
+    const applied = game.setPlayerVehicle(id, paintIndex);
+    if (applied !== false) updateVehicleSummary();
+    return applied;
+  });
+  updateVehicleSummary();
   renderer.setShowcase(showcase);
   const qualitySelect = $('graphics-quality');
   const qualityDescription = $('quality-description');
@@ -459,7 +475,7 @@ async function boot() {
   ];
   let pendingLocationMode = 'BUMP_JUMP';
   let selectedLocationIndex = game.selectedEnvironmentIndex;
-  let cupRouteTimer = null;
+  let cupRouteTimer = null; // Reserved for cancellation safety; Cup now waits for deliberate player input.
 
   function updateLocationSelection(index) {
     const safeIndex = Number.isInteger(index) && index >= 0 && index < locationDetails.length ? index : 0;
@@ -487,6 +503,9 @@ async function boot() {
     $('location-run-rule').textContent = isBumpJump
       ? 'This location stays active for the entire run. One crash ends the run.'
       : 'The selected location stays active for all three heats.';
+    $('location-mode-details').textContent = isBumpJump
+      ? 'DIFFICULTY · ' + $('difficulty').value + ' · ONE CRASH ENDS THE RUN'
+      : 'DIFFICULTY · ' + $('difficulty').value + ' · THREE-HEAT CHAMPIONSHIP';
     $('location-start').textContent = isBumpJump ? 'START BUMP & JUMP' : 'START CUP';
     $('location-error').classList.add('hidden');
     $('location-error').textContent = '';
@@ -505,6 +524,8 @@ async function boot() {
     $('location-screen').querySelector('.location-header small').textContent = 'NEON RUN · CUP TOUR';
     $('location-heading').textContent = 'YOUR CUP ROUTE';
     $('location-mode-label').textContent = 'THREE HEATS · THREE DISTINCT LOCATIONS';
+    $('location-mode-details').textContent = 'DIFFICULTY · ' + $('difficulty').value + ' · FIVE RACERS';
+    updateVehicleSummary();
 
     const cards = $('cup-route-cards');
     cards.replaceChildren();
@@ -534,17 +555,9 @@ async function boot() {
     });
 
     $('cup-route-preview').classList.remove('hidden');
-    $('cup-route-countdown-label').textContent = 'RACE STARTING IN 3 SECONDS';
-    const progress = $('cup-route-progress');
-    progress.style.animation = 'none';
-    void progress.offsetWidth;
-    progress.style.animation = '';
-    $('location-heading').focus?.({ preventScroll: true });
-
-    cupRouteTimer = window.setTimeout(() => {
-      cupRouteTimer = null;
-      startGame($('start-button'), 'ELIMINATION_CUP');
-    }, 3000);
+    $('cup-route-note').textContent = 'Review all three heats. Start when you are ready.';
+    $('cup-route-start').disabled = false;
+    $('cup-route-start').focus?.({ preventScroll: true });
   }
 
   function openLocationSelection(mode) {
@@ -613,6 +626,8 @@ async function boot() {
     bindSettingsButton('location-' + locationDetails[index].id, () => updateLocationSelection(index));
   }
   bindSettingsButton('location-back', closeLocationSelection);
+  bindSettingsButton('cup-route-back', closeLocationSelection);
+  bindSettingsButton('cup-route-start', () => startGame($('cup-route-start'), 'ELIMINATION_CUP'));
   bindSettingsButton('location-start', () => startGame($('location-start'), pendingLocationMode));
   bindSettingsButton('high-scores-button', () => highScores.open());
   bindSettingsButton('high-scores-back', () => highScores.close());
@@ -633,6 +648,15 @@ async function boot() {
   });
 
   $('start-button').addEventListener('click', openCupRoutePreview);
+  $('difficulty').addEventListener('change', () => {
+    const modeDetails = $('location-mode-details');
+    if (!$('location-screen').classList.contains('hidden') &&
+        !$('location-screen').classList.contains('cup-route-preview-active')) {
+      updateLocationSelection(selectedLocationIndex);
+    } else if (!$('location-screen').classList.contains('hidden')) {
+      modeDetails.textContent = 'DIFFICULTY · ' + $('difficulty').value + ' · FIVE RACERS';
+    }
+  });
   $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
   $('bump-jump-button').addEventListener('click', () => openLocationSelection('BUMP_JUMP'));
   $('bump-jump-restart').addEventListener('click', () => startGame($('bump-jump-restart'), 'BUMP_JUMP'));
