@@ -2674,7 +2674,7 @@ function checkBumpJumpCollisionResponses() {
     physics.lateral = lane;
     physics.speed = options.speed ?? 60;
     return {
-      id, z, prevZ: z, lane, prevLane: lane, vehicleType: type,
+      id, z, prevZ: options.prevZ ?? z, lane, prevLane: options.prevLane ?? lane, vehicleType: type,
       halfLength: type === 'semi' ? 11 : type === 'box-truck' ? 3.73 : 2.2,
       halfWidth: type === 'box-truck' ? 1.37 : type === 'semi' ? 1.56 : 1.15,
       bumpJumpActive: true, speed: physics.speed, physics,
@@ -2841,16 +2841,42 @@ function checkBumpJumpCollisionResponses() {
     'an NPC waits slightly longer after a side bump before attacking again');
 
   system.reset();
-  const semiAhead = make('semi-ahead', 102, 0, 'semi');
-  const playerAtSemi = make('player-at-semi', 100, 0, 'player', { isPlayer: true });
+  const semiAhead = make('semi-ahead', 112, 0, 'semi');
+  const playerAtSemi = make('player-at-semi', 100, 0, 'player', {
+    isPlayer: true, prevZ: 98
+  });
   system.update(1 / 60, playerAtSemi, [semiAhead]);
   assert.equal(system.playerFatal, true,
-    'a centered rear-bumper hit on a semi is fatal to the player');
+    'crossing the semi rear bumper with the player front bumper is fatal');
   assert.equal(semiAhead.physics.speed, 60, 'semi speed is unaffected by collision');
 
   system.reset();
-  const semiOffset = make('semi-offset', 102, 0, 'semi');
-  const playerOffset = make('player-offset', 100, 1.8, 'player', { isPlayer: true });
+  const semiAlreadyPassed = make('semi-already-passed', 112, 0, 'semi');
+  const playerLandingPastRear = make('player-landing-past-rear', 105, 0, 'player', {
+    isPlayer: true, prevZ: 104
+  });
+  system.update(1 / 60, playerLandingPastRear, [semiAlreadyPassed]);
+  assert.equal(system.playerFatal, false,
+    'landing after the player front bumper has already passed the semi rear bumper is nonfatal');
+  assert.equal(playerLandingPastRear.z, 105,
+    'landing past the semi rear bumper does not create a false longitudinal shove');
+  assert.equal(playerLandingPastRear.physics.speed, 60,
+    'landing past the semi rear bumper does not apply a false collision speed penalty');
+
+  system.reset();
+  const semiOverlap = make('semi-overlap', 112, 0, 'semi');
+  const playerAlreadyOverlapping = make('player-already-overlapping', 100, 0, 'player', {
+    isPlayer: true, prevZ: 99
+  });
+  system.update(1 / 60, playerAlreadyOverlapping, [semiOverlap]);
+  assert.equal(system.playerFatal, false,
+    'landing while already longitudinally overlapping a semi is nonfatal without a new bumper contact');
+
+  system.reset();
+  const semiOffset = make('semi-offset', 112, 0, 'semi');
+  const playerOffset = make('player-offset', 100, 1.8, 'player', {
+    isPlayer: true, prevZ: 98
+  });
   system.update(1 / 60, playerOffset, [semiOffset]);
   assert.equal(system.playerFatal, false,
     'a rearward but laterally offset contact outside the bumper zone is not fatal');
