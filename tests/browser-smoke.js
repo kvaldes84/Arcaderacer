@@ -96,12 +96,16 @@ try {
     const active = getActiveRoadPatternPath();
     return {
       seed: active?.seed,
+      seedType: typeof active?.seed,
+      engineType: active?.constructor?.name,
+      keys: active ? Object.keys(active) : [],
       sequence: active?.getSequence() || [],
       x: track.roadX(800),
       y: track.roadY(800)
     };
   });
 
+  console.log('Browser road-pattern state', state);
   assert.ok(Number.isInteger(state.seed), 'Cup should activate a seeded road-pattern session');
   assert.equal(state.sequence[0]?.id, 'straight', 'Cup should begin with the designed opening pattern');
   assert.ok(Number.isFinite(state.x) && Number.isFinite(state.y),
