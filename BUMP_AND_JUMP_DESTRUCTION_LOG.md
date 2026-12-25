@@ -300,3 +300,21 @@ Correction on the feature branch:
 - No semi stomp destruction, debris eligibility, jump timing, scoring, spawn, or other mode rules are changed.
 
 Targeted regression checks cover a genuine front-to-rear bumper crossing, landing beyond the rear bumper, landing while already overlapping, and a laterally offset approach.
+
+
+## Stage 6 — SUV, pickup and Bronco II heavy-vehicle breakup
+
+Implemented on `feature/bump-jump-destruction`:
+- SUVs now expose their actual greenhouse/cabin and front fascia as separate assemblies while retaining the lower body/chassis as the central wreck. The impact-side front and rear wheels detach independently.
+- Pickups now expose their existing cab and open cargo-bed geometry as separate assemblies. The front and rear wheel on the impact side detach independently; the chassis and bumper structure remain the central wreck.
+- The selectable Bronco II receives reusable heavy-vehicle breakup support using only existing modeled front/rear bumpers and impact-side wheel pivots. Its continuous body shell is not falsely divided into doors or panels.
+- Heavy-class motion uses slower, weightier motion than passenger cars, with a modestly larger impact burst and distinct synthesized SUV/pickup impact cues.
+- Existing gameplay outcomes remain authoritative. No collision, damage, stomp, hazard, AI, spawn, scoring, jump, or mode rules are changed.
+- Shared traffic geometry/materials remain immutable; each breakup is bounded to four independently animated pieces and is cleaned before instance resources are released.
+
+Automated regression coverage:
+- Both impact directions for SUV and pickup, including exact assembly separation, impact-side wheel selection, elevated-road debris floor, finite motion, cleanup, and isolation from a second vehicle instance.
+- Both impact directions for Bronco II, verifying only its existing front/rear bumper assemblies and two impact-side wheels detach.
+- Existing passenger-car, box-truck, semi, semi stomp immunity, debris eligibility, lifecycle, duplicate suppression, and wreck-cap checks remain in the same suite.
+
+The Stage 6 isolated preview is the next live gate. Verify SUV cabin/front-fascia breakup, pickup cab/bed separation, and Bronco II breakup support; check both impact directions, repeated events, Low/High quality, and preservation of accepted passenger-car, box-truck, semi, jump, and camera behavior. Production remains unchanged.
