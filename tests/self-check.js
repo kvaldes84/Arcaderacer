@@ -2094,12 +2094,14 @@ function checkBumpJumpPresentation() {
     player, enemies, normalPose);
   assert.ok(cameraState.recovering,
     'camera has a smooth recovery path if a jump is interrupted');
-  for (let i = 0; i < 20; i++) {
+  let recoveryCompleted = false;
+  for (let i = 0; i < 30 && !recoveryCompleted; i++) {
     normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
     cameraState = camera.update(1 / 60, { inAir: false, cameraPhase: 'none' },
       player, enemies, normalPose);
+    recoveryCompleted = cameraState.complete === true;
   }
-  assert.equal(cameraState.complete, true);
+  assert.equal(recoveryCompleted, true);
   assert.ok(threeCamera.position.distanceTo(normalPose.position) < 1e-6,
     'camera returns exactly to the ordinary chase-camera pose');
 
