@@ -66,13 +66,19 @@ async function boot() {
   const hud = new HUD();
   const input = new Input();
   const game = new Game(renderer, hud, input);
+  // Keep listening until the browser has unlocked audio. The first gesture can
+  // occur on a non-title screen (or during a transition), so a one-shot listener
+  // can otherwise be consumed before the menu soundtrack is allowed to start.
   const unlockTitleMusic = () => {
-    if (game.mode === 'start') {
-      game.audio.start().catch(error => console.warn('Title music could not be unlocked:', error));
-    }
+    if (game.mode !== 'start') return;
+    game.audio.start()
+      .then(() => {
+        if (game.mode === 'start') game.audio.startMenuMusic();
+      })
+      .catch(error => console.warn('Title music could not be unlocked:', error));
   };
-  window.addEventListener('pointerdown', unlockTitleMusic, { capture: true, once: true });
-  window.addEventListener('keydown', unlockTitleMusic, { capture: true, once: true });
+  window.addEventListener('pointerdown', unlockTitleMusic, { capture: true });
+  window.addEventListener('keydown', unlockTitleMusic, { capture: true });
   const highScores = new HighScoresController();
   game.onRunEnd = run => highScores.offerRun(run);
   const $ = id => document.getElementById(id);
