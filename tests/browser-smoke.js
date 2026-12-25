@@ -100,7 +100,9 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'resume',
     'pausing with Escape should focus Resume');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('#paused.hidden', { timeout: 5000 });
+  await page.waitForFunction(() =>
+    document.getElementById('paused')?.classList.contains('hidden'),
+    null, { timeout: 5000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   await page.keyboard.press('ArrowDown');
@@ -123,7 +125,9 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'pause-settings',
     'closing settings should restore focus to its opening action');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('#paused.hidden', { timeout: 5000 });
+  await page.waitForFunction(() =>
+    document.getElementById('paused')?.classList.contains('hidden'),
+    null, { timeout: 5000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   await page.keyboard.press('ArrowDown');
@@ -132,6 +136,32 @@ try {
   await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
     'Quit to Main Menu should return focus to the title action');
+
+  // Verify the Garage is reachable and returns focus to its opening action.
+  await page.locator('#vehicle-selection-button').click();
+  await page.waitForSelector('#vehicle-showcase:not(.hidden)', { timeout: 5000 });
+  await page.locator('#vehicle-showcase-back').click();
+  await page.waitForSelector('#vehicle-showcase.hidden', { state: 'attached', timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'vehicle-selection-button',
+    'closing the Garage should restore focus to its opening action');
+
+  // Exercise the actual Cup results presentation and its keyboard exit behavior.
+  await page.evaluate(async () => {
+    const { ScreenManager } = await import('/src/ui/ScreenManager.js');
+    const screens = new ScreenManager();
+    screens.showFinalResult([
+      { id: 'player', name: 'PLAYER', total: 24 },
+      { id: 'rival-1', name: 'RIVAL 1', total: 18 },
+      { id: 'rival-2', name: 'RIVAL 2', total: 12 },
+      { id: 'rival-3', name: 'RIVAL 3', total: 6 },
+      { id: 'rival-4', name: 'RIVAL 4', total: 0 }
+    ], 1, () => {});
+  });
+  await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'cup-screen-next',
+    'opening a results screen should establish focus on its primary action');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 
   // Back should cancel the Cup route reveal instead of letting its timer launch a run.
   await page.locator('#start-button').click();
