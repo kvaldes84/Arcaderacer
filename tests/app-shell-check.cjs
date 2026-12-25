@@ -165,6 +165,10 @@ assert.ok(html.includes('id="bump-jump-rear-warning"'), 'Bump & Jump should expo
 assert.ok(read('src/ui/ScreenManager.js').includes("reason === 'SEMI' ? 'SEMI IMPACT'"), 'Bump & Jump shared results should identify the crash cause');
 assert.ok(read('src/ui/ScreenManager.js').includes("primaryText: 'DRIVE AGAIN'"), 'Endless results should provide a direct replay action');
 assert.ok(read('src/ui/ScreenManager.js').includes("secondaryText: 'MAIN MENU'"), 'Every mode result should provide a direct Main Menu action');
+assert.ok(game.includes("recordPersonalBest('ENDLESS'") && game.includes("recordPersonalBest('BUMP_JUMP'") && game.includes("recordPersonalBest('ELIMINATION_CUP'"), 'Each mode should track its own local personal best');
+assert.ok(!game.includes('endScreenRemaining') && !game.includes('RESULT_SCREEN_SECONDS'), 'Cup result screens should wait for player input rather than auto-advance');
+assert.ok(read('src/high-scores/HighScoresController.js').includes('onRunStatusChange') && read('src/high-scores/HighScoresController.js').includes('SCORE QUEUED · WILL RETRY'), 'Leaderboard qualification and submission outcomes should be communicated to results');
+assert.ok(read('src/scoring/PersonalRecords.js').includes('neon-run-personal-best-endless-v1') && read('src/scoring/PersonalRecords.js').includes('neon-run-personal-best-bump-jump-v1'), 'Endless and Bump & Jump personal records should be stored independently');
 assert.ok(game.includes('updateBumpJumpRearWarning(enemies)'), 'Bump & Jump should track off-screen enemies behind the player');
 assert.ok(game.includes('this.bumpJumpTutorial.update(') && game.includes('this.bumpJumpTutorial.reset()'), 'Bump & Jump first-mile guidance should progress contextually and reset for an incomplete run');
 assert.ok(html.includes('id="bump-jump-tutorial-tag"') && html.includes('id="bump-jump-tutorial-copy"'), 'Bump & Jump should present one readable tutorial instruction at a time');
