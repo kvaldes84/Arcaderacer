@@ -18,6 +18,8 @@ export class BumpJumpCamera {
     this.camera = camera;
     this.config = config;
     this.scratchDirection = new THREE.Vector3();
+    this.targetPosition = new THREE.Vector3();
+    this.targetQuaternion = new THREE.Quaternion();
     this.recoveryDirection = new THREE.Vector3();
     this.normalDirection = new THREE.Vector3();
     this.scratchPoint = new THREE.Vector3();
@@ -42,23 +44,20 @@ export class BumpJumpCamera {
     if (!this.active && !this.recoveryStart) return;
     this.recoveryStart = {
       position: this.camera.position.clone(),
-      forward: this.scratchDirection.set(0, 0, -1)
-        .applyQuaternion(this.camera.quaternion).normalize().clone(),
+      quaternion: this.camera.quaternion.clone(),
       fov: this.camera.fov
     };
     this.recoveryElapsed = 0;
     this.active = false;
   }
 
-  update(dt, jumpState, player, enemies, normalPose) {
+  update(dt, jumpState, player, enemies, normalPose, _reducedMotion = false) {
     const safeDt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
-    const phase = jumpState?.cameraPhase || 'none';
-    if (phase === 'none') {
+    if (!jumpState?.inAir) {
       if (this.active) {
         this.recoveryStart = {
           position: this.camera.position.clone(),
-          forward: this.scratchDirection.set(0, 0, -1)
-        .applyQuaternion(this.camera.quaternion).normalize().clone(),
+          quaternion: this.camera.quaternion.clone(),
           fov: this.camera.fov
         };
         this.recoveryElapsed = 0;
@@ -67,18 +66,41 @@ export class BumpJumpCamera {
       return this.updateRecovery(safeDt, normalPose);
     }
 
-    const startingJumpCamera = !this.active;
+    if (!this.active) this.orbitDirection = this.chooseOrbitDirection(player, enemies);
     this.active = true;
     this.recoveryStart = null;
     this.recoveryElapsed = 0;
-    if (startingJumpCamera) this.orbitDirection = this.chooseOrbitDirection(player, enemies);
-    const target = this.phasePose(phase, jumpState, player, normalPose);
+
+    // Use the established peak HOLD composition as the target. The view itself
+    // stays familiar; only the transition into and out of it is blended.
+    const peakState = {
+      phase: 'HOLD',
+      phaseProgress: 1,
+      height: jumpState.height || 0,
+      phaseDurations: {
+        RISE: CONFIG.BUMP_JUMP.JUMP.RISE_SECONDS,
+        HOLD: 2
+      }
+    };
+    const target = this.phasePose('HOLD', peakState, player, normalPose);
     const safePose = this.fitVisibility(target, player, enemies);
     this.applyPose(safePose, player.position, player.rotation.y);
-    this.lastVisibilityDistance = safePose.distance;
+    this.targetPosition.copy(this.camera.position);
+    this.targetQuaternion.copy(this.camera.quaternion);
+    const targetFov = this.camera.fov;
+
+    const blend = smoothstep(jumpState.heightRatio || 0);
+    this.camera.position.copy(normalPose.position).lerp(this.targetPosition, blend);
+    this.camera.quaternion.copy(normalPose.quaternion)
+      .slerp(this.targetQuaternion, blend);
+    this.camera.fov = lerp(normalPose.fov, targetFov, blend);
+    this.camera.updateProjectionMatrix();
+
     return {
-      phase,
-      motionBlur: phase === 'RISE' || phase === 'FALL',
+      phase: jumpState.phase || 'jump',
+      motionBlur: jumpState.phase === 'rise' || jumpState.phase === 'fall',
+      recovering: false,
+      blend,
       visibilityAdjusted: safePose.visibilityAdjusted,
       distance: safePose.distance,
       pitch: this.getAppliedPitch(),
@@ -105,26 +127,13 @@ export class BumpJumpCamera {
     this.camera.position.lerpVectors(
       this.recoveryStart.position, normalPose.position, eased
     );
-    this.normalDirection.set(0, 0, -1)
-      .applyQuaternion(normalPose.quaternion).normalize();
-    this.recoveryDirection.copy(this.recoveryStart.forward)
-      .lerp(this.normalDirection, eased).normalize();
-    this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(
-      this.camera.position.x + this.recoveryDirection.x * 100,
-      this.camera.position.y + this.recoveryDirection.y * 100,
-      this.camera.position.z + this.recoveryDirection.z * 100
-    );
+    this.camera.quaternion.copy(this.recoveryStart.quaternion)
+      .slerp(normalPose.quaternion, eased);
     this.camera.fov = lerp(this.recoveryStart.fov, normalPose.fov, eased);
     this.camera.updateProjectionMatrix();
     if (progress >= 1) {
       this.camera.position.copy(normalPose.position);
-      this.camera.up.set(0, 1, 0);
-      this.camera.lookAt(
-        this.camera.position.x + this.normalDirection.x * 100,
-        this.camera.position.y + this.normalDirection.y * 100,
-        this.camera.position.z + this.normalDirection.z * 100
-      );
+      this.camera.quaternion.copy(normalPose.quaternion);
       this.camera.fov = normalPose.fov;
       this.recoveryStart = null;
       this.recoveryElapsed = 0;
