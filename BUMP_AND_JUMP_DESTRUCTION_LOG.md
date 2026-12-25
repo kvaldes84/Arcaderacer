@@ -317,7 +317,7 @@ Automated regression coverage:
 - Both impact directions for Bronco II, verifying only its existing front/rear bumper assemblies and two impact-side wheels detach.
 - Existing passenger-car, box-truck, semi, semi stomp immunity, debris eligibility, lifecycle, duplicate suppression, and wreck-cap checks remain in the same suite.
 
-The Stage 6 isolated preview is the next live gate. Verify SUV cabin/front-fascia breakup, pickup cab/bed separation, and Bronco II breakup support; check both impact directions, repeated events, Low/High quality, and preservation of accepted passenger-car, box-truck, semi, jump, and camera behavior. Production remains unchanged.
+Stage 6 live acceptance: the prompter confirmed the SUV, pickup and Bronco II preview passed. Stage 6 is accepted.
 
 
 ## Stage 5 live acceptance
@@ -343,3 +343,33 @@ Live acceptance scope:
 - Pickup NPCs: cab/cargo-bed separation and impact-side front/rear wheels.
 - Bronco II: the reusable breakup helper is automated-tested against its modeled bumpers and wheels; player crash presentation remains the separate Stage 7 scope and is not activated in this preview.
 - Verify both impact directions, repeated events, Low/High quality, and preservation of previously accepted passenger-car, box-truck, semi, jump, camera and collision behavior.
+
+
+## Stage 7 — player cinematic crash and destruction
+
+Implemented on `feature/bump-jump-destruction`:
+- Fatal Bump & Jump outcomes now create a separate crash instance of the exact selected player vehicle and paint. The reusable player model remains intact and is restored for restart; other game modes are unaffected.
+- The player-specific wreck uses a longer, stronger tumble profile, model-supported assembly and wheel breakup, a larger impact flash/ring, twelve evenly distributed fragments, fourteen bright sparks, and three rising smoke puffs.
+- Added a dedicated synthesized player-wreck audio layer while retaining the existing reason-specific crash audio.
+- A brief camera move reframes the wreck; it respects Reduced Motion. The game-over transition remains immediate and does not wait for the cinematic.
+- Crash placement uses the selected model's own ride height and current road position/heading.
+- Wrecks, detached components, sparks, smoke, and owned model resources are cleaned deterministically on restart/menu. No collision, physics, score, distance, crash-reason, or gameplay rules are changed.
+
+Automated regression coverage:
+- Player crash capture for Default, IROC, F40, Mustang GT and Bronco II.
+- Confirms the reusable player model and its wheels are untouched, the dedicated crash copy receives the breakup, player-only impact fragments/sparks/smoke are created and fade, motion remains finite, and all temporary materials/instances are cleaned.
+- Existing NPC breakup, semi stomp immunity/debris eligibility, repeated-event, active-wreck-cap, and cleanup checks remain covered.
+
+Stage 7 validation:
+- Feature Source validation run 947 and App/game validation run 914 passed, including the full regression suite and Chromium browser smoke test.
+- Preview-only PR #167 merged to main as `36d761751c2aa7fb39b91ebcb39b8106d21a6ef0`; it added the player crash instance, profile, audio and camera sequence under `preview/bump-jump-destruction/`.
+- Preview-only PR #168 merged to main as `48fb651797226d2987dfa39a5eb517ad31ad8c77`; it added the player-only sparks/smoke and final ride-height/camera alignment. Both preview PRs changed only files under the preview directory; production game source remains unchanged.
+- Final preview Source validation run 948 and App/game validation run 915 passed.
+- Main Source validation run 949 and App/game validation run 916 passed.
+- GitHub Pages deployment run 164 completed successfully.
+- Live preview: https://kvaldes84.github.io/Arcaderacer/preview/bump-jump-destruction/
+- Feature PR #157 remains open and unmerged.
+
+## Current live gate
+
+Stage 7 is deployed to the isolated preview and awaits live review. Test every selectable player vehicle, both Low and High quality, the impact/component breakup, wheels/fragments/sparks/smoke, crash audio, camera behavior including Reduced Motion, immediate game-over display, preserved score/distance, restart restoration, and return-to-menu cleanup. Also confirm accepted NPC destruction, semi stomp immunity and jump behavior remain unchanged.
