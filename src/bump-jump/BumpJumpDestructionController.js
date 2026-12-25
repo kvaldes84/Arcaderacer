@@ -9,6 +9,7 @@ const FLASH_GEOMETRY = new THREE.SphereGeometry(1, 12, 8);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.16, 0);
 const SHARD_COUNT = 7;
 const CAMERA_FOCUS_SECONDS = 0.82;
+const DEFERRED_HEAVY_TYPES = new Set(['suv', 'pickup']);
 
 /** Presentation-only ownership for vehicles already destroyed by gameplay. */
 export class BumpJumpDestructionController {
@@ -76,10 +77,9 @@ export class BumpJumpDestructionController {
     const stomp = cause === 'stomp';
     const burstPosition = model.position.clone();
     burstPosition.y += Math.max(0.45, (vehicle.vehicleHeight || 1.4) * 0.42);
-    // Stage 4: passenger cars shed only modeled assemblies and real wheel pivots.
-    // Heavy vehicles remain on the whole-body foundation for their later stage.
-    const heavyTypesDeferred = new Set(['suv', 'pickup']);
-    const breakup = heavyTypesDeferred.has(vehicle.vehicleType) ? [] :
+    // Passenger cars, box trucks and semis use model-specific breakup.
+    // SUVs and pickups remain deferred to their dedicated heavy-vehicle stage.
+    const breakup = DEFERRED_HEAVY_TYPES.has(vehicle.vehicleType) ? [] :
       createVehicleBreakup(this.scene, model, vehicle.vehicleModelId || vehicle.vehicleType, side);
     const wreck = this.free.pop() || {};
     Object.assign(wreck, {
