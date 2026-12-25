@@ -1,0 +1,334 @@
+import { CONFIG, vehicleHalfLength, vehicleHalfWidth } from '../config.js';
+
+const intervalWithin = (start, end, limit) => {
+  const delta = end - start;
+  if (Math.abs(delta) < 1e-9) return Math.abs(start) < limit ? [0, 1] : null;
+  const a = (-limit - start) / delta;
+  const b = (limit - start) / delta;
+  const low = Math.max(0, Math.min(a, b));
+  const high = Math.min(1, Math.max(a, b));
+  return low < high ? [low, high] : null;
+};
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export class NpcPlanner {
+  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
+    this.roadXAt = roadXAt || (() => 0);
+    this.config = config;
+    this.risk = risk;
+    this.allowDefense = allowDefense;
+  }
+
+  plan(state) {
+    const trafficVehicle = state.racer.isTrafficVehicle === true;
+    const ownHalfWidth = vehicleHalfWidth(state.racer);
+    const ownHalfLength = vehicleHalfLength(state.racer);
+    const half = trafficVehicle
+      ? CONFIG.ROAD.HALF_WIDTH - ownHalfWidth - 0.25
+      : CONFIG.ROAD.HALF_WIDTH - 1.35;
+    const current = state.racer.lateral;
+    // Civilian traffic should follow its current lane, not hunt for the NPC
+    // racing line as road curvature changes. During an active pass, preserve
+    // the already selected passing corridor until the target is cleared.
+    const trafficHoldOffset = trafficVehicle
+      ? (state.driver.passTargetId && Number.isFinite(state.driver.passOffset)
+        ? state.driver.passOffset : state.driver.targetOffset)
+      : null;
+    const preferred = trafficVehicle
+      ? clamp(Number.isFinite(trafficHoldOffset) ? trafficHoldOffset : current, -half, half)
+      : clamp(-Math.sign(state.curvature || 0) * 0.7, -1.2, 1.2);
+    const linePreferencePenalty = trafficVehicle
+      ? (this.config.trafficLaneHoldPenalty ?? 24)
+      : this.config.racingLinePenalty;
+    const ttcLateralMargin = state.racer.isTrafficVehicle ? 0 : this.config.ttcLateralMargin;
+    // Civilian traffic reacts only to other civilian traffic. Players and
+    // racing NPCs are deliberately excluded from every planning calculation.
+    const planningRacers = trafficVehicle ? [] : state.racers;
+    const obstacles = [
+      ...state.traffic.map(item => ({
+        id: item.id, distance: item.z, speed: item.speed, lateral: item.lane,
+        halfLength: vehicleHalfLength(item), halfWidth: vehicleHalfWidth(item)
+      })),
+      ...planningRacers.filter(item => item.alive && item.id !== state.racer.id)
+        .map(item => ({
+          id: item.id, distance: item.distance, speed: item.physics.speed, lateral: item.lateral,
+          halfLength: vehicleHalfLength(item), halfWidth: vehicleHalfWidth(item)
+        }))
+    ];
+    const player = planningRacers.find(item => item.isPlayer && item.alive);
+    const playerGap = player ? state.racer.distance - player.distance : Infinity;
+    const playerClosing = player ? player.physics.speed - state.racer.physics.speed : 0;
+    const personality = state.racer.aiProfile?.personality || 'balanced';
+    const defenseStrength = ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] || 0.65;
+    const defending = this.allowDefense && !!player && playerGap > 0 &&
+      playerGap < this.config.defenseLookback && playerClosing > this.config.defenseClosingSpeed;
+    const defenseTarget = defending
+      ? clamp(player.lateral + (player.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset), -half, half)
+      : null;
+    const committed = state.driver.passTargetId
+      ? obstacles.find(item => item.id === state.driver.passTargetId)
+      : null;
+    // Road traffic changes lanes only when an obstacle materially blocks its
+    // current path. A close-but-safe pass remains acceptable and preserves the
+    // game's close-call reward; racing NPCs retain their wider pass trigger.
+    const passTarget = committed || obstacles
+      .filter(item => item.distance > state.racer.distance &&
+        item.distance - state.racer.distance < this.config.passLookahead &&
+        state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
+        Math.abs(item.lateral - current) < (trafficVehicle
+          ? Math.max(1.4, ownHalfWidth + item.halfWidth - 0.1)
+          : this.config.passTriggerRange))
+      .sort((a, b) => a.distance - b.distance)[0] || null;
+    // Project obstacle positions once per prediction step, not once per candidate.
+    // This keeps the denser search affordable when the full field is active.
+    const projectedTraffic = [];
+    const projectedRacers = [];
+    const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
+    const otherRacers = planningRacers.filter(item => item.alive && item.id !== state.racer.id);
+    const projectRacerLateral = (item, time) => {
+      const physics = item.physics;
+      const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
+      // Hold the rival's current filtered steering demand over the short forecast.
+      // Integrating the same damped lateral-velocity response used by Physics is
+      // materially better than freezing its lane during an active lane change.
+      const targetVelocity = clamp(
+        (physics.steer || 0) * CONFIG.CAR.STEERING *
+          (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
+        -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
+      );
+      const response = CONFIG.CAR.LATERAL_RESPONSE;
+      const velocityDecay = Math.exp(-response * time);
+      const spinDecay = Math.exp(-3.5 * time);
+      const lateral = item.lateral + targetVelocity * time +
+        ((physics.lateralVelocity || 0) - targetVelocity) * (1 - velocityDecay) / response +
+        (physics.spin || 0) * (1 - spinDecay) / 3.5;
+      const lateralLimit = Number.isFinite(item.halfWidth)
+        ? CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth(item)
+        : CONFIG.ROAD.BARRIER_LIMIT;
+      return clamp(lateral, -lateralLimit, lateralLimit);
+    };
+    const projectFrame = time => {
+      const ownDistance = state.racer.distance + state.racer.physics.speed * time;
+      const trafficFrame = state.traffic.map(item => {
+        const otherZ = item.z + item.speed * time;
+        const lateral = item.physics
+          ? projectRacerLateral({
+            lateral: item.lane, physics: item.physics, halfWidth: vehicleHalfWidth(item)
+          }, time)
+          : item.lane;
+        return {
+          longitudinal: otherZ - ownDistance,
+          x: this.roadXAt(otherZ) + lateral,
+          speed: item.speed,
+          lateral,
+          halfLength: vehicleHalfLength(item),
+          halfWidth: vehicleHalfWidth(item)
+        };
+      });
+      const racerFrame = otherRacers.map(item => {
+        const otherZ = item.distance + item.physics.speed * time;
+        const lateral = projectRacerLateral(item, time);
+        return {
+          longitudinal: otherZ - ownDistance,
+          x: this.roadXAt(otherZ) + lateral,
+          speed: item.physics.speed,
+          lateral,
+          halfLength: vehicleHalfLength(item),
+          halfWidth: vehicleHalfWidth(item)
+        };
+      });
+      return { time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame };
+    };
+    const initialFrame = projectFrame(0);
+    for (let step = 1; step <= this.config.lookaheadSteps; step++) {
+      const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
+      projectedTraffic.push(projectFrame(time));
+    }
+    const sweptFrames = [initialFrame, ...projectedTraffic];
+    const sweptSegmentsByFrame = projectedTraffic.map((frame, frameIndex) => {
+      const previousFrame = sweptFrames[frameIndex];
+      const segments = [];
+      const collect = (priorItems, nextItems, racerObstacles = false) => {
+        for (let index = 0; index < nextItems.length; index++) {
+          const prior = priorItems[index];
+          const next = nextItems[index];
+          if (!prior || !next) continue;
+          const collisionDistance = racerObstacles
+            ? this.config.collisionWindow : ownHalfLength + prior.halfLength;
+          const collisionLateral = racerObstacles
+            ? CONFIG.TRAFFIC.COLLISION_LATERAL : ownHalfWidth + prior.halfWidth;
+          const longitudinalRange = intervalWithin(
+            prior.longitudinal, next.longitudinal, collisionDistance
+          );
+          if (!longitudinalRange) continue;
+          const delta = next.longitudinal - prior.longitudinal;
+          const crossing = prior.longitudinal > 0 && delta < -1e-9
+            ? prior.longitudinal / -delta : null;
+          segments.push({
+            priorX: prior.x,
+            nextX: next.x,
+            priorLongitudinal: prior.longitudinal,
+            nextLongitudinal: next.longitudinal,
+            longitudinalRange,
+            collisionDistance,
+            collisionLateral,
+            crossing: crossing !== null && crossing >= 0 && crossing <= 1 ? crossing : null
+          });
+        }
+      };
+      collect(previousFrame.traffic, frame.traffic);
+      collect(previousFrame.racers, frame.racers, true);
+      return segments;
+    });
+    let bestAny = null;
+    let bestSafe = null;
+    // Traffic has no discretionary lane changes: only open the lane-choice
+    // search when a slower traffic vehicle ahead creates an actual pass target.
+    const candidateCount = trafficVehicle && !passTarget ? 1 : this.config.candidateCount;
+    for (let i = 0; i < candidateCount; i++) {
+      const target = trafficVehicle && !passTarget
+        ? current
+        : -half + (2 * half * i) / (this.config.candidateCount - 1);
+      let cost = Math.abs(target - current) * this.config.lateralPenalty;
+      cost += Math.abs(target - state.driver.targetOffset) * this.config.hysteresis;
+      cost += Math.abs(target - preferred) * linePreferencePenalty;
+      if (defending && Number.isFinite(defenseTarget)) {
+        cost += Math.abs(target - defenseTarget) * this.config.defensePenalty * defenseStrength;
+      }
+      if (committed && Number.isFinite(state.driver.passOffset)) {
+        cost += Math.abs(target - state.driver.passOffset) * this.config.passCommitPenalty;
+      }
+      // A nearby NPC that has committed to a pass owns that corridor briefly.
+      // This discourages converging on the same gap without reserving normal lines.
+      const otherDrivers = [...otherRacers, ...state.traffic.filter(item => item.driver)];
+      for (const rival of otherDrivers) {
+        const rivalDriver = rival.driver;
+        if (!rivalDriver?.passTargetId || !Number.isFinite(rivalDriver.passOffset)) continue;
+        const rivalDistance = Number.isFinite(rival.distance) ? rival.distance : rival.z;
+        const longitudinalGap = rivalDistance - state.racer.distance;
+        if (Math.abs(longitudinalGap) > this.config.passLookahead) continue;
+        const lateralGap = Math.abs(target - rivalDriver.passOffset);
+        if (lateralGap < this.config.passClearance) {
+          const proximity = 1 - lateralGap / this.config.passClearance;
+          const distanceWeight = 1 - Math.abs(longitudinalGap) / this.config.passLookahead;
+          cost += this.config.passCoordinationPenalty * proximity * distanceWeight;
+        }
+      }
+      if (passTarget && passTarget.distance > state.racer.distance &&
+          passTarget.distance - state.racer.distance < this.config.passLookahead) {
+        const requiredPassClearance = Math.max(
+          this.config.passClearance, ownHalfWidth + passTarget.halfWidth + 0.35
+        );
+        const passClear = Math.abs(target - passTarget.lateral) >= requiredPassClearance;
+        if (!passClear) cost += this.config.trafficCollisionPenalty * 0.35;
+      }
+      let minTtc = Infinity;
+      let collision = false;
+      let previous = initialFrame;
+      let frameIndex = 0;
+      for (const frame of projectedTraffic) {
+        const { time } = frame;
+        const activeTime = Math.max(0, time - reactionDelay);
+        const blend = Math.min(1, activeTime / (this.config.lookaheadSeconds * 0.45));
+        const lateral = current + (target - current) * blend;
+        const ownDistance = state.racer.distance + state.racer.physics.speed * time;
+        if (Math.abs(lateral) > half) cost += this.config.offroadPenalty;
+        const ownX = frame.ownRoadX + lateral;
+        for (const obstacle of frame.traffic) {
+          const { longitudinal } = obstacle;
+          const side = Math.abs(obstacle.x - ownX);
+          const collisionDistance = ownHalfLength + obstacle.halfLength;
+          const collisionLateral = ownHalfWidth + obstacle.halfWidth;
+          if (Math.abs(longitudinal) < collisionDistance && side < collisionLateral) {
+            collision = true;
+            cost += this.config.trafficCollisionPenalty *
+              (1 - Math.abs(longitudinal) / Math.max(0.1, collisionDistance));
+          } else if (Math.abs(longitudinal) < collisionDistance + this.config.proximityWindow &&
+              side < collisionLateral + 2.2) {
+            cost += (collisionLateral + 2.2 - side) * this.risk * 5;
+          }
+          if (longitudinal > 0 && side < collisionLateral + ttcLateralMargin) {
+            const closing = state.racer.physics.speed - obstacle.speed;
+            const surfaceGap = Math.max(0, longitudinal - collisionDistance);
+            if (closing > 0) minTtc = Math.min(minTtc, time + surfaceGap / closing);
+          }
+        }
+        for (const obstacle of frame.racers) {
+          const { longitudinal } = obstacle;
+          const side = Math.abs(obstacle.x - ownX);
+          // Racing NPCs retain their existing interaction envelope; only the
+          // civilian traffic obstacle set uses per-vehicle body dimensions.
+          if (Math.abs(longitudinal) < this.config.collisionWindow &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
+            collision = true;
+            cost += this.config.trafficCollisionPenalty *
+              (1 - Math.abs(longitudinal) / this.config.collisionWindow);
+          } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2 &&
+              (!state.racer.isTrafficVehicle ||
+                side > CONFIG.TRAFFIC.COLLISION_LATERAL + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
+            cost += this.config.racerSoftPenalty * 0.15;
+          }
+          if (longitudinal > 0 &&
+              side < CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
+            const closing = state.racer.physics.speed - obstacle.speed;
+            if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
+          }
+        }
+        if (previous) {
+          const previousBlend = Math.min(1, Math.max(0, previous.time - reactionDelay) /
+            (this.config.lookaheadSeconds * 0.45));
+          const previousLateral = current + (target - current) * previousBlend;
+          const previousOwnX = previous.ownRoadX + previousLateral;
+          const segments = sweptSegmentsByFrame[frameIndex];
+          for (const segment of segments) {
+            const sideStart = segment.priorX - previousOwnX;
+            const sideEnd = segment.nextX - ownX;
+            const longLow = segment.longitudinalRange[0];
+            const longHigh = segment.longitudinalRange[1];
+            const sideAtLow = sideStart + (sideEnd - sideStart) * longLow;
+            const sideAtHigh = sideStart + (sideEnd - sideStart) * longHigh;
+            const minSide = Math.min(sideAtLow, sideAtHigh);
+            const maxSide = Math.max(sideAtLow, sideAtHigh);
+            if (minSide < segment.collisionLateral &&
+                maxSide > -segment.collisionLateral) {
+              collision = true;
+              const longAtLow = segment.priorLongitudinal +
+                (segment.nextLongitudinal - segment.priorLongitudinal) * longLow;
+              const longAtHigh = segment.priorLongitudinal +
+                (segment.nextLongitudinal - segment.priorLongitudinal) * longHigh;
+              const closestLongitudinal = longAtLow * longAtHigh <= 0
+                ? 0 : Math.min(Math.abs(longAtLow), Math.abs(longAtHigh));
+              cost += this.config.trafficCollisionPenalty *
+                (1 - Math.min(1, closestLongitudinal / Math.max(0.1, segment.collisionDistance)));
+            }
+            if (segment.crossing !== null) {
+              const sideAtCrossing = sideStart + (sideEnd - sideStart) * segment.crossing;
+              if (Math.abs(sideAtCrossing) < segment.collisionLateral + ttcLateralMargin) {
+                const crossingTime = previous.time + (time - previous.time) * segment.crossing;
+                minTtc = Math.min(minTtc, crossingTime);
+              }
+            }
+          }
+        }
+        previous = frame;
+        frameIndex++;
+      }
+      const safe = !collision && minTtc >= this.config.minTtc;
+      const candidate = { targetOffset: target, cost, minTtc };
+      if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
+      if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
+    }
+    const chosen = bestSafe || bestAny;
+    return {
+      targetOffset: chosen ? chosen.targetOffset : current,
+      brake: !bestSafe,
+      minTtc: chosen?.minTtc ?? Infinity,
+      passTargetId: passTarget?.id ?? null,
+      defending,
+      passOffset: passTarget ? (committed && Number.isFinite(state.driver.passOffset)
+        ? state.driver.passOffset : chosen?.targetOffset ?? current) : null
+    };
+  }
+}

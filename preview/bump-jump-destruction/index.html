@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#17203a">
+<meta name="description" content="Temporary live test build for the Arcaderacer Bump & Jump vehicle destruction system.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neon Run">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/neon-run.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/neon-run.svg">
+<title>Neon Run — Bump &amp; Jump Destruction Preview</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<div id="game">
+  <div id="hud">
+    <div class="top">
+      <div id="placement-badge" class="placement-badge hidden" aria-live="polite">
+        <strong id="rank-place" class="race-display">1ST</strong><small id="rank-total">/5</small>
+      </div>
+      <div class="timer"><small>TIME</small><strong id="timer">34.5</strong></div>
+      <div class="score"><small>POINTS</small><strong id="score">000000</strong></div>
+      <div class="actions">
+        <button id="mute" aria-label="Mute audio"><i class="mute-icon"></i></button>
+        <button id="pause" aria-label="Pause"><i class="pause-icon"></i></button>
+      </div>
+    </div>
+    <div class="stats"><strong><span id="speed">0</span><small> MPH</small></strong><strong><span id="distance">0.00</span><small> MI</small></strong></div>
+    <div class="gate-progress"><small>NEXT MARKER</small><div><i id="progress"></i></div><b id="next-mile">1.00 MI</b></div>
+    <div id="popup"></div>
+    <div id="elimination-toast" aria-live="polite"></div>
+    <div id="jump-indicator" class="jump-indicator" role="status" aria-live="polite">BUILD SPEED</div>
+    <div id="bump-jump-difficulty" class="bump-jump-difficulty" role="status" aria-live="off">STAGE 1/5 · NEXT IN 1.70 MI</div>
+    <div id="bump-jump-rear-warning" class="bump-jump-rear-warning hidden" role="status" aria-live="polite">REAR THREAT · CENTER</div>
+    <div id="bump-jump-tutorial" class="bump-jump-tutorial hidden" aria-label="First mile instructions">
+      <div class="tutorial-heading">FIRST MILE · LEARN THE ROAD</div>
+      <div class="tutorial-rule"><b class="tutorial-bump">BUMP</b><span>Hit rival cars to knock them away.</span></div>
+      <div class="tutorial-rule"><b class="tutorial-jump">JUMP</b><span>Clear debris by jumping over it.</span></div>
+      <div class="tutorial-rule"><b class="tutorial-avoid">AVOID</b><span>Never hit a semi's rear bumper.</span></div>
+    </div>
+    <div id="locked-in-indicator" class="locked-in-indicator hidden" role="status" aria-live="polite">LOCKED IN +1%</div>
+    <div id="locked-in-fx" aria-hidden="true"></div>
+  </div>
+
+  <div id="start" class="screen">
+    <div>
+      <small>FIVE RACERS · THREE HEATS</small>
+      <h1 class="race-display">NEON<br><em>RUN</em></h1>
+      <p>Race every mile. Beat the clock. Win the cup.</p>
+      <p id="controller-hint" class="controller-hint" role="status">Controller? Tap the screen, then press any button.</p>
+      <p id="controller-status" class="controller-status hidden" role="status"></p>
+      <b>20 SEC PICKUPS · +2 SEC CLOSE CALLS</b>
+      <label for="difficulty">CUP DIFFICULTY</label>
+      <select id="difficulty" aria-label="Cup difficulty">
+        <option value="EASY">EASY</option>
+        <option value="NORMAL" selected>NORMAL</option>
+        <option value="HARD">HARD</option>
+      </select>
+      <button id="start-button">START CUP</button>
+      <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
+      <button id="bump-jump-button" class="secondary-button">BUMP &amp; JUMP</button>
+      <button id="vehicle-selection-button" class="secondary-button">GARAGE SHOWCASE</button>
+      <button id="high-scores-button" class="secondary-button">HIGH SCORES</button>
+      <button id="open-settings" class="secondary-button">SETTINGS</button>
+      <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
+    </div>
+  </div>
+
+  <div id="location-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="location-heading">
+    <div class="location-panel">
+      <header class="location-header">
+        <div>
+          <small>NEON RUN · WORLD SELECT</small>
+          <h2 id="location-heading">CHOOSE YOUR LOCATION</h2>
+          <p id="location-mode-label">ELIMINATION CUP · THREE HEATS</p>
+        </div>
+        <div class="location-index" id="location-index" aria-live="polite">01 <span>/ 05</span></div>
+      </header>
+
+      <section id="cup-route-preview" class="cup-route-preview hidden" aria-label="Randomly selected Cup heat environments">
+        <div id="cup-route-cards" class="cup-route-cards"></div>
+        <div class="cup-route-countdown">
+          <span id="cup-route-countdown-label">RACE STARTING IN 3 SECONDS</span>
+          <div class="cup-route-progress-track" aria-hidden="true"><span id="cup-route-progress"></span></div>
+        </div>
+      </section>
+
+      <section id="location-preview" class="location-preview" data-environment="coast" aria-labelledby="location-name">
+        <div class="location-preview-art" aria-hidden="true"></div>
+        <div class="location-preview-shade" aria-hidden="true"></div>
+        <div class="location-preview-copy">
+          <small>SELECTED DESTINATION</small>
+          <h3 id="location-name">COAST</h3>
+          <p id="location-description">Sunlit shoreline roads, open water and rugged coastal edges.</p>
+          <span id="location-landmark">THE PACIFIC COAST</span>
+        </div>
+        <div class="location-preview-stamp" aria-hidden="true">REGION <b id="location-stamp-number">01</b></div>
+      </section>
+
+      <div class="location-options-heading">
+        <strong>SELECT A REGION</strong>
+        <span>ONE LOCATION · YOUR ENTIRE RUN</span>
+      </div>
+      <div class="location-options" role="group" aria-label="Available racing locations">
+        <button id="location-coast" class="location-option is-selected" type="button" data-environment-index="0" aria-pressed="true">
+          <span class="location-card-art coast" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>COAST</b><small>SHORELINE DRIVE</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-desert" class="location-option" type="button" data-environment-index="1" aria-pressed="false">
+          <span class="location-card-art desert" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>DESERT</b><small>RED ROCK COUNTRY</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-forest" class="location-option" type="button" data-environment-index="2" aria-pressed="false">
+          <span class="location-card-art forest" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>FOREST</b><small>EVERGREEN PASS</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-city" class="location-option" type="button" data-environment-index="3" aria-pressed="false">
+          <span class="location-card-art city" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>CITY</b><small>NEON BOULEVARD</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+        <button id="location-snow" class="location-option" type="button" data-environment-index="4" aria-pressed="false">
+          <span class="location-card-art snow" aria-hidden="true"></span>
+          <span class="location-card-copy"><b>SNOW</b><small>ALPINE HIGHWAY</small></span>
+          <span class="location-card-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+
+      <footer class="location-footer">
+        <p id="location-run-rule">The selected location stays active for all three heats.</p>
+        <p id="location-error" class="location-error hidden" role="alert"></p>
+        <div class="location-actions">
+          <button id="location-back" class="secondary-button" type="button">BACK</button>
+          <button id="location-start" type="button">START CUP</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div id="vehicle-showcase" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="vehicle-showcase-title">
+    <div id="showcase-rotate-surface" tabindex="0" aria-label="Vehicle showroom. Left and right arrows change vehicles; up and down arrows change paint. Hold and drag to rotate.">
+      <div class="showcase-header">
+        <button id="vehicle-showcase-back" class="showcase-back" type="button">BACK</button>
+        <div class="showcase-heading">
+          <small>GARAGE PREVIEW</small>
+          <h2 id="vehicle-showcase-title">GARAGE SHOWCASE</h2>
+        </div>
+        <span class="showcase-spacer" aria-hidden="true"></span>
+      </div>
+      <nav class="showcase-nav-group" aria-label="Browse vehicles">
+        <button id="showcase-previous" class="showcase-nav showcase-previous" type="button" aria-label="Previous vehicle" title="Previous vehicle">‹</button>
+        <button id="showcase-next" class="showcase-nav showcase-next" type="button" aria-label="Next vehicle" title="Next vehicle">›</button>
+        <button id="showcase-paint-previous" class="showcase-nav showcase-paint-nav" type="button" aria-label="Previous paint" title="Previous paint · Up arrow">↑</button>
+        <button id="showcase-paint-next" class="showcase-nav showcase-paint-nav" type="button" aria-label="Next paint" title="Next paint · Down arrow">↓</button>
+      </nav>
+      <div id="showcase-vehicle-label" class="showcase-vehicle-label">
+        <span id="showcase-vehicle-index">01</span>
+        <strong id="showcase-vehicle-name" aria-live="polite">MAIN</strong>
+        <i></i>
+        <span id="showcase-paint-swatch" class="showcase-paint-swatch" aria-hidden="true"></span>
+        <small id="showcase-paint-name" class="showcase-paint-name" aria-live="polite">NEON CRIMSON</small>
+      </div>
+      <button id="showcase-select" class="showcase-select" type="button">CURRENTLY SELECTED</button>
+      <div id="showcase-hint" class="showcase-hint" role="note">
+        <button id="showcase-hint-dismiss" class="showcase-hint-dismiss" type="button" aria-label="Hide rotation instructions">×</button>
+        <span class="showcase-hint-icon" aria-hidden="true">↔</span>
+        <strong>HOLD + DRAG TO ROTATE</strong>
+        <small>← / → VEHICLE · ↑ / ↓ PAINT</small>
+        <small>AUTO ROTATION · 10 SEC</small>
+      </div>
+      <button id="showcase-hint-open" class="showcase-hint-open hidden" type="button" aria-label="Show rotation instructions">?</button>
+    </div>
+  </div>
+
+  <div id="paused" class="screen hidden">
+    <div>
+      <small>TAKE A BREATHER</small><h2>PAUSED</h2>
+      <p id="pause-controller-name" class="pause-controller-name hidden"></p>
+      <p id="pause-notice" class="pause-notice" role="status" aria-live="polite"></p>
+      <button id="resume">RESUME</button>
+      <button id="pause-settings" class="secondary-button">SETTINGS</button>
+      <button id="quit-to-main-menu" class="secondary-button">QUIT TO MAIN MENU</button>
+    </div>
+  </div>
+
+  <div id="settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div>
+      <small>GAME OPTIONS</small>
+      <h2 id="settings-title">SETTINGS</h2>
+      <label for="graphics-quality">GRAPHICS QUALITY</label>
+      <select id="graphics-quality" aria-label="Graphics quality">
+        <option value="AUTO" selected>AUTO · ADAPTIVE</option>
+        <option value="HIGH">HIGH · FULL RESOLUTION</option>
+        <option value="LOW">LOW · PERFORMANCE</option>
+      </select>
+      <p id="quality-description">Automatically adjusts render resolution to maintain smooth performance.</p>
+      <label class="setting-toggle"><input id="locked-in-toggle" type="checkbox"> ENABLE LOCKED IN CATCH-UP</label>
+      <p class="setting-note">Equal vehicle top-speed baseline with temporary, collision-reset catch-up bonuses. Saved on this device; applies next heat.</p>
+      <label class="setting-toggle"><input id="reduced-motion-toggle" type="checkbox"> REDUCED MOTION</label>
+      <p class="setting-note">Removes peripheral blur and speed-line effects.</p>
+      <button id="controller-help-button" class="secondary-button">CONTROLLER HELP</button>
+      <button id="controller-test-button" class="secondary-button">CONTROLLER TEST</button>
+      <button id="settings-back">BACK</button>
+    </div>
+  </div>
+
+  <div id="controller-help" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="controller-help-title">
+    <div class="controller-help-content">
+      <small>GAMEPAD SUPPORT</small>
+      <h2 id="controller-help-title">CONTROLLER HELP</h2>
+      <p>Controllers use the browser's built-in Gamepad API. No companion app or driver utility is required. Support depends on the device, operating system and browser. If a browser exposes a controller, the game will attempt to use it.</p>
+      <h3>Xbox controllers</h3>
+      <p>Recent Bluetooth Xbox controllers, including Series X|S, Elite Series 2 and Adaptive models, are the intended wireless devices on iPhone and iPad. Android support depends on the phone and browser. Older non-Bluetooth models are not supported on iOS; Android USB OTG is best effort.</p>
+      <h3>Logitech F310 / F710 on Android</h3>
+      <p>Use USB OTG. For the F710, connect its USB receiver.</p>
+      <ul>
+        <li>Set the rear D/X switch to <strong>X</strong> before connecting. D mode can make triggers digital and change the button layout.</li>
+        <li>Keep the <strong>Mode</strong> light off. When it is on, the left stick and D-pad swap.</li>
+        <li>The F310 has no vibration motors. The F710 has vibration and a separate vibration on/off button.</li>
+      </ul>
+      <p>Logitech support on Android varies by device and browser. Logitech pads are not listed as supported iPhone/iPad controllers; this game does not claim iOS compatibility for them.</p>
+      <p>Only one controller drives at a time. Touch controls remain available. On-screen battery level is not shown because the browser Gamepad API does not provide it.</p>
+      <button id="controller-help-back">BACK TO SETTINGS</button>
+    </div>
+  </div>
+
+  <div id="controller-test" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="controller-test-title">
+    <div class="controller-test-content">
+      <small>LIVE INPUT DIAGNOSTICS</small>
+      <h2 id="controller-test-title">CONTROLLER TEST</h2>
+      <p>Connect the controller by USB, tap this screen once, then press a controller button or move a stick. Some browsers do not expose a controller until its first input.</p>
+      <pre id="controller-test-results" aria-live="polite">Checking browser Gamepad API…</pre>
+      <button id="controller-test-back">BACK TO SETTINGS</button>
+    </div>
+  </div>
+
+  <div id="over" class="screen hidden">
+    <div>
+      <small>THE ROAD CAN WAIT</small><h2>TIME'S UP</h2>
+      <section>
+        <p>FINAL SCORE<strong id="final-score">0</strong></p>
+        <p>DISTANCE<strong id="final-distance">0.00 MI</strong></p>
+        <p>BEST SCORE<strong id="best-score">0</strong></p>
+      </section>
+      <button id="restart">DRIVE AGAIN</button>
+    </div>
+  </div>
+
+  <div id="bump-jump-over" class="screen hidden">
+    <div>
+      <small>RUN OVER</small><h2 id="bump-jump-over-title">RUN OVER</h2>
+      <section>
+        <p>FINAL SCORE<strong id="bump-jump-final-score">0</strong></p>
+        <p>DISTANCE<strong id="bump-jump-final-distance">0.00 MI</strong></p>
+        <p>BEST SCORE<strong id="bump-jump-best-score">0</strong></p>
+      </section>
+      <button id="bump-jump-restart">RUN AGAIN</button>
+      <button id="bump-jump-title" class="secondary-button">MAIN MENU</button>
+    </div>
+  </div>
+
+  <div id="high-scores" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="high-scores-title">
+    <div class="high-scores-panel">
+      <div class="high-scores-scenery" aria-hidden="true"></div>
+      <small>GLOBAL ARCADE LEADERBOARD</small>
+      <h2 id="high-scores-title">HIGH SCORES</h2>
+      <p id="high-scores-status" role="status" aria-live="polite">GLOBAL SCORES UNAVAILABLE</p>
+      <label for="high-score-mode">SELECT MODE</label>
+      <select id="high-score-mode" aria-label="Leaderboard mode">
+        <option value="ELIMINATION_CUP">ELIMINATION CUP</option>
+        <option value="ENDLESS">ENDLESS</option>
+        <option value="BUMP_JUMP">BUMP &amp; JUMP</option>
+      </select>
+      <div class="high-scores-table-wrap">
+        <table id="high-scores-table" class="high-scores-table" aria-label="Top ten global scores"></table>
+      </div>
+      <p class="high-scores-public-note">GLOBAL SCORES ARE PUBLIC · TOP 10 PER MODE</p>
+      <button id="high-scores-back" class="secondary-button">BACK TO MENU</button>
+    </div>
+  </div>
+
+  <div id="high-score-initials" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="high-score-entry-title">
+    <div class="high-score-entry-panel">
+      <small id="high-score-entry-mode">HIGH SCORE</small>
+      <h2 id="high-score-entry-title">ENTER INITIALS</h2>
+      <p>NEW HIGH SCORE</p>
+      <strong id="high-score-entry-score" class="high-score-entry-score">0</strong>
+      <div class="high-score-initials" aria-label="Three-letter initials">
+        <span id="high-score-initial-0" class="selected">A</span>
+        <span id="high-score-initial-1">A</span>
+        <span id="high-score-initial-2">A</span>
+      </div>
+      <p id="high-score-entry-instructions">SELECT LETTER 1 OF 3 · CONFIRM TO ADVANCE</p>
+      <div class="high-score-entry-controls">
+        <button id="high-score-letter-previous" class="secondary-button" aria-label="Previous letter">◀</button>
+        <button id="high-score-letter-next" class="secondary-button" aria-label="Next letter">▶</button>
+        <button id="high-score-initials-confirm">CONFIRM</button>
+      </div>
+      <button id="high-score-initials-cancel" class="secondary-button">CANCEL</button>
+    </div>
+  </div>
+
+  <div id="high-score-toast" role="status" aria-live="polite"></div>
+
+  <div id="cup-countdown" class="screen hidden" aria-live="assertive">
+    <div><small id="cup-countdown-label">HEAT 1 / 3</small><h2 id="countdown-value">3</h2></div>
+  </div>
+
+  <div id="cup-screen" class="screen hidden" role="dialog" aria-modal="true">
+    <div>
+      <small id="cup-screen-kicker">ELIMINATION CUP</small>
+      <h2 id="cup-screen-title">Win!</h2>
+      <p id="cup-screen-subtitle"></p>
+      <div id="cup-screen-content"></div>
+      <button id="cup-screen-next">CONTINUE</button>
+    </div>
+  </div>
+
+  <div id="touch-controls">
+    <div class="steer">
+      <button data-control="left" aria-label="Steer left"><i class="left"></i></button>
+      <button data-control="right" aria-label="Steer right"><i class="right"></i></button>
+    </div>
+    <div class="pedals">
+      <button data-control="brake" aria-label="Brake"><i class="brake"></i></button>
+      <button data-control="jump" aria-label="Jump"><span class="jump-control-label">JUMP</span></button>
+    </div>
+  </div>
+
+  <div id="dev-overlay" class="hidden" aria-live="off"></div>
+  <div id="loading">INITIALIZING ROAD...</div>
+</div>
+<script type="module" src="./src/main.js?v=30"></script>
+</body>
+</html>
