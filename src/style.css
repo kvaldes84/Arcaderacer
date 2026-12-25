@@ -1245,7 +1245,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .screen {
   touch-action: pan-y;
 }
-.screen * {
+.screen:not(#vehicle-showcase) * {
   touch-action: pan-y;
 }
 .screen button,
