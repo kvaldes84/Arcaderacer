@@ -137,13 +137,13 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
     'Quit to Main Menu should return focus to the title action');
 
-  // The shared vehicle selection is visible on the title and in preparation screens.
+  // The title stays uncluttered; the shared vehicle appears on preparation screens.
   await page.locator('#vehicle-selection-button').click();
   await page.waitForSelector('#vehicle-showcase:not(.hidden)', { timeout: 5000 });
   await page.locator('#showcase-next').click();
   await page.locator('#showcase-select').click();
-  assert.equal(await page.locator('#selected-vehicle-name').textContent(), 'IROC',
-    'selecting a vehicle in the Garage should update the title summary');
+  assert.equal(await page.locator('#showcase-vehicle-name').textContent(), 'IROC',
+    'the Garage should display the newly selected shared vehicle');
   await page.locator('#vehicle-showcase-back').click();
   await page.waitForFunction(() =>
     document.getElementById('vehicle-showcase')?.classList.contains('hidden'),
@@ -176,8 +176,8 @@ try {
     'Cup preparation should show all three heat environments');
   assert.equal(await page.locator('#location-vehicle-name').textContent(), 'IROC',
     'Cup preparation should show the shared selected vehicle');
-  assert.match(await page.locator('#location-mode-details').textContent(), /DIFFICULTY · NORMAL/,
-    'Cup preparation should show the applicable difficulty');
+  assert.equal(await page.locator('#difficulty').inputValue(), 'NORMAL',
+    'Cup preparation should expose the shared difficulty selector');
   await page.waitForTimeout(3200);
   assert.equal(await page.locator('#cup-route-preview').isVisible(), true,
     'Cup must remain on the route preview until the player chooses Start or Back');
@@ -212,8 +212,11 @@ try {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
   }, null, { timeout: 20000 });
-  assert.equal(await page.locator('#selected-vehicle-name').textContent(), 'IROC',
+  await page.locator('#vehicle-selection-button').click();
+  await page.waitForSelector('#vehicle-showcase:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.locator('#showcase-vehicle-name').textContent(), 'IROC',
     'the shared vehicle selection should persist after reloading');
+  await page.locator('#vehicle-showcase-back').click();
   await page.locator('#endless-button').click();
   await page.waitForFunction(async () => {
     const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
@@ -255,8 +258,8 @@ try {
   await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
   assert.equal(await page.locator('#location-vehicle-name').textContent(), 'IROC',
     'Bump & Jump preparation should use the same selected vehicle');
-  assert.match(await page.locator('#location-mode-details').textContent(), /DIFFICULTY · NORMAL/,
-    'Bump & Jump preparation should show the applicable difficulty');
+  assert.equal(await page.locator('#difficulty').inputValue(), 'NORMAL',
+    'Bump & Jump preparation should expose the shared difficulty selector');
   await page.locator('#location-start').click();
   await page.waitForFunction(() => {
     const location = document.getElementById('location-screen');
@@ -272,17 +275,23 @@ try {
     return loading && getComputedStyle(loading).display === 'none';
   }, null, { timeout: 20000 });
   const mobileLayout = await page.evaluate(() => ({
-    modes: document.querySelectorAll('.mode-card').length,
+    modes: document.querySelectorAll('.mode-tile').length,
     viewportWidth: window.innerWidth,
     documentWidth: document.documentElement.scrollWidth,
     titleScrollHeight: document.querySelector('#start .title-layout')?.scrollHeight || 0,
-    titleClientHeight: document.querySelector('#start .title-layout')?.clientHeight || 0
+    titleClientHeight: document.querySelector('#start .title-layout')?.clientHeight || 0,
+    visibleModeTiles: [...document.querySelectorAll('.mode-tile')].filter(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
+    }).length
   }));
   assert.equal(mobileLayout.modes, 3, 'mobile title should retain all three mode choices');
   assert.ok(mobileLayout.documentWidth <= mobileLayout.viewportWidth,
     'mobile title should not create horizontal page overflow');
-  assert.ok(mobileLayout.titleScrollHeight >= mobileLayout.titleClientHeight,
-    'mobile title content should fit or scroll within its own panel');
+  assert.equal(mobileLayout.visibleModeTiles, 3,
+    'all three mode choices should be visible together on a phone');
+  assert.ok(mobileLayout.titleScrollHeight <= mobileLayout.titleClientHeight + 2,
+    'mobile title content should fit without requiring menu scrolling');
 
   assert.deepEqual(pageErrors, [],
     'Cup, Endless and Bump & Jump should not report uncaught runtime errors');
