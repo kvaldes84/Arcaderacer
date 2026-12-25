@@ -25,10 +25,10 @@
 ## Stage status
 - Stage 1 — Repository audit and automated baseline: complete.
 - Stage 2 — Holistic design and architecture: complete.
-- Stage 3 — Core engine: implementation in progress.
-- Stage 4 — Environment profiles: implementation in progress.
-- Stage 5 — Cup integration: not started.
-- Stage 6 — Endless integration: not started.
+- Stage 3 — Core engine: implemented; automated validation passed.
+- Stage 4 — Five environment profiles: implemented; automated validation passed.
+- Stage 5 — Cup integration: implemented; awaiting live browser test.
+- Stage 6 — Endless integration: intentionally deferred until the Cup live-test gate passes.
 - Stage 7 — Holistic polish: not started.
 - Stage 8 — Release-candidate testing: not started.
 - Stage 9 — Production deployment: not started.
