@@ -471,6 +471,9 @@ export class Track {
     const cycleStart = Math.floor(distance / total) * total;
     for (let i = 0; i < this.segments.length; i++) {
       this.segments[i].start = cycleStart + i * C.SEGMENT_LENGTH;
+      // A new mode/heat may have activated a different road-coordinate provider.
+      // Force every recycled mesh to rebuild from the active path, even at z=0.
+      this.segments[i].geometryStart = Number.NaN;
     }
 
     // Re-seed the scenery ring around the new heat's start distance. Track.update()
