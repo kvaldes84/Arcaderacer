@@ -15,14 +15,19 @@ Restore reliable global score creation, qualification, submission, and display f
 - Added matching client-side run validation.
 - Preloaded global boards at game startup.
 - Added client and Worker regression coverage for valid multi-mile runs and implausible scores.
+- Preserved the existing D1 schema; no migration was required.
 
 ## Verification status
-- Automated validation: pending GitHub Actions.
-- Cloudflare Worker source deployment: pending; the Worker source change must be deployed before multi-mile submissions are accepted in production.
-- Live game verification: pending player test after deployment.
+- Source validation: passed (GitHub Actions run 51830088160).
+- Full game/app regression suite: passed (GitHub Actions run 51830088164).
+- Real-browser Cup smoke test: passed (same run).
+- Production code: merged to `main` in commit `d763f1cb27ec35892e4cf67899f84b7460def765`.
+- Cloudflare Worker production deployment: the merge triggers the configured Cloudflare Workers Builds main-branch integration. The deployment result is not directly observable from the available GitHub connection; live score submission is the final production verification gate.
+- Live game verification: pending player test.
 
 ## Deployment notes
 - Worker: `arcaderacer`
 - D1 database: `arcaderacer-scores`
+- D1 database ID: `6d4d20b9-d53f-4969-900e-da432ca9f07d`
 - Production Worker URL: `https://arcaderacer.aigamedev1984-7ac.workers.dev`
-- No D1 schema migration is required for this correction.
+- Existing Worker GET was previously confirmed to return all three independent boards from D1. The write path still needs a live submission test.
