@@ -314,7 +314,6 @@ export class Game {
     if (!Number.isInteger(environmentIndex)) {
       throw new Error(`Missing unique Cup environment for heat ${heat}.`);
     }
-    activateRoadPatternPath({ seed, environmentIndex });
     this.track.setFixedEnvironment(environmentIndex);
     this.playerOut = false;
     this.heatRecorded = false;
@@ -325,6 +324,7 @@ export class Game {
     this.rankCandidateSince = 0;
     this.displayRank = 1;
     const seed = (this.cup.seed + Math.imul(heat, 0x9e3779b9)) >>> 0;
+    activateRoadPatternPath({ seed, environmentIndex });
     this.raceSim = new RaceSim({
       seed,
       heat,
