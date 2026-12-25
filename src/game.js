@@ -61,6 +61,7 @@ export class Game {
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
     this.audio = new AudioEngine();
+    this.audio.startMenuMusic();
     this.onRunEnd = null;
 
     this.mode = 'start';
@@ -348,6 +349,7 @@ export class Game {
     this.pickupView.visible = false;
     this.syncRacerModels(0);
     this.chase.update(1 / 60, this.distance, this.physics.lateral, 0, 0);
+    this.audio.fadeOutMusic();
     this.countdownRemaining = CONFIG.GAME.COUNTDOWN_SECONDS;
     this.mode = 'countdown';
     this.hud.showCountdown(heat, '3');
@@ -368,7 +370,7 @@ export class Game {
         this.raceSim.start();
         this.mode = 'running';
         this.hud.hideScreens();
-        this.audio.startMusic();
+        this.audio.startRaceMusic();
         this.audio.go();
       }
       return;
@@ -566,7 +568,7 @@ export class Game {
 
   handlePlayerOut() {
     if (this.playerOut) return;
-    this.audio.stopMusic();
+    this.audio.startMenuMusic();
     this.playerOut = true;
     this.input.clear();
     this.mode = 'loss';
@@ -621,7 +623,7 @@ export class Game {
 
   showWin() {
     if (this.mode === 'result' && this.lossReady) return;
-    this.audio.stopMusic();
+    this.audio.startMenuMusic();
     this.mode = 'result';
     this.lossReady = true;
     this.endScreenRemaining = CONFIG.GAME.RESULT_SCREEN_SECONDS;
@@ -685,7 +687,7 @@ export class Game {
 
   returnToTitle() {
     this.bumpJumpDriverBubble.clear();
-    this.audio.stopMusic();
+    this.audio.startMenuMusic();
     this.input.clear();
     this.cup = null;
     this.raceSim = null;
@@ -719,7 +721,7 @@ export class Game {
     this.mode = 'running';
     this.hud.hideScreens();
     this.hud.setMode('BUMP_JUMP');
-    this.audio.startMusic();
+    this.audio.startRaceMusic();
   }
 
   resetBumpJump() {
@@ -1022,7 +1024,7 @@ export class Game {
   endBumpJump(reason = 'CRASH') {
     if (this.mode !== 'running' || this.activeMode !== 'BUMP_JUMP') return;
     this.bumpJumpDriverBubble.clear();
-    this.audio.stopMusic();
+    this.audio.startMenuMusic();
     this.bumpJumpCamera.interrupt();
     this.r.setJumpMotionBlur?.(false);
     this.mode = 'over';
@@ -1052,7 +1054,7 @@ export class Game {
     this.resetEndless();
     this.mode = 'running';
     this.hud.hideScreens();
-    this.audio.startMusic();
+    this.audio.startRaceMusic();
   }
 
   resetEndless() {
@@ -1135,7 +1137,7 @@ export class Game {
 
   pause() {
     if (this.mode !== 'running') return;
-    this.audio.stopMusic();
+    this.audio.setPaused(true);
     this.mode = 'paused';
     this.input.clear();
     this.hud.showPaused();
@@ -1144,13 +1146,13 @@ export class Game {
   resume() {
     if (this.mode !== 'paused') return;
     this.mode = 'running';
-    this.audio.startMusic();
+    this.audio.setPaused(false);
     this.hud.hidePaused();
   }
 
   end() {
     if (this.mode !== 'running') return;
-    this.audio.stopMusic();
+    this.audio.startMenuMusic();
     this.mode = 'over';
     this.input.clear();
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;

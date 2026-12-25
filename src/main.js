@@ -66,6 +66,13 @@ async function boot() {
   const hud = new HUD();
   const input = new Input();
   const game = new Game(renderer, hud, input);
+  const unlockTitleMusic = () => {
+    if (game.mode === 'start') {
+      game.audio.start().catch(error => console.warn('Title music could not be unlocked:', error));
+    }
+  };
+  window.addEventListener('pointerdown', unlockTitleMusic, { capture: true, once: true });
+  window.addEventListener('keydown', unlockTitleMusic, { capture: true, once: true });
   const highScores = new HighScoresController();
   game.onRunEnd = run => highScores.offerRun(run);
   const $ = id => document.getElementById(id);

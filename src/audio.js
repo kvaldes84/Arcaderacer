@@ -19,11 +19,20 @@ export class AudioEngine {
     this.musicNextBarTime = 0;
     this.musicBufferPromise = null;
     this.musicPlaybackToken = 0;
+    this.musicBuffers = new Map();
+    this.musicRequestToken = 0;
+    this.pendingMusic = null;
+    this.currentTrack = null;
+    this.lastRaceTrackIndex = -1;
+    this.masterVolume = 0.24;
+    this.paused = false;
+    this.musicFadeSeconds = 0.75;
   }
 
   async start() {
     if (this.context) {
       if (this.context.state === 'suspended') await this.context.resume();
+      this.activatePendingMusic();
       return;
     }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -44,6 +53,7 @@ export class AudioEngine {
     filter.connect(this.gain);
     this.gain.connect(this.master);
     this.osc.start();
+    this.activatePendingMusic();
   }
 
   engine(speed, lockedInBonusPP = 0) {
@@ -55,41 +65,127 @@ export class AudioEngine {
     if (this.filter) this.filter.frequency.setTargetAtTime(650 + intensity * 260, now, 0.12);
   }
 
-  // Original 128-bar, 160 BPM peak-time techno composition.
-  // 128 bars = 3:12. The arrangement has a composed intro, groove,
-  // two builds, two drops, a breakdown, a peak and a one-bar seam
-  // that returns to the opening kick/hat pattern.
+  // Background music uses the three supplied MP3 assets. The menu and race
+  // tracks share one playback path so transitions, pause volume and cleanup
+  // remain consistent across every mode.
   startMusic() {
-    if (!this.context || !this.master || this.musicActive) return;
-    this.musicBus = this.context.createGain();
-    this.musicBus.gain.setValueAtTime(0.0001, this.context.currentTime);
-    this.musicBus.gain.setTargetAtTime(0.34, this.context.currentTime, 0.16);
-    this.musicBus.connect(this.master);
-    this.musicActive = true;
-    const playbackToken = this.musicPlaybackToken = (this.musicPlaybackToken || 0) + 1;
+    return this.startRaceMusic();
+  }
 
-    this.loadRaceMusicBuffers().then(({ intro, loop }) => {
-      if (!this.musicActive || playbackToken !== this.musicPlaybackToken ||
-          !this.context || !this.musicBus) return;
-      const startAt = this.context.currentTime + 0.04;
-      const introSource = this.context.createBufferSource();
-      introSource.buffer = intro;
-      introSource.connect(this.musicBus);
-      this.trackMusicNode(introSource);
-      introSource.start(startAt);
+  startMenuMusic() {
+    return this.requestMusic('menu', new URL('../assets/audio/Menu background.mp3', import.meta.url));
+  }
 
-      const loopSource = this.context.createBufferSource();
-      loopSource.buffer = loop;
-      loopSource.loop = true;
-      loopSource.loopStart = 0;
-      loopSource.loopEnd = loop.duration;
-      loopSource.connect(this.musicBus);
-      this.trackMusicNode(loopSource);
-      loopSource.start(startAt + intro.duration);
-    }).catch(error => {
-      console.warn('Pre-rendered race music unavailable; soundtrack playback is disabled.', error);
-      if (this.musicActive && playbackToken === this.musicPlaybackToken) this.stopMusic();
-    });
+  startRaceMusic() {
+    let index = Math.floor(Math.random() * 2);
+    if (index === this.lastRaceTrackIndex) index = 1 - index;
+    this.lastRaceTrackIndex = index;
+    const files = ['Race music.mp3', 'Race music 2.mp3'];
+    return this.requestMusic('race-' + (index + 1),
+      new URL('../assets/audio/' + files[index], import.meta.url));
+  }
+
+  requestMusic(key, url) {
+    if (this.currentTrack?.key === key && !this.pendingMusic) return;
+    const token = ++this.musicRequestToken;
+    this.pendingMusic = { key, url, token };
+    this.start().catch(error => console.warn('Audio could not be started:', error));
+  }
+
+  async loadMusicBuffer(url) {
+    const cacheKey = url.href || String(url);
+    if (!this.musicBuffers.has(cacheKey)) {
+      const pending = (async () => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Music asset could not be fetched: ' + cacheKey);
+        return this.context.decodeAudioData(await response.arrayBuffer());
+      })().catch(error => {
+        this.musicBuffers.delete(cacheKey);
+        throw error;
+      });
+      this.musicBuffers.set(cacheKey, pending);
+    }
+    return this.musicBuffers.get(cacheKey);
+  }
+
+  async activatePendingMusic() {
+    const pending = this.pendingMusic;
+    if (!pending || !this.context || this.context.state !== 'running') return;
+    this.pendingMusic = null;
+    try {
+      const buffer = await this.loadMusicBuffer(pending.url);
+      if (pending.token !== this.musicRequestToken || !this.context ||
+          this.context.state !== 'running') return;
+
+      const now = this.context.currentTime;
+      const previous = this.currentTrack;
+      const transition = previous ? this.musicFadeSeconds : 0;
+      const startAt = now + transition + 0.04;
+      if (previous) {
+        previous.bus.gain.cancelScheduledValues(now);
+        previous.bus.gain.setValueAtTime(previous.bus.gain.value, now);
+        previous.bus.gain.linearRampToValueAtTime(0.0001, startAt);
+        try { previous.source.stop(startAt + 0.03); } catch {}
+      }
+
+      const source = this.context.createBufferSource();
+      const bus = this.context.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      bus.gain.setValueAtTime(0.0001, startAt);
+      bus.gain.linearRampToValueAtTime(0.34, startAt + this.musicFadeSeconds);
+      source.connect(bus);
+      bus.connect(this.master);
+      const track = { key: pending.key, source, bus };
+      this.currentTrack = track;
+      this.musicActive = true;
+      source.addEventListener('ended', () => {
+        try { source.disconnect(); } catch {}
+        try { bus.disconnect(); } catch {}
+        if (this.currentTrack === track) {
+          this.currentTrack = null;
+          this.musicActive = false;
+        }
+      }, { once: true });
+      source.start(startAt);
+    } catch (error) {
+      console.warn('Background music could not be loaded:', error);
+      if (pending.token === this.musicRequestToken) this.musicActive = false;
+    }
+  }
+
+  fadeOutMusic(duration = this.musicFadeSeconds) {
+    ++this.musicRequestToken;
+    this.pendingMusic = null;
+    const track = this.currentTrack;
+    this.currentTrack = null;
+    this.musicActive = false;
+    if (!track || !this.context) return;
+    const now = this.context.currentTime;
+    const fadeEnd = now + Math.max(0.05, duration);
+    track.bus.gain.cancelScheduledValues(now);
+    track.bus.gain.setValueAtTime(track.bus.gain.value, now);
+    track.bus.gain.linearRampToValueAtTime(0.0001, fadeEnd);
+    try { track.source.stop(fadeEnd + 0.04); } catch {}
+  }
+
+  stopMusic() {
+    this.fadeOutMusic();
+    if (this.musicTimer !== null) clearTimeout(this.musicTimer);
+    this.musicTimer = null;
+    const now = this.context?.currentTime || 0;
+    for (const node of this.musicNodes) {
+      try { node.stop(now + this.musicFadeSeconds); } catch {}
+    }
+    this.musicNodes.clear();
+    const bus = this.musicBus;
+    this.musicBus = null;
+    if (bus && this.context) {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(bus.gain.value, now);
+      bus.gain.linearRampToValueAtTime(0.0001, now + this.musicFadeSeconds);
+      setTimeout(() => { try { bus.disconnect(); } catch {} }, (this.musicFadeSeconds + 0.1) * 1000);
+    }
   }
 
   async loadRaceMusicBuffers() {
@@ -526,10 +622,19 @@ export class AudioEngine {
     this.tone(620, 0.08, 'sine', 0.12);
   }
 
+  updateMasterGain() {
+    if (!this.master || !this.context) return;
+    const level = this.muted ? 0 : this.masterVolume * (this.paused ? 0.5 : 1);
+    this.master.gain.setTargetAtTime(level, this.context.currentTime, 0.04);
+  }
+
+  setPaused(value) {
+    this.paused = !!value;
+    this.updateMasterGain();
+  }
+
   setMuted(value) {
-    this.muted = value;
-    if (this.master && this.context) {
-      this.master.gain.setTargetAtTime(value ? 0 : 0.24, this.context.currentTime, 0.04);
-    }
+    this.muted = !!value;
+    this.updateMasterGain();
   }
 }
