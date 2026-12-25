@@ -28,7 +28,7 @@
 - Stage 3 — Core engine: implemented; automated validation passed.
 - Stage 4 — Five environment profiles: implemented; automated validation passed.
 - Stage 5 — Cup integration: implemented; automated Node and Chromium tests passed; prompter confirmed all three heats and the requested live acceptance checks passed.
-- Stage 6 — Endless integration: implemented; seeded road path activates on Endless start, preserves the three-mile environment rotation, and blends adjacent environment weights across the 640 m approach/departure window. Node regression and Chromium browser tests passed; awaiting prompter live test.
+- Stage 6 — Endless integration: implemented; seeded road path activates on Endless start, preserves the three-mile environment rotation, and blends adjacent environment weights across the 640 m approach/departure window. Node regression and Chromium browser tests passed; refreshed Pages preview source is published; awaiting prompter live test.
 - Stage 7 — Holistic polish: pending the Endless live-test gate.
 - Stage 8 — Release-candidate testing: pending.
 - Stage 9 — Production deployment: pending.
@@ -41,7 +41,7 @@
 
 ## Preview deployment
 - Temporary GitHub Pages snapshot published at https://kvaldes84.github.io/Arcaderacer/preview/road-patterns/ through preview-only PR #152.
-- Latest preview snapshot commit: 3b3d445a400b1d70342d095eed842a3971794cd6; Pages build/deployment run 51727046691 succeeded. This snapshot contains Cup integration only; it must be refreshed with Stage 6 before the Endless live test.
+- Latest preview source refresh: PR #155 merged to main as a114541a82677cb9a2307e878a832dedf7e0aed8; it updates only preview/road-patterns/src/game.js with Stage 6. Main production game files remain unchanged. App and source validation on the merge commit passed. The GitHub Pages URL could not be independently fetched from this environment; prompter must confirm the refreshed preview loads.
 - The preview snapshot includes the full-pattern heading/elevation envelope checks from feature engine commit 72be5293e73f632a6985299b949e82bd0281f43c.
 - Preview snapshot adds no changes to the production game files at the site root and will be removed after live testing/release.
 - No Cloudflare services were used.
