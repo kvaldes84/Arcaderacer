@@ -8,7 +8,7 @@ Protected systems include steering and driving mappings, physics, AI behavior, s
 
 ## Stage 1 — Shared navigation and input
 
-**Status:** Implementation complete; automated and browser checks passed. User live test, merge, and production deployment are pending.
+**Status:** Complete. Automated and browser checks passed; user confirmed the production live test.
 
 ### Existing implementation reviewed
 
@@ -69,9 +69,52 @@ The automated GamepadController tests and navigation helper tests do not substit
 - Main-branch app, regression, and Playwright browser validation: passed, run [51838015618](https://github.com/kvaldes84/Arcaderacer/actions/runs/51838015618).
 - GitHub Pages build and deployment: passed, run [51838014430](https://github.com/kvaldes84/Arcaderacer/actions/runs/51838014430).
 - Production URL: https://kvaldes84.github.io/Arcaderacer/
-- Production interactive verification: not independently completed. The Pages deployment job succeeded, but the live site could not be opened through the available web inspection path. The user live test remains required.
-- User live test: pending.
+- Production interactive verification: user confirmed the live production test passed.
+- User live test: passed/verified.
 
 ### Next step
 
-Perform the Stage 1 live test on the production game using keyboard, mouse, touch, and a physical controller where available. Do not begin Stage 2 until the user confirms the Stage 1 live test or explicitly directs otherwise.
+Stage 1 live test was confirmed by the user. Stage 2 may proceed.
+
+
+## Stage 2 — Mode selection and preparation
+
+**Status:** Implementation and automated/browser validation complete on branch `ux/stage-2-mode-preparation`; pull request #173 is open. Merge, deployment, and user live test remain pending.
+
+### Existing behavior reviewed
+
+The title screen previously presented Cup, Endless, and Bump & Jump as a vertical list of buttons under Cup-only difficulty wording. It did not explain the different objectives or loops. The shared difficulty selector was applied by both Cup and Bump & Jump at launch, but its Bump & Jump applicability was not clear. The shared selected vehicle and paint were not summarized on the title or preparation screens.
+
+Cup already generated three distinct environments and displayed all three in a route reveal, but it automatically launched after three seconds and did not offer visible Start and Back actions within that reveal. Bump & Jump already had a five-environment selection screen. Endless already launched directly and rotated environments automatically.
+
+### Stage 2 implementation
+
+Files changed:
+
+- `index.html` — replaces the mode-button list with three distinct mode cards; adds objective/mechanics/rule descriptions; labels the shared difficulty selector as applying to Cup and Bump & Jump; adds selected vehicle/paint summaries; adds explicit Cup route Start and Back controls.
+- `src/main.js` — reads the current shared vehicle and paint from the existing vehicle catalog; refreshes the summary after Garage selection; displays applicable difficulty in Cup and Bump & Jump preparation; removes the Cup route's automatic three-second launch and starts only on explicit player input.
+- `src/style.css` — adds responsive desktop/mobile mode-card layout, difficulty context, selected-vehicle summary, and Cup route actions.
+- `service-worker.js` — increments the app-shell cache version to v49.
+- `tests/location-selection-check.js` — checks the new preparation semantics and absence of a timed Cup launch.
+- `tests/app-shell-check.cjs` — checks mode descriptions, difficulty applicability, and selected-vehicle summary.
+- `tests/browser-smoke.js` — covers shared vehicle selection and persistence, Cup route deliberate Start/Back behavior, mode-specific difficulty and vehicle display, and a mobile viewport layout check.
+
+### Scope protection
+
+The existing mode launch paths remain: Endless starts directly; Cup uses its existing three randomized distinct heat environments; Bump & Jump retains its five-location choice. The selected vehicle remains a single shared selection. Difficulty remains applied only to Cup and Bump & Jump. No steering, physics, AI, collision, road, scoring, leaderboard, or mode rules were intentionally changed. No Cloudflare resources were accessed.
+
+### Test and release status
+
+- JavaScript syntax and local module-import validation: passed.
+- Full `npm test` regression suite: passed.
+- Playwright Chromium browser smoke: passed. It verified mode selection, Garage vehicle/paint selection and persistence, Cup route deliberate Start/Back behavior (including remaining on the route after a 3.2-second wait), difficulty and shared-vehicle context in Cup and Bump & Jump preparation, and direct Endless entry.
+- Mobile viewport check: passed for all three title mode cards with no horizontal overflow.
+- Source validation run: [51840087680](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840087680), passed.
+- App and game validation run: [51840087629](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840087629), passed.
+- Pull request: [#173 — Stage 2: mode selection and preparation UX](https://github.com/kvaldes84/Arcaderacer/pull/173), open; merge pending.
+- GitHub Pages deployment: pending.
+- User live test: not started.
+
+### Next step
+
+Run the repository's source validation, full regression suite, and Playwright browser tests on this Stage 2 branch. Fix any failures before merging. Do not begin Stage 3 until the user confirms the Stage 2 live test.

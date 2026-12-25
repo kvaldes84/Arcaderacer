@@ -137,9 +137,13 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
     'Quit to Main Menu should return focus to the title action');
 
-  // Verify the Garage is reachable and returns focus to its opening action.
+  // The shared vehicle selection is visible on the title and in preparation screens.
   await page.locator('#vehicle-selection-button').click();
   await page.waitForSelector('#vehicle-showcase:not(.hidden)', { timeout: 5000 });
+  await page.locator('#showcase-next').click();
+  await page.locator('#showcase-select').click();
+  assert.equal(await page.locator('#selected-vehicle-name').textContent(), 'IROC',
+    'selecting a vehicle in the Garage should update the title summary');
   await page.locator('#vehicle-showcase-back').click();
   await page.waitForFunction(() =>
     document.getElementById('vehicle-showcase')?.classList.contains('hidden'),
@@ -165,14 +169,24 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 
-  // Back should cancel the Cup route reveal instead of letting its timer launch a run.
+  // Cup route preview is deliberate: it must not launch after a timed wait.
   await page.locator('#start-button').click();
-  await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 5000 });
-  await page.keyboard.press('Escape');
+  await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  assert.equal(await page.locator('#cup-route-cards .cup-route-card').count(), 3,
+    'Cup preparation should show all three heat environments');
+  assert.equal(await page.locator('#location-vehicle-name').textContent(), 'IROC',
+    'Cup preparation should show the shared selected vehicle');
+  assert.match(await page.locator('#location-mode-details').textContent(), /DIFFICULTY · NORMAL/,
+    'Cup preparation should show the applicable difficulty');
+  await page.waitForTimeout(3200);
+  assert.equal(await page.locator('#cup-route-preview').isVisible(), true,
+    'Cup must remain on the route preview until the player chooses Start or Back');
+  await page.locator('#cup-route-back').click();
   await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 
   await page.locator('#start-button').click();
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  await page.locator('#cup-route-start').click();
   await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
 
   const state = await page.evaluate(async () => {
@@ -198,6 +212,8 @@ try {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
   }, null, { timeout: 20000 });
+  assert.equal(await page.locator('#selected-vehicle-name').textContent(), 'IROC',
+    'the shared vehicle selection should persist after reloading');
   await page.locator('#endless-button').click();
   await page.waitForFunction(async () => {
     const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
@@ -237,6 +253,10 @@ try {
   }, null, { timeout: 20000 });
   await page.locator('#bump-jump-button').click();
   await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
+  assert.equal(await page.locator('#location-vehicle-name').textContent(), 'IROC',
+    'Bump & Jump preparation should use the same selected vehicle');
+  assert.match(await page.locator('#location-mode-details').textContent(), /DIFFICULTY · NORMAL/,
+    'Bump & Jump preparation should show the applicable difficulty');
   await page.locator('#location-start').click();
   await page.waitForFunction(() => {
     const location = document.getElementById('location-screen');
@@ -244,6 +264,25 @@ try {
     return location?.classList.contains('hidden') && difficulty?.dataset.stage === '1';
   }, null, { timeout: 15000 });
   await page.waitForTimeout(750);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  const mobileLayout = await page.evaluate(() => ({
+    modes: document.querySelectorAll('.mode-card').length,
+    viewportWidth: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    titleScrollHeight: document.querySelector('#start .title-layout')?.scrollHeight || 0,
+    titleClientHeight: document.querySelector('#start .title-layout')?.clientHeight || 0
+  }));
+  assert.equal(mobileLayout.modes, 3, 'mobile title should retain all three mode choices');
+  assert.ok(mobileLayout.documentWidth <= mobileLayout.viewportWidth,
+    'mobile title should not create horizontal page overflow');
+  assert.ok(mobileLayout.titleScrollHeight >= mobileLayout.titleClientHeight,
+    'mobile title content should fit or scroll within its own panel');
 
   assert.deepEqual(pageErrors, [],
     'Cup, Endless and Bump & Jump should not report uncaught runtime errors');
