@@ -172,7 +172,7 @@ Stage 2 is accepted. Stage 3 may proceed.
 
 ## Stage 3 — Gameplay introductions and contextual guidance
 
-**Status:** Implemented, regression-tested, browser-tested, merged to main, and deployed to GitHub Pages. User live test is pending.
+**Status:** Accepted. The user tested the deployed Stage 3 experience and confirmed it worked.
 
 ### Existing behavior reviewed
 
@@ -219,4 +219,36 @@ No steering, physics, collision, AI, scoring, difficulty, road generation, mode 
 
 ### Next step
 
-Obtain the user's live test of all three mode-entry and gameplay-guidance experiences. Do not begin Stage 4 until the user confirms Stage 3.
+Stage 3 live test passed. Stage 4 — Results, Replay, and Exit — is now authorized to proceed.
+
+
+## Stage 3 live acceptance
+
+The user tested the deployed Cup, Endless, and Bump & Jump introductions/tutorial and confirmed: "Worked." Stage 3 is accepted.
+
+## Stage 4 — Results, Replay, and Exit
+
+**Status:** In progress — repository audit and implementation design.
+
+### Scope
+
+Improve the three mode result experiences and their replay/exit paths. Preserve all scoring, qualification, leaderboard categories, validation, submission, and backend behavior. No Cloudflare access or changes.
+
+### Initial verified findings
+
+- Cup currently separates heat completion, heat ranking, cumulative points, and final championship into separate screens. The win/loss event screen can auto-advance after a fixed delay, reducing player agency.
+- The Cup final screen shows overall standings and a Play Again action, but no direct Main Menu action. It does not summarize the player's three individual heat outcomes alongside the championship placement and total points.
+- Endless shows score, distance, and a locally stored best score, with Drive Again only; it lacks a direct Main Menu action and does not distinguish a new personal best from a previous best.
+- Bump & Jump shows crash cause, score, distance, and best score, with Run Again and Main Menu actions. Its result presentation does not explicitly distinguish a new personal best from a previous best.
+- The existing high-score controller already handles top-ten qualification, initials entry, queued submission, retry, and network failure without blocking the run. However, result screens do not have a persistent, mode-specific leaderboard status; status is mainly communicated through a transient toast.
+- The existing Cup and Bump & Jump run-end callbacks and Endless end path already feed the shared high-score controller. The shared service and backend are outside the scope of modification.
+
+### Design direction
+
+Create a shared results presentation layer with consistent hierarchy and action placement, while preserving mode-specific content. Each result screen should clearly show the outcome, relevant performance metrics, personal-best comparison, and an understandable leaderboard state. Replay and Main Menu actions should be explicit and reliable across all three modes. Initials entry and submission feedback should remain non-blocking and should return to the exact result screen that opened them.
+
+### Required validation
+
+Exercise Cup intermediate and final results; Endless and Bump & Jump results; new and existing personal bests; qualified and non-qualified runs; initials entry, cancellation, successful submission, and queued/network-failure states; replay and Main Menu via keyboard, mouse/touch, and controller where supported. Keep gameplay/scoring/leaderboard regression coverage intact.
+
+Do not proceed to Stage 5 until the user has live-tested and accepted Stage 4.
