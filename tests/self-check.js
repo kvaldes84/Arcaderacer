@@ -3032,6 +3032,7 @@ class FakeElement {
     this.textContent = '';
     this.disabled = false;
     this.className = '';
+    this.dataset = {};
   }
   addEventListener(type, callback) { this.listeners[type] = callback; }
   append(...elements) { this.children.push(...elements); }
@@ -3040,9 +3041,12 @@ class FakeElement {
 
 function checkScreenFlowAndFinalStrings() {
   const ids = [
-    'start', 'paused', 'over', 'bump-jump-over', 'cup-countdown', 'cup-countdown-label',
-    'countdown-value', 'cup-screen', 'cup-screen-kicker', 'cup-screen-title',
-    'cup-screen-subtitle', 'cup-screen-content', 'cup-screen-next'
+    'start', 'paused', 'results-screen', 'results-kicker', 'results-title',
+    'results-subtitle', 'results-metrics', 'results-content', 'results-personal-best',
+    'results-leaderboard-status', 'results-primary', 'results-secondary', 'results-high-scores',
+    'cup-countdown', 'cup-countdown-label', 'countdown-value', 'cup-screen',
+    'cup-screen-kicker', 'cup-screen-title', 'cup-screen-subtitle', 'cup-screen-content',
+    'cup-screen-next', 'cup-screen-menu'
   ];
   const elements = new Map(ids.map(id => [id, new FakeElement()]));
   globalThis.document = {
@@ -3067,11 +3071,24 @@ function checkScreenFlowAndFinalStrings() {
     { id: 'npc-3', name: 'VANTA', total: 8 },
     { id: 'npc-4', name: 'APEX', total: 6 }
   ];
-  screens.showFinalResult(standings, 1, () => advanced++);
-  assert.equal(screens.title.textContent, 'Final Result:');
-  assert.equal(screens.subtitle.textContent, 'Congratulations! You got 1st place!');
-  assert.equal(screens.next.textContent, 'Play again');
-  screens.next.listeners.click();
+  screens.showFinalResult({
+    standings,
+    playerPlace: 1,
+    heats: [1, 2, 3].map(heat => ({
+      heat,
+      result: { order: [{ id: 'player', place: 1 }] },
+      points: { player: 5 }
+    }))
+  }, { best: 15, isNewBest: true }, {
+    onReplay: () => advanced++,
+    onMainMenu: () => advanced++,
+    onHighScores: () => advanced++
+  });
+  assert.equal(screens.resultTitle.textContent, '1ST PLACE');
+  assert.equal(screens.resultSubtitle.textContent, 'Your three-heat championship result.');
+  assert.equal(screens.resultPrimary.textContent, 'PLAY AGAIN');
+  assert.equal(screens.resultContent.children.length, 2);
+  screens.resultPrimary.listeners.click();
   assert.equal(advanced, 2);
 }
 
@@ -3080,7 +3097,7 @@ function checkUiMarkupAndMobileRules() {
   const css = readFileSync('src/style.css', 'utf8');
   const ids = [
     'start-button', 'endless-button', 'difficulty', 'pause', 'resume', 'mute',
-    'cup-countdown', 'cup-screen-next', 'placement-badge',
+    'cup-countdown', 'cup-screen-next', 'cup-screen-menu', 'results-screen', 'results-primary', 'results-secondary', 'placement-badge',
     'rank-place', 'rank-total', 'elimination-toast', 'jump-indicator'
   ];
   for (const id of ids) assert.match(html, new RegExp('id="' + id + '"'));
