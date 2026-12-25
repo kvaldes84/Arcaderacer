@@ -2,98 +2,96 @@ import assert from 'node:assert/strict';
 import { statSync, readFileSync } from 'node:fs';
 import { AudioEngine } from '../src/audio.js';
 
-const intro = new URL('../assets/audio/arcaderacer-race-theme-intro.ogg', import.meta.url);
-const loop = new URL('../assets/audio/arcaderacer-race-theme-loop.ogg', import.meta.url);
-assert.ok(statSync(intro).size > 10000, 'Soundtrack intro OGG should be present and non-empty');
-assert.ok(statSync(loop).size > 100000, 'Soundtrack loop OGG should be present and non-empty');
+const assets = [
+  ['Menu background.mp3', 1000000],
+  ['Race music.mp3', 1000000],
+  ['Race music 2.mp3', 1000000]
+];
+for (const [name, minimumBytes] of assets) {
+  const file = new URL('../assets/audio/' + encodeURIComponent(name), import.meta.url);
+  assert.ok(statSync(file).size > minimumBytes, name + ' should exist and contain audio data');
+}
 
 const gameSource = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
 const countdownStart = gameSource.slice(gameSource.indexOf("if (this.mode === 'countdown')"), gameSource.indexOf("if (this.mode === 'running')"));
-const endlessStart = gameSource.slice(gameSource.indexOf('  startEndless()'), gameSource.indexOf('  resetEndless()'));
+const cupHeat = gameSource.slice(gameSource.indexOf('  beginHeat('), gameSource.indexOf('  update(dt)'));
 const pauseBlock = gameSource.slice(gameSource.indexOf('  pause()'), gameSource.indexOf('  end()'));
 const resumeBlock = gameSource.slice(gameSource.indexOf('  resume()'), gameSource.indexOf('  end()'));
-assert.ok(countdownStart.includes('this.audio.startMusic()'), 'Elimination Cup should start the soundtrack when the race begins');
-assert.ok(endlessStart.includes('this.audio.startMusic()'), 'Endless should start the soundtrack when the run begins');
-assert.ok(gameSource.slice(gameSource.indexOf('  startBumpJump()'), gameSource.indexOf('  resetBumpJump()')).includes('this.audio.startMusic()'), 'Bump & Jump should continue to start the soundtrack');
-assert.ok(pauseBlock.includes('this.audio.stopMusic()'), 'Pausing any mode should stop the soundtrack');
-assert.ok(resumeBlock.includes('this.audio.startMusic()'), 'Resuming any mode should restart the soundtrack');
+assert.ok(countdownStart.includes('this.audio.startRaceMusic()'), 'Cup race music should start only when the countdown reaches GO');
+assert.ok(cupHeat.includes('this.audio.fadeOutMusic()'), 'Cup menu music should fade out as the next heat countdown begins');
+assert.ok(cupHeat.includes('this.audio.preloadRaceMusic()'), 'Race tracks should preload during the countdown without starting playback');
+assert.ok(gameSource.slice(gameSource.indexOf('  startEndless()'), gameSource.indexOf('  resetEndless()')).includes('this.audio.startRaceMusic()'), 'Endless music should start when the run begins');
+assert.ok(gameSource.slice(gameSource.indexOf('  startBumpJump()'), gameSource.indexOf('  resetBumpJump()')).includes('this.audio.startRaceMusic()'), 'Bump & Jump music should start when the run begins');
+assert.ok(gameSource.includes('this.audio.startMenuMusic();'), 'Menu music should be restored for menu and Cup result states');
+const returnToTitle = gameSource.slice(gameSource.indexOf('  returnToTitle()'), gameSource.indexOf('  startBumpJump()'));
+assert.ok(returnToTitle.includes('this.audio.setPaused(false)'), 'Quitting from pause should restore normal volume before returning to the title');
+assert.ok(pauseBlock.includes('this.audio.setPaused(true)'), 'Pausing should attenuate all audio without stopping music');
+assert.ok(!pauseBlock.includes('stopMusic'), 'Pausing must not stop music');
+assert.ok(resumeBlock.includes('this.audio.setPaused(false)'), 'Resuming should restore the prior audio level');
+assert.ok(!resumeBlock.includes('startMusic'), 'Resuming must not restart the current song');
 
 const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
-assert.ok(audioSource.includes('loadRaceMusicBuffers()'), 'AudioEngine should load the rendered music buffers');
-assert.ok(audioSource.includes('loopSource.loop = true'), 'Rendered loop should repeat using AudioBufferSourceNode looping');
-assert.ok(!audioSource.slice(audioSource.indexOf('loadRaceMusicBuffers()'), audioSource.indexOf('async loadRaceMusicBuffers()')).includes('startLegacyMusic()'), 'The replaced legacy Bump & Jump song must never start as a fallback');
+assert.ok(audioSource.includes("new URL('../assets/audio/Menu background.mp3'"), 'AudioEngine should reference the menu MP3');
+assert.ok(audioSource.includes("'Race music.mp3'"), 'AudioEngine should reference race track one');
+assert.ok(audioSource.includes("'Race music 2.mp3'"), 'AudioEngine should reference race track two');
+assert.ok(audioSource.includes('source.loop = true'), 'Background music should loop continuously');
+const preloadBlock = audioSource.slice(audioSource.indexOf('  preloadRaceMusic()'), audioSource.indexOf('  requestMusic('));
+assert.ok(preloadBlock.includes('await response.arrayBuffer()') && !preloadBlock.includes('loadMusicBuffer('), 'Cup countdown should cache compressed race tracks without decoding both into memory');
+assert.ok(audioSource.includes('setPaused(value)'), 'AudioEngine should expose non-interrupting pause attenuation');
+assert.ok(audioSource.includes('this.paused ? 0.5 : 1'), 'Pause should reduce the complete master mix by exactly 50%');
 
+class FakeParam {
+  constructor(value=1) { this.value=value; this.events=[]; }
+  setValueAtTime(value,time) { this.value=value; this.events.push(['set',value,time]); }
+  setTargetAtTime(value,time,constant) { this.value=value; this.events.push(['target',value,time,constant]); }
+  linearRampToValueAtTime(value,time) { this.value=value; this.events.push(['ramp',value,time]); }
+  cancelScheduledValues(time) { this.events.push(['cancel',time]); }
+}
 class FakeGain {
-  constructor() {
-    this.gain = {
-      setValueAtTime() {},
-      setTargetAtTime() {},
-      cancelScheduledValues() {}
-    };
-  }
+  constructor() { this.gain=new FakeParam(0.34); }
   connect() {}
   disconnect() {}
 }
-
 class FakeSource {
-  addEventListener() {}
+  constructor() { this.listeners={}; }
+  addEventListener(name,fn) { this.listeners[name]=fn; }
   connect() {}
   disconnect() {}
-  start(when) { this.startedAt = when; }
-  stop(when) { this.stoppedAt = when; }
+  start(when) { this.startedAt=when; }
+  stop(when) { this.stoppedAt=when; }
 }
-
-const sources = [];
-let decodeIndex = 0;
-const fakeContext = {
-  currentTime: 12,
-  createGain: () => new FakeGain(),
-  createBufferSource: () => {
-    const source = new FakeSource();
-    sources.push(source);
-    return source;
-  },
-  decodeAudioData: async () => ({ duration: decodeIndex++ === 0 ? 3.076923 : 49.230769 })
+const sources=[];
+const fakeContext={
+  currentTime:12, state:'running', sampleRate:44100,
+  createGain:()=>new FakeGain(),
+  createBufferSource:()=>{const source=new FakeSource();sources.push(source);return source;},
+  decodeAudioData:async()=>({duration:90})
 };
-const originalFetch = globalThis.fetch;
-globalThis.fetch = async () => ({
-  ok: true,
-  arrayBuffer: async () => new ArrayBuffer(8)
-});
+const originalFetch=globalThis.fetch;
+globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});
+const engine=new AudioEngine();
+engine.context=fakeContext;
+engine.master=new FakeGain();
+engine.startMenuMusic();
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(engine.currentTrack?.key,'menu','Title menu should start the menu track');
+assert.equal(sources[0]?.loop,true,'Menu track should loop');
+assert.ok(sources[0]?.startedAt>=12,'Menu track should be scheduled immediately');
 
-const engine = new AudioEngine();
-engine.context = fakeContext;
-engine.master = new FakeGain();
-engine.startMusic();
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(sources.length, 2, 'AudioEngine should create separate intro and loop sources');
-assert.ok(Math.abs(sources[0].startedAt - 12.04) < 1e-9, 'Intro should start after the short bus lead-in');
-assert.ok(Math.abs(sources[1].startedAt - (12.04 + 3.076923)) < 1e-9, 'Loop should begin exactly after the intro');
-assert.equal(sources[1].loop, true, 'Loop source should repeat continuously');
-assert.equal(sources[1].loopStart, 0, 'Loop should begin at the start of the rendered loop asset');
-assert.equal(sources[1].loopEnd, 49.230769, 'Loop should use the complete rendered loop asset');
-engine.stopMusic();
-assert.ok(sources.every(source => source.stoppedAt !== undefined), 'Stopping music should stop both sources');
+engine.startRaceMusic();
+await new Promise(resolve=>setImmediate(resolve));
+assert.match(engine.currentTrack?.key || '',/^race-[12]$/,'Race start should select one of the two race tracks');
+assert.ok(sources[0].stoppedAt>sources[0].startedAt,'Previous track should fade out before it is stopped');
+assert.equal(sources.at(-1)?.loop,true,'Race track should loop');
 
-const fallbackEngine = new AudioEngine();
-fallbackEngine.context = fakeContext;
-fallbackEngine.master = new FakeGain();
-fallbackEngine.loadRaceMusicBuffers = async () => { throw new Error('simulated unsupported audio format'); };
-let legacyFallbackStarted = false;
-fallbackEngine.stopMusic = function() {
-  this.musicActive = false;
-  this.musicPlaybackToken = (this.musicPlaybackToken || 0) + 1;
-};
-fallbackEngine.startLegacyMusic = function() {
-  legacyFallbackStarted = true;
-  this.musicActive = true;
-};
-const originalWarn = console.warn;
-console.warn = () => {};
-fallbackEngine.startMusic();
-await new Promise(resolve => setImmediate(resolve));
-console.warn = originalWarn;
-globalThis.fetch = originalFetch;
-assert.ok(!legacyFallbackStarted && !fallbackEngine.musicActive, 'The replaced legacy song must not resume if rendered soundtrack assets fail to load');
+engine.setPaused(true);
+assert.equal(engine.paused,true,'Pause state should be retained');
+assert.equal(engine.master.gain.events.at(-1)[1],0.12,'Pause should set the master mix to 50%');
+assert.equal(engine.currentTrack?.key.startsWith('race-'),true,'Pause should leave the current race song playing');
+engine.setPaused(false);
+assert.equal(engine.master.gain.events.at(-1)[1],0.24,'Resume should restore the normal master mix');
 
-console.log('Race soundtrack checks passed: asset files, intro-to-loop timing, repeat, stop and fallback.');
+engine.fadeOutMusic();
+assert.equal(engine.currentTrack,null,'Explicit fade should release the active track');
+globalThis.fetch=originalFetch;
+console.log('Music checks passed: MP3 assets, title/race selection, transitions, looping and pause attenuation.');

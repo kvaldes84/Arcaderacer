@@ -22,7 +22,7 @@ assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated setti
 assert.ok(html.includes('id="quit-to-main-menu"') && html.includes('QUIT TO MAIN MENU'), 'The shared pause screen should expose a quit-to-main-menu action in every mode');
 assert.ok(entry.includes("bindSettingsButton('quit-to-main-menu', quitToMainMenu)"), 'Quit-to-menu should use the existing mobile-safe menu-button activation path');
 const returnToTitleBlock = game.slice(game.indexOf('  returnToTitle() {'), game.indexOf('  startBumpJump() {'));
-assert.ok(returnToTitleBlock.includes("this.mode = 'start'") && returnToTitleBlock.includes('this.audio.stopMusic()') && returnToTitleBlock.includes('this.input.clear()') && returnToTitleBlock.includes('this.hud.showStart()'), 'Quitting a paused run should stop the mode, clear active input, and restore the main menu');
+assert.ok(returnToTitleBlock.includes("this.mode = 'start'") && returnToTitleBlock.includes('this.audio.startMenuMusic()') && returnToTitleBlock.includes('this.input.clear()') && returnToTitleBlock.includes('this.hud.showStart()'), 'Quitting a paused run should stop the mode, clear active input, and restore the main menu');
 assert.ok(returnToTitleBlock.includes('for (const car of this.bumpJumpEnemies?.pool || [])') && returnToTitleBlock.includes('for (const car of this.traffic.cars)'), 'Returning to the title must hide both Bump & Jump opponents and Endless traffic regardless of the previous mode');
 const sharedPauseBlock = game.slice(game.indexOf('  pause() {'), game.indexOf('  resume() {'));
 assert.ok(sharedPauseBlock.includes("this.mode = 'paused'") && sharedPauseBlock.includes('this.hud.showPaused()'), 'All game modes must continue using the shared pause screen');
@@ -140,9 +140,9 @@ assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should
 assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v46"), 'A new cache version should invalidate stale cached app modules');
-assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-intro.ogg"), 'Service worker should precache the soundtrack intro');
-assert.ok(worker.includes("./assets/audio/arcaderacer-race-theme-loop.ogg"), 'Service worker should precache the soundtrack loop');
+assert.ok(worker.includes("neon-run-shell-v47"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("./assets/audio/Menu background.mp3") && worker.includes("./assets/audio/Race music.mp3") && worker.includes("./assets/audio/Race music 2.mp3"), 'Service worker should precache all three replacement music tracks');
+assert.ok(worker.includes("./assets/audio/Race music 2.mp3"), 'Service worker should precache the second race music option');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
@@ -166,24 +166,24 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v46'), 'IROC and F40 previews should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v47'), 'IROC and F40 previews should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
-assert.ok(audio.includes('startMusic()') && audio.includes('stopMusic()') && audio.includes('loadRaceMusicBuffers()') && !audio.includes('this.startLegacyMusic()'), 'Rendered race theme should load through AudioEngine without restoring the replaced legacy song');
-assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
-assert.ok(game.includes('this.audio.startMusic();') && game.includes('this.audio.stopMusic();'), 'Every game mode should start and stop the shared soundtrack');
+assert.ok(audio.includes('startMenuMusic()') && audio.includes('startRaceMusic()') && audio.includes('preloadRaceMusic()') && audio.includes('fadeOutMusic()'), 'AudioEngine should expose the three-track menu/race soundtrack controller');
+assert.ok(audio.includes('bus.connect(this.master)'), 'Music should use the existing master audio and mute control');
+assert.ok(game.includes('this.audio.startMenuMusic();') && game.includes('this.audio.startRaceMusic();'), 'Every game mode should switch between the menu and randomized race soundtrack');
 const countdownStart = game.slice(game.indexOf("if (this.mode === 'countdown')"), game.indexOf("if (this.mode === 'running')"));
 const endlessStart = game.slice(game.indexOf('  startEndless()'), game.indexOf('  resetEndless()'));
 const bumpJumpStart = game.slice(game.indexOf('  startBumpJump()'), game.indexOf('  resetBumpJump()'));
 const pauseBlock = game.slice(game.indexOf('  pause()'), game.indexOf('  end()'));
 const resumeBlock = game.slice(game.indexOf('  resume()'), game.indexOf('  end()'));
-assert.ok(countdownStart.includes('this.audio.startMusic()'), 'Elimination Cup should start the shared soundtrack');
-assert.ok(endlessStart.includes('this.audio.startMusic()'), 'Endless should start the shared soundtrack');
-assert.ok(bumpJumpStart.includes('this.audio.startMusic()'), 'Bump & Jump should start the replacement soundtrack');
-assert.ok(pauseBlock.includes('this.audio.stopMusic()') && resumeBlock.includes('this.audio.startMusic()'), 'All modes should stop and resume music consistently');
-assert.ok(audio.includes("arcaderacer-race-theme-intro.ogg") && audio.includes("arcaderacer-race-theme-loop.ogg") && audio.includes('loopSource.loop = true'), 'Every mode should use the new rendered intro and looping soundtrack');
+assert.ok(countdownStart.includes('this.audio.startRaceMusic()'), 'Elimination Cup should start race music only when the countdown reaches GO');
+assert.ok(endlessStart.includes('this.audio.startRaceMusic()'), 'Endless should start its race soundtrack when the run begins');
+assert.ok(bumpJumpStart.includes('this.audio.startRaceMusic()'), 'Bump & Jump should start its race soundtrack when the run begins');
+assert.ok(pauseBlock.includes('this.audio.setPaused(true)') && resumeBlock.includes('this.audio.setPaused(false)'), 'Pausing and resuming should attenuate and restore audio without restarting music');
+assert.ok(audio.includes("Menu background.mp3") && audio.includes("Race music.mp3") && audio.includes("Race music 2.mp3") && audio.includes('source.loop = true'), 'Every mode should use the three supplied looping MP3 tracks');
 assert.ok(!audio.includes('this.startLegacyMusic()'), 'The replaced Bump & Jump song must not return as a fallback');
-assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
+assert.ok(audio.includes('bus.connect(this.master)'), 'Music should use the existing master audio and mute control');
 
 const highScoresControllerSource = read('src/high-scores/HighScoresController.js');
 const highScoresServiceSource = read('src/high-scores/HighScoresService.js');
@@ -201,7 +201,7 @@ assert.ok(highScoresCss.includes('high-score-road') && highScoresCss.includes('p
 assert.ok(highScoresWorkerSource.includes('Access-Control-Allow-Origin') && highScoresWorkerSource.includes('MAX_BODY_BYTES'), 'Worker should enforce CORS and request-size limits');
 assert.ok(highScoresWrangler.includes('name = "arcaderacer"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
 assert.ok(packageJson.scripts.test.includes('high-scores-worker-check.js'), 'npm test should run the local Worker integration suite');
-assert.ok(worker.includes('neon-run-shell-v46'), 'Service worker cache should be invalidated for the new client modules');
+assert.ok(worker.includes('neon-run-shell-v47'), 'Service worker cache should be invalidated for the new client modules');
 
 assert.ok(desktop.includes("scheme: 'arcaderacer'") && desktop.includes("loadURL('arcaderacer://app/index.html' + migrationQuery)"), 'Electron should use the exact secure origin allowed by the score API');
 assert.ok(entry.includes('restoreLegacyStorageFromLaunchUrl') && entry.includes('legacyStorage'), 'Secure Electron origin must preserve existing localStorage values');
