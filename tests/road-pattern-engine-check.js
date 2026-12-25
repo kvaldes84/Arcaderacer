@@ -88,6 +88,7 @@ const endless = new RoadPatternEngine({
 const left = endless.sampleX(boundary - 4);
 const center = endless.sampleX(boundary);
 const right = endless.sampleX(boundary + 4);
+console.log('Environment boundary samples', { left, center, right, generated: endless.getGeneratedDistance(), sequence: endless.getSequence().slice(-4) });
 assert.ok(Number.isFinite(left) && Number.isFinite(center) && Number.isFinite(right),
   'environment transitions retain valid road coordinates');
 assert.ok(Math.abs((center - left) - (right - center)) < 2.5,
