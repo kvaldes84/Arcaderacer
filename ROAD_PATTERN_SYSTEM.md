@@ -1,7 +1,7 @@
 # Procedural Road-Pattern System
 
 ## Scope
-Environment-aware procedural road patterns are enabled for Elimination Cup and Endless only. Bump & Jump continues to use the original road-coordinate functions and its dedicated hazard system.
+Target scope is Elimination Cup and Endless only. Cup pattern activation is implemented; Endless activation is deferred until the Cup live-test gate passes. Bump & Jump continues to use the original road-coordinate functions and its dedicated hazard system.
 
 ## Architecture
 - src/road/RoadPatternCatalog.js: pattern definitions, keyframe profiles, limits and environment weights.
