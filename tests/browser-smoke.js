@@ -265,6 +265,25 @@ try {
   }, null, { timeout: 15000 });
   await page.waitForTimeout(750);
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  const mobileLayout = await page.evaluate(() => ({
+    modes: document.querySelectorAll('.mode-card').length,
+    viewportWidth: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    titleScrollHeight: document.querySelector('#start .title-layout')?.scrollHeight || 0,
+    titleClientHeight: document.querySelector('#start .title-layout')?.clientHeight || 0
+  }));
+  assert.equal(mobileLayout.modes, 3, 'mobile title should retain all three mode choices');
+  assert.ok(mobileLayout.documentWidth <= mobileLayout.viewportWidth,
+    'mobile title should not create horizontal page overflow');
+  assert.ok(mobileLayout.titleScrollHeight >= mobileLayout.titleClientHeight,
+    'mobile title content should fit or scroll within its own panel');
+
   assert.deepEqual(pageErrors, [],
     'Cup, Endless and Bump & Jump should not report uncaught runtime errors');
 
