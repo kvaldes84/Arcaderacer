@@ -8,17 +8,19 @@ Improve frame-time efficiency while preserving Arcaderacer's core identity and g
 - The road ring contained 18 segments. Each segment owns seven road/detail meshes, producing a 126-mesh road/detail budget. The fog's far distance is 1,050 units.
 - Traffic rebuilt each driver's filtered neighbor array, simulation-view object, control object, and a Map on every fixed update, despite fixed traffic membership and reusable driver controls.
 - Scenery and city recycling scanned their entire fixed pools every update even though only the next few objects could have expired.
+- Adaptive resolution calculated average frame time as if every device rendered at 60 Hz. At 30 FPS, that formula could misread roughly 33 ms frames as 16.7 ms and fail to reduce resolution.
 
 ## Implemented
 1. Removed the custom multi-pass jump motion-blur feature and its render targets, scene traversal, shader, and game hooks. The Bump & Jump jump-camera choreography, framing, FOV changes, orbit, and recovery remain.
 2. Reduced the road ring from 18 to 12 segments. With one segment trailing the player, 11 segments provide 1,320 units ahead, 270 units beyond the 1,050-unit fog limit. Road/detail meshes reduce from 126 to 84 (33.3% fewer).
 3. Reused stable per-vehicle traffic simulation views, neighbor arrays, and driver control objects. Traffic behavior and update order remain unchanged.
 4. Changed roadside-prop and city-block recycling to cursor-based updates. Only expired instances are recalculated during normal forward movement. Large jumps and backward resets safely reseed the full ring.
-5. Retained all five environment packages, roadside prop counts, city-block count, vehicles, AI, road patterns, hazards, collision rules, and all three game modes.
+5. Corrected adaptive resolution to average the actual measured render samples instead of assuming a 60 Hz cadence. It now responds correctly to 30, 60, and 120 FPS sample streams.
+6. Retained all five environment packages, roadside prop counts, city-block count, vehicles, AI, road patterns, hazards, collision rules, and all three game modes.
 
 ## Automated verification
 - JavaScript syntax and local import validation: passed.
-- Headless game and app regression suite: passed, including new frame-rate budget and object-reuse checks.
+- Headless game and app regression suite: passed before the adaptive-resolution correction; rerun pending for the final commit, including the new 30/60/120 FPS adaptation checks.
 - Real-browser launch smoke test: pending final CI result.
 - Actual FPS, frame-time percentiles, GPU time, and mobile thermal behavior: not measured by CI; requires live testing on physical devices.
 
