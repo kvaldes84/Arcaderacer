@@ -54,6 +54,7 @@ export class BumpJumpController {
     if (inAir) {
       this.elapsed = Math.min(this.config.DURATION_SECONDS, this.elapsed + safeDt);
       progress = clamp(this.elapsed / this.config.DURATION_SECONDS, 0, 1);
+      if (progress >= 1 - 1e-8) progress = 1;
       const heightRatio = Math.sin(Math.PI * progress);
       const descending = progress >= 0.5;
       phase = progress >= 1 ? 'arrival' : descending ? 'fall' : 'rise';
