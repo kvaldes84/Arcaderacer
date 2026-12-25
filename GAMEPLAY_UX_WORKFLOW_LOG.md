@@ -228,7 +228,7 @@ The user tested the deployed Cup, Endless, and Bump & Jump introductions/tutoria
 
 ## Stage 4 — Results, Replay, and Exit
 
-**Status:** Merged to main, deployed to GitHub Pages, and main-branch validation passed. User live test is pending.
+**Status:** Accepted by user after production live test. Stage 4 is complete.
 
 ### Scope
 
@@ -301,3 +301,16 @@ GitHub Pages deployment is complete. Test:
 5. Open High Scores from a result and return. Confirm you land back on the same result screen.
 
 Do not begin Stage 5 until the user confirms Stage 4.
+
+### Stage 4 live-test acceptance
+
+- User confirmed: "Verified."
+- Result: Stage 4 accepted; all five UX stages may now proceed to the final holistic review.
+
+
+## Stage 5 — Holistic polish and release
+
+**Status:** In progress — final cross-mode and cross-input audit.
+
+Stage 4 user live test passed. Stage 5 is the final project gate. Review the complete experience from first launch through exit across Elimination Cup, Endless, and Bump & Jump. Check for inconsistent transitions, unnecessary steps, unclear instructions, visual defects, navigation failures, mobile layout issues, and regressions. Validate supported keyboard, mouse, touch, and controller paths. Preserve gameplay mechanics and scoring. Fix only defects that are within the authorized workflow/UX scope.
+
