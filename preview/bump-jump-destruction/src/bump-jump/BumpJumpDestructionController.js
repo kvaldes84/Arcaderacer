@@ -23,7 +23,7 @@ export class BumpJumpDestructionController {
   }
 
   createImpactBurst(position, vehicleType = '') {
-    const impactScale = vehicleType === 'semi' ? 1.55 :
+    const impactScale = vehicleType === 'player' ? 1.48 : vehicleType === 'semi' ? 1.55 :
       vehicleType === 'box-truck' ? 1.28 :
       (vehicleType === 'suv' || vehicleType === 'pickup' || vehicleType === 'bronco2') ? 1.16 : 1;
     const group = new THREE.Group();
@@ -47,9 +47,10 @@ export class BumpJumpDestructionController {
     flash.scale.setScalar(0.22 * impactScale);
     group.add(ring, flash);
     const shards = [];
-    for (let i = 0; i < SHARD_COUNT; i++) {
+    const shardCount = vehicleType === 'player' ? 12 : SHARD_COUNT;
+    for (let i = 0; i < shardCount; i++) {
       const shard = new THREE.Mesh(SHARD_GEOMETRY, shardMaterial);
-      const angle = (Math.PI * 2 * i) / SHARD_COUNT;
+      const angle = (Math.PI * 2 * i) / shardCount;
       const speed = (2.6 + (i % 3) * 0.65) * impactScale;
       shard.position.set(Math.cos(angle) * 0.18 * impactScale, 0.25 * impactScale + (i % 2) * 0.12,
         Math.sin(angle) * 0.18 * impactScale);

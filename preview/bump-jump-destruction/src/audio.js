@@ -296,6 +296,13 @@ export class AudioEngine {
     this.tone(48, 0.3, 'triangle', 0.22);
   }
 
+  playerWreck() {
+    this.tone(58, 0.42, 'sawtooth', 0.25);
+    this.tone(92, 0.28, 'triangle', 0.17);
+    this.tone(520, 0.08, 'square', 0.055);
+    this.tone(260, 0.18, 'triangle', 0.09);
+  }
+
   ui() {
     this.tone(620, 0.08, 'sine', 0.12);
   }
