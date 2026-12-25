@@ -18,6 +18,7 @@ const PROFILES = Object.freeze({
 const HEAVY_TYPES = new Set(['suv', 'pickup', 'box-truck', 'bronco2']);
 
 export function getBumpJumpDestructionProfile(vehicleType) {
+  if (vehicleType === 'player') return PROFILES.player;
   if (vehicleType === 'semi') return PROFILES.semi;
   if (HEAVY_TYPES.has(vehicleType)) return PROFILES.heavy;
   return PROFILES.passenger;
