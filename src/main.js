@@ -475,7 +475,7 @@ async function boot() {
   ];
   let pendingLocationMode = 'BUMP_JUMP';
   let selectedLocationIndex = game.selectedEnvironmentIndex;
-  let cupRouteTimer = null; // Reserved for cancellation safety; Cup now waits for deliberate player input.
+  // Cup route preview waits for an explicit Start or Back action.
 
   function updateLocationSelection(index) {
     const safeIndex = Number.isInteger(index) && index >= 0 && index < locationDetails.length ? index : 0;
@@ -513,9 +513,8 @@ async function boot() {
 
   function openCupRoutePreview() {
     pendingLocationMode = 'ELIMINATION_CUP';
-    // Unlock Web Audio during the player's click; the race itself starts after the three-second reveal.
+    // Unlock Web Audio during the player's click; the player starts the Cup when ready.
     game.audio.start().catch(error => console.warn('Audio could not be unlocked before the Cup:', error));
-    if (cupRouteTimer !== null) window.clearTimeout(cupRouteTimer);
     const cupEnvironments = game.prepareCupEnvironments();
     $('start').classList.add('hidden');
     $('location-screen').classList.remove('hidden');
@@ -524,7 +523,7 @@ async function boot() {
     $('location-screen').querySelector('.location-header small').textContent = 'NEON RUN · CUP TOUR';
     $('location-heading').textContent = 'YOUR CUP ROUTE';
     $('location-mode-label').textContent = 'THREE HEATS · THREE DISTINCT LOCATIONS';
-    $('location-mode-details').textContent = 'DIFFICULTY · ' + $('difficulty').value + ' · FIVE RACERS';
+    $('location-mode-details').textContent = 'DIFFICULTY · ' + $('difficulty').value + ' · THREE HEATS';
     updateVehicleSummary();
 
     const cards = $('cup-route-cards');
@@ -572,10 +571,6 @@ async function boot() {
   }
 
   function closeLocationSelection() {
-    if (cupRouteTimer !== null) {
-      window.clearTimeout(cupRouteTimer);
-      cupRouteTimer = null;
-    }
     $('location-screen').classList.add('hidden');
     $('location-screen').classList.remove('cup-route-preview-active');
     $('cup-route-preview').classList.add('hidden');
