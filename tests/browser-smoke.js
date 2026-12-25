@@ -80,6 +80,65 @@ try {
   assert.ok(await page.locator('#game canvas').count() > 0,
     'the real browser should initialize the game renderer and canvas');
 
+  // Keyboard-only navigation and activation must work without a prior pointer tap.
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
+    'the title screen should establish a useful initial focus target');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'endless-button',
+    'ArrowDown should move focus through title actions');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
+    'ArrowUp should move focus back through title actions');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() =>
+    document.getElementById('start')?.classList.contains('hidden') &&
+    document.getElementById('paused')?.classList.contains('hidden'),
+    null, { timeout: 10000 });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'resume',
+    'pausing with Escape should focus Resume');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#paused.hidden', { timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#settings:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'graphics-quality',
+    'opening settings should focus the first useful setting');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'locked-in-toggle',
+    'keyboard navigation should include settings checkboxes');
+  const lockedInBefore = await page.locator('#locked-in-toggle').isChecked();
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('#locked-in-toggle').isChecked(), !lockedInBefore,
+    'Space should toggle a focused setting checkbox');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'reduced-motion-toggle',
+    'keyboard navigation should reach the next checkbox');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'pause-settings',
+    'closing settings should restore focus to its opening action');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#paused.hidden', { timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
+    'Quit to Main Menu should return focus to the title action');
+
+  // Back should cancel the Cup route reveal instead of letting its timer launch a run.
+  await page.locator('#start-button').click();
+  await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+
   await page.locator('#start-button').click();
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
   await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
