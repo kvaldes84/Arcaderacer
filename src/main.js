@@ -295,6 +295,11 @@ async function boot() {
       return;
     }
 
+    // Preserve native select semantics: Up/Down changes the selected option.
+    // Left/Right remains available for directional/gamepad menu adjustment.
+    if (event.target?.tagName === 'SELECT' &&
+        (event.code === 'ArrowUp' || event.code === 'ArrowDown')) return;
+
     if (!screen || isTextEntryTarget(event.target)) return;
     const directions = {
       ArrowUp: 'up', ArrowDown: 'down',
