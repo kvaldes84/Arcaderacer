@@ -137,10 +137,14 @@ assert.ok(entry.includes("import('./renderer.js')"), 'Game modules should load a
 assert.ok(renderer.includes("this.qualityMode === 'LOW' ? 0.72 : 1"), 'Low quality should use a reduced render scale');
 assert.ok(renderer.includes("if (this.qualityMode !== 'AUTO') return"), 'Manual quality modes should not be overwritten by adaptive scaling');
 assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should provide an offline navigation fallback');
-assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title copy should describe racing without survival language');
+assert.ok(html.includes('ELIMINATION CUP') && html.includes('ENDLESS') && html.includes('BUMP &amp; JUMP'), 'Title should present all three modes with distinct descriptions');
+assert.ok(html.includes('Reach mile markers to earn more time.'), 'Endless description should explain its time-extension loop');
+assert.ok(html.includes('One crash ends the run'), 'Bump & Jump description should communicate its defining failure condition');
+assert.ok(html.includes('id="selected-vehicle-name"') && html.includes('id="selected-vehicle-paint"'), 'Title should show the one shared selected vehicle and paint');
+assert.ok(html.includes('Applies to Elimination Cup and Bump &amp; Jump. Endless uses fixed tuning.'), 'Difficulty applicability should be explicit');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v48"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v49"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(!worker.includes("./assets/audio/Menu background.mp3") && !worker.includes("./assets/audio/Race music.mp3") && !worker.includes("./assets/audio/Race music 2.mp3"), 'Large music tracks must not block service-worker installation or first launch');
 assert.ok(entry.includes("window.addEventListener('pointerdown', unlockTitleMusic, { capture: true })") && entry.includes("window.addEventListener('keydown', unlockTitleMusic, { capture: true })") && !entry.includes("unlockTitleMusic, { capture: true, once: true }"), 'Title music unlock must remain available after an early gesture until audio can be started');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
@@ -166,7 +170,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v48'), 'IROC and F40 previews should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v49'), 'IROC and F40 previews should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMenuMusic()') && audio.includes('startRaceMusic()') && audio.includes('preloadRaceMusic()') && audio.includes('fadeOutMusic()'), 'AudioEngine should expose the three-track menu/race soundtrack controller');
@@ -201,7 +205,7 @@ assert.ok(highScoresCss.includes('high-score-road') && highScoresCss.includes('p
 assert.ok(highScoresWorkerSource.includes('Access-Control-Allow-Origin') && highScoresWorkerSource.includes('MAX_BODY_BYTES'), 'Worker should enforce CORS and request-size limits');
 assert.ok(highScoresWrangler.includes('name = "arcaderacer"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
 assert.ok(packageJson.scripts.test.includes('high-scores-worker-check.js'), 'npm test should run the local Worker integration suite');
-assert.ok(worker.includes('neon-run-shell-v48'), 'Service worker cache should be invalidated for the new client modules');
+assert.ok(worker.includes('neon-run-shell-v49'), 'Service worker cache should be invalidated for the new client modules');
 
 assert.ok(desktop.includes("scheme: 'arcaderacer'") && desktop.includes("loadURL('arcaderacer://app/index.html' + migrationQuery)"), 'Electron should use the exact secure origin allowed by the score API');
 assert.ok(entry.includes('restoreLegacyStorageFromLaunchUrl') && entry.includes('legacyStorage'), 'Secure Electron origin must preserve existing localStorage values');
