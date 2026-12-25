@@ -227,3 +227,12 @@ Automated coverage:
 - Low/High quality settings are unchanged; this stage keeps the core component set bounded and readable in both. Quality-specific detail/performance tuning remains part of Stage 9.
 
 The isolated preview is the next live gate. Test passenger-car destruction from both impact directions, with attention to detached wheels, F40/Mustang assemblies, and the previously accepted jump/camera/effect behavior. Production remains unchanged; Stage 5 is blocked until this gate passes.
+
+
+Stage 4 isolated preview deployment:
+- Preview-only PR #163 merged to `main` as `b873ff7f455e89c3675d46e795e6d4495d806c49`.
+- PR #163 changed only `preview/bump-jump-destruction/src/bump-jump/BumpJumpDestructionController.js` and added `preview/bump-jump-destruction/src/bump-jump/VehicleBreakup.js`.
+- Preview PR Source validation run 914 and App/game validation run 881 passed.
+- GitHub Pages build/deployment run 159 completed successfully.
+- Live preview: https://kvaldes84.github.io/Arcaderacer/preview/bump-jump-destruction/
+- Production game source remains unchanged. Feature PR #157 remains open and unmerged pending Stage 4 live acceptance and later stages.
