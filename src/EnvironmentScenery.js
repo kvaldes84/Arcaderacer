@@ -284,6 +284,7 @@ export class EnvironmentScenery {
     this.dummy = new THREE.Object3D();
     this.distance = 0;
     this.activeIndex = -1;
+    this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
     }));
@@ -326,7 +327,8 @@ export class EnvironmentScenery {
         geometry, material, mesh,
         props: Array.from({ length: CITY_BLOCK_COUNT }, (_, slot) => ({
           slot, generation: 0, z: 0, side: slot % 2 ? -1 : 1
-        }))
+        })),
+        nextIndex: 0
       };
     }
     this.scene.add(group);
@@ -540,22 +542,26 @@ export class EnvironmentScenery {
     if (!city) return;
     const spacing = this.ringLength / CITY_BLOCK_COUNT;
     let changed = false;
-    for (const block of city.props) {
-      if (force || block.z === 0) {
+    if (force) {
+      for (const block of city.props) {
         block.z = distance + 60 + block.slot * spacing;
         block.generation = Math.floor(distance / this.ringLength);
         this.updateCityBlock(block, city);
-        changed = true;
-        continue;
       }
-      let recycled = false;
-      while (block.z < distance - 100) {
-        block.z += this.ringLength;
-        block.generation++;
-        recycled = true;
-      }
-      if (recycled) {
+      city.nextIndex = 0;
+      changed = true;
+    } else {
+      let processed = 0;
+      while (processed < city.props.length) {
+        const block = city.props[city.nextIndex];
+        if (block.z >= distance - 100) break;
+        do {
+          block.z += this.ringLength;
+          block.generation++;
+        } while (block.z < distance - 100);
         this.updateCityBlock(block, city);
+        city.nextIndex = (city.nextIndex + 1) % city.props.length;
+        processed++;
         changed = true;
       }
     }
@@ -657,6 +663,7 @@ export class EnvironmentScenery {
       prop.generation = Math.floor(distance / this.ringLength);
       this.updateProp(prop, environment);
     }
+    this.nextPropIndex = 0;
     for (const entry of environment.archetypes) {
       entry.mesh.instanceMatrix.needsUpdate = true;
       if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
@@ -684,19 +691,39 @@ export class EnvironmentScenery {
   }
 
   update(distance, index) {
+    const previousDistance = this.distance;
+    const environmentChanged = index !== this.activeIndex;
     this.distance = distance;
-    if (index !== this.activeIndex) this.setEnvironment(index, distance);
+    if (environmentChanged) this.setEnvironment(index, distance);
     const environment = this.environments[this.activeIndex];
+    const resetRing = !environmentChanged &&
+      (distance < previousDistance || distance - previousDistance > this.ringLength);
     let changed = false;
-    for (const prop of this.props) {
-      if (prop.z >= distance - 100) continue;
-      while (prop.z < distance - 100) {
-        prop.z += this.ringLength;
-        prop.generation++;
+
+    if (resetRing) {
+      for (const prop of this.props) {
+        prop.z = distance + 50 + prop.slot * PROP_SPACING;
+        prop.generation = Math.floor(distance / this.ringLength);
+        this.updateProp(prop, environment);
       }
-      this.updateProp(prop, environment);
+      this.nextPropIndex = 0;
       changed = true;
+    } else {
+      let processed = 0;
+      while (processed < this.props.length) {
+        const prop = this.props[this.nextPropIndex];
+        if (prop.z >= distance - 100) break;
+        do {
+          prop.z += this.ringLength;
+          prop.generation++;
+        } while (prop.z < distance - 100);
+        this.updateProp(prop, environment);
+        this.nextPropIndex = (this.nextPropIndex + 1) % this.props.length;
+        processed++;
+        changed = true;
+      }
     }
+
     if (changed) {
       for (const entry of environment.archetypes) {
         entry.mesh.instanceMatrix.needsUpdate = true;
@@ -704,7 +731,7 @@ export class EnvironmentScenery {
       }
     }
     if (this.activeIndex === 0) this.updateCoastline(distance);
-    if (this.activeIndex === 3) this.updateCityBlocks(environment, distance);
+    if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
   }
 
   dispose() {
