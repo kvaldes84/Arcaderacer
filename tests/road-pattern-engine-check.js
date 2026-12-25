@@ -99,6 +99,26 @@ assert.ok(Number.isFinite(left) && Number.isFinite(center) && Number.isFinite(ri
   'environment transitions retain valid road coordinates');
 assert.ok(Math.abs((center - left) - (right - center)) < 2.5,
   'environment weighting transitions do not create a geometric discontinuity');
+assert.equal(endless.getEnvironmentAt(boundary - 640), 0,
+  'the outgoing environment remains active at the start of the blend window');
+assert.equal(endless.getEnvironmentAt(boundary), 1,
+  'the established three-mile boundary selects the next environment');
+assert.equal(endless.getEnvironmentAt(boundary + 640), 1,
+  'the incoming environment remains active at the end of the blend window');
+const blendStart = endless.getWeightsAt(boundary - 640);
+const blendMiddle = endless.getWeightsAt(boundary);
+const blendEnd = endless.getWeightsAt(boundary + 640);
+for (const id of Object.keys(ROAD_PATTERN_CATALOG)) {
+  assert.ok(Math.abs(blendStart[id] - ROAD_ENVIRONMENT_PROFILES.coast[id]) < 1e-9,
+    'the transition starts with the outgoing environment profile');
+  assert.ok(Math.abs(blendEnd[id] - ROAD_ENVIRONMENT_PROFILES.desert[id]) < 1e-9,
+    'the transition ends with the incoming environment profile');
+  assert.ok(Math.abs(blendMiddle[id] -
+    (ROAD_ENVIRONMENT_PROFILES.coast[id] + ROAD_ENVIRONMENT_PROFILES.desert[id]) / 2) < 1e-9,
+    'the transition midpoint is an even blend of adjacent profiles');
+}
+assert.equal(endless.getEnvironmentAt(ROAD_PATTERN_ENVIRONMENT_SPAN * 5), 0,
+  'the five-environment rotation wraps to Coast after Snow');
 
 clearRoadPatternPath();
 const baseX = roadXBase(700);
