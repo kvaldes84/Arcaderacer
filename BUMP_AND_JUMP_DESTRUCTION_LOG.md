@@ -191,6 +191,6 @@ Automated validation:
 - Source validation run 907 passed, including JavaScript syntax, local imports and full self-check.
 - App/game validation run 874 passed, including full regression and Chromium browser smoke.
 - New self-check creates all five selectable models and verifies body/wheel common chassis parenting, matching pitch/roll orientation, independent body stretch, suspension droop and landing recovery.
-- Isolated preview PR #162 contains only `preview/bump-jump-destruction/src/vehicles.js`; its Source validation run 908 passed. App/game validation run 875 is pending.
+- Isolated preview PR #162 contains only `preview/bump-jump-destruction/src/vehicles.js`; its Source validation run 908 and App/game validation run 875 both passed. PR #162 merged to `main` as `99726050c16b143bd01d08103dd26b6fbc8a3f6b`; GitHub Pages build/deployment run 158 completed successfully.
 
 PR #157 remains open and unmerged. Next gate is a live preview retest confirming all four wheels follow the pitched body with visible suspension movement, while the previously accepted jump, camera and destruction behavior remain intact. Do not proceed to Stage 4 until that live gate passes.
