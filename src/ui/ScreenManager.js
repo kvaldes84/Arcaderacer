@@ -123,28 +123,6 @@ export class ScreenManager {
     this.content.append(createTable(['PLACE', 'RACER', 'RESULT', 'HEAT PTS', 'CUP TOTAL'], rows));
   }
 
-  showCupPoints(standings, heatNumber, onNext, onMainMenu) {
-    const rows = standings.map((entry, index) => ({
-      cells: [
-        ordinal(index + 1),
-        entry.name,
-        entry.heatPoints[0] || 0,
-        entry.heatPoints[1] || 0,
-        entry.heatPoints[2] || 0,
-        entry.total
-      ],
-      highlight: entry.id === 'player'
-    }));
-    this.showEvent('CUP POINTS', 'After heat ' + heatNumber + ' of ' + RULESET.heats + '.', {
-      kicker: 'CUMULATIVE STANDINGS',
-      buttonText: 'NEXT',
-      onContinue: onNext,
-      onMainMenu,
-      buttonEnabled: true
-    });
-    this.content.append(createTable(['PLACE', 'RACER', 'H1', 'H2', 'H3', 'TOTAL'], rows));
-  }
-
   appendResultSection(title, table) {
     const section = document.createElement('section');
     section.className = 'results-table-section';
