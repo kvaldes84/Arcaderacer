@@ -15,6 +15,7 @@ import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
 import { chooseCupEnvironments } from './scoring/CupEnvironmentRotation.js';
 import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
+import { BumpJumpDestructionController } from './bump-jump/BumpJumpDestructionController.js';
 import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
 import { BumpJumpController } from './bump-jump/JumpController.js';
 import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
@@ -46,6 +47,8 @@ export class Game {
     // Bump & Jump owns a separate opponent pool so its spawned rivals never
     // enter the ordinary traffic list used by Cup and Endless modes.
     this.bumpJumpEnemies = new BumpJumpEnemies([], this.scene);
+    this.bumpJumpDestruction = new BumpJumpDestructionController(this.scene);
+    this.bumpJumpDestructionLastTime = null;
     this.bumpJumpCollisions = new BumpJumpCollisionSystem();
     this.bumpJumpJump = new BumpJumpController();
     this.bumpJumpCamera = new BumpJumpCamera(this.camera);
@@ -691,6 +694,8 @@ export class Game {
 
   returnToTitle() {
     clearRoadPatternPath();
+    this.bumpJumpDestruction.reset();
+    this.bumpJumpDestructionLastTime = null;
     this.bumpJumpDriverBubble.clear();
     this.audio.setPaused(false);
     this.audio.startMenuMusic();
@@ -733,6 +738,8 @@ export class Game {
   }
 
   resetBumpJump() {
+    this.bumpJumpDestruction.reset();
+    this.bumpJumpDestructionLastTime = null;
     this.bumpJumpDriverBubble.resetRun();
     this.physics.reset();
     this.bumpJumpJump.reset();
@@ -950,11 +957,31 @@ export class Game {
 
   recordBumpJumpDestroyedEnemies(now) {
     for (const npc of this.bumpJumpEnemies.pool) {
+      if (npc.bumpJumpDestroyed && !npc.bumpJumpDestructionCaptured) {
+        const groundOffset = npc.model.userData.rootGroundOffset ??
+          CONFIG.CAR.ROOT_GROUND_OFFSET;
+        npc.model.position.set(
+          roadX(npc.z) + npc.lane,
+          roadY(npc.z) + groundOffset,
+          npc.z
+        );
+        npc.model.rotation.y = (roadX(npc.z + 2) - roadX(npc.z - 2)) / 4 +
+          (npc.physics?.steer || 0) * 0.07 + (npc.physics?.spin || 0) * 0.08;
+        npc.model.rotation.x = -(roadY(npc.z + 1) - roadY(npc.z - 1)) / 2;
+        this.bumpJumpDestruction.capture(
+          npc, npc.bumpJumpDestructionCause || 'unknown'
+        );
+      }
       if (npc.bumpJumpDestroyed) this.bumpJumpDriverBubble.recordNpcDestruction(npc, now);
     }
   }
 
   updateRealTime(now) {
+    const current = Number.isFinite(now) ? now : performance.now();
+    const previous = this.bumpJumpDestructionLastTime;
+    this.bumpJumpDestructionLastTime = current;
+    const dt = previous == null ? 0 : Math.min(0.05, Math.max(0, (current - previous) / 1000));
+    this.bumpJumpDestruction.update(dt);
     this.bumpJumpDriverBubble.updateRealTime(now, this);
   }
 
