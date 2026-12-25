@@ -139,13 +139,15 @@ Player, NPC, traffic, ground, roadside scenery, and road geometry continue to us
 - The opening pattern is a straight to establish visibility and give the player time to read the road.
 - Existing scoring, elimination markers, NPC count, race progression, and Cup rules are unchanged.
 
-### Endless — Stage 6, not yet activated
+### Endless — Stage 6, implemented; live test pending
 
-The engine supports an environment callback and smooth profile blending. The intended integration preserves the existing environment index calculation: three-mile intervals, cycling through the five current environments.
+Endless activates a fresh seeded pattern engine when the mode starts. Its environment callback preserves the existing calculation: three-mile intervals, cycling through Coast, Desert, Forest, City, and Snow.
 
-The blend window is 640 m on either side of each environment boundary. At the boundary, adjacent profiles are mixed; the old profile reaches full weight at the beginning of the window and the new profile reaches full weight at its end. A single run seed drives the sequence.
+The blend window is 640 m on either side of each environment boundary. At the boundary, adjacent profiles are mixed 50/50; the outgoing profile has full weight at the beginning of the window and the incoming profile has full weight at its end. The same run seed drives the continuous pattern sequence across all five environments.
 
-Endless remains on its legacy road generator until the Cup live-test gate passes. No Endless behavior is represented as completed at this stage.
+The scenery and theme continue to use the existing track environment rotation. Only the relative weights used when selecting the next road pattern are blended. Road geometry remains continuous through each transition.
+
+Automated Node regression checks verify the three-mile rotation, five-environment wraparound, blend endpoints, and exact midpoint weights. The Chromium browser smoke test launches Endless from the title screen and verifies that the seeded path is active and returns finite road coordinates. The prompter's live Endless test remains required before final polish.
 
 ### Bump & Jump
 
@@ -166,7 +168,7 @@ Bump & Jump explicitly clears the optional pattern provider before starting. Its
 - Bump & Jump road overrides take precedence over the optional provider.
 
 ### Real-browser checks
-A Playwright Chromium smoke test loads the actual game, initializes the renderer, launches Cup, confirms a seeded road-pattern session is active, and verifies finite road coordinates. This supplements, but does not replace, live gameplay testing.
+A Playwright Chromium smoke test loads the actual game, initializes the renderer, launches Cup and Endless from the title screen, confirms a seeded road-pattern session is active in both modes, and verifies finite road coordinates. This supplements, but does not replace, live gameplay testing.
 
 ### Required live tests
 - Cup: drive each of the three heats and evaluate road identity, readability, smoothness, camera response, and alignment of vehicles, NPCs, barriers, and scenery.
@@ -180,9 +182,9 @@ A Playwright Chromium smoke test loads the actual game, initializes the renderer
 - Stage 2 — Design specification and architecture: complete.
 - Stage 3 — Core road-pattern engine: implemented; automated tests pass.
 - Stage 4 — Five environment profiles: implemented; automated tests pass.
-- Stage 5 — Cup integration: implemented; automated and Chromium browser tests pass; awaiting the prompter's live test.
-- Stage 6 — Endless integration: deferred until the Cup live-test gate passes.
-- Stage 7 — Holistic polish and regression: pending.
+- Stage 5 — Cup integration: implemented; automated and Chromium browser tests pass; prompter confirmed the live Cup acceptance checks passed.
+- Stage 6 — Endless integration: implemented; automated environment-rotation/blending checks and Chromium browser smoke test pass; prompter live test pending.
+- Stage 7 — Holistic polish and regression: pending the Endless live-test gate.
 - Stage 8 — Final live test and release readiness: pending.
 - Stage 9 — Production merge and deployment: pending.
 
