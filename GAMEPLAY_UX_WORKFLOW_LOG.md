@@ -79,7 +79,7 @@ Stage 1 live test was confirmed by the user. Stage 2 may proceed.
 
 ## Stage 2 — Mode selection and preparation
 
-**Status:** Implementation prepared on branch `ux/stage-2-mode-preparation`; automated checks and browser validation are pending.
+**Status:** Implementation and automated/browser validation complete on branch `ux/stage-2-mode-preparation`; pull request #173 is open. Merge, deployment, and user live test remain pending.
 
 ### Existing behavior reviewed
 
@@ -105,10 +105,14 @@ The existing mode launch paths remain: Endless starts directly; Cup uses its exi
 
 ### Test and release status
 
-- Automated regression suite: pending.
-- Browser smoke tests: pending.
-- Mobile viewport check: pending.
-- Pull request, merge, and GitHub Pages deployment: pending.
+- JavaScript syntax and local module-import validation: passed.
+- Full `npm test` regression suite: passed.
+- Playwright Chromium browser smoke: passed. It verified mode selection, Garage vehicle/paint selection and persistence, Cup route deliberate Start/Back behavior (including remaining on the route after a 3.2-second wait), difficulty and shared-vehicle context in Cup and Bump & Jump preparation, and direct Endless entry.
+- Mobile viewport check: passed for all three title mode cards with no horizontal overflow.
+- Source validation run: [51840087680](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840087680), passed.
+- App and game validation run: [51840087629](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840087629), passed.
+- Pull request: [#173 — Stage 2: mode selection and preparation UX](https://github.com/kvaldes84/Arcaderacer/pull/173), open; merge pending.
+- GitHub Pages deployment: pending.
 - User live test: not started.
 
 ### Next step
