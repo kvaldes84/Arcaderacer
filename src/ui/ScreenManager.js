@@ -192,11 +192,8 @@ export class ScreenManager {
       cells: [ordinal(index + 1), entry.name, entry.total],
       highlight: entry.id === 'player'
     }));
-    const content = document.createElement('div');
-    content.className = 'results-tables';
     const heatTable = createTable(['HEAT', 'PLACE', 'POINTS'], heatRows);
     const standingsTable = createTable(['PLACE', 'RACER', 'POINTS'], standingsRows);
-    this.resultContent.replaceChildren();
     this.showResults({
       kicker: 'ELIMINATION CUP · CHAMPIONSHIP COMPLETE',
       title: ordinal(finalResult.playerPlace) + ' PLACE',
@@ -205,7 +202,6 @@ export class ScreenManager {
         { label: 'TOTAL CUP POINTS', value: player?.total ?? 0 },
         { label: 'BEST CUP SCORE', value: record.best }
       ],
-      content,
       personalBest: record.isNewBest ? 'NEW PERSONAL BEST' : 'PERSONAL BEST',
       primaryText: 'PLAY AGAIN',
       secondaryText: 'MAIN MENU',
