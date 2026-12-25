@@ -13,6 +13,7 @@ import { Effects } from './effects.js';
 import { AudioEngine } from './audio.js';
 import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
+import { recordPersonalBest } from './scoring/PersonalRecords.js';
 import { chooseCupEnvironments } from './scoring/CupEnvironmentRotation.js';
 import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
 import { BumpJumpDestructionController } from './bump-jump/BumpJumpDestructionController.js';
@@ -69,6 +70,9 @@ export class Game {
     this.audio = new AudioEngine();
     this.audio.startMenuMusic();
     this.onRunEnd = null;
+    this.onResultsReplay = null;
+    this.onResultsMainMenu = null;
+    this.onResultsHighScores = null;
 
     this.mode = 'start';
     this.activeMode = CONFIG.MODE;
@@ -104,7 +108,6 @@ export class Game {
     this.score = 0;
     this.time = CONFIG.GAME.START_TIME;
     this.nextMarker = 1;
-    this.best = 0;
     this.lastControls = {};
     this.cup = null;
     this.raceSim = null;
@@ -115,7 +118,6 @@ export class Game {
     this.lastHeatResult = null;
     this.headlessRunning = false;
     this.lossReady = false;
-    this.endScreenRemaining = 0;
     this.countdownRemaining = CONFIG.GAME.COUNTDOWN_SECONDS;
     this.rankCandidate = 1;
     this.rankCandidateSince = 0;
@@ -137,13 +139,6 @@ export class Game {
       time: this.time, score: 0, speed: 0, distance: 0,
       nextMarker: 1, markerInterval: 1, unitsPerMile: CONFIG.GAME.GAME_UNITS_PER_MILE
     };
-
-    try {
-      this.best = Number(localStorage.getItem('neon-run-best') || 0);
-      if (!Number.isFinite(this.best)) this.best = 0;
-    } catch {
-      this.best = 0;
-    }
 
     try {
       this.devEnabled = new URLSearchParams(location.search).get('dev') === '1';
@@ -393,10 +388,6 @@ export class Game {
       return;
     }
 
-    if (this.mode === 'result' && this.lossReady) {
-      this.endScreenRemaining -= dt;
-      if (this.endScreenRemaining <= 0) this.showHeatRanking();
-    }
   }
 
   updateCup(dt) {
@@ -605,7 +596,6 @@ export class Game {
       this.headlessRunning = false;
       this.lossReady = true;
       this.mode = 'result';
-      this.endScreenRemaining = CONFIG.GAME.RESULT_SCREEN_SECONDS;
       this.hud.enableCupEventButton('CONTINUE');
     });
   }
@@ -636,7 +626,6 @@ export class Game {
     this.audio.startMenuMusic();
     this.mode = 'result';
     this.lossReady = true;
-    this.endScreenRemaining = CONFIG.GAME.RESULT_SCREEN_SECONDS;
     this.hud.showCupEvent('Win!', 'You won the heat.', {
       kicker: 'HEAT ' + this.heatNumber + ' COMPLETE',
       buttonText: 'CONTINUE',
@@ -663,8 +652,13 @@ export class Game {
     }
     const finalResult = this.cup.finish();
     this.mode = 'final-result';
-    this.hud.showFinalResult(finalResult.standings, finalResult.playerPlace, () => this.beginNewCup());
     const playerStanding = finalResult.standings.find(entry => entry.id === 'player');
+    const record = recordPersonalBest('ELIMINATION_CUP', playerStanding?.total || 0);
+    this.hud.showFinalResult(finalResult, record, {
+      onReplay: () => this.onResultsReplay?.('ELIMINATION_CUP'),
+      onMainMenu: () => this.onResultsMainMenu?.(),
+      onHighScores: () => this.onResultsHighScores?.()
+    });
     this.onRunEnd?.({ mode: 'ELIMINATION_CUP', score: playerStanding?.total || 0, distanceMeters: this.distance });
   }
 
@@ -1186,9 +1180,12 @@ export class Game {
     this.audio.playerWreck?.();
     this.hud.showPopup(reason === 'RAIL' ? 'RAIL CRASH' : reason === 'SEMI' ? 'SEMI IMPACT' : 'WRECKED');
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
-    this.best = Math.max(this.best, Math.floor(this.score));
-    try { localStorage.setItem('neon-run-best', String(this.best)); } catch {}
-    this.hud.showBumpJumpOver(this.score, miles, this.best, reason);
+    const record = recordPersonalBest('BUMP_JUMP', Math.floor(this.score));
+    this.hud.showBumpJumpOver(this.score, miles, record, reason, {
+      onReplay: () => this.onResultsReplay?.('BUMP_JUMP'),
+      onMainMenu: () => this.onResultsMainMenu?.(),
+      onHighScores: () => this.onResultsHighScores?.()
+    });
     this.onRunEnd?.({ mode: 'BUMP_JUMP', score: Math.floor(this.score), distanceMeters: this.distance });
   }
 
@@ -1320,13 +1317,12 @@ export class Game {
     this.mode = 'over';
     this.input.clear();
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
-    this.best = Math.max(this.best, Math.floor(this.score));
-    try {
-      localStorage.setItem('neon-run-best', String(this.best));
-    } catch {
-      // Storage is optional; the run remains playable without it.
-    }
-    this.hud.showGameOver(this.score, miles, this.best);
+    const record = recordPersonalBest('ENDLESS', Math.floor(this.score));
+    this.hud.showGameOver(this.score, miles, record, {
+      onReplay: () => this.onResultsReplay?.('ENDLESS'),
+      onMainMenu: () => this.onResultsMainMenu?.(),
+      onHighScores: () => this.onResultsHighScores?.()
+    });
     this.onRunEnd?.({ mode: 'ENDLESS', score: Math.floor(this.score), distanceMeters: this.distance });
   }
 
