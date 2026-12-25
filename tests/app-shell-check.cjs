@@ -76,8 +76,9 @@ assert.ok(html.includes('id="showcase-hint-dismiss"') && html.includes('id="show
 assert.ok(entry.includes("classList.add('vehicle-showcase-active')") && entry.includes("classList.remove('vehicle-showcase-active')"), 'Showroom state should be explicitly enabled and cleared');
 assert.ok(read('src/style.css').includes('#game.vehicle-showcase-active #hud') && read('src/style.css').includes('#game.vehicle-showcase-active #touch-controls'), 'Race HUD and mobile driving controls must be hidden during the showroom');
 assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
-assert.ok(html.includes('src/main.js?v=32'), 'vehicle paint selection invalidates cached app entry');
-assert.ok(html.includes('id="bump-jump-over"') && html.includes('id="bump-jump-restart"'), 'Bump & Jump should have its own run-over and restart screen');
+assert.ok(html.includes('src/main.js?v=33'), 'vehicle paint selection invalidates cached app entry');
+assert.ok(html.includes('id="results-screen"') && html.includes('id="results-primary"') && html.includes('id="results-secondary"'), 'All modes should share a results surface with replay and Main Menu actions');
+assert.ok(html.includes('id="results-high-scores"') && html.includes('id="results-leaderboard-status"'), 'Results should expose High Scores and persistent leaderboard status');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
 assert.ok(game.includes("new DriverBubbleController(document.getElementById('game'))"), 'driver bubble is owned by Bump & Jump');
@@ -143,7 +144,7 @@ assert.ok(!html.includes('selected-vehicle-panel') && !html.includes('selected-v
 assert.ok(!html.includes('difficulty-panel') && html.indexOf('id="difficulty"') > html.indexOf('id="location-screen"'), 'Difficulty selection should appear only during mode preparation');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v51"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v52"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(!worker.includes("./assets/audio/Menu background.mp3") && !worker.includes("./assets/audio/Race music.mp3") && !worker.includes("./assets/audio/Race music 2.mp3"), 'Large music tracks must not block service-worker installation or first launch');
 assert.ok(entry.includes("window.addEventListener('pointerdown', unlockTitleMusic, { capture: true })") && entry.includes("window.addEventListener('keydown', unlockTitleMusic, { capture: true })") && !entry.includes("unlockTitleMusic, { capture: true, once: true }"), 'Title music unlock must remain available after an early gesture until audio can be started');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
@@ -161,7 +162,9 @@ console.log('App shell checks passed: PWA manifest, offline shell, iOS metadata,
 
 assert.ok(html.includes('id="bump-jump-tutorial"'), 'Bump & Jump should show first-mile bump, jump and semi instructions');
 assert.ok(html.includes('id="bump-jump-rear-warning"'), 'Bump & Jump should expose a rear-threat warning');
-assert.ok(html.includes('id="bump-jump-over-title"'), 'Bump & Jump crash screen should identify the crash cause');
+assert.ok(read('src/ui/ScreenManager.js').includes("reason === 'SEMI' ? 'SEMI IMPACT'"), 'Bump & Jump shared results should identify the crash cause');
+assert.ok(read('src/ui/ScreenManager.js').includes("primaryText: 'DRIVE AGAIN'"), 'Endless results should provide a direct replay action');
+assert.ok(read('src/ui/ScreenManager.js').includes("secondaryText: 'MAIN MENU'"), 'Every mode result should provide a direct Main Menu action');
 assert.ok(game.includes('updateBumpJumpRearWarning(enemies)'), 'Bump & Jump should track off-screen enemies behind the player');
 assert.ok(game.includes('this.bumpJumpTutorial.update(') && game.includes('this.bumpJumpTutorial.reset()'), 'Bump & Jump first-mile guidance should progress contextually and reset for an incomplete run');
 assert.ok(html.includes('id="bump-jump-tutorial-tag"') && html.includes('id="bump-jump-tutorial-copy"'), 'Bump & Jump should present one readable tutorial instruction at a time');
@@ -173,7 +176,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v51'), 'Gameplay guidance should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v52'), 'Gameplay guidance should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMenuMusic()') && audio.includes('startRaceMusic()') && audio.includes('preloadRaceMusic()') && audio.includes('fadeOutMusic()'), 'AudioEngine should expose the three-track menu/race soundtrack controller');
@@ -208,7 +211,7 @@ assert.ok(highScoresCss.includes('high-score-road') && highScoresCss.includes('p
 assert.ok(highScoresWorkerSource.includes('Access-Control-Allow-Origin') && highScoresWorkerSource.includes('MAX_BODY_BYTES'), 'Worker should enforce CORS and request-size limits');
 assert.ok(highScoresWrangler.includes('name = "arcaderacer"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
 assert.ok(packageJson.scripts.test.includes('high-scores-worker-check.js'), 'npm test should run the local Worker integration suite');
-assert.ok(worker.includes('neon-run-shell-v51'), 'Service worker cache should be invalidated for the new client modules');
+assert.ok(worker.includes('neon-run-shell-v52'), 'Service worker cache should be invalidated for the new client modules');
 
 assert.ok(desktop.includes("scheme: 'arcaderacer'") && desktop.includes("loadURL('arcaderacer://app/index.html' + migrationQuery)"), 'Electron should use the exact secure origin allowed by the score API');
 assert.ok(entry.includes('restoreLegacyStorageFromLaunchUrl') && entry.includes('legacyStorage'), 'Secure Electron origin must preserve existing localStorage values');
