@@ -228,7 +228,7 @@ The user tested the deployed Cup, Endless, and Bump & Jump introductions/tutoria
 
 ## Stage 4 — Results, Replay, and Exit
 
-**Status:** Implemented, regression-tested, browser-tested, and ready for merge. Production deployment and user live test are pending.
+**Status:** Merged to main, deployed to GitHub Pages, and main-branch validation passed. User live test is pending.
 
 ### Scope
 
@@ -284,13 +284,16 @@ Do not proceed to Stage 5 until the user has live-tested and accepted Stage 4.
 - Playwright Chromium browser smoke: passed. It exercises shared results for all modes, Cup heat and championship summaries, replay/Main Menu actions, High Scores return navigation, initials cancellation, qualification/non-qualification, successful score submission, and queued submission after simulated network failure.
 - Source validation: passed, run [51851145310](https://github.com/kvaldes84/Arcaderacer/actions/runs/51851145310).
 - App and game validation: passed, run [51851145241](https://github.com/kvaldes84/Arcaderacer/actions/runs/51851145241).
-- Pull request: [#181 — Stage 4: unify results, personal bests, and replay/exit](https://github.com/kvaldes84/Arcaderacer/pull/181), awaiting merge.
-- Production Pages deployment: pending.
+- Pull request: [#181 — Stage 4: unify results, personal bests, and replay/exit](https://github.com/kvaldes84/Arcaderacer/pull/181), merged.
+- Merge commit: `73b32305460b1e680560b385eec98c8592cc4e7e`.
+- Main-branch source validation: passed, run [51851565767](https://github.com/kvaldes84/Arcaderacer/actions/runs/51851565767).
+- Main-branch app and game validation, including Chromium browser smoke: passed, run [51851565778](https://github.com/kvaldes84/Arcaderacer/actions/runs/51851565778).
+- GitHub Pages build and deployment: passed, run [51851564474](https://github.com/kvaldes84/Arcaderacer/actions/runs/51851564474).
 - User live test: pending.
 
 ### Stage 4 live-test gate
 
-After merge and successful GitHub Pages deployment, test:
+GitHub Pages deployment is complete. Test:
 1. Complete a Cup heat and verify the combined ranking/points screen waits for your input; confirm Main Menu works. Complete all three heats and inspect the championship summary.
 2. End an Endless run and use Drive Again, then end another and use Main Menu. Confirm score, distance, and personal-best information are clear.
 3. Crash in Bump & Jump and verify the cause is identified. Use Run Again and confirm the selected environment is retained; then verify Main Menu.
