@@ -93,8 +93,8 @@ checkHeavyTruckBreakup();
 function checkSUVPickupBreakup() {
   for (const side of [-1, 1]) {
     for (const [id, index, expectedNames, mainParts] of [
-      ['suv', 4, ['suv-front-wheel', 'suv-rear-wheel', 'suv-cabin', 'suv-front-clip'], ['cabin', 'frontClip']],
-      ['pickup', 5, ['pickup-front-wheel', 'pickup-rear-wheel', 'pickup-cab', 'pickup-bed'], ['cabin', 'cargoBed']]
+      ['suv', 3, ['suv-front-wheel', 'suv-rear-wheel', 'suv-cabin', 'suv-front-clip'], ['cabin', 'frontClip']],
+      ['pickup', 4, ['pickup-front-wheel', 'pickup-rear-wheel', 'pickup-cab', 'pickup-bed'], ['cabin', 'cargoBed']]
     ]) {
       const model = createTrafficVehicle(index, id === 'suv' ? 0x38a9e8 : 0xd58a36);
       const second = createTrafficVehicle(index, 0x34c99a);
