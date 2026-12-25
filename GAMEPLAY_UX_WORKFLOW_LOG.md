@@ -282,9 +282,9 @@ Do not proceed to Stage 5 until the user has live-tested and accepted Stage 4.
 - Full `npm test` regression suite: passed.
 - Headless self-check: passed.
 - Playwright Chromium browser smoke: passed. It exercises shared results for all modes, Cup heat and championship summaries, replay/Main Menu actions, High Scores return navigation, initials cancellation, qualification/non-qualification, successful score submission, and queued submission after simulated network failure.
-- Source validation: passed, run [51850742526](https://github.com/kvaldes84/Arcaderacer/actions/runs/51850742526).
-- App and game validation: passed, run [51850742542](https://github.com/kvaldes84/Arcaderacer/actions/runs/51850742542).
-- Pull request: [#180 — Stage 4: unify results, personal bests, and replay/exit](https://github.com/kvaldes84/Arcaderacer/pull/180), awaiting merge.
+- Source validation: passed, run [51851145310](https://github.com/kvaldes84/Arcaderacer/actions/runs/51851145310).
+- App and game validation: passed, run [51851145241](https://github.com/kvaldes84/Arcaderacer/actions/runs/51851145241).
+- Pull request: [#181 — Stage 4: unify results, personal bests, and replay/exit](https://github.com/kvaldes84/Arcaderacer/pull/181), awaiting merge.
 - Production Pages deployment: pending.
 - User live test: pending.
 
