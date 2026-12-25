@@ -63,12 +63,15 @@ The automated GamepadController tests and navigation helper tests do not substit
 
 ### Pull request and release status
 
-- Pull request: [#172 — Stage 1: shared navigation and input UX](https://github.com/kvaldes84/Arcaderacer/pull/172).
-- Merge: pending.
-- GitHub Pages deployment: pending.
-- Production verification: pending.
+- Pull request: [#172 — Stage 1: shared navigation and input UX](https://github.com/kvaldes84/Arcaderacer/pull/172), merged.
+- Merge commit: `f71962902ddffb084044b873a03eb64f6f1a3d79`.
+- Main-branch source validation: passed, run [51838015522](https://github.com/kvaldes84/Arcaderacer/actions/runs/51838015522).
+- Main-branch app, regression, and Playwright browser validation: passed, run [51838015618](https://github.com/kvaldes84/Arcaderacer/actions/runs/51838015618).
+- GitHub Pages build and deployment: passed, run [51838014430](https://github.com/kvaldes84/Arcaderacer/actions/runs/51838014430).
+- Production URL: https://kvaldes84.github.io/Arcaderacer/
+- Production interactive verification: not independently completed. The Pages deployment job succeeded, but the live site could not be opened through the available web inspection path. The user live test remains required.
 - User live test: pending.
 
 ### Next step
 
-After the required checks pass on the final pull-request commit, merge and deploy Stage 1 through GitHub Pages. Provide concise production live-test instructions. Do not begin Stage 2 until the user confirms the Stage 1 live test or explicitly directs otherwise.
+Perform the Stage 1 live test on the production game using keyboard, mouse, touch, and a physical controller where available. Do not begin Stage 2 until the user confirms the Stage 1 live test or explicitly directs otherwise.
