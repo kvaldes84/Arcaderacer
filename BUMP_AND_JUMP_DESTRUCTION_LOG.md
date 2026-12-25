@@ -171,3 +171,26 @@ Automated validation on the current feature head:
 - Feature PR #157 remains open and unmerged. No Cloudflare services were used.
 
 The updated preview is ready for the prompter's live test. The gate is specifically to confirm the two-second rise/fall, visible camera ease-in/ease-out, and the previously implemented destruction ring, fragments and vehicle motion. Stage 4 remains blocked until the prompter confirms that the destruction presentation is now visible.
+
+
+## Player wheel/chassis follow-up — automated validation passed; live gate pending
+
+The prompter confirmed the two-second jump, eased jump camera and destruction presentation were working, but reported that the body pitched independently while the wheels remained stationary, making the body appear to pass through them.
+
+Root cause confirmed in `src/vehicles.js`: `animateCar` applied jump pitch/roll to `userData.body`, while each wheel pivot remained a sibling under the vehicle root.
+
+Correction:
+- During Bump & Jump, create a shared sprung-chassis group and reparent the body shell plus all four wheel pivots into it, preserving their world transforms.
+- Apply jump pitch/roll to the shared chassis so body and wheels move together.
+- Keep body-shell stretch and ride-height animation on the shell only, preventing tire geometry from stretching.
+- Add a small suspension droop to the wheel pivots while airborne; smoothly return the wheels to their rest positions after landing.
+- Apply to all five selectable player vehicles: default, IROC, F40, Mustang GT and Bronco II.
+- Do not change the jump arc, camera, collisions, scoring, enemy behavior, hazards or other modes.
+
+Automated validation:
+- Source validation run 907 passed, including JavaScript syntax, local imports and full self-check.
+- App/game validation run 874 passed, including full regression and Chromium browser smoke.
+- New self-check creates all five selectable models and verifies body/wheel common chassis parenting, matching pitch/roll orientation, independent body stretch, suspension droop and landing recovery.
+- Isolated preview PR #162 contains only `preview/bump-jump-destruction/src/vehicles.js`; its Source validation run 908 passed. App/game validation run 875 is pending.
+
+PR #157 remains open and unmerged. Next gate is a live preview retest confirming all four wheels follow the pitched body with visible suspension movement, while the previously accepted jump, camera and destruction behavior remain intact. Do not proceed to Stage 4 until that live gate passes.
