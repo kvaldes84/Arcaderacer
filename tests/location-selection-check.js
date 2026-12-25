@@ -72,7 +72,7 @@ assert.match(css, /@media\(max-width:720px\)/,
   'location cards reflow for mobile viewports');
 assert.match(css, /@media\(orientation:landscape\) and \(max-height:520px\)/,
   'location selection has a compact landscape layout');
-assert.match(serviceWorker, /neon-run-shell-v47/,
+assert.match(serviceWorker, /neon-run-shell-v48/,
   'the service worker cache is versioned for the updated UI');
 
 
