@@ -627,19 +627,14 @@ export class Game {
     this.audio.startMenuMusic();
     this.mode = 'result';
     this.lossReady = true;
-    this.hud.showCupEvent('Win!', 'You won the heat.', {
-      kicker: 'HEAT ' + this.heatNumber + ' COMPLETE',
-      buttonText: 'CONTINUE',
-      onContinue: () => this.showHeatRanking(),
-      onMainMenu: () => this.onResultsMainMenu?.()
-    });
+    this.showHeatRanking();
   }
 
   showHeatRanking() {
     if (!this.lastHeatResult && this.raceSim?.result) this.recordHeatResult(this.raceSim.result);
     if (!this.lastHeatResult) return;
     this.mode = 'heat-ranking';
-    this.hud.showHeatRanking(this.lastHeatResult, () => this.showCupPoints(), () => this.onResultsMainMenu?.());
+    this.hud.showHeatRanking(this.lastHeatResult, this.cup.getStandings(), () => this.afterCupPoints(), () => this.onResultsMainMenu?.());
   }
 
   showCupPoints() {
