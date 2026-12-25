@@ -70,6 +70,18 @@ export class Traffic {
       this.cars.push(car);
       this.spawn(car, true);
     }
+
+    // Traffic membership is fixed after construction. Build each driver's
+    // read-only view once instead of allocating filtered arrays every tick.
+    for (const car of this.cars) {
+      car.simView = {
+        traffic: this.cars.filter(other => other !== car),
+        racers: [this.playerState],
+        roadXAt: roadX
+      };
+      car.controls = car.driver.controls;
+      car.controls.vehicleHalfWidth = car.halfWidth;
+    }
   }
 
   setPlayerBounds(bounds) {
@@ -161,24 +173,12 @@ export class Traffic {
       car.physics.lateral = car.lane;
     }
 
-    const controls = new Map();
     for (const car of this.cars) {
-      const simView = {
-        traffic: this.cars.filter(other => other !== car),
-        racers: [this.playerState],
-        roadXAt: roadX
-      };
-      controls.set(
-        car.id,
-        {
-          ...car.driver.update(simView, car, dt, car.cruiseSpeed, car.cruiseSpeed),
-          vehicleHalfWidth: car.halfWidth
-        }
-      );
+      car.driver.update(car.simView, car, dt, car.cruiseSpeed, car.cruiseSpeed);
     }
 
     for (const car of this.cars) {
-      car.physics.update(dt, controls.get(car.id));
+      car.physics.update(dt, car.controls);
       car.speed = car.physics.speed;
       car.lane = car.physics.lateral;
       car.lateral = car.lane;
