@@ -46,26 +46,82 @@
   </div>
 
   <div id="start" class="screen">
-    <div>
-      <small>FIVE RACERS · THREE HEATS</small>
-      <h1 class="race-display">NEON<br><em>RUN</em></h1>
-      <p>Race every mile. Beat the clock. Win the cup.</p>
+    <div class="title-layout">
+      <header class="title-header">
+        <div class="title-brand">
+          <small>ARCADE RACING</small>
+          <h1 class="race-display">NEON<br><em>RUN</em></h1>
+          <p>Three ways to race. One car.</p>
+        </div>
+        <aside class="selected-vehicle-panel" aria-label="Currently selected vehicle">
+          <small>YOUR SELECTED CAR</small>
+          <strong id="selected-vehicle-name">MAIN</strong>
+          <span id="selected-vehicle-paint">NEON CRIMSON</span>
+          <button id="vehicle-selection-button" class="secondary-button">GARAGE &amp; PAINT</button>
+        </aside>
+      </header>
+
       <p id="controller-hint" class="controller-hint" role="status">Controller? Tap the screen, then press any button.</p>
       <p id="controller-status" class="controller-status hidden" role="status"></p>
-      <b>20 SEC PICKUPS · +2 SEC CLOSE CALLS</b>
-      <label for="difficulty">CUP DIFFICULTY</label>
-      <select id="difficulty" aria-label="Cup difficulty">
-        <option value="EASY">EASY</option>
-        <option value="NORMAL" selected>NORMAL</option>
-        <option value="HARD">HARD</option>
-      </select>
-      <button id="start-button">START CUP</button>
-      <button id="endless-button" class="secondary-button">ENDLESS MODE</button>
-      <button id="bump-jump-button" class="secondary-button">BUMP &amp; JUMP</button>
-      <button id="vehicle-selection-button" class="secondary-button">GARAGE SHOWCASE</button>
-      <button id="high-scores-button" class="secondary-button">HIGH SCORES</button>
-      <button id="open-settings" class="secondary-button">SETTINGS</button>
-      <label>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</label>
+
+      <div class="mode-select-grid" role="group" aria-label="Choose a game mode">
+        <article class="mode-card mode-card-cup">
+          <div class="mode-card-kicker">CHAMPIONSHIP · 3 HEATS</div>
+          <h2>ELIMINATION CUP</h2>
+          <p>Race five competitors across three heats. Survive the elimination markers and earn points toward the championship.</p>
+          <ul>
+            <li>Three heats · five racers</li>
+            <li>Points carry across the Cup</li>
+            <li>One overall champion</li>
+          </ul>
+          <button id="start-button" type="button">ENTER CUP</button>
+        </article>
+
+        <article class="mode-card mode-card-endless">
+          <div class="mode-card-kicker">ENDURANCE · SCORE ATTACK</div>
+          <h2>ENDLESS</h2>
+          <p>Stay on the road, cover distance and build your score. Reach mile markers to earn more time.</p>
+          <ul>
+            <li>Automatic environment rotation</li>
+            <li>Survival and distance scoring</li>
+            <li>Immediate entry · no setup</li>
+          </ul>
+          <button id="endless-button" type="button">START ENDLESS</button>
+        </article>
+
+        <article class="mode-card mode-card-bump">
+          <div class="mode-card-kicker">VEHICLE COMBAT · SCORE ATTACK</div>
+          <h2>BUMP &amp; JUMP</h2>
+          <p>Knock rival vehicles aside, jump over road hazards and survive the escalating challenge.</p>
+          <ul>
+            <li>One crash ends the run</li>
+            <li>Avoid semi-truck hazards</li>
+            <li>Choose one environment</li>
+          </ul>
+          <button id="bump-jump-button" type="button">PREPARE RUN</button>
+        </article>
+      </div>
+
+      <section class="difficulty-panel" aria-label="Difficulty selection">
+        <div>
+          <strong>RACE DIFFICULTY</strong>
+          <p>Applies to Elimination Cup and Bump &amp; Jump. Endless uses fixed tuning.</p>
+        </div>
+        <label for="difficulty">CUP + BUMP &amp; JUMP</label>
+        <select id="difficulty" aria-label="Cup and Bump &amp; Jump difficulty">
+          <option value="EASY">EASY</option>
+          <option value="NORMAL" selected>NORMAL</option>
+          <option value="HARD">HARD</option>
+        </select>
+      </section>
+
+      <footer class="title-footer">
+        <span>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</span>
+        <div>
+          <button id="high-scores-button" class="secondary-button">HIGH SCORES</button>
+          <button id="open-settings" class="secondary-button">SETTINGS</button>
+        </div>
+      </footer>
     </div>
   </div>
 
@@ -75,16 +131,22 @@
         <div>
           <small>NEON RUN · WORLD SELECT</small>
           <h2 id="location-heading">CHOOSE YOUR LOCATION</h2>
-          <p id="location-mode-label">ELIMINATION CUP · THREE HEATS</p>
+          <p id="location-mode-label">BUMP &amp; JUMP · SCORE ATTACK</p>
+          <p id="location-mode-details">DIFFICULTY · NORMAL · ONE CRASH ENDS THE RUN</p>
         </div>
         <div class="location-index" id="location-index" aria-live="polite">01 <span>/ 05</span></div>
       </header>
 
+      <div id="location-vehicle-summary" class="location-vehicle-summary"><span>YOUR CAR</span><strong id="location-vehicle-name">MAIN</strong><small id="location-vehicle-paint">NEON CRIMSON</small></div>
+
       <section id="cup-route-preview" class="cup-route-preview hidden" aria-label="Randomly selected Cup heat environments">
         <div id="cup-route-cards" class="cup-route-cards"></div>
-        <div class="cup-route-countdown">
-          <span id="cup-route-countdown-label">RACE STARTING IN 3 SECONDS</span>
-          <div class="cup-route-progress-track" aria-hidden="true"><span id="cup-route-progress"></span></div>
+        <div class="cup-route-actions">
+          <p id="cup-route-note">Review all three heats. Start when you are ready.</p>
+          <div>
+            <button id="cup-route-back" class="secondary-button" type="button">BACK</button>
+            <button id="cup-route-start" type="button">START CUP</button>
+          </div>
         </div>
       </section>
 
