@@ -131,7 +131,10 @@ export class HUD {
 
   hideModeIntro() {
     clearTimeout(this.modeIntroTimer);
-    if (this.modeIntro) this.modeIntro.classList.remove('show'), this.modeIntro.classList.add('hidden');
+    if (this.modeIntro) {
+      this.modeIntro.classList.remove('show');
+      this.modeIntro.classList.add('hidden');
+    }
     this.modeIntroTimer = null;
   }
 
