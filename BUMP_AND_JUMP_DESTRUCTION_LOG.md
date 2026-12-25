@@ -4,7 +4,7 @@ Repository: `kvaldes84/Arcaderacer`
 Feature branch: `feature/bump-jump-destruction`
 Baseline branch: `main`
 Baseline commit: `474c92c62a4c9847d233c4edf53ddc33875328c0`
-Status: Stages 3–4 accepted by live review; Stage 5 box-truck and semi-truck component breakup implemented and awaiting isolated preview acceptance.
+Status: Stages 3–5 accepted by live review; Stage 6 SUV/pickup heavy-vehicle breakup implemented and deployed to the isolated preview for live acceptance.
 
 ## Authority and scope
 
@@ -318,3 +318,28 @@ Automated regression coverage:
 - Existing passenger-car, box-truck, semi, semi stomp immunity, debris eligibility, lifecycle, duplicate suppression, and wreck-cap checks remain in the same suite.
 
 The Stage 6 isolated preview is the next live gate. Verify SUV cabin/front-fascia breakup, pickup cab/bed separation, and Bronco II breakup support; check both impact directions, repeated events, Low/High quality, and preservation of accepted passenger-car, box-truck, semi, jump, and camera behavior. Production remains unchanged.
+
+
+## Stage 5 live acceptance
+
+The prompter confirmed the Stage 5 box-truck and semi-truck destruction presentation works. The subsequent semi rear-bumper landing correction was also verified in both required cases:
+- Landing on or beyond the semi's rear area without a new player-front-bumper/rear-bumper contact does not kill or shove the player.
+- A genuine player-front-bumper contact with the semi's rear bumper remains fatal.
+Stage 5 is accepted. Semi stomp immunity and the existing debris-hazard destruction outcome remain unchanged.
+
+## Stage 6 isolated preview deployment
+
+- SUV and pickup heavy-vehicle breakup, Bronco II reusable heavy-vehicle breakup support, class-scaled impact effects and synthesized impact cues are implemented on `feature/bump-jump-destruction`.
+- Feature Source validation run 932 and App/game validation run 899 passed, including the complete `npm test` suite and Chromium Cup smoke test.
+- Preview-only PR #166 merged to `main` as `a959ea0733beacf7f7095509cd148f8da1de957c`. It changes only six files under `preview/bump-jump-destruction/`.
+- Preview Source validation run 933 and App/game validation run 900 passed.
+- Main Source validation run 934 and App/game validation run 901 passed.
+- GitHub Pages build/deployment run 162 completed successfully.
+- Live preview: https://kvaldes84.github.io/Arcaderacer/preview/bump-jump-destruction/
+- Production game source remains unchanged. Feature PR #157 remains open and unmerged.
+
+Live acceptance scope:
+- SUV NPCs: cabin/front-fascia separation and impact-side front/rear wheels.
+- Pickup NPCs: cab/cargo-bed separation and impact-side front/rear wheels.
+- Bronco II: the reusable breakup helper is automated-tested against its modeled bumpers and wheels; player crash presentation remains the separate Stage 7 scope and is not activated in this preview.
+- Verify both impact directions, repeated events, Low/High quality, and preservation of previously accepted passenger-car, box-truck, semi, jump, camera and collision behavior.
