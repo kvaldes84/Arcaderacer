@@ -137,9 +137,27 @@ try {
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
-  assert.deepEqual(pageErrors, [], 'Cup and Endless should not report uncaught runtime errors');
+  // Exercise Bump & Jump's real title-screen route as well. This verifies the
+  // dedicated mode initializes in Chromium without changing Cup or Endless.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  await page.locator('#bump-jump-button').click();
+  await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
+  await page.locator('#location-start').click();
+  await page.waitForFunction(() => {
+    const location = document.getElementById('location-screen');
+    const difficulty = document.getElementById('bump-jump-difficulty');
+    return location?.classList.contains('hidden') && difficulty?.dataset.stage === '1';
+  }, null, { timeout: 15000 });
+  await page.waitForTimeout(750);
 
-  console.log('Browser smoke passed: renderer initialized, Cup and Endless launched, and both seeded road paths returned finite coordinates.');
+  assert.deepEqual(pageErrors, [],
+    'Cup, Endless and Bump & Jump should not report uncaught runtime errors');
+
+  console.log('Browser smoke passed: renderer initialized and Cup, Endless and Bump & Jump launched without uncaught runtime errors.');
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));

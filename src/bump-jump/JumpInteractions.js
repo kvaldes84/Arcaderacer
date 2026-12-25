@@ -39,8 +39,9 @@ export class BumpJumpInteractions {
       Math.min(zRange[1], xRange[1]);
   }
 
-  destroyEnemy(enemy) {
+  destroyEnemy(enemy, cause = 'stomp') {
     if (!enemy || enemy.bumpJumpDestroyed) return false;
+    enemy.bumpJumpDestructionCause = cause;
     enemy.bumpJumpDestroyed = true;
     enemy.bumpJumpActive = false;
     if (enemy.model) enemy.model.visible = false;
@@ -80,7 +81,7 @@ export class BumpJumpInteractions {
               this.horizontalContactAt(player, enemy)) {
             if (enemy.vehicleType === 'semi') {
               if (!this.jumpOutcome) this.jumpOutcome = 'semi';
-            } else if (this.destroyEnemy(enemy)) {
+            } else if (this.destroyEnemy(enemy, 'stomp')) {
               stomped++;
               if (!this.jumpOutcome || this.jumpOutcome === 'semi') this.jumpOutcome = 'vehicle';
             }
@@ -119,13 +120,13 @@ export class BumpJumpInteractions {
       }
     }
 
-    // Debris can also take out a road-level NPC. Semis are exempt.
+    // Debris can also take out road-level NPCs, including semi-trucks.
     for (const hazard of hazards) {
       if (hazard.bumpJumpActive === false || hazard.bumpJumpDestroyed ||
           hazard.bumpJumpCleared) continue;
       for (const enemy of enemies) {
         if (!enemy.bumpJumpActive || enemy.bumpJumpDestroyed) continue;
-        if (this.horizontalContactAt(enemy, hazard)) this.destroyEnemy(enemy);
+        if (this.horizontalContactAt(enemy, hazard)) this.destroyEnemy(enemy, 'debris-hazard');
       }
     }
 

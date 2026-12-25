@@ -518,25 +518,20 @@ const linkedJumped = manualRoad.update({
 });
 assert.equal(linkedJumped.collision, false);
 
-// A second jump-button press immediately changes the active jump to a ground drop.
-const earlyDropController = new BumpJumpController();
-const launchMotion = earlyDropController.update(1 / 60, 40, true);
-assert.equal(launchMotion.launched, true);
-earlyDropController.update(1 / 60, 40, false);
-let risingMotion = earlyDropController.update(0.10, 40, false);
+// A second jump-button press during ascent is ignored and the arc continues.
+const noCancelController = new BumpJumpController();
+noCancelController.update(1 / 60, 40, true);
+noCancelController.update(1 / 60, 40, false);
+const risingMotion = noCancelController.update(0.10, 40, false);
+assert.equal(risingMotion.phase, 'rise');
 assert.equal(risingMotion.peakReached, false);
-const heightBeforeDrop = risingMotion.height;
-const earlyDropMotion = earlyDropController.update(1 / 60, 40, true);
-assert.equal(earlyDropMotion.phase, 'drop');
-assert.equal(earlyDropMotion.inAir, true);
-assert.equal(earlyDropMotion.peakReached, false);
-assert.ok(earlyDropMotion.height < heightBeforeDrop);
-let earlyDropFinished = false;
-for (let i = 0; i < 20; i++) {
-  earlyDropFinished = !earlyDropController.update(0.02, 40, false).inAir;
-  if (earlyDropFinished) break;
-}
-assert.equal(earlyDropFinished, true, 'the forced drop returns the car to the ground promptly');
+const heightBeforeRepress = risingMotion.height;
+const ignoredRepress = noCancelController.update(1 / 60, 40, true);
+assert.equal(ignoredRepress.phase, 'rise');
+assert.equal(ignoredRepress.forcedDrop, false);
+assert.ok(ignoredRepress.height > heightBeforeRepress,
+  'a second press cannot force an early descent');
+assert.equal(ignoredRepress.inAir, true);
 
 const peakDropController = new BumpJumpController();
 peakDropController.update(1 / 60, 40, true);
@@ -547,12 +542,15 @@ for (let i = 0; i < 60; i++) {
   if (peakMotion.peakReached) break;
 }
 assert.equal(peakMotion.peakReached, true, 'the full jump apex is recorded');
+const peakHeight = peakMotion.height;
 peakMotion = peakDropController.update(1 / 60, 40, true);
-assert.equal(peakMotion.phase, 'drop');
+assert.equal(peakMotion.phase, 'fall');
 assert.equal(peakMotion.peakReached, true);
+assert.equal(peakMotion.forcedDrop, false);
+assert.ok(peakMotion.height < peakHeight,
+  'a second press after the peak does not change the natural descent');
 
-// An early forced drop cannot destroy an NPC. The same roof-crossing after
-// reaching the actual apex retains the intended stomp mechanic.
+// Stomps remain unavailable before the apex and possible during the real descent.
 function makeContactPair() {
   const player = {
     z: 0, prevZ: 0, lane: 0, prevLane: 0,
@@ -568,7 +566,7 @@ function makeContactPair() {
 let pair = makeContactPair();
 new BumpJumpInteractions().update({
   jumpMotion: {
-    launched: true, inAir: true, phase: 'drop',
+    launched: true, inAir: true, phase: 'rise',
     height: 1, peakReached: false
   },
   previousHeight: 2,
@@ -576,12 +574,12 @@ new BumpJumpInteractions().update({
   enemies: [pair.enemy]
 });
 assert.equal(pair.enemy.bumpJumpDestroyed, false,
-  'a pre-apex drop cannot kill an NPC');
+  'a pre-apex rise cannot kill an NPC');
 
 pair = makeContactPair();
 new BumpJumpInteractions().update({
   jumpMotion: {
-    launched: true, inAir: true, phase: 'drop',
+    launched: true, inAir: true, phase: 'fall',
     height: 1, peakReached: true
   },
   previousHeight: 2,

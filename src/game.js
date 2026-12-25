@@ -15,6 +15,7 @@ import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
 import { chooseCupEnvironments } from './scoring/CupEnvironmentRotation.js';
 import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
+import { BumpJumpDestructionController } from './bump-jump/BumpJumpDestructionController.js';
 import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
 import { BumpJumpController } from './bump-jump/JumpController.js';
 import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
@@ -46,6 +47,9 @@ export class Game {
     // Bump & Jump owns a separate opponent pool so its spawned rivals never
     // enter the ordinary traffic list used by Cup and Endless modes.
     this.bumpJumpEnemies = new BumpJumpEnemies([], this.scene);
+    this.bumpJumpDestruction = new BumpJumpDestructionController(this.scene);
+    this.bumpJumpDestructionLastTime = null;
+    this.bumpJumpCrashCamera = null;
     this.bumpJumpCollisions = new BumpJumpCollisionSystem();
     this.bumpJumpJump = new BumpJumpController();
     this.bumpJumpCamera = new BumpJumpCamera(this.camera);
@@ -691,6 +695,9 @@ export class Game {
 
   returnToTitle() {
     clearRoadPatternPath();
+    this.bumpJumpDestruction.reset();
+    this.bumpJumpDestructionLastTime = null;
+    this.bumpJumpCrashCamera = null;
     this.bumpJumpDriverBubble.clear();
     this.audio.setPaused(false);
     this.audio.startMenuMusic();
@@ -733,6 +740,9 @@ export class Game {
   }
 
   resetBumpJump() {
+    this.bumpJumpDestruction.reset();
+    this.bumpJumpDestructionLastTime = null;
+    this.bumpJumpCrashCamera = null;
     this.bumpJumpDriverBubble.resetRun();
     this.physics.reset();
     this.bumpJumpJump.reset();
@@ -930,6 +940,16 @@ export class Game {
       !!cameraState.motionBlur && !this.reducedMotion,
       CONFIG.BUMP_JUMP.JUMP_CAMERA.MOTION_BLUR_INTENSITY
     );
+    const destructionFocus = this.reducedMotion
+      ? null : this.bumpJumpDestruction.getCameraFocus();
+    if (destructionFocus?.weight > 0) {
+      const chaseOrientation = this.camera.quaternion.clone();
+      this.camera.lookAt(destructionFocus.position);
+      const wreckOrientation = this.camera.quaternion.clone();
+      this.camera.quaternion.copy(chaseOrientation).slerp(
+        wreckOrientation, destructionFocus.weight
+      );
+    }
     this.camera.updateMatrixWorld(true);
     this.updateBumpJumpRearWarning(enemies);
     this.updateBumpJumpTutorial();
@@ -950,11 +970,53 @@ export class Game {
 
   recordBumpJumpDestroyedEnemies(now) {
     for (const npc of this.bumpJumpEnemies.pool) {
+      if (npc.bumpJumpDestroyed && !npc.bumpJumpDestructionCaptured) {
+        const groundOffset = npc.model.userData.rootGroundOffset ??
+          CONFIG.CAR.ROOT_GROUND_OFFSET;
+        npc.model.position.set(
+          roadX(npc.z) + npc.lane,
+          roadY(npc.z) + groundOffset,
+          npc.z
+        );
+        npc.model.rotation.y = (roadX(npc.z + 2) - roadX(npc.z - 2)) / 4 +
+          (npc.physics?.steer || 0) * 0.07 + (npc.physics?.spin || 0) * 0.08;
+        npc.model.rotation.x = -(roadY(npc.z + 1) - roadY(npc.z - 1)) / 2;
+        const captured = this.bumpJumpDestruction.capture(
+          npc, npc.bumpJumpDestructionCause || 'unknown'
+        );
+        if (captured && !this.headlessRunning) {
+          if (npc.vehicleType === 'semi') this.audio.semiWreck();
+          else if (npc.vehicleType === 'box-truck') this.audio.boxTruckWreck();
+          else if (npc.vehicleType === 'suv') this.audio.suvWreck();
+          else if (npc.vehicleType === 'pickup') this.audio.pickupWreck();
+        }
+      }
       if (npc.bumpJumpDestroyed) this.bumpJumpDriverBubble.recordNpcDestruction(npc, now);
     }
   }
 
   updateRealTime(now) {
+    const current = Number.isFinite(now) ? now : performance.now();
+    const previous = this.bumpJumpDestructionLastTime;
+    this.bumpJumpDestructionLastTime = current;
+    const dt = previous == null ? 0 : Math.min(0.05, Math.max(0, (current - previous) / 1000));
+    this.bumpJumpDestruction.update(this.mode === 'paused' ? 0 : dt);
+    const crashCamera = this.bumpJumpCrashCamera;
+    if (crashCamera && this.mode === 'over') {
+      crashCamera.elapsed += dt;
+      const progress = Math.min(1, crashCamera.elapsed / crashCamera.duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      this.camera.position.lerpVectors(
+        crashCamera.fromPosition, crashCamera.toPosition, eased
+      );
+      this.camera.quaternion.copy(crashCamera.fromQuaternion).slerp(
+        crashCamera.toQuaternion, eased
+      );
+      this.camera.updateMatrixWorld(true);
+      if (crashCamera.elapsed >= crashCamera.duration + crashCamera.hold) {
+        this.bumpJumpCrashCamera = null;
+      }
+    }
     this.bumpJumpDriverBubble.updateRealTime(now, this);
   }
 
@@ -1029,9 +1091,68 @@ export class Game {
     this.camera.updateMatrixWorld(true);
   }
 
+  createBumpJumpPlayerCrash() {
+    if (this.headlessRunning || !this.player || !this.bumpJumpDestruction) return null;
+
+    // Keep the reusable player model intact for restart and other game modes.
+    // The crash owns a fresh instance with the exact selected model and paint.
+    const wreckModel = createVehicleModel(this.playerVehicleId, {
+      paintIndex: this.playerPaintIndex
+    });
+    wreckModel.position.set(
+      roadX(this.distance) + (this.physics?.lateral || 0),
+      roadY(this.distance) +
+        (this.player.userData.rootGroundOffset ?? CONFIG.CAR.ROOT_GROUND_OFFSET) +
+        (this.bumpJumpJump?.height || 0),
+      this.distance
+    );
+    wreckModel.rotation.copy(this.player.rotation);
+    wreckModel.scale.copy(this.player.scale);
+    wreckModel.userData.jumpBlurForeground = false;
+    this.scene.add(wreckModel);
+
+    const crashVehicle = {
+      id: 'bump-player-crash',
+      vehicleType: 'player',
+      vehicleModelId: this.playerVehicleId,
+      model: wreckModel,
+      physics: this.physics,
+      lane: this.physics?.lateral ?? 0,
+      vehicleHeight: this.player.userData.vehicleBounds?.heightAboveRoad ?? 1.4
+    };
+    if (!this.bumpJumpDestruction.capture(crashVehicle, 'player-crash')) {
+      this.scene.remove(wreckModel);
+      return null;
+    }
+
+    this.player.visible = false;
+    if (!this.reducedMotion) {
+      const fromPosition = this.camera.position.clone();
+      const fromQuaternion = this.camera.quaternion.clone();
+      const targetPosition = wreckModel.position.clone();
+      const vehicleYaw = wreckModel.rotation.y || 0;
+      const toPosition = targetPosition.clone().add(
+        new THREE.Vector3(0, 4.35, -8.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), vehicleYaw)
+      );
+      this.camera.position.copy(toPosition);
+      this.camera.lookAt(targetPosition.clone().add(
+        new THREE.Vector3(0, 0.85, 1.0).applyAxisAngle(new THREE.Vector3(0, 1, 0), vehicleYaw)
+      ));
+      const toQuaternion = this.camera.quaternion.clone();
+      this.camera.position.copy(fromPosition);
+      this.camera.quaternion.copy(fromQuaternion);
+      this.bumpJumpCrashCamera = {
+        fromPosition, fromQuaternion, toPosition, toQuaternion,
+        elapsed: 0, duration: 0.46, hold: 1.25
+      };
+    }
+    return wreckModel;
+  }
+
   endBumpJump(reason = 'CRASH') {
     if (this.mode !== 'running' || this.activeMode !== 'BUMP_JUMP') return;
     this.bumpJumpDriverBubble.clear();
+    this.createBumpJumpPlayerCrash();
     this.audio.startMenuMusic();
     this.bumpJumpCamera.interrupt();
     this.r.setJumpMotionBlur?.(false);
@@ -1040,6 +1161,7 @@ export class Game {
     if (reason === 'RAIL') this.audio.railCrash();
     else if (reason === 'DEBRIS' || reason === 'SEMI') this.audio.debrisImpact();
     else this.audio.crash();
+    this.audio.playerWreck?.();
     this.hud.showPopup(reason === 'RAIL' ? 'RAIL CRASH' : reason === 'SEMI' ? 'SEMI IMPACT' : 'WRECKED');
     const miles = this.distance / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.best = Math.max(this.best, Math.floor(this.score));

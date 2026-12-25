@@ -258,6 +258,30 @@ export class AudioEngine {
     this.tone(54, 0.30, 'triangle', 0.20);
   }
 
+  boxTruckWreck() {
+    this.tone(96, 0.24, 'sawtooth', 0.22);
+    this.tone(61, 0.34, 'triangle', 0.19);
+    this.tone(420, 0.08, 'square', 0.055);
+  }
+
+  semiWreck() {
+    this.tone(54, 0.38, 'sawtooth', 0.25);
+    this.tone(36, 0.46, 'triangle', 0.22);
+    this.tone(260, 0.13, 'square', 0.065);
+  }
+
+  suvWreck() {
+    this.tone(88, 0.22, 'sawtooth', 0.19);
+    this.tone(142, 0.13, 'triangle', 0.12);
+    this.tone(360, 0.07, 'square', 0.045);
+  }
+
+  pickupWreck() {
+    this.tone(72, 0.28, 'sawtooth', 0.22);
+    this.tone(118, 0.18, 'triangle', 0.14);
+    this.tone(295, 0.09, 'square', 0.05);
+  }
+
   countdown() {
     this.tone(520, 0.12, 'sine', 0.14);
   }
@@ -270,6 +294,13 @@ export class AudioEngine {
   crash() {
     this.tone(75, 0.22, 'sawtooth', 0.3);
     this.tone(48, 0.3, 'triangle', 0.22);
+  }
+
+  playerWreck() {
+    this.tone(58, 0.42, 'sawtooth', 0.25);
+    this.tone(92, 0.28, 'triangle', 0.17);
+    this.tone(520, 0.08, 'square', 0.055);
+    this.tone(260, 0.18, 'triangle', 0.09);
   }
 
   ui() {
