@@ -190,6 +190,19 @@ try {
   assert.deepEqual(await page.evaluate(() => window.__resultActions), ['endless-replay', 'main-menu'],
     'Bump & Jump should expose a working Main Menu action');
 
+  await page.evaluate(() => window.__resultScreens.showRanking({
+    heat: 1,
+    order: [
+      { id: 'player', name: 'YOU', place: 2, cause: 'OUT', marker: 3 },
+      { id: 'rival-1', name: 'RIVAL', place: 1, cause: 'WIN' }
+    ]
+  }, () => {}, () => window.__resultActions.push('cup-menu')));
+  await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.locator('#cup-screen-menu').isVisible(), true,
+    'Cup heat results should expose a direct Main Menu action');
+  await page.locator('#cup-screen-menu').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-menu');
+
   await page.evaluate(() => window.__resultScreens.showFinalResult({
     playerPlace: 1,
     standings: [
