@@ -144,10 +144,6 @@ export class HUD {
     this.screens.showRanking(result, standings, onNext, onMainMenu);
   }
 
-  showCupPoints(standings, heatNumber, onNext, onMainMenu) {
-    this.screens.showCupPoints(standings, heatNumber, onNext, onMainMenu);
-  }
-
   showFinalResult(finalResult, record, actions = {}) {
     this.screens.showFinalResult(finalResult, record, actions);
   }
