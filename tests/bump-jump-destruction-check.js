@@ -38,6 +38,58 @@ function checkOrdinaryCarBreakupIsolation() {
 }
 
 checkOrdinaryCarBreakupIsolation();
+
+function checkHeavyTruckBreakup() {
+  for (const side of [-1, 1]) {
+    for (const [id, index, expectedNames] of [
+      ['box-truck', 6, ['box-truck-front-wheel', 'box-truck-rear-wheel', 'box-truck-cab', 'box-truck-cargo-body']],
+      ['semi', 7, ['semi-tractor-wheel', 'semi-trailer-wheel', 'semi-tractor', 'semi-trailer']]
+    ]) {
+      const model = createTrafficVehicle(index, id === 'semi' ? 0xe3e8ec : 0x3f9eff);
+      const roadCenterY = 6.5;
+      model.position.set(0, roadCenterY + model.userData.rootGroundOffset, 120);
+      scene.add(model);
+      const originalWheels = model.userData.wheels.slice();
+      const cab = model.userData.body;
+      const cargo = model.userData.trailerBody;
+      const pieces = createVehicleBreakup(scene, model, id, side);
+      assert.deepEqual(pieces.map(piece => piece.name).sort(), expectedNames.slice().sort(),
+        id + ' exposes the expected bounded component set');
+      assert.equal(pieces.length, 4, id + ' breakup stays within four independently animated pieces');
+
+      const cabPiece = pieces.find(piece => piece.name === (id === 'semi' ? 'semi-tractor' : 'box-truck-cab'));
+      const cargoPiece = pieces.find(piece => piece.name === (id === 'semi' ? 'semi-trailer' : 'box-truck-cargo-body'));
+      assert.ok(cabPiece && cargoPiece, id + ' separates its two major modeled assemblies');
+      assert.equal(cab.parent, cabPiece.object, id + ' cab/tractor remains inside its detached assembly');
+      assert.equal(cargo.parent, cargoPiece.object, id + ' cargo/trailer remains inside its detached assembly');
+      const detachedWheels = originalWheels.filter(wheel => wheel.parent === scene);
+      assert.equal(detachedWheels.length, 2, id + ' sheds two impact-side wheel assemblies');
+      assert.ok(detachedWheels.every(wheel => Math.sign(wheel.position.x) === side),
+        id + ' sheds wheels from the impact-facing side only');
+      assert.ok(originalWheels.every(wheel =>
+        wheel.parent === scene || pieces.some(piece => piece.object === wheel.parent)),
+        id + ' keeps every remaining wheel attached to the correct moving assembly');
+
+      const trailerYawBefore = cargoPiece.object.rotation.y;
+      updateVehicleBreakup(pieces, 0.05);
+      assert.ok(pieces.every(piece => Number.isFinite(piece.object.position.x) &&
+        Number.isFinite(piece.object.position.y) && Number.isFinite(piece.object.rotation.z)),
+        id + ' component motion remains finite');
+      if (id === 'semi') {
+        assert.ok(Math.sign(cargoPiece.object.rotation.y - trailerYawBefore) === side,
+          'semi trailer swings around its modeled fifth-wheel pivot in the impact direction');
+      }
+      assert.ok(pieces.every(piece => Number.isFinite(piece.floorY) && piece.floorY > roadCenterY),
+        id + ' debris floor follows the elevated road surface rather than world zero');
+      disposeVehicleBreakup(pieces);
+      assert.equal(pieces.length, 0, id + ' cleanup releases every detached assembly');
+      scene.remove(model);
+      disposeTrafficVehicleInstance(model);
+    }
+  }
+}
+
+checkHeavyTruckBreakup();
 const controller = new BumpJumpDestructionController(scene, { maxActiveWrecks: 3 });
 
 function makeEnemy(vehicleType, model, id) {
@@ -115,6 +167,36 @@ const semiDebrisModel = createTrafficVehicle(7, 0xe3e8ec);
 const semiDebris = makeEnemy('semi', semiDebrisModel, 'semi-debris');
 assert.equal(controller.capture(semiDebris, 'debris-hazard'), true,
   'the existing semi debris-hazard destruction outcome is eligible');
+
+const heavyController = new BumpJumpDestructionController(scene, { maxActiveWrecks: 3 });
+const boxOneModel = createTrafficVehicle(6, 0xff8a36);
+const boxTwoModel = createTrafficVehicle(6, 0x39d99a);
+const semiOneModel = createTrafficVehicle(7, 0xe3e8ec);
+const semiTwoModel = createTrafficVehicle(7, 0xb9c1c8);
+const boxOne = makeEnemy('box-truck', boxOneModel, 'box-one');
+const boxTwo = makeEnemy('box-truck', boxTwoModel, 'box-two');
+const semiOne = makeEnemy('semi', semiOneModel, 'semi-one');
+const semiTwo = makeEnemy('semi', semiTwoModel, 'semi-two');
+assert.equal(heavyController.capture(boxOne, 'stomp'), true);
+assert.equal(heavyController.capture(boxOne, 'stomp'), false,
+  'repeated box-truck destruction events are captured only once');
+assert.equal(heavyController.capture(semiOne, 'stomp'), false,
+  'semi stomp remains ineligible when several wrecks are active');
+assert.equal(heavyController.capture(boxTwo, 'collision'), true);
+assert.equal(heavyController.capture(semiOne, 'debris-hazard'), true);
+assert.equal(heavyController.capture(semiTwo, 'debris-hazard'), true);
+assert.equal(heavyController.activeCount, 3,
+  'active heavy wrecks remain within the configured presentation cap');
+assert.equal(scene.children.includes(boxOneModel), false,
+  'the oldest wreck is released when the active-wreck cap is reached');
+heavyController.update(0.05);
+heavyController.reset();
+assert.equal(heavyController.activeCount, 0,
+  'reset deterministically cleans multiple simultaneous heavy wrecks');
+assert.ok([boxOneModel, boxTwoModel, semiOneModel, semiTwoModel].every(model =>
+  !scene.children.includes(model)), 'all captured heavy models are removed during cleanup');
+scene.remove(semiStompModel);
+disposeTrafficVehicleInstance(semiStompModel);
 
 const customA = createVehicleModel('f40', { paintIndex: 0 });
 const customB = createVehicleModel('f40', { paintIndex: 0 });
