@@ -38,7 +38,7 @@ export class AudioEngine {
     if (!AudioContextClass) return;
     this.context = new AudioContextClass();
     this.master = this.context.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.24;
+    this.master.gain.value = this.muted ? 0 : this.masterVolume * (this.paused ? 0.5 : 1);
     this.master.connect(this.context.destination);
     this.osc = this.context.createOscillator();
     this.osc.type = 'sawtooth';
@@ -82,6 +82,17 @@ export class AudioEngine {
       new URL('../assets/audio/' + files[index], import.meta.url));
   }
 
+  preloadRaceMusic() {
+    return this.start().then(() => Promise.all([
+      'Race music.mp3', 'Race music 2.mp3'
+    ].map(name => this.loadMusicBuffer(
+      new URL('../assets/audio/' + name, import.meta.url)
+    ).catch(error => {
+      console.warn('Race music preload failed for ' + name + ':', error);
+      return null;
+    }))));
+  }
+
   requestMusic(key, url) {
     if (this.currentTrack?.key === key && !this.pendingMusic) return;
     const token = ++this.musicRequestToken;
@@ -107,12 +118,15 @@ export class AudioEngine {
 
   async activatePendingMusic() {
     const pending = this.pendingMusic;
-    if (!pending || !this.context || this.context.state !== 'running') return;
+    if (!pending || !this.context) return;
     this.pendingMusic = null;
     try {
       const buffer = await this.loadMusicBuffer(pending.url);
-      if (pending.token !== this.musicRequestToken || !this.context ||
-          this.context.state !== 'running') return;
+      if (pending.token !== this.musicRequestToken || !this.context) return;
+      if (this.context.state !== 'running') {
+        this.pendingMusic = pending;
+        return;
+      }
 
       const now = this.context.currentTime;
       const previous = this.currentTrack;
@@ -120,7 +134,7 @@ export class AudioEngine {
       const startAt = now + transition + 0.04;
       if (previous) {
         previous.bus.gain.cancelScheduledValues(now);
-        previous.bus.gain.setValueAtTime(previous.bus.gain.value, now);
+        previous.bus.gain.setValueAtTime(0.34, now);
         previous.bus.gain.linearRampToValueAtTime(0.0001, startAt);
         try { previous.source.stop(startAt + 0.03); } catch {}
       }
@@ -161,7 +175,7 @@ export class AudioEngine {
     const now = this.context.currentTime;
     const fadeEnd = now + Math.max(0.05, duration);
     track.bus.gain.cancelScheduledValues(now);
-    track.bus.gain.setValueAtTime(track.bus.gain.value, now);
+    track.bus.gain.setValueAtTime(0.34, now);
     track.bus.gain.linearRampToValueAtTime(0.0001, fadeEnd);
     try { track.source.stop(fadeEnd + 0.04); } catch {}
   }
@@ -508,6 +522,7 @@ export class AudioEngine {
   }
 
   stopMusic() {
+    this.fadeOutMusic();
     this.musicActive = false;
     this.musicPlaybackToken = (this.musicPlaybackToken || 0) + 1;
     if (this.musicTimer !== null) clearTimeout(this.musicTimer);

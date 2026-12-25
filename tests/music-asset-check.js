@@ -19,6 +19,7 @@ const pauseBlock = gameSource.slice(gameSource.indexOf('  pause()'), gameSource.
 const resumeBlock = gameSource.slice(gameSource.indexOf('  resume()'), gameSource.indexOf('  end()'));
 assert.ok(countdownStart.includes('this.audio.startRaceMusic()'), 'Cup race music should start only when the countdown reaches GO');
 assert.ok(cupHeat.includes('this.audio.fadeOutMusic()'), 'Cup menu music should fade out as the next heat countdown begins');
+assert.ok(cupHeat.includes('this.audio.preloadRaceMusic()'), 'Race tracks should preload during the countdown without starting playback');
 assert.ok(gameSource.slice(gameSource.indexOf('  startEndless()'), gameSource.indexOf('  resetEndless()')).includes('this.audio.startRaceMusic()'), 'Endless music should start when the run begins');
 assert.ok(gameSource.slice(gameSource.indexOf('  startBumpJump()'), gameSource.indexOf('  resetBumpJump()')).includes('this.audio.startRaceMusic()'), 'Bump & Jump music should start when the run begins');
 assert.ok(gameSource.includes('this.audio.startMenuMusic();'), 'Menu music should be restored for menu and Cup result states');

@@ -350,6 +350,7 @@ export class Game {
     this.syncRacerModels(0);
     this.chase.update(1 / 60, this.distance, this.physics.lateral, 0, 0);
     this.audio.fadeOutMusic();
+    this.audio.preloadRaceMusic();
     this.countdownRemaining = CONFIG.GAME.COUNTDOWN_SECONDS;
     this.mode = 'countdown';
     this.hud.showCountdown(heat, '3');
