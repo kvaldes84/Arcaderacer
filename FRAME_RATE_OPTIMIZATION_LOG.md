@@ -20,8 +20,9 @@ Improve frame-time efficiency while preserving Arcaderacer's core identity and g
 
 ## Automated verification
 - JavaScript syntax and local import validation: passed.
-- Headless game and app regression suite: passed before the adaptive-resolution correction; rerun pending for the final commit, including the new 30/60/120 FPS adaptation checks.
-- Real-browser launch smoke test: pending final CI result.
+- Headless game and app regression suite: passed on the final commit, including 30/60/120 FPS adaptive-resolution checks.
+- Real-browser launch smoke test: passed on the final commit.
+- GitHub Pages production deployment: passed for commit `e4c6cf68173c9ac74fa4966e8292f4bc9b39a239`.
 - Actual FPS, frame-time percentiles, GPU time, and mobile thermal behavior: not measured by CI; requires live testing on physical devices.
 
 ## Performance claims
