@@ -1049,13 +1049,9 @@ export class Game {
   }
 
   startEndless() {
-    // Preserve the existing three-mile environment rotation while road-pattern weights blend around boundaries.
-    const roadSeed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
-    const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
-    activateRoadPatternPath({
-      seed: roadSeed,
-      environmentAt: distance => Math.floor(Math.max(0, distance) / environmentSpan) % CONFIG.ENVIRONMENTS.length
-    });
+    // Stage 6 enables the environment-aware path here. Until Cup live testing passes,
+    // Endless deliberately remains on the existing road generator.
+    clearRoadPatternPath();
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
