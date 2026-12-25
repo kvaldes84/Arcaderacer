@@ -7,8 +7,8 @@ Create a reusable, environment-aware procedural road-pattern system for Eliminat
 The game remains an endless procedural racer. Patterns are variable-length building blocks that are generated continuously and recycled through the existing road system. There are no fixed tracks, laps, forks, route choices, or changes to vehicle physics.
 
 **Initial mode scope**
-- Elimination Cup: integrated and awaiting the prompter's live test.
-- Endless: architecture and environment blending are supported by the engine; mode activation is deliberately deferred until the Cup live-test gate passes.
+- Elimination Cup: integrated; the prompter completed and passed the live test across all three heats.
+- Endless: integrated; the prompter completed and passed the live test across all five environments and their transitions.
 - Bump & Jump: excluded. It continues to use the legacy road path and its dedicated hazard geometry.
 
 ## 2. Verified existing implementation and retained systems
@@ -139,7 +139,7 @@ Player, NPC, traffic, ground, roadside scenery, and road geometry continue to us
 - The opening pattern is a straight to establish visibility and give the player time to read the road.
 - Existing scoring, elimination markers, NPC count, race progression, and Cup rules are unchanged.
 
-### Endless — Stage 6, implemented; live test pending
+### Endless — Stage 6, implemented and live-tested
 
 Endless activates a fresh seeded pattern engine when the mode starts. Its environment callback preserves the existing calculation: three-mile intervals, cycling through Coast, Desert, Forest, City, and Snow.
 
@@ -147,7 +147,7 @@ The blend window is 640 m on either side of each environment boundary. At the bo
 
 The scenery and theme continue to use the existing track environment rotation. Only the relative weights used when selecting the next road pattern are blended. Road geometry remains continuous through each transition.
 
-Automated Node regression checks verify the three-mile rotation, five-environment wraparound, blend endpoints, and exact midpoint weights. The Chromium browser smoke test launches Endless from the title screen and verifies that the seeded path is active and returns finite road coordinates. The prompter's live Endless test remains required before final polish.
+Automated Node regression checks verify the three-mile rotation, five-environment wraparound, blend endpoints, and exact midpoint weights. The Chromium browser smoke test launches Endless from the title screen and verifies that the seeded path is active and returns finite road coordinates. The prompter confirmed the live Endless test passed, including the five-environment rotation and transition checks.
 
 ### Bump & Jump
 
@@ -183,10 +183,10 @@ A Playwright Chromium smoke test loads the actual game, initializes the renderer
 - Stage 3 — Core road-pattern engine: implemented; automated tests pass.
 - Stage 4 — Five environment profiles: implemented; automated tests pass.
 - Stage 5 — Cup integration: implemented; automated and Chromium browser tests pass; prompter confirmed the live Cup acceptance checks passed.
-- Stage 6 — Endless integration: implemented; automated environment-rotation/blending checks and Chromium browser smoke test pass; prompter live test pending.
-- Stage 7 — Holistic polish and regression: pending the Endless live-test gate.
-- Stage 8 — Final live test and release readiness: pending.
-- Stage 9 — Production merge and deployment: pending.
+- Stage 6 — Endless integration: implemented; automated environment-rotation/blending checks and Chromium browser smoke test pass; prompter confirmed the live test passed.
+- Stage 7 — Holistic polish and regression: complete; final source review and regression suite pass, including Bump & Jump path-override isolation.
+- Stage 8 — Final live test and release readiness: complete; prompter confirmed both Cup and Endless live acceptance tests passed.
+- Stage 9 — Production merge and deployment: in progress.
 
 The temporary GitHub Pages preview is published under /preview/road-patterns/. It contains a copy of the feature build; the production game at the site root remains unchanged. The preview copy will be removed after testing and release.
 
