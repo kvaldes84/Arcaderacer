@@ -125,16 +125,16 @@ At each required live-test gate, stop for the prompter's actual game test. If it
 - Stage 1: complete.
 - Stage 2: complete.
 - Feature branch created from main.
-- Stage 3 initial implementation is committed on the feature branch and under PR #157.
+- Stage 3 event/lifecycle/ownership implementation remains in open, unmerged PR #157.
 - Added cause labels to existing destruction outcomes without changing their conditions.
 - Added one-time destruction capture, instance ownership transfer, a bounded wreck lifecycle, and initial class motion profiles.
 - Added targeted tests for duplicate capture, semi stomp exclusion, existing debris-hazard eligibility, ownership transfer, and shared/instance-owned resource cleanup.
 - Source validation passed, including JavaScript syntax, local imports and the full `npm test` suite.
 - App/game validation passed, including Playwright Chromium smoke tests that launched Cup, Endless and Bump & Jump without uncaught runtime errors.
-- The temporary isolated GitHub Pages preview is PR #158; merge/deployment and prompter live testing are pending.
-- No component breakup has been implemented yet; Stage 3 currently establishes event ownership and a short class-weighted whole-vehicle tumble.
+- The isolated preview is refreshed through PRs #159 and #161, both merged to `main`; direct GitHub Pages URL reachability is not independently confirmed.
+- No component breakup has been implemented yet. The current live gate is still ordinary-vehicle destruction readability; Stage 4 remains blocked.
 - No clarification is currently required.
-- Next action: pass automated validation, then expand component-level presentation in Stage 4.
+- Next action: prompter live retest of the refreshed jump/camera and destruction presentation; do not begin Stage 4 until the gate passes.
 
 
 ## Live gate 1 — failed visual test and corrective pass
@@ -149,3 +149,25 @@ Corrective changes on the feature branch:
 - Preserved the semi rule: stomp remains ineligible; only the already-existing debris-hazard destruction outcome can trigger semi presentation.
 
 The initial live test did not pass. The corrective feature-branch head passed Source validation (syntax, imports and full `npm test`) and App/game validation (Playwright Chromium smoke test for Cup, Endless and Bump & Jump). The refreshed isolated preview snapshot was merged through PR #159; its own Source and App/game validation also passed. Stage 4 remains blocked until the user can clearly see ordinary-vehicle destruction in the browser preview.
+
+
+## Jump arc and camera prerequisite — automated validation complete; live gate pending
+
+The prompter's second visual test reported that a box truck tipped over but the jump camera did not visibly change, and the impact ring, flying fragments and destruction tumble were not visible. The prompter identified the abrupt jump-camera transitions as a likely contributor and requested a two-second NES-inspired jump revision before retesting destruction.
+
+Implemented on the feature branch:
+- Replaced the previous 2.96-second multi-phase jump (including a two-second apex hold) with a continuous 2.00-second arc: 1.00 second rising and 1.00 second falling.
+- The height follows a smooth continuous arc with no apex suspension. The chassis pitches nose-up during ascent and nose-down during descent.
+- A second jump press during flight is ignored; it no longer cancels or forces an early drop.
+- The camera blends position, orientation and FOV from the normal chase pose into the established peak-jump HOLD composition, then blends back as the car descends. Existing orbit/framing/visibility logic is retained, while hard phase switches are removed.
+- Existing airborne background motion blur is retained during ascent and descent.
+
+Historical-source qualification: the NES manual documents the A-button jump and directional-pad control while jumping, but does not state a numerical duration or height curve. The exact two-second timing and continuous arc implement the prompter's explicit design description, informed by the NES behavior; this is not claimed to be a frame-exact ROM reproduction.
+
+Automated validation on the current feature head:
+- Source validation run 901 passed, including JavaScript syntax, local imports and the complete `npm test` suite.
+- App/game validation run 868 passed, including the complete regression suite and real-browser Chromium smoke test launching Cup, Endless and Bump & Jump without uncaught runtime errors.
+- Isolated preview refresh PR #161 passed Source validation run 902 and App/game validation run 869, then merged to `main`. It changes only the three files under `preview/bump-jump-destruction/`; production game source remains unchanged.
+- Feature PR #157 remains open and unmerged. No Cloudflare services were used.
+
+The updated preview is ready for the prompter's live test. The gate is specifically to confirm the two-second rise/fall, visible camera ease-in/ease-out, and the previously implemented destruction ring, fragments and vehicle motion. Stage 4 remains blocked until the prompter confirms that the destruction presentation is now visible.
