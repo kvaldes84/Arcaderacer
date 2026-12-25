@@ -18,6 +18,8 @@ export class ScreenManager {
     this.content = $('cup-screen-content');
     this.next = $('cup-screen-next');
     this.nextHandler = null;
+    this.cupMenu = $('cup-screen-menu');
+    this.cupMenuHandler = null;
     this.resultKicker = $('results-kicker');
     this.resultTitle = $('results-title');
     this.resultSubtitle = $('results-subtitle');
@@ -33,6 +35,7 @@ export class ScreenManager {
     this.next.addEventListener('click', () => {
       if (!this.next.disabled && this.nextHandler) this.nextHandler();
     });
+    this.cupMenu.addEventListener('click', () => this.cupMenuHandler?.());
     this.resultPrimary.addEventListener('click', () => this.resultHandlers.primary?.());
     this.resultSecondary.addEventListener('click', () => this.resultHandlers.secondary?.());
     this.resultHighScores.addEventListener('click', () => this.resultHandlers.highScores?.());
@@ -79,9 +82,11 @@ export class ScreenManager {
     this.subtitle.textContent = subtitle || '';
     this.content.replaceChildren();
     this.nextHandler = options.onContinue || null;
+    this.cupMenuHandler = options.onMainMenu || null;
     this.next.textContent = options.buttonText || 'CONTINUE';
     this.next.disabled = options.buttonEnabled === false;
     this.next.classList.toggle('hidden', options.showButton === false);
+    this.cupMenu.classList.toggle('hidden', !this.cupMenuHandler);
     this.cup.classList.remove('hidden');
   }
 
@@ -91,7 +96,7 @@ export class ScreenManager {
     this.next.classList.remove('hidden');
   }
 
-  showRanking(result, onNext) {
+  showRanking(result, onNext, onMainMenu) {
     const rows = result.order.map(entry => ({
       cells: [
         ordinal(entry.place),
@@ -106,12 +111,13 @@ export class ScreenManager {
       kicker: 'ELIMINATION CUP',
       buttonText: 'NEXT',
       onContinue: onNext,
+      onMainMenu,
       buttonEnabled: true
     });
     this.content.append(createTable(['PLACE', 'RACER', 'RESULT'], rows));
   }
 
-  showCupPoints(standings, heatNumber, onNext) {
+  showCupPoints(standings, heatNumber, onNext, onMainMenu) {
     const rows = standings.map((entry, index) => ({
       cells: [
         ordinal(index + 1),
@@ -127,6 +133,7 @@ export class ScreenManager {
       kicker: 'CUMULATIVE STANDINGS',
       buttonText: 'NEXT',
       onContinue: onNext,
+      onMainMenu,
       buttonEnabled: true
     });
     this.content.append(createTable(['PLACE', 'RACER', 'H1', 'H2', 'H3', 'TOTAL'], rows));
