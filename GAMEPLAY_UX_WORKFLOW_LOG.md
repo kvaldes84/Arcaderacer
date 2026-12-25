@@ -310,7 +310,7 @@ Do not begin Stage 5 until the user confirms Stage 4.
 
 ## Stage 5 — Holistic polish and release
 
-**Status:** Implemented, regression-tested, browser-tested, and merged. GitHub Pages deployment and final production/user live verification are pending.
+**Status:** Implemented, regression-tested, browser-tested, merged, and deployed to GitHub Pages. Final user production live test is pending.
 
 Stage 4 user live test passed. Stage 5 is the final project gate. Review the complete experience from first launch through exit across Elimination Cup, Endless, and Bump & Jump. Check for inconsistent transitions, unnecessary steps, unclear instructions, visual defects, navigation failures, mobile layout issues, and regressions. Validate supported keyboard, mouse, touch, and controller paths. Preserve gameplay mechanics and scoring. Fix only defects that are within the authorized workflow/UX scope.
 
@@ -337,8 +337,10 @@ Stage 4 user live test passed. Stage 5 is the final project gate. Review the com
 - Playwright Chromium browser smoke: passed, including new touch/mobile and focused-select keyboard checks, PR run [51856154020](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856154020).
 - Pull request: [#182 — Stage 5: final cross-mode and mobile workflow QA](https://github.com/kvaldes84/Arcaderacer/pull/182), merged.
 - Merge commit: `79c16fa57553f924979ee2e8cddd549c56e35b0a`.
-- Main-branch validation and GitHub Pages deployment: pending.
-- Production verification: pending.
+- Main-branch source validation: passed, run [51856408651](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856408651).
+- Main-branch full regression and Playwright Chromium browser validation: passed, run [51856408650](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856408650).
+- GitHub Pages build and deployment: passed, run [51856407301](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856407301).
+- Production interactive verification: not independently completed; the deployed game URL could not be opened through the available inspection/network path. Deployment itself is confirmed successful.
 - Final user live test: pending.
 
 ### Stage 5 final live-test gate
