@@ -108,6 +108,9 @@ export class BumpJumpEnemies {
     for (const car of this.pool) {
       car.bumpJumpActive = false;
       car.bumpJumpDestroyed = false;
+      car.bumpJumpDestructionCause = null;
+      car.bumpJumpDestructionCaptured = false;
+      car.bumpJumpDestructionTransferred = false;
       car.model.visible = false;
       car.speed = 0;
       car.physics.reset();
@@ -164,6 +167,9 @@ export class BumpJumpEnemies {
     difficulty = getBumpJumpDifficulty(playerDistance)) {
     car.bumpJumpActive = true;
     car.bumpJumpDestroyed = false;
+    car.bumpJumpDestructionCause = null;
+    car.bumpJumpDestructionCaptured = false;
+    car.bumpJumpDestructionTransferred = false;
     car.bumpJumpBubbleBumpCounted = false;
     car.bumpJumpBubbleDestroyCounted = false;
     car.prevZ = car.z = car.distance = z;
@@ -529,6 +535,7 @@ export class BumpJumpEnemies {
       });
       if (car.physics.barrierImpactSerial !== barrierImpactBefore) {
         car.bumpJumpDestroyed = true;
+        car.bumpJumpDestructionCause = 'barrier-impact';
         car.bumpJumpActive = false;
         car.model.visible = false;
         continue;
@@ -554,13 +561,16 @@ export class BumpJumpEnemies {
   removeFromGameplay(car) {
     car.bumpJumpActive = false;
     car.bumpJumpRemoved = true;
-    car.model.visible = false;
+    const destructionOwnsModel = car.bumpJumpDestructionTransferred === true;
+    if (!destructionOwnsModel) car.model.visible = false;
     const activeIndex = this.active.indexOf(car);
     if (activeIndex >= 0) this.active.splice(activeIndex, 1);
     const poolIndex = this.pool.indexOf(car);
     if (poolIndex >= 0) this.pool.splice(poolIndex, 1);
-    disposeTrafficVehicleInstance(car.model);
-    this.scene.remove?.(car.model);
+    if (!destructionOwnsModel) {
+      disposeTrafficVehicleInstance(car.model);
+      this.scene.remove?.(car.model);
+    }
   }
 
   updateOffscreenLifecycle(dt, playerDistance, isOnScreen = () => true) {
