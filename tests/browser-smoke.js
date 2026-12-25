@@ -82,11 +82,7 @@ try {
 
   await page.locator('#start-button').click();
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
-  await page.waitForFunction(async () => {
-    const module = await import('/src/road/RoadPatternPath.js');
-    const active = module.getActiveRoadPatternPath();
-    return !!active && active.getSequence().length > 0;
-  }, null, { timeout: 20000 });
+  await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
 
   const state = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track] = await Promise.all([
@@ -96,20 +92,11 @@ try {
     const active = getActiveRoadPatternPath();
     return {
       seed: active?.seed,
-      seedType: typeof active?.seed,
-      engineType: active?.constructor?.name,
-      keys: active ? Object.keys(active) : [],
       sequence: active?.getSequence() || [],
       x: track.roadX(800),
-      y: track.roadY(800),
-      startError: document.getElementById('start-error')?.textContent || null,
-      countdownVisible: !document.getElementById('cup-countdown')?.classList.contains('hidden'),
-      startScreenHidden: document.getElementById('start')?.classList.contains('hidden'),
-      locationScreenHidden: document.getElementById('location-screen')?.classList.contains('hidden')
+      y: track.roadY(800)
     };
   });
-
-  console.log('Browser road-pattern state', state);
   assert.ok(Number.isInteger(state.seed), 'Cup should activate a seeded road-pattern session');
   assert.equal(state.sequence[0]?.id, 'straight', 'Cup should begin with the designed opening pattern');
   assert.ok(Number.isFinite(state.x) && Number.isFinite(state.y),
