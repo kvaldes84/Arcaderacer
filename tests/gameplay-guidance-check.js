@@ -11,7 +11,7 @@ const storage = new MemoryStorage();
 assert.match(consumeModeIntro('ELIMINATION_CUP', storage), /PLACE HIGH IN EACH HEAT/);
 assert.equal(consumeModeIntro('ELIMINATION_CUP', storage), '',
   'Cup introduction should appear only on the first run on this device');
-assert.match(consumeModeIntro('ENDLESS', storage), /MILE MARKERS ADD TIME/);
+assert.match(consumeModeIntro('ENDLESS', storage), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/);
 assert.equal(consumeModeIntro('ENDLESS', storage), '',
   'Endless introduction should not repeat after it has been seen');
 assert.equal(consumeModeIntro('BUMP_JUMP', storage), '',
