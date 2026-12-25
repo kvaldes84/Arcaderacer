@@ -41,12 +41,14 @@
 
 ## Preview deployment
 - Temporary GitHub Pages snapshot published at https://kvaldes84.github.io/Arcaderacer/preview/road-patterns/ through preview-only PR #152.
-- Preview snapshot commit: 91a4a5ccc6a0a36f44915ba08b619c43ce646f88; Pages build/deployment run 51726484831 succeeded.
+- Latest preview snapshot commit: 3b3d445a400b1d70342d095eed842a3971794cd6; Pages build/deployment run 51727046691 succeeded.
+- The preview snapshot includes the full-pattern heading/elevation envelope checks from feature engine commit 72be5293e73f632a6985299b949e82bd0281f43c.
 - Preview snapshot adds no changes to the production game files at the site root and will be removed after live testing/release.
 - No Cloudflare services were used.
 
 ## Latest automated browser test
-- Playwright Chromium: passed. Renderer initialized, Cup launched, seeded road path activated, and shared road coordinates remained finite.
+- Node road-pattern suite: passed, including full-profile heading/elevation envelope, curvature, gradient, determinism, continuity, environment, and Bump & Jump isolation checks.
+- Playwright Chromium: passed on the latest engine code. Renderer initialized, Cup launched, seeded road path activated, and shared road coordinates remained finite.
 
 ## Known limitations
 - No physical-device frame-time baseline is available.
