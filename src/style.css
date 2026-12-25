@@ -1675,3 +1675,5 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 @media(max-width:390px){
   .results-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.cup-screen-actions button.secondary-button{margin-top:0}
