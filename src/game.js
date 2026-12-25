@@ -634,10 +634,10 @@ export class Game {
     if (!this.lastHeatResult && this.raceSim?.result) this.recordHeatResult(this.raceSim.result);
     if (!this.lastHeatResult) return;
     this.mode = 'heat-ranking';
-    this.hud.showHeatRanking(this.lastHeatResult, this.cup.getStandings(), () => this.afterCupPoints(), () => this.onResultsMainMenu?.());
+    this.hud.showHeatRanking(this.lastHeatResult, this.cup.getStandings(), () => this.afterHeatResult(), () => this.onResultsMainMenu?.());
   }
 
-  afterCupPoints() {
+  afterHeatResult() {
     if (this.cup.heats.length < RULESET.heats) {
       this.beginHeat(this.cup.heats.length + 1);
       return;
