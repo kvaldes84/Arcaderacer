@@ -287,3 +287,16 @@ Stage 5 isolated preview deployment:
 - GitHub Pages build/deployment run 160 completed successfully.
 - Live preview: https://kvaldes84.github.io/Arcaderacer/preview/bump-jump-destruction/
 - Production game source remains unchanged. Feature PR #157 remains open and unmerged pending Stage 5 live acceptance and later stages.
+
+
+## Semi rear-bumper landing correction
+
+The Stage 5 live test passed overall but exposed a player-death false positive when landing on or beyond the semi's rear trailer area. The prior fatal check treated a longitudinal body-overlap state as a new rear-bumper impact, even when the player's front bumper had already passed the semi's rear bumper before landing.
+
+Correction on the feature branch:
+- A fatal player/semi event now requires the player's front bumper to cross the semi's rear bumper during the current fixed step, with lateral overlap inside the semi's narrow rear-bumper zone.
+- If the player is already overlapping or has passed the semi rear bumper when landing, the collision system skips the false longitudinal semi response: no player death, shove, or speed penalty.
+- Side contact remains nonfatal. NPC-versus-semi rear-bumper behavior is unchanged.
+- No semi stomp destruction, debris eligibility, jump timing, scoring, spawn, or other mode rules are changed.
+
+Targeted regression checks cover a genuine front-to-rear bumper crossing, landing beyond the rear bumper, landing while already overlapping, and a laterally offset approach.
