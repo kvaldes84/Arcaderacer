@@ -469,7 +469,6 @@ try {
   const mobileLocation = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth,
-    panel: document.querySelector('#location-screen .location-panel')
   }));
   assert.ok(mobileLocation.document <= mobileLocation.viewport,
     'mobile location preparation should not create horizontal page overflow');
@@ -488,12 +487,10 @@ try {
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
   const mobileCupRoute = await page.evaluate(() => {
     const cards = [...document.querySelectorAll('.cup-route-card')];
-    const buttons = [...document.querySelectorAll('#cup-route-actions button, .cup-route-actions button')];
     return {
       viewport: window.innerWidth,
       document: document.documentElement.scrollWidth,
       cards: cards.length,
-      cardRects: cards.map(card => card.getBoundingClientRect().toJSON()),
       actions: [...document.querySelectorAll('.cup-route-actions button')].map(button => ({
         width: button.getBoundingClientRect().width,
         height: button.getBoundingClientRect().height
@@ -530,8 +527,6 @@ try {
       document: document.documentElement.scrollWidth,
       panelWidth: panel.clientWidth,
       panelScrollWidth: panel.scrollWidth,
-      panelHeight: panel.clientHeight,
-      panelScrollHeight: panel.scrollHeight
     };
   });
   assert.ok(mobileResults.document <= mobileResults.viewport,
