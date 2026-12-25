@@ -697,6 +697,7 @@ export class Game {
     clearRoadPatternPath();
     this.bumpJumpDestruction.reset();
     this.bumpJumpDestructionLastTime = null;
+    this.bumpJumpCrashCamera = null;
     this.bumpJumpDriverBubble.clear();
     this.audio.setPaused(false);
     this.audio.startMenuMusic();
@@ -1098,7 +1099,11 @@ export class Game {
     const wreckModel = createVehicleModel(this.playerVehicleId, {
       paintIndex: this.playerPaintIndex
     });
-    wreckModel.position.copy(this.player.position);
+    wreckModel.position.set(
+      roadX(this.distance) + (this.physics?.lateral || 0),
+      roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET + (this.bumpJumpJump?.height || 0),
+      this.distance
+    );
     wreckModel.rotation.copy(this.player.rotation);
     wreckModel.scale.copy(this.player.scale);
     wreckModel.userData.jumpBlurForeground = false;
