@@ -924,6 +924,31 @@ export function disposeTrafficVehicleInstance(model) {
   return true;
 }
 
+function ensureJumpChassis(car) {
+  const data = car.userData || {};
+  if (data.jumpChassis) return data.jumpChassis;
+  const body = data.body;
+  const wheels = data.wheels;
+  if (!body || !Array.isArray(wheels) || wheels.length !== 4) return null;
+
+  // The sprung chassis is the shared rigid assembly for the body shell and
+  // all four wheel pivots. The shell remains a separate child so its visual
+  // stretch/ride-height animation never distorts the tires.
+  const chassis = new THREE.Group();
+  chassis.name = 'bump-jump-sprung-chassis';
+  car.add(chassis);
+  chassis.attach(body);
+  for (const pivot of wheels) chassis.attach(pivot);
+
+  body.rotation.set(0, 0, 0);
+  data.jumpChassis = chassis;
+  data.jumpWheelRestPositions = wheels.map(pivot => ({
+    pivot,
+    y: pivot.position.y
+  }));
+  return chassis;
+}
+
 export function animateCar(car, speed, steer, dt, jumpPose = null) {
   const safeDt = THREE.MathUtils.clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05);
   const speedRatio = THREE.MathUtils.clamp(speed / CONFIG.CAR.MAX_SPEED, 0, 1);
@@ -957,15 +982,33 @@ export function animateCar(car, speed, steer, dt, jumpPose = null) {
   const pitch = THREE.MathUtils.clamp(-acceleration * 0.0012, -0.045, 0.045);
 
   if (jumpPose) {
-    // The jump pose is supplied only by the Bump & Jump player update.
-    // The vehicle root controls height; these transforms animate the chassis
-    // and wheels without moving the root or changing any other game mode.
+    // During a jump the sprung chassis carries the body and all four wheels
+    // through the same pitch/roll transform. The shell scales independently,
+    // while the wheel pivots get a small, visible suspension droop.
+    const chassis = ensureJumpChassis(car);
     body.position.y = jumpPose.bodyOffsetY;
     body.scale.x = jumpPose.bodyScaleX;
     body.scale.y = jumpPose.bodyScaleY;
-    body.rotation.z = jumpPose.bodyRoll;
-    body.rotation.x = jumpPose.bodyPitch;
+    body.rotation.set(0, 0, 0);
+    if (chassis) {
+      chassis.rotation.z = jumpPose.bodyRoll;
+      chassis.rotation.x = jumpPose.bodyPitch;
+      const heightRatio = THREE.MathUtils.clamp(jumpPose.heightRatio || 0, 0, 1);
+      for (const rest of car.userData.jumpWheelRestPositions || []) {
+        rest.pivot.position.y = THREE.MathUtils.damp(
+          rest.pivot.position.y, rest.y - 0.045 * heightRatio, 24, safeDt
+        );
+      }
+    }
   } else {
+    const chassis = car.userData.jumpChassis;
+    if (chassis) {
+      chassis.rotation.z = THREE.MathUtils.damp(chassis.rotation.z, 0, 14, safeDt);
+      chassis.rotation.x = THREE.MathUtils.damp(chassis.rotation.x, 0, 14, safeDt);
+      for (const rest of car.userData.jumpWheelRestPositions || []) {
+        rest.pivot.position.y = THREE.MathUtils.damp(rest.pivot.position.y, rest.y, 20, safeDt);
+      }
+    }
     body.position.y = THREE.MathUtils.damp(body.position.y, suspension, 11, safeDt);
     body.scale.x = THREE.MathUtils.damp(body.scale.x, 1, 18, safeDt);
     body.scale.y = THREE.MathUtils.damp(body.scale.y, 1, 18, safeDt);
