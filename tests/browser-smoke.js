@@ -155,21 +155,64 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'vehicle-selection-button',
     'closing the Garage should restore focus to its opening action');
 
-  // Exercise the actual Cup results presentation and its keyboard exit behavior.
+  // Exercise all three shared result variants, their actions, and keyboard exit.
   await page.evaluate(async () => {
     const { ScreenManager } = await import('/src/ui/ScreenManager.js');
     const screens = new ScreenManager();
-    screens.showFinalResult([
-      { id: 'player', name: 'PLAYER', total: 24 },
-      { id: 'rival-1', name: 'RIVAL 1', total: 18 },
-      { id: 'rival-2', name: 'RIVAL 2', total: 12 },
-      { id: 'rival-3', name: 'RIVAL 3', total: 6 },
-      { id: 'rival-4', name: 'RIVAL 4', total: 0 }
-    ], 1, () => {});
+    window.__resultActions = [];
+    screens.showEndlessOver(1200, 1.25, { best: 1200, isNewBest: false }, {
+      onReplay: () => window.__resultActions.push('endless-replay'),
+      onMainMenu: () => window.__resultActions.push('main-menu'),
+      onHighScores: () => window.__resultActions.push('high-scores')
+    });
+    window.__resultScreens = screens;
   });
-  await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'cup-screen-next',
-    'opening a results screen should establish focus on its primary action');
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'results-primary',
+    'opening shared results should focus the primary replay action');
+  assert.equal(await page.locator('#results-primary').textContent(), 'DRIVE AGAIN');
+  assert.equal(await page.locator('#results-secondary').textContent(), 'MAIN MENU');
+  await page.locator('#results-primary').click();
+  assert.deepEqual(await page.evaluate(() => window.__resultActions), ['endless-replay'],
+    'Endless replay action should invoke the configured handler');
+
+  await page.evaluate(() => window.__resultScreens.showBumpJumpOver(
+    900, 0.9, { best: 900, isNewBest: true }, 'SEMI', {
+      onReplay: () => window.__resultActions.push('bump-replay'),
+      onMainMenu: () => window.__resultActions.push('main-menu'),
+      onHighScores: () => window.__resultActions.push('high-scores')
+    }
+  ));
+  assert.equal(await page.locator('#results-title').textContent(), 'SEMI IMPACT',
+    'Bump & Jump results should preserve the crash cause');
+  assert.match(await page.locator('#results-personal-best').textContent(), /NEW PERSONAL BEST/);
+  await page.locator('#results-secondary').click();
+  assert.deepEqual(await page.evaluate(() => window.__resultActions), ['endless-replay', 'main-menu'],
+    'Bump & Jump should expose a working Main Menu action');
+
+  await page.evaluate(() => window.__resultScreens.showFinalResult({
+    playerPlace: 1,
+    standings: [
+      { id: 'player', name: 'PLAYER', total: 15 },
+      { id: 'rival-1', name: 'RIVAL 1', total: 12 },
+      { id: 'rival-2', name: 'RIVAL 2', total: 9 },
+      { id: 'rival-3', name: 'RIVAL 3', total: 6 },
+      { id: 'rival-4', name: 'RIVAL 4', total: 3 }
+    ],
+    heats: [1, 2, 3].map((heat, index) => ({
+      heat,
+      result: { order: [{ id: 'player', place: index === 1 ? 2 : 1 }] },
+      points: { player: index === 1 ? 4 : 5 }
+    }))
+  }, { best: 15, isNewBest: true }, {
+    onReplay: () => window.__resultActions.push('cup-replay'),
+    onMainMenu: () => window.__resultActions.push('main-menu'),
+    onHighScores: () => window.__resultActions.push('high-scores')
+  }));
+  assert.equal(await page.locator('#results-title').textContent(), '1ST PLACE');
+  assert.equal(await page.locator('#results-content .results-table-section').count(), 2,
+    'Cup final results should include heat outcomes and final standings');
+  assert.equal(await page.locator('#results-high-scores').textContent(), 'HIGH SCORES');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 
