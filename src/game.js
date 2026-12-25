@@ -1329,7 +1329,7 @@ export class Game {
   }
 
   shouldTick() {
-    return this.mode === 'countdown' || this.mode === 'running' || this.mode === 'result';
+    return this.mode === 'countdown' || this.mode === 'running';
   }
 
   shouldRender() {
