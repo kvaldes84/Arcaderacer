@@ -28,10 +28,10 @@
 - Stage 3 — Core engine: implemented; automated validation passed.
 - Stage 4 — Five environment profiles: implemented; automated validation passed.
 - Stage 5 — Cup integration: implemented; automated Node and Chromium tests passed; prompter confirmed all three heats and the requested live acceptance checks passed.
-- Stage 6 — Endless integration: implemented; seeded road path activates on Endless start, preserves the three-mile environment rotation, and blends adjacent environment weights across the 640 m approach/departure window. Node regression and Chromium browser tests passed; refreshed Pages preview source is published; awaiting prompter live test.
-- Stage 7 — Holistic polish: pending the Endless live-test gate.
-- Stage 8 — Release-candidate testing: pending.
-- Stage 9 — Production deployment: pending.
+- Stage 6 — Endless integration: implemented; seeded road path activates on Endless start, preserves the three-mile environment rotation, and blends adjacent environment weights across the 640 m approach/departure window. Node regression and Chromium browser tests passed; prompter confirmed the live test passed.
+- Stage 7 — Holistic polish and regression: complete; final source review and regression suite passed, including Bump & Jump path-override isolation.
+- Stage 8 — Release-candidate testing: complete; prompter confirmed Cup and Endless live acceptance tests passed.
+- Stage 9 — Production deployment: in progress.
 
 ## Baseline test results
 - App and game validation: passed.
