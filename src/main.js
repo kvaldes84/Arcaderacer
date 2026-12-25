@@ -81,6 +81,8 @@ async function boot() {
   window.addEventListener('keydown', unlockTitleMusic, { capture: true });
   const highScores = new HighScoresController();
   game.onRunEnd = run => highScores.offerRun(run);
+  // Load the three independent global boards before the first run can finish.
+  void highScores.refresh();
   const $ = id => document.getElementById(id);
   const showcase = new VehicleShowcase(renderer, (id, paintIndex) => game.setPlayerVehicle(id, paintIndex));
   renderer.setShowcase(showcase);

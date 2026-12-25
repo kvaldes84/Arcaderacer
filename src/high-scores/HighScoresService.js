@@ -70,9 +70,24 @@ export class HighScoresService {
   getBoards() {
     return this.getCache()?.boards || emptyBoards();
   }
-  qualifies(modeId, score) {
+  isValidRun(run) {
+    const mode = HIGH_SCORE_MODES.find(item => item.id === run?.mode);
+    const score = run?.score;
+    const distanceMeters = Math.floor(Number(run?.distanceMeters));
+    if (!mode || !Number.isSafeInteger(score) || score < 0 || score > mode.maxScore ||
+        !Number.isSafeInteger(distanceMeters) || distanceMeters < 0) return false;
+    if (mode.maxDistanceMeters !== null && distanceMeters > mode.maxDistanceMeters) return false;
+    if (mode.maxPointsPerMile === null) return true;
+
+    const miles = distanceMeters / 1609.34;
+    const minimum = Math.max(0, Math.floor(miles * mode.minPointsPerMile) - 1);
+    const maximum = Math.floor(miles * mode.maxPointsPerMile) + 1;
+    return score >= minimum && score <= maximum;
+  }
+  qualifies(modeId, score, distanceMeters) {
     const mode = HIGH_SCORE_MODES.find(item => item.id === modeId);
     if (!mode || !Number.isSafeInteger(score) || score < 0 || score > mode.maxScore) return false;
+    if (distanceMeters !== undefined && !this.isValidRun({ mode: modeId, score, distanceMeters })) return false;
     const cache = this.getCache();
     if (!cache) return true;
     const board = cache.boards[modeId] || [];

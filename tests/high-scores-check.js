@@ -53,6 +53,14 @@ storage.setItem('neon-run-global-high-scores-v1', JSON.stringify({
 assert.equal(service.qualifies('ENDLESS', 100), false, 'an equal score cannot displace an earlier tie');
 assert.equal(service.qualifies('ENDLESS', 101), true, 'a score above the tenth entry qualifies');
 assert.equal(service.qualifies('BUMP_JUMP', 10), true, 'boards are separated by mode');
+assert.equal(service.isValidRun({ mode: 'BUMP_JUMP', score: 1499, distanceMeters: 2414 }), true,
+  'Bump & Jump runs beyond one mile remain eligible');
+assert.equal(service.isValidRun({ mode: 'ENDLESS', score: 1800, distanceMeters: 2414 }), true,
+  'Endless runs beyond one mile remain eligible');
+assert.equal(service.isValidRun({ mode: 'BUMP_JUMP', score: 1900, distanceMeters: 2414 }), false,
+  'Bump & Jump scores above the distance-based ceiling are rejected');
+assert.equal(service.isValidRun({ mode: 'ENDLESS', score: 1200, distanceMeters: 2414 }), false,
+  'Endless scores below the distance-based floor are rejected');
 assert.equal(service.qualifies('ELIMINATION_CUP', 16), false, 'Cup scores cannot exceed the 15-point ruleset');
 
 let failedFetchCount = 0;

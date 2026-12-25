@@ -159,8 +159,13 @@ export class HighScoresController {
   }
 
   offerRun(run) {
-    if (!this.service.configured || !run || !this.service.qualifies(run.mode, run.score)) {
-      if (this.service.configured && run) this.showToast('NOT IN THE TOP 10');
+    if (!this.service.configured || !run) return;
+    if (!this.service.isValidRun(run)) {
+      this.showToast('SCORE COULD NOT BE VERIFIED');
+      return;
+    }
+    if (!this.service.qualifies(run.mode, run.score, run.distanceMeters)) {
+      this.showToast('NOT IN THE TOP 10');
       return;
     }
     this.pendingRun = {
