@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import { createTrafficVehicle } from '../src/vehicles.js';
+import { createTrafficVehicle, disposeTrafficVehicleInstance } from '../src/vehicles.js';
 import { createVehicleModel } from '../src/vehicles/VehicleCatalog.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
 import { BumpJumpDestructionController } from '../src/bump-jump/BumpJumpDestructionController.js';
@@ -92,5 +92,11 @@ assert.ok(sharedMeshB.geometry.attributes.position,
   'another vehicle instance must retain usable shared geometry');
 assert.equal(customB.userData.bumpJumpOwnedResources.disposed, undefined,
   'cleaning one custom vehicle must not dispose another instance');
+
+// Release test-only models that were intentionally not transferred to the controller.
+scene.remove(semiStompModel);
+disposeTrafficVehicleInstance(semiStompModel);
+disposeTrafficVehicleInstance(trafficB);
+disposeTrafficVehicleInstance(customB);
 
 console.log('Bump & Jump destruction foundation checks passed.');
