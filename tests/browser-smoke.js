@@ -216,6 +216,84 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 
+  // Verify initials entry, cancellation, leaderboard outcomes and return-to-results.
+  await page.evaluate(async () => {
+    const { HighScoresController } = await import('/src/high-scores/HighScoresController.js');
+    const service = {
+      configured: true,
+      failSubmission: false,
+      qualified: true,
+      valid: true,
+      queue: [],
+      isValidRun() { return this.valid; },
+      qualifies() { return this.qualified; },
+      queueSubmission(entry) { this.queue.push(entry); },
+      readQueue() { return this.queue; },
+      async retryQueued() {
+        if (this.failSubmission) return { accepted: 0, entries: [] };
+        const entries = this.queue.splice(0);
+        return { accepted: entries.length, entries };
+      },
+      getCache() { return null; },
+      getBoards() { return { ELIMINATION_CUP: [], ENDLESS: [], BUMP_JUMP: [] }; },
+      async fetchBoards() {
+        return { configured: true, available: true, cached: false, boards: this.getBoards() };
+      }
+    };
+    const controller = new HighScoresController(service);
+    controller.onRunStatusChange = status => { window.__leaderboardStatus = status; };
+    window.__scoreController = controller;
+    window.__scoreService = service;
+    window.__resultScreens.showEndlessOver(1200, 1.25, { best: 1200, isNewBest: false }, {
+      onReplay: () => {},
+      onMainMenu: () => {},
+      onHighScores: () => controller.open()
+    });
+    controller.offerRun({ mode: 'ENDLESS', score: 1200, distanceMeters: 2000 });
+  });
+  await page.waitForSelector('#high-score-initials:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => window.__leaderboardStatus?.state), 'entry',
+    'a qualifying score should clearly open initials entry');
+  await page.locator('#high-score-initials-cancel').click();
+  assert.equal(await page.evaluate(() => window.__leaderboardStatus?.state), 'cancelled',
+    'cancelling initials should be communicated on the result screen');
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+
+  await page.locator('#results-high-scores').click();
+  await page.waitForSelector('#high-scores:not(.hidden)', { timeout: 5000 });
+  await page.locator('#high-scores-back').click();
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'results-high-scores',
+    'closing High Scores should return to the exact result screen and restore focus');
+
+  await page.evaluate(() => {
+    window.__scoreService.failSubmission = true;
+    window.__scoreController.offerRun({ mode: 'ENDLESS', score: 1201, distanceMeters: 2000 });
+  });
+  await page.waitForSelector('#high-score-initials:not(.hidden)', { timeout: 5000 });
+  for (let i = 0; i < 3; i++) await page.locator('#high-score-initials-confirm').click();
+  await page.waitForFunction(() => window.__leaderboardStatus?.state === 'queued', null, { timeout: 5000 });
+  assert.match(await page.locator('#results-leaderboard-status').textContent(), /WILL RETRY/,
+    'network failure should leave a persistent queued status without blocking results');
+
+  await page.evaluate(() => {
+    window.__scoreService.failSubmission = false;
+    window.__scoreController.offerRun({ mode: 'ENDLESS', score: 1202, distanceMeters: 2000 });
+  });
+  await page.waitForSelector('#high-score-initials:not(.hidden)', { timeout: 5000 });
+  for (let i = 0; i < 3; i++) await page.locator('#high-score-initials-confirm').click();
+  await page.waitForFunction(() => window.__leaderboardStatus?.state === 'accepted', null, { timeout: 5000 });
+  assert.match(await page.locator('#results-leaderboard-status').textContent(), /GLOBAL SCORE SAVED/,
+    'successful submission should be reflected persistently on the result screen');
+
+  await page.evaluate(() => {
+    window.__scoreService.qualified = false;
+    window.__scoreController.offerRun({ mode: 'ENDLESS', score: 100, distanceMeters: 2000 });
+  });
+  assert.equal(await page.evaluate(() => window.__leaderboardStatus?.state), 'not-qualified',
+    'a score outside the top ten should have an explicit result status');
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+
   // Cup route preview is deliberate: it must not launch after a timed wait.
   await page.locator('#start-button').click();
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
