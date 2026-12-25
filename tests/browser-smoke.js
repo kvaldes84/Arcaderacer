@@ -221,7 +221,7 @@ try {
   await page.locator('#vehicle-showcase-back').click();
   await page.locator('#endless-button').click();
   await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
-  assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ADD TIME/,
+  assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
     'first-time Endless entry should explain its time-extension loop');
   await page.waitForFunction(async () => {
     const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
