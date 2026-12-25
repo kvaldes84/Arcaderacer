@@ -90,6 +90,85 @@ function checkHeavyTruckBreakup() {
 }
 
 checkHeavyTruckBreakup();
+function checkSUVPickupBreakup() {
+  for (const side of [-1, 1]) {
+    for (const [id, index, expectedNames, mainParts] of [
+      ['suv', 4, ['suv-front-wheel', 'suv-rear-wheel', 'suv-cabin', 'suv-front-clip'], ['cabin', 'frontClip']],
+      ['pickup', 5, ['pickup-front-wheel', 'pickup-rear-wheel', 'pickup-cab', 'pickup-bed'], ['cabin', 'cargoBed']]
+    ]) {
+      const model = createTrafficVehicle(index, id === 'suv' ? 0x38a9e8 : 0xd58a36);
+      const second = createTrafficVehicle(index, 0x34c99a);
+      model.position.set(0, 6.5 + model.userData.rootGroundOffset, 140);
+      scene.add(model, second);
+      const originalWheels = model.userData.wheels.slice();
+      const secondAssemblies = mainParts.map(key => model === second ? null : second.userData[key]);
+      const pieces = createVehicleBreakup(scene, model, id, side);
+      assert.deepEqual(pieces.map(piece => piece.name).sort(), expectedNames.slice().sort(),
+        id + ' detaches its modeled heavy-vehicle assemblies');
+      assert.equal(pieces.length, 4, id + ' breakup stays within four independently animated pieces');
+      const cabinPiece = pieces.find(piece => piece.name === (id === 'suv' ? 'suv-cabin' : 'pickup-cab'));
+      const secondaryPiece = pieces.find(piece => piece.name === (id === 'suv' ? 'suv-front-clip' : 'pickup-bed'));
+      assert.equal(model.userData[mainParts[0]].parent, cabinPiece.object,
+        id + ' primary upper assembly is detached as one unit');
+      assert.equal(model.userData[mainParts[1]].parent, secondaryPiece.object,
+        id + ' secondary assembly is detached as one unit');
+      const detachedWheels = originalWheels.filter(wheel => wheel.parent === scene);
+      assert.equal(detachedWheels.length, 2, id + ' sheds exactly two impact-side wheels');
+      assert.ok(detachedWheels.every(wheel => Math.sign(wheel.position.x) === side),
+        id + ' sheds wheels from the impact-facing side only');
+      assert.ok(originalWheels.every(wheel =>
+        wheel.parent === scene || pieces.some(piece => piece.object === wheel.parent)),
+        id + ' keeps remaining wheels attached to their correct assembly');
+      assert.ok(second.userData[mainParts[0]].parent === second.userData.body &&
+        second.userData[mainParts[1]].parent === second.userData.body,
+        id + ' does not detach components from a second vehicle instance');
+      updateVehicleBreakup(pieces, 0.05);
+      assert.ok(pieces.every(piece => Number.isFinite(piece.object.position.x) &&
+        Number.isFinite(piece.object.position.y) && Number.isFinite(piece.object.rotation.z)),
+        id + ' breakup motion remains finite');
+      assert.ok(pieces.every(piece => Number.isFinite(piece.floorY) && piece.floorY > 6.5),
+        id + ' debris floor follows elevated road geometry');
+      disposeVehicleBreakup(pieces);
+      assert.equal(pieces.length, 0, id + ' cleanup releases every detached assembly');
+      scene.remove(model, second);
+      disposeTrafficVehicleInstance(model);
+      disposeTrafficVehicleInstance(second);
+    }
+  }
+}
+
+function checkBroncoIIHeavyBreakup() {
+  for (const side of [-1, 1]) {
+    const model = createVehicleModel('bronco2', { paintIndex: 0 });
+    model.position.set(0, 6.5 + model.userData.rootGroundOffset, 160);
+    scene.add(model);
+    const originalWheels = model.userData.wheels.slice();
+    const pieces = createVehicleBreakup(scene, model, 'bronco2', side);
+    assert.deepEqual(pieces.map(piece => piece.name).sort(),
+      ['front-bumper', 'rear-bumper', 'wheel', 'wheel'].sort(),
+      'Bronco II breakup uses its actual bumpers and impact-side wheels');
+    assert.equal(originalWheels.filter(wheel => wheel.parent === scene).length, 2,
+      'Bronco II sheds only the two wheels on the impact-facing side');
+    assert.ok(originalWheels.filter(wheel => wheel.parent === scene)
+      .every(wheel => Math.sign(wheel.position.x) === side),
+      'Bronco II wheel selection follows the impact side');
+    for (const id of ['front-bumper', 'rear-bumper']) {
+      const piece = pieces.find(candidate => candidate.name === id);
+      assert.ok(piece.object.children.some(child => child.name.startsWith('bronco-')),
+        'Bronco II ' + id + ' uses existing modeled geometry');
+    }
+    updateVehicleBreakup(pieces, 0.05);
+    assert.ok(pieces.every(piece => Number.isFinite(piece.object.position.x) &&
+      Number.isFinite(piece.object.rotation.z)), 'Bronco II breakup motion remains finite');
+    disposeVehicleBreakup(pieces);
+    scene.remove(model);
+    disposeTrafficVehicleInstance(model);
+  }
+}
+
+checkSUVPickupBreakup();
+checkBroncoIIHeavyBreakup();
+
 const controller = new BumpJumpDestructionController(scene, { maxActiveWrecks: 3 });
 
 function makeEnemy(vehicleType, model, id) {
