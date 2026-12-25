@@ -43,7 +43,7 @@ assert.ok(read('src/ui/VehicleShowcase.js').includes('ArrowUp') && read('src/ui/
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes('VEHICLE_PAINT_STORAGE_KEY'), 'Selected paint choices persist separately for each vehicle');
 assert.ok(read('src/style.css').includes('#showcase-rotate-surface .showcase-previous{left:') && read('src/style.css').includes('#showcase-rotate-surface .showcase-next{right:') && read('src/style.css').includes('#showcase-rotate-surface #showcase-paint-previous{top:') && read('src/style.css').includes('.showcase-nav:focus-visible'), 'Showroom vehicle controls should sit on the side perimeter and paint controls in a separate upper-right group with keyboard focus');
 assert.ok(read('src/ui/VehicleShowcase.js').includes('VEHICLE_CATALOG') && read('src/ui/VehicleShowcase.js').includes('setVehicle(index)'), 'Garage showroom should browse the shared vehicle catalogue without applying a driving selection');
-assert.ok(read('src/main.js').includes('const applied = game.setPlayerVehicle(id, paintIndex)') && read('src/main.js').includes('return applied;'), 'Garage applies the chosen vehicle and paint before refreshing the shared title/preparation summary');
+assert.ok(read('src/main.js').includes('const applied = game.setPlayerVehicle(id, paintIndex)') && read('src/main.js').includes('return applied;'), 'Garage applies the chosen vehicle and paint before refreshing the shared preparation summary');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'iroc'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'f40'") && read('src/vehicles/VehicleCatalog.js').includes("id: 'mustang'"), 'Shared vehicle catalogue should include the IROC, Ferrari F40, and Mustang');
 assert.ok(read('src/vehicles/VehicleCatalog.js').includes("id: 'bronco2'"), 'Shared vehicle catalogue should include the 1989 Bronco II Eddie Bauer preview');
 const raceSim = read('src/race/RaceSim.js');
@@ -137,14 +137,13 @@ assert.ok(entry.includes("import('./renderer.js')"), 'Game modules should load a
 assert.ok(renderer.includes("this.qualityMode === 'LOW' ? 0.72 : 1"), 'Low quality should use a reduced render scale');
 assert.ok(renderer.includes("if (this.qualityMode !== 'AUTO') return"), 'Manual quality modes should not be overwritten by adaptive scaling');
 assert.ok(worker.includes("request.mode === 'navigate'"), 'Service worker should provide an offline navigation fallback');
-assert.ok(html.includes('ELIMINATION CUP') && html.includes('ENDLESS') && html.includes('BUMP &amp; JUMP'), 'Title should present all three modes with distinct descriptions');
-assert.ok(html.includes('Reach mile markers to earn more time.'), 'Endless description should explain its time-extension loop');
-assert.ok(html.includes('One crash ends the run'), 'Bump & Jump description should communicate its defining failure condition');
-assert.ok(html.includes('id="selected-vehicle-name"') && html.includes('id="selected-vehicle-paint"'), 'Title should show the one shared selected vehicle and paint');
-assert.ok(html.includes('Applies to Elimination Cup and Bump &amp; Jump. Endless uses fixed tuning.'), 'Difficulty applicability should be explicit');
+assert.ok(html.includes('class="mode-tile mode-tile-cup"') && html.includes('class="mode-tile mode-tile-endless"') && html.includes('class="mode-tile mode-tile-bump"'), 'Title should present three large, distinct arcade mode buttons');
+assert.ok(html.includes('3-HEAT CHAMPIONSHIP') && html.includes('SCORE ATTACK') && html.includes('VEHICLE COMBAT'), 'Each mode should use only a short identifying subtitle');
+assert.ok(!html.includes('selected-vehicle-panel') && !html.includes('selected-vehicle-name') && !html.includes('selected-vehicle-paint'), 'The title should not be cluttered by a selected-vehicle information panel');
+assert.ok(!html.includes('difficulty-panel') && html.indexOf('id="difficulty"') > html.indexOf('id="location-screen"'), 'Difficulty selection should appear only during mode preparation');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
-assert.ok(worker.includes("neon-run-shell-v49"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v50"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(!worker.includes("./assets/audio/Menu background.mp3") && !worker.includes("./assets/audio/Race music.mp3") && !worker.includes("./assets/audio/Race music 2.mp3"), 'Large music tracks must not block service-worker installation or first launch');
 assert.ok(entry.includes("window.addEventListener('pointerdown', unlockTitleMusic, { capture: true })") && entry.includes("window.addEventListener('keydown', unlockTitleMusic, { capture: true })") && !entry.includes("unlockTitleMusic, { capture: true, once: true }"), 'Title music unlock must remain available after an early gesture until audio can be started');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
