@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { disposeTrafficVehicleInstance } from '../vehicles.js';
 import { getBumpJumpDestructionProfile } from './DestructionProfiles.js';
+import { createVehicleBreakup, updateVehicleBreakup, disposeVehicleBreakup } from './VehicleBreakup.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const RING_GEOMETRY = new THREE.TorusGeometry(1, 0.075, 8, 28);
@@ -74,9 +75,14 @@ export class BumpJumpDestructionController {
     const stomp = cause === 'stomp';
     const burstPosition = model.position.clone();
     burstPosition.y += Math.max(0.45, (vehicle.vehicleHeight || 1.4) * 0.42);
+    // Stage 4: passenger cars shed only modeled assemblies and real wheel pivots.
+    // Heavy vehicles remain on the whole-body foundation for their later stage.
+    const heavyTypes = new Set(['suv', 'pickup', 'box-truck', 'semi']);
+    const breakup = heavyTypes.has(vehicle.vehicleType) ? [] :
+      createVehicleBreakup(this.scene, model, vehicle.vehicleModelId, side);
     const wreck = this.free.pop() || {};
     Object.assign(wreck, {
-      vehicle, model, cause, elapsed: 0, duration: profile.duration,
+      vehicle, model, cause, elapsed: 0, duration: profile.duration, breakup,
       baseY: model.position.y, verticalVelocity: profile.lift,
       angularVelocityX: profile.pitchRate * (stomp ? -1 : 1),
       angularVelocityY: clamp((vehicle.physics?.spin || 0) * 0.35, -1.2, 1.2),
@@ -160,6 +166,7 @@ export class BumpJumpDestructionController {
       wreck.model.rotation.y += wreck.angularVelocityY * step;
       wreck.model.rotation.z += wreck.angularVelocityZ * step;
       this.updateImpactBurst(wreck.impactBurst, step);
+      updateVehicleBreakup(wreck.breakup, step);
       if (wreck.elapsed >= wreck.duration) this.releaseAt(i);
     }
   }
@@ -169,6 +176,7 @@ export class BumpJumpDestructionController {
     if (!wreck) return false;
     this.active.splice(index, 1);
     this.releaseImpactBurst(wreck.impactBurst);
+    disposeVehicleBreakup(wreck.breakup);
     if (wreck.model) {
       wreck.model.visible = false;
       this.scene.remove(wreck.model);
