@@ -4,7 +4,7 @@ Repository: `kvaldes84/Arcaderacer`
 Feature branch: `feature/bump-jump-destruction`
 Baseline branch: `main`
 Baseline commit: `474c92c62a4c9847d233c4edf53ddc33875328c0`
-Status: Stage 3 core foundation implemented; automated validation pending.
+Status: Stage 3 accepted after live review; Stage 4 ordinary passenger-car component breakup implemented and awaiting isolated preview acceptance.
 
 ## Authority and scope
 
@@ -125,16 +125,16 @@ At each required live-test gate, stop for the prompter's actual game test. If it
 - Stage 1: complete.
 - Stage 2: complete.
 - Feature branch created from main.
-- Stage 3 event/lifecycle/ownership implementation remains in open, unmerged PR #157.
+- Stage 3 event/lifecycle/ownership implementation remains in open, unmerged PR #157; all jump, camera, destruction-visibility and wheel/chassis live review items have now passed.
 - Added cause labels to existing destruction outcomes without changing their conditions.
 - Added one-time destruction capture, instance ownership transfer, a bounded wreck lifecycle, and initial class motion profiles.
 - Added targeted tests for duplicate capture, semi stomp exclusion, existing debris-hazard eligibility, ownership transfer, and shared/instance-owned resource cleanup.
 - Source validation passed, including JavaScript syntax, local imports and the full `npm test` suite.
 - App/game validation passed, including Playwright Chromium smoke tests that launched Cup, Endless and Bump & Jump without uncaught runtime errors.
 - The isolated preview is refreshed through PRs #159 and #161, both merged to `main`; direct GitHub Pages URL reachability is not independently confirmed.
-- No component breakup has been implemented yet. The current live gate is still ordinary-vehicle destruction readability; Stage 4 remains blocked.
+- Stage 4 ordinary passenger-car breakup is now implemented on the feature branch. The new live gate is the isolated preview review of detached parts, direction/readability and performance.
 - No clarification is currently required.
-- Next action: prompter live retest of the refreshed jump/camera and destruction presentation; do not begin Stage 4 until the gate passes.
+- Next action: prompter live review of Stage 4 passenger-car component breakup; do not proceed to Stage 5 until this gate passes.
 
 
 ## Live gate 1 — failed visual test and corrective pass
@@ -194,3 +194,36 @@ Automated validation:
 - Isolated preview PR #162 contains only `preview/bump-jump-destruction/src/vehicles.js`; its Source validation run 908 and App/game validation run 875 both passed. PR #162 merged to `main` as `99726050c16b143bd01d08103dd26b6fbc8a3f6b`; GitHub Pages build/deployment run 158 completed successfully.
 
 PR #157 remains open and unmerged. Next gate is a live preview retest confirming all four wheels follow the pitched body with visible suspension movement, while the previously accepted jump, camera and destruction behavior remain intact. Do not proceed to Stage 4 until that live gate passes.
+
+
+## Stage 3 acceptance — live review passed
+
+The prompter confirmed all remaining Stage 3 review items passed:
+- Two-second continuous jump arc.
+- Smooth transition into and out of the established jump camera view.
+- Visible destruction impact ring, flash, fragments and wreck motion.
+- All four player wheels follow the pitched chassis, with suspension movement and recovery.
+
+Stage 3 is accepted. PR #157 remains open and unmerged so the complete feature can continue through its staged release process.
+
+## Stage 4 — ordinary passenger-car component breakup
+
+Implemented on `feature/bump-jump-destruction`:
+- Added `src/bump-jump/VehicleBreakup.js`, a presentation-only component breakup helper.
+- On existing ordinary-car destruction outcomes, detach the two actual wheel pivots on the impact-facing side. The opposite wheel pair remains attached.
+- For the F40, detach only modeled front-bumper assemblies, rear-wing assemblies and side mirrors.
+- For the Mustang GT, detach only modeled front-bumper, rear-bumper, rear-wing and side-mirror assemblies.
+- Default and IROC use continuous body shells without modeled removable doors/hood panels; their actual wheel pivots detach, while the unified body remains intact.
+- SUVs, pickups, box trucks and semis are deliberately excluded from this stage and retain the existing whole-body presentation for their later stages. Bronco II is treated with the SUV/heavy-vehicle stage, not as a passenger coupe.
+- Detached assemblies receive bounded presentation-only ballistic motion, one bounce and damping. They have no gameplay collision and cannot affect the player, opponents, hazards or scoring.
+- Cleanup removes detached objects before the vehicle's instance-owned resources are disposed. Shared geometry/materials are not mutated or disposed.
+- Existing gameplay destruction causes remain authoritative. No new destruction condition, physics rule, collision envelope, spawn, scoring, enemy behavior or mode flow was added.
+
+Automated coverage:
+- Added per-model breakup checks for Default, IROC, F40 and Mustang.
+- Verified two impact-side wheels detach, separate F40/Mustang assemblies are included, detached motion remains finite, cleanup is deterministic, and an independent second vehicle instance remains unchanged.
+- Source validation run 912 passed, including syntax, local imports and the full self-check.
+- App/game validation run 879 passed, including the full regression suite and Chromium browser smoke test.
+- Low/High quality settings are unchanged; this stage keeps the core component set bounded and readable in both. Quality-specific detail/performance tuning remains part of Stage 9.
+
+The isolated preview is the next live gate. Test passenger-car destruction from both impact directions, with attention to detached wheels, F40/Mustang assemblies, and the previously accepted jump/camera/effect behavior. Production remains unchanged; Stage 5 is blocked until this gate passes.
