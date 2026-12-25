@@ -40,7 +40,8 @@
 - Baseline actual-device and visual browser playtests: not established.
 
 ## Preview deployment
-- Temporary GitHub Pages snapshot published at /preview/road-patterns/ through preview-only PR #152.
+- Temporary GitHub Pages snapshot published at https://kvaldes84.github.io/Arcaderacer/preview/road-patterns/ through preview-only PR #152.
+- Preview snapshot commit: 91a4a5ccc6a0a36f44915ba08b619c43ce646f88; Pages build/deployment run 51726484831 succeeded.
 - Preview snapshot adds no changes to the production game files at the site root and will be removed after live testing/release.
 - No Cloudflare services were used.
 
