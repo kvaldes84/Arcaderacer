@@ -188,7 +188,7 @@ try {
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
   await page.locator('#cup-route-start').click();
   await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
-  assert.match(await page.locator('#cup-countdown-tip').textContent(), /SURVIVE EACH HEAT/,
+  assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
 
   const state = await page.evaluate(async () => {
