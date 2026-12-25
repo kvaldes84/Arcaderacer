@@ -31,13 +31,13 @@
 - Stage 6 — Endless integration: implemented; seeded road path activates on Endless start, preserves the three-mile environment rotation, and blends adjacent environment weights across the 640 m approach/departure window. Node regression and Chromium browser tests passed; prompter confirmed the live test passed.
 - Stage 7 — Holistic polish and regression: complete; final source review and regression suite passed, including Bump & Jump path-override isolation.
 - Stage 8 — Release-candidate testing: complete; prompter confirmed Cup and Endless live acceptance tests passed.
-- Stage 9 — Production deployment: in progress.
+- Stage 9 — Production deployment: complete; PR #151 merged to main as a591740bc9bbbaa4eca81fff5f467a5fef7a6fed; GitHub Pages production deployment succeeded (run 51730930809). Temporary preview cleanup PR #156 merged as 1cd9e09331530b7a27ce9f96781629d0f65c870b; cleanup deployment succeeded (run 51731193515).
 
 ## Baseline test results
 - App and game validation: passed.
 - Source validation: passed.
 - GitHub Pages build/deployment: passed.
-- Baseline actual-device and visual browser playtests: not established.
+- Baseline actual-device frame-time measurements: not established; the prompter completed and passed the requested live gameplay acceptance checks.
 
 ## Preview deployment
 - Temporary GitHub Pages snapshot published at https://kvaldes84.github.io/Arcaderacer/preview/road-patterns/ through preview-only PR #152.
@@ -54,4 +54,4 @@
 
 ## Known limitations
 - No physical-device frame-time baseline is available.
-- Visual driving feel and long-session variety require live gameplay evaluation.
+- Cup and Endless visual/gameplay acceptance checks were completed and passed by the prompter. No physical-device frame-time baseline was collected.
