@@ -44,9 +44,9 @@ export class BumpJumpCamera {
     this.active = false;
   }
 
-  update(dt, jumpState, player, enemies, normalPose, reducedMotion = false) {
+  update(dt, jumpState, player, enemies, normalPose, _reducedMotion = false) {
     const safeDt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
-    if (!jumpState?.inAir || reducedMotion) {
+    if (!jumpState?.inAir) {
       if (this.active) {
         this.recoveryStart = {
           position: this.camera.position.clone(),
