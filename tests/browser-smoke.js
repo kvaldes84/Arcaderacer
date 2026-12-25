@@ -188,6 +188,8 @@ try {
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
   await page.locator('#cup-route-start').click();
   await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
+  assert.match(await page.locator('#cup-countdown-tip').textContent(), /SURVIVE EACH HEAT/,
+    'first-time Cup countdown should explain the championship objective');
 
   const state = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track] = await Promise.all([
@@ -218,6 +220,9 @@ try {
     'the shared vehicle selection should persist after reloading');
   await page.locator('#vehicle-showcase-back').click();
   await page.locator('#endless-button').click();
+  await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
+  assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ADD TIME/,
+    'first-time Endless entry should explain its time-extension loop');
   await page.waitForFunction(async () => {
     const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
     return !!getActiveRoadPatternPath();
@@ -247,6 +252,21 @@ try {
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
+  // Returning Endless players should keep immediate entry without repeating the intro.
+  await page.waitForSelector('#mode-intro.hidden', { timeout: 7000 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  await page.locator('#endless-button').click();
+  await page.waitForFunction(async () => {
+    const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
+    return !!getActiveRoadPatternPath();
+  }, null, { timeout: 10000 });
+  assert.equal(await page.locator('#mode-intro').isVisible(), false,
+    'returning Endless players should not see the first-run introduction');
+
   // Exercise Bump & Jump's real title-screen route as well. This verifies the
   // dedicated mode initializes in Chromium without changing Cup or Endless.
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -266,6 +286,9 @@ try {
     const difficulty = document.getElementById('bump-jump-difficulty');
     return location?.classList.contains('hidden') && difficulty?.dataset.stage === '1';
   }, null, { timeout: 15000 });
+  await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.locator('#bump-jump-tutorial-tag').textContent(), 'BUMP',
+    'first-time Bump & Jump should begin with one focused bump instruction');
   await page.waitForTimeout(750);
 
   await page.setViewportSize({ width: 390, height: 844 });
