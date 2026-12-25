@@ -23,6 +23,8 @@ assert.ok(cupHeat.includes('this.audio.preloadRaceMusic()'), 'Race tracks should
 assert.ok(gameSource.slice(gameSource.indexOf('  startEndless()'), gameSource.indexOf('  resetEndless()')).includes('this.audio.startRaceMusic()'), 'Endless music should start when the run begins');
 assert.ok(gameSource.slice(gameSource.indexOf('  startBumpJump()'), gameSource.indexOf('  resetBumpJump()')).includes('this.audio.startRaceMusic()'), 'Bump & Jump music should start when the run begins');
 assert.ok(gameSource.includes('this.audio.startMenuMusic();'), 'Menu music should be restored for menu and Cup result states');
+const returnToTitle = gameSource.slice(gameSource.indexOf('  returnToTitle()'), gameSource.indexOf('  startBumpJump()'));
+assert.ok(returnToTitle.includes('this.audio.setPaused(false)'), 'Quitting from pause should restore normal volume before returning to the title');
 assert.ok(pauseBlock.includes('this.audio.setPaused(true)'), 'Pausing should attenuate all audio without stopping music');
 assert.ok(!pauseBlock.includes('stopMusic'), 'Pausing must not stop music');
 assert.ok(resumeBlock.includes('this.audio.setPaused(false)'), 'Resuming should restore the prior audio level');

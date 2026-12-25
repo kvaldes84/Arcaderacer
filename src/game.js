@@ -688,6 +688,7 @@ export class Game {
 
   returnToTitle() {
     this.bumpJumpDriverBubble.clear();
+    this.audio.setPaused(false);
     this.audio.startMenuMusic();
     this.input.clear();
     this.cup = null;
