@@ -32,14 +32,13 @@
     <div class="gate-progress"><small>NEXT MARKER</small><div><i id="progress"></i></div><b id="next-mile">1.00 MI</b></div>
     <div id="popup"></div>
     <div id="elimination-toast" aria-live="polite"></div>
+    <div id="mode-intro" class="mode-intro hidden" role="status" aria-live="polite"></div>
     <div id="jump-indicator" class="jump-indicator" role="status" aria-live="polite">BUILD SPEED</div>
     <div id="bump-jump-difficulty" class="bump-jump-difficulty" role="status" aria-live="off">STAGE 1/5 · NEXT IN 1.70 MI</div>
     <div id="bump-jump-rear-warning" class="bump-jump-rear-warning hidden" role="status" aria-live="polite">REAR THREAT · CENTER</div>
-    <div id="bump-jump-tutorial" class="bump-jump-tutorial hidden" aria-label="First mile instructions">
-      <div class="tutorial-heading">FIRST MILE · LEARN THE ROAD</div>
-      <div class="tutorial-rule"><b class="tutorial-bump">BUMP</b><span>Hit rival cars to knock them away.</span></div>
-      <div class="tutorial-rule"><b class="tutorial-jump">JUMP</b><span>Clear debris by jumping over it.</span></div>
-      <div class="tutorial-rule"><b class="tutorial-avoid">AVOID</b><span>Never hit a semi's rear bumper.</span></div>
+    <div id="bump-jump-tutorial" class="bump-jump-tutorial hidden" role="status" aria-live="polite" aria-atomic="true" aria-label="First mile instructions">
+      <div class="tutorial-heading">FIRST MILE · TIP 1/3</div>
+      <div class="tutorial-rule"><b id="bump-jump-tutorial-tag" class="tutorial-bump" data-tutorial-tag>BUMP</b><span id="bump-jump-tutorial-copy" data-tutorial-copy>SIDE-SWIPE RIVALS TO KNOCK THEM AWAY.</span></div>
     </div>
     <div id="locked-in-indicator" class="locked-in-indicator hidden" role="status" aria-live="polite">LOCKED IN +1%</div>
     <div id="locked-in-fx" aria-hidden="true"></div>
@@ -350,7 +349,7 @@
   <div id="high-score-toast" role="status" aria-live="polite"></div>
 
   <div id="cup-countdown" class="screen hidden" aria-live="assertive">
-    <div><small id="cup-countdown-label">HEAT 1 / 3</small><h2 id="countdown-value">3</h2></div>
+    <div><small id="cup-countdown-label">HEAT 1 / 3</small><h2 id="countdown-value">3</h2><p id="cup-countdown-tip" class="countdown-tip hidden" aria-live="polite"></p></div>
   </div>
 
   <div id="cup-screen" class="screen hidden" role="dialog" aria-modal="true">
@@ -377,6 +376,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=31"></script>
+<script type="module" src="./src/main.js?v=32"></script>
 </body>
 </html>
