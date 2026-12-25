@@ -12,7 +12,9 @@ export class HighScoresController {
     this.initials = [0, 0, 0];
     this.activeLetter = 0;
     this.pendingRun = null;
-    this.returnScreen = null;
+    this.initialsReturnScreen = null;
+    this.boardReturnScreen = 'start';
+    this.onRunStatusChange = null;
     try { this.highlightedId = localStorage.getItem('neon-run-high-score-last-entry') || null; }
     catch { this.highlightedId = null; }
     this.statusText = '';
@@ -62,8 +64,11 @@ export class HighScoresController {
   get isInitialsOpen() { return this.initialsOpen; }
 
   open() {
+    this.boardReturnScreen = ['results-screen', 'start'].find(id =>
+      !$(id).classList.contains('hidden')
+    ) || 'start';
     this.active = true;
-    $('start').classList.add('hidden');
+    $(this.boardReturnScreen).classList.add('hidden');
     $('high-scores').classList.remove('hidden');
     this.render();
     // The menu is usable immediately. Network refresh and queue retries never
@@ -75,8 +80,11 @@ export class HighScoresController {
     if (this.initialsOpen) return this.cancelInitials();
     this.active = false;
     $('high-scores').classList.add('hidden');
-    $('start').classList.remove('hidden');
-    $('high-scores-button').focus?.({ preventScroll: true });
+    const returnScreen = this.boardReturnScreen || 'start';
+    $(returnScreen).classList.remove('hidden');
+    const returnControl = returnScreen === 'results-screen'
+      ? $('results-high-scores') : $('high-scores-button');
+    returnControl.focus?.({ preventScroll: true });
   }
 
   async refresh() {
@@ -87,6 +95,12 @@ export class HighScoresController {
       if (retry.accepted > 0) {
         this.highlightEntry(retry.entries[retry.entries.length - 1]);
         this.statusText = retry.accepted + ' QUEUED SCORE' + (retry.accepted === 1 ? '' : 'S') + ' SUBMITTED';
+        if (this.boardReturnScreen === 'results-screen') {
+          this.onRunStatusChange?.({
+            state: 'accepted',
+            message: retry.accepted + ' QUEUED SCORE' + (retry.accepted === 1 ? '' : 'S') + ' SUBMITTED'
+          });
+        }
         this.render();
       }
     }
@@ -158,14 +172,24 @@ export class HighScoresController {
     table.append(head, body);
   }
 
+  publishRunStatus(state, message) {
+    const status = { state, message };
+    this.onRunStatusChange?.(status);
+    this.showToast(message);
+  }
+
   offerRun(run) {
-    if (!this.service.configured || !run) return;
+    if (!run) return;
+    if (!this.service.configured) {
+      this.publishRunStatus('unavailable', 'GLOBAL LEADERBOARD UNAVAILABLE');
+      return;
+    }
     if (!this.service.isValidRun(run)) {
-      this.showToast('SCORE COULD NOT BE VERIFIED');
+      this.publishRunStatus('rejected', 'SCORE COULD NOT BE VERIFIED');
       return;
     }
     if (!this.service.qualifies(run.mode, run.score, run.distanceMeters)) {
-      this.showToast('NOT IN THE TOP 10');
+      this.publishRunStatus('not-qualified', 'NOT IN THE TOP 10');
       return;
     }
     this.pendingRun = {
@@ -175,10 +199,11 @@ export class HighScoresController {
     };
     this.initials = [0, 0, 0];
     this.activeLetter = 0;
-    this.returnScreen = ['over', 'bump-jump-over', 'cup-screen'].find(id =>
+    this.initialsReturnScreen = ['results-screen', 'cup-screen'].find(id =>
       !$(id).classList.contains('hidden')
     ) || 'start';
-    $(this.returnScreen).classList.add('hidden');
+    $(this.initialsReturnScreen).classList.add('hidden');
+    this.publishRunStatus('entry', 'TOP 10 QUALIFIED · ENTER INITIALS');
     this.initialsOpen = true;
     $('high-score-initials').classList.remove('hidden');
     this.renderInitials();
@@ -219,8 +244,10 @@ export class HighScoresController {
     if (!this.initialsOpen) return;
     this.initialsOpen = false;
     $('high-score-initials').classList.add('hidden');
-    if (this.returnScreen) $(this.returnScreen).classList.remove('hidden');
+    if (this.initialsReturnScreen) $(this.initialsReturnScreen).classList.remove('hidden');
+    this.initialsReturnScreen = null;
     this.pendingRun = null;
+    this.publishRunStatus('cancelled', 'ENTRY CANCELLED · SCORE NOT SUBMITTED');
   }
 
   submitInitials() {
@@ -229,16 +256,26 @@ export class HighScoresController {
     this.service.queueSubmission(entry);
     this.initialsOpen = false;
     $('high-score-initials').classList.add('hidden');
-    if (this.returnScreen) $(this.returnScreen).classList.remove('hidden');
+    if (this.initialsReturnScreen) $(this.initialsReturnScreen).classList.remove('hidden');
+    this.initialsReturnScreen = null;
     this.pendingRun = null;
-    this.showToast('SCORE QUEUED · SUBMITTING');
+    this.publishRunStatus('queued', 'SCORE QUEUED · SUBMITTING');
     // Submit in the background after the entry is safely queued locally.
     void this.service.retryQueued({ force: true }).then(result => {
-      if (result.accepted > 0) {
-        this.highlightEntry(result.entries[result.entries.length - 1]);
-        this.showToast('GLOBAL SCORE SAVED');
-      } else if (this.service.readQueue().length) this.showToast('SCORE QUEUED · WILL RETRY');
-      else this.showToast('SCORE NOT ACCEPTED');
+      const accepted = result.entries.find(item =>
+        item.mode === entry.mode && item.initials === entry.initials && item.score === entry.score
+      );
+      const queued = this.service.readQueue().some(item =>
+        item.mode === entry.mode && item.initials === entry.initials && item.score === entry.score
+      );
+      if (accepted) {
+        this.highlightEntry(accepted);
+        this.publishRunStatus('accepted', 'GLOBAL SCORE SAVED');
+      } else if (queued) {
+        this.publishRunStatus('queued', 'SCORE QUEUED · WILL RETRY');
+      } else {
+        this.publishRunStatus('rejected', 'SCORE NOT ACCEPTED');
+      }
     });
   }
 

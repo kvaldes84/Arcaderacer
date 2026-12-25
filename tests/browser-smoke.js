@@ -155,21 +155,172 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'vehicle-selection-button',
     'closing the Garage should restore focus to its opening action');
 
-  // Exercise the actual Cup results presentation and its keyboard exit behavior.
+  // Exercise all three shared result variants, their actions, and keyboard exit.
   await page.evaluate(async () => {
     const { ScreenManager } = await import('/src/ui/ScreenManager.js');
     const screens = new ScreenManager();
-    screens.showFinalResult([
-      { id: 'player', name: 'PLAYER', total: 24 },
-      { id: 'rival-1', name: 'RIVAL 1', total: 18 },
-      { id: 'rival-2', name: 'RIVAL 2', total: 12 },
-      { id: 'rival-3', name: 'RIVAL 3', total: 6 },
-      { id: 'rival-4', name: 'RIVAL 4', total: 0 }
-    ], 1, () => {});
+    window.__resultActions = [];
+    screens.showEndlessOver(1200, 1.25, { best: 1200, isNewBest: false }, {
+      onReplay: () => window.__resultActions.push('endless-replay'),
+      onMainMenu: () => window.__resultActions.push('main-menu'),
+      onHighScores: () => window.__resultActions.push('high-scores')
+    });
+    window.__resultScreens = screens;
   });
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'results-primary',
+    'opening shared results should focus the primary replay action');
+  assert.equal(await page.locator('#results-primary').textContent(), 'DRIVE AGAIN');
+  assert.equal(await page.locator('#results-secondary').textContent(), 'MAIN MENU');
+  await page.locator('#results-primary').click();
+  assert.deepEqual(await page.evaluate(() => window.__resultActions), ['endless-replay'],
+    'Endless replay action should invoke the configured handler');
+
+  await page.evaluate(() => window.__resultScreens.showBumpJumpOver(
+    900, 0.9, { best: 900, isNewBest: true }, 'SEMI', {
+      onReplay: () => window.__resultActions.push('bump-replay'),
+      onMainMenu: () => window.__resultActions.push('main-menu'),
+      onHighScores: () => window.__resultActions.push('high-scores')
+    }
+  ));
+  assert.equal(await page.locator('#results-title').textContent(), 'SEMI IMPACT',
+    'Bump & Jump results should preserve the crash cause');
+  assert.match(await page.locator('#results-personal-best').textContent(), /NEW PERSONAL BEST/);
+  await page.locator('#results-primary').click();
+  await page.locator('#results-secondary').click();
+  assert.deepEqual(await page.evaluate(() => window.__resultActions), ['endless-replay', 'bump-replay', 'main-menu'],
+    'Bump & Jump should expose working replay and Main Menu actions');
+
+  await page.evaluate(() => window.__resultScreens.showRanking({
+    heat: 1,
+    order: [
+      { id: 'player', name: 'YOU', place: 2, cause: 'OUT', marker: 3 },
+      { id: 'rival-1', name: 'RIVAL', place: 1, cause: 'WIN' }
+    ]
+  }, [
+    { id: 'player', heatPoints: [4], total: 4 },
+    { id: 'rival-1', heatPoints: [5], total: 5 }
+  ], () => {}, () => window.__resultActions.push('cup-menu')));
   await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'cup-screen-next',
-    'opening a results screen should establish focus on its primary action');
+  assert.equal(await page.locator('#cup-screen-menu').isVisible(), true,
+    'Cup heat results should expose a direct Main Menu action');
+  assert.equal(await page.locator('#cup-screen-content th').count(), 5,
+    'Cup heat results should combine finish order, heat points and cumulative points');
+  await page.locator('#cup-screen-menu').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-menu');
+
+  await page.evaluate(() => window.__resultScreens.showFinalResult({
+    playerPlace: 1,
+    standings: [
+      { id: 'player', name: 'PLAYER', total: 15 },
+      { id: 'rival-1', name: 'RIVAL 1', total: 12 },
+      { id: 'rival-2', name: 'RIVAL 2', total: 9 },
+      { id: 'rival-3', name: 'RIVAL 3', total: 6 },
+      { id: 'rival-4', name: 'RIVAL 4', total: 3 }
+    ],
+    heats: [1, 2, 3].map((heat, index) => ({
+      heat,
+      result: { order: [{ id: 'player', place: index === 1 ? 2 : 1 }] },
+      points: { player: index === 1 ? 4 : 5 }
+    }))
+  }, { best: 15, isNewBest: true }, {
+    onReplay: () => window.__resultActions.push('cup-replay'),
+    onMainMenu: () => window.__resultActions.push('main-menu'),
+    onHighScores: () => window.__resultActions.push('high-scores')
+  }));
+  assert.equal(await page.locator('#results-title').textContent(), '1ST PLACE');
+  assert.equal(await page.locator('#results-content .results-table-section').count(), 2,
+    'Cup final results should include heat outcomes and final standings');
+  assert.equal(await page.locator('#results-high-scores').textContent(), 'HIGH SCORES');
+  await page.locator('#results-primary').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-replay',
+    'Cup championship results should expose a replay action');
+  await page.locator('#results-secondary').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'main-menu',
+    'Cup championship results should expose a Main Menu action');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+
+  // Verify initials entry, cancellation, leaderboard outcomes and return-to-results.
+  await page.evaluate(async () => {
+    const { HighScoresController } = await import('/src/high-scores/HighScoresController.js');
+    const service = {
+      configured: true,
+      failSubmission: false,
+      qualified: true,
+      valid: true,
+      queue: [],
+      isValidRun() { return this.valid; },
+      qualifies() { return this.qualified; },
+      queueSubmission(entry) { this.queue.push(entry); },
+      readQueue() { return this.queue; },
+      async retryQueued() {
+        if (this.failSubmission) return { accepted: 0, entries: [] };
+        const entries = this.queue.splice(0);
+        return { accepted: entries.length, entries };
+      },
+      getCache() { return null; },
+      getBoards() { return { ELIMINATION_CUP: [], ENDLESS: [], BUMP_JUMP: [] }; },
+      async fetchBoards() {
+        return { configured: true, available: true, cached: false, boards: this.getBoards() };
+      }
+    };
+    const controller = new HighScoresController(service);
+    controller.onRunStatusChange = status => {
+      window.__leaderboardStatus = status;
+      window.__resultScreens.setLeaderboardStatus(status);
+    };
+    window.__scoreController = controller;
+    window.__scoreService = service;
+    window.__resultScreens.showEndlessOver(1200, 1.25, { best: 1200, isNewBest: false }, {
+      onReplay: () => {},
+      onMainMenu: () => {},
+      onHighScores: () => controller.open()
+    });
+    controller.offerRun({ mode: 'ENDLESS', score: 1200, distanceMeters: 2000 });
+  });
+  await page.waitForSelector('#high-score-initials:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => window.__leaderboardStatus?.state), 'entry',
+    'a qualifying score should clearly open initials entry');
+  await page.locator('#high-score-initials-cancel').click();
+  assert.equal(await page.evaluate(() => window.__leaderboardStatus?.state), 'cancelled',
+    'cancelling initials should be communicated on the result screen');
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+
+  await page.locator('#results-high-scores').click();
+  await page.waitForSelector('#high-scores:not(.hidden)', { timeout: 5000 });
+  await page.evaluate(() => window.__scoreController.close());
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'results-high-scores',
+    'closing High Scores should return to the exact result screen and restore focus');
+
+  await page.evaluate(() => {
+    window.__scoreService.failSubmission = true;
+    window.__scoreController.offerRun({ mode: 'ENDLESS', score: 1201, distanceMeters: 2000 });
+  });
+  await page.waitForSelector('#high-score-initials:not(.hidden)', { timeout: 5000 });
+  for (let i = 0; i < 3; i++) await page.locator('#high-score-initials-confirm').click();
+  await page.waitForFunction(() => window.__leaderboardStatus?.state === 'queued', null, { timeout: 5000 });
+  assert.match(await page.locator('#results-leaderboard-status').textContent(), /WILL RETRY/,
+    'network failure should leave a persistent queued status without blocking results');
+
+  await page.evaluate(() => {
+    window.__scoreService.failSubmission = false;
+    window.__scoreController.offerRun({ mode: 'ENDLESS', score: 1202, distanceMeters: 2000 });
+  });
+  await page.waitForSelector('#high-score-initials:not(.hidden)', { timeout: 5000 });
+  for (let i = 0; i < 3; i++) await page.locator('#high-score-initials-confirm').click();
+  await page.waitForFunction(() => window.__leaderboardStatus?.state === 'accepted', null, { timeout: 5000 });
+  assert.match(await page.locator('#results-leaderboard-status').textContent(), /GLOBAL SCORE SAVED/,
+    'successful submission should be reflected persistently on the result screen');
+
+  await page.evaluate(() => {
+    window.__scoreService.qualified = false;
+    window.__scoreController.offerRun({ mode: 'ENDLESS', score: 100, distanceMeters: 2000 });
+  });
+  assert.equal(await page.evaluate(() => window.__leaderboardStatus?.state), 'not-qualified',
+    'a score outside the top ten should have an explicit result status');
+  await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 

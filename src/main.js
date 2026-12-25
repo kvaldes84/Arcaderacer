@@ -84,6 +84,7 @@ async function boot() {
   window.addEventListener('keydown', unlockTitleMusic, { capture: true });
   const highScores = new HighScoresController();
   game.onRunEnd = run => highScores.offerRun(run);
+  highScores.onRunStatusChange = status => hud.setLeaderboardStatus(status);
   // Load the three independent global boards before the first run can finish.
   void highScores.refresh();
   const $ = id => document.getElementById(id);
@@ -264,8 +265,7 @@ async function boot() {
     }
     // Escape from a completed result is an intentional return to the title;
     // an active race is always paused above rather than discarded.
-    if (!$('over').classList.contains('hidden') ||
-        !$('bump-jump-over').classList.contains('hidden') ||
+    if (!$('results-screen').classList.contains('hidden') ||
         !$('cup-screen').classList.contains('hidden')) {
       game.returnToTitle();
       $('start-button').focus?.({ preventScroll: true });
@@ -464,6 +464,15 @@ async function boot() {
     }
   }
 
+  game.onResultsReplay = mode => startGame($('results-primary'), mode);
+  game.onResultsMainMenu = () => {
+    game.returnToTitle();
+    last = performance.now();
+    accumulator = 0;
+    $('start-button').focus?.({ preventScroll: true });
+  };
+  game.onResultsHighScores = () => highScores.open();
+
   const locationDetails = [
     { id: 'coast', name: 'COAST', description: 'Sunlit shoreline roads, open water and rugged coastal edges.', landmark: 'THE PACIFIC COAST' },
     { id: 'desert', name: 'DESERT', description: 'Wide-open desert highways framed by red rock mesas and dry country.', landmark: 'RED ROCK COUNTRY' },
@@ -639,9 +648,6 @@ async function boot() {
   $('start-button').addEventListener('click', openCupRoutePreview);
   $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
   $('bump-jump-button').addEventListener('click', () => openLocationSelection('BUMP_JUMP'));
-  $('bump-jump-restart').addEventListener('click', () => startGame($('bump-jump-restart'), 'BUMP_JUMP'));
-  $('bump-jump-title').addEventListener('click', () => game.returnToTitle());
-  $('restart').addEventListener('click', () => startGame($('restart'), 'ENDLESS'));
   $('pause').addEventListener('click', () => {
     if (game.mode === 'running') {
       pauseNotice.textContent = '';

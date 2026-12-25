@@ -280,28 +280,20 @@
     </div>
   </div>
 
-  <div id="over" class="screen hidden">
-    <div>
-      <small>THE ROAD CAN WAIT</small><h2>TIME'S UP</h2>
-      <section>
-        <p>FINAL SCORE<strong id="final-score">0</strong></p>
-        <p>DISTANCE<strong id="final-distance">0.00 MI</strong></p>
-        <p>BEST SCORE<strong id="best-score">0</strong></p>
-      </section>
-      <button id="restart">DRIVE AGAIN</button>
-    </div>
-  </div>
-
-  <div id="bump-jump-over" class="screen hidden">
-    <div>
-      <small>RUN OVER</small><h2 id="bump-jump-over-title">RUN OVER</h2>
-      <section>
-        <p>FINAL SCORE<strong id="bump-jump-final-score">0</strong></p>
-        <p>DISTANCE<strong id="bump-jump-final-distance">0.00 MI</strong></p>
-        <p>BEST SCORE<strong id="bump-jump-best-score">0</strong></p>
-      </section>
-      <button id="bump-jump-restart">RUN AGAIN</button>
-      <button id="bump-jump-title" class="secondary-button">MAIN MENU</button>
+  <div id="results-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="results-title">
+    <div class="results-panel">
+      <small id="results-kicker">RACE COMPLETE</small>
+      <h2 id="results-title">TIME'S UP</h2>
+      <p id="results-subtitle"></p>
+      <div id="results-metrics" class="results-metrics"></div>
+      <p id="results-personal-best" class="results-personal-best"></p>
+      <div id="results-content" class="results-content"></div>
+      <p id="results-leaderboard-status" class="results-leaderboard-status" role="status" aria-live="polite">CHECKING LEADERBOARD STATUS…</p>
+      <div class="results-actions">
+        <button id="results-primary">PLAY AGAIN</button>
+        <button id="results-secondary" class="secondary-button">MAIN MENU</button>
+        <button id="results-high-scores" class="secondary-button">HIGH SCORES</button>
+      </div>
     </div>
   </div>
 
@@ -358,7 +350,7 @@
       <h2 id="cup-screen-title">Win!</h2>
       <p id="cup-screen-subtitle"></p>
       <div id="cup-screen-content"></div>
-      <button id="cup-screen-next">CONTINUE</button>
+      <div class="cup-screen-actions"><button id="cup-screen-next">CONTINUE</button><button id="cup-screen-menu" class="secondary-button hidden">MAIN MENU</button></div>
     </div>
   </div>
 
@@ -376,6 +368,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=32"></script>
+<script type="module" src="./src/main.js?v=33"></script>
 </body>
 </html>
