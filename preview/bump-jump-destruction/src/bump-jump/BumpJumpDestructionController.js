@@ -9,6 +9,7 @@ const FLASH_GEOMETRY = new THREE.SphereGeometry(1, 12, 8);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.16, 0);
 const SHARD_COUNT = 7;
 const CAMERA_FOCUS_SECONDS = 0.82;
+const DEFERRED_HEAVY_TYPES = new Set(['suv', 'pickup']);
 
 /** Presentation-only ownership for vehicles already destroyed by gameplay. */
 export class BumpJumpDestructionController {
@@ -22,7 +23,8 @@ export class BumpJumpDestructionController {
     this.cameraFocusRemaining = 0;
   }
 
-  createImpactBurst(position) {
+  createImpactBurst(position, vehicleType = '') {
+    const impactScale = vehicleType === 'semi' ? 1.55 : vehicleType === 'box-truck' ? 1.28 : 1;
     const group = new THREE.Group();
     group.position.copy(position);
     const ringMaterial = new THREE.MeshBasicMaterial({
@@ -39,17 +41,17 @@ export class BumpJumpDestructionController {
     });
     const ring = new THREE.Mesh(RING_GEOMETRY, ringMaterial);
     ring.rotation.x = Math.PI / 2;
-    ring.scale.setScalar(0.16);
+    ring.scale.setScalar(0.16 * impactScale);
     const flash = new THREE.Mesh(FLASH_GEOMETRY, flashMaterial);
-    flash.scale.setScalar(0.22);
+    flash.scale.setScalar(0.22 * impactScale);
     group.add(ring, flash);
     const shards = [];
     for (let i = 0; i < SHARD_COUNT; i++) {
       const shard = new THREE.Mesh(SHARD_GEOMETRY, shardMaterial);
       const angle = (Math.PI * 2 * i) / SHARD_COUNT;
-      const speed = 2.6 + (i % 3) * 0.65;
-      shard.position.set(Math.cos(angle) * 0.18, 0.25 + (i % 2) * 0.12,
-        Math.sin(angle) * 0.18);
+      const speed = (2.6 + (i % 3) * 0.65) * impactScale;
+      shard.position.set(Math.cos(angle) * 0.18 * impactScale, 0.25 * impactScale + (i % 2) * 0.12,
+        Math.sin(angle) * 0.18 * impactScale);
       group.add(shard);
       shards.push({
         mesh: shard, vx: Math.cos(angle) * speed,
@@ -57,7 +59,7 @@ export class BumpJumpDestructionController {
       });
     }
     this.scene.add(group);
-    return { group, ring, flash, shards, ringMaterial, flashMaterial, shardMaterial, elapsed: 0 };
+    return { group, ring, flash, shards, ringMaterial, flashMaterial, shardMaterial, elapsed: 0, impactScale };
   }
 
   capture(vehicle, cause = vehicle?.bumpJumpDestructionCause || 'unknown') {
@@ -75,11 +77,10 @@ export class BumpJumpDestructionController {
     const stomp = cause === 'stomp';
     const burstPosition = model.position.clone();
     burstPosition.y += Math.max(0.45, (vehicle.vehicleHeight || 1.4) * 0.42);
-    // Stage 4: passenger cars shed only modeled assemblies and real wheel pivots.
-    // Heavy vehicles remain on the whole-body foundation for their later stage.
-    const heavyTypes = new Set(['suv', 'pickup', 'box-truck', 'semi']);
-    const breakup = heavyTypes.has(vehicle.vehicleType) ? [] :
-      createVehicleBreakup(this.scene, model, vehicle.vehicleModelId, side);
+    // Passenger cars, box trucks and semis use model-specific breakup.
+    // SUVs and pickups remain deferred to their dedicated heavy-vehicle stage.
+    const breakup = DEFERRED_HEAVY_TYPES.has(vehicle.vehicleType) ? [] :
+      createVehicleBreakup(this.scene, model, vehicle.vehicleModelId || vehicle.vehicleType, side);
     const wreck = this.free.pop() || {};
     Object.assign(wreck, {
       vehicle, model, cause, elapsed: 0, duration: profile.duration, breakup,
@@ -87,7 +88,7 @@ export class BumpJumpDestructionController {
       angularVelocityX: profile.pitchRate * (stomp ? -1 : 1),
       angularVelocityY: clamp((vehicle.physics?.spin || 0) * 0.35, -1.2, 1.2),
       angularVelocityZ: profile.rollRate * side, damping: profile.damping,
-      impactBurst: this.createImpactBurst(burstPosition)
+      impactBurst: this.createImpactBurst(burstPosition, vehicle.vehicleType)
     });
 
     vehicle.bumpJumpDestructionTransferred = true;
@@ -117,9 +118,9 @@ export class BumpJumpDestructionController {
     if (!burst) return;
     burst.elapsed += dt;
     const progress = clamp(burst.elapsed / 0.62, 0, 1);
-    burst.ring.scale.setScalar(0.16 + progress * 3.1);
+    burst.ring.scale.setScalar((0.16 + progress * 3.1) * burst.impactScale);
     burst.ringMaterial.opacity = 0.95 * (1 - progress);
-    burst.flash.scale.setScalar(0.22 + progress * 1.8);
+    burst.flash.scale.setScalar((0.22 + progress * 1.8) * burst.impactScale);
     burst.flashMaterial.opacity = 0.9 * (1 - progress);
     for (const shard of burst.shards) {
       shard.mesh.position.x += shard.vx * dt;
