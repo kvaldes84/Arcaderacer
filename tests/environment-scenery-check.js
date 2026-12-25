@@ -183,6 +183,8 @@ assert.ok(Math.abs(cityBlockMatrix.elements[13] - cityBlockHeight / 2 - cityBloc
 scenery.update(firstCityBlockZ + 101, 3);
 assert.ok(city.cityBlocks.props[0].z > firstCityBlockZ,
   'city buildings recycle ahead of the player without accumulating objects');
+assert.equal(city.cityBlocks.nextIndex, 1,
+  'city recycling advances only the next expired instance instead of scanning the full pool');
 
 // Restore the snow environment before checking road-path alignment below.
 scenery.setEnvironment(4, 4000);
@@ -201,9 +203,13 @@ const initialZ = scenery.props[0].z;
 scenery.update(initialZ + 101, scenery.activeIndex);
 assert.equal(scenery.props[0].z - scenery.props[179].z, 19,
   'recycled first prop remains evenly spaced after the final prop');
+assert.equal(scenery.nextPropIndex, 1,
+  'scenery recycling advances its cursor only after a prop expires');
 scenery.update(initialZ + scenery.ringLength * 2 + 150, scenery.activeIndex);
 assert.ok(scenery.props[0].z >= initialZ + scenery.ringLength * 2,
   'large distance advances recycle props until they are ahead of the player');
+assert.equal(scenery.nextPropIndex, 0,
+  'large distance jumps safely re-seed the ring and reset its cursor');
 
 const trackSource = readFileSync(new URL('../src/track.js', import.meta.url), 'utf8');
 assert.match(trackSource, /this\.moon\.position\.set\(0, 90, 1600\)/,

@@ -2179,9 +2179,11 @@ function checkBumpJumpPresentation() {
   assert.match(gameSource, /bumpJumpCamera\.interrupt\(\)/);
   assert.match(gameSource, /barrierImpactSerial !== barrierImpactBefore && !jumpMotion\.inAir/);
   assert.match(gameSource, /bottomHeight: jumpMotion\.height/);
-  assert.match(gameSource, /setJumpMotionBlur\?\./);
+  assert.doesNotMatch(gameSource, /setJumpMotionBlur|jumpBlurForeground/,
+    'Bump & Jump keeps its camera choreography without the costly blur feature');
   const rendererSource = readFileSync('src/renderer.js', 'utf8');
-  assert.match(rendererSource, /jumpBlurForeground/);
+  assert.doesNotMatch(rendererSource, /WebGLRenderTarget|jumpMotionBlur/,
+    'the standard renderer no longer allocates or executes multi-pass jump blur');
 }
 function checkBumpJumpLandingInteractions() {
   const interactions = new BumpJumpInteractions();
