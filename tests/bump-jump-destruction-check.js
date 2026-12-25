@@ -203,11 +203,18 @@ function checkPlayerCrashPresentation() {
     );
     assert.equal(new Set(shardDirections).size, 12,
       id + ' spreads player impact fragments across twelve distinct directions');
+    assert.equal(playerController.active[0].impactBurst.sparks.length, 14,
+      id + ' receives a separate fourteen-spark impact spray');
+    assert.equal(playerController.active[0].impactBurst.smoke.length, 3,
+      id + ' receives a three-puff smoke burst');
     assert.ok(playerController.active[0].breakup.length >= 2,
       id + ' detaches supported real components or wheel assemblies');
     playerController.update(0.05);
     assert.ok(Number.isFinite(wreck.position.y) &&
       Number.isFinite(wreck.rotation.z), id + ' player wreck motion remains finite');
+    assert.ok(playerController.active[0].impactBurst.sparkMaterial.opacity < 1 &&
+      playerController.active[0].impactBurst.smokeMaterial.opacity < 0.34,
+      id + ' sparks and smoke fade cleanly during the impact sequence');
     playerController.reset();
     assert.equal(scene.children.includes(wreck), false,
       id + ' crash instance is removed during deterministic cleanup');
