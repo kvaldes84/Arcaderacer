@@ -120,7 +120,7 @@ export class BumpJumpInteractions {
       }
     }
 
-    // Debris can also take out a road-level NPC. Semis are exempt.
+    // Debris can also take out road-level NPCs, including semi-trucks.
     for (const hazard of hazards) {
       if (hazard.bumpJumpActive === false || hazard.bumpJumpDestroyed ||
           hazard.bumpJumpCleared) continue;
