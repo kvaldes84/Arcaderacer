@@ -12,7 +12,7 @@ function makeEnemy(vehicleType, model, id) {
   scene.add(model);
   return {
     id, vehicleType, vehicleModelId: vehicleType, model,
-    speed: 30, z: 100, lane: 0,
+    speed: 30, z: 100, lane: 0, vehicleHeight: 1.5,
     physics: { lateralVelocity: 2, spin: 0.2 },
     bumpJumpActive: false, bumpJumpDestroyed: true
   };
@@ -42,8 +42,18 @@ assert.equal(enemyA.bumpJumpDestructionTransferred, true);
 assert.equal(trafficA.visible, true, 'captured wreck becomes visible after gameplay hid it');
 assert.equal(trafficA.userData.shadow.visible, false);
 assert.equal(trafficA.userData.jumpTarget.visible, false);
+assert.equal(controller.activeCount, 1);
 assert.equal(controller.capture(enemyA, 'stomp'), false,
   'a destruction event must be captured only once');
+
+const focusAtStart = controller.getCameraFocus();
+assert.ok(focusAtStart, 'a destruction event requests a temporary camera focus');
+assert.equal(focusAtStart.position.y > trafficA.position.y, true);
+assert.equal(focusAtStart.weight, 0, 'camera focus eases in instead of snapping');
+const impactBurst = controller.active[0].impactBurst;
+assert.equal(scene.children.includes(impactBurst.group), true,
+  'a bright impact burst is added to the scene with the wreck');
+const initialRingScale = impactBurst.ring.scale.x;
 
 const enemyField = new BumpJumpEnemies([], scene);
 enemyField.pool.push(enemyA);
@@ -58,6 +68,10 @@ assert.equal(trafficA.userData.bumpJumpOwnedResources.disposed, undefined,
 controller.update(0.05);
 assert.ok(Number.isFinite(trafficA.position.y));
 assert.ok(Number.isFinite(trafficA.rotation.z));
+assert.ok(impactBurst.ring.scale.x > initialRingScale,
+  'the impact ring visibly expands during the animation');
+assert.ok(controller.getCameraFocus().weight > 0,
+  'camera focus eases toward the wreck over multiple frames');
 
 const semiStompModel = createTrafficVehicle(7, 0xe3e8ec);
 const semiStomp = makeEnemy('semi', semiStompModel, 'semi-stomp');
@@ -81,9 +95,12 @@ assert.equal(controller.capture(customEnemy, 'stomp'), true);
 
 controller.reset();
 assert.equal(controller.activeCount, 0);
+assert.equal(controller.getCameraFocus(), null);
 assert.equal(scene.children.includes(trafficA), false);
 assert.equal(scene.children.includes(semiDebrisModel), false);
 assert.equal(scene.children.includes(customA), false);
+assert.equal(scene.children.includes(impactBurst.group), false,
+  'reset removes temporary impact effects as well as wreck models');
 assert.ok(ownedGeometryDisposals > 0,
   'instance-owned custom geometry should be disposed after wreck cleanup');
 assert.equal(sharedGeometryDisposals, 0,
@@ -99,4 +116,4 @@ disposeTrafficVehicleInstance(semiStompModel);
 disposeTrafficVehicleInstance(trafficB);
 disposeTrafficVehicleInstance(customB);
 
-console.log('Bump & Jump destruction foundation checks passed.');
+console.log('Bump & Jump destruction visibility checks passed.');
