@@ -1101,7 +1101,9 @@ export class Game {
     });
     wreckModel.position.set(
       roadX(this.distance) + (this.physics?.lateral || 0),
-      roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET + (this.bumpJumpJump?.height || 0),
+      roadY(this.distance) +
+        (this.player.userData.rootGroundOffset ?? CONFIG.CAR.ROOT_GROUND_OFFSET) +
+        (this.bumpJumpJump?.height || 0),
       this.distance
     );
     wreckModel.rotation.copy(this.player.rotation);
@@ -1128,9 +1130,14 @@ export class Game {
       const fromPosition = this.camera.position.clone();
       const fromQuaternion = this.camera.quaternion.clone();
       const targetPosition = wreckModel.position.clone();
-      const toPosition = targetPosition.clone().add(new THREE.Vector3(0, 4.35, -8.4));
+      const vehicleYaw = wreckModel.rotation.y || 0;
+      const toPosition = targetPosition.clone().add(
+        new THREE.Vector3(0, 4.35, -8.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), vehicleYaw)
+      );
       this.camera.position.copy(toPosition);
-      this.camera.lookAt(targetPosition.clone().add(new THREE.Vector3(0, 0.85, 1.0)));
+      this.camera.lookAt(targetPosition.clone().add(
+        new THREE.Vector3(0, 0.85, 1.0).applyAxisAngle(new THREE.Vector3(0, 1, 0), vehicleYaw)
+      ));
       const toQuaternion = this.camera.quaternion.clone();
       this.camera.position.copy(fromPosition);
       this.camera.quaternion.copy(fromQuaternion);
