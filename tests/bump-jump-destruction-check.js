@@ -195,9 +195,6 @@ assert.equal(heavyController.activeCount, 0,
   'reset deterministically cleans multiple simultaneous heavy wrecks');
 assert.ok([boxOneModel, boxTwoModel, semiOneModel, semiTwoModel].every(model =>
   !scene.children.includes(model)), 'all captured heavy models are removed during cleanup');
-scene.remove(semiStompModel);
-disposeTrafficVehicleInstance(semiStompModel);
-
 const customA = createVehicleModel('f40', { paintIndex: 0 });
 const customB = createVehicleModel('f40', { paintIndex: 0 });
 const ownedGeometry = customA.userData.bumpJumpOwnedResources.geometries[0];
