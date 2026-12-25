@@ -313,6 +313,8 @@ try {
   assert.equal(await page.evaluate(() => window.__leaderboardStatus?.state), 'not-qualified',
     'a score outside the top ten should have an explicit result status');
   await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 
   // Cup route preview is deliberate: it must not launch after a timed wait.
   await page.locator('#start-button').click();
