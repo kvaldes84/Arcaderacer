@@ -129,6 +129,9 @@ At each required live-test gate, stop for the prompter's actual game test. If it
 - Added cause labels to existing destruction outcomes without changing their conditions.
 - Added one-time destruction capture, instance ownership transfer, a bounded wreck lifecycle, and initial class motion profiles.
 - Added targeted tests for duplicate capture, semi stomp exclusion, existing debris-hazard eligibility, ownership transfer, and shared/instance-owned resource cleanup.
-- Automated CI is pending; no rendered-browser or live visual test has been performed.
+- Source validation passed, including JavaScript syntax, local imports and the full `npm test` suite.
+- App/game validation passed, including Playwright Chromium smoke tests that launched Cup, Endless and Bump & Jump without uncaught runtime errors.
+- The temporary isolated GitHub Pages preview is PR #158; merge/deployment and prompter live testing are pending.
+- No component breakup has been implemented yet; Stage 3 currently establishes event ownership and a short class-weighted whole-vehicle tumble.
 - No clarification is currently required.
 - Next action: pass automated validation, then expand component-level presentation in Stage 4.
