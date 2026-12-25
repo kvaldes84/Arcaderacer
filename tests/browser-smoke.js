@@ -266,7 +266,10 @@ try {
       }
     };
     const controller = new HighScoresController(service);
-    controller.onRunStatusChange = status => { window.__leaderboardStatus = status; };
+    controller.onRunStatusChange = status => {
+      window.__leaderboardStatus = status;
+      window.__resultScreens.setLeaderboardStatus(status);
+    };
     window.__scoreController = controller;
     window.__scoreService = service;
     window.__resultScreens.showEndlessOver(1200, 1.25, { best: 1200, isNewBest: false }, {
