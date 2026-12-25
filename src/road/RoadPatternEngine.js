@@ -1,0 +1,252 @@
+import { createRng } from '../rng/mulberry32.js';
+import {
+  ROAD_ENVIRONMENT_ORDER,
+  ROAD_ENVIRONMENT_PROFILES,
+  ROAD_PATTERN_CATALOG,
+  ROAD_PATTERN_ENVIRONMENT_BLEND,
+  ROAD_PATTERN_ENVIRONMENT_SPAN,
+  ROAD_PATTERN_MAX_ELEVATION,
+  ROAD_PATTERN_MAX_HEADING,
+  ROAD_PATTERN_STEP
+} from './RoadPatternCatalog.js';
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = value => {
+  const t = clamp(value, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+function profileValue(points, value) {
+  const t = clamp(value, 0, 1);
+  for (let i = 1; i < points.length; i++) {
+    const right = points[i];
+    if (t > right[0]) continue;
+    const left = points[i - 1];
+    const span = Math.max(1e-9, right[0] - left[0]);
+    return lerp(left[1], right[1], smoothstep((t - left[0]) / span));
+  }
+  return points[points.length - 1][1];
+}
+
+function profileAverage(points) {
+  const samples = 32;
+  let total = 0;
+  for (let i = 0; i <= samples; i++) {
+    total += profileValue(points, i / samples) * (i === 0 || i === samples ? 0.5 : 1);
+  }
+  return total / samples;
+}
+
+function environmentIndex(index) {
+  return ((Math.trunc(index) % ROAD_ENVIRONMENT_ORDER.length) + ROAD_ENVIRONMENT_ORDER.length) %
+    ROAD_ENVIRONMENT_ORDER.length;
+}
+
+export class RoadPatternEngine {
+  constructor({
+    seed = 1,
+    environmentIndex: fixedEnvironmentIndex = 0,
+    environmentAt = null,
+    environmentSpan = ROAD_PATTERN_ENVIRONMENT_SPAN,
+    transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND
+  } = {}) {
+    if (!Number.isFinite(seed)) throw new TypeError('Road pattern seed must be finite.');
+    if (environmentAt !== null && typeof environmentAt !== 'function') {
+      throw new TypeError('environmentAt must be a function when supplied.');
+    }
+    this.seed = seed >>> 0;
+    this.random = createRng(this.seed);
+    this.fixedEnvironmentIndex = environmentIndex(fixedEnvironmentIndex);
+    this.environmentAt = environmentAt;
+    this.environmentSpan = Math.max(1, environmentSpan);
+    this.transitionDistance = Math.max(0, transitionDistance);
+    this.capacity = 1024;
+    this.count = 1;
+    this.x = new Float64Array(this.capacity);
+    this.y = new Float64Array(this.capacity);
+    this.heading = new Float64Array(this.capacity);
+    this.grade = new Float64Array(this.capacity);
+    this.curvature = new Float64Array(this.capacity);
+    this.sequence = [];
+    this.history = [];
+    this.currentPattern = null;
+    this.x[0] = 0;
+    this.y[0] = 0;
+    this.heading[0] = 0;
+    this.grade[0] = 0;
+    this.curvature[0] = 0;
+  }
+
+  getEnvironmentAt(distance) {
+    if (!this.environmentAt) return this.fixedEnvironmentIndex;
+    return environmentIndex(this.environmentAt(Math.max(0, distance)));
+  }
+
+  getWeightsAt(distance) {
+    if (!this.environmentAt || this.transitionDistance <= 0) {
+      return ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[this.getEnvironmentAt(distance)]];
+    }
+    const boundaryIndex = Math.round(distance / this.environmentSpan);
+    const delta = distance - boundaryIndex * this.environmentSpan;
+    if (boundaryIndex <= 0 || Math.abs(delta) > this.transitionDistance) {
+      return ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[this.getEnvironmentAt(distance)]];
+    }
+    const previous = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[environmentIndex(boundaryIndex - 1)]];
+    const next = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[environmentIndex(boundaryIndex)]];
+    const blend = smoothstep((delta + this.transitionDistance) / (2 * this.transitionDistance));
+    const weights = {};
+    for (const id of Object.keys(ROAD_PATTERN_CATALOG)) {
+      weights[id] = lerp(previous[id] || 0, next[id] || 0, blend);
+    }
+    return weights;
+  }
+
+  ensureCapacity(required) {
+    if (required <= this.capacity) return;
+    let capacity = this.capacity;
+    while (capacity < required) capacity *= 2;
+    for (const key of ['x', 'y', 'heading', 'grade', 'curvature']) {
+      const next = new Float64Array(capacity);
+      next.set(this[key].subarray(0, this.count));
+      this[key] = next;
+    }
+    this.capacity = capacity;
+  }
+
+  chooseDirection(definition) {
+    if (!definition.directional) return 0;
+    const headingBias = clamp(this.heading[this.count - 1] / ROAD_PATTERN_MAX_HEADING, -1, 1);
+    const positiveChance = clamp(0.5 - headingBias * 0.32, 0.16, 0.84);
+    return this.random() < positiveChance ? 1 : -1;
+  }
+
+  chooseNextPattern(startIndex) {
+    const startDistance = startIndex * ROAD_PATTERN_STEP;
+    const weights = this.getWeightsAt(startDistance + 200);
+    const recent = this.history.slice(-2);
+    const candidates = [];
+
+    for (const definition of Object.values(ROAD_PATTERN_CATALOG)) {
+      let weight = weights[definition.id] || 0;
+      if (weight <= 0) continue;
+      if (recent.some(entry => entry.id === definition.id)) continue;
+      if (recent.length === 2 && recent[0].family === definition.family &&
+          recent[1].family === definition.family) continue;
+
+      const [minimum, maximum] = definition.length;
+      const minimumSteps = Math.ceil(minimum / ROAD_PATTERN_STEP);
+      const maximumSteps = Math.floor(maximum / ROAD_PATTERN_STEP);
+      const steps = minimumSteps + Math.floor(this.random() * (maximumSteps - minimumSteps + 1));
+      const length = steps * ROAD_PATTERN_STEP;
+      const direction = this.chooseDirection(definition);
+      const headingDelta = profileAverage(definition.curve) *
+        definition.maxCurvature * direction * length;
+      const elevationDelta = profileAverage(definition.grade) *
+        definition.maxGrade * length;
+      const projectedHeading = this.heading[this.count - 1] + headingDelta;
+      const projectedElevation = this.y[this.count - 1] + elevationDelta;
+
+      if (Math.abs(projectedHeading) > ROAD_PATTERN_MAX_HEADING) weight *= 0.08;
+      if (Math.abs(projectedElevation) > ROAD_PATTERN_MAX_ELEVATION) weight *= 0.06;
+      if (definition.directional && direction * this.heading[this.count - 1] > 0.07) {
+        weight *= 0.58;
+      }
+      candidates.push({ definition, weight, steps, direction });
+    }
+
+    const total = candidates.reduce((sum, candidate) => sum + candidate.weight, 0);
+    if (total <= 0) {
+      return this.makePattern(ROAD_PATTERN_CATALOG.straight, startIndex, 100, 0,
+        this.getEnvironmentAt(startDistance));
+    }
+    let pick = this.random() * total;
+    let selected = candidates[candidates.length - 1];
+    for (const candidate of candidates) {
+      pick -= candidate.weight;
+      if (pick < 0) {
+        selected = candidate;
+        break;
+      }
+    }
+    return this.makePattern(selected.definition, startIndex, selected.steps,
+      selected.direction, this.getEnvironmentAt(startDistance));
+  }
+
+  makePattern(definition, startIndex, steps, direction, environment) {
+    const pattern = {
+      id: definition.id,
+      family: definition.family,
+      definition,
+      startIndex,
+      endIndex: startIndex + steps,
+      length: steps * ROAD_PATTERN_STEP,
+      direction,
+      environment
+    };
+    this.sequence.push({
+      id: pattern.id,
+      family: pattern.family,
+      start: startIndex * ROAD_PATTERN_STEP,
+      length: pattern.length,
+      direction,
+      environment
+    });
+    this.history.push({ id: pattern.id, family: pattern.family });
+    if (this.history.length > 3) this.history.shift();
+    return pattern;
+  }
+
+  ensureGenerated(targetIndex) {
+    if (targetIndex < this.count) return;
+    this.ensureCapacity(targetIndex + 1);
+    while (this.count <= targetIndex) {
+      const previousIndex = this.count - 1;
+      if (!this.currentPattern || previousIndex >= this.currentPattern.endIndex) {
+        if (this.sequence.length === 0) {
+          const steps = 88 + Math.floor(this.random() * 13);
+          this.currentPattern = this.makePattern(ROAD_PATTERN_CATALOG.straight,
+            previousIndex, steps, 0, this.getEnvironmentAt(previousIndex * ROAD_PATTERN_STEP));
+        } else {
+          this.currentPattern = this.chooseNextPattern(previousIndex);
+        }
+      }
+
+      const pattern = this.currentPattern;
+      const sampleIndex = this.count;
+      const steps = pattern.endIndex - pattern.startIndex;
+      const t = (sampleIndex - pattern.startIndex - 0.5) / steps;
+      const definition = pattern.definition;
+      const requestedCurvature = profileValue(definition.curve, t) *
+        definition.maxCurvature * pattern.direction;
+      const previousHeading = this.heading[previousIndex];
+      const nextHeading = clamp(previousHeading + requestedCurvature * ROAD_PATTERN_STEP,
+        -ROAD_PATTERN_MAX_HEADING, ROAD_PATTERN_MAX_HEADING);
+      const grade = profileValue(definition.grade, t) * definition.maxGrade;
+
+      this.x[sampleIndex] = this.x[previousIndex] +
+        Math.tan((previousHeading + nextHeading) * 0.5) * ROAD_PATTERN_STEP;
+      this.y[sampleIndex] = this.y[previousIndex] + grade * ROAD_PATTERN_STEP;
+      this.heading[sampleIndex] = nextHeading;
+      this.grade[sampleIndex] = grade;
+      this.curvature[sampleIndex] = (nextHeading - previousHeading) / ROAD_PATTERN_STEP;
+      this.count++;
+    }
+  }
+
+  sampleArray(array, distance) {
+    if (!Number.isFinite(distance) || distance <= 0) return 0;
+    const position = distance / ROAD_PATTERN_STEP;
+    const index = Math.floor(position);
+    this.ensureGenerated(index + 1);
+    return lerp(array[index], array[index + 1], position - index);
+  }
+
+  sampleX(distance) { return this.sampleArray(this.x, distance); }
+  sampleY(distance) { return this.sampleArray(this.y, distance); }
+  sampleHeading(distance) { return this.sampleArray(this.heading, distance); }
+  sampleGrade(distance) { return this.sampleArray(this.grade, distance); }
+  sampleCurvature(distance) { return this.sampleArray(this.curvature, distance); }
+  getSequence() { return this.sequence.map(entry => ({ ...entry })); }
+  getGeneratedDistance() { return Math.max(0, (this.count - 1) * ROAD_PATTERN_STEP); }
+}
