@@ -22,20 +22,25 @@ for (const id of ['coast', 'desert', 'forest', 'city', 'snow']) {
 assert.match(html, /id="location-start"/, 'Bump & Jump location screen has an explicit start action');
 assert.match(html, /id="cup-route-preview"/, 'Cup has a dedicated three-heat environment reveal');
 assert.match(html, /id="cup-route-cards"/, 'Cup reveal displays all three heat environment cards');
-assert.match(html, /id="cup-route-countdown-label"/, 'Cup reveal communicates the three-second transition');
+assert.match(html, /id="cup-route-note"/, 'Cup reveal explains that the player controls when the championship starts');
+assert.match(html, /id="cup-route-start"/, 'Cup reveal has an explicit Start action');
+assert.match(html, /id="cup-route-back"/, 'Cup reveal has an explicit Back action');
 assert.match(html, /id="location-back"/, 'location screen can return to the title menu');
 assert.match(main, /start-button'\)\.addEventListener\('click', openCupRoutePreview\)/,
-  'Start Cup opens the automatic three-environment reveal');
+  'Start Cup opens the three-environment route reveal');
 assert.match(main, /openLocationSelection\('BUMP_JUMP'\)/,
   'Bump & Jump retains its player-selected location screen');
 assert.match(main, /game\.prepareCupEnvironments\(\)/,
   'Cup previews the same randomized environments that will be raced');
 assert.match(main, /Heat #/,
   'Cup reveal labels each environment with its heat number');
-assert.match(main, /setTimeout\([\s\S]*?3000\)/,
-  'Cup transitions automatically after three seconds');
+assert.doesNotMatch(main, /setTimeout\([\s\S]*?3000\)/,
+  'Cup route preview never starts without deliberate player input');
 assert.match(main, /mode === 'BUMP_JUMP'\) game\.setSelectedEnvironment\(selectedLocationIndex\)/,
   'only Bump & Jump uses the player-selected location');
+assert.match(html, /id="location-vehicle-summary"/, 'Mode preparation shows the shared selected vehicle');
+assert.match(html, /id="location-mode-details"/, 'Mode preparation communicates applicable difficulty');
+assert.match(main, /DIFFICULTY · /, 'Preparation copy reflects the current shared difficulty');
 assert.match(main, /setAttribute\('aria-pressed'/,
   'selected destination is exposed to assistive technology');
 assert.match(game, /localStorage\.getItem\('neon-run-location'\)/,
@@ -72,7 +77,7 @@ assert.match(css, /@media\(max-width:720px\)/,
   'location cards reflow for mobile viewports');
 assert.match(css, /@media\(orientation:landscape\) and \(max-height:520px\)/,
   'location selection has a compact landscape layout');
-assert.match(serviceWorker, /neon-run-shell-v48/,
+assert.match(serviceWorker, /neon-run-shell-v49/,
   'the service worker cache is versioned for the updated UI');
 
 
