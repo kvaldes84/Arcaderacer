@@ -7,6 +7,8 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const RING_GEOMETRY = new THREE.TorusGeometry(1, 0.075, 8, 28);
 const FLASH_GEOMETRY = new THREE.SphereGeometry(1, 12, 8);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.16, 0);
+const SPARK_GEOMETRY = new THREE.OctahedronGeometry(0.055, 0);
+const SMOKE_GEOMETRY = new THREE.SphereGeometry(1, 8, 6);
 const SHARD_COUNT = 7;
 const CAMERA_FOCUS_SECONDS = 0.82;
 
@@ -60,8 +62,44 @@ export class BumpJumpDestructionController {
         vy: 2.4 + (i % 3) * 0.45, vz: Math.sin(angle) * speed
       });
     }
+    const sparks = [];
+    const smoke = [];
+    let sparkMaterial = null;
+    let smokeMaterial = null;
+    if (vehicleType === 'player') {
+      sparkMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffb13b, transparent: true, opacity: 1,
+        depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+      });
+      smokeMaterial = new THREE.MeshBasicMaterial({
+        color: 0x454b52, transparent: true, opacity: 0.34,
+        depthWrite: false, toneMapped: false
+      });
+      for (let i = 0; i < 14; i++) {
+        const angle = (Math.PI * 2 * i) / 14;
+        const spark = new THREE.Mesh(SPARK_GEOMETRY, sparkMaterial);
+        spark.position.set(Math.cos(angle) * 0.28, 0.34 + (i % 3) * 0.08,
+          Math.sin(angle) * 0.28);
+        group.add(spark);
+        sparks.push({
+          mesh: spark, vx: Math.cos(angle) * (3.2 + (i % 3) * 0.6),
+          vy: 2.8 + (i % 4) * 0.55, vz: Math.sin(angle) * (3.2 + (i % 3) * 0.6)
+        });
+      }
+      for (let i = 0; i < 3; i++) {
+        const puff = new THREE.Mesh(SMOKE_GEOMETRY, smokeMaterial);
+        puff.position.set((i - 1) * 0.18, 0.34 + i * 0.12, (i - 1) * 0.12);
+        puff.scale.set(0.22 + i * 0.035, 0.18 + i * 0.025, 0.22 + i * 0.035);
+        group.add(puff);
+        smoke.push({ mesh: puff, rise: 0.72 + i * 0.12 });
+      }
+    }
     this.scene.add(group);
-    return { group, ring, flash, shards, ringMaterial, flashMaterial, shardMaterial, elapsed: 0, impactScale };
+    return {
+      group, ring, flash, shards, sparks, smoke,
+      ringMaterial, flashMaterial, shardMaterial, sparkMaterial, smokeMaterial,
+      elapsed: 0, impactScale
+    };
   }
 
   capture(vehicle, cause = vehicle?.bumpJumpDestructionCause || 'unknown') {
@@ -134,6 +172,24 @@ export class BumpJumpDestructionController {
       shard.mesh.rotation.y += dt * 9;
     }
     burst.shardMaterial.opacity = 1 - progress;
+    if (burst.sparkMaterial) {
+      for (const spark of burst.sparks) {
+        spark.mesh.position.x += spark.vx * dt;
+        spark.mesh.position.y += spark.vy * dt;
+        spark.mesh.position.z += spark.vz * dt;
+        spark.vy -= 5.2 * dt;
+        spark.mesh.rotation.x += dt * 13;
+        spark.mesh.rotation.y += dt * 17;
+      }
+      burst.sparkMaterial.opacity = 1 - progress;
+    }
+    if (burst.smokeMaterial) {
+      for (const puff of burst.smoke) {
+        puff.mesh.position.y += puff.rise * dt;
+        puff.mesh.scale.multiplyScalar(1 + dt * 0.85);
+      }
+      burst.smokeMaterial.opacity = 0.34 * (1 - progress);
+    }
   }
 
   releaseImpactBurst(burst) {
@@ -142,6 +198,8 @@ export class BumpJumpDestructionController {
     burst.ringMaterial.dispose();
     burst.flashMaterial.dispose();
     burst.shardMaterial.dispose();
+    burst.sparkMaterial?.dispose();
+    burst.smokeMaterial?.dispose();
   }
 
   update(dt) {
