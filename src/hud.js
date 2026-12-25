@@ -140,8 +140,8 @@ export class HUD {
     this.screens.enableEventButton(text);
   }
 
-  showHeatRanking(result, onNext, onMainMenu) {
-    this.screens.showRanking(result, onNext, onMainMenu);
+  showHeatRanking(result, standings, onNext, onMainMenu) {
+    this.screens.showRanking(result, standings, onNext, onMainMenu);
   }
 
   showCupPoints(standings, heatNumber, onNext, onMainMenu) {
