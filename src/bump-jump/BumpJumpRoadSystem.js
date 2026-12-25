@@ -215,6 +215,7 @@ function destroyEnemyAtRoadHazard(enemy, piece) {
   if (!enemy?.bumpJumpActive || enemy.bumpJumpDestroyed ||
       enemy.vehicleType === 'semi') return false;
   if (!entityConflictsWithPiece(enemy, piece, false)) return false;
+  enemy.bumpJumpDestructionCause = 'road-piece-hazard';
   enemy.bumpJumpDestroyed = true;
   enemy.bumpJumpActive = false;
   enemy.bumpJumpRoadHazardDestroyed = true;
