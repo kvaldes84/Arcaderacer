@@ -39,7 +39,6 @@ export class Game {
     this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
     this.playerVehicleModels = new Map();
     this.player = createVehicleModel(this.playerVehicleId, { paintIndex: this.playerPaintIndex });
-    this.player.userData.jumpBlurForeground = true;
     this.playerVehicleModels.set(this.playerVehicleKey(this.playerVehicleId, this.playerPaintIndex), this.player);
     this.scene.add(this.player);
     this.traffic = new Traffic(this.scene);
@@ -677,7 +676,6 @@ export class Game {
     let model = this.playerVehicleModels.get(key);
     if (!model) {
       model = createVehicleModel(selectedId, { paintIndex: selectedPaintIndex });
-      model.userData.jumpBlurForeground = true;
       this.playerVehicleModels.set(key, model);
       this.scene.add(model);
     }
@@ -747,7 +745,6 @@ export class Game {
     this.physics.reset();
     this.bumpJumpJump.reset();
     this.bumpJumpCamera.reset();
-    this.r.setJumpMotionBlur?.(false);
     this.bumpJumpLastPhase = 'ground';
     this.bumpJumpTutorialMessageIndex = -1;
     this.bumpJumpInteractions.reset();
@@ -936,10 +933,6 @@ export class Game {
     const cameraState = this.bumpJumpCamera.update(
       dt, jumpMotion, this.player, enemies, normalCameraPose, this.reducedMotion
     );
-    this.r.setJumpMotionBlur?.(
-      !!cameraState.motionBlur && !this.reducedMotion,
-      CONFIG.BUMP_JUMP.JUMP_CAMERA.MOTION_BLUR_INTENSITY
-    );
     const destructionFocus = this.reducedMotion
       ? null : this.bumpJumpDestruction.getCameraFocus();
     if (destructionFocus?.weight > 0) {
@@ -1087,7 +1080,6 @@ export class Game {
     const cameraState = this.bumpJumpCamera.update(
       dt, { cameraPhase: 'none' }, this.player, [], normalPose, this.reducedMotion
     );
-    if (!cameraState.recovering) this.r.setJumpMotionBlur?.(false);
     this.camera.updateMatrixWorld(true);
   }
 
@@ -1108,7 +1100,6 @@ export class Game {
     );
     wreckModel.rotation.copy(this.player.rotation);
     wreckModel.scale.copy(this.player.scale);
-    wreckModel.userData.jumpBlurForeground = false;
     this.scene.add(wreckModel);
 
     const crashVehicle = {
@@ -1155,7 +1146,6 @@ export class Game {
     this.createBumpJumpPlayerCrash();
     this.audio.startMenuMusic();
     this.bumpJumpCamera.interrupt();
-    this.r.setJumpMotionBlur?.(false);
     this.mode = 'over';
     this.input.clear();
     if (reason === 'RAIL') this.audio.railCrash();
