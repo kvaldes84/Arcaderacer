@@ -981,7 +981,7 @@ export class Game {
     const previous = this.bumpJumpDestructionLastTime;
     this.bumpJumpDestructionLastTime = current;
     const dt = previous == null ? 0 : Math.min(0.05, Math.max(0, (current - previous) / 1000));
-    this.bumpJumpDestruction.update(dt);
+    this.bumpJumpDestruction.update(this.mode === 'paused' ? 0 : dt);
     this.bumpJumpDriverBubble.updateRealTime(now, this);
   }
 
