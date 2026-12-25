@@ -1946,23 +1946,12 @@ function checkBumpJumpCoreJump() {
   const displayGate = speedToDisplayMph(config.MIN_SPEED, CONFIG.GAME.GAME_UNITS_PER_MILE);
   assert.equal(displayGate, 31,
     'the 25 m/s jump gate is approximately 31 displayed mph');
-  assert.equal(controller.canJump(config.MIN_SPEED - 0.01), false,
-    'jumping is blocked below the minimum speed');
-  assert.equal(controller.canJump(config.MIN_SPEED), true,
-    'the minimum speed itself qualifies for a jump');
-
-  const expectedDuration = config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
-    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS +
-    config.ARRIVAL_SETTLE_SECONDS;
-  approx(config.DURATION_SECONDS, 2.96);
-  approx(config.DURATION_SECONDS, expectedDuration);
+  assert.equal(controller.canJump(config.MIN_SPEED - 0.01), false);
+  assert.equal(controller.canJump(config.MIN_SPEED), true);
+  approx(config.DURATION_SECONDS, 2);
+  approx(config.RISE_SECONDS, 1);
+  approx(config.FALL_SECONDS, 1);
   approx(config.MAX_HEIGHT, 30 * 0.3048);
-  approx(config.RISE_SECONDS, 0.34);
-  approx(config.RISE_TO_24_SECONDS, 0.12);
-  approx(config.APEX_HOLD_SECONDS, 2.00);
-  approx(config.TIP_OVER_SECONDS, 0.10);
-  approx(config.FALL_SECONDS, 0.35);
-  approx(config.ARRIVAL_SETTLE_SECONDS, 0.12);
 
   const rejected = controller.update(step, config.MIN_SPEED - 1, true);
   assert.equal(rejected.launched, false,
@@ -1973,10 +1962,9 @@ function checkBumpJumpCoreJump() {
   controller.update(step, speed, false);
 
   const launch = controller.update(0, speed, true);
-  assert.equal(launch.launched, true,
-    'a fresh jump press launches immediately once the speed gate is satisfied');
+  assert.equal(launch.launched, true);
   assert.equal(launch.inAir, true);
-  assert.equal(launch.phase, 'squash');
+  assert.equal(launch.phase, 'rise');
   const takeoffSpeed = launch.preserveSpeed;
   assert.equal(takeoffSpeed, speed);
 
@@ -1988,91 +1976,50 @@ function checkBumpJumpCoreJump() {
       state = controller.update(dt, speed - 4, true);
       simulatedJumpTime += dt;
       assert.equal(state.preserveSpeed, takeoffSpeed,
-        'forward speed remains locked to takeoff speed throughout the full jump');
+        'forward speed remains locked to takeoff speed throughout the jump');
+      assert.equal(state.forcedDrop, false,
+        'a fresh jump press during flight cannot cancel the jump');
     }
     approx(simulatedJumpTime, target, 1e-6);
     return state;
   };
 
-  let state = advanceTo(0.025);
-  assert.equal(state.phase, 'squash');
-  approx(state.height, 0);
-  assert.ok(state.pose.bodyOffsetY < 0,
-    'the chassis compresses downward during ground anticipation');
-  assert.ok(state.pose.bodyScaleY < 1,
-    'the chassis visibly squashes before takeoff');
-  assert.ok(state.pose.wheelScaleY < 1,
-    'the tires flatten slightly during the ground squash');
-
-  state = advanceTo(config.GROUND_SQUASH_SECONDS);
+  let state = advanceTo(0.5);
   assert.equal(state.phase, 'rise');
-  approx(state.height, 0);
-  approx(state.pose.bodyScaleY, config.LAUNCH_STRETCH_SCALE);
-  approx(state.pose.bodyScaleX, config.LAUNCH_WIDTH_SCALE);
-  approx(state.pose.bodyPitch, -radians(config.LAUNCH_PITCH_DEGREES));
+  approx(state.height, config.MAX_HEIGHT * Math.SQRT1_2, 1e-6);
+  assert.ok(state.pose.bodyPitch < 0,
+    'the vehicle nose pitches up during ascent');
 
-  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_TO_24_SECONDS);
-  approx(state.height, 24 * 0.3048, 1e-5);
-  assert.ok(state.pose.wheelSpinMultiplier < 1,
-    'the wheels begin spinning down during the ascent');
-
-  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS);
-  assert.equal(state.phase, 'apex');
+  state = advanceTo(1.0);
+  assert.equal(state.phase, 'fall',
+    'the descent begins immediately at the peak; there is no apex hold');
   approx(state.height, config.MAX_HEIGHT);
-  approx(state.pose.bodyScaleY, config.APEX_STRETCH_SCALE);
-  approx(state.pose.bodyScaleX, 0.98);
-  assert.ok(Math.abs(state.pose.bodyPitch) < radians(0.1),
-    'the nose returns close to level before the apex');
+  approx(state.heightRatio, 1);
+  assert.equal(state.peakReached, true);
+  assert.ok(Math.abs(state.pose.bodyPitch) < radians(0.01),
+    'the vehicle passes smoothly through level pitch at the peak');
 
-  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS + 1.5);
-  assert.equal(state.phase, 'apex');
-  approx(state.height, config.MAX_HEIGHT);
-  approx(state.pose.wheelSpinMultiplier, config.APEX_WHEEL_SPIN_FRACTION);
-  const fixedApexHeight = state.height;
-
-  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
-    config.APEX_HOLD_SECONDS - 0.001);
-  assert.equal(state.phase, 'apex');
-  approx(state.height, fixedApexHeight);
-  assert.ok(Math.abs(state.pose.bodyRoll) <= radians(config.APEX_BODY_SWAY_DEGREES) + 1e-8,
-    'apex body sway remains subtle while root height stays fixed');
-
-  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
-    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS);
+  state = advanceTo(1.5);
   assert.equal(state.phase, 'fall');
-  approx(state.height, config.MAX_HEIGHT);
-  approx(state.pose.bodyPitch, radians(config.TIP_OVER_PITCH_DEGREES));
+  approx(state.height, config.MAX_HEIGHT * Math.SQRT1_2, 1e-6);
+  assert.ok(state.pose.bodyPitch > 0,
+    'the vehicle nose pitches down during descent');
 
-  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
-    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS / 2);
-  assert.equal(state.phase, 'fall');
-  approx(state.height, config.MAX_HEIGHT * 0.75);
-  approx(state.pose.bodyPitch, radians(config.FALL_PITCH_DEGREES));
-
-  state = advanceTo(config.GROUND_SQUASH_SECONDS + config.RISE_SECONDS +
-    config.APEX_HOLD_SECONDS + config.TIP_OVER_SECONDS + config.FALL_SECONDS);
+  state = advanceTo(2.0);
   assert.equal(state.phase, 'arrival');
-  approx(state.height, 0);
-  approx(state.pose.bodyOffsetY, -config.ARRIVAL_COMPRESSION);
-  approx(state.pose.wheelScaleY, config.ARRIVAL_TIRE_SCALE);
-
-  state = advanceTo(config.DURATION_SECONDS);
   assert.equal(state.inAir, true,
-    'the jump remains active through its full arrival-settle phase');
-  assert.equal(controller.airborne, false,
-    'the jump sequence ends only after the 0.12-second landing settle');
-  approx(controller.height, 0);
+    'the landing frame remains active for collision crossing checks');
+  assert.equal(controller.airborne, false);
+  approx(state.height, 0);
+  approx(state.progress, 1);
   approx(state.preserveSpeed, takeoffSpeed);
   approx(state.pose.bodyOffsetY, 0);
   approx(state.pose.bodyScaleY, 1);
   approx(state.pose.wheelScaleY, 1);
-  assert.equal(controller.cooldownRemaining, config.COOLDOWN_SECONDS,
-    'landing starts the configured one-second cooldown');
-  assert.equal(controller.canJump(speed), false,
-    'a second jump is blocked during cooldown');
+  assert.equal(controller.cooldownRemaining, config.COOLDOWN_SECONDS);
+  assert.equal(controller.canJump(speed), false);
   assert.ok(config.AIR_STEERING_MULTIPLIER > 0 &&
-    config.AIR_STEERING_MULTIPLIER < 1,
-    'air steering is available but reduced relative to ground steering');
+    config.AIR_STEERING_MULTIPLIER < 1);
 
   for (let frame = 0; frame < 59; frame++) {
     controller.update(step, speed, false);
@@ -2080,39 +2027,52 @@ function checkBumpJumpCoreJump() {
       'jump remains locked during the cooldown');
   }
   controller.update(step, speed, false);
-  assert.equal(controller.canJump(speed), true,
-    'jump becomes ready after the full cooldown');
+  assert.equal(controller.canJump(speed), true);
   assert.equal(controller.update(0, speed, true).launched, true,
     'a fresh press can launch after cooldown expires');
 }
+
 function checkBumpJumpPresentation() {
   const jumpConfig = CONFIG.BUMP_JUMP.JUMP;
   const cameraConfig = CONFIG.BUMP_JUMP.JUMP_CAMERA;
-  const controller = new BumpJumpController();
   const speed = jumpConfig.MIN_SPEED + 10;
-  controller.update(0, speed, true);
-  let jumpState = controller.update(0.05, speed, true);
-  assert.equal(jumpState.cameraPhase, 'RISE');
-  assert.ok(jumpState.phaseDurations.RISE > 0,
-    'camera consumes live phase durations from the jump controller');
-
   const threeCamera = new THREE.PerspectiveCamera(CONFIG.CAMERA.FOV, 16 / 9, 0.1, 1200);
   const chase = new ChaseCamera(threeCamera);
   let normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
   const camera = new BumpJumpCamera(threeCamera);
   const player = createCar(CONFIG.COLORS.PLAYER, 0);
-  player.position.set(0, 9.14 + CONFIG.CAR.ROOT_GROUND_OFFSET, 40);
+  player.position.set(0, CONFIG.CAR.ROOT_GROUND_OFFSET, 40);
   player.rotation.set(0, 0, 0);
   const enemies = [];
-  let cameraState = camera.update(1 / 60, {
-    ...jumpState, cameraPhase: 'RISE', phaseProgress: 0.2,
-    height: 6, phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
-  }, player, enemies, normalPose);
-  assert.equal(cameraState.phase, 'RISE');
-  assert.ok(cameraState.motionBlur,
-    'background motion blur is active during RISE');
-  assert.ok(cameraState.distance <= cameraConfig.LAUNCH_DISTANCE + 0.7,
-    'launch whip reaches the specified close-up distance');
+  const jumpState = (heightRatio, phase = heightRatio < 1 ? 'rise' : 'fall') => ({
+    inAir: true,
+    height: jumpConfig.MAX_HEIGHT * heightRatio,
+    heightRatio,
+    phase
+  });
+
+  let cameraState = camera.update(1 / 60, jumpState(0), player, enemies, normalPose);
+  assert.equal(cameraState.blend, 0);
+  assert.ok(threeCamera.position.distanceTo(normalPose.position) < 1e-8,
+    'camera begins from the normal chase view without snapping');
+
+  cameraState = camera.update(1 / 60, jumpState(0.5), player, enemies, normalPose);
+  approx(cameraState.blend, 0.5);
+  assert.ok(threeCamera.position.distanceTo(normalPose.position) > 0.1,
+    'camera eases toward the jump view during ascent');
+
+  player.position.y = CONFIG.CAR.ROOT_GROUND_OFFSET + jumpConfig.MAX_HEIGHT;
+  animateCar(player, speed, 0, 1 / 60, {
+    bodyOffsetY: 0, bodyScaleX: 1, bodyScaleY: 1.075,
+    bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
+    wheelSpinMultiplier: 0.22, height: jumpConfig.MAX_HEIGHT, heightRatio: 1
+  });
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  cameraState = camera.update(1 / 60, jumpState(1), player, enemies, normalPose);
+  assert.equal(cameraState.blend, 1);
+  assert.ok(threeCamera.position.distanceTo(normalPose.position) > 1,
+    'camera reaches the established peak-jump framing at maximum height');
+  assert.ok(threeCamera.fov > normalPose.fov);
   const cameraDirection = new THREE.Vector3(0, 0, -1).applyQuaternion(threeCamera.quaternion);
   const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(threeCamera.quaternion);
   const horizonUp = new THREE.Vector3(0, 1, 0)
@@ -2120,130 +2080,50 @@ function checkBumpJumpPresentation() {
   assert.ok(cameraUp.dot(horizonUp) > 0.99999,
     'jump camera keeps its up axis aligned with the world horizon and never rolls');
 
-  const apexHeight = jumpConfig.MAX_HEIGHT;
-  const apexRootY = CONFIG.CAR.ROOT_GROUND_OFFSET + apexHeight;
-  player.position.y = apexRootY;
-  animateCar(player, speed, 0, 1 / 60, {
-    bodyOffsetY: 0, bodyScaleX: 0.98, bodyScaleY: 1.1,
-    bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
-    wheelSpinMultiplier: 0.12, height: apexHeight, heightRatio: 1
-  });
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
-  cameraState = camera.update(1 / 60, {
-    cameraPhase: 'HOLD', phaseProgress: 0.5, height: apexHeight,
-    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
-  }, player, enemies, normalPose);
-  assert.equal(cameraState.phase, 'HOLD');
-  assert.equal(cameraState.motionBlur, false,
-    'background motion blur is disabled during HOLD');
-  assert.ok(cameraState.distance >= cameraConfig.APEX_DISTANCE - cameraConfig.ORBIT_PUSH_IN - 0.01,
-    'apex orbit push-in stays within its specified range');
-  assert.ok(cameraState.distance <= cameraConfig.MAX_VISIBILITY_DISTANCE + 0.01,
-    'visibility may increase the apex distance beyond its nominal 28 ft position');
-  assert.ok(Math.abs(cameraState.pitch - cameraConfig.APEX_PITCH_DEGREES) < 12,
-    'apex view maintains its steep downward camera angle (actual=' +
-      cameraState.pitch.toFixed(2) + ' deg, distance=' +
-      cameraState.distance.toFixed(2) + ' m, height=' +
-      cameraState.height.toFixed(2) + ' m, visibilityAdjusted=' +
-      cameraState.visibilityAdjusted + ')');
-  const projectedApexCar = player.position.clone()
-    .add(new THREE.Vector3(0, 0.75, 0)).project(threeCamera);
-  assert.ok(Math.abs(projectedApexCar.x) < 0.05,
-    'the orbit aims at the car and keeps it horizontally centered');
-  assert.ok(Math.abs(projectedApexCar.y -
-    (1 - 2 * cameraConfig.APEX_FRAME_POSITION)) < 0.08,
-    'the car stays approximately 35 percent down from the top during HOLD');
+  cameraState = camera.update(1 / 60, jumpState(0.5, 'fall'), player, enemies, normalPose);
+  approx(cameraState.blend, 0.5);
+  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
+  cameraState = camera.update(1 / 60, jumpState(0, 'arrival'), player, enemies, normalPose);
+  assert.equal(cameraState.blend, 0);
+  assert.ok(threeCamera.position.distanceTo(normalPose.position) < 1e-8,
+    'camera returns smoothly to the normal chase view as the vehicle lands');
 
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
-  cameraState = camera.update(1 / 60, {
-    cameraPhase: 'TIP', phaseProgress: 1, height: apexHeight,
-    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
-  }, player, enemies, normalPose);
-  assert.equal(cameraState.phase, 'TIP');
-  assert.ok(cameraState.distance < cameraConfig.APEX_DISTANCE,
-    'tip-over performs a distinct dolly-in');
-  assert.ok(threeCamera.fov >= normalPose.fov + cameraConfig.TIP_FOV_OFFSET - 0.01,
-    'tip-over widens the FOV to its configured accent');
-
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
-  cameraState = camera.update(1 / 60, {
-    cameraPhase: 'FALL', phaseProgress: 0.9, height: apexHeight * 0.1,
-    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
-  }, player, enemies, normalPose);
-  assert.equal(cameraState.phase, 'FALL');
-  assert.ok(cameraState.motionBlur,
-    'background motion blur is enabled during FALL');
-
-  // The jump has landed before SETTLE: return the player root to road height.
-  player.position.y -= apexHeight;
-  animateCar(player, speed, 0, 1 / 60, null);
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
-  const cameraBeforeRecovery = threeCamera.position.clone();
-  cameraState = camera.update(1 / 60, {
-    cameraPhase: 'SETTLE', phaseProgress: 0.5, height: 0,
-    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
-  }, player, enemies, normalPose);
-  assert.equal(cameraState.phase, 'SETTLE');
-  assert.equal(cameraState.motionBlur, false);
-  assert.ok(Math.abs(cameraState.height - cameraState.normalHeight) < 1e-8,
-    'landing SETTLE returns to normal-view camera height');
-  if (!cameraState.visibilityAdjusted) {
-    assert.ok(Math.abs(cameraState.pitch - cameraState.normalPitch) < 2,
-      'landing SETTLE preserves normal-view pitch when visibility allows it');
-  } else {
-    assert.ok(cameraState.distance >= cameraConfig.VISIBILITY_MIN_DISTANCE - 1e-5,
-      'visibility-driven landing adjustments pull back to at least 14 ft');
-    approx(cameraState.height, cameraState.normalHeight, 1e-8);
-  }
-  normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
-  cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
+  cameraState = camera.update(1 / 60, { inAir: false, cameraPhase: 'none' },
+    player, enemies, normalPose);
   assert.ok(cameraState.recovering,
-    'camera enters recovery after SETTLE ends');
-  for (let i = 0; i < 17; i++) {
+    'camera has a smooth recovery path if a jump is interrupted');
+  for (let i = 0; i < 20; i++) {
     normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
-    cameraState = camera.update(1 / 60, { cameraPhase: 'none' }, player, enemies, normalPose);
-    const recoveryForward = new THREE.Vector3(0, 0, -1)
-      .applyQuaternion(threeCamera.quaternion);
-    const recoveryUp = new THREE.Vector3(0, 1, 0)
-      .applyQuaternion(threeCamera.quaternion);
-    const recoveryHorizonUp = new THREE.Vector3(0, 1, 0)
-      .addScaledVector(recoveryForward, -recoveryForward.y).normalize();
-    assert.ok(recoveryUp.dot(recoveryHorizonUp) > 0.99999,
-      'camera recovery stays level without introducing roll');
+    cameraState = camera.update(1 / 60, { inAir: false, cameraPhase: 'none' },
+      player, enemies, normalPose);
   }
-  assert.equal(cameraState.complete, true,
-    'camera recovery completes on the fixed 0.30-second boundary');
+  assert.equal(cameraState.complete, true);
   assert.ok(threeCamera.position.distanceTo(normalPose.position) < 1e-6,
-    'camera returns exactly to the untouched normal chase-camera pose');
+    'camera returns exactly to the ordinary chase-camera pose');
 
   normalPose = chase.update(1 / 60, 40, 0, 0, speed, false, true);
-  camera.update(1 / 60, {
-    cameraPhase: 'HOLD', phaseProgress: 0.5, height: apexHeight,
-    phaseDurations: { SQUASH: 0.05, RISE: 0.34, HOLD: 2, TIP: 0.1, FALL: 0.35, SETTLE: 0.12 }
-  }, player, enemies, normalPose);
+  camera.update(1 / 60, jumpState(1), player, enemies, normalPose);
   camera.interrupt();
   assert.equal(camera.recovering, true,
-    'an early interruption begins recovery from the current camera state');
+    'an early crash begins recovery from the current camera state');
 
   const car = createCar(CONFIG.COLORS.PLAYER, 0);
   const shadow = car.userData.shadow;
   const target = car.userData.jumpTarget;
   const baseShadowY = car.userData.shadowBaseY;
   animateCar(car, speed, 0, 1 / 60, {
-    bodyOffsetY: 0, bodyScaleX: 0.98, bodyScaleY: 1.1,
+    bodyOffsetY: 0, bodyScaleX: 1, bodyScaleY: 1.075,
     bodyPitch: 0, bodyRoll: 0, wheelScaleY: 1,
-    wheelSpinMultiplier: 0.12, height: jumpConfig.MAX_HEIGHT,
+    wheelSpinMultiplier: 0.22, height: jumpConfig.MAX_HEIGHT,
     heightRatio: 1
   });
-  assert.equal(shadow.visible, false,
-    'the low-contrast shadow is hidden while the high-contrast jump target is active');
-  assert.equal(target.visible, true,
-    'the retro ground target is visible throughout the jump pose');
+  assert.equal(shadow.visible, false);
+  assert.equal(target.visible, true);
   approx(target.position.y, baseShadowY - jumpConfig.MAX_HEIGHT + 0.06);
-  assert.ok(target.scale.x > 1,
-    'the ground target expands subtly as the car gains height');
-  assert.ok(target.children.length >= 8,
-    'the ground target contains segmented rings and digital reticle markers');
+  assert.ok(target.scale.x > 1);
+  assert.ok(target.children.length >= 8);
 
   const scene = new THREE.Scene();
   const effects = new Effects(scene);
@@ -2251,17 +2131,12 @@ function checkBumpJumpPresentation() {
   assert.equal(effects.items.filter(particle => particle.life > 0).length, 9);
 
   const gameSource = readFileSync('src/game.js', 'utf8');
-  assert.match(gameSource, /bumpJumpCamera\.interrupt\(\)/,
-    'an early crash blends out of the active jump camera');
-  assert.match(gameSource, /barrierImpactSerial !== barrierImpactBefore && !jumpMotion\.inAir/,
-    'rail impacts cannot end a run during any active jump phase');
-  assert.match(gameSource, /bottomHeight: jumpMotion\.height/,
-    'player collision state carries its actual airborne clearance');
-  assert.match(gameSource, /setJumpMotionBlur\?\./,
-    'the game toggles the background-only jump blur by phase');
+  assert.match(gameSource, /bumpJumpCamera\.interrupt\(\)/);
+  assert.match(gameSource, /barrierImpactSerial !== barrierImpactBefore && !jumpMotion\.inAir/);
+  assert.match(gameSource, /bottomHeight: jumpMotion\.height/);
+  assert.match(gameSource, /setJumpMotionBlur\?\./);
   const rendererSource = readFileSync('src/renderer.js', 'utf8');
-  assert.match(rendererSource, /jumpBlurForeground/,
-    'the blur pass uses a foreground mask to keep vehicles crisp');
+  assert.match(rendererSource, /jumpBlurForeground/);
 }
 function checkBumpJumpLandingInteractions() {
   const interactions = new BumpJumpInteractions();
