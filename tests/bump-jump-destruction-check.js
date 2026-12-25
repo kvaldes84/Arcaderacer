@@ -207,6 +207,14 @@ function checkPlayerCrashPresentation() {
       id + ' receives a separate fourteen-spark impact spray');
     assert.equal(playerController.active[0].impactBurst.smoke.length, 3,
       id + ' receives a three-puff smoke burst');
+    let sparksDisposed = false;
+    let smokeDisposed = false;
+    playerController.active[0].impactBurst.sparkMaterial.addEventListener('dispose', () => {
+      sparksDisposed = true;
+    });
+    playerController.active[0].impactBurst.smokeMaterial.addEventListener('dispose', () => {
+      smokeDisposed = true;
+    });
     assert.ok(playerController.active[0].breakup.length >= 2,
       id + ' detaches supported real components or wheel assemblies');
     playerController.update(0.05);
@@ -216,6 +224,8 @@ function checkPlayerCrashPresentation() {
       playerController.active[0].impactBurst.smokeMaterial.opacity < 0.34,
       id + ' sparks and smoke fade cleanly during the impact sequence');
     playerController.reset();
+    assert.equal(sparksDisposed, true, id + ' disposes the player spark material during cleanup');
+    assert.equal(smokeDisposed, true, id + ' disposes the player smoke material during cleanup');
     assert.equal(scene.children.includes(wreck), false,
       id + ' crash instance is removed during deterministic cleanup');
     assert.ok(originalWheels.every(wheel => wheel.parent === original),
