@@ -984,6 +984,8 @@ export class Game {
         if (captured && !this.headlessRunning) {
           if (npc.vehicleType === 'semi') this.audio.semiWreck();
           else if (npc.vehicleType === 'box-truck') this.audio.boxTruckWreck();
+          else if (npc.vehicleType === 'suv') this.audio.suvWreck();
+          else if (npc.vehicleType === 'pickup') this.audio.pickupWreck();
         }
       }
       if (npc.bumpJumpDestroyed) this.bumpJumpDriverBubble.recordNpcDestruction(npc, now);
