@@ -12,6 +12,10 @@ const COMPONENT_RULES = Object.freeze({
     { id: 'rear-wing', match: /^mustang-(?:rear-wing-support-(?:left|right)|single-hatch-spoiler)$/ },
     { id: 'rear-bumper', match: /^mustang-rear-bumper-valance$/ },
     { id: 'side-mirror', match: /^mustang-mirror-(?:stem|housing|glass)$/, bySide: true }
+  ]),
+  bronco2: Object.freeze([
+    { id: 'front-bumper', match: /^bronco-front-(?:bright-wraparound-bumper|bumper-rub-strip|bumper-corner-return)$/ },
+    { id: 'rear-bumper', match: /^bronco-rear-(?:bright-step-bumper|bumper-rub-strip|bumper-step-pad)$/ }
   ])
 });
 
@@ -102,6 +106,84 @@ function impactSideWheel(wheels, side, predicate, order) {
   return wheels
     .filter(wheel => predicate(wheel) && Math.sign(wheel.position.x) === side)
     .sort(order)[0] || null;
+}
+
+function createSUVBreakup(scene, model, origin, side, groundY) {
+  const data = model.userData;
+  const cabin = data.cabin;
+  const frontClip = data.frontClip;
+  const wheels = Array.isArray(data.wheels) ? data.wheels.slice() : [];
+  if (!cabin || !frontClip || wheels.length < 4) return [];
+
+  const frontWheels = wheels.filter(wheel => wheel.position.z > 0);
+  const rearWheels = wheels.filter(wheel => wheel.position.z < 0);
+  const frontImpactWheel = impactSideWheel(frontWheels, side, () => true,
+    (a, b) => Math.abs(b.position.x) - Math.abs(a.position.x));
+  const rearImpactWheel = impactSideWheel(rearWheels, side, () => true,
+    (a, b) => Math.abs(b.position.x) - Math.abs(a.position.x));
+  const pieces = [];
+  let index = 0;
+  for (const [wheel, name] of [
+    [frontImpactWheel, 'suv-front-wheel'], [rearImpactWheel, 'suv-rear-wheel']
+  ]) {
+    const piece = detachWheel(scene, wheel, origin, side, index++, name, groundY, {
+      radialSpeedX: 1.8, radialSpeedZ: 1.55, sideImpulse: 0.95,
+      lift: 2.1, forwardImpulse: 0.25, angularX: 4.1, angularY: 3.0, angularZ: side * 3.8
+    });
+    if (piece) pieces.push(piece);
+  }
+  const cabinPiece = detachAssembly(scene, [cabin], origin, side, index++,
+    'suv-cabin', groundY, {
+      radialSpeedX: 0.65, radialSpeedZ: 0.8, sideImpulse: 1.1,
+      lift: 1.7, forwardImpulse: 0.4, angularX: 1.9, angularY: 1.1, angularZ: side * 1.8
+    });
+  if (cabinPiece) pieces.push(cabinPiece);
+  const frontPiece = detachAssembly(scene, [frontClip], origin, side, index++,
+    'suv-front-clip', groundY, {
+      radialSpeedX: 0.9, radialSpeedZ: 1.0, sideImpulse: 1.3,
+      lift: 1.45, forwardImpulse: 1.1, angularX: 2.2, angularY: 1.0, angularZ: side * 2.1
+    });
+  if (frontPiece) pieces.push(frontPiece);
+  return pieces;
+}
+
+function createPickupBreakup(scene, model, origin, side, groundY) {
+  const data = model.userData;
+  const cab = data.cabin;
+  const bed = data.cargoBed;
+  const wheels = Array.isArray(data.wheels) ? data.wheels.slice() : [];
+  if (!cab || !bed || wheels.length < 4) return [];
+
+  const frontWheels = wheels.filter(wheel => wheel.position.z > 0);
+  const rearWheels = wheels.filter(wheel => wheel.position.z < 0);
+  const frontImpactWheel = impactSideWheel(frontWheels, side, () => true,
+    (a, b) => Math.abs(b.position.x) - Math.abs(a.position.x));
+  const rearImpactWheel = impactSideWheel(rearWheels, side, () => true,
+    (a, b) => Math.abs(b.position.x) - Math.abs(a.position.x));
+  const pieces = [];
+  let index = 0;
+  for (const [wheel, name] of [
+    [frontImpactWheel, 'pickup-front-wheel'], [rearImpactWheel, 'pickup-rear-wheel']
+  ]) {
+    const piece = detachWheel(scene, wheel, origin, side, index++, name, groundY, {
+      radialSpeedX: 1.9, radialSpeedZ: 1.65, sideImpulse: 1.0,
+      lift: 2.2, forwardImpulse: 0.3, angularX: 4.3, angularY: 3.1, angularZ: side * 4.0
+    });
+    if (piece) pieces.push(piece);
+  }
+  const cabPiece = detachAssembly(scene, [cab, ...frontWheels.filter(wheel => wheel !== frontImpactWheel)],
+    origin, side, index++, 'pickup-cab', groundY, {
+      radialSpeedX: 0.7, radialSpeedZ: 0.8, sideImpulse: 1.25,
+      lift: 1.8, forwardImpulse: 0.7, angularX: 2.0, angularY: 1.1, angularZ: side * 2.0
+    });
+  if (cabPiece) pieces.push(cabPiece);
+  const bedPiece = detachAssembly(scene, [bed, ...rearWheels.filter(wheel => wheel !== rearImpactWheel)],
+    origin, side, index++, 'pickup-bed', groundY, {
+      radialSpeedX: 0.5, radialSpeedZ: 0.55, sideImpulse: 0.9,
+      lift: 1.35, forwardImpulse: -1.1, angularX: 1.35, angularY: 0.8, angularZ: -side * 1.3
+    });
+  if (bedPiece) pieces.push(bedPiece);
+  return pieces;
 }
 
 function createBoxTruckBreakup(scene, model, origin, side, groundY) {
@@ -221,6 +303,12 @@ export function createVehicleBreakup(scene, model, modelId, side = 1) {
     ? model.userData.rootGroundOffset : 0;
   const groundY = model.position.y - rootGroundOffset + CONFIG.ROAD.SURFACE_HALF_THICKNESS;
 
+  if (modelId === 'suv') {
+    return createSUVBreakup(scene, model, origin, direction, groundY);
+  }
+  if (modelId === 'pickup') {
+    return createPickupBreakup(scene, model, origin, direction, groundY);
+  }
   if (modelId === 'box-truck') {
     return createBoxTruckBreakup(scene, model, origin, direction, groundY);
   }
