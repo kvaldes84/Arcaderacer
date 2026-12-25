@@ -25,6 +25,7 @@ export class GameRenderer {
     this.qualityMode = 'AUTO';
     this.samples = 0;
     this.elapsed = 0;
+    this.frameCount = 0;
     this.resize();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => this.resize());
@@ -35,6 +36,7 @@ export class GameRenderer {
     this.scale = this.qualityMode === 'LOW' ? 0.72 : 1;
     this.samples = 0;
     this.elapsed = 0;
+    this.frameCount = 0;
     this.resize();
   }
 
@@ -56,8 +58,11 @@ export class GameRenderer {
     if (this.qualityMode !== 'AUTO') return;
     this.samples += frameMs;
     this.elapsed += dt;
+    this.frameCount++;
     if (this.elapsed < CONFIG.RENDER.ADAPT_INTERVAL) return;
-    const avg = this.samples / Math.max(1, this.elapsed * 60);
+    // Average measured render samples, not an assumed 60 Hz. The old formula
+    // understated frame time on 30 Hz devices and delayed quality reduction.
+    const avg = this.samples / Math.max(1, this.frameCount);
     const previousScale = this.scale;
     if (avg > CONFIG.RENDER.TARGET_FRAME_MS * 1.15) {
       this.scale = Math.max(CONFIG.RENDER.MIN_SCALE, this.scale - 0.05);
@@ -66,6 +71,7 @@ export class GameRenderer {
     }
     this.samples = 0;
     this.elapsed = 0;
+    this.frameCount = 0;
     if (Math.abs(this.scale - previousScale) > 1e-6) this.resize();
   }
 
