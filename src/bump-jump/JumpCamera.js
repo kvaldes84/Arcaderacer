@@ -15,6 +15,7 @@ export class BumpJumpCamera {
     this.config = config;
     this.targetPosition = new THREE.Vector3();
     this.targetQuaternion = new THREE.Quaternion();
+    this.scratchDirection = new THREE.Vector3();
     this.recoveryStart = null;
     this.recoveryElapsed = 0;
     this.orbitDirection = 1;
@@ -111,7 +112,7 @@ export class BumpJumpCamera {
   }
 
   getAppliedPitch() {
-    const direction = new THREE.Vector3(0, 0, -1)
+    const direction = this.scratchDirection.set(0, 0, -1)
       .applyQuaternion(this.camera.quaternion);
     return Math.atan2(
       -direction.y,
