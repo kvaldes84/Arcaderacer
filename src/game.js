@@ -25,6 +25,7 @@ import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
 import { activateRoadPatternPath, clearRoadPatternPath } from './road/RoadPatternPath.js';
+import { consumeModeIntro, FirstMileTutorial } from './ui/GameplayGuidance.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -60,6 +61,7 @@ export class Game {
     this.bumpJumpScreenPoint = new THREE.Vector3();
     this.bumpJumpDifficultyElement = document.getElementById('bump-jump-difficulty');
     this.bumpJumpTutorialElement = document.getElementById('bump-jump-tutorial');
+    this.bumpJumpTutorial = new FirstMileTutorial();
     this.bumpJumpRearWarningElement = document.getElementById('bump-jump-rear-warning');
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
@@ -359,7 +361,8 @@ export class Game {
     this.audio.preloadRaceMusic();
     this.countdownRemaining = CONFIG.GAME.COUNTDOWN_SECONDS;
     this.mode = 'countdown';
-    this.hud.showCountdown(heat, '3');
+    const intro = heat === 1 ? consumeModeIntro('ELIMINATION_CUP') : '';
+    this.hud.showCountdown(heat, '3', intro);
     this.updateCupHud();
   }
 
@@ -746,7 +749,7 @@ export class Game {
     this.bumpJumpJump.reset();
     this.bumpJumpCamera.reset();
     this.bumpJumpLastPhase = 'ground';
-    this.bumpJumpTutorialMessageIndex = -1;
+    this.bumpJumpTutorial.reset();
     this.bumpJumpInteractions.reset();
     this.bumpJumpDebris.reset();
     this.bumpJumpPreviousHeight = 0;
@@ -945,7 +948,7 @@ export class Game {
     }
     this.camera.updateMatrixWorld(true);
     this.updateBumpJumpRearWarning(enemies);
-    this.updateBumpJumpTutorial();
+    this.updateBumpJumpTutorial(dt, enemies, jumpMotion);
     this.bumpJumpEnemies.updateOffscreenLifecycle(dt, this.distance, car => {
       const point = this.bumpJumpScreenPoint;
       point.set(
@@ -1013,11 +1016,40 @@ export class Game {
     this.bumpJumpDriverBubble.updateRealTime(now, this);
   }
 
-  updateBumpJumpTutorial() {
+  updateBumpJumpTutorial(dt, enemies, jumpMotion) {
     const element = this.bumpJumpTutorialElement;
     if (!element) return;
-    const visible = this.distance < CONFIG.GAME.GAME_UNITS_PER_MILE;
-    element.classList.toggle('hidden', !visible);
+    const mileUnits = CONFIG.GAME.GAME_UNITS_PER_MILE;
+    const semiAhead = enemies.some(car =>
+      car.bumpJumpActive && !car.bumpJumpDestroyed && car.vehicleType === 'semi' &&
+      car.z > this.distance && car.z - this.distance <= 260
+    );
+    const debrisCue = this.bumpJumpDebris.warnings.length > 0 ||
+      this.bumpJumpDebris.hazards.some(hazard =>
+        hazard.bumpJumpActive && !hazard.bumpJumpDestroyed && !hazard.bumpJumpCleared
+      );
+    const step = this.bumpJumpTutorial.update({
+      dt,
+      distance: this.distance,
+      mileUnits,
+      semiAhead,
+      debrisCue,
+      jumpLaunched: !!jumpMotion?.launched
+    });
+    if (!step) {
+      element.classList.add('hidden');
+      return;
+    }
+    const heading = element.querySelector('.tutorial-heading');
+    const tag = element.querySelector('[data-tutorial-tag]');
+    const copy = element.querySelector('[data-tutorial-copy]');
+    if (heading) heading.textContent = 'FIRST MILE · TIP ' + step.index + '/' + step.total;
+    if (tag) {
+      tag.textContent = step.tag;
+      tag.className = 'tutorial-' + step.id;
+    }
+    if (copy) copy.textContent = step.copy;
+    element.classList.remove('hidden');
   }
 
   updateBumpJumpRearWarning(enemies) {
@@ -1184,6 +1216,8 @@ export class Game {
     this.resetEndless();
     this.mode = 'running';
     this.hud.hideScreens();
+    const intro = consumeModeIntro('ENDLESS');
+    if (intro) this.hud.showModeIntro(intro);
     this.audio.startRaceMusic();
   }
 

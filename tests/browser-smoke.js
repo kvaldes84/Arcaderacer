@@ -95,6 +95,10 @@ try {
     document.getElementById('start')?.classList.contains('hidden') &&
     document.getElementById('paused')?.classList.contains('hidden'),
     null, { timeout: 10000 });
+  await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
+  assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
+    'first-time Endless entry should explain its time-extension loop without blocking play');
+  await page.waitForFunction(() => document.getElementById('mode-intro')?.classList.contains('hidden'), null, { timeout: 7000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'resume',
@@ -188,6 +192,8 @@ try {
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
   await page.locator('#cup-route-start').click();
   await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
+  assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
+    'first-time Cup countdown should explain the championship objective');
 
   const state = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track] = await Promise.all([
@@ -222,6 +228,8 @@ try {
     const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
     return !!getActiveRoadPatternPath();
   }, null, { timeout: 10000 });
+  assert.equal(await page.locator('#mode-intro').isVisible(), false,
+    'returning Endless players should not see the first-run introduction');
   const endlessState = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track, catalog] = await Promise.all([
       import('/src/road/RoadPatternPath.js'),
@@ -266,6 +274,9 @@ try {
     const difficulty = document.getElementById('bump-jump-difficulty');
     return location?.classList.contains('hidden') && difficulty?.dataset.stage === '1';
   }, null, { timeout: 15000 });
+  await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.locator('#bump-jump-tutorial-tag').textContent(), 'BUMP',
+    'first-time Bump & Jump should begin with one focused bump instruction');
   await page.waitForTimeout(750);
 
   await page.setViewportSize({ width: 390, height: 844 });

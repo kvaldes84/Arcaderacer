@@ -11,6 +11,7 @@ export class ScreenManager {
     this.countdown = $('cup-countdown');
     this.countdownLabel = $('cup-countdown-label');
     this.countdownValue = $('countdown-value');
+    this.countdownTip = $('cup-countdown-tip');
     this.cup = $('cup-screen');
     this.kicker = $('cup-screen-kicker');
     this.title = $('cup-screen-title');
@@ -42,10 +43,14 @@ export class ScreenManager {
     this.paused.classList.add('hidden');
   }
 
-  showCountdown(heat, value) {
+  showCountdown(heat, value, intro = '') {
     this.hideAll();
     this.countdownLabel.textContent = 'HEAT ' + heat + ' / ' + RULESET.heats;
     this.countdownValue.textContent = value;
+    if (this.countdownTip) {
+      this.countdownTip.textContent = intro;
+      this.countdownTip.classList.toggle('hidden', !intro);
+    }
     this.countdown.classList.remove('hidden');
   }
 

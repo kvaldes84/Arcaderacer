@@ -15,6 +15,8 @@ export class HUD {
     this.progress = $('progress');
     this.next = $('next-mile');
     this.popup = $('popup');
+    this.modeIntro = $('mode-intro');
+    this.modeIntroTimer = null;
     this.placement = $('placement-badge');
     this.placementPlace = $('rank-place');
     this.placementTotal = $('rank-total');
@@ -96,6 +98,7 @@ export class HUD {
   }
 
   showStart() {
+    this.hideModeIntro();
     this.screens.showTitle();
     this.setPlacement(0, 0);
   }
@@ -108,8 +111,31 @@ export class HUD {
     this.screens.hidePause();
   }
 
-  showCountdown(heat, value) {
-    this.screens.showCountdown(heat, value);
+  showCountdown(heat, value, intro = '') {
+    this.screens.showCountdown(heat, value, intro);
+  }
+
+  showModeIntro(message, durationMs = 4200) {
+    if (!this.modeIntro || !message) return;
+    clearTimeout(this.modeIntroTimer);
+    this.modeIntro.textContent = message;
+    this.modeIntro.classList.remove('hidden', 'show');
+    void this.modeIntro.offsetWidth;
+    this.modeIntro.classList.add('show');
+    this.modeIntroTimer = setTimeout(() => {
+      this.modeIntro.classList.remove('show');
+      this.modeIntro.classList.add('hidden');
+      this.modeIntroTimer = null;
+    }, durationMs);
+  }
+
+  hideModeIntro() {
+    clearTimeout(this.modeIntroTimer);
+    if (this.modeIntro) {
+      this.modeIntro.classList.remove('show');
+      this.modeIntro.classList.add('hidden');
+    }
+    this.modeIntroTimer = null;
   }
 
   updateCountdown(value) {
@@ -144,6 +170,7 @@ export class HUD {
   }
 
   hideScreens() {
+    this.hideModeIntro();
     this.screens.hideAll();
   }
 }
