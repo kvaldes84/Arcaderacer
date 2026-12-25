@@ -637,11 +637,6 @@ export class Game {
     this.hud.showHeatRanking(this.lastHeatResult, this.cup.getStandings(), () => this.afterCupPoints(), () => this.onResultsMainMenu?.());
   }
 
-  showCupPoints() {
-    this.mode = 'cup-points';
-    this.hud.showCupPoints(this.cup.getStandings(), this.heatNumber, () => this.afterCupPoints(), () => this.onResultsMainMenu?.());
-  }
-
   afterCupPoints() {
     if (this.cup.heats.length < RULESET.heats) {
       this.beginHeat(this.cup.heats.length + 1);
