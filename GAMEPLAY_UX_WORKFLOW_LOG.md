@@ -310,7 +310,7 @@ Do not begin Stage 5 until the user confirms Stage 4.
 
 ## Stage 5 — Holistic polish and release
 
-**Status:** Implemented, regression-tested, browser-tested, merged, and deployed to GitHub Pages. Final user production live test is pending.
+**Status:** Complete — implemented, regression-tested, browser-tested, merged, deployed to GitHub Pages, and accepted by the user after production live testing.
 
 Stage 4 user live test passed. Stage 5 is the final project gate. Review the complete experience from first launch through exit across Elimination Cup, Endless, and Bump & Jump. Check for inconsistent transitions, unnecessary steps, unclear instructions, visual defects, navigation failures, mobile layout issues, and regressions. Validate supported keyboard, mouse, touch, and controller paths. Preserve gameplay mechanics and scoring. Fix only defects that are within the authorized workflow/UX scope.
 
@@ -341,7 +341,8 @@ Stage 4 user live test passed. Stage 5 is the final project gate. Review the com
 - Main-branch full regression and Playwright Chromium browser validation: passed, run [51856408650](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856408650).
 - GitHub Pages build and deployment: passed, run [51856407301](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856407301).
 - Production interactive verification: not independently completed; the deployed game URL could not be opened through the available inspection/network path. Deployment itself is confirmed successful.
-- Final user live test: pending.
+- Final user live test: passed. User confirmed: "Verified".
+- Result: Stage 5 accepted; all five UX workflow stages are complete.
 
 ### Stage 5 final live-test gate
 
@@ -353,3 +354,14 @@ After GitHub Pages deployment, perform one final pass on the production game:
 5. Confirm there are no unexpected transitions, clipped controls, horizontal overflow, or regressions across the three modes.
 
 This is the final project acceptance gate. Do not declare the five-stage UX project complete until the user confirms this production live test.
+
+
+## Final project acceptance
+
+- Stage 1 — navigation and accessibility: accepted by user.
+- Stage 2 — arcade-first title screen and mode selection: accepted by user.
+- Stage 3 — mode preparation workflow: accepted by user.
+- Stage 4 — results, replay, and leaderboard workflow: accepted by user.
+- Stage 5 — holistic cross-mode and mobile UX polish: accepted by user.
+- Final user production verification: passed.
+- All five stages of the gameplay UX workflow are complete.
