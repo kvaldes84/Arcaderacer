@@ -29,15 +29,6 @@ function profileValue(points, value) {
   return points[points.length - 1][1];
 }
 
-function profileAverage(points) {
-  const samples = 32;
-  let total = 0;
-  for (let i = 0; i <= samples; i++) {
-    total += profileValue(points, i / samples) * (i === 0 || i === samples ? 0.5 : 1);
-  }
-  return total / samples;
-}
-
 function profileDisplacementRange(points, length, scale) {
   const samples = Math.max(1, Math.ceil(length / ROAD_PATTERN_STEP));
   const step = length / samples;
