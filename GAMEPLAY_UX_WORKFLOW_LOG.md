@@ -228,7 +228,7 @@ The user tested the deployed Cup, Endless, and Bump & Jump introductions/tutoria
 
 ## Stage 4 — Results, Replay, and Exit
 
-**Status:** In progress — repository audit and implementation design.
+**Status:** Implemented, regression-tested, browser-tested, and ready for merge. Production deployment and user live test are pending.
 
 ### Scope
 
@@ -252,3 +252,49 @@ Create a shared results presentation layer with consistent hierarchy and action 
 Exercise Cup intermediate and final results; Endless and Bump & Jump results; new and existing personal bests; qualified and non-qualified runs; initials entry, cancellation, successful submission, and queued/network-failure states; replay and Main Menu via keyboard, mouse/touch, and controller where supported. Keep gameplay/scoring/leaderboard regression coverage intact.
 
 Do not proceed to Stage 5 until the user has live-tested and accepted Stage 4.
+
+
+### Stage 4 implementation
+
+- Added a shared results surface and presentation API in ScreenManager, with mode-specific copy and metrics.
+- **Elimination Cup:** Winners proceed directly to the combined heat-results screen. The table combines finish order, heat outcome, heat points, and cumulative Cup points. The extra separate Cup-points screen was removed. Eliminated players retain a clear waiting message while the remaining racers finish, then explicitly continue. Cup result steps and the championship screen provide Main Menu access.
+- **Cup championship:** Displays overall placement, total Cup points, the player's result and points from each heat, final standings, and the local Cup personal best.
+- **Endless:** Displays score, distance, and personal best, with Drive Again, Main Menu, and High Scores.
+- **Bump & Jump:** Preserves the specific crash cause and displays score, distance, and personal best, with Run Again, Main Menu, and High Scores.
+- **Personal records:** Added a shared local record service with independent Cup, Endless, and Bump & Jump records. The legacy shared Endless/Bump & Jump record seeds both new mode records on first access, preserving existing data while allowing future records to diverge.
+- **Leaderboard feedback:** The existing high-score controller now reports qualification, invalid score, unavailable leaderboard, cancelled initials, pending submission, successful submission, rejected submission, and queued retry status to the persistent result panel. Score validation, qualification logic, API payloads, submission queue behavior, leaderboard categories, Worker, and D1 were not changed.
+- **Navigation:** Result High Scores returns to the exact result screen. Initials entry and cancellation also return to the result screen that initiated them. Replay uses the existing mode start path, preserving the shared vehicle and the selected Bump & Jump environment.
+- Removed fixed-time Cup result auto-advance and stopped fixed-step game updates while awaiting result-screen input.
+- Cache version advanced to v52; app entry module query advanced to v33.
+
+### Stage 4 files changed
+
+- `index.html`, `src/style.css`
+- `src/ui/ScreenManager.js`, `src/hud.js`, `src/main.js`, `src/game.js`
+- `src/high-scores/HighScoresController.js`
+- New `src/scoring/PersonalRecords.js`
+- `service-worker.js`
+- `tests/personal-records-check.js`, `tests/browser-smoke.js`, `tests/app-shell-check.cjs`, `tests/location-selection-check.js`, `tests/self-check.js`, `package.json`
+
+### Stage 4 validation
+
+- JavaScript syntax and module import validation: passed.
+- Full `npm test` regression suite: passed.
+- Headless self-check: passed.
+- Playwright Chromium browser smoke: passed. It exercises shared results for all modes, Cup heat and championship summaries, replay/Main Menu actions, High Scores return navigation, initials cancellation, qualification/non-qualification, successful score submission, and queued submission after simulated network failure.
+- Source validation: passed, run [51850742526](https://github.com/kvaldes84/Arcaderacer/actions/runs/51850742526).
+- App and game validation: passed, run [51850742542](https://github.com/kvaldes84/Arcaderacer/actions/runs/51850742542).
+- Pull request: [#180 — Stage 4: unify results, personal bests, and replay/exit](https://github.com/kvaldes84/Arcaderacer/pull/180), awaiting merge.
+- Production Pages deployment: pending.
+- User live test: pending.
+
+### Stage 4 live-test gate
+
+After merge and successful GitHub Pages deployment, test:
+1. Complete a Cup heat and verify the combined ranking/points screen waits for your input; confirm Main Menu works. Complete all three heats and inspect the championship summary.
+2. End an Endless run and use Drive Again, then end another and use Main Menu. Confirm score, distance, and personal-best information are clear.
+3. Crash in Bump & Jump and verify the cause is identified. Use Run Again and confirm the selected environment is retained; then verify Main Menu.
+4. On a qualifying result, enter initials and submit. Confirm the result screen returns and displays submission status. If possible, test a non-qualifying result and a temporary network failure/queued status.
+5. Open High Scores from a result and return. Confirm you land back on the same result screen.
+
+Do not begin Stage 5 until the user confirms Stage 4.
