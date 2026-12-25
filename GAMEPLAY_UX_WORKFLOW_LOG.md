@@ -79,7 +79,7 @@ Stage 1 live test was confirmed by the user. Stage 2 may proceed.
 
 ## Stage 2 — Mode selection and preparation
 
-**Status:** Implementation and automated/browser validation complete on branch `ux/stage-2-mode-preparation`; pull request #173 is open. Merge, deployment, and user live test remain pending.
+**Status:** Implemented, tested, merged, and deployed. User live test is pending.
 
 ### Existing behavior reviewed
 
@@ -111,9 +111,13 @@ The existing mode launch paths remain: Endless starts directly; Cup uses its exi
 - Mobile viewport check: passed for all three title mode cards with no horizontal overflow.
 - Source validation run: [51840087680](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840087680), passed.
 - App and game validation run: [51840087629](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840087629), passed.
-- Pull request: [#173 — Stage 2: mode selection and preparation UX](https://github.com/kvaldes84/Arcaderacer/pull/173), open; merge pending.
-- GitHub Pages deployment: pending.
-- User live test: not started.
+- Pull request: [#173 — Stage 2: mode selection and preparation UX](https://github.com/kvaldes84/Arcaderacer/pull/173), merged.
+- Merge commit: `470162ef81dae343d15e67d8193fa53b47158357`.
+- Main-branch source validation: passed, run [51840266353](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840266353).
+- Main-branch app and game validation: passed, run [51840266374](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840266374).
+- GitHub Pages build and deployment: passed, run [51840264858](https://github.com/kvaldes84/Arcaderacer/actions/runs/51840264858).
+- Production interactive verification: not independently completed; the Pages deployment succeeded, but the production URL could not be opened through the available web inspection path.
+- User live test: pending.
 
 ### Next step
 
