@@ -298,7 +298,7 @@ async function boot() {
   const screenFocusObserver = new MutationObserver(records => {
     const opened = records.some(record =>
       record.target.classList.contains('screen') &&
-      String(record.oldValue || '').split(/\\s+/).includes('hidden') &&
+      String(record.oldValue || '').includes('hidden') &&
       !record.target.classList.contains('hidden')
     );
     if (opened) focusFirstControl(activeScreen());
