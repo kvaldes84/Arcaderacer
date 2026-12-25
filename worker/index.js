@@ -31,11 +31,16 @@ function error(reason, status, origin) { return json({ accepted: false, reason }
 
 function validScore(mode, score, distanceMeters) {
   if (!Number.isSafeInteger(score) || score < 0 || score > mode.maxScore) return false;
-  if (!Number.isSafeInteger(distanceMeters) || distanceMeters < 0 ||
-      distanceMeters > 1609340) return false;
-  if (mode.maxDistanceMeters === null) return true;
+  if (!Number.isSafeInteger(distanceMeters) || distanceMeters < 0) return false;
+  if (mode.maxDistanceMeters !== null && distanceMeters > mode.maxDistanceMeters) return false;
+  if (mode.maxPointsPerMile === null) return true;
+
+  // Endless and Bump & Jump have no one-mile run limit. Validate their score
+  // against the mode's scoring range instead of rejecting every longer run.
   const miles = distanceMeters / 1609.34;
-  return score <= Math.floor(miles * mode.maxPointsPerMile) + 1;
+  const minimum = Math.max(0, Math.floor(miles * mode.minPointsPerMile) - 1);
+  const maximum = Math.floor(miles * mode.maxPointsPerMile) + 1;
+  return score >= minimum && score <= maximum;
 }
 
 async function handleGet(env, origin) {
