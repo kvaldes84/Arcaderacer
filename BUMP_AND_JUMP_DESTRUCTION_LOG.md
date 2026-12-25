@@ -4,7 +4,7 @@ Repository: `kvaldes84/Arcaderacer`
 Feature branch: `feature/bump-jump-destruction`
 Baseline branch: `main`
 Baseline commit: `474c92c62a4c9847d233c4edf53ddc33875328c0`
-Status: Design complete; implementation not yet started.
+Status: Stage 3 core foundation implemented; automated validation pending.
 
 ## Authority and scope
 
@@ -125,6 +125,10 @@ At each required live-test gate, stop for the prompter's actual game test. If it
 - Stage 1: complete.
 - Stage 2: complete.
 - Feature branch created from main.
-- No implementation code has been changed yet.
+- Stage 3 initial implementation is committed on the feature branch and under PR #157.
+- Added cause labels to existing destruction outcomes without changing their conditions.
+- Added one-time destruction capture, instance ownership transfer, a bounded wreck lifecycle, and initial class motion profiles.
+- Added targeted tests for duplicate capture, semi stomp exclusion, existing debris-hazard eligibility, ownership transfer, and shared/instance-owned resource cleanup.
+- Automated CI is pending; no rendered-browser or live visual test has been performed.
 - No clarification is currently required.
-- Next action: Stage 3 core destruction foundation.
+- Next action: pass automated validation, then expand component-level presentation in Stage 4.
