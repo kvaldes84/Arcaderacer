@@ -148,4 +148,4 @@ Corrective changes on the feature branch:
 - Added targeted assertions for impact-effect creation/animation, camera-focus easing, ownership transfer and deterministic cleanup.
 - Preserved the semi rule: stomp remains ineligible; only the already-existing debris-hazard destruction outcome can trigger semi presentation.
 
-The initial live test did not pass. This corrective build is awaiting automated validation and a fresh live test. Stage 4 remains blocked until the user can clearly see ordinary-vehicle destruction in the browser preview.
+The initial live test did not pass. The corrective feature-branch head passed Source validation (syntax, imports and full `npm test`) and App/game validation (Playwright Chromium smoke test for Cup, Endless and Bump & Jump). The refreshed isolated preview snapshot was merged through PR #159; its own Source and App/game validation also passed. Stage 4 remains blocked until the user can clearly see ordinary-vehicle destruction in the browser preview.
