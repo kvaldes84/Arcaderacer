@@ -66,7 +66,7 @@ try {
       '--disable-dev-shm-usage'
     ]
   });
-  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const context = await browser.newContext({ serviceWorkers: 'block', hasTouch: true });
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -114,9 +114,17 @@ try {
   await page.waitForSelector('#settings:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'graphics-quality',
     'opening settings should focus the first useful setting');
-  await page.keyboard.press('ArrowDown');
+  const qualityBefore = await page.locator('#graphics-quality').evaluate(el => ({
+    index: el.selectedIndex, count: el.options.length, value: el.value
+  }));
+  await page.keyboard.press(qualityBefore.index === qualityBefore.count - 1 ? 'ArrowUp' : 'ArrowDown');
+  assert.notEqual(await page.locator('#graphics-quality').inputValue(), qualityBefore.value,
+    'ArrowUp/ArrowDown should change the focused select option using native keyboard behavior');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'graphics-quality',
+    'changing a select option should not move menu focus away from the select');
+  await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'locked-in-toggle',
-    'keyboard navigation should include settings checkboxes');
+    'Tab should move from the select to the next settings control');
   const lockedInBefore = await page.locator('#locked-in-toggle').isChecked();
   await page.keyboard.press('Space');
   assert.equal(await page.locator('#locked-in-toggle').isChecked(), !lockedInBefore,
@@ -454,6 +462,80 @@ try {
     'all three mode choices should be visible together on a phone');
   assert.ok(mobileLayout.titleScrollHeight <= mobileLayout.titleClientHeight + 2,
     'mobile title content should fit without requiring menu scrolling');
+
+  // Touch-first mobile pass through preparation, location selection, and Cup route review.
+  await page.locator('#bump-jump-button').tap();
+  await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
+  const mobileLocation = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+  }));
+  assert.ok(mobileLocation.document <= mobileLocation.viewport,
+    'mobile location preparation should not create horizontal page overflow');
+  await page.locator('#location-snow').tap();
+  assert.equal(await page.locator('#location-snow').getAttribute('aria-pressed'), 'true',
+    'touch selection should update the selected environment state');
+  await page.locator('#location-start').tap();
+  await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 10000 });
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  await page.locator('#start-button').tap();
+  await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  const mobileCupRoute = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.cup-route-card')];
+    return {
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      cards: cards.length,
+      actions: [...document.querySelectorAll('.cup-route-actions button')].map(button => ({
+        width: button.getBoundingClientRect().width,
+        height: button.getBoundingClientRect().height
+      }))
+    };
+  });
+  assert.ok(mobileCupRoute.document <= mobileCupRoute.viewport,
+    'mobile Cup route review should not create horizontal page overflow');
+  assert.equal(mobileCupRoute.cards, 3, 'mobile Cup route should show all three heat cards');
+  assert.ok(mobileCupRoute.actions.every(button => button.width >= 44 && button.height >= 44),
+    'mobile Cup route actions should retain touch-sized targets');
+  await page.locator('#cup-route-back').tap();
+  await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+
+  // Verify the dense championship result remains horizontally contained and vertically reachable.
+  await page.evaluate(async () => {
+    const { ScreenManager } = await import('/src/ui/ScreenManager.js');
+    const screens = new ScreenManager();
+    const standings = [
+      { id: 'player', name: 'YOU', total: 15 },
+      ...Array.from({ length: 4 }, (_, i) => ({ id: 'r' + i, name: 'RIVAL ' + (i + 1), total: 12 - i * 3 }))
+    ];
+    const heats = [1, 2, 3].map(heat => ({
+      heat,
+      result: { order: standings.map((entry, i) => ({ id: entry.id, place: i + 1 })) },
+      points: { player: 5 }
+    }));
+    screens.showFinalResult({ playerPlace: 1, standings, heats }, { best: 15, isNewBest: true });
+  });
+  const mobileResults = await page.evaluate(() => {
+    const panel = document.querySelector('#results-screen .results-panel');
+    return {
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      panelWidth: panel.clientWidth,
+      panelScrollWidth: panel.scrollWidth,
+    };
+  });
+  assert.ok(mobileResults.document <= mobileResults.viewport,
+    'mobile results should not create horizontal page overflow');
+  assert.ok(mobileResults.panelScrollWidth <= mobileResults.panelWidth + 1,
+    'Cup championship tables should fit the mobile results panel horizontally');
+  await page.locator('#results-high-scores').scrollIntoViewIfNeeded();
+  assert.equal(await page.locator('#results-high-scores').isVisible(), true,
+    'mobile players should be able to reach the final results actions');
 
   assert.deepEqual(pageErrors, [],
     'Cup, Endless and Bump & Jump should not report uncaught runtime errors');
