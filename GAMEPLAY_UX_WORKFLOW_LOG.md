@@ -79,7 +79,7 @@ Stage 1 live test was confirmed by the user. Stage 2 may proceed.
 
 ## Stage 2 — Mode selection and preparation
 
-**Status:** Implemented, tested, merged, and deployed. User live test is pending.
+**Status:** Initial implementation deployed; user live test identified an unacceptable title-screen presentation. A corrective refinement is in progress and must pass automated checks and a new user live test before Stage 2 is accepted.
 
 ### Existing behavior reviewed
 
@@ -122,3 +122,44 @@ The existing mode launch paths remain: Endless starts directly; Cup uses its exi
 ### Next step
 
 Run the repository's source validation, full regression suite, and Playwright browser tests on this Stage 2 branch. Fix any failures before merging. Do not begin Stage 3 until the user confirms the Stage 2 live test.
+
+
+## Stage 2 correction — title-screen presentation
+
+**Reason:** The user reported that the new title screen looked chaotic and overly text-heavy for an arcade racing game. This is a valid Stage 2 acceptance failure. The initial information-card layout over-explained each mode and competed with the game's visual identity.
+
+### Design correction
+
+The title screen is being returned to an arcade-first presentation:
+
+- Large, single-line NEON RUN wordmark.
+- Three prominent mode-select buttons: Elimination Cup, Endless, and Bump & Jump.
+- Each mode has only one short identifying subtitle; no explanatory paragraphs, rule lists, or separate nested action buttons.
+- The game scene remains visible behind a restrained dark overlay.
+- Garage, High Scores, and Settings are secondary footer actions.
+- The selected vehicle/paint summary is removed from the title and remains available in mode preparation.
+- Difficulty selection is moved out of the title and into Cup/Bump & Jump preparation, where it is relevant.
+- Existing keyboard/controller navigation and mode launch behavior are retained.
+
+### Files changed
+
+- `index.html` — compact mode tiles and secondary utility navigation; difficulty control moved into the shared preparation screen.
+- `src/style.css` — cinematic title composition, transparent scene-revealing overlay, three accent-coded arcade mode tiles, responsive phone/landscape layouts, and compact preparation controls.
+- `src/main.js` — removes redundant title vehicle summary and duplicate difficulty explanation; retains selected vehicle information in preparation.
+- `service-worker.js` — cache version advanced to v50 on main to invalidate the revised shell.
+- `tests/app-shell-check.cjs`, `tests/location-selection-check.js`, `tests/browser-smoke.js` — updated for the low-text title, preparation-only settings, vehicle persistence, and mobile visibility of all three mode choices.
+
+### Scope protection
+
+No game-mode rules, scoring, physics, AI, steering, collision, road generation, audio, or leaderboard behavior are changed. The existing title buttons retain their original mode-entry actions. No Cloudflare resources are accessed.
+
+### Validation and release gate
+
+- Automated regression suite: pending.
+- Chromium browser smoke: pending.
+- Mobile title layout: pending.
+- Pull request and merge: pending.
+- GitHub Pages deployment: pending.
+- User live test: required; Stage 2 is not accepted until the revised title screen is confirmed.
+
+**Do not begin Stage 3.** Complete the correction, validate it, deploy it, and obtain the user's live-test confirmation first.
