@@ -1,3 +1,5 @@
+import { getMenuControls, moveMenuFocus, activateMenuControl, isTextEntryTarget, focusFirstControl, trapMenuTab } from './ui/Navigation.js';
+
 // Electron's legacy file:// origin uses a separate localStorage namespace.
 // The desktop host passes its existing key/value pairs on the first secure-origin
 // launch. Restore only missing keys so current values are never overwritten.
@@ -188,25 +190,11 @@ async function boot() {
   }
 
   function visibleMenuItems(screen) {
-    if (!screen) return [];
-    return [...screen.querySelectorAll('button:not(:disabled), select:not(:disabled)')];
+    return getMenuControls(screen);
   }
 
   function navigateMenu(direction) {
-    const screen = activeScreen();
-    const items = visibleMenuItems(screen);
-    if (!items.length) return;
-    const current = document.activeElement;
-    if (current?.tagName === 'SELECT' && (direction === 'left' || direction === 'right')) {
-      const delta = direction === 'right' ? 1 : -1;
-      current.selectedIndex = (current.selectedIndex + delta + current.options.length) % current.options.length;
-      current.dispatchEvent(new Event('change', { bubbles: true }));
-      return;
-    }
-    let index = items.indexOf(current);
-    if (index < 0) index = direction === 'up' || direction === 'left' ? 0 : -1;
-    const step = direction === 'up' || direction === 'left' ? -1 : 1;
-    items[(index + step + items.length) % items.length].focus({ preventScroll: true });
+    return moveMenuFocus(activeScreen(), direction, document.activeElement);
   }
 
   function confirmMenu() {
@@ -217,9 +205,9 @@ async function boot() {
     let target = items.includes(document.activeElement) ? document.activeElement : null;
     if (!target) {
       target = items[0];
-      target.focus({ preventScroll: true });
+      target.focus?.({ preventScroll: true });
     }
-    if (target.tagName === 'BUTTON') target.click();
+    activateMenuControl(target);
   }
 
   function backMenu() {
@@ -258,8 +246,68 @@ async function boot() {
     }
     if (!$('paused').classList.contains('hidden')) {
       resumeGame();
+      return;
+    }
+    // Escape from a completed result is an intentional return to the title;
+    // an active race is always paused above rather than discarded.
+    if (!$('over').classList.contains('hidden') ||
+        !$('bump-jump-over').classList.contains('hidden') ||
+        !$('cup-screen').classList.contains('hidden')) {
+      game.returnToTitle();
+      $('start-button').focus?.({ preventScroll: true });
     }
   }
+
+  function handleMenuKeydown(event) {
+    if (!event.isTrusted || event.defaultPrevented) return;
+    const screen = activeScreen();
+
+    if (event.code === 'Escape' || event.code === 'Backspace') {
+      if (event.code === 'Backspace' && isTextEntryTarget(event.target)) return;
+      event.preventDefault();
+      if (game.mode === 'running') {
+        pauseNotice.textContent = '';
+        game.pause();
+        $('resume').focus?.({ preventScroll: true });
+      } else if (screen) {
+        backMenu();
+      }
+      return;
+    }
+
+    if (event.code === 'Tab' && screen?.getAttribute('role') === 'dialog' &&
+        screen.getAttribute('aria-modal') === 'true') {
+      trapMenuTab(screen, event);
+      return;
+    }
+
+    if (!screen || isTextEntryTarget(event.target)) return;
+    const directions = {
+      ArrowUp: 'up', ArrowDown: 'down',
+      ArrowLeft: 'left', ArrowRight: 'right'
+    };
+    const direction = directions[event.code];
+    if (!direction) return;
+    event.preventDefault();
+    navigateMenu(direction);
+  }
+  window.addEventListener('keydown', handleMenuKeydown);
+
+  // A newly displayed screen receives focus unless a transition already placed
+  // focus on a meaningful control within it.
+  const screenFocusObserver = new MutationObserver(records => {
+    const opened = records.some(record =>
+      record.target.classList.contains('screen') &&
+      String(record.oldValue || '').split(/\\s+/).includes('hidden') &&
+      !record.target.classList.contains('hidden')
+    );
+    if (opened) focusFirstControl(activeScreen());
+  });
+  document.querySelectorAll('.screen').forEach(screen => {
+    screenFocusObserver.observe(screen, {
+      attributes: true, attributeFilter: ['class'], attributeOldValue: true
+    });
+  });
 
   input.onControllerAction = action => {
     if (action.type === 'pause') {
@@ -267,7 +315,7 @@ async function boot() {
         pauseNotice.textContent = '';
         game.pause();
         $('resume').focus?.({ preventScroll: true });
-      } else if (game.mode === 'paused') {
+      } else if (game.mode === 'paused' && activeScreen()?.id === 'paused') {
         resumeGame();
       }
       return;
@@ -533,6 +581,8 @@ async function boot() {
   function closeSettings() {
     $('settings').classList.add('hidden');
     $(settingsReturnScreen).classList.remove('hidden');
+    const returnControl = settingsReturnScreen === 'paused' ? $('pause-settings') : $('open-settings');
+    returnControl.focus?.({ preventScroll: true });
   }
   // iOS Safari can fail to synthesize a click for controls inside a
   // full-screen touch-action:none game surface. Activate settings directly
@@ -556,6 +606,7 @@ async function boot() {
     $('game').classList.remove('vehicle-showcase-active');
     $('vehicle-showcase').classList.add('hidden');
     $('start').classList.remove('hidden');
+    $('vehicle-selection-button').focus?.({ preventScroll: true });
   }
   bindSettingsButton('vehicle-selection-button', openVehicleSelection);
   for (let index = 0; index < locationDetails.length; index++) {
