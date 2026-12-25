@@ -358,7 +358,12 @@ function finishTrafficModel(root, body, wheels, spec, extra = {}) {
 function createTrafficSUV(color, spec) {
   const root = new THREE.Group();
   const body = new THREE.Group();
+  const cabin = new THREE.Group();
+  const frontClip = new THREE.Group();
+  cabin.name = 'bump-jump-suv-cabin';
+  frontClip.name = 'bump-jump-suv-front-clip';
   root.add(body);
+  body.add(cabin, frontClip);
   const paint = sharedMaterial(color, 0.42);
   const dark = sharedMaterial(0x172536, 0.32);
   const glass = sharedMaterial(0x78c9d8, 0.2);
@@ -375,21 +380,23 @@ function createTrafficSUV(color, spec) {
   trafficBox(body, black, 0, 0.55, 2.34, 2.16, 0.18, 0.13);
   trafficBox(body, black, 0, 0.55, -2.34, 2.16, 0.18, 0.13);
 
-  // Upright greenhouse, inset glass and raised roof distinguish the SUV profile.
-  trafficBox(body, paint, 0, 1.49, -0.23, 1.86, 0.66, 2.55);
-  trafficBox(body, paint, 0, 1.78, -0.23, 1.92, 0.18, 2.62);
-  trafficBox(body, glass, 0, 1.52, 1.08, 1.62, 0.48, 0.055).rotation.x = -0.34;
-  trafficBox(body, glass, 0, 1.52, -1.52, 1.58, 0.45, 0.055).rotation.x = 0.32;
+  // Roof, glazing and mirrors are one actual upper-cabin assembly.
+  trafficBox(cabin, paint, 0, 1.49, -0.23, 1.86, 0.66, 2.55);
+  trafficBox(cabin, paint, 0, 1.78, -0.23, 1.92, 0.18, 2.62);
+  trafficBox(cabin, glass, 0, 1.52, 1.08, 1.62, 0.48, 0.055).rotation.x = -0.34;
+  trafficBox(cabin, glass, 0, 1.52, -1.52, 1.58, 0.45, 0.055).rotation.x = 0.32;
   for (const side of [-1, 1]) {
-    trafficBox(body, glass, side * 0.94, 1.53, -0.28, 0.045, 0.42, 1.08);
-    trafficBox(body, dark, side * 0.94, 1.42, 0.32, 0.09, 0.12, 0.08);
-    trafficBox(body, black, side * 1.22, 1.52, 0.98, 0.22, 0.15, 0.26);
+    trafficBox(cabin, glass, side * 0.94, 1.53, -0.28, 0.045, 0.42, 1.08);
+    trafficBox(cabin, dark, side * 0.94, 1.42, 0.32, 0.09, 0.12, 0.08);
+    trafficBox(cabin, black, side * 1.22, 1.52, 0.98, 0.22, 0.15, 0.26);
     trafficBox(body, chrome, side * 1.08, 0.77, 0, 0.05, 0.08, 2.45);
   }
-  trafficBox(body, black, 0, 0.96, 2.23, 0.9, 0.25, 0.045);
-  trafficBox(body, chrome, 0, 1.03, 2.27, 0.74, 0.08, 0.04);
+
+  // Grille and headlamps form the front clip; rear lamps stay on the body.
+  trafficBox(frontClip, black, 0, 0.96, 2.23, 0.9, 0.25, 0.045);
+  trafficBox(frontClip, chrome, 0, 1.03, 2.27, 0.74, 0.08, 0.04);
   for (const x of [-0.78, 0.78]) {
-    trafficBox(body, head, x, 1.15, 2.22, 0.34, 0.2, 0.07);
+    trafficBox(frontClip, head, x, 1.15, 2.22, 0.34, 0.2, 0.07);
     trafficBox(body, tail, x, 1.12, -2.17, 0.25, 0.34, 0.07);
   }
   for (const z of [-1.52, 1.52]) {
@@ -398,13 +405,18 @@ function createTrafficSUV(color, spec) {
   for (const z of [-1.55, 1.55]) {
     for (const side of [-1, 1]) trafficWheel(root, wheels, side * 1.02, z, spec, z > 0, 0.27);
   }
-  return finishTrafficModel(root, body, wheels, spec);
+  return finishTrafficModel(root, body, wheels, spec, { cabin, frontClip });
 }
 
 function createTrafficPickup(color, spec) {
   const root = new THREE.Group();
   const body = new THREE.Group();
+  const cab = new THREE.Group();
+  const bed = new THREE.Group();
+  cab.name = 'bump-jump-pickup-cab';
+  bed.name = 'bump-jump-pickup-bed';
   root.add(body);
+  body.add(cab, bed);
   const paint = sharedMaterial(color, 0.4);
   const dark = sharedMaterial(0x182536, 0.34);
   const glass = sharedMaterial(0x7ccbd9, 0.2);
@@ -414,26 +426,31 @@ function createTrafficPickup(color, spec) {
   const tail = sharedMaterial(0xff183c, 0.25, 0xff0022);
   const wheels = [];
 
+  // The lower body and chassis remain the structural core.
   trafficBox(body, dark, 0, 0.72, 0, 2.12, 0.34, 5.35);
   trafficBox(body, paint, 0, 0.98, 0.1, 2.16, 0.62, 5.25);
   trafficBox(body, paint, 0, 1.17, 2.02, 2.08, 0.34, 1.32);
   trafficBox(body, black, 0, 0.59, 2.87, 2.18, 0.18, 0.14);
   trafficBox(body, black, 0, 0.59, -2.86, 2.18, 0.18, 0.14);
 
-  // Separate cab, glazing and open bed with stamped side rails and tailgate.
-  trafficBox(body, paint, 0, 1.43, 0.67, 1.9, 0.82, 1.92);
-  trafficBox(body, paint, 0, 1.88, 0.67, 1.94, 0.18, 1.98);
-  trafficBox(body, glass, 0, 1.55, 1.67, 1.62, 0.55, 0.06).rotation.x = -0.3;
-  trafficBox(body, glass, 0, 1.55, -0.32, 1.55, 0.5, 0.055).rotation.x = 0.28;
+  // Cab and cargo bed are independently modeled assemblies.
+  trafficBox(cab, paint, 0, 1.43, 0.67, 1.9, 0.82, 1.92);
+  trafficBox(cab, paint, 0, 1.88, 0.67, 1.94, 0.18, 1.98);
+  trafficBox(cab, glass, 0, 1.55, 1.67, 1.62, 0.55, 0.06).rotation.x = -0.3;
+  trafficBox(cab, glass, 0, 1.55, -0.32, 1.55, 0.5, 0.055).rotation.x = 0.28;
   for (const side of [-1, 1]) {
-    trafficBox(body, glass, side * 0.96, 1.53, 0.68, 0.045, 0.47, 0.84);
-    trafficBox(body, dark, side * 0.96, 1.17, 0.68, 0.1, 0.12, 0.08);
-    trafficBox(body, black, side * 1.29, 1.54, 1.4, 0.2, 0.14, 0.25);
-    trafficBox(body, dark, side * 0.98, 1.0, -1.55, 0.15, 0.4, 2.22);
-    trafficBox(body, paint, side * 0.98, 1.22, -1.55, 0.14, 0.18, 2.22);
+    trafficBox(cab, glass, side * 0.96, 1.53, 0.68, 0.045, 0.47, 0.84);
+    trafficBox(cab, dark, side * 0.96, 1.17, 0.68, 0.1, 0.12, 0.08);
+    trafficBox(cab, black, side * 1.29, 1.54, 1.4, 0.2, 0.14, 0.25);
   }
-  trafficBox(body, dark, 0, 1.02, -1.55, 1.92, 0.16, 2.22);
-  trafficBox(body, paint, 0, 1.2, -2.63, 2.0, 0.52, 0.16);
+
+  for (const side of [-1, 1]) {
+    trafficBox(bed, dark, side * 0.98, 1.0, -1.55, 0.15, 0.4, 2.22);
+    trafficBox(bed, paint, side * 0.98, 1.22, -1.55, 0.14, 0.18, 2.22);
+  }
+  trafficBox(bed, dark, 0, 1.02, -1.55, 1.92, 0.16, 2.22);
+  trafficBox(bed, paint, 0, 1.2, -2.63, 2.0, 0.52, 0.16);
+
   trafficBox(body, black, 0, 0.98, 2.75, 0.95, 0.24, 0.06);
   trafficBox(body, chrome, 0, 1.06, 2.79, 0.78, 0.07, 0.035);
   for (const x of [-0.78, 0.78]) {
@@ -446,7 +463,7 @@ function createTrafficPickup(color, spec) {
   for (const z of [-1.83, 1.8]) {
     for (const side of [-1, 1]) trafficWheel(root, wheels, side * 1.08, z, spec, z > 0, 0.28);
   }
-  return finishTrafficModel(root, body, wheels, spec);
+  return finishTrafficModel(root, body, wheels, spec, { cabin: cab, cargoBed: bed });
 }
 
 function createTrafficBoxTruck(color, spec) {
