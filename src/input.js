@@ -44,9 +44,18 @@ export class Input {
       ArrowDown: 'brake', KeyS: 'brake',
       Space: 'jump'
     };
+    const menuScreenVisible = () =>
+      !!document.querySelector('.screen:not(.hidden)');
+    const uiControlFocused = target =>
+      !!target?.closest?.('button, select, input, textarea, [contenteditable="true"], [role="button"]');
+
     window.addEventListener('keydown', event => {
+      if (event.isTrusted) this.markUserGesture();
       const control = map[event.code];
       if (!control) return;
+      // Menu arrows and Space belong to native/menu navigation while a screen
+      // is open. Never convert those interactions into driving input.
+      if (menuScreenVisible() || uiControlFocused(event.target)) return;
       event.preventDefault();
       if (!event.repeat) this.setInputMethod('keyboard');
       this.keys.add(control);
@@ -55,7 +64,7 @@ export class Input {
     window.addEventListener('keyup', event => {
       const control = map[event.code];
       if (!control) return;
-      event.preventDefault();
+      if (!menuScreenVisible() && !uiControlFocused(event.target)) event.preventDefault();
       this.keys.delete(control);
       this.refresh();
     });
@@ -89,7 +98,11 @@ export class Input {
     document.addEventListener('dragstart', event => event.preventDefault());
     // Do not cancel touchend: browsers synthesize click events for UI buttons.
     document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false });
-    document.addEventListener('touchmove', event => event.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', event => {
+      // Allow vertical scrolling inside long menus and settings panels.
+      if (event.target?.closest?.('.screen')) return;
+      event.preventDefault();
+    }, { passive: false });
   }
 
   markUserGesture() {
