@@ -92,8 +92,6 @@ async function boot() {
     const id = getSelectedVehicleId();
     const vehicle = VEHICLE_CATALOG.find(entry => entry.id === id) || VEHICLE_CATALOG[0];
     const paint = vehicle.paints[getSelectedPaintIndex(vehicle.id)] || vehicle.paints[0];
-    $('selected-vehicle-name').textContent = vehicle.name;
-    $('selected-vehicle-paint').textContent = paint.name;
     $('location-vehicle-name').textContent = vehicle.name;
     $('location-vehicle-paint').textContent = paint.name;
   }
@@ -503,9 +501,6 @@ async function boot() {
     $('location-run-rule').textContent = isBumpJump
       ? 'This location stays active for the entire run. One crash ends the run.'
       : 'The selected location stays active for all three heats.';
-    $('location-mode-details').textContent = isBumpJump
-      ? 'DIFFICULTY · ' + $('difficulty').value + ' · ONE CRASH ENDS THE RUN'
-      : 'DIFFICULTY · ' + $('difficulty').value + ' · THREE-HEAT CHAMPIONSHIP';
     $('location-start').textContent = isBumpJump ? 'START BUMP & JUMP' : 'START CUP';
     $('location-error').classList.add('hidden');
     $('location-error').textContent = '';
@@ -523,7 +518,6 @@ async function boot() {
     $('location-screen').querySelector('.location-header small').textContent = 'NEON RUN · CUP TOUR';
     $('location-heading').textContent = 'YOUR CUP ROUTE';
     $('location-mode-label').textContent = 'THREE HEATS · THREE DISTINCT LOCATIONS';
-    $('location-mode-details').textContent = 'DIFFICULTY · ' + $('difficulty').value + ' · THREE HEATS';
     updateVehicleSummary();
 
     const cards = $('cup-route-cards');
@@ -643,15 +637,6 @@ async function boot() {
   });
 
   $('start-button').addEventListener('click', openCupRoutePreview);
-  $('difficulty').addEventListener('change', () => {
-    const modeDetails = $('location-mode-details');
-    if (!$('location-screen').classList.contains('hidden') &&
-        !$('location-screen').classList.contains('cup-route-preview-active')) {
-      updateLocationSelection(selectedLocationIndex);
-    } else if (!$('location-screen').classList.contains('hidden')) {
-      modeDetails.textContent = 'DIFFICULTY · ' + $('difficulty').value + ' · FIVE RACERS';
-    }
-  });
   $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
   $('bump-jump-button').addEventListener('click', () => openLocationSelection('BUMP_JUMP'));
   $('bump-jump-restart').addEventListener('click', () => startGame($('bump-jump-restart'), 'BUMP_JUMP'));
