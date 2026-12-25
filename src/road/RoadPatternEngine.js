@@ -147,8 +147,8 @@ export class RoadPatternEngine {
       const projectedHeading = this.heading[this.count - 1] + headingDelta;
       const projectedElevation = this.y[this.count - 1] + elevationDelta;
 
-      if (Math.abs(projectedHeading) > ROAD_PATTERN_MAX_HEADING) weight *= 0.08;
-      if (Math.abs(projectedElevation) > ROAD_PATTERN_MAX_ELEVATION) weight *= 0.06;
+      if (Math.abs(projectedHeading) > ROAD_PATTERN_MAX_HEADING) weight = 0;
+      if (Math.abs(projectedElevation) > ROAD_PATTERN_MAX_ELEVATION) weight = 0;
       if (definition.directional && direction * this.heading[this.count - 1] > 0.07) {
         weight *= 0.58;
       }
@@ -234,19 +234,20 @@ export class RoadPatternEngine {
     }
   }
 
-  sampleArray(array, distance) {
+  sampleArray(arrayName, distance) {
     if (!Number.isFinite(distance) || distance <= 0) return 0;
     const position = distance / ROAD_PATTERN_STEP;
     const index = Math.floor(position);
     this.ensureGenerated(index + 1);
-    return lerp(array[index], array[index + 1], position - index);
+    const values = this[arrayName];
+    return lerp(values[index], values[index + 1], position - index);
   }
 
-  sampleX(distance) { return this.sampleArray(this.x, distance); }
-  sampleY(distance) { return this.sampleArray(this.y, distance); }
-  sampleHeading(distance) { return this.sampleArray(this.heading, distance); }
-  sampleGrade(distance) { return this.sampleArray(this.grade, distance); }
-  sampleCurvature(distance) { return this.sampleArray(this.curvature, distance); }
+  sampleX(distance) { return this.sampleArray('x', distance); }
+  sampleY(distance) { return this.sampleArray('y', distance); }
+  sampleHeading(distance) { return this.sampleArray('heading', distance); }
+  sampleGrade(distance) { return this.sampleArray('grade', distance); }
+  sampleCurvature(distance) { return this.sampleArray('curvature', distance); }
   getSequence() { return this.sequence.map(entry => ({ ...entry })); }
   getGeneratedDistance() { return Math.max(0, (this.count - 1) * ROAD_PATTERN_STEP); }
 }
