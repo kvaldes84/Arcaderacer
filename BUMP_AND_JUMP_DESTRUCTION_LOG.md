@@ -1,0 +1,130 @@
+# Bump & Jump Vehicle Destruction Project Log
+
+Repository: `kvaldes84/Arcaderacer`
+Feature branch: `feature/bump-jump-destruction`
+Baseline branch: `main`
+Baseline commit: `474c92c62a4c9847d233c4edf53ddc33875328c0`
+Status: Design complete; implementation not yet started.
+
+## Authority and scope
+
+Implement a reusable vehicle destruction presentation system for Bump & Jump. Existing gameplay remains authoritative. The system is downstream of gameplay outcomes and must not add destruction conditions or change physics, collision envelopes, AI, hazards, spawns, scoring, distance progression, difficulty, restart, or menu behavior.
+
+Cloudflare is out of scope. Use GitHub/GitHub Pages only.
+
+## Stage 1 — Repository audit and baseline
+
+### Verified architecture
+
+- Three.js r180 is vendored locally. Vehicles are procedurally constructed; there are no external vehicle model files in the current vehicle pipeline.
+- `src/vehicles.js` constructs the default car and procedural civilian traffic (including SUVs, pickups, box trucks and semis).
+- `src/vehicles/VehicleCatalog.js` is the central player vehicle catalog and creates independent model roots. The current selectable set is Default, IROC, Ferrari F40, Mustang GT and Bronco II.
+- `src/vehicles/VehicleBounds.js` measures model geometry and supplies vehicle bounds.
+- The default car uses module-level geometry and a shared material cache. Each creation has an independent scene hierarchy, body, mesh instances and wheel pivots.
+- Procedural traffic uses shared box geometry, cached wheel geometry, shared materials and shared shadow resources. Each traffic vehicle has its own scene hierarchy.
+- Custom player models generally create per-instance detailed geometry/materials and track owned resources for disposal. F40, Mustang and Bronco II expose `userData.externalComponents`; Default and IROC expose useful group/object references but not the same standardized component map.
+- The box truck has separate cab and cargo groups. The semi has separate tractor and trailer groups. Their wheels are independent pivots.
+- Bump & Jump opponents are managed separately by `src/bump-jump/EnemyField.js`; they do not enter the ordinary Cup/Endless traffic list.
+- `EnemyField.removeFromGameplay()` currently removes destroyed opponents and disposes instance-owned resources. Destruction presentation must take ownership before this cleanup.
+- Existing effects are pooled point buffers: 36 dust, 20 sparks and 20 wisps. These are not vehicle-part debris.
+- Audio is synthesized through the existing Web Audio `AudioEngine`. Existing sounds include bump, crash, rail crash, debris impact and semi drop.
+- Rendering uses Three.js WebGL, ACES tone mapping, High/Low/Auto settings and adaptive resolution. Low quality currently reduces rendering resolution; it does not independently reduce destruction detail.
+
+### Verified gameplay destruction paths
+
+- `JumpInteractions.destroyEnemy()` marks an enemy inactive/destroyed and hides its model. Ordinary vehicles can be destroyed by a player stomp.
+- A semi is immune to player stomp. The existing self-check explicitly asserts no stomp is registered and the semi remains active.
+- `JumpInteractions` also destroys an NPC that contacts an active debris hazard. The existing self-check explicitly asserts that a semi is destroyed by debris contact. A nearby source comment saying semis are exempt is stale and contradicts the tested implementation.
+- `BumpJumpRoadSystem.destroyEnemyAtRoadHazard()` explicitly excludes semis. The authored road-piece hazards do not destroy semis through this function.
+- Semi rear-bumper collision handling preserves the semi; qualifying contact can destroy the vehicle behind it or end the player's run.
+- `EnemyField.update()` has a generic barrier-impact path that marks any opponent destroyed without checking vehicle class. Whether a semi can reach this condition in normal play has not been established; investigate before treating it as a semi destruction presentation trigger or changing gameplay.
+- `endBumpJump()` immediately enters game-over, clears input, interrupts the jump camera, plays a crash sound and displays the existing result screen. There is no player wreck animation today.
+
+### Baseline tests
+
+The latest recorded main-branch GitHub Actions runs for baseline commit `474c92c62a4c9847d233c4edf53ddc33875328c0` passed:
+- Source validation, including JavaScript syntax and local imports.
+- Full `npm test` suite.
+- App/game validation.
+- Playwright Chromium browser smoke test for Cup and Endless.
+
+The browser smoke test does not exercise Bump & Jump destruction. Existing Bump & Jump self-checks cover stomp immunity and debris destruction. The repository's prior Stage 10 QA record documents a three-minute opponent-field soak and resource-lifecycle checks, but that historical headless test is not proof of rendered browser or mobile performance.
+
+No source changes were made during the audit.
+
+## Stage 2 — Approved design decisions
+
+### Creative direction
+
+Use hybrid arcade destruction: immediate, readable and forceful, with class-specific mass and motion. Do not add health, damage states, collision hazards or simulation damage mechanics.
+
+### Profiles
+
+1. Standard passenger car: fast body motion; detach wheels and actual separately modeled parts only.
+2. Heavier car/SUV/pickup: heavier motion and stronger effects, using actual model groups and component availability.
+3. Box truck: heavier profile; cab and cargo groups can react independently.
+4. Semi: signature hazard destruction; tractor and trailer react independently, with a temporary destruction-only articulation pivot at the fifth wheel where supported.
+5. Player: highest-priority, more cinematic crash presentation, without delaying the existing game-over transition.
+
+### Component strategy
+
+- Prefer actual instance mesh/group references and component maps.
+- Use existing wheel pivots and separate commercial-vehicle groups.
+- Default and IROC models do not expose the same standardized component map as F40, Mustang and Bronco II. Use their available body/cabin/shell/spoiler/wheel references and a simplified body fallback.
+- Never invent hood, door or panel separation where the model is a unified shell.
+- Shared geometry/materials remain immutable. Use independent scene objects/transforms and retain instance-owned resources until the wreck is cleaned up.
+
+### Event and lifecycle design
+
+Gameplay systems decide destruction. The presentation layer receives a one-time event containing vehicle identity, model identity, cause, position/orientation, speed and only reliable available impact information.
+
+The destruction controller owns:
+- Duplicate-event prevention.
+- Vehicle-instance ownership transfer.
+- Profile selection.
+- Component breakup and motion.
+- Effects/audio/camera coordination.
+- Distance/importance/quality-based budgets.
+- Aftermath and deterministic cleanup.
+
+The original gameplay vehicle must stop participating in gameplay immediately. Its visual instance may remain in the scene under destruction-controller ownership until cleanup. No gameplay collision is added to debris.
+
+### Semi rule
+
+The verified debris-hazard destruction outcome is eligible for the semi signature presentation. Stomp remains immune. Authored road-piece hazards and ordinary bumper collisions must not gain semi destruction. Investigate the generic barrier-impact path before integrating it for semis; do not change gameplay without first reporting a reproducible discrepancy.
+
+### Presentation and performance
+
+- Near: full supported component breakup and richer effects.
+- Medium: reduced component count and shorter aftermath.
+- Far: simplified body motion and minimal effects.
+- Player always has highest priority; nearby semi events outrank ordinary distant NPC events.
+- Reuse existing particle/audio/rendering systems where practical.
+- Low quality retains readable destruction; High can add detail.
+- Exact distances, simultaneous wreck limits and fragment budgets are established through browser/performance testing, not guessed.
+- No external paid assets or runtime dependencies.
+
+## Stages and gates
+
+1. Audit/baseline — complete.
+2. Holistic design — complete.
+3. Core event/lifecycle/ownership foundation — next; automated isolation, duplicate-event and cleanup tests; provide a browser build when appropriate.
+4. Ordinary car destruction — all applicable models, player/NPC shared-model isolation, direction/readability, quality settings.
+5. Larger truck destruction — box truck and other applicable heavy traffic.
+6. Semi hazard destruction — debris trigger only; stomp immunity and other hazard exclusions.
+7. Player destruction — all selectable player models; game-over/restart/menu preservation.
+8. Integrated presentation polish — audio, camera, effects, aftermath and class cohesion.
+9. Performance/stress/regression — long sessions, repeated restarts, simultaneous events, Low/High, desktop/mobile and other-mode regression.
+10. Final release candidate — prompter live acceptance.
+11. Production merge/deployment — GitHub/GitHub Pages only, followed by production verification.
+
+At each required live-test gate, stop for the prompter's actual game test. If it fails, reproduce, fix and retest before proceeding.
+
+## Current status
+
+- Stage 1: complete.
+- Stage 2: complete.
+- Feature branch created from main.
+- No implementation code has been changed yet.
+- No clarification is currently required.
+- Next action: Stage 3 core destruction foundation.
