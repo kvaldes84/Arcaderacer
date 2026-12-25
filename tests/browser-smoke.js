@@ -98,7 +98,7 @@ try {
   await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
   assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
     'first-time Endless entry should explain its time-extension loop without blocking play');
-  await page.waitForSelector('#mode-intro.hidden', { timeout: 7000 });
+  await page.waitForFunction(() => document.getElementById('mode-intro')?.classList.contains('hidden'), null, { timeout: 7000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'resume',
