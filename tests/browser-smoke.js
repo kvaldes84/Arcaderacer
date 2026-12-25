@@ -141,7 +141,9 @@ try {
   await page.locator('#vehicle-selection-button').click();
   await page.waitForSelector('#vehicle-showcase:not(.hidden)', { timeout: 5000 });
   await page.locator('#vehicle-showcase-back').click();
-  await page.waitForSelector('#vehicle-showcase.hidden', { state: 'attached', timeout: 5000 });
+  await page.waitForFunction(() =>
+    document.getElementById('vehicle-showcase')?.classList.contains('hidden'),
+    null, { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'vehicle-selection-button',
     'closing the Garage should restore focus to its opening action');
 
