@@ -135,3 +135,17 @@ At each required live-test gate, stop for the prompter's actual game test. If it
 - No component breakup has been implemented yet; Stage 3 currently establishes event ownership and a short class-weighted whole-vehicle tumble.
 - No clarification is currently required.
 - Next action: pass automated validation, then expand component-level presentation in Stage 4.
+
+
+## Live gate 1 — failed visual test and corrective pass
+
+The prompter's first live test reported no visible destruction. Treating this as a failed gate exposed a presentation/readability issue in the original foundation: the intact vehicle only received a subtle, short-lived tumble and the chase camera did not frame the wreck.
+
+Corrective changes on the feature branch:
+- Increased the class-based whole-vehicle motion and extended the wreck lifetime (passenger 1.55s, heavy 1.72s, semi 2.05s).
+- Added a bright, expanding impact ring, flash and seven lightweight fragments at the destroyed vehicle's actual position. These are presentation-only and have no collision/gameplay behavior.
+- Added a short eased camera glance toward the wreck, disabled when Reduced Motion is enabled.
+- Added targeted assertions for impact-effect creation/animation, camera-focus easing, ownership transfer and deterministic cleanup.
+- Preserved the semi rule: stomp remains ineligible; only the already-existing debris-hazard destruction outcome can trigger semi presentation.
+
+The initial live test did not pass. This corrective build is awaiting automated validation and a fresh live test. Stage 4 remains blocked until the user can clearly see ordinary-vehicle destruction in the browser preview.
