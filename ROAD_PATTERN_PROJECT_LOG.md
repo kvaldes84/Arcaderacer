@@ -27,11 +27,11 @@
 - Stage 2 — Holistic design and architecture: complete.
 - Stage 3 — Core engine: implemented; automated validation passed.
 - Stage 4 — Five environment profiles: implemented; automated validation passed.
-- Stage 5 — Cup integration: implemented; Node and Chromium browser tests passed; awaiting prompter live test.
-- Stage 6 — Endless integration: engine support is present; mode activation intentionally deferred until the Cup live-test gate passes.
-- Stage 7 — Holistic polish: not started.
-- Stage 8 — Release-candidate testing: not started.
-- Stage 9 — Production deployment: not started.
+- Stage 5 — Cup integration: implemented; automated Node and Chromium tests passed; prompter confirmed all three heats and the requested live acceptance checks passed.
+- Stage 6 — Endless integration: implemented; seeded road path activates on Endless start, preserves the three-mile environment rotation, and blends adjacent environment weights across the 640 m approach/departure window. Node regression and Chromium browser tests passed; awaiting prompter live test.
+- Stage 7 — Holistic polish: pending the Endless live-test gate.
+- Stage 8 — Release-candidate testing: pending.
+- Stage 9 — Production deployment: pending.
 
 ## Baseline test results
 - App and game validation: passed.
@@ -41,14 +41,16 @@
 
 ## Preview deployment
 - Temporary GitHub Pages snapshot published at https://kvaldes84.github.io/Arcaderacer/preview/road-patterns/ through preview-only PR #152.
-- Latest preview snapshot commit: 3b3d445a400b1d70342d095eed842a3971794cd6; Pages build/deployment run 51727046691 succeeded.
+- Latest preview snapshot commit: 3b3d445a400b1d70342d095eed842a3971794cd6; Pages build/deployment run 51727046691 succeeded. This snapshot contains Cup integration only; it must be refreshed with Stage 6 before the Endless live test.
 - The preview snapshot includes the full-pattern heading/elevation envelope checks from feature engine commit 72be5293e73f632a6985299b949e82bd0281f43c.
 - Preview snapshot adds no changes to the production game files at the site root and will be removed after live testing/release.
 - No Cloudflare services were used.
 
 ## Latest automated browser test
 - Node road-pattern suite: passed, including full-profile heading/elevation envelope, curvature, gradient, determinism, continuity, environment, and Bump & Jump isolation checks.
-- Playwright Chromium: passed on the latest engine code. Renderer initialized, Cup launched, seeded road path activated, and shared road coordinates remained finite.
+- Playwright Chromium: passed for Cup and Endless. Renderer initialized, each mode launched from the title screen, both seeded road paths activated, and shared road coordinates remained finite.
+- Endless profile tests: passed for outgoing/incoming environment selection, 50/50 profile weights at the three-mile boundary, 640 m blend endpoints, and five-environment wraparound.
+- Latest Endless integration commit: 374fe1ad6060278809b3338baa1807734353d566 (merged from PR #154 into the feature branch).
 
 ## Known limitations
 - No physical-device frame-time baseline is available.
