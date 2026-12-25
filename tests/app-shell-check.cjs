@@ -144,7 +144,7 @@ assert.ok(html.includes('3-HEAT CHAMPIONSHIP') && html.includes('SCORE ATTACK') 
 assert.ok(!html.includes('selected-vehicle-panel') && !html.includes('selected-vehicle-name') && !html.includes('selected-vehicle-paint'), 'The title should not be cluttered by a selected-vehicle information panel');
 assert.ok(!html.includes('difficulty-panel') && html.indexOf('id="difficulty"') > html.indexOf('id="location-screen"'), 'Difficulty selection should appear only during mode preparation');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
-assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
+assert.ok(game.includes('this.showHeatRanking();') && !game.includes("'You won the heat.'"), 'Cup winners should proceed directly to combined heat results without an extra win screen');
 assert.ok(worker.includes("neon-run-shell-v52"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(!worker.includes("./assets/audio/Menu background.mp3") && !worker.includes("./assets/audio/Race music.mp3") && !worker.includes("./assets/audio/Race music 2.mp3"), 'Large music tracks must not block service-worker installation or first launch');
 assert.ok(entry.includes("window.addEventListener('pointerdown', unlockTitleMusic, { capture: true })") && entry.includes("window.addEventListener('keydown', unlockTitleMusic, { capture: true })") && !entry.includes("unlockTitleMusic, { capture: true, once: true }"), 'Title music unlock must remain available after an early gesture until audio can be started');
