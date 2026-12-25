@@ -39,8 +39,9 @@ assert.doesNotMatch(main, /cupRouteTimer|cup-route-countdown-label/,
 assert.match(main, /mode === 'BUMP_JUMP'\) game\.setSelectedEnvironment\(selectedLocationIndex\)/,
   'only Bump & Jump uses the player-selected location');
 assert.match(html, /id="location-vehicle-summary"/, 'Mode preparation shows the shared selected vehicle');
-assert.match(html, /id="location-mode-details"/, 'Mode preparation communicates applicable difficulty');
-assert.match(main, /DIFFICULTY · /, 'Preparation copy reflects the current shared difficulty');
+assert.match(html, /class="location-difficulty-control"/, 'Mode preparation contains a compact difficulty control');
+assert.ok(html.indexOf('id="difficulty"') > html.indexOf('id="location-screen"') && html.indexOf('id="difficulty"') < html.indexOf('id="vehicle-showcase"'), 'Difficulty is selected during preparation rather than on the title');
+assert.doesNotMatch(main, /location-mode-details|DIFFICULTY · /, 'Preparation does not duplicate difficulty as explanatory text');
 assert.match(main, /setAttribute\('aria-pressed'/,
   'selected destination is exposed to assistive technology');
 assert.match(game, /localStorage\.getItem\('neon-run-location'\)/,
@@ -77,7 +78,7 @@ assert.match(css, /@media\(max-width:720px\)/,
   'location cards reflow for mobile viewports');
 assert.match(css, /@media\(orientation:landscape\) and \(max-height:520px\)/,
   'location selection has a compact landscape layout');
-assert.match(serviceWorker, /neon-run-shell-v49/,
+assert.match(serviceWorker, /neon-run-shell-v50/,
   'the service worker cache is versioned for the updated UI');
 
 
