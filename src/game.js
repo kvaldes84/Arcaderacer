@@ -580,7 +580,8 @@ export class Game {
       buttonText: 'CONTINUE',
       buttonEnabled: false,
       showButton: true,
-      onContinue: () => this.showHeatRanking()
+      onContinue: () => this.showHeatRanking(),
+      onMainMenu: () => this.onResultsMainMenu?.()
     });
 
     Promise.resolve().then(async () => {
@@ -629,7 +630,8 @@ export class Game {
     this.hud.showCupEvent('Win!', 'You won the heat.', {
       kicker: 'HEAT ' + this.heatNumber + ' COMPLETE',
       buttonText: 'CONTINUE',
-      onContinue: () => this.showHeatRanking()
+      onContinue: () => this.showHeatRanking(),
+      onMainMenu: () => this.onResultsMainMenu?.()
     });
   }
 
@@ -637,12 +639,12 @@ export class Game {
     if (!this.lastHeatResult && this.raceSim?.result) this.recordHeatResult(this.raceSim.result);
     if (!this.lastHeatResult) return;
     this.mode = 'heat-ranking';
-    this.hud.showHeatRanking(this.lastHeatResult, () => this.showCupPoints());
+    this.hud.showHeatRanking(this.lastHeatResult, () => this.showCupPoints(), () => this.onResultsMainMenu?.());
   }
 
   showCupPoints() {
     this.mode = 'cup-points';
-    this.hud.showCupPoints(this.cup.getStandings(), this.heatNumber, () => this.afterCupPoints());
+    this.hud.showCupPoints(this.cup.getStandings(), this.heatNumber, () => this.afterCupPoints(), () => this.onResultsMainMenu?.());
   }
 
   afterCupPoints() {
