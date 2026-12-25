@@ -978,9 +978,13 @@ export class Game {
         npc.model.rotation.y = (roadX(npc.z + 2) - roadX(npc.z - 2)) / 4 +
           (npc.physics?.steer || 0) * 0.07 + (npc.physics?.spin || 0) * 0.08;
         npc.model.rotation.x = -(roadY(npc.z + 1) - roadY(npc.z - 1)) / 2;
-        this.bumpJumpDestruction.capture(
+        const captured = this.bumpJumpDestruction.capture(
           npc, npc.bumpJumpDestructionCause || 'unknown'
         );
+        if (captured && !this.headlessRunning) {
+          if (npc.vehicleType === 'semi') this.audio.semiWreck();
+          else if (npc.vehicleType === 'box-truck') this.audio.boxTruckWreck();
+        }
       }
       if (npc.bumpJumpDestroyed) this.bumpJumpDriverBubble.recordNpcDestruction(npc, now);
     }
