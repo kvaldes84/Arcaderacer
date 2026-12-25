@@ -90,4 +90,4 @@ assert.equal(secondRoute.length, 3, 'a new Cup route still contains three enviro
 assert.equal(new Set(secondRoute).size, 3, 'a new Cup route also contains no repeats');
 assert.throws(() => chooseCupEnvironments(2), RangeError, 'Cup selection requires at least three environments');
 
-console.log('Location selection checks passed: unique random Cup environments, three-second heat reveal, Bump & Jump location choice, Endless rotation fallback, mobile layout and cache refresh.');
+console.log('Location selection checks passed: unique random Cup environments, player-controlled three-heat route reveal, Bump & Jump location choice, Endless rotation fallback, mobile layout and cache refresh.');
