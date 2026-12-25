@@ -4,8 +4,40 @@ import { createTrafficVehicle, disposeTrafficVehicleInstance } from '../src/vehi
 import { createVehicleModel } from '../src/vehicles/VehicleCatalog.js';
 import { BumpJumpEnemies } from '../src/bump-jump/EnemyField.js';
 import { BumpJumpDestructionController } from '../src/bump-jump/BumpJumpDestructionController.js';
+import { createVehicleBreakup, updateVehicleBreakup, disposeVehicleBreakup } from '../src/bump-jump/VehicleBreakup.js';
 
 const scene = new THREE.Scene();
+
+function checkOrdinaryCarBreakupIsolation() {
+  for (const id of ['default', 'iroc', 'f40', 'mustang']) {
+    const first = createVehicleModel(id, { paintIndex: 0 });
+    const second = createVehicleModel(id, { paintIndex: 0 });
+    scene.add(first, second);
+    const firstWheels = first.userData.wheels.slice();
+    const secondWheels = second.userData.wheels.slice();
+    const pieces = createVehicleBreakup(scene, first, id, -1);
+    assert.ok(pieces.length >= 2, id + ' detaches actual wheel assemblies');
+    assert.equal(firstWheels.filter(wheel => wheel.parent === scene).length, 2,
+      id + ' detaches only the two wheels on the impact-facing side');
+    assert.ok(secondWheels.every(wheel => wheel.parent === second),
+      id + ' does not detach parts from another vehicle instance');
+    if (id === 'f40' || id === 'mustang') {
+      assert.ok(pieces.length > 2, id + ' also detaches separately modeled body assemblies');
+    }
+    updateVehicleBreakup(pieces, 0.05);
+    assert.ok(pieces.every(piece => Number.isFinite(piece.object.position.x) &&
+      Number.isFinite(piece.object.rotation.z)), id + ' debris motion remains finite');
+    disposeVehicleBreakup(pieces);
+    assert.equal(pieces.length, 0);
+    assert.ok(secondWheels.every(wheel => wheel.parent === second),
+      id + ' cleanup leaves the independent instance intact');
+    scene.remove(first, second);
+    disposeTrafficVehicleInstance(first);
+    disposeTrafficVehicleInstance(second);
+  }
+}
+
+checkOrdinaryCarBreakupIsolation();
 const controller = new BumpJumpDestructionController(scene, { maxActiveWrecks: 3 });
 
 function makeEnemy(vehicleType, model, id) {
