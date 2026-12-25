@@ -23,7 +23,6 @@ export class AudioEngine {
     this.musicRequestToken = 0;
     this.pendingMusic = null;
     this.currentTrack = null;
-    this.lastRaceTrackIndex = -1;
     this.masterVolume = 0.24;
     this.paused = false;
     this.musicFadeSeconds = 0.75;
@@ -77,9 +76,7 @@ export class AudioEngine {
   }
 
   startRaceMusic() {
-    let index = Math.floor(Math.random() * 2);
-    if (index === this.lastRaceTrackIndex) index = 1 - index;
-    this.lastRaceTrackIndex = index;
+    const index = Math.floor(Math.random() * 2);
     const files = ['Race music.mp3', 'Race music 2.mp3'];
     return this.requestMusic('race-' + (index + 1),
       new URL('../assets/audio/' + files[index], import.meta.url));
