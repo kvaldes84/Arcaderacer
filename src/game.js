@@ -23,6 +23,7 @@ import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
 import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
+import { activateRoadPatternPath, clearRoadPatternPath } from './road/RoadPatternPath.js';
 
 export class Game {
   constructor(renderer, hud, input) {
@@ -208,6 +209,7 @@ export class Game {
   }
 
   setSelectedEnvironment(index) {
+    clearRoadPatternPath();
     const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
       ? index : 0;
     this.selectedEnvironmentIndex = next;
@@ -322,6 +324,7 @@ export class Game {
     this.rankCandidateSince = 0;
     this.displayRank = 1;
     const seed = (this.cup.seed + Math.imul(heat, 0x9e3779b9)) >>> 0;
+    activateRoadPatternPath({ seed, environmentIndex });
     this.raceSim = new RaceSim({
       seed,
       heat,
@@ -687,6 +690,7 @@ export class Game {
   }
 
   returnToTitle() {
+    clearRoadPatternPath();
     this.bumpJumpDriverBubble.clear();
     this.audio.setPaused(false);
     this.audio.startMenuMusic();
@@ -709,6 +713,8 @@ export class Game {
   }
 
   startBumpJump() {
+    // Bump & Jump remains on the original base path and dedicated hazard geometry.
+    clearRoadPatternPath();
     this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
@@ -1043,7 +1049,17 @@ export class Game {
   }
 
   startEndless() {
-    // Endless deliberately retains its original distance-based environment rotation.
+    // Endless keeps its established three-mile environment rotation. The pattern
+    // engine blends the adjacent environment profiles across each boundary.
+    const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
+    const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
+    activateRoadPatternPath({
+      seed,
+      environmentSpan,
+      transitionDistance: 640,
+      environmentAt: distance => Math.floor(Math.max(0, distance) / environmentSpan) %
+        CONFIG.ENVIRONMENTS.length
+    });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();

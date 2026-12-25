@@ -18,3 +18,9 @@ jobs:
         run: find src tests electron -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
       - name: Run game and app-shell regression checks
         run: npm test
+      - name: Install Playwright Chromium for real-browser smoke testing
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run real-browser Cup smoke test
+        run: npm run test:browser
