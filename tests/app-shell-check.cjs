@@ -22,7 +22,7 @@ assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated setti
 assert.ok(html.includes('id="quit-to-main-menu"') && html.includes('QUIT TO MAIN MENU'), 'The shared pause screen should expose a quit-to-main-menu action in every mode');
 assert.ok(entry.includes("bindSettingsButton('quit-to-main-menu', quitToMainMenu)"), 'Quit-to-menu should use the existing mobile-safe menu-button activation path');
 const returnToTitleBlock = game.slice(game.indexOf('  returnToTitle() {'), game.indexOf('  startBumpJump() {'));
-assert.ok(returnToTitleBlock.includes("this.mode = 'start'") && returnToTitleBlock.includes('this.audio.stopMusic()') && returnToTitleBlock.includes('this.input.clear()') && returnToTitleBlock.includes('this.hud.showStart()'), 'Quitting a paused run should stop the mode, clear active input, and restore the main menu');
+assert.ok(returnToTitleBlock.includes("this.mode = 'start'") && returnToTitleBlock.includes('this.audio.startMenuMusic()') && returnToTitleBlock.includes('this.input.clear()') && returnToTitleBlock.includes('this.hud.showStart()'), 'Quitting a paused run should stop the mode, clear active input, and restore the main menu');
 assert.ok(returnToTitleBlock.includes('for (const car of this.bumpJumpEnemies?.pool || [])') && returnToTitleBlock.includes('for (const car of this.traffic.cars)'), 'Returning to the title must hide both Bump & Jump opponents and Endless traffic regardless of the previous mode');
 const sharedPauseBlock = game.slice(game.indexOf('  pause() {'), game.indexOf('  resume() {'));
 assert.ok(sharedPauseBlock.includes("this.mode = 'paused'") && sharedPauseBlock.includes('this.hud.showPaused()'), 'All game modes must continue using the shared pause screen');
@@ -141,8 +141,8 @@ assert.ok(html.includes('Race every mile. Beat the clock. Win the cup.'), 'Title
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes("'You won the heat.'") && !game.includes('You outlasted the field.'), 'Heat-win copy should describe winning, not outlasting survivors');
 assert.ok(worker.includes("neon-run-shell-v47"), 'A new cache version should invalidate stale cached app modules');
-assert.ok(worker.includes("./assets/audio/Menu background.mp3") && worker.includes("./assets/audio/Race music.mp3") && worker.includes("./assets/audio/Race music 2.mp3"), 'Service worker should precache the soundtrack intro');
-assert.ok(worker.includes("./assets/audio/Race music 2.mp3"), 'Service worker should precache the soundtrack loop');
+assert.ok(worker.includes("./assets/audio/Menu background.mp3") && worker.includes("./assets/audio/Race music.mp3") && worker.includes("./assets/audio/Race music 2.mp3"), 'Service worker should precache all three replacement music tracks');
+assert.ok(worker.includes("./assets/audio/Race music 2.mp3"), 'Service worker should precache the second race music option');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
