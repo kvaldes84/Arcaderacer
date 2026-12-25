@@ -9,7 +9,6 @@ const FLASH_GEOMETRY = new THREE.SphereGeometry(1, 12, 8);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.16, 0);
 const SHARD_COUNT = 7;
 const CAMERA_FOCUS_SECONDS = 0.82;
-const DEFERRED_HEAVY_TYPES = new Set(['suv', 'pickup']);
 
 /** Presentation-only ownership for vehicles already destroyed by gameplay. */
 export class BumpJumpDestructionController {
@@ -24,7 +23,9 @@ export class BumpJumpDestructionController {
   }
 
   createImpactBurst(position, vehicleType = '') {
-    const impactScale = vehicleType === 'semi' ? 1.55 : vehicleType === 'box-truck' ? 1.28 : 1;
+    const impactScale = vehicleType === 'semi' ? 1.55 :
+      vehicleType === 'box-truck' ? 1.28 :
+      (vehicleType === 'suv' || vehicleType === 'pickup' || vehicleType === 'bronco2') ? 1.16 : 1;
     const group = new THREE.Group();
     group.position.copy(position);
     const ringMaterial = new THREE.MeshBasicMaterial({
@@ -77,10 +78,11 @@ export class BumpJumpDestructionController {
     const stomp = cause === 'stomp';
     const burstPosition = model.position.clone();
     burstPosition.y += Math.max(0.45, (vehicle.vehicleHeight || 1.4) * 0.42);
-    // Passenger cars, box trucks and semis use model-specific breakup.
-    // SUVs and pickups remain deferred to their dedicated heavy-vehicle stage.
-    const breakup = DEFERRED_HEAVY_TYPES.has(vehicle.vehicleType) ? [] :
-      createVehicleBreakup(this.scene, model, vehicle.vehicleModelId || vehicle.vehicleType, side);
+    // Every supported class uses its modeled assemblies; gameplay still owns
+    // the destruction decision and detached pieces remain presentation-only.
+    const breakup = createVehicleBreakup(
+      this.scene, model, vehicle.vehicleModelId || vehicle.vehicleType, side
+    );
     const wreck = this.free.pop() || {};
     Object.assign(wreck, {
       vehicle, model, cause, elapsed: 0, duration: profile.duration, breakup,
