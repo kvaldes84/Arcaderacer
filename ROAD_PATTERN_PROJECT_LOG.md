@@ -27,8 +27,8 @@
 - Stage 2 — Holistic design and architecture: complete.
 - Stage 3 — Core engine: implemented; automated validation passed.
 - Stage 4 — Five environment profiles: implemented; automated validation passed.
-- Stage 5 — Cup integration: implemented; awaiting live browser test.
-- Stage 6 — Endless integration: intentionally deferred until the Cup live-test gate passes.
+- Stage 5 — Cup integration: implemented; Node and Chromium browser tests passed; awaiting prompter live test.
+- Stage 6 — Endless integration: engine support is present; mode activation intentionally deferred until the Cup live-test gate passes.
 - Stage 7 — Holistic polish: not started.
 - Stage 8 — Release-candidate testing: not started.
 - Stage 9 — Production deployment: not started.
@@ -38,6 +38,14 @@
 - Source validation: passed.
 - GitHub Pages build/deployment: passed.
 - Baseline actual-device and visual browser playtests: not established.
+
+## Preview deployment
+- Temporary GitHub Pages snapshot published at /preview/road-patterns/ through preview-only PR #152.
+- Preview snapshot adds no changes to the production game files at the site root and will be removed after live testing/release.
+- No Cloudflare services were used.
+
+## Latest automated browser test
+- Playwright Chromium: passed. Renderer initialized, Cup launched, seeded road path activated, and shared road coordinates remained finite.
 
 ## Known limitations
 - No physical-device frame-time baseline is available.
