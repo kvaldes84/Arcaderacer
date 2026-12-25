@@ -937,6 +937,16 @@ export class Game {
       !!cameraState.motionBlur && !this.reducedMotion,
       CONFIG.BUMP_JUMP.JUMP_CAMERA.MOTION_BLUR_INTENSITY
     );
+    const destructionFocus = this.reducedMotion
+      ? null : this.bumpJumpDestruction.getCameraFocus();
+    if (destructionFocus?.weight > 0) {
+      const chaseOrientation = this.camera.quaternion.clone();
+      this.camera.lookAt(destructionFocus.position);
+      const wreckOrientation = this.camera.quaternion.clone();
+      this.camera.quaternion.copy(chaseOrientation).slerp(
+        wreckOrientation, destructionFocus.weight
+      );
+    }
     this.camera.updateMatrixWorld(true);
     this.updateBumpJumpRearWarning(enemies);
     this.updateBumpJumpTutorial();
