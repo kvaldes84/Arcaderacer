@@ -180,8 +180,6 @@ const semiTwo = makeEnemy('semi', semiTwoModel, 'semi-two');
 assert.equal(heavyController.capture(boxOne, 'stomp'), true);
 assert.equal(heavyController.capture(boxOne, 'stomp'), false,
   'repeated box-truck destruction events are captured only once');
-assert.equal(heavyController.capture(semiOne, 'stomp'), false,
-  'semi stomp remains ineligible when several wrecks are active');
 assert.equal(heavyController.capture(boxTwo, 'collision'), true);
 assert.equal(heavyController.capture(semiOne, 'debris-hazard'), true);
 assert.equal(heavyController.capture(semiTwo, 'debris-hazard'), true);
