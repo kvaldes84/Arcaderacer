@@ -16,6 +16,8 @@ export class BumpJumpCamera {
     this.targetPosition = new THREE.Vector3();
     this.targetQuaternion = new THREE.Quaternion();
     this.scratchDirection = new THREE.Vector3();
+    this.targetPosition = new THREE.Vector3();
+    this.targetQuaternion = new THREE.Quaternion();
     this.recoveryStart = null;
     this.recoveryElapsed = 0;
     this.orbitDirection = 1;
@@ -64,50 +66,43 @@ export class BumpJumpCamera {
     this.recoveryStart = null;
     this.recoveryElapsed = 0;
 
-    const peakFov = normalPose.fov + this.config.HOLD_FOV_OFFSET;
-    const yaw = player.rotation.y +
-      this.orbitDirection * radians(this.config.ORBIT_MAX_ANGLE_DEGREES);
-    const forwardX = Math.sin(yaw);
-    const forwardZ = Math.cos(yaw);
-    const distance = this.config.APEX_DISTANCE - this.config.ORBIT_PUSH_IN;
-    const groundY = player.position.y - (jumpState.height || 0);
-    const peakHeight = CONFIG.BUMP_JUMP.JUMP.MAX_HEIGHT + 1.65 +
-      this.config.APEX_HEIGHT_ABOVE_ROOF;
-
-    this.camera.up.set(0, 1, 0);
-    this.camera.position.set(
-      player.position.x - forwardX * distance,
-      groundY + peakHeight,
-      player.position.z - forwardZ * distance
-    );
-
-    const frameNdcY = 1 - 2 * this.config.APEX_FRAME_POSITION;
-    const frameAngle = Math.atan(
-      frameNdcY * Math.tan(radians(peakFov * 0.5))
-    );
-    const visualCenterY = player.position.y + 0.75;
-    const targetY = visualCenterY - Math.tan(frameAngle) * distance;
-    this.camera.lookAt(player.position.x, targetY, player.position.z);
+    // Reuse the existing fully-qualified HOLD pose as the camera target. This
+    // retains its established orbit, framing, FOV and visibility corrections;
+    // only the transition into and out of that view is changed.
+    const peakState = {
+      phase: 'HOLD',
+      phaseProgress: 1,
+      height: jumpState.height || 0,
+      phaseDurations: {
+        RISE: CONFIG.BUMP_JUMP.JUMP.RISE_SECONDS,
+        HOLD: 2
+      }
+    };
+    const target = this.phasePose('HOLD', peakState, player, normalPose);
+    const safePose = this.fitVisibility(target, player, enemies);
+    this.applyPose(safePose, player.position, player.rotation.y);
     this.targetPosition.copy(this.camera.position);
     this.targetQuaternion.copy(this.camera.quaternion);
+    const targetFov = this.camera.fov;
 
-    // Blend the ordinary chase pose continuously toward the established peak
-    // view, then back to the ordinary view as the car descends.
     const blend = smoothstep(jumpState.heightRatio || 0);
     this.camera.position.copy(normalPose.position).lerp(this.targetPosition, blend);
     this.camera.quaternion.copy(normalPose.quaternion)
       .slerp(this.targetQuaternion, blend);
-    this.camera.fov = normalPose.fov +
-      (peakFov - normalPose.fov) * blend;
+    this.camera.fov = lerp(normalPose.fov, targetFov, blend);
     this.camera.updateProjectionMatrix();
 
     return {
-      phase: jumpState.phase,
+      phase: jumpState.phase || 'jump',
       motionBlur: false,
       recovering: false,
       blend,
-      distance,
-      pitch: this.getAppliedPitch()
+      visibilityAdjusted: safePose.visibilityAdjusted,
+      distance: safePose.distance,
+      pitch: this.getAppliedPitch(),
+      height: safePose.height,
+      normalPitch: safePose.normalPitch,
+      normalHeight: safePose.normalHeight
     };
   }
 
@@ -123,50 +118,26 @@ export class BumpJumpCamera {
   updateRecovery(dt, normalPose) {
     if (!this.recoveryStart) return { phase: 'none', recovering: false };
     this.recoveryElapsed += dt;
-    const progress = clamp(
-      this.recoveryElapsed / Math.max(1e-6, this.config.RECOVERY_SECONDS), 0, 1
-    );
-    const eased = smoothstep(progress);
+    const duration = this.config.RECOVERY_SECONDS;
+    const progress = clamp(this.recoveryElapsed / Math.max(1e-6, duration), 0, 1);
+    const eased = easeOut(progress);
     this.camera.position.lerpVectors(
       this.recoveryStart.position, normalPose.position, eased
     );
     this.camera.quaternion.copy(this.recoveryStart.quaternion)
       .slerp(normalPose.quaternion, eased);
-    this.camera.fov = this.recoveryStart.fov +
-      (normalPose.fov - this.recoveryStart.fov) * eased;
+    this.camera.fov = lerp(this.recoveryStart.fov, normalPose.fov, eased);
     this.camera.updateProjectionMatrix();
-
     if (progress >= 1) {
       this.camera.position.copy(normalPose.position);
       this.camera.quaternion.copy(normalPose.quaternion);
       this.camera.fov = normalPose.fov;
       this.recoveryStart = null;
       this.recoveryElapsed = 0;
+      this.lastVisibilityDistance = null;
       return { phase: 'none', recovering: false, complete: true };
     }
     return { phase: 'RECOVERY', recovering: true, progress };
   }
 
-  chooseOrbitDirection(player, enemies) {
-    const nearby = (enemies || []).filter(enemy =>
-      enemy.bumpJumpActive !== false &&
-      Math.abs(enemy.z - player.position.z) < 90 &&
-      Math.abs(enemy.model.position.x - player.position.x) < CONFIG.ROAD.HALF_WIDTH + 1
-    );
-    let leftCrowding = 0;
-    let rightCrowding = 0;
-    for (const enemy of nearby) {
-      const side = enemy.model.position.x - player.position.x;
-      const rangeWeight = 1 - Math.min(1, Math.abs(enemy.z - player.position.z) / 90);
-      if (side < 0) leftCrowding += rangeWeight;
-      else rightCrowding += rangeWeight;
-    }
-    const leftRoadSpace = CONFIG.ROAD.HALF_WIDTH + player.position.x -
-      roadX(player.position.z);
-    const rightRoadSpace = CONFIG.ROAD.HALF_WIDTH -
-      (player.position.x - roadX(player.position.z));
-    const leftScore = leftRoadSpace - leftCrowding * 3;
-    const rightScore = rightRoadSpace - rightCrowding * 3;
-    return leftScore >= rightScore ? 1 : -1;
-  }
-}
+
