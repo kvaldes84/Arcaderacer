@@ -50,77 +50,47 @@
       <header class="title-header">
         <div class="title-brand">
           <small>ARCADE RACING</small>
-          <h1 class="race-display">NEON<br><em>RUN</em></h1>
-          <p>Three ways to race. One car.</p>
+          <h1 class="race-display">NEON <em>RUN</em></h1>
         </div>
-        <aside class="selected-vehicle-panel" aria-label="Currently selected vehicle">
-          <small>YOUR SELECTED CAR</small>
-          <strong id="selected-vehicle-name">MAIN</strong>
-          <span id="selected-vehicle-paint">NEON CRIMSON</span>
-          <button id="vehicle-selection-button" class="secondary-button">GARAGE &amp; PAINT</button>
-        </aside>
       </header>
 
-      <p id="controller-hint" class="controller-hint" role="status">Controller? Tap the screen, then press any button.</p>
-      <p id="controller-status" class="controller-status hidden" role="status"></p>
-
       <div class="mode-select-grid" role="group" aria-label="Choose a game mode">
-        <article class="mode-card mode-card-cup">
-          <div class="mode-card-kicker">CHAMPIONSHIP · 3 HEATS</div>
-          <h2>ELIMINATION CUP</h2>
-          <p>Race five competitors across three heats. Survive the elimination markers and earn points toward the championship.</p>
-          <ul>
-            <li>Three heats · five racers</li>
-            <li>Points carry across the Cup</li>
-            <li>20-sec pickups · +2-sec close calls</li>
-          </ul>
-          <button id="start-button" type="button">ENTER CUP</button>
-        </article>
-
-        <article class="mode-card mode-card-endless">
-          <div class="mode-card-kicker">ENDURANCE · SCORE ATTACK</div>
-          <h2>ENDLESS</h2>
-          <p>Stay on the road, cover distance and build your score. Reach mile markers to earn more time.</p>
-          <ul>
-            <li>Automatic environment rotation</li>
-            <li>Survival and distance scoring</li>
-            <li>Immediate entry · no setup</li>
-          </ul>
-          <button id="endless-button" type="button">START ENDLESS</button>
-        </article>
-
-        <article class="mode-card mode-card-bump">
-          <div class="mode-card-kicker">VEHICLE COMBAT · SCORE ATTACK</div>
-          <h2>BUMP &amp; JUMP</h2>
-          <p>Knock rival vehicles aside, jump over road hazards and survive the escalating challenge.</p>
-          <ul>
-            <li>One crash ends the run</li>
-            <li>Avoid semi-truck hazards</li>
-            <li>Choose one environment</li>
-          </ul>
-          <button id="bump-jump-button" type="button">PREPARE RUN</button>
-        </article>
-      </div>
-
-      <div class="difficulty-panel" aria-label="Difficulty selection">
-        <div>
-          <strong>RACE DIFFICULTY</strong>
-          <p>Applies to Elimination Cup and Bump &amp; Jump. Endless uses fixed tuning.</p>
-        </div>
-        <label for="difficulty">CUP + BUMP &amp; JUMP</label>
-        <select id="difficulty" aria-label="Cup and Bump &amp; Jump difficulty">
-          <option value="EASY">EASY</option>
-          <option value="NORMAL" selected>NORMAL</option>
-          <option value="HARD">HARD</option>
-        </select>
+        <button id="start-button" class="mode-tile mode-tile-cup" type="button" aria-label="Elimination Cup, three-heat championship">
+          <span class="mode-tile-number" aria-hidden="true">01</span>
+          <span class="mode-tile-copy">
+            <strong>ELIMINATION CUP</strong>
+            <small>3-HEAT CHAMPIONSHIP</small>
+          </span>
+          <span class="mode-tile-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button id="endless-button" class="mode-tile mode-tile-endless" type="button" aria-label="Endless, score attack">
+          <span class="mode-tile-number" aria-hidden="true">02</span>
+          <span class="mode-tile-copy">
+            <strong>ENDLESS</strong>
+            <small>SCORE ATTACK</small>
+          </span>
+          <span class="mode-tile-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button id="bump-jump-button" class="mode-tile mode-tile-bump" type="button" aria-label="Bump and Jump, vehicle combat">
+          <span class="mode-tile-number" aria-hidden="true">03</span>
+          <span class="mode-tile-copy">
+            <strong>BUMP &amp; JUMP</strong>
+            <small>VEHICLE COMBAT</small>
+          </span>
+          <span class="mode-tile-arrow" aria-hidden="true">↗</span>
+        </button>
       </div>
 
       <footer class="title-footer">
-        <span>AUTO-ACCELERATION · ARROWS / WASD OR TOUCH STEERING</span>
-        <div>
-          <button id="high-scores-button" class="secondary-button">HIGH SCORES</button>
-          <button id="open-settings" class="secondary-button">SETTINGS</button>
+        <div class="title-footer-status">
+          <p id="controller-hint" class="controller-hint" role="status">Controller? Tap the screen, then press any button.</p>
+          <p id="controller-status" class="controller-status hidden" role="status"></p>
         </div>
+        <nav class="title-footer-actions" aria-label="Game options">
+          <button id="vehicle-selection-button" class="secondary-button" type="button">GARAGE</button>
+          <button id="high-scores-button" class="secondary-button" type="button">HIGH SCORES</button>
+          <button id="open-settings" class="secondary-button" type="button">SETTINGS</button>
+        </nav>
       </footer>
     </div>
   </div>
@@ -132,12 +102,21 @@
           <small>NEON RUN · WORLD SELECT</small>
           <h2 id="location-heading">CHOOSE YOUR LOCATION</h2>
           <p id="location-mode-label">BUMP &amp; JUMP · SCORE ATTACK</p>
-          <p id="location-mode-details">DIFFICULTY · NORMAL · ONE CRASH ENDS THE RUN</p>
         </div>
         <div class="location-index" id="location-index" aria-live="polite">01 <span>/ 05</span></div>
       </header>
 
-      <div id="location-vehicle-summary" class="location-vehicle-summary"><span>YOUR CAR</span><strong id="location-vehicle-name">MAIN</strong><small id="location-vehicle-paint">NEON CRIMSON</small></div>
+      <div class="location-prep-controls">
+        <div id="location-vehicle-summary" class="location-vehicle-summary"><span>YOUR CAR</span><strong id="location-vehicle-name">MAIN</strong><small id="location-vehicle-paint">NEON CRIMSON</small></div>
+        <div class="location-difficulty-control">
+          <label for="difficulty">DIFFICULTY</label>
+          <select id="difficulty" aria-label="Cup and Bump &amp; Jump difficulty">
+            <option value="EASY">EASY</option>
+            <option value="NORMAL" selected>NORMAL</option>
+            <option value="HARD">HARD</option>
+          </select>
+        </div>
+      </div>
 
       <section id="cup-route-preview" class="cup-route-preview hidden" aria-label="Randomly selected Cup heat environments">
         <div id="cup-route-cards" class="cup-route-cards"></div>
@@ -398,6 +377,6 @@
   <div id="dev-overlay" class="hidden" aria-live="off"></div>
   <div id="loading">INITIALIZING ROAD...</div>
 </div>
-<script type="module" src="./src/main.js?v=30"></script>
+<script type="module" src="./src/main.js?v=31"></script>
 </body>
 </html>
