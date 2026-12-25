@@ -105,8 +105,30 @@ export class BumpJumpCollisionSystem {
     };
   }
 
+  isPlayerFrontBumperContactWithSemiRear(player, semi) {
+    // A fatal player/semi collision is a new front-to-rear bumper contact,
+    // not merely body overlap while the player lands on or passes the trailer.
+    const previousGap = (semi.prevZ ?? semi.z) - semi.halfLength -
+      ((player.prevZ ?? player.z) + player.halfLength);
+    const currentGap = semi.z - semi.halfLength -
+      (player.z + player.halfLength);
+    const margin = this.config.CONTACT_MARGIN;
+    if (previousGap <= margin || currentGap > margin) return false;
+
+    const denominator = previousGap - currentGap;
+    const contactT = denominator > 1e-9
+      ? clamp((previousGap - margin) / denominator, 0, 1) : 1;
+    const playerLane = lerp(player.prevLane ?? player.lane, player.lane, contactT);
+    const semiLane = lerp(semi.prevLane ?? semi.lane, semi.lane, contactT);
+    const bumperHalfWidth = semi.halfWidth *
+      CONFIG.BUMP_JUMP.ENEMIES.SEMI_REAR_BUMPER_HALF_WIDTH_FRACTION;
+    return Math.abs(playerLane - semiLane) <= bumperHalfWidth + player.halfWidth;
+  }
+
   isSemiRearBumperContact(rear, front, hit) {
     if (front.vehicleType !== 'semi' || rear.vehicleType === 'semi') return false;
+    if (rear.isPlayer) return !hit.sideImpact &&
+      this.isPlayerFrontBumperContactWithSemiRear(rear, front);
     const bumperHalfWidth = front.halfWidth *
       CONFIG.BUMP_JUMP.ENEMIES.SEMI_REAR_BUMPER_HALF_WIDTH_FRACTION;
     const rearContactHalfWidth = bumperHalfWidth + rear.halfWidth;
@@ -342,9 +364,18 @@ export class BumpJumpCollisionSystem {
       if (hit.sideImpact) {
         this.resolveSideBump(player, enemy, hit);
       } else {
+        const playerWasBehind = (player.prevZ ?? player.z) <=
+          (enemy.prevZ ?? enemy.z);
+        const playerHitSemiRear = enemy.vehicleType === 'semi' && playerWasBehind &&
+          this.isPlayerFrontBumperContactWithSemiRear(player, enemy);
+        if (enemy.vehicleType === 'semi' && playerWasBehind && !playerHitSemiRear) {
+          // Landing on the trailer or arriving after its rear bumper has already
+          // been passed is not a longitudinal collision with the semi.
+          continue;
+        }
         const { rear, front } = this.separateLongitudinal(player, enemy, hit);
         if (rear !== player && front === player) this.playerBumpEvents.push(rear);
-        if (this.isSemiRearBumperContact(rear, front, hit)) {
+        if (playerHitSemiRear) {
           this.playerFatal = true;
           this.impactedThisStep.add(rear.id);
           this.impactedThisStep.add(front.id);
