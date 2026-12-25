@@ -170,6 +170,51 @@ function checkBroncoIIHeavyBreakup() {
 checkSUVPickupBreakup();
 checkBroncoIIHeavyBreakup();
 
+function checkPlayerCrashPresentation() {
+  const playerController = new BumpJumpDestructionController(scene, { maxActiveWrecks: 6 });
+  for (const id of ['default', 'iroc', 'f40', 'mustang', 'bronco2']) {
+    const original = createVehicleModel(id, { paintIndex: 0 });
+    const wreck = createVehicleModel(id, { paintIndex: 0 });
+    scene.add(original, wreck);
+    const originalWheels = original.userData.wheels.slice();
+    const crashVehicle = {
+      id: 'player-crash-' + id,
+      vehicleType: 'player',
+      vehicleModelId: id,
+      model: wreck,
+      physics: { lateralVelocity: 2.5, spin: 0.4 },
+      lane: 0,
+      vehicleHeight: original.userData.vehicleBounds?.heightAboveRoad ?? 1.4
+    };
+    assert.equal(playerController.capture(crashVehicle, 'player-crash'), true,
+      id + ' creates a dedicated player wreck');
+    assert.equal(original.visible, true,
+      id + ' keeps the reusable player model visible and untouched');
+    assert.ok(originalWheels.every(wheel => wheel.parent === original),
+      id + ' does not detach components from the reusable player model');
+    assert.ok(wreck.userData.bumpJumpBreakupApplied,
+      id + ' applies breakup only to the dedicated crash instance');
+    assert.ok(playerController.active[0].duration >= 2.5,
+      id + ' uses the longer player-specific crash presentation');
+    assert.equal(playerController.active[0].impactBurst.shards.length, 12,
+      id + ' receives the larger player-only impact burst');
+    assert.ok(playerController.active[0].breakup.length >= 2,
+      id + ' detaches supported real components or wheel assemblies');
+    playerController.update(0.05);
+    assert.ok(Number.isFinite(wreck.position.y) &&
+      Number.isFinite(wreck.rotation.z), id + ' player wreck motion remains finite');
+    playerController.reset();
+    assert.equal(scene.children.includes(wreck), false,
+      id + ' crash instance is removed during deterministic cleanup');
+    assert.ok(originalWheels.every(wheel => wheel.parent === original),
+      id + ' retains all original player components after cleanup');
+    scene.remove(original);
+    disposeTrafficVehicleInstance(original);
+  }
+}
+
+checkPlayerCrashPresentation();
+
 const controller = new BumpJumpDestructionController(scene, { maxActiveWrecks: 3 });
 
 function makeEnemy(vehicleType, model, id) {
