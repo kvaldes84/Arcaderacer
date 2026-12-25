@@ -42,7 +42,8 @@ async function waitForServer() {
 async function post(body, extra = {}) {
   return fetch(base + '/scores', {
     method: 'POST',
-    headers: { Origin: origin, 'Content-Type': 'application/json', ...extra },
+    // No client IP is supplied in this local integration test; keep the production rate limiter out of the endpoint-validation assertions.
+    headers: { Origin: origin, 'Content-Type': 'application/json', 'cf-connecting-ip': '', ...extra },
     body: typeof body === 'string' ? body : JSON.stringify(body)
   });
 }
