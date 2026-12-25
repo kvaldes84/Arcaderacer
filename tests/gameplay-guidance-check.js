@@ -8,7 +8,7 @@ class MemoryStorage {
 }
 
 const storage = new MemoryStorage();
-assert.match(consumeModeIntro('ELIMINATION_CUP', storage), /SURVIVE EACH HEAT/);
+assert.match(consumeModeIntro('ELIMINATION_CUP', storage), /PLACE HIGH IN EACH HEAT/);
 assert.equal(consumeModeIntro('ELIMINATION_CUP', storage), '',
   'Cup introduction should appear only on the first run on this device');
 assert.match(consumeModeIntro('ENDLESS', storage), /MILE MARKERS ADD TIME/);
