@@ -96,25 +96,31 @@ export class ScreenManager {
     this.next.classList.remove('hidden');
   }
 
-  showRanking(result, onNext, onMainMenu) {
-    const rows = result.order.map(entry => ({
-      cells: [
-        ordinal(entry.place),
-        entry.name,
-        entry.cause === 'WIN' ? 'WIN' :
-          entry.cause === 'TIME' ? 'TIME' :
-            'OUT at mile ' + (entry.marker || 0)
-      ],
-      highlight: entry.id === 'player'
-    }));
-    this.showEvent('HEAT ' + result.heat + ' RANKING', 'Final order for this heat.', {
+  showRanking(result, standings, onNext, onMainMenu) {
+    const standingById = new Map(standings.map(entry => [entry.id, entry]));
+    const rows = result.order.map(entry => {
+      const standing = standingById.get(entry.id);
+      return {
+        cells: [
+          ordinal(entry.place),
+          entry.name,
+          entry.cause === 'WIN' ? 'WIN' :
+            entry.cause === 'TIME' ? 'TIME' :
+              'OUT at mile ' + (entry.marker || 0),
+          standing?.heatPoints[result.heat - 1] || 0,
+          standing?.total || 0
+        ],
+        highlight: entry.id === 'player'
+      };
+    });
+    this.showEvent('HEAT ' + result.heat + ' RESULTS', 'Finish order and cumulative championship points.', {
       kicker: 'ELIMINATION CUP',
-      buttonText: 'NEXT',
+      buttonText: 'NEXT HEAT',
       onContinue: onNext,
       onMainMenu,
       buttonEnabled: true
     });
-    this.content.append(createTable(['PLACE', 'RACER', 'RESULT'], rows));
+    this.content.append(createTable(['PLACE', 'RACER', 'RESULT', 'HEAT PTS', 'CUP TOTAL'], rows));
   }
 
   showCupPoints(standings, heatNumber, onNext, onMainMenu) {
