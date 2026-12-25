@@ -170,7 +170,7 @@ assert.ok(worker.includes('neon-run-shell-v47'), 'IROC and F40 previews should i
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMenuMusic()') && audio.includes('startRaceMusic()') && audio.includes('preloadRaceMusic()') && audio.includes('fadeOutMusic()'), 'AudioEngine should expose the three-track menu/race soundtrack controller');
-assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
+assert.ok(audio.includes('bus.connect(this.master)'), 'Music should use the existing master audio and mute control');
 assert.ok(game.includes('this.audio.startMenuMusic();') && game.includes('this.audio.startRaceMusic();'), 'Every game mode should switch between the menu and randomized race soundtrack');
 const countdownStart = game.slice(game.indexOf("if (this.mode === 'countdown')"), game.indexOf("if (this.mode === 'running')"));
 const endlessStart = game.slice(game.indexOf('  startEndless()'), game.indexOf('  resetEndless()'));
@@ -183,7 +183,7 @@ assert.ok(bumpJumpStart.includes('this.audio.startRaceMusic()'), 'Bump & Jump sh
 assert.ok(pauseBlock.includes('this.audio.setPaused(true)') && resumeBlock.includes('this.audio.setPaused(false)'), 'Pausing and resuming should attenuate and restore audio without restarting music');
 assert.ok(audio.includes("Menu background.mp3") && audio.includes("Race music.mp3") && audio.includes("Race music 2.mp3") && audio.includes('source.loop = true'), 'Every mode should use the three supplied looping MP3 tracks');
 assert.ok(!audio.includes('this.startLegacyMusic()'), 'The replaced Bump & Jump song must not return as a fallback');
-assert.ok(audio.includes('this.musicBus.connect(this.master)'), 'Music should use the existing master audio and mute control');
+assert.ok(audio.includes('bus.connect(this.master)'), 'Music should use the existing master audio and mute control');
 
 const highScoresControllerSource = read('src/high-scores/HighScoresController.js');
 const highScoresServiceSource = read('src/high-scores/HighScoresService.js');
