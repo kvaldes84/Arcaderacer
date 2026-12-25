@@ -930,7 +930,7 @@ export class Game {
       dt, this.distance, this.physics.lateral, this.physics.steer,
       this.physics.speed, false, true
     );
-    const cameraState = this.bumpJumpCamera.update(
+    this.bumpJumpCamera.update(
       dt, jumpMotion, this.player, enemies, normalCameraPose, this.reducedMotion
     );
     const destructionFocus = this.reducedMotion
@@ -1077,7 +1077,7 @@ export class Game {
       dt, this.distance, this.physics.lateral, this.physics.steer,
       this.physics.speed, false, true
     );
-    const cameraState = this.bumpJumpCamera.update(
+    this.bumpJumpCamera.update(
       dt, { cameraPhase: 'none' }, this.player, [], normalPose, this.reducedMotion
     );
     this.camera.updateMatrixWorld(true);
