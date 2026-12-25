@@ -172,7 +172,7 @@ Stage 2 is accepted. Stage 3 may proceed.
 
 ## Stage 3 — Gameplay introductions and contextual guidance
 
-**Status:** Implemented, regression-tested, browser-tested, merged to main, and awaiting production deployment verification and user live test.
+**Status:** Implemented, regression-tested, browser-tested, merged to main, and deployed to GitHub Pages. User live test is pending.
 
 ### Existing behavior reviewed
 
@@ -212,9 +212,11 @@ No steering, physics, collision, AI, scoring, difficulty, road generation, mode 
 - App and game validation: passed, run [51846306047](https://github.com/kvaldes84/Arcaderacer/actions/runs/51846306047).
 - Pull request: [#179 — Stage 3: gameplay introductions and contextual guidance](https://github.com/kvaldes84/Arcaderacer/pull/179), merged.
 - Merge commit: `fd30151d80928973a4fafe66e07b17ccf5233845`.
-- Main-branch validation and Pages deployment: pending.
+- Main-branch source validation: passed, run [51846545995](https://github.com/kvaldes84/Arcaderacer/actions/runs/51846545995).
+- Main-branch app and game validation, including Chromium browser smoke: passed, run [51846546034](https://github.com/kvaldes84/Arcaderacer/actions/runs/51846546034).
+- GitHub Pages build and deployment: passed, run [51846544821](https://github.com/kvaldes84/Arcaderacer/actions/runs/51846544821).
 - User live test: pending.
 
 ### Next step
 
-Verify main-branch checks and GitHub Pages deployment, then obtain the user's live test of all three mode-entry and gameplay-guidance experiences. Do not begin Stage 4 until the user confirms Stage 3.
+Obtain the user's live test of all three mode-entry and gameplay-guidance experiences. Do not begin Stage 4 until the user confirms Stage 3.
