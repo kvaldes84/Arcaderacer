@@ -186,9 +186,10 @@ try {
   assert.equal(await page.locator('#results-title').textContent(), 'SEMI IMPACT',
     'Bump & Jump results should preserve the crash cause');
   assert.match(await page.locator('#results-personal-best').textContent(), /NEW PERSONAL BEST/);
+  await page.locator('#results-primary').click();
   await page.locator('#results-secondary').click();
-  assert.deepEqual(await page.evaluate(() => window.__resultActions), ['endless-replay', 'main-menu'],
-    'Bump & Jump should expose a working Main Menu action');
+  assert.deepEqual(await page.evaluate(() => window.__resultActions), ['endless-replay', 'bump-replay', 'main-menu'],
+    'Bump & Jump should expose working replay and Main Menu actions');
 
   await page.evaluate(() => window.__resultScreens.showRanking({
     heat: 1,
@@ -226,6 +227,12 @@ try {
   assert.equal(await page.locator('#results-content .results-table-section').count(), 2,
     'Cup final results should include heat outcomes and final standings');
   assert.equal(await page.locator('#results-high-scores').textContent(), 'HIGH SCORES');
+  await page.locator('#results-primary').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-replay',
+    'Cup championship results should expose a replay action');
+  await page.locator('#results-secondary').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'main-menu',
+    'Cup championship results should expose a Main Menu action');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
 
