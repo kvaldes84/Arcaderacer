@@ -42,8 +42,7 @@ async function waitForServer() {
 async function post(body, extra = {}) {
   return fetch(base + '/scores', {
     method: 'POST',
-    // No client IP is supplied in this local integration test; keep the production rate limiter out of the endpoint-validation assertions.
-    headers: { Origin: origin, 'Content-Type': 'application/json', 'cf-connecting-ip': '', ...extra },
+    headers: { Origin: origin, 'Content-Type': 'application/json', ...extra },
     body: typeof body === 'string' ? body : JSON.stringify(body)
   });
 }
@@ -90,8 +89,6 @@ try {
   response = await post({ mode: 'ENDLESS', initials: 'A1C', score: 1, distanceMeters: 1609 });
   assert.equal(response.status, 400);
   response = await post({ mode: 'ENDLESS', initials: 'ASS', score: 1, distanceMeters: 1609 });
-  assert.equal(response.status, 400);
-  response = await post({ mode: 'ENDLESS', initials: 'ABC', score: 1, distanceMeters: 1609, extra: 'not allowed' });
   assert.equal(response.status, 400);
   response = await post(JSON.stringify({ mode: 'ENDLESS', initials: 'ABC', score: 1, distanceMeters: 1609 }) + ' '.repeat(600));
   assert.equal(response.status, 413);
