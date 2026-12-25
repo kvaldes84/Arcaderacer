@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neon-run-shell-v46';
+const CACHE_NAME = 'neon-run-shell-v47';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,8 +6,9 @@ const APP_SHELL = [
   './src/style.css',
   './src/main.js',
   './icons/neon-run.svg',
-  './assets/audio/arcaderacer-race-theme-intro.ogg',
-  './assets/audio/arcaderacer-race-theme-loop.ogg'
+  './assets/audio/Menu background.mp3',
+  './assets/audio/Race music.mp3',
+  './assets/audio/Race music 2.mp3'
 ];
 
 self.addEventListener('install', event => {
