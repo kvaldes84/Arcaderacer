@@ -95,6 +95,12 @@ export class HighScoresController {
       if (retry.accepted > 0) {
         this.highlightEntry(retry.entries[retry.entries.length - 1]);
         this.statusText = retry.accepted + ' QUEUED SCORE' + (retry.accepted === 1 ? '' : 'S') + ' SUBMITTED';
+        if (this.boardReturnScreen === 'results-screen') {
+          this.onRunStatusChange?.({
+            state: 'accepted',
+            message: retry.accepted + ' QUEUED SCORE' + (retry.accepted === 1 ? '' : 'S') + ' SUBMITTED'
+          });
+        }
         this.render();
       }
     }
