@@ -370,6 +370,8 @@ Stage 7 validation:
 - Live preview: https://kvaldes84.github.io/Arcaderacer/preview/bump-jump-destruction/
 - Feature PR #157 remains open and unmerged.
 
-## Current live gate
+## Stage 7 live acceptance
 
-Stage 7 is deployed to the isolated preview and awaits live review. Test every selectable player vehicle, both Low and High quality, the impact/component breakup, wheels/fragments/sparks/smoke, crash audio, camera behavior including Reduced Motion, immediate game-over display, preserved score/distance, restart restoration, and return-to-menu cleanup. Also confirm accepted NPC destruction, semi stomp immunity and jump behavior remain unchanged.
+The prompter verified Stage 7 in the isolated live preview. Stage 7 is accepted. The player crash presentation is complete across the selectable player fleet, with the reusable player vehicle preserved for restart and other modes. Existing game-over timing, score/distance, gameplay rules, NPC destruction behavior, semi stomp immunity and jump behavior remain unchanged.
+
+All seven destruction stages are complete. The full Bump & Jump destruction feature is ready for production integration.
