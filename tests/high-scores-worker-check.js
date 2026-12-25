@@ -80,6 +80,10 @@ try {
   assert.equal(response.status, 201);
   response = await post({ mode: 'BUMP_JUMP', initials: 'xyz', score: 102, distanceMeters: 161 });
   assert.equal(response.status, 400, 'score above the distance-based plausibility ceiling must be rejected');
+  response = await post({ mode: 'BUMP_JUMP', initials: 'BJM', score: 1499, distanceMeters: 2414 });
+  assert.equal(response.status, 201, 'valid Bump & Jump scores beyond one mile must be accepted');
+  response = await post({ mode: 'ENDLESS', initials: 'END', score: 1800, distanceMeters: 2414 });
+  assert.equal(response.status, 201, 'valid Endless scores beyond one mile must be accepted');
   response = await post({ mode: 'UNKNOWN', initials: 'ABC', score: 1, distanceMeters: 0 });
   assert.equal(response.status, 400);
   response = await post({ mode: 'ENDLESS', initials: 'A1C', score: 1, distanceMeters: 1609 });
