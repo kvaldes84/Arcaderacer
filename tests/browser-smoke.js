@@ -197,10 +197,15 @@ try {
       { id: 'player', name: 'YOU', place: 2, cause: 'OUT', marker: 3 },
       { id: 'rival-1', name: 'RIVAL', place: 1, cause: 'WIN' }
     ]
-  }, () => {}, () => window.__resultActions.push('cup-menu')));
+  }, [
+    { id: 'player', heatPoints: [4], total: 4 },
+    { id: 'rival-1', heatPoints: [5], total: 5 }
+  ], () => {}, () => window.__resultActions.push('cup-menu')));
   await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.locator('#cup-screen-menu').isVisible(), true,
     'Cup heat results should expose a direct Main Menu action');
+  assert.equal(await page.locator('#cup-screen-content th').count(), 5,
+    'Cup heat results should combine finish order, heat points and cumulative points');
   await page.locator('#cup-screen-menu').click();
   assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-menu');
 
