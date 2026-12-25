@@ -270,6 +270,18 @@ export class AudioEngine {
     this.tone(260, 0.13, 'square', 0.065);
   }
 
+  suvWreck() {
+    this.tone(88, 0.22, 'sawtooth', 0.19);
+    this.tone(142, 0.13, 'triangle', 0.12);
+    this.tone(360, 0.07, 'square', 0.045);
+  }
+
+  pickupWreck() {
+    this.tone(72, 0.28, 'sawtooth', 0.22);
+    this.tone(118, 0.18, 'triangle', 0.14);
+    this.tone(295, 0.09, 'square', 0.05);
+  }
+
   countdown() {
     this.tone(520, 0.12, 'sine', 0.14);
   }
