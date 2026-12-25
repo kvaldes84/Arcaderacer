@@ -98,7 +98,7 @@ export class BumpJumpCamera {
 
     return {
       phase: jumpState.phase || 'jump',
-      motionBlur: false,
+      motionBlur: jumpState.phase === 'rise' || jumpState.phase === 'fall',
       recovering: false,
       blend,
       visibilityAdjusted: safePose.visibilityAdjusted,
