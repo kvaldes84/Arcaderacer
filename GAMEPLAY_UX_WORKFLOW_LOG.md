@@ -79,7 +79,7 @@ Stage 1 live test was confirmed by the user. Stage 2 may proceed.
 
 ## Stage 2 — Mode selection and preparation
 
-**Status:** Corrective refinement implemented, tested, merged, and deployed. User live test of the revised title screen is pending.
+**Status:** Accepted. The user live-tested the revised title screen and confirmed the design was excellent.
 
 ### Existing behavior reviewed
 
@@ -165,6 +165,56 @@ No game-mode rules, scoring, physics, AI, steering, collision, road generation, 
 - Main-branch app and browser validation: passed, run [51842326473](https://github.com/kvaldes84/Arcaderacer/actions/runs/51842326473).
 - GitHub Pages build and deployment: passed, run [51842325169](https://github.com/kvaldes84/Arcaderacer/actions/runs/51842325169).
 - Production interactive verification: not independently completed; the Pages deployment succeeded, but the production URL could not be opened through the available web inspection path.
-- User live test: required; Stage 2 is not accepted until the revised title screen is confirmed.
+- User live test: passed. The user confirmed the revised title screen was excellent.
 
-**Do not begin Stage 3.** Complete the correction, validate it, deploy it, and obtain the user's live-test confirmation first.
+Stage 2 is accepted. Stage 3 may proceed.
+
+
+## Stage 3 — Gameplay introductions and contextual guidance
+
+**Status:** Implemented, regression-tested, browser-tested, merged to main, and awaiting production deployment verification and user live test.
+
+### Existing behavior reviewed
+
+- Elimination Cup already had a three-second countdown, but it did not explain the championship objective.
+- Endless entered gameplay immediately, correctly avoiding an extra preparation screen, but first-time players received no reminder that on-road mile markers award extra time.
+- Bump & Jump displayed all three first-mile rules together for the full first mile. The panel was text-heavy and did not introduce the semi and jump mechanics as their cues became relevant.
+- Returning-player behavior was not differentiated from first-time play.
+
+### Stage 3 implementation
+
+- **Elimination Cup:** Adds a one-time objective cue inside the existing countdown: “PLACE HIGH IN EACH HEAT TO BUILD YOUR CUP SCORE.” No countdown duration or start flow changed.
+- **Endless:** Adds a one-time, non-blocking reminder: “REACH MILE MARKERS ON THE ROAD FOR EXTRA TIME.” Direct entry remains immediate; returning players see no repeated banner.
+- **Bump & Jump:** Replaces the three-row instruction panel with one short tip at a time: side-bump rivals, avoid the semi's rear bumper, then jump over debris after the road warning. The approaching semi and active debris cue influence when the tips advance. Using jump early skips a redundant jump instruction.
+- Completing the first mile marks the Bump & Jump tutorial as learned on that device. If a run ends before mile one, the tutorial can appear again on the next attempt.
+- Per-mode first-run flags keep the Cup and Endless introductions independent.
+
+### Files changed
+
+- `src/ui/GameplayGuidance.js` — reusable one-time mode-intro tracking and first-mile tutorial progression.
+- `src/game.js` — connects Cup, Endless, and Bump & Jump to the guidance controller.
+- `src/hud.js` and `src/ui/ScreenManager.js` — present concise cues in existing HUD/countdown surfaces and clear stale banners on transitions.
+- `index.html` and `src/style.css` — add the small intro surfaces and single-tip tutorial layout.
+- `service-worker.js` and `index.html` — advance the app-shell cache to v51 and the entry module query to v32.
+- `tests/gameplay-guidance-check.js` — covers one-time intros, contextual tip progression, early-run retry, and first-mile completion persistence.
+- `tests/app-shell-check.cjs`, `tests/location-selection-check.js`, and `tests/browser-smoke.js` — cover markup, cache refresh, first-time/returning behavior, and real browser mode entry.
+
+### Scope protection
+
+No steering, physics, collision, AI, scoring, difficulty, road generation, mode progression, audio, or leaderboard rules were changed. Endless still starts immediately. Cup retains its existing countdown. Bump & Jump retains its existing start path. No Cloudflare resources were accessed.
+
+### Test and release status
+
+- JavaScript syntax and local module-import validation: passed.
+- Full `npm test` regression suite: passed.
+- Playwright Chromium browser smoke: passed, including first-time Endless guidance, returning Endless behavior, Cup countdown guidance, and the Bump & Jump first-mile tutorial.
+- Source validation: passed, run [51846306041](https://github.com/kvaldes84/Arcaderacer/actions/runs/51846306041).
+- App and game validation: passed, run [51846306047](https://github.com/kvaldes84/Arcaderacer/actions/runs/51846306047).
+- Pull request: [#179 — Stage 3: gameplay introductions and contextual guidance](https://github.com/kvaldes84/Arcaderacer/pull/179), merged.
+- Merge commit: `fd30151d80928973a4fafe66e07b17ccf5233845`.
+- Main-branch validation and Pages deployment: pending.
+- User live test: pending.
+
+### Next step
+
+Verify main-branch checks and GitHub Pages deployment, then obtain the user's live test of all three mode-entry and gameplay-guidance experiences. Do not begin Stage 4 until the user confirms Stage 3.
