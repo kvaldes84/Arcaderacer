@@ -373,6 +373,7 @@ export class BumpJumpCollisionSystem {
     } else {
       const { rear, front } = this.separateLongitudinal(a, b, hit);
       if (this.isSemiRearBumperContact(rear, front, hit)) {
+        rear.bumpJumpDestructionCause = 'semi-rear-bumper';
         rear.bumpJumpDestroyed = true;
         rear.bumpJumpActive = false;
         if (rear.model) rear.model.visible = false;
