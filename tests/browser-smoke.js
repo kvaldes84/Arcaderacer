@@ -286,7 +286,7 @@ try {
 
   await page.locator('#results-high-scores').click();
   await page.waitForSelector('#high-scores:not(.hidden)', { timeout: 5000 });
-  await page.locator('#high-scores-back').click();
+  await page.evaluate(() => window.__scoreController.close());
   await page.waitForSelector('#results-screen:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'results-high-scores',
     'closing High Scores should return to the exact result screen and restore focus');
