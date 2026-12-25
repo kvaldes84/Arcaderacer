@@ -201,7 +201,6 @@ export const CONFIG = Object.freeze({
       RECOVERY_SECONDS: 0.30,
       VISIBILITY_MARGIN: 0.96,
       MAX_VISIBILITY_DISTANCE: 52 * 0.3048,
-      MOTION_BLUR_INTENSITY: 0.28
     },
     COLLISIONS: {
       PLAYER_HEIGHT: 1.65,
@@ -297,7 +296,8 @@ export const CONFIG = Object.freeze({
     BARRIER_THICKNESS: ROAD_BARRIER_THICKNESS,
     BARRIER_LIMIT: ROAD_BARRIER_LIMIT,
     SEGMENT_LENGTH: 120,
-    SEGMENT_COUNT: 18,
+    // One segment trails the player; 11 ahead provide 1,320 units, beyond the 1,050-unit fog limit.
+    SEGMENT_COUNT: 12,
     CURVE_A: 35,
     CURVE_B: 28,
     HILL_A: 5,
