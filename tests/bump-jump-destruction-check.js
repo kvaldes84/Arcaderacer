@@ -198,6 +198,11 @@ function checkPlayerCrashPresentation() {
       id + ' uses the longer player-specific crash presentation');
     assert.equal(playerController.active[0].impactBurst.shards.length, 12,
       id + ' receives the larger player-only impact burst');
+    const shardDirections = playerController.active[0].impactBurst.shards.map(shard =>
+      Math.round(Math.atan2(shard.mesh.position.z, shard.mesh.position.x) * 1000)
+    );
+    assert.equal(new Set(shardDirections).size, 12,
+      id + ' spreads player impact fragments across twelve distinct directions');
     assert.ok(playerController.active[0].breakup.length >= 2,
       id + ' detaches supported real components or wheel assemblies');
     playerController.update(0.05);
