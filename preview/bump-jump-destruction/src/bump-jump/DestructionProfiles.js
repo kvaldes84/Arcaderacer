@@ -1,14 +1,14 @@
-// Initial Bump & Jump destruction motion profiles.
-// These control presentation only; they never affect gameplay physics or collision.
+// Readable arcade destruction motion profiles. Presentation only:
+// these values never affect gameplay physics, collisions or destruction rules.
 const PROFILES = Object.freeze({
   passenger: Object.freeze({
-    duration: 0.92, lift: 2.1, pitchRate: 3.0, rollRate: 3.8, damping: 3.2
+    duration: 1.55, lift: 6.0, pitchRate: 4.4, rollRate: 5.6, damping: 1.85
   }),
   heavy: Object.freeze({
-    duration: 1.18, lift: 2.5, pitchRate: 2.2, rollRate: 2.7, damping: 2.5
+    duration: 1.72, lift: 5.1, pitchRate: 3.0, rollRate: 3.7, damping: 1.65
   }),
   semi: Object.freeze({
-    duration: 1.48, lift: 2.8, pitchRate: 1.45, rollRate: 1.85, damping: 1.9
+    duration: 2.05, lift: 4.0, pitchRate: 1.9, rollRate: 2.4, damping: 1.45
   })
 });
 
