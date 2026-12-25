@@ -51,18 +51,25 @@ assert.ok(sequence.every((entry, index) =>
 
 let maximumHeading = 0;
 let maximumGrade = 0;
+let maximumCurvature = 0;
+let maximumElevationOffset = 0;
 for (let z = 0; z <= 18000; z += ROAD_PATTERN_STEP) {
   maximumHeading = Math.max(maximumHeading, Math.abs(engine.sampleHeading(z)));
   maximumGrade = Math.max(maximumGrade, Math.abs(engine.sampleGrade(z)));
+  maximumCurvature = Math.max(maximumCurvature, Math.abs(engine.sampleCurvature(z)));
+  maximumElevationOffset = Math.max(maximumElevationOffset, Math.abs(engine.sampleY(z)));
 }
 assert.ok(maximumHeading <= ROAD_PATTERN_MAX_HEADING + 1e-9,
   'road heading remains within its designed limit');
 assert.ok(maximumGrade <= 0.026 + 1e-9,
   'road gradient remains within its designed limit');
+assert.ok(maximumCurvature <= 0.00068 + 1e-9,
+  'road curvature remains within the catalog limit');
+assert.ok(maximumElevationOffset <= ROAD_PATTERN_MAX_ELEVATION + 1e-6,
+  'the full elevation profile remains inside the designed vertical envelope');
 assert.ok(Math.max(...sequence.map(entry => Math.abs(entry.direction))) <= 1);
 assert.ok(Math.max(...sequence.map(entry => entry.length)) <= 720);
 assert.ok(Math.max(...sequence.map(entry => entry.length)) >= 260);
-assert.ok(ROAD_PATTERN_MAX_ELEVATION >= 20);
 
 for (const entry of sequence.slice(1)) {
   const boundary = entry.start;
