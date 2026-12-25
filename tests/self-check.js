@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { CONFIG, DIFFICULTY, TRAFFIC_FLEET, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth, getTimeRules, assertTimeConfig } from '../src/config.js';
 import * as THREE from '../vendor/three.module.js';
 import { createTrafficVehicle, createCar, animateCar, disposeTrafficVehicleInstance } from '../src/vehicles.js';
+import { createVehicleModel } from '../src/vehicles/VehicleCatalog.js';
 import { ChaseCamera } from '../src/camera.js';
 import { Effects } from '../src/effects.js';
 import { RULESET } from '../src/rules/ruleset.js';
@@ -2126,6 +2127,48 @@ function checkBumpJumpPresentation() {
   approx(target.position.y, baseShadowY - jumpConfig.MAX_HEIGHT + 0.06);
   assert.ok(target.scale.x > 1);
   assert.ok(target.children.length >= 8);
+
+  // Every selectable player model must carry its wheels with the sprung
+  // chassis during jump pitch, without inheriting the shell's visual stretch.
+  for (const vehicleId of ['default', 'iroc', 'f40', 'mustang', 'bronco2']) {
+    const model = createVehicleModel(vehicleId);
+    const jumpPose = {
+      bodyOffsetY: 0, bodyScaleX: 1, bodyScaleY: 1.075,
+      bodyPitch: -0.14, bodyRoll: 0.035, wheelScaleY: 1,
+      wheelSpinMultiplier: 0.22, height: jumpConfig.MAX_HEIGHT * 0.8,
+      heightRatio: 0.8
+    };
+    const restY = model.userData.wheels.map(pivot => pivot.position.y);
+    animateCar(model, speed, 0, 1 / 60, jumpPose);
+    model.updateMatrixWorld(true);
+    const chassis = model.userData.jumpChassis;
+    assert.ok(chassis, vehicleId + ': jump creates a shared sprung chassis');
+    assert.equal(model.userData.body.parent, chassis,
+      vehicleId + ': body shell is attached to the sprung chassis');
+    for (let index = 0; index < model.userData.wheels.length; index++) {
+      const pivot = model.userData.wheels[index];
+      assert.equal(pivot.parent, chassis,
+        vehicleId + ': wheel pivot is attached to the sprung chassis');
+      const wheelWorldQuaternion = pivot.getWorldQuaternion(new THREE.Quaternion());
+      const chassisWorldQuaternion = chassis.getWorldQuaternion(new THREE.Quaternion());
+      assert.ok(wheelWorldQuaternion.angleTo(chassisWorldQuaternion) < 1e-6,
+        vehicleId + ': wheel orientation follows chassis pitch and roll');
+      const wheelWorldScale = pivot.getWorldScale(new THREE.Vector3());
+      approx(wheelWorldScale.y, 1, 1e-6);
+      assert.ok(pivot.position.y < restY[index],
+        vehicleId + ': wheel shows slight suspension droop during ascent');
+    }
+    assert.equal(model.userData.body.rotation.x, 0,
+      vehicleId + ': body shell does not receive a second independent pitch');
+    const shellWorldScale = model.userData.body.getWorldScale(new THREE.Vector3());
+    assert.ok(shellWorldScale.y > 1,
+      vehicleId + ': body stretch remains independent of wheel scale');
+
+    animateCar(model, speed, 0, 1 / 60, null);
+    model.updateMatrixWorld(true);
+    assert.ok(Math.abs(chassis.rotation.x) < Math.abs(jumpPose.bodyPitch),
+      vehicleId + ': sprung chassis begins settling after landing');
+  }
 
   const scene = new THREE.Scene();
   const effects = new Effects(scene);
