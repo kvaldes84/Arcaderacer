@@ -310,7 +310,44 @@ Do not begin Stage 5 until the user confirms Stage 4.
 
 ## Stage 5 — Holistic polish and release
 
-**Status:** In progress — final cross-mode and cross-input audit.
+**Status:** Implemented, regression-tested, browser-tested, and merged. GitHub Pages deployment and final production/user live verification are pending.
 
 Stage 4 user live test passed. Stage 5 is the final project gate. Review the complete experience from first launch through exit across Elimination Cup, Endless, and Bump & Jump. Check for inconsistent transitions, unnecessary steps, unclear instructions, visual defects, navigation failures, mobile layout issues, and regressions. Validate supported keyboard, mouse, touch, and controller paths. Preserve gameplay mechanics and scoring. Fix only defects that are within the authorized workflow/UX scope.
 
+
+### Stage 5 audit findings and implementation
+
+- Reviewed the complete title, mode preparation, gameplay entry, pause/settings, contextual guidance, results, High Scores/initials, replay, and Main Menu paths across all three modes.
+- Reviewed keyboard navigation, mouse activation, touch activation, and GamepadController's existing standard-mapping and lifecycle handling. The existing controller unit suite remains part of the full regression run.
+- Found and corrected a keyboard-navigation conflict: the global menu handler intercepted Up/Down while a native select was focused, preventing normal option selection. Focused selects now retain native Up/Down behavior; Tab moves to the next control, and Left/Right remains available for directional/gamepad adjustment.
+- Expanded the Chromium browser smoke to run in a touch-capable context. It now exercises mobile Bump & Jump location preparation and selection, mobile Cup route review, touch-sized route actions, and mobile championship results horizontal containment and access to the result actions.
+- Existing browser coverage also exercises title keyboard navigation, pause/resume, settings, Garage, Cup preparation and entry, Endless entry, Bump & Jump entry, mode-specific result actions, Cup results, leaderboard qualification/submission/cancellation/network queue states, High Scores return navigation, and mobile title layout.
+- No additional visual or navigation defect was established by the automated cross-mode review. Physical device and physical controller behavior still require the final user live test; browser emulation and controller unit tests are not substitutes for those checks.
+- No gameplay mechanics, physics, AI, road generation, scoring, difficulty, vehicle/environment content, audio, leaderboard rules, or backend were changed. Cloudflare was not accessed.
+
+### Stage 5 files changed
+
+- `src/main.js`
+- `tests/browser-smoke.js`
+
+### Stage 5 validation
+
+- Source syntax, module import, and headless self-check: passed, PR run [51856154073](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856154073).
+- Full `npm test` regression suite and app-shell checks: passed, PR run [51856154020](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856154020).
+- Playwright Chromium browser smoke: passed, including new touch/mobile and focused-select keyboard checks, PR run [51856154020](https://github.com/kvaldes84/Arcaderacer/actions/runs/51856154020).
+- Pull request: [#182 — Stage 5: final cross-mode and mobile workflow QA](https://github.com/kvaldes84/Arcaderacer/pull/182), merged.
+- Merge commit: `79c16fa57553f924979ee2e8cddd549c56e35b0a`.
+- Main-branch validation and GitHub Pages deployment: pending.
+- Production verification: pending.
+- Final user live test: pending.
+
+### Stage 5 final live-test gate
+
+After GitHub Pages deployment, perform one final pass on the production game:
+1. Desktop: use keyboard and mouse to enter each mode, navigate preparation, pause/resume, and return to the title. In Settings, verify Up/Down changes the focused graphics-quality option; Tab moves to the next setting.
+2. Mobile: use touch to enter Bump & Jump, change location, start, and return to the title. Review the Cup three-heat route and verify its Start/Back actions are comfortably tappable.
+3. Results: verify the Cup championship, Endless result, and Bump & Jump crash result fit the screen and their replay, High Scores, and Main Menu actions remain reachable.
+4. Controller: if available, verify controller navigation, confirmation, Back, pause/resume, and disconnect handling.
+5. Confirm there are no unexpected transitions, clipped controls, horizontal overflow, or regressions across the three modes.
+
+This is the final project acceptance gate. Do not declare the five-stage UX project complete until the user confirms this production live test.
