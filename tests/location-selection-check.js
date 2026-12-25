@@ -34,8 +34,8 @@ assert.match(main, /game\.prepareCupEnvironments\(\)/,
   'Cup previews the same randomized environments that will be raced');
 assert.match(main, /Heat #/,
   'Cup reveal labels each environment with its heat number');
-assert.doesNotMatch(main, /setTimeout\([\s\S]*?3000\)/,
-  'Cup route preview never starts without deliberate player input');
+assert.doesNotMatch(main, /cupRouteTimer|cup-route-countdown-label/,
+  'Cup route preview has no automatic countdown or timed launch');
 assert.match(main, /mode === 'BUMP_JUMP'\) game\.setSelectedEnvironment\(selectedLocationIndex\)/,
   'only Bump & Jump uses the player-selected location');
 assert.match(html, /id="location-vehicle-summary"/, 'Mode preparation shows the shared selected vehicle');
