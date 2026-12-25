@@ -4,7 +4,7 @@ Repository: `kvaldes84/Arcaderacer`
 Feature branch: `feature/bump-jump-destruction`
 Baseline branch: `main`
 Baseline commit: `474c92c62a4c9847d233c4edf53ddc33875328c0`
-Status: Stage 3 accepted after live review; Stage 4 ordinary passenger-car component breakup implemented and awaiting isolated preview acceptance.
+Status: Stages 3–4 accepted by live review; Stage 5 box-truck and semi-truck component breakup implemented and awaiting isolated preview acceptance.
 
 ## Authority and scope
 
@@ -226,7 +226,7 @@ Automated coverage:
 - App/game validation run 879 passed, including the full regression suite and Chromium browser smoke test.
 - Low/High quality settings are unchanged; this stage keeps the core component set bounded and readable in both. Quality-specific detail/performance tuning remains part of Stage 9.
 
-The isolated preview is the next live gate. Test passenger-car destruction from both impact directions, with attention to detached wheels, F40/Mustang assemblies, and the previously accepted jump/camera/effect behavior. Production remains unchanged; Stage 5 is blocked until this gate passes.
+Stage 4 passed the live review. Production remains unchanged. Stage 5 now implements the separate box-truck and semi-truck breakup systems; its isolated preview is the next live gate.
 
 
 Stage 4 isolated preview deployment:
@@ -236,3 +236,45 @@ Stage 4 isolated preview deployment:
 - GitHub Pages build/deployment run 159 completed successfully.
 - Live preview: https://kvaldes84.github.io/Arcaderacer/preview/bump-jump-destruction/
 - Production game source remains unchanged. Feature PR #157 remains open and unmerged pending Stage 4 live acceptance and later stages.
+
+
+## Stage 4 live acceptance
+
+The prompter confirmed Stage 4 passed all review items, including both impact directions, readable passenger-car breakup, and preservation of the previously accepted jump/camera/effect behavior. Stage 4 is accepted.
+
+## Stage 5 — box-truck and semi-truck component breakup
+
+Implemented on `feature/bump-jump-destruction`:
+
+### Box truck
+- Detach the existing cab group and cargo-body group as two separate assemblies.
+- The front axle follows the cab; tandem rear axles follow the cargo body.
+- One impact-side front wheel and one impact-side rear wheel detach independently.
+- Cab and cargo body receive different heavier motion so their separation is legible; the remaining chassis/frame is retained as the central wreck.
+
+### Semi
+- Detach the existing tractor and 53-foot trailer as separate assemblies.
+- Tractor front/tandem wheels follow the tractor; trailer tandem wheels follow the trailer.
+- One impact-side tractor-front wheel and one impact-side trailer-rear wheel detach independently.
+- The trailer assembly rotates around the existing fifth-wheel connection, creating a supported yaw swing/jackknife motion. No invented hinge was added to the source vehicle.
+- Tractor and trailer use slower, heavier movement than passenger cars and box trucks.
+
+### Shared behavior and constraints
+- Both truck classes use four bounded presentation pieces per destruction event: two selected wheel assemblies plus the two major modeled assemblies.
+- Heavy-truck impact rings, flashes and fragments scale up by vehicle class. Box trucks and semis also receive separate synthesized impact cues.
+- Debris uses the actual road-surface height, including road elevation, rather than assuming a world-zero floor.
+- Detached pieces receive presentation-only movement, one bounce and damping. They do not collide with gameplay objects or affect physics, hazards, scoring, or vehicle destruction.
+- Existing outcomes remain authoritative: box trucks use their current destruction causes; semis are eligible only for the existing `debris-hazard` destruction cause. Semi stomp immunity is unchanged.
+- SUVs, pickups and the Bronco II remain deferred to their own heavy-vehicle stage.
+- Shared traffic geometry/materials are not disposed or mutated. Detached assemblies are cleaned before the model instance is released.
+
+Automated coverage:
+- Tested box truck and semi breakup from both impact directions.
+- Verified cab/cargo and tractor/trailer group separation, correct wheel grouping, two impact-side wheel detachments, and semi trailer yaw at the fifth-wheel pivot.
+- Verified finite motion, elevated-road floor placement, deterministic cleanup, repeated event suppression, multiple simultaneous truck events, and the active-wreck cap.
+- Verified semi stomp remains ineligible and the debris-hazard outcome remains eligible.
+- Source validation run 920 passed, including syntax, local import resolution and the complete self-check.
+- App/game validation run 887 passed, including the complete regression suite and real-browser smoke test.
+- The latest follow-up commit only moves the deferred-vehicle set to module scope and corrects a stale Stage 4 comment; its validation runs are pending.
+
+The isolated Stage 5 preview is the next live gate. Review box-truck cab/cargo separation and semi tractor/trailer separation, including trailer swing, wheel behavior, the distinct impact cues, and repeated/multiple destruction events. Also confirm that a semi still cannot be destroyed by a jump and that the accepted passenger-car, jump and camera behavior remains intact. Production remains unchanged.
