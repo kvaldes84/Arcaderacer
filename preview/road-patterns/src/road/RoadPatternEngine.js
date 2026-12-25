@@ -29,13 +29,18 @@ function profileValue(points, value) {
   return points[points.length - 1][1];
 }
 
-function profileAverage(points) {
-  const samples = 32;
-  let total = 0;
-  for (let i = 0; i <= samples; i++) {
-    total += profileValue(points, i / samples) * (i === 0 || i === samples ? 0.5 : 1);
+function profileDisplacementRange(points, length, scale) {
+  const samples = Math.max(1, Math.ceil(length / ROAD_PATTERN_STEP));
+  const step = length / samples;
+  let offset = 0;
+  let minimum = 0;
+  let maximum = 0;
+  for (let i = 0; i < samples; i++) {
+    offset += profileValue(points, (i + 0.5) / samples) * scale * step;
+    minimum = Math.min(minimum, offset);
+    maximum = Math.max(maximum, offset);
   }
-  return total / samples;
+  return { minimum, maximum };
 }
 
 function environmentIndex(index) {
@@ -140,15 +145,19 @@ export class RoadPatternEngine {
       const steps = minimumSteps + Math.floor(this.random() * (maximumSteps - minimumSteps + 1));
       const length = steps * ROAD_PATTERN_STEP;
       const direction = this.chooseDirection(definition);
-      const headingDelta = profileAverage(definition.curve) *
-        definition.maxCurvature * direction * length;
-      const elevationDelta = profileAverage(definition.grade) *
-        definition.maxGrade * length;
-      const projectedHeading = this.heading[this.count - 1] + headingDelta;
-      const projectedElevation = this.y[this.count - 1] + elevationDelta;
+      const headingRange = profileDisplacementRange(
+        definition.curve, length, definition.maxCurvature * direction
+      );
+      const elevationRange = profileDisplacementRange(
+        definition.grade, length, definition.maxGrade
+      );
+      const currentHeading = this.heading[this.count - 1];
+      const currentElevation = this.y[this.count - 1];
 
-      if (Math.abs(projectedHeading) > ROAD_PATTERN_MAX_HEADING) weight = 0;
-      if (Math.abs(projectedElevation) > ROAD_PATTERN_MAX_ELEVATION) weight = 0;
+      if (currentHeading + headingRange.maximum > ROAD_PATTERN_MAX_HEADING ||
+          currentHeading + headingRange.minimum < -ROAD_PATTERN_MAX_HEADING) weight = 0;
+      if (currentElevation + elevationRange.maximum > ROAD_PATTERN_MAX_ELEVATION ||
+          currentElevation + elevationRange.minimum < -ROAD_PATTERN_MAX_ELEVATION) weight = 0;
       if (definition.directional && direction * this.heading[this.count - 1] > 0.07) {
         weight *= 0.58;
       }
