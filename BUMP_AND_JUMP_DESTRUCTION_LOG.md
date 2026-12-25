@@ -108,7 +108,7 @@ The verified debris-hazard destruction outcome is eligible for the semi signatur
 
 1. Audit/baseline — complete.
 2. Holistic design — complete.
-3. Core event/lifecycle/ownership foundation — next; automated isolation, duplicate-event and cleanup tests; provide a browser build when appropriate.
+3. Core event/lifecycle/ownership foundation — implemented; automated isolation, duplicate-event and cleanup checks pass; live visibility acceptance is pending.
 4. Ordinary car destruction — all applicable models, player/NPC shared-model isolation, direction/readability, quality settings.
 5. Larger truck destruction — box truck and other applicable heavy traffic.
 6. Semi hazard destruction — debris trigger only; stomp immunity and other hazard exclusions.
