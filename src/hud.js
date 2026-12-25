@@ -24,10 +24,6 @@ export class HUD {
     this.jumpIndicator = $('jump-indicator');
     this.start = $('start');
     this.paused = $('paused');
-    this.over = $('over');
-    this.finalScore = $('final-score');
-    this.finalDistance = $('final-distance');
-    this.bestScore = $('best-score');
     this.screens = new ScreenManager();
   }
 
@@ -47,14 +43,8 @@ export class HUD {
     }
   }
 
-  showBumpJumpOver(score, distance, best, reason = 'CRASH') {
-    const cause = reason === 'RAIL' ? 'RAIL CRASH' : reason === 'SEMI' ? 'SEMI IMPACT' :
-      reason === 'DEBRIS' ? 'DEBRIS HIT' : 'RUN OVER';
-    document.getElementById('bump-jump-over-title').textContent = cause;
-    document.getElementById('bump-jump-final-score').textContent = Math.floor(score).toLocaleString();
-    document.getElementById('bump-jump-final-distance').textContent = distance.toFixed(2) + ' MI';
-    document.getElementById('bump-jump-best-score').textContent = best.toLocaleString();
-    this.screens.showBumpJumpOver();
+  showBumpJumpOver(score, distance, record, reason = 'CRASH', actions = {}) {
+    this.screens.showBumpJumpOver(score, distance, record, reason, actions);
   }
 
   update({ time, score, speed, distance, nextMarker, markerInterval, unitsPerMile }) {
@@ -158,15 +148,16 @@ export class HUD {
     this.screens.showCupPoints(standings, heatNumber, onNext);
   }
 
-  showFinalResult(standings, playerPlace, onPlayAgain) {
-    this.screens.showFinalResult(standings, playerPlace, onPlayAgain);
+  showFinalResult(finalResult, record, actions = {}) {
+    this.screens.showFinalResult(finalResult, record, actions);
   }
 
-  showGameOver(score, distance, best) {
-    this.finalScore.textContent = Math.floor(score).toLocaleString();
-    this.finalDistance.textContent = distance.toFixed(2) + ' MI';
-    this.bestScore.textContent = best.toLocaleString();
-    this.screens.showEndlessOver();
+  showGameOver(score, distance, record, actions = {}) {
+    this.screens.showEndlessOver(score, distance, record, actions);
+  }
+
+  setLeaderboardStatus(status) {
+    this.screens.setLeaderboardStatus(status);
   }
 
   hideScreens() {
