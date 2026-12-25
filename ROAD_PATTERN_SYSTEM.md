@@ -110,7 +110,7 @@ The catalog uses relative weights, not fixed probabilities. The initial weights 
 | Rolling S-bend | 0.55 | 0.20 | 1.30 | 0.40 | 1.10 |
 | Cresting turn | 0.25 | 0.15 | 0.90 | 0.10 | 1.20 |
 
-Weights are blended by the engine for future Endless use. The live test is the point at which road rhythm, pattern frequency, and environment identity should be evaluated; values can be adjusted if the actual driving experience contradicts the design intent.
+Weights are blended by the engine during Endless runs. The live test evaluated road rhythm, pattern frequency, and environment identity; the current weight matrix remains the approved initial tuning.
 
 ## 6. Technical architecture
 
@@ -186,9 +186,9 @@ A Playwright Chromium smoke test loads the actual game, initializes the renderer
 - Stage 6 — Endless integration: implemented; automated environment-rotation/blending checks and Chromium browser smoke test pass; prompter confirmed the live test passed.
 - Stage 7 — Holistic polish and regression: complete; final source review and regression suite pass, including Bump & Jump path-override isolation.
 - Stage 8 — Final live test and release readiness: complete; prompter confirmed both Cup and Endless live acceptance tests passed.
-- Stage 9 — Production merge and deployment: in progress.
+- Stage 9 — Production merge and deployment: complete; feature PR #151 merged to main, GitHub Pages production deployment passed, and temporary preview files were removed through PR #156 with a successful follow-up Pages deployment.
 
-The temporary GitHub Pages preview is published under /preview/road-patterns/. It contains a copy of the feature build; the production game at the site root remains unchanged. The preview copy will be removed after testing and release.
+The temporary GitHub Pages preview under /preview/road-patterns/ was used for Cup and Endless live testing and has been removed after production release. The production game is now served from the site root.
 
 ## 10. Known validation limits
 
