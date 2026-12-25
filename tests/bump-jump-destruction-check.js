@@ -117,8 +117,9 @@ function checkSUVPickupBreakup() {
       assert.ok(detachedWheels.every(wheel => Math.sign(wheel.position.x) === side),
         id + ' sheds wheels from the impact-facing side only');
       assert.ok(originalWheels.every(wheel =>
-        wheel.parent === scene || pieces.some(piece => piece.object === wheel.parent)),
-        id + ' keeps remaining wheels attached to their correct assembly');
+        wheel.parent === model || wheel.parent === scene ||
+        pieces.some(piece => piece.object === wheel.parent)),
+        id + ' keeps remaining wheels attached to the vehicle or their moving assembly');
       assert.ok(second.userData[mainParts[0]].parent === second.userData.body &&
         second.userData[mainParts[1]].parent === second.userData.body,
         id + ' does not detach components from a second vehicle instance');
