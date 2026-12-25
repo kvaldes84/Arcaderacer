@@ -278,3 +278,12 @@ Automated coverage:
 - The latest follow-up commit only moves the deferred-vehicle set to module scope and corrects a stale Stage 4 comment; its validation runs are pending.
 
 The isolated Stage 5 preview is the next live gate. Review box-truck cab/cargo separation and semi tractor/trailer separation, including trailer swing, wheel behavior, the distinct impact cues, and repeated/multiple destruction events. Also confirm that a semi still cannot be destroyed by a jump and that the accepted passenger-car, jump and camera behavior remains intact. Production remains unchanged.
+
+
+Stage 5 isolated preview deployment:
+- Preview-only PR #164 merged to `main` as `21c52ff81b99a0799aa4df9a6c3b01155d067170`.
+- PR #164 changed only four files under `preview/bump-jump-destruction/`: `src/audio.js`, `src/game.js`, `src/bump-jump/BumpJumpDestructionController.js`, and `src/bump-jump/VehicleBreakup.js`.
+- Preview PR Source validation run 923 and App/game validation run 890 passed.
+- GitHub Pages build/deployment run 160 completed successfully.
+- Live preview: https://kvaldes84.github.io/Arcaderacer/preview/bump-jump-destruction/
+- Production game source remains unchanged. Feature PR #157 remains open and unmerged pending Stage 5 live acceptance and later stages.
