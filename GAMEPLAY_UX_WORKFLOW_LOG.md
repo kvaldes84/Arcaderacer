@@ -79,7 +79,7 @@ Stage 1 live test was confirmed by the user. Stage 2 may proceed.
 
 ## Stage 2 — Mode selection and preparation
 
-**Status:** Initial implementation deployed; user live test identified an unacceptable title-screen presentation. A corrective refinement is in progress and must pass automated checks and a new user live test before Stage 2 is accepted.
+**Status:** Corrective refinement implemented, tested, merged, and deployed. User live test of the revised title screen is pending.
 
 ### Existing behavior reviewed
 
@@ -155,11 +155,16 @@ No game-mode rules, scoring, physics, AI, steering, collision, road generation, 
 
 ### Validation and release gate
 
-- Automated regression suite: pending.
-- Chromium browser smoke: pending.
-- Mobile title layout: pending.
-- Pull request and merge: pending.
-- GitHub Pages deployment: pending.
+- Pull request: [#174 — Stage 2 correction: restore an arcade-first title screen](https://github.com/kvaldes84/Arcaderacer/pull/174), merged.
+- Merge commit: `b9414e42abb1a355c5a29301b1131fbf92977ab5`.
+- JavaScript syntax and module-import validation: passed.
+- Full `npm test` regression suite: passed.
+- Playwright Chromium browser smoke: passed, including all three mode launch paths, Garage selection/persistence, preparation vehicle/difficulty context, and mobile title layout with all three choices visible together and no horizontal overflow.
+- PR validation runs: source [988](https://github.com/kvaldes84/Arcaderacer/actions/runs/51842127709) and app/browser [955](https://github.com/kvaldes84/Arcaderacer/actions/runs/51842127658), passed.
+- Main-branch source validation: passed, run [51842326440](https://github.com/kvaldes84/Arcaderacer/actions/runs/51842326440).
+- Main-branch app and browser validation: passed, run [51842326473](https://github.com/kvaldes84/Arcaderacer/actions/runs/51842326473).
+- GitHub Pages build and deployment: passed, run [51842325169](https://github.com/kvaldes84/Arcaderacer/actions/runs/51842325169).
+- Production interactive verification: not independently completed; the Pages deployment succeeded, but the production URL could not be opened through the available web inspection path.
 - User live test: required; Stage 2 is not accepted until the revised title screen is confirmed.
 
 **Do not begin Stage 3.** Complete the correction, validate it, deploy it, and obtain the user's live-test confirmation first.
