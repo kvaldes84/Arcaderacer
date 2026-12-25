@@ -50,7 +50,7 @@ export class BumpJumpDestructionController {
     const shardCount = vehicleType === 'player' ? 12 : SHARD_COUNT;
     for (let i = 0; i < shardCount; i++) {
       const shard = new THREE.Mesh(SHARD_GEOMETRY, shardMaterial);
-      const angle = (Math.PI * 2 * i) / SHARD_COUNT;
+      const angle = (Math.PI * 2 * i) / shardCount;
       const speed = (2.6 + (i % 3) * 0.65) * impactScale;
       shard.position.set(Math.cos(angle) * 0.18 * impactScale, 0.25 * impactScale + (i % 2) * 0.12,
         Math.sin(angle) * 0.18 * impactScale);
