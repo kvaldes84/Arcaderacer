@@ -79,6 +79,7 @@ assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the 
 assert.ok(html.includes('src/main.js?v=33'), 'vehicle paint selection invalidates cached app entry');
 assert.ok(html.includes('id="results-screen"') && html.includes('id="results-primary"') && html.includes('id="results-secondary"'), 'All modes should share a results surface with replay and Main Menu actions');
 assert.ok(html.includes('id="results-high-scores"') && html.includes('id="results-leaderboard-status"'), 'Results should expose High Scores and persistent leaderboard status');
+assert.ok(html.includes('id="cup-screen-menu"') && read('src/ui/ScreenManager.js').includes('cupMenuHandler'), 'Cup heat and points result screens should offer a direct Main Menu action');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
 assert.ok(game.includes("new DriverBubbleController(document.getElementById('game'))"), 'driver bubble is owned by Bump & Jump');
