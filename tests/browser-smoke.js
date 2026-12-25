@@ -101,7 +101,11 @@ try {
       keys: active ? Object.keys(active) : [],
       sequence: active?.getSequence() || [],
       x: track.roadX(800),
-      y: track.roadY(800)
+      y: track.roadY(800),
+      startError: document.getElementById('start-error')?.textContent || null,
+      countdownVisible: !document.getElementById('cup-countdown')?.classList.contains('hidden'),
+      startScreenHidden: document.getElementById('start')?.classList.contains('hidden'),
+      locationScreenHidden: document.getElementById('location-screen')?.classList.contains('hidden')
     };
   });
 
