@@ -113,9 +113,14 @@ export class ScreenManager {
         highlight: entry.id === 'player'
       };
     });
-    this.showEvent('HEAT ' + result.heat + ' RESULTS', 'Finish order and cumulative championship points.', {
+    const finalHeat = result.heat >= RULESET.heats;
+    const playerPlace = standings.findIndex(entry => entry.id === 'player') + 1;
+    const subtitle = finalHeat
+      ? 'Cup complete. Your final championship position: ' + ordinal(playerPlace) + '.'
+      : 'Finish order and cumulative championship points.';
+    this.showEvent('HEAT ' + result.heat + ' RESULTS', subtitle, {
       kicker: 'ELIMINATION CUP',
-      buttonText: 'NEXT HEAT',
+      buttonText: finalHeat ? 'VIEW FINAL STANDINGS' : 'NEXT HEAT',
       onContinue: onNext,
       onMainMenu,
       buttonEnabled: true
