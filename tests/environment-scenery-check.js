@@ -207,6 +207,23 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   assert.ok(Math.abs(matrix.elements[13] - cityGroundY) < 1e-3,
     'building transform is anchored to terrain height, not road-center height');
 }
+// Audit every live building instance against the actual ground-plane height
+// at its own longitudinal position, not only the first frontage pair.
+for (const block of city.cityBlocks.props) {
+  const groundAtBlock = scenery.getRoadPoint(block.z).y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+  for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+    const family = city.cityBlocks.familyMeshes[block.familyIndices[sideIndex]];
+    const matrix = new THREE.Matrix4();
+    family.mesh.getMatrixAt(block.slot * 2 + sideIndex, matrix);
+    const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+    const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
+    assert.ok(Math.abs(worldBottom - groundAtBlock) < 1e-3,
+      'every recycled building instance contacts the ground plane at its own road distance');
+    assert.ok(Math.abs(family.geometry.boundingBox.max.y - 1) < 1e-5,
+      'building instance height scale represents its complete normalized silhouette height');
+  }
+}
+
 for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const sidewalkMatrix = new THREE.Matrix4();
   city.cityBlocks.sidewalks.getMatrixAt(sideIndex, sidewalkMatrix);
@@ -229,8 +246,8 @@ const frontageLength = Math.hypot(nextFrontage.elements[8], nextFrontage.element
 assert.ok(frontageLength > 20 && citySpacing - frontageLength < 1.4,
   'successive buildings form a near-continuous frontage with narrow service gaps');
 const allFamilies = new Set(city.cityBlocks.props.flatMap(block => block.familyIndices));
-assert.ok(allFamilies.size >= 4,
-  'city generation distributes at least four visibly different architectural families');
+assert.equal(allFamilies.size, 5,
+  'district-weighted generation distributes all five architectural families across the city');
 assert.equal(city.cityBlocks.familyMeshes.length, 5,
   'city has five separately modeled architectural families');
 const familyVertexCounts = city.cityBlocks.familyMeshes.map(family => family.geometry.attributes.position.count);
