@@ -210,6 +210,11 @@ function makeCityBuildingGeometry() {
   const parts = [];
   const add = (w, h, d, x, y, z, color) =>
     parts.push({ geometry: box(w, h, d), position: [x, y, z], color });
+  const addWindow = (width, height, x, y, z, rotationY, color) =>
+    parts.push({
+      geometry: new THREE.PlaneGeometry(width, height),
+      position: [x, y, z], rotation: [0, rotationY, 0], color
+    });
 
   // Normalized building kit: local X is perpendicular to the road and local
   // Z follows it. Instances share this geometry and vary only by transform.
@@ -234,7 +239,8 @@ function makeCityBuildingGeometry() {
         const y = 0.22 + row * 0.115;
         const z = -0.34 + col * 0.225;
         const lit = (row * 7 + col * 3 + (x > 0 ? 1 : 0)) % 5 !== 0;
-        add(0.012, 0.067, 0.125, x, y, z, lit ? 0xffc987 : 0x566276);
+        addWindow(0.125, 0.067, x, y, z, x > 0 ? Math.PI / 2 : -Math.PI / 2,
+          lit ? 0xffc987 : 0x566276);
       }
     }
   }
@@ -244,13 +250,14 @@ function makeCityBuildingGeometry() {
         const y = 0.22 + row * 0.115;
         const x = -0.31 + col * 0.31;
         const lit = (row * 5 + col * 2 + (z > 0 ? 1 : 0)) % 4 !== 0;
-        add(0.105, 0.067, 0.012, x, y, z, lit ? 0xffc987 : 0x566276);
+        addWindow(0.105, 0.067, x, y, z, z > 0 ? 0 : Math.PI,
+          lit ? 0xffc987 : 0x566276);
       }
     }
   }
 
   for (const x of [-0.506, 0.506]) {
-    add(0.014, 0.16, 0.72, x, 0.105, 0, 0xf3b978);
+    addWindow(0.72, 0.16, x, 0.105, 0, x > 0 ? Math.PI / 2 : -Math.PI / 2, 0xf3b978);
     add(0.018, 0.018, 0.76, x, 0.205, 0, 0x34394e);
   }
   add(0.24, 0.11, 0.20, 0.18, 1.045, -0.18, 0x51586a);
