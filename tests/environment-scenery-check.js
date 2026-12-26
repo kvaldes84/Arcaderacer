@@ -233,6 +233,10 @@ assert.ok(downtownHeight >= 44 && downtownHeight <= 76,
   'the downtown district generates a distinct high-rise height profile');
 assert.ok(city.cityBlocks.geometry.attributes.position.count > 800,
   'city buildings use shared facade geometry with window, roof and storefront detail');
+const facadeTint = city.cityBlocks.mesh.instanceColor;
+assert.ok(facadeTint && facadeTint.getX(0) > 0.4 &&
+  facadeTint.getY(0) > 0.35 && facadeTint.getZ(0) > 0.35,
+  'district tints preserve readable facade brightness under the dusk material');
 
 const cityStreetlights = city.archetypes[0];
 for (const prop of scenery.props) {
