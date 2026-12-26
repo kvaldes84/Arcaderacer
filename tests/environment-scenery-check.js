@@ -193,6 +193,7 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const instanceIndex = sideIndex;
   city.cityBlocks.mesh.getMatrixAt(instanceIndex, matrix);
   const scaleX = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
+  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
   const dx = matrix.elements[12] - cityRoadPoint.x;
   const dz = matrix.elements[14] - firstCityBlockZ;
   const signedOffset = dx * cityNormalX + dz * cityNormalZ;
@@ -201,7 +202,7 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   assert.ok(Math.abs(signedOffset) - scaleX / 2 >=
     CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 - 1e-3,
     'building footprint remains beyond the barrier and planned sidewalk setback');
-  const worldBottom = matrix.elements[13] - cityBlockHeight / 2;
+  const worldBottom = matrix.elements[13] - scaleY / 2;
   assert.ok(Math.abs(worldBottom - cityRoadPoint.y) < 1e-3,
     'both city building rows rest on the terrain ground line');
 }
