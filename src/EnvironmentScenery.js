@@ -794,25 +794,21 @@ export class EnvironmentScenery {
       const color = new THREE.Color(
         district.palette[Math.floor(hash01(instanceSeed + 5) * district.palette.length)]
       );
-      for (let family = 0; family < city.familyMeshes.length; family++) {
-        const familyMesh = city.familyMeshes[family].mesh;
-        if (family === familyIndex) {
-          // Each authored family is normalized to a zero-height base.
-          // Anchor it to the ground plane beneath this frontage, not road-center Y.
-          this.dummy.position.set(buildingX, buildingGroundY, buildingZ);
-          this.dummy.rotation.set(0, yaw, 0);
-          this.dummy.scale.set(width, height, frontage);
-          this.dummy.updateMatrix();
-          familyMesh.setMatrixAt(instanceIndex, this.dummy.matrix);
-          familyMesh.setColorAt(instanceIndex, color);
-        } else {
-          this.dummy.position.set(buildingX, buildingGroundY - 100, buildingZ);
-          this.dummy.rotation.set(0, yaw, 0);
-          this.dummy.scale.set(HIDDEN_SCALE, HIDDEN_SCALE, HIDDEN_SCALE);
-          this.dummy.updateMatrix();
-          familyMesh.setMatrixAt(instanceIndex, this.dummy.matrix);
-        }
-      }
+      // Store only active instance data. The family meshes are compacted into
+      // dense per-type ranges after recycling, avoiding hundreds of tiny hidden
+      // instances being submitted to the GPU for every architectural family.
+      block.instances ||= [];
+      block.instances[sideIndex] = {
+        familyIndex,
+        x: buildingX,
+        y: buildingGroundY,
+        z: buildingZ,
+        yaw,
+        width,
+        height,
+        frontage,
+        color
+      };
 
       const sidewalkOffset = CONFIG.ROAD.BARRIER_CENTER +
         CONFIG.ROAD.BARRIER_THICKNESS / 2 + CITY_SIDEWALK_WIDTH / 2;
@@ -825,6 +821,32 @@ export class EnvironmentScenery {
       this.dummy.scale.set(CITY_SIDEWALK_WIDTH, 0.18, this.ringLength / CITY_BLOCK_COUNT);
       this.dummy.updateMatrix();
       city.sidewalks.setMatrixAt(instanceIndex, this.dummy.matrix);
+    }
+  }
+
+  rebuildCityFamilyInstances(city) {
+    const counts = new Uint16Array(city.familyMeshes.length);
+    for (const block of city.props) {
+      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+        const instance = block.instances?.[sideIndex];
+        if (!instance) continue;
+        const family = city.familyMeshes[instance.familyIndex];
+        const instanceIndex = counts[instance.familyIndex]++;
+        this.dummy.position.set(instance.x, instance.y, instance.z);
+        this.dummy.rotation.set(0, instance.yaw, 0);
+        this.dummy.scale.set(instance.width, instance.height, instance.frontage);
+        this.dummy.updateMatrix();
+        family.mesh.setMatrixAt(instanceIndex, this.dummy.matrix);
+        family.mesh.setColorAt(instanceIndex, instance.color);
+        instance.instanceIndex = instanceIndex;
+      }
+    }
+
+    for (let familyIndex = 0; familyIndex < city.familyMeshes.length; familyIndex++) {
+      const mesh = city.familyMeshes[familyIndex].mesh;
+      mesh.count = counts[familyIndex];
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 
@@ -857,10 +879,7 @@ export class EnvironmentScenery {
       }
     }
     if (changed) {
-      for (const family of city.familyMeshes) {
-        family.mesh.instanceMatrix.needsUpdate = true;
-        if (family.mesh.instanceColor) family.mesh.instanceColor.needsUpdate = true;
-      }
+      this.rebuildCityFamilyInstances(city);
       city.sidewalks.instanceMatrix.needsUpdate = true;
     }
   }
