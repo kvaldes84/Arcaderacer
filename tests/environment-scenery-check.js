@@ -174,14 +174,8 @@ const cityBuildingHeight = Math.hypot(
 );
 assert.ok(Math.abs(cityBuildingMatrix.elements[13] - cityBuildingHeight / 2) < 1e-4,
   'distant city buildings are grounded instead of floating above the skyline base');
-const firstCityBlockZ = city.cityBlocks.props[0].z;
-const cityBlockMatrix = new THREE.Matrix4();
-city.cityBlocks.mesh.getMatrixAt(0, cityBlockMatrix);
-const cityBlockHeight = Math.hypot(cityBlockMatrix.elements[4], cityBlockMatrix.elements[5], cityBlockMatrix.elements[6]);
-const cityBlockGround = Math.sin(firstCityBlockZ * 0.002) * 2;
-assert.ok(Math.abs(cityBlockMatrix.elements[13] - cityBlockHeight / 2 - cityBlockGround) < 1e-3,
-  'midground city buildings rest on the terrain ground line');
-
+const firstCityBlock = city.cityBlocks.props[0];
+const firstCityBlockZ = firstCityBlock.z;
 const citySpacing = scenery.ringLength / city.cityBlocks.props.length;
 const cityRoadPoint = scenery.getRoadPoint(firstCityBlockZ);
 const cityPrevious = scenery.getRoadPoint(firstCityBlockZ - 3);
@@ -190,11 +184,11 @@ const cityYaw = Math.atan2(cityNext.x - cityPrevious.x, 6);
 const cityNormalX = Math.cos(cityYaw);
 const cityNormalZ = -Math.sin(cityYaw);
 for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+  const familyIndex = firstCityBlock.familyIndices[sideIndex];
+  const family = city.cityBlocks.familyMeshes[familyIndex];
   const matrix = new THREE.Matrix4();
-  const instanceIndex = sideIndex;
-  city.cityBlocks.mesh.getMatrixAt(instanceIndex, matrix);
+  family.mesh.getMatrixAt(sideIndex, matrix);
   const scaleX = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
-  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
   const dx = matrix.elements[12] - cityRoadPoint.x;
   const dz = matrix.elements[14] - firstCityBlockZ;
   const signedOffset = dx * cityNormalX + dz * cityNormalZ;
@@ -203,9 +197,12 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   assert.ok(Math.abs(signedOffset) - scaleX / 2 >=
     CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 - 1e-3,
     'building footprint remains beyond the barrier and planned sidewalk setback');
-  const worldBottom = matrix.elements[13] - scaleY / 2;
+  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
   assert.ok(Math.abs(worldBottom - cityRoadPoint.y) < 1e-3,
-    'both city building rows rest on the terrain ground line');
+    'building base contacts the same road-following ground height as roadside scenery');
+  assert.ok(Math.abs(matrix.elements[13] - cityRoadPoint.y) < 1e-3,
+    'bottom-origin building instances are positioned by their base, not their center');
 }
 for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const sidewalkMatrix = new THREE.Matrix4();
@@ -221,19 +218,32 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     Math.abs(sidewalkOffset - (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.6)) < 1e-3,
     'sidewalk strips fill the planned road-to-building frontage setback');
 }
+const nextBlock = city.cityBlocks.props[1];
+const nextFamily = city.cityBlocks.familyMeshes[nextBlock.familyIndices[0]];
 const nextFrontage = new THREE.Matrix4();
-city.cityBlocks.mesh.getMatrixAt(2, nextFrontage);
+nextFamily.mesh.getMatrixAt(2, nextFrontage);
 const frontageLength = Math.hypot(nextFrontage.elements[8], nextFrontage.elements[9], nextFrontage.elements[10]);
 assert.ok(frontageLength > 20 && citySpacing - frontageLength < 1.4,
   'successive buildings form a near-continuous frontage with narrow service gaps');
-const downtownMatrix = new THREE.Matrix4();
-city.cityBlocks.mesh.getMatrixAt(30 * 2, downtownMatrix);
-const downtownHeight = Math.hypot(downtownMatrix.elements[4], downtownMatrix.elements[5], downtownMatrix.elements[6]);
-assert.ok(downtownHeight >= 44 && downtownHeight <= 76,
-  'the downtown district generates a distinct high-rise height profile');
-assert.ok(city.cityBlocks.geometry.attributes.position.count > 800,
-  'city buildings use shared facade geometry with window, roof and storefront detail');
-const facadeTint = city.cityBlocks.mesh.instanceColor;
+const allFamilies = new Set(city.cityBlocks.props.flatMap(block => block.familyIndices));
+assert.ok(allFamilies.size >= 4,
+  'city generation distributes at least four visibly different architectural families');
+assert.equal(city.cityBlocks.familyMeshes.length, 5,
+  'city has five separately modeled architectural families');
+const familyVertexCounts = city.cityBlocks.familyMeshes.map(family => family.geometry.attributes.position.count);
+assert.ok(new Set(familyVertexCounts).size >= 4 && familyVertexCounts.every(count => count > 800),
+  'architectural families have distinct detailed silhouettes and facade geometry');
+const familyHeightRanges = city.cityBlocks.props.flatMap((block, slot) =>
+  block.familyIndices.map((familyIndex, sideIndex) => {
+    const matrix = new THREE.Matrix4();
+    city.cityBlocks.familyMeshes[familyIndex].mesh.getMatrixAt(slot * 2 + sideIndex, matrix);
+    return Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  })
+);
+assert.ok(Math.max(...familyHeightRanges) >= 44 && Math.min(...familyHeightRanges) <= 30,
+  'city massing includes both downtown towers and lower residential/commercial buildings');
+const facadeFamily = city.cityBlocks.familyMeshes[firstCityBlock.familyIndices[0]].mesh;
+const facadeTint = facadeFamily.instanceColor;
 assert.ok(facadeTint && facadeTint.getX(0) > 0.4 &&
   facadeTint.getY(0) > 0.35 && facadeTint.getZ(0) > 0.35,
   'district tints preserve readable facade brightness under the dusk material');

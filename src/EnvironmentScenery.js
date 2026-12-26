@@ -210,7 +210,7 @@ function makePropGeometry(id, defaultColor) {
 }
 
 
-function makeCityBuildingGeometry() {
+function makeCityBuildingGeometry(familyIndex = 0) {
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const parts = [];
   const add = (w, h, d, x, y, z, color) =>
@@ -267,6 +267,52 @@ function makeCityBuildingGeometry() {
   }
   add(0.24, 0.11, 0.20, 0.18, 1.045, -0.18, 0x51586a);
   add(0.15, 0.08, 0.14, -0.22, 1.025, 0.19, 0x62697a);
+
+  // Distinct architectural families change silhouette and facade rhythm, not
+  // just tint: commercial, glass tower, apartment, industrial and Art Deco.
+  if (familyIndex === 0) {
+    add(1.08, 0.075, 1.08, 0, 0.19, 0, 0x4a4050);
+    add(1.12, 0.035, 0.20, 0, 0.24, 0.48, 0xe6b27e);
+    add(1.12, 0.035, 0.20, 0, 0.24, -0.48, 0xe6b27e);
+    add(1.08, 0.045, 0.08, 0, 0.88, 0.50, 0xd7b9a0);
+  } else if (familyIndex === 1) {
+    add(0.88, 0.11, 0.88, 0, 1.04, 0, 0x8799ad);
+    add(0.62, 0.15, 0.62, 0, 1.16, 0, 0x9fb1c3);
+    add(0.16, 0.20, 0.16, 0, 1.32, 0, 0xc3ccd4);
+    for (const x of [-0.49, 0.49]) {
+      add(0.025, 0.94, 0.035, x, 0.52, 0, 0x9eacb8);
+    }
+  } else if (familyIndex === 2) {
+    for (const x of [-0.52, 0.52]) {
+      for (let floor = 1; floor <= 5; floor++) {
+        const y = 0.25 + floor * 0.12;
+        for (const z of [-0.28, 0, 0.28]) {
+          add(0.10, 0.025, 0.20, x, y, z, 0xc9c5c0);
+          add(0.018, 0.055, 0.20, x, y + 0.035, z - 0.09, 0x6d7885);
+          add(0.018, 0.055, 0.20, x, y + 0.035, z + 0.09, 0x6d7885);
+        }
+      }
+    }
+    add(0.22, 0.18, 0.22, 0.28, 1.10, -0.22, 0x8a6d63);
+    add(0.18, 0.12, 0.18, -0.28, 1.07, 0.22, 0x8a6d63);
+  } else if (familyIndex === 3) {
+    add(1.08, 0.07, 1.08, 0, 1.03, 0, 0x8c8a85);
+    for (const z of [-0.34, 0, 0.34]) {
+      add(0.90, 0.22, 0.045, 0, 0.22, z, 0x555b61);
+      add(0.94, 0.025, 0.06, 0, 0.34, z, 0xb0a79a);
+    }
+    add(0.12, 0.28, 0.12, -0.30, 1.20, -0.25, 0x686c70);
+    add(0.12, 0.22, 0.12, 0.30, 1.17, 0.25, 0x686c70);
+  } else {
+    add(0.92, 0.08, 0.92, 0, 1.04, 0, 0xb5a18f);
+    add(0.72, 0.10, 0.72, 0, 1.13, 0, 0x8c7774);
+    add(0.48, 0.13, 0.48, 0, 1.245, 0, 0xc8ae91);
+    add(0.10, 0.28, 0.10, 0, 1.45, 0, 0xd6bd9b);
+    for (const x of [-0.50, 0.50]) {
+      add(0.04, 0.96, 0.04, x, 0.52, -0.48, 0xbda58f);
+      add(0.04, 0.96, 0.04, x, 0.52, 0.48, 0xbda58f);
+    }
+  }
   return mergeParts(parts, 0xc8c8ce);
 }
 
@@ -400,17 +446,22 @@ export class EnvironmentScenery {
     });
     let cityBlocks = null;
     if (definition.id === 'city') {
-      const geometry = makeCityBuildingGeometry();
       const material = new THREE.MeshStandardMaterial({
         color: 0xffffff, vertexColors: true, roughness: 0.88,
         metalness: 0.06, emissive: 0x171321, emissiveIntensity: 0.32,
         flatShading: true
       });
-      const mesh = new THREE.InstancedMesh(geometry, material, CITY_BLOCK_COUNT * 2);
-      mesh.name = 'city-dense-building-layer';
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      group.add(mesh);
+      const familyMeshes = Array.from({ length: 5 }, (_, familyIndex) => {
+        const geometry = makeCityBuildingGeometry(familyIndex);
+        const mesh = new THREE.InstancedMesh(geometry, material, CITY_BLOCK_COUNT * 2);
+        mesh.name = 'city-building-family-' + familyIndex;
+        mesh.frustumCulled = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        group.add(mesh);
+        return { geometry, mesh };
+      });
+      const geometry = familyMeshes[0].geometry;
+      const mesh = familyMeshes[0].mesh;
       const sidewalkGeometry = new THREE.BoxGeometry(1, 1, 1);
       const sidewalkMaterial = new THREE.MeshStandardMaterial({
         color: 0x656879, roughness: 1, flatShading: true
@@ -423,7 +474,7 @@ export class EnvironmentScenery {
       sidewalks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       group.add(sidewalks);
       cityBlocks = {
-        geometry, material, mesh,
+        geometry, material, mesh, familyMeshes,
         sidewalkGeometry, sidewalkMaterial, sidewalks,
         props: Array.from({ length: CITY_BLOCK_COUNT }, (_, slot) => ({
           slot, generation: 0, z: 0
@@ -640,19 +691,33 @@ export class EnvironmentScenery {
       const offset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
         CITY_SIDEWALK_WIDTH + width / 2;
 
-      this.dummy.position.set(
-        point.x + side * normalX * offset,
-        point.y + height / 2,
-        block.z + side * normalZ * offset
+      const familyIndex = Math.floor(hash01(instanceSeed + 41) * city.familyMeshes.length);
+      block.familyIndices ||= [];
+      block.familyIndices[sideIndex] = familyIndex;
+      const buildingX = point.x + side * normalX * offset;
+      const buildingZ = block.z + side * normalZ * offset;
+      const color = new THREE.Color(
+        district.palette[Math.floor(hash01(instanceSeed + 5) * district.palette.length)]
       );
-      this.dummy.rotation.set(0, yaw, 0);
-      this.dummy.scale.set(width, height, frontage);
-      this.dummy.updateMatrix();
-      city.mesh.setMatrixAt(instanceIndex, this.dummy.matrix);
-
-      const palette = district.palette;
-      const color = new THREE.Color(palette[Math.floor(hash01(instanceSeed + 5) * palette.length)]);
-      city.mesh.setColorAt(instanceIndex, color);
+      for (let family = 0; family < city.familyMeshes.length; family++) {
+        const familyMesh = city.familyMeshes[family].mesh;
+        if (family === familyIndex) {
+          // The shared building kit is bottom-origin (local Y 0..1).
+          // Position its local base directly on the road-following ground.
+          this.dummy.position.set(buildingX, point.y, buildingZ);
+          this.dummy.rotation.set(0, yaw, 0);
+          this.dummy.scale.set(width, height, frontage);
+          this.dummy.updateMatrix();
+          familyMesh.setMatrixAt(instanceIndex, this.dummy.matrix);
+          familyMesh.setColorAt(instanceIndex, color);
+        } else {
+          this.dummy.position.set(buildingX, point.y - 100, buildingZ);
+          this.dummy.rotation.set(0, yaw, 0);
+          this.dummy.scale.set(HIDDEN_SCALE, HIDDEN_SCALE, HIDDEN_SCALE);
+          this.dummy.updateMatrix();
+          familyMesh.setMatrixAt(instanceIndex, this.dummy.matrix);
+        }
+      }
 
       const sidewalkOffset = CONFIG.ROAD.BARRIER_CENTER +
         CONFIG.ROAD.BARRIER_THICKNESS / 2 + CITY_SIDEWALK_WIDTH / 2;
@@ -697,8 +762,10 @@ export class EnvironmentScenery {
       }
     }
     if (changed) {
-      city.mesh.instanceMatrix.needsUpdate = true;
-      if (city.mesh.instanceColor) city.mesh.instanceColor.needsUpdate = true;
+      for (const family of city.familyMeshes) {
+        family.mesh.instanceMatrix.needsUpdate = true;
+        if (family.mesh.instanceColor) family.mesh.instanceColor.needsUpdate = true;
+      }
       city.sidewalks.instanceMatrix.needsUpdate = true;
     }
   }
@@ -879,9 +946,12 @@ export class EnvironmentScenery {
     for (const environment of this.environments) {
       if (environment.cityBlocks) {
         const city = environment.cityBlocks;
-        environment.group.remove(city.mesh, city.sidewalks);
-        city.mesh.dispose();
-        city.geometry.dispose();
+        for (const family of city.familyMeshes) {
+          environment.group.remove(family.mesh);
+          family.mesh.dispose();
+          family.geometry.dispose();
+        }
+        environment.group.remove(city.sidewalks);
         city.material.dispose();
         city.sidewalks.dispose();
         city.sidewalkGeometry.dispose();
