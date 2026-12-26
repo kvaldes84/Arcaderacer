@@ -364,6 +364,13 @@ function makeCityBuildingGeometry(familyIndex = 0) {
   }
 
   const geometry = mergeParts(parts, 0xc8c8ce);
+  // Normalize each authored silhouette to a 0..1 vertical envelope. The
+  // instance Y scale therefore represents its true finished building height.
+  const authoredHeight = geometry.boundingBox.max.y;
+  if (!(authoredHeight > 0)) throw new Error('City building geometry must have positive height');
+  geometry.scale(1, 1 / authoredHeight, 1);
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
   geometry.userData.cityBuildingType = CITY_BUILDING_TYPES[familyIndex]?.id || 'unknown';
   geometry.userData.baseAtZero = Math.abs(geometry.boundingBox.min.y) < 1e-6;
   return geometry;
