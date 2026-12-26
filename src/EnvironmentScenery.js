@@ -797,8 +797,8 @@ export class EnvironmentScenery {
       for (let family = 0; family < city.familyMeshes.length; family++) {
         const familyMesh = city.familyMeshes[family].mesh;
         if (family === familyIndex) {
-          // The shared building kit is bottom-origin (local Y 0..1).
-          // Position its local base directly on the road-following ground.
+          // Each authored family is normalized to a zero-height base.
+          // Anchor it to the ground plane beneath this frontage, not road-center Y.
           this.dummy.position.set(buildingX, buildingGroundY, buildingZ);
           this.dummy.rotation.set(0, yaw, 0);
           this.dummy.scale.set(width, height, frontage);
