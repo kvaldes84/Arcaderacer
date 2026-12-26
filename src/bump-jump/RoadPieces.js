@@ -313,15 +313,15 @@ function createCityObstacleInstances(group, obstacles) {
   // Construction barriers: the collision envelope remains the existing
   // circular obstacle radius; the visible blocks fit entirely inside it.
   const barrierGeometry = new THREE.BoxGeometry(1, 1, 1);
-  const barriers = makeInstances(
+  const barriers = buckets.barrier.length ? makeInstances(
     'bump-jump-city-concrete-barriers', barrierGeometry, makeMaterial(),
     buckets.barrier.length
-  );
+  ) : null;
   const stripeGeometry = new THREE.BoxGeometry(1, 0.14, 1);
-  const stripes = makeInstances(
+  const stripes = buckets.barrier.length ? makeInstances(
     'bump-jump-city-barrier-stripes', stripeGeometry, makeMaterial(),
     buckets.barrier.length
-  );
+  ) : null;
   if (barriers && stripes) buckets.barrier.forEach((item, index) => {
     const height = item.radius * item.heightScale * 2;
     const rotation = new THREE.Euler(0, item.rotationY, 0);
@@ -340,10 +340,10 @@ function createCityObstacleInstances(group, obstacles) {
   if (stripes?.instanceColor) stripes.instanceColor.needsUpdate = true;
 
   // Commercial cargo spill: low-poly pallet/crate blocks use warm timber tones.
-  const cargo = makeInstances(
+  const cargo = buckets.cargo.length ? makeInstances(
     'bump-jump-city-cargo-crates', new THREE.BoxGeometry(1, 1, 1),
     makeMaterial(), buckets.cargo.length
-  );
+  ) : null;
   if (cargo) buckets.cargo.forEach((item, index) => {
     const height = item.radius * item.heightScale * 2;
     write(cargo, index, item,
@@ -356,20 +356,20 @@ function createCityObstacleInstances(group, obstacles) {
 
   // Disabled urban vehicles: separate instanced body, cabin and wheels keep
   // the silhouette readable without allocating a unique mesh per vehicle.
-  const vehicleBody = makeInstances(
+  const vehicleBody = buckets.vehicle.length ? makeInstances(
     'bump-jump-city-incident-vehicle-bodies', new THREE.BoxGeometry(1, 1, 1),
     makeMaterial(), buckets.vehicle.length
-  );
-  const vehicleCabin = makeInstances(
+  ) : null;
+  const vehicleCabin = buckets.vehicle.length ? makeInstances(
     'bump-jump-city-incident-vehicle-cabins', new THREE.BoxGeometry(1, 1, 1),
     makeMaterial(), buckets.vehicle.length
-  );
-  const wheels = makeInstances(
+  ) : null;
+  const wheels = buckets.vehicle.length ? makeInstances(
     'bump-jump-city-incident-vehicle-wheels',
     new THREE.CylinderGeometry(0.22, 0.22, 0.18, 8),
     new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 1, flatShading: true }),
     buckets.vehicle.length * 4
-  );
+  ) : null;
   if (vehicleBody && vehicleCabin && wheels) buckets.vehicle.forEach((item, index) => {
     const height = item.radius * item.heightScale * 2;
     const bodyHeight = height * 0.62;
