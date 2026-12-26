@@ -218,6 +218,23 @@ assert.ok(downtownHeight >= 44 && downtownHeight <= 76,
   'the downtown district generates a distinct high-rise height profile');
 assert.ok(city.cityBlocks.geometry.attributes.position.count > 1000,
   'city buildings use shared facade geometry with window, roof and storefront detail');
+
+const cityStreetlights = city.archetypes[0];
+for (const prop of scenery.props) {
+  const matrix = new THREE.Matrix4();
+  cityStreetlights.mesh.getMatrixAt(prop.slot, matrix);
+  const point = scenery.getRoadPoint(prop.z);
+  const previous = scenery.getRoadPoint(prop.z - 3);
+  const next = scenery.getRoadPoint(prop.z + 3);
+  const yaw = Math.atan2(next.x - previous.x, 6);
+  const normalX = Math.cos(yaw);
+  const normalZ = -Math.sin(yaw);
+  const expectedX = point.x + prop.side * normalX * prop.offset;
+  const expectedZ = prop.z + prop.side * normalZ * prop.offset;
+  assert.ok(Math.abs(matrix.elements[12] - expectedX) < 1e-3 &&
+    Math.abs(matrix.elements[14] - expectedZ) < 1e-3,
+    'city streetlights follow the curved road normal rather than world X');
+}
 scenery.update(firstCityBlockZ + 101, 3);
 assert.ok(city.cityBlocks.props[0].z > firstCityBlockZ,
   'city buildings recycle ahead of the player without accumulating objects');
