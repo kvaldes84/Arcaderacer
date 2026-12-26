@@ -242,6 +242,8 @@ export class BumpJumpRoadSystem {
     this.metrics = null;
     this.random = null;
     this.seed = 1;
+    this.environmentIndex = 0;
+    this.theme = 'default';
     this.pieces = [];
     this.pathZones = [];
     this.history = [];
