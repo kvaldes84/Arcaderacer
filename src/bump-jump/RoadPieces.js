@@ -297,8 +297,8 @@ function createCityObstacleInstances(group, obstacles) {
     cityGroup.add(mesh);
     return mesh;
   };
+  const dummy = new THREE.Object3D();
   const write = (mesh, index, item, position, scale, rotation, color) => {
-    const dummy = new THREE.Object3D();
     dummy.position.copy(position);
     dummy.scale.copy(scale);
     dummy.rotation.copy(rotation);
