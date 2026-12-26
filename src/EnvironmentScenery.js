@@ -10,10 +10,10 @@ const CITY_BLOCK_COUNT = 160;
 const CITY_DISTRICT_LENGTH = 480;
 const CITY_SIDEWALK_WIDTH = 3.2;
 const CITY_DISTRICTS = Object.freeze([
-  Object.freeze({ id: 'commercial', height: [22, 38], width: [25, 31], length: [20.05, 20.55], palette: [0x8d6c6d, 0x947878, 0x806c72, 0x9b8077] }),
-  Object.freeze({ id: 'downtown', height: [44, 76], width: [24, 30], length: [20.05, 20.55], palette: [0x62768a, 0x6b8194, 0x596b82, 0x718394] }),
-  Object.freeze({ id: 'residential', height: [18, 30], width: [28, 35], length: [20.05, 20.55], palette: [0x887a78, 0x817987, 0x97867c, 0x777786] }),
-  Object.freeze({ id: 'warehouse', height: [20, 35], width: [29, 36], length: [20.05, 20.55], palette: [0x79777a, 0x8b786b, 0x6d7880, 0x8a7e78] })
+  Object.freeze({ id: 'commercial', height: [22, 38], width: [25, 31], length: [20.05, 20.55], palette: [0xd5aaa6, 0xd9b7ac, 0xcbb0b6, 0xd9bfae] }),
+  Object.freeze({ id: 'downtown', height: [44, 76], width: [24, 30], length: [20.05, 20.55], palette: [0xc5d7e5, 0xcbdce8, 0xbfd1e1, 0xd0dfe8] }),
+  Object.freeze({ id: 'residential', height: [18, 30], width: [28, 35], length: [20.05, 20.55], palette: [0xd1c0b4, 0xcbbfd3, 0xdac8b8, 0xc6c5d2] }),
+  Object.freeze({ id: 'warehouse', height: [20, 35], width: [29, 36], length: [20.05, 20.55], palette: [0xc8c3bf, 0xd4c4b4, 0xbecbd0, 0xd0c5be] })
 ]);
 const CITY_DISTRICT_SEQUENCE = Object.freeze([0, 1, 2, 0, 1, 3, 2, 1]);
 
@@ -223,13 +223,13 @@ function makeCityBuildingGeometry() {
 
   // Normalized building kit: local X is perpendicular to the road and local
   // Z follows it. Instances share this geometry and vary only by transform.
-  add(1, 1, 1, 0, 0.5, 0, 0x777b8c);
+  add(1, 1, 1, 0, 0.5, 0, 0xc8c8ce);
   add(1.045, 0.045, 1.045, 0, 0.985, 0, 0x34394e);
-  add(1.025, 0.055, 1.025, 0, 0.035, 0, 0xaaa0a0);
+  add(1.025, 0.055, 1.025, 0, 0.035, 0, 0xc4bcb9);
   add(1.015, 0.035, 1.015, 0, 0.13, 0, 0x4b5268);
 
   for (const x of [-0.485, 0.485]) {
-    for (const z of [-0.485, 0.485]) add(0.026, 0.91, 0.026, x, 0.53, z, 0xa2a0a6);
+    for (const z of [-0.485, 0.485]) add(0.026, 0.91, 0.026, x, 0.53, z, 0xd0c8c5);
   }
   for (let floor = 1; floor <= 6; floor++) {
     const y = floor / 7;
@@ -267,7 +267,7 @@ function makeCityBuildingGeometry() {
   }
   add(0.24, 0.11, 0.20, 0.18, 1.045, -0.18, 0x51586a);
   add(0.15, 0.08, 0.14, -0.22, 1.025, 0.19, 0x62697a);
-  return mergeParts(parts, 0x777b8c);
+  return mergeParts(parts, 0xc8c8ce);
 }
 
 function makeHorizonProfile(id, parent) {
