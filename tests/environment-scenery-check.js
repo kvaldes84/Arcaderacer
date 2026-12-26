@@ -197,9 +197,13 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const signedOffset = dx * cityNormalX + dz * cityNormalZ;
   assert.ok(Math.sign(signedOffset) === (sideIndex === 0 ? -1 : 1),
     'each frontage slot places one building on each side of the road');
-  assert.ok(Math.abs(signedOffset) - scaleX / 2 >=
-    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 - 1e-3,
-    'building footprint remains beyond the barrier and planned sidewalk setback');
+  const lateralExtent = Math.max(
+    Math.abs(family.geometry.boundingBox.min.x),
+    Math.abs(family.geometry.boundingBox.max.x)
+  ) * scaleX;
+  assert.ok(Math.abs(signedOffset) - lateralExtent >=
+    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + 0.74,
+    'the complete building footprint clears the sidewalk with its designed service gap');
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
   const cityGroundY = cityRoadPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
   const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
