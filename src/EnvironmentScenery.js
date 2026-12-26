@@ -7,6 +7,8 @@ const HIDDEN_SCALE = 0.001;
 const COAST_SEGMENT_LENGTH = 60;
 const COAST_SEGMENT_COUNT = 64;
 const CITY_BLOCK_COUNT = 160;
+const CITY_DISTRICT_LENGTH = 480;
+const CITY_SIDEWALK_WIDTH = 3.2;
 const COAST_SHORE_OFFSET = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
 const COAST_BEACH_WIDTH = 48;
 const COAST_SEA_LEVEL = 0;
@@ -42,10 +44,10 @@ const ENVIRONMENT_DEFINITIONS = Object.freeze([
   },
   {
     id: 'city',
+    // Building massing is generated as continuous rows below; this pool is
+    // reserved for regularly spaced street furniture.
     props: [
-      { id: 'lowrise', color: 0xb36c67, weight: 0.56, scale: [0.8, 1.45], offset: [25, 55] },
-      { id: 'tower', color: 0x727d9b, weight: 0.39, scale: [0.75, 1.55], offset: [28, 60] },
-      { id: 'streetlight', color: 0xe9c77d, weight: 0.05, scale: [0.8, 1.2], offset: [22, 55] }
+      { id: 'streetlight', color: 0xe9c77d, weight: 1, scale: [0.88, 1.08], offset: [16.8, 19.2] }
     ],
     horizon: 'skyline'
   },
@@ -194,6 +196,60 @@ function makePropGeometry(id, defaultColor) {
   return mergeParts(parts, defaultColor);
 }
 
+
+function makeCityBuildingGeometry() {
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const parts = [];
+  const add = (w, h, d, x, y, z, color) =>
+    parts.push({ geometry: box(w, h, d), position: [x, y, z], color });
+
+  // Normalized building kit: local X is perpendicular to the road and local
+  // Z follows it. Instances share this geometry and vary only by transform.
+  add(1, 1, 1, 0, 0.5, 0, 0x777b8c);
+  add(1.045, 0.045, 1.045, 0, 0.985, 0, 0x34394e);
+  add(1.025, 0.055, 1.025, 0, 0.035, 0, 0xaaa0a0);
+  add(1.015, 0.035, 1.015, 0, 0.13, 0, 0x4b5268);
+
+  for (const x of [-0.485, 0.485]) {
+    for (const z of [-0.485, 0.485]) add(0.026, 0.91, 0.026, x, 0.53, z, 0xa2a0a6);
+  }
+  for (let floor = 1; floor <= 6; floor++) {
+    const y = floor / 7;
+    add(1.006, 0.009, 0.012, 0, y, -0.495, 0x555d72);
+    add(1.006, 0.009, 0.012, 0, y, 0.495, 0x555d72);
+  }
+
+  // Warm, individually varied window rows on both long facades.
+  for (const x of [-0.506, 0.506]) {
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 4; col++) {
+        const y = 0.22 + row * 0.115;
+        const z = -0.34 + col * 0.225;
+        const lit = (row * 7 + col * 3 + (x > 0 ? 1 : 0)) % 5 !== 0;
+        add(0.012, 0.067, 0.125, x, y, z, lit ? 0xffc987 : 0x566276);
+      }
+    }
+  }
+  for (const z of [-0.506, 0.506]) {
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 3; col++) {
+        const y = 0.22 + row * 0.115;
+        const x = -0.31 + col * 0.31;
+        const lit = (row * 5 + col * 2 + (z > 0 ? 1 : 0)) % 4 !== 0;
+        add(0.105, 0.067, 0.012, x, y, z, lit ? 0xffc987 : 0x566276);
+      }
+    }
+  }
+
+  for (const x of [-0.506, 0.506]) {
+    add(0.014, 0.16, 0.72, x, 0.105, 0, 0xf3b978);
+    add(0.018, 0.018, 0.76, x, 0.205, 0, 0x34394e);
+  }
+  add(0.24, 0.11, 0.20, 0.18, 1.045, -0.18, 0x51586a);
+  add(0.15, 0.08, 0.14, -0.22, 1.025, 0.19, 0x62697a);
+  return mergeParts(parts, 0x777b8c);
+}
+
 function makeHorizonProfile(id, parent) {
   const group = new THREE.Group();
   parent.add(group);
@@ -253,11 +309,19 @@ function makeHorizonProfile(id, parent) {
       };
     });
   } else if (id === 'skyline') {
-    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x626a89, 54, i => {
-      const sy = 48 + (i % 8) * 12;
+    // Clustered skyline with a stepped central core and shorter outer blocks.
+    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x555d7d, 72, i => {
+      const lane = i % 24;
+      const row = Math.floor(i / 24);
+      const centerBias = 1 - Math.min(1, Math.abs(lane - 11.5) / 12);
+      const sy = 42 + centerBias * 78 + ((i * 7) % 5) * 8 + row * 4;
       return {
-        x: (i - 26.5) * 28, y: sy / 2, z: 820 + (i % 5) * 78,
-        sx: 22 + (i % 4) * 7, sy, sz: 20 + (i % 3) * 7
+        x: (lane - 11.5) * 35 + (row - 1) * 18,
+        y: sy / 2,
+        z: 760 + row * 105 + ((i * 13) % 4) * 24,
+        sx: 24 + ((i * 5) % 4) * 5,
+        sy,
+        sz: 22 + ((i * 3) % 4) * 6
       };
     });
   } else if (id === 'peaks') {
@@ -316,9 +380,13 @@ export class EnvironmentScenery {
     });
     let cityBlocks = null;
     if (definition.id === 'city') {
-      const geometry = new THREE.BoxGeometry(1, 1, 1);
-      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true });
-      const mesh = new THREE.InstancedMesh(geometry, material, CITY_BLOCK_COUNT);
+      const geometry = makeCityBuildingGeometry();
+      const material = new THREE.MeshStandardMaterial({
+        color: 0xffffff, vertexColors: true, roughness: 0.88,
+        metalness: 0.06, emissive: 0x171321, emissiveIntensity: 0.32,
+        flatShading: true
+      });
+      const mesh = new THREE.InstancedMesh(geometry, material, CITY_BLOCK_COUNT * 2);
       mesh.name = 'city-dense-building-layer';
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -326,7 +394,7 @@ export class EnvironmentScenery {
       cityBlocks = {
         geometry, material, mesh,
         props: Array.from({ length: CITY_BLOCK_COUNT }, (_, slot) => ({
-          slot, generation: 0, z: 0, side: slot % 2 ? -1 : 1
+          slot, generation: 0, z: 0
         })),
         nextIndex: 0
       };
@@ -511,30 +579,52 @@ export class EnvironmentScenery {
     oldOcean.dispose();
   }
 
+
   updateCityBlock(block, city) {
     const point = this.getRoadPoint(block.z);
     const previous = this.getRoadPoint(block.z - 3);
     const next = this.getRoadPoint(block.z + 3);
     const yaw = Math.atan2(next.x - previous.x, 6);
-    const seed = block.slot * 977 + block.generation * 7919 + 0x51f15e;
-    const width = 12 + hash01(seed + 1) * 7;
-    const height = 18 + hash01(seed + 2) * 34;
-    const depth = 14 + hash01(seed + 3) * 10;
-    const offset = 58 + hash01(seed + 4) * 38;
     const normalX = Math.cos(yaw);
     const normalZ = -Math.sin(yaw);
-    this.dummy.position.set(
-      point.x + block.side * normalX * offset,
-      point.y + height / 2,
-      block.z + block.side * normalZ * offset
-    );
-    this.dummy.rotation.set(0, yaw, 0);
-    this.dummy.scale.set(width, height, depth);
-    this.dummy.updateMatrix();
-    city.mesh.setMatrixAt(block.slot, this.dummy.matrix);
-    const palette = [0x68748b, 0x8b7d91, 0x9b7778, 0x667d8b, 0x8b8b98, 0x6f7188];
-    const color = new THREE.Color(palette[Math.floor(hash01(seed + 5) * palette.length)]);
-    city.mesh.setColorAt(block.slot, color);
+    const seed = block.slot * 977 + block.generation * 7919 + 0x51f15e;
+    const districtIndex = Math.floor(block.z / CITY_DISTRICT_LENGTH) % 4;
+    const districts = [
+      { height: [22, 38], width: [25, 31], length: [20.05, 20.55], palette: [0x8d6c6d, 0x947878, 0x806c72, 0x9b8077] },
+      { height: [44, 76], width: [24, 30], length: [20.05, 20.55], palette: [0x62768a, 0x6b8194, 0x596b82, 0x718394] },
+      { height: [18, 30], width: [28, 35], length: [20.05, 20.55], palette: [0x887a78, 0x817987, 0x97867c, 0x777786] },
+      { height: [20, 35], width: [29, 36], length: [20.05, 20.55], palette: [0x79777a, 0x8b786b, 0x6d7880, 0x8a7e78] }
+    ];
+    const district = districts[((districtIndex % districts.length) + districts.length) % districts.length];
+
+    // Every longitudinal slot creates a matched pair. Both rows share a
+    // consistent frontage setback and rotate with the local road tangent.
+    for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+      const side = sideIndex === 0 ? -1 : 1;
+      const instanceIndex = block.slot * 2 + sideIndex;
+      const instanceSeed = seed + sideIndex * 104729;
+      const randomRange = (range, salt) =>
+        range[0] + hash01(instanceSeed + salt) * (range[1] - range[0]);
+      const height = randomRange(district.height, 1);
+      const width = randomRange(district.width, 2);
+      const frontage = randomRange(district.length, 3);
+      const offset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
+        CITY_SIDEWALK_WIDTH + width / 2;
+
+      this.dummy.position.set(
+        point.x + side * normalX * offset,
+        point.y + height / 2,
+        block.z + side * normalZ * offset
+      );
+      this.dummy.rotation.set(0, yaw, 0);
+      this.dummy.scale.set(width, height, frontage);
+      this.dummy.updateMatrix();
+      city.mesh.setMatrixAt(instanceIndex, this.dummy.matrix);
+
+      const palette = district.palette;
+      const color = new THREE.Color(palette[Math.floor(hash01(instanceSeed + 5) * palette.length)]);
+      city.mesh.setColorAt(instanceIndex, color);
+    }
   }
 
   updateCityBlocks(environment, distance, force = false) {
