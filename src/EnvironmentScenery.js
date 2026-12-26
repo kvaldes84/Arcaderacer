@@ -55,7 +55,7 @@ const ENVIRONMENT_DEFINITIONS = Object.freeze([
     // Building massing is generated as continuous rows below; this pool is
     // reserved for regularly spaced street furniture.
     props: [
-      { id: 'streetlight', color: 0xe9c77d, weight: 1, scale: [0.88, 1.08], offset: [16.8, 19.2] }
+      { id: 'city-streetlight', color: 0xe9c77d, weight: 1, scale: [0.88, 1.08], offset: [13.8, 14.6] }
     ],
     horizon: 'skyline'
   },
@@ -196,6 +196,11 @@ function makePropGeometry(id, defaultColor) {
     parts.push({ geometry: cylinder(0.10, 0.14, 11, 5), position: [0, 5.5, 0], color: 0x59616a });
     parts.push({ geometry: cylinder(0.10, 0.10, 3.0, 5), position: [1.3, 10.8, 0], rotation: [0, 0, Math.PI / 2] });
     parts.push({ geometry: box(0.8, 0.35, 0.65), position: [2.55, 10.65, 0], color: 0xffe4a2 });
+  } else if (id === 'city-streetlight') {
+    // Compact lamp head keeps the pole entirely within the sidewalk strip.
+    parts.push({ geometry: cylinder(0.10, 0.14, 10.8, 5), position: [0, 5.4, 0], color: 0x59616a });
+    parts.push({ geometry: cylinder(0.13, 0.13, 0.42, 5), position: [0, 10.85, 0], color: 0x59616a });
+    parts.push({ geometry: box(0.72, 0.22, 0.48), position: [0, 10.55, 0], color: 0xffe4a2 });
   } else if (id === 'snowbank') {
     parts.push({ geometry: sphere(), position: [0, 1.6, 0], scale: [6.2, 1.6, 4.2] });
     parts.push({ geometry: sphere(), position: [2.6, 1.7, 0.5], scale: [3.0, 1.7, 2.8] });
@@ -406,8 +411,20 @@ export class EnvironmentScenery {
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       group.add(mesh);
+      const sidewalkGeometry = new THREE.BoxGeometry(1, 1, 1);
+      const sidewalkMaterial = new THREE.MeshStandardMaterial({
+        color: 0x656879, roughness: 1, flatShading: true
+      });
+      const sidewalks = new THREE.InstancedMesh(
+        sidewalkGeometry, sidewalkMaterial, CITY_BLOCK_COUNT * 2
+      );
+      sidewalks.name = 'city-continuous-sidewalks';
+      sidewalks.frustumCulled = false;
+      sidewalks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(sidewalks);
       cityBlocks = {
         geometry, material, mesh,
+        sidewalkGeometry, sidewalkMaterial, sidewalks,
         props: Array.from({ length: CITY_BLOCK_COUNT }, (_, slot) => ({
           slot, generation: 0, z: 0
         })),
@@ -636,6 +653,18 @@ export class EnvironmentScenery {
       const palette = district.palette;
       const color = new THREE.Color(palette[Math.floor(hash01(instanceSeed + 5) * palette.length)]);
       city.mesh.setColorAt(instanceIndex, color);
+
+      const sidewalkOffset = CONFIG.ROAD.BARRIER_CENTER +
+        CONFIG.ROAD.BARRIER_THICKNESS / 2 + CITY_SIDEWALK_WIDTH / 2;
+      this.dummy.position.set(
+        point.x + side * normalX * sidewalkOffset,
+        point.y + 0.09,
+        block.z + side * normalZ * sidewalkOffset
+      );
+      this.dummy.rotation.set(0, yaw, 0);
+      this.dummy.scale.set(CITY_SIDEWALK_WIDTH, 0.18, this.ringLength / CITY_BLOCK_COUNT);
+      this.dummy.updateMatrix();
+      city.sidewalks.setMatrixAt(instanceIndex, this.dummy.matrix);
     }
   }
 
@@ -670,6 +699,7 @@ export class EnvironmentScenery {
     if (changed) {
       city.mesh.instanceMatrix.needsUpdate = true;
       if (city.mesh.instanceColor) city.mesh.instanceColor.needsUpdate = true;
+      city.sidewalks.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -849,10 +879,13 @@ export class EnvironmentScenery {
     for (const environment of this.environments) {
       if (environment.cityBlocks) {
         const city = environment.cityBlocks;
-        environment.group.remove(city.mesh);
+        environment.group.remove(city.mesh, city.sidewalks);
         city.mesh.dispose();
         city.geometry.dispose();
         city.material.dispose();
+        city.sidewalks.dispose();
+        city.sidewalkGeometry.dispose();
+        city.sidewalkMaterial.dispose();
       }
     }
     this.scene.remove(this.coastline.group);
