@@ -745,7 +745,7 @@ export class Game {
     this.nextMarker = 1;
     this.track.setNextMarker(1);
     const runSeed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
-    this.bumpJumpRoad.reset(runSeed);
+    this.bumpJumpRoad.reset(runSeed, this.selectedEnvironmentIndex);
     this.track.setBumpJumpRoadZones(this.bumpJumpRoad.getPathZones());
     this.bumpJumpRoad.pathZonesDirty = false;
     this.track.reset(0);
