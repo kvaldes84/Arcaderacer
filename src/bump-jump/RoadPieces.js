@@ -15,6 +15,12 @@ const CITY_WORK_PALETTE = Object.freeze([0x747d86, 0x9aa2a8, 0xe3a33e, 0xf0e6cf,
 const CITY_CARGO_PALETTE = Object.freeze([0x9b6c3f, 0xb8834b, 0xd09a5d, 0x805b3c]);
 const CITY_VEHICLE_PALETTE = Object.freeze([0x3d79a8, 0xb94e45, 0xd8d8d1, 0x566b78]);
 
+function chooseCityObstacleColor(random, kind) {
+  const palette = kind === 'barrier' ? CITY_WORK_PALETTE :
+    kind === 'cargo' ? CITY_CARGO_PALETTE : CITY_VEHICLE_PALETTE;
+  return palette[Math.floor(random() * palette.length)];
+}
+
 const positive = (value, name) => {
   if (!Number.isFinite(value) || value <= 0) {
     throw new RangeError(name + ' must be a finite positive number');
@@ -316,7 +322,7 @@ function createCityObstacleInstances(group, obstacles) {
     'bump-jump-city-barrier-stripes', stripeGeometry, makeMaterial(),
     buckets.barrier.length
   );
-  buckets.barrier.forEach((item, index) => {
+  if (barriers && stripes) buckets.barrier.forEach((item, index) => {
     const height = item.radius * item.heightScale * 2;
     const rotation = new THREE.Euler(0, item.rotationY, 0);
     write(barriers, index, item,
@@ -338,7 +344,7 @@ function createCityObstacleInstances(group, obstacles) {
     'bump-jump-city-cargo-crates', new THREE.BoxGeometry(1, 1, 1),
     makeMaterial(), buckets.cargo.length
   );
-  buckets.cargo.forEach((item, index) => {
+  if (cargo) buckets.cargo.forEach((item, index) => {
     const height = item.radius * item.heightScale * 2;
     write(cargo, index, item,
       new THREE.Vector3(item.x, height / 2 + 0.04, item.z),
@@ -364,7 +370,7 @@ function createCityObstacleInstances(group, obstacles) {
     new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 1, flatShading: true }),
     buckets.vehicle.length * 4
   );
-  buckets.vehicle.forEach((item, index) => {
+  if (vehicleBody && vehicleCabin && wheels) buckets.vehicle.forEach((item, index) => {
     const height = item.radius * item.heightScale * 2;
     const bodyHeight = height * 0.62;
     const cabinHeight = height * 0.38;
@@ -380,10 +386,14 @@ function createCityObstacleInstances(group, obstacles) {
     let wheelIndex = index * 4;
     for (const side of [-1, 1]) {
       for (const axle of [-1, 1]) {
+        const localX = side * item.radius * 0.52;
+        const localZ = axle * item.radius * 0.45;
+        const cosine = Math.cos(yaw);
+        const sine = Math.sin(yaw);
         const wheelPosition = new THREE.Vector3(
-          item.x + side * item.radius * 0.52,
+          item.x + localX * cosine + localZ * sine,
           0.24,
-          item.z + axle * item.radius * 0.45
+          item.z - localX * sine + localZ * cosine
         );
         write(wheels, wheelIndex++, item, wheelPosition,
           new THREE.Vector3(1, 1, 1),
@@ -1084,6 +1094,9 @@ export function createRockFieldPiece({
       if (Math.abs(rockX) + rockRadius > roadWidth / 2 - 0.12) continue;
       const actualPathCenter = sampleClearPathCenter(clearPath, rockZ);
       if (Math.abs(rockX - actualPathCenter) < clearHalf + rockRadius + 0.30) continue;
+      const kind = theme === 'city'
+        ? ['barrier', 'cargo', 'vehicle'][obstacles.length % 3]
+        : 'rock';
       obstacles.push({
         x: rockX,
         z: rockZ,
@@ -1094,13 +1107,9 @@ export function createRockFieldPiece({
         rotationX: uniformBetween(rng, -0.18, 0.18),
         rotationY: uniformBetween(rng, 0, Math.PI * 2),
         rotationZ: uniformBetween(rng, -0.18, 0.18),
-        kind: theme === 'city'
-          ? ['barrier', 'cargo', 'vehicle'][Math.floor(rng() * 3)]
-          : 'rock',
+        kind,
         color: theme === 'city'
-          ? (rng() < 0.42 ? CITY_WORK_PALETTE : rng() < 0.55 ? CITY_CARGO_PALETTE : CITY_VEHICLE_PALETTE)[
-              Math.floor(rng() * (rng() < 0.42 ? CITY_WORK_PALETTE : rng() < 0.55 ? CITY_CARGO_PALETTE : CITY_VEHICLE_PALETTE).length)
-            ]
+          ? chooseCityObstacleColor(rng, kind)
           : ROCK_PALETTE[Math.floor(rng() * ROCK_PALETTE.length)]
       });
     }
