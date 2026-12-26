@@ -9,6 +9,14 @@ const COAST_SEGMENT_COUNT = 64;
 const CITY_BLOCK_COUNT = 160;
 const CITY_DISTRICT_LENGTH = 480;
 const CITY_SIDEWALK_WIDTH = 3.2;
+const CITY_DISTRICTS = Object.freeze([
+  Object.freeze({ id: 'commercial', height: [22, 38], width: [25, 31], length: [20.05, 20.55], palette: [0x8d6c6d, 0x947878, 0x806c72, 0x9b8077] }),
+  Object.freeze({ id: 'downtown', height: [44, 76], width: [24, 30], length: [20.05, 20.55], palette: [0x62768a, 0x6b8194, 0x596b82, 0x718394] }),
+  Object.freeze({ id: 'residential', height: [18, 30], width: [28, 35], length: [20.05, 20.55], palette: [0x887a78, 0x817987, 0x97867c, 0x777786] }),
+  Object.freeze({ id: 'warehouse', height: [20, 35], width: [29, 36], length: [20.05, 20.55], palette: [0x79777a, 0x8b786b, 0x6d7880, 0x8a7e78] })
+]);
+const CITY_DISTRICT_SEQUENCE = Object.freeze([0, 1, 2, 0, 1, 3, 2, 1]);
+
 const COAST_SHORE_OFFSET = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
 const COAST_BEACH_WIDTH = 48;
 const COAST_SEA_LEVEL = 0;
@@ -588,14 +596,11 @@ export class EnvironmentScenery {
     const normalX = Math.cos(yaw);
     const normalZ = -Math.sin(yaw);
     const seed = block.slot * 977 + block.generation * 7919 + 0x51f15e;
-    const districtIndex = Math.floor(block.z / CITY_DISTRICT_LENGTH) % 4;
-    const districts = [
-      { height: [22, 38], width: [25, 31], length: [20.05, 20.55], palette: [0x8d6c6d, 0x947878, 0x806c72, 0x9b8077] },
-      { height: [44, 76], width: [24, 30], length: [20.05, 20.55], palette: [0x62768a, 0x6b8194, 0x596b82, 0x718394] },
-      { height: [18, 30], width: [28, 35], length: [20.05, 20.55], palette: [0x887a78, 0x817987, 0x97867c, 0x777786] },
-      { height: [20, 35], width: [29, 36], length: [20.05, 20.55], palette: [0x79777a, 0x8b786b, 0x6d7880, 0x8a7e78] }
+    const districtSlot = Math.floor(block.z / CITY_DISTRICT_LENGTH) % CITY_DISTRICT_SEQUENCE.length;
+    const districtIndex = CITY_DISTRICT_SEQUENCE[
+      (districtSlot + CITY_DISTRICT_SEQUENCE.length) % CITY_DISTRICT_SEQUENCE.length
     ];
-    const district = districts[((districtIndex % districts.length) + districts.length) % districts.length];
+    const district = CITY_DISTRICTS[districtIndex];
 
     // Every longitudinal slot creates a matched pair. Both rows share a
     // consistent frontage setback and rotate with the local road tangent.
@@ -706,10 +711,11 @@ export class EnvironmentScenery {
     const yaw = Math.atan2(next.x - previous.x, 6);
     const normalX = Math.cos(yaw);
     const normalZ = -Math.sin(yaw);
-    const worldX = this.activeIndex === 0
+    const followsRoadNormal = this.activeIndex === 0 || this.activeIndex === 3;
+    const worldX = followsRoadNormal
       ? point.x + prop.side * normalX * prop.offset
       : point.x + prop.side * prop.offset;
-    const worldZ = this.activeIndex === 0
+    const worldZ = followsRoadNormal
       ? prop.z + prop.side * normalZ * prop.offset
       : prop.z;
     let groundY = point.y;
