@@ -245,7 +245,10 @@ second.traverse(node => {
     else node.material.dispose();
   }
 });
-for (const piece of [narrowBridge, washedRoad, washedBridge, linkedJumps]) {
+for (const piece of [
+  narrowBridge, washedRoad, washedBridge, linkedJumps,
+  cityRockField, cityNarrowBridge, cityWashedRoad, cityWashedBridge, cityLinkedJumps
+]) {
   piece.traverse(node => {
     node.geometry?.dispose?.();
     if (node.material) {
