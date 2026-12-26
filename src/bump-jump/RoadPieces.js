@@ -11,6 +11,7 @@ const DEFAULT_SURFACE_THICKNESS = CONFIG.ROAD.SURFACE_THICKNESS;
 const ROAD_MARK_COLOR = 0xf7f0df;
 const GUIDE_COLOR = 0x39e4d2;
 const ROCK_PALETTE = Object.freeze([0xd86b3f, 0xc75a34, 0xe18a49, 0x94513b, 0xf0a75a]);
+const CITY_WORK_PALETTE = Object.freeze([0x747d86, 0x9aa2a8, 0xe3a33e, 0xf0e6cf, 0x4c5963]);
 
 const positive = (value, name) => {
   if (!Number.isFinite(value) || value <= 0) {
@@ -174,7 +175,24 @@ function createWarningSigns(group, roadWidth, z, style = 'rock') {
     addMesh(group, new THREE.BoxGeometry(0.18, 2.5, 0.18), postMaterial, x, 1.25, z);
     addMesh(group, new THREE.BoxGeometry(2.9, 2.0, 0.18), boardMaterial, x, 3.0, z);
 
-    if (style === 'bridge') {
+    if (style === 'construction') {
+      // Urban work-zone board: a bold barricade stripe, not a wilderness icon.
+      const stripe = addMesh(group, new THREE.BoxGeometry(1.95, 0.22, 0.22),
+        symbolMaterial, x, 3.0, z - 0.14);
+      stripe.rotation.z = -0.42;
+      addMesh(group, new THREE.BoxGeometry(0.20, 0.92, 0.22),
+        symbolMaterial, x - 0.62, 3.0, z - 0.14);
+      addMesh(group, new THREE.BoxGeometry(0.20, 0.92, 0.22),
+        symbolMaterial, x + 0.62, 3.0, z - 0.14);
+    } else if (style === 'utility') {
+      // Utility-work pictogram: exposed service line and two access risers.
+      addMesh(group, new THREE.BoxGeometry(1.72, 0.16, 0.22),
+        symbolMaterial, x, 2.95, z - 0.14);
+      for (const offset of [-0.68, 0.68]) {
+        addMesh(group, new THREE.BoxGeometry(0.18, 0.92, 0.22),
+          symbolMaterial, x + offset, 3.32, z - 0.14);
+      }
+    } else if (style === 'bridge') {
       addMesh(group, new THREE.BoxGeometry(1.85, 0.18, 0.22),
         symbolMaterial, x, 3.15, z - 0.14);
       for (const offset of [-0.72, 0.72]) {
@@ -203,9 +221,12 @@ function createWarningSigns(group, roadWidth, z, style = 'rock') {
   }
 }
 
-function createRockInstances(group, obstacles) {
+function createRockInstances(group, obstacles, theme = 'default') {
   if (!obstacles.length) return;
-  const geometry = new THREE.DodecahedronGeometry(1, 0);
+  const isCity = theme === 'city';
+  const geometry = isCity
+    ? new THREE.BoxGeometry(1, 1, 1)
+    : new THREE.DodecahedronGeometry(1, 0);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 1,
@@ -213,18 +234,29 @@ function createRockInstances(group, obstacles) {
     flatShading: true
   });
   const mesh = new THREE.InstancedMesh(geometry, material, obstacles.length);
-  mesh.name = 'bump-jump-rock-field-obstacles';
+  mesh.name = isCity
+    ? 'bump-jump-city-work-zone-obstacles'
+    : 'bump-jump-rock-field-obstacles';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   const dummy = new THREE.Object3D();
 
   obstacles.forEach((rock, index) => {
-    // The dodecahedron rests on the shared road surface instead of sinking
-    // into the asphalt; collision height uses this same visible rock profile.
-    dummy.position.set(rock.x, rock.radius * rock.heightScale + 0.04, rock.z);
-    dummy.rotation.set(rock.rotationX, rock.rotationY, rock.rotationZ);
-    dummy.scale.set(rock.radius, rock.radius * rock.heightScale, rock.radius);
+    // The City profile uses low-poly concrete work barriers and cargo blocks.
+    // Their visible height remains aligned with the unchanged hazard collision.
+    const visibleHeight = rock.radius * rock.heightScale * 2;
+    dummy.position.set(rock.x, visibleHeight / 2 + 0.04, rock.z);
+    dummy.rotation.set(
+      isCity ? 0 : rock.rotationX,
+      rock.rotationY,
+      isCity ? 0 : rock.rotationZ
+    );
+    dummy.scale.set(
+      isCity ? rock.radius * 1.45 : rock.radius,
+      visibleHeight,
+      isCity ? rock.radius * 0.72 : rock.radius
+    );
     dummy.updateMatrix();
     mesh.setMatrixAt(index, dummy.matrix);
     mesh.setColorAt(index, new THREE.Color(rock.color));
@@ -236,9 +268,11 @@ function createRockInstances(group, obstacles) {
   return mesh;
 }
 
-function createClearPathGuides(group, points, clearWidth, roadWidth) {
+function createClearPathGuides(group, points, clearWidth, roadWidth, theme = 'default') {
   const guideGeometry = new THREE.BoxGeometry(0.17, 0.045, 3.0);
-  const guideMaterial = new THREE.MeshBasicMaterial({ color: GUIDE_COLOR });
+  const guideMaterial = new THREE.MeshBasicMaterial({
+    color: theme === 'city' ? 0xffbd55 : GUIDE_COLOR
+  });
   const zStart = points[0].z;
   const zEnd = points[points.length - 1].z;
   const countPerSide = Math.ceil((zEnd - zStart) / 12) + 1;
@@ -278,6 +312,57 @@ function createRoadWarningGroup(group, roadWidth, style = 'rock') {
   createWarningSigns(warningGroup, roadWidth, 0, style);
   group.add(warningGroup);
   return warningGroup;
+}
+
+function createUrbanExcavation(group, roadWidth, startZ, endZ, options = {}) {
+  const width = options.width ?? roadWidth + 18;
+  const depth = Math.max(0.1, endZ - startZ);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x202832, roughness: 0.96, metalness: 0.04, flatShading: true
+  });
+  const geometry = new THREE.PlaneGeometry(width, depth);
+  geometry.rotateX(-Math.PI / 2);
+  const trench = addMesh(group, geometry, material,
+    options.centerX ?? 0, options.y ?? -0.92, (startZ + endZ) / 2);
+  trench.name = 'bump-jump-urban-excavation';
+  trench.receiveShadow = true;
+
+  // Two visible utility conduits make the opening read as street infrastructure
+  // work rather than water or a natural ravine.
+  const conduitMaterial = new THREE.MeshStandardMaterial({
+    color: 0x8d9aa3, roughness: 0.72, metalness: 0.35, flatShading: true
+  });
+  for (const offset of [-0.22, 0.22]) {
+    const conduit = addMesh(group,
+      new THREE.CylinderGeometry(0.16, 0.16, depth, 8),
+      conduitMaterial, (options.centerX ?? 0) + offset * roadWidth,
+      (options.y ?? -0.92) + 0.22, (startZ + endZ) / 2);
+    conduit.rotation.x = Math.PI / 2;
+    conduit.name = 'bump-jump-utility-conduit';
+  }
+  return trench;
+}
+
+function createCityLaneBarriers(group, centerX, width, startZ, endZ) {
+  const depth = endZ - startZ;
+  if (depth <= 0) return;
+  const barrierMaterial = new THREE.MeshStandardMaterial({
+    color: 0x858d94, roughness: 0.9, metalness: 0.03, flatShading: true
+  });
+  const stripeMaterial = new THREE.MeshStandardMaterial({
+    color: 0xe5a33e, roughness: 0.82, flatShading: true
+  });
+  for (const side of [-1, 1]) {
+    const x = centerX + side * (width / 2 + 0.36);
+    const barrier = addMesh(group,
+      new THREE.BoxGeometry(0.62, 0.88, depth),
+      barrierMaterial, x, 0.44, (startZ + endZ) / 2);
+    barrier.name = 'bump-jump-city-concrete-barrier';
+    const stripe = addMesh(group,
+      new THREE.BoxGeometry(0.66, 0.18, depth),
+      stripeMaterial, x, 0.73, (startZ + endZ) / 2);
+    stripe.name = 'bump-jump-city-barrier-marking';
+  }
 }
 
 function createWaterSurface(group, roadWidth, startZ, endZ, options = {}) {
@@ -360,14 +445,16 @@ function createBridgeDeck(group, width, startZ, endZ, options = {}) {
   return deck;
 }
 
-function createTakeoffStrip(group, roadWidth, gapStartZ, depth) {
+function createTakeoffStrip(group, roadWidth, gapStartZ, depth, theme = 'default') {
   const stripeWidth = Math.max(0.36, depth / 8);
   const stripeCount = Math.max(2, Math.floor(depth / stripeWidth));
   const materialA = new THREE.MeshStandardMaterial({
-    color: 0xf5e6cc, roughness: 0.82, flatShading: true
+    color: theme === 'city' ? 0xffe2a3 : 0xf5e6cc,
+    roughness: 0.82, flatShading: true
   });
   const materialB = new THREE.MeshStandardMaterial({
-    color: 0xf14f43, roughness: 0.82, flatShading: true
+    color: theme === 'city' ? 0xe39a35 : 0xf14f43,
+    roughness: 0.82, flatShading: true
   });
   const startZ = gapStartZ - depth;
   for (let i = 0; i < stripeCount; i++) {
@@ -457,10 +544,13 @@ function pickStepAligned(random, min, max, step = ROAD_CURVE_STEP) {
   return lower + Math.floor(random() * count) * step;
 }
 
-function makeHazardGroup(name, roadWidth, warningStyle) {
+function makeHazardGroup(name, roadWidth, warningStyle, theme = 'default') {
   const group = new THREE.Group();
   group.name = name;
-  const warningGroup = createRoadWarningGroup(group, roadWidth, warningStyle);
+  const cityStyle = theme === 'city'
+    ? (warningStyle === 'gap' ? 'utility' : warningStyle === 'rock' ? 'construction' : warningStyle)
+    : warningStyle;
+  const warningGroup = createRoadWarningGroup(group, roadWidth, cityStyle);
   return { group, warningGroup };
 }
 
@@ -482,7 +572,8 @@ export function createNarrowBridgePiece({
   metrics,
   random,
   seed = 1,
-  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH
+  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH,
+  theme = 'default'
 } = {}) {
   if (!metrics || typeof metrics !== 'object') {
     throw new TypeError('runtime road metrics are required');
@@ -500,14 +591,26 @@ export function createNarrowBridgePiece({
     CONFIG.ROAD.SEGMENT_LENGTH
   );
   const { group, warningGroup } = makeHazardGroup(
-    'bump-jump-narrow-bridge-piece', roadWidth, 'bridge'
+    'bump-jump-narrow-bridge-piece', roadWidth, 'bridge', theme
   );
-  createWaterSurface(group, roadWidth, bridgeStartZ - 8, bridgeEndZ + 8, {
-    width: roadWidth + 18, y: -0.90
-  });
+  if (theme === 'city') {
+    createUrbanExcavation(group, roadWidth, bridgeStartZ - 8, bridgeEndZ + 8, {
+      width: roadWidth + 18, y: -0.90
+    });
+  } else {
+    createWaterSurface(group, roadWidth, bridgeStartZ - 8, bridgeEndZ + 8, {
+      width: roadWidth + 18, y: -0.90
+    });
+  }
   createBridgeDeck(group, metrics.narrowBridgeWidth, bridgeStartZ, bridgeEndZ, {
-    color: 0x8d9694, plankColor: 0xb7b6a7, plankSpacing: 2.5
+    color: theme === 'city' ? 0x77828b : 0x8d9694,
+    plankColor: theme === 'city' ? 0xd1a04b : 0xb7b6a7,
+    plankSpacing: theme === 'city' ? 1.8 : 2.5
   });
+  if (theme === 'city') {
+    createCityLaneBarriers(group, 0, metrics.narrowBridgeWidth,
+      bridgeStartZ, bridgeEndZ);
+  }
 
   group.userData.roadPiece = makePieceMetadata('narrowBridge', roadWidth, {
     warningZ: 0,
@@ -538,7 +641,8 @@ export function createWashedOutRoadPiece({
   random,
   seed = 1,
   roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH,
-  sideBridgeWidth = metrics?.sideBridgeWidth ?? roadWidth * 0.33
+  sideBridgeWidth = metrics?.sideBridgeWidth ?? roadWidth * 0.33,
+  theme = 'default'
 } = {}) {
   if (!metrics || typeof metrics !== 'object') {
     throw new TypeError('runtime road metrics are required');
@@ -559,16 +663,22 @@ export function createWashedOutRoadPiece({
     CONFIG.ROAD.SEGMENT_LENGTH
   );
   const { group, warningGroup } = makeHazardGroup(
-    'bump-jump-washed-out-road-piece', roadWidth, 'gap'
+    'bump-jump-washed-out-road-piece', roadWidth, 'gap', theme
   );
-  createWaterSurface(group, roadWidth, gapStartZ - 8, gapEndZ + 8, {
-    width: roadWidth + 18, y: -1.05
-  });
+  if (theme === 'city') {
+    createUrbanExcavation(group, roadWidth, gapStartZ - 8, gapEndZ + 8, {
+      width: roadWidth + 18, y: -1.05
+    });
+  } else {
+    createWaterSurface(group, roadWidth, gapStartZ - 8, gapEndZ + 8, {
+      width: roadWidth + 18, y: -1.05
+    });
+  }
   createBridgeDeck(group, sideBridgeWidth, bridgeStartZ, bridgeEndZ, {
     centerX: bridgeCenterX,
-    color: 0x9a9380,
-    plankColor: 0xc9ad7d,
-    plankSpacing: 2.25
+    color: theme === 'city' ? 0x77828b : 0x9a9380,
+    plankColor: theme === 'city' ? 0xd1a04b : 0xc9ad7d,
+    plankSpacing: theme === 'city' ? 1.8 : 2.25
   });
   createSideRouteSigns(
     group, roadWidth, Math.max(12, gapStartZ - 0.45 * metrics.u), side
@@ -611,16 +721,21 @@ function createJumpGapData(metrics, random, fractionMin, fractionMax) {
   return { gapLength, limits };
 }
 
-function createJumpWaterAndTakeoff(group, roadWidth, gaps, metrics) {
+function createJumpWaterAndTakeoff(group, roadWidth, gaps, metrics, theme = 'default') {
   for (const gap of gaps) {
-    // Linked jumps are separate holes with a landing/acceleration section
-    // between them, not one continuous body of water.
-    createWaterSurface(group, roadWidth, gap.startZ - 8, gap.endZ + 8, {
-      width: roadWidth + 22,
-      y: -1.15
-    });
+    // City openings are utility excavations; other environments retain water.
+    if (theme === 'city') {
+      createUrbanExcavation(group, roadWidth, gap.startZ - 8, gap.endZ + 8, {
+        width: roadWidth + 22, y: -1.15
+      });
+    } else {
+      createWaterSurface(group, roadWidth, gap.startZ - 8, gap.endZ + 8, {
+        width: roadWidth + 22,
+        y: -1.15
+      });
+    }
     createTakeoffStrip(
-      group, roadWidth, gap.startZ, metrics.takeoffBandDepth
+      group, roadWidth, gap.startZ, metrics.takeoffBandDepth, theme
     );
   }
 }
@@ -629,7 +744,8 @@ export function createWashedOutBridgePiece({
   metrics,
   random,
   seed = 1,
-  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH
+  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH,
+  theme = 'default'
 } = {}) {
   if (!metrics || typeof metrics !== 'object') {
     throw new TypeError('runtime road metrics are required');
@@ -649,9 +765,9 @@ export function createWashedOutBridgePiece({
   );
   const gap = { startZ: gapStartZ, endZ: gapEndZ, length: gapLength };
   const { group, warningGroup } = makeHazardGroup(
-    'bump-jump-washed-out-bridge-piece', roadWidth, 'gap'
+    'bump-jump-washed-out-bridge-piece', roadWidth, 'gap', theme
   );
-  createJumpWaterAndTakeoff(group, roadWidth, [gap], metrics);
+  createJumpWaterAndTakeoff(group, roadWidth, [gap], metrics, theme);
 
   group.userData.roadPiece = makePieceMetadata('washedOutBridge', roadWidth, {
     warningZ: 0,
@@ -684,7 +800,8 @@ export function createLinkedBridgeJumpsPiece({
   metrics,
   random,
   seed = 1,
-  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH
+  roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH,
+  theme = 'default'
 } = {}) {
   if (!metrics || typeof metrics !== 'object') {
     throw new TypeError('runtime road metrics are required');
@@ -715,9 +832,9 @@ export function createLinkedBridgeJumpsPiece({
     { startZ: secondStartZ, endZ: secondEndZ, length: second.gapLength }
   ];
   const { group, warningGroup } = makeHazardGroup(
-    'bump-jump-linked-bridge-jumps-piece', roadWidth, 'gap'
+    'bump-jump-linked-bridge-jumps-piece', roadWidth, 'gap', theme
   );
-  createJumpWaterAndTakeoff(group, roadWidth, gaps, metrics);
+  createJumpWaterAndTakeoff(group, roadWidth, gaps, metrics, theme);
   createLinkedJumpMarker(group, roadWidth);
 
   group.userData.roadPiece = makePieceMetadata('linkedBridgeJumps', roadWidth, {
@@ -753,7 +870,8 @@ export function createRockFieldPiece({
   roadWidth = metrics?.roadWidth ?? DEFAULT_ROAD_WIDTH,
   carWidth = metrics?.carWidth ?? CONFIG.CAR.BODY_HALF_WIDTH * 2,
   laneWidth = roadWidth / 4.9,
-  clearWidth
+  clearWidth,
+  theme = 'default'
 } = {}) {
   if (!metrics || typeof metrics !== 'object') {
     throw new TypeError('runtime road metrics are required');
@@ -797,14 +915,17 @@ export function createRockFieldPiece({
     CONFIG.ROAD.SEGMENT_LENGTH;
   const runout = totalLength - hazardEndZ;
   const group = new THREE.Group();
-  group.name = 'bump-jump-rock-field-piece';
+  group.name = theme === 'city'
+    ? 'bump-jump-city-work-zone-piece'
+    : 'bump-jump-rock-field-piece';
   // Keep the existing Track asphalt mesh visible. Track.update() rebuilds it
   // against the flattened Bump & Jump path, preserving the active asphalt
   // texture, theme tint, edges and lane markings through this rock-only piece.
   const warningZ = 0;
   const warningGroup = new THREE.Group();
   warningGroup.name = 'bump-jump-rock-warning-signs';
-  createWarningSigns(warningGroup, roadWidth, warningZ);
+  createWarningSigns(warningGroup, roadWidth, warningZ,
+    theme === 'city' ? 'construction' : 'rock');
   group.add(warningGroup);
 
   const clearPath = createClearPath(
@@ -831,17 +952,23 @@ export function createRockFieldPiece({
         x: rockX,
         z: rockZ,
         radius: rockRadius,
-        heightScale: uniformBetween(rng, 0.68, 1.22),
+        heightScale: theme === 'city'
+          ? uniformBetween(rng, 0.42, 0.62)
+          : uniformBetween(rng, 0.68, 1.22),
         rotationX: uniformBetween(rng, -0.18, 0.18),
         rotationY: uniformBetween(rng, 0, Math.PI * 2),
         rotationZ: uniformBetween(rng, -0.18, 0.18),
-        color: ROCK_PALETTE[Math.floor(rng() * ROCK_PALETTE.length)]
+        color: (theme === 'city' ? CITY_WORK_PALETTE : ROCK_PALETTE)[
+          Math.floor(rng() * (theme === 'city' ? CITY_WORK_PALETTE : ROCK_PALETTE).length)
+        ]
       });
     }
   }
 
-  const obstacleMesh = createRockInstances(group, obstacles);
-  const clearGuides = createClearPathGuides(group, clearPath, safeClearWidth, roadWidth);
+  const obstacleMesh = createRockInstances(group, obstacles, theme);
+  const clearGuides = createClearPathGuides(
+    group, clearPath, safeClearWidth, roadWidth, theme
+  );
 
   group.userData.roadPiece = Object.freeze({
     type: 'rockField',
