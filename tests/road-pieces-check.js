@@ -169,9 +169,14 @@ assert.ok(linkedJumps.children.some(child =>
 // while preserving the same hazard metadata and legal geometry.
 const cityRockField = createRockFieldPiece({ ...options, theme: 'city' });
 const cityObstacleMesh = cityRockField.children.find(child =>
-  child.name === 'bump-jump-city-work-zone-obstacles');
-assert.ok(cityObstacleMesh instanceof THREE.InstancedMesh);
-assert.equal(cityObstacleMesh.geometry.type, 'BoxGeometry');
+  child.name === 'bump-jump-city-incident-and-cargo-obstacles');
+assert.ok(cityObstacleMesh instanceof THREE.Group);
+assert.ok(cityObstacleMesh.children.some(child =>
+  child.name === 'bump-jump-city-concrete-barriers'));
+assert.ok(cityObstacleMesh.children.some(child =>
+  child.name === 'bump-jump-city-cargo-crates'));
+assert.ok(cityObstacleMesh.children.some(child =>
+  child.name === 'bump-jump-city-incident-vehicle-bodies'));
 assert.equal(cityRockField.userData.roadPiece.type, 'rockField',
   'City presentation does not change the collision hazard type');
 assert.ok(cityRockField.userData.roadPiece.obstacles.every(obstacle =>
@@ -218,7 +223,7 @@ assert.equal(cityRoadSystem.theme, 'city');
 assert.ok(cityRoadSystem.pieces.length > 0, 'City road planner schedules hazards');
 assert.ok(cityRoadSystem.pieces.some(piece => piece.group.children.some(child =>
   child.name === 'bump-jump-urban-excavation' ||
-  child.name === 'bump-jump-city-work-zone-obstacles' ||
+  child.name === 'bump-jump-city-incident-and-cargo-obstacles' ||
   child.name === 'bump-jump-city-concrete-barrier'
 )), 'live City hazards use the City visual profile');
 cityRoadSystem.clear();
