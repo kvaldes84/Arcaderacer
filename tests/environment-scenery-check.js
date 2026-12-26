@@ -27,14 +27,14 @@ const expectedArchetypes = [
   ['palm', 'dune', 'coastal-rock'],
   ['cactus', 'mesa', 'dry-shrub'],
   ['pine', 'forest-rock', 'stump'],
-  ['lowrise', 'tower', 'streetlight'],
+  ['city-streetlight'],
   ['snow-pine', 'snowbank', 'ice-rock']
 ];
 
 for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
   const environment = scenery.environments[environmentIndex];
   assert.deepEqual(environment.archetypes.map(item => item.id), expectedArchetypes[environmentIndex]);
-  assert.equal(environment.archetypes.length, 3);
+  assert.equal(environment.archetypes.length, environmentIndex === 3 ? 1 : 3);
   for (const item of environment.archetypes) {
     assert.equal(item.mesh.count, 180, 'each archetype uses a fixed-size instanced pool');
     assert.ok(item.geometry.attributes.position.count > 0, item.id + ' has renderable geometry');
@@ -161,9 +161,10 @@ for (const prop of scenery.props) {
     'forest roadside props contact the actual ground mesh instead of floating');
 }
 
-scenery.setEnvironment(3, 1000);
+scenery.setEnvironment(3, 0);
 const city = scenery.environments[3];
-assert.equal(city.cityBlocks.mesh.count, 160, 'city has a separate dense building layer');
+assert.equal(city.cityBlocks.mesh.count, 320, 'city renders a matched building pair for every recycled frontage slot');
+assert.equal(city.cityBlocks.sidewalks.count, 320, 'both city streets have continuous instanced sidewalk strips');
 assert.equal(city.group.visible, true, 'city building layer is visible with the city environment');
 const cityHorizon = scenery.horizonProfiles[3].children[0];
 const cityBuildingMatrix = new THREE.Matrix4();
@@ -180,6 +181,82 @@ const cityBlockHeight = Math.hypot(cityBlockMatrix.elements[4], cityBlockMatrix.
 const cityBlockGround = Math.sin(firstCityBlockZ * 0.002) * 2;
 assert.ok(Math.abs(cityBlockMatrix.elements[13] - cityBlockHeight / 2 - cityBlockGround) < 1e-3,
   'midground city buildings rest on the terrain ground line');
+
+const citySpacing = scenery.ringLength / city.cityBlocks.props.length;
+const cityRoadPoint = scenery.getRoadPoint(firstCityBlockZ);
+const cityPrevious = scenery.getRoadPoint(firstCityBlockZ - 3);
+const cityNext = scenery.getRoadPoint(firstCityBlockZ + 3);
+const cityYaw = Math.atan2(cityNext.x - cityPrevious.x, 6);
+const cityNormalX = Math.cos(cityYaw);
+const cityNormalZ = -Math.sin(cityYaw);
+for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+  const matrix = new THREE.Matrix4();
+  const instanceIndex = sideIndex;
+  city.cityBlocks.mesh.getMatrixAt(instanceIndex, matrix);
+  const scaleX = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
+  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  const dx = matrix.elements[12] - cityRoadPoint.x;
+  const dz = matrix.elements[14] - firstCityBlockZ;
+  const signedOffset = dx * cityNormalX + dz * cityNormalZ;
+  assert.ok(Math.sign(signedOffset) === (sideIndex === 0 ? -1 : 1),
+    'each frontage slot places one building on each side of the road');
+  assert.ok(Math.abs(signedOffset) - scaleX / 2 >=
+    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 - 1e-3,
+    'building footprint remains beyond the barrier and planned sidewalk setback');
+  const worldBottom = matrix.elements[13] - scaleY / 2;
+  assert.ok(Math.abs(worldBottom - cityRoadPoint.y) < 1e-3,
+    'both city building rows rest on the terrain ground line');
+}
+for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+  const sidewalkMatrix = new THREE.Matrix4();
+  city.cityBlocks.sidewalks.getMatrixAt(sideIndex, sidewalkMatrix);
+  const sidewalkWidth = Math.hypot(
+    sidewalkMatrix.elements[0], sidewalkMatrix.elements[1], sidewalkMatrix.elements[2]
+  );
+  const sidewalkOffset = Math.abs(
+    (sidewalkMatrix.elements[12] - cityRoadPoint.x) * cityNormalX +
+    (sidewalkMatrix.elements[14] - firstCityBlockZ) * cityNormalZ
+  );
+  assert.ok(Math.abs(sidewalkWidth - 3.2) < 1e-3 &&
+    Math.abs(sidewalkOffset - (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.6)) < 1e-3,
+    'sidewalk strips fill the planned road-to-building frontage setback');
+}
+const nextFrontage = new THREE.Matrix4();
+city.cityBlocks.mesh.getMatrixAt(2, nextFrontage);
+const frontageLength = Math.hypot(nextFrontage.elements[8], nextFrontage.elements[9], nextFrontage.elements[10]);
+assert.ok(frontageLength > 20 && citySpacing - frontageLength < 1.4,
+  'successive buildings form a near-continuous frontage with narrow service gaps');
+const downtownMatrix = new THREE.Matrix4();
+city.cityBlocks.mesh.getMatrixAt(30 * 2, downtownMatrix);
+const downtownHeight = Math.hypot(downtownMatrix.elements[4], downtownMatrix.elements[5], downtownMatrix.elements[6]);
+assert.ok(downtownHeight >= 44 && downtownHeight <= 76,
+  'the downtown district generates a distinct high-rise height profile');
+assert.ok(city.cityBlocks.geometry.attributes.position.count > 800,
+  'city buildings use shared facade geometry with window, roof and storefront detail');
+const facadeTint = city.cityBlocks.mesh.instanceColor;
+assert.ok(facadeTint && facadeTint.getX(0) > 0.4 &&
+  facadeTint.getY(0) > 0.35 && facadeTint.getZ(0) > 0.35,
+  'district tints preserve readable facade brightness under the dusk material');
+
+const cityStreetlights = city.archetypes[0];
+for (const prop of scenery.props) {
+  const matrix = new THREE.Matrix4();
+  cityStreetlights.mesh.getMatrixAt(prop.slot, matrix);
+  const point = scenery.getRoadPoint(prop.z);
+  const previous = scenery.getRoadPoint(prop.z - 3);
+  const next = scenery.getRoadPoint(prop.z + 3);
+  const yaw = Math.atan2(next.x - previous.x, 6);
+  const normalX = Math.cos(yaw);
+  const normalZ = -Math.sin(yaw);
+  const expectedX = point.x + prop.side * normalX * prop.offset;
+  const expectedZ = prop.z + prop.side * normalZ * prop.offset;
+  assert.ok(Math.abs(matrix.elements[12] - expectedX) < 1e-3 &&
+    Math.abs(matrix.elements[14] - expectedZ) < 1e-3,
+    'city streetlights follow the curved road normal rather than world X');
+  assert.ok(prop.offset >= CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 &&
+    prop.offset <= CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2,
+    'city streetlight bases remain inside the sidewalk strip');
+}
 scenery.update(firstCityBlockZ + 101, 3);
 assert.ok(city.cityBlocks.props[0].z > firstCityBlockZ,
   'city buildings recycle ahead of the player without accumulating objects');
