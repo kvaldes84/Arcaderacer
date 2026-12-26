@@ -819,7 +819,7 @@ export class EnvironmentScenery {
       this.dummy.rotation.set(0, yaw, 0);
       this.dummy.scale.set(CITY_SIDEWALK_WIDTH, 0.18, this.ringLength / CITY_BLOCK_COUNT);
       this.dummy.updateMatrix();
-      city.sidewalks.setMatrixAt(instanceIndex, this.dummy.matrix);
+      city.sidewalks.setMatrixAt(block.slot * 2 + sideIndex, this.dummy.matrix);
     }
   }
 
