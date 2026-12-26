@@ -163,7 +163,10 @@ for (const prop of scenery.props) {
 
 scenery.setEnvironment(3, 0);
 const city = scenery.environments[3];
-assert.equal(city.cityBlocks.mesh.count, 320, 'city renders a matched building pair for every recycled frontage slot');
+assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 320,
+  'compact family meshes render exactly one active instance per building without hidden duplicates');
+assert.ok(city.cityBlocks.familyMeshes.every(family => family.mesh.count > 0),
+  'each architectural family has active instances in the city');
 assert.equal(city.cityBlocks.sidewalks.count, 320, 'both city streets have continuous instanced sidewalk strips');
 assert.equal(city.group.visible, true, 'city building layer is visible with the city environment');
 const cityHorizon = scenery.horizonProfiles[3].children[0];
@@ -187,7 +190,7 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const familyIndex = firstCityBlock.familyIndices[sideIndex];
   const family = city.cityBlocks.familyMeshes[familyIndex];
   const matrix = new THREE.Matrix4();
-  family.mesh.getMatrixAt(sideIndex, matrix);
+  family.mesh.getMatrixAt(firstCityBlock.instances[sideIndex].instanceIndex, matrix);
   const scaleX = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
   const dx = matrix.elements[12] - cityRoadPoint.x;
   const dz = matrix.elements[14] - firstCityBlockZ;
@@ -214,7 +217,7 @@ for (const block of city.cityBlocks.props) {
   for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     const family = city.cityBlocks.familyMeshes[block.familyIndices[sideIndex]];
     const matrix = new THREE.Matrix4();
-    family.mesh.getMatrixAt(block.slot * 2 + sideIndex, matrix);
+    family.mesh.getMatrixAt(block.instances[sideIndex].instanceIndex, matrix);
     const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
     const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
     assert.ok(Math.abs(worldBottom - groundAtBlock) < 1e-3,
@@ -241,7 +244,7 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
 const nextBlock = city.cityBlocks.props[1];
 const nextFamily = city.cityBlocks.familyMeshes[nextBlock.familyIndices[0]];
 const nextFrontage = new THREE.Matrix4();
-nextFamily.mesh.getMatrixAt(2, nextFrontage);
+nextFamily.mesh.getMatrixAt(nextBlock.instances[0].instanceIndex, nextFrontage);
 const frontageLength = Math.hypot(nextFrontage.elements[8], nextFrontage.elements[9], nextFrontage.elements[10]);
 assert.ok(frontageLength > 20 && citySpacing - frontageLength < 1.4,
   'successive buildings form a near-continuous frontage with narrow service gaps');
@@ -272,7 +275,7 @@ assert.ok(familyMaterials[3].metalness > 0.1 && familyMaterials[3].roughness < 0
 const familyHeightRanges = city.cityBlocks.props.flatMap((block, slot) =>
   block.familyIndices.map((familyIndex, sideIndex) => {
     const matrix = new THREE.Matrix4();
-    city.cityBlocks.familyMeshes[familyIndex].mesh.getMatrixAt(slot * 2 + sideIndex, matrix);
+    city.cityBlocks.familyMeshes[familyIndex].mesh.getMatrixAt(block.instances[sideIndex].instanceIndex, matrix);
     return Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
   })
 );
