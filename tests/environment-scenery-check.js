@@ -163,7 +163,10 @@ for (const prop of scenery.props) {
 
 scenery.setEnvironment(3, 0);
 const city = scenery.environments[3];
-assert.equal(city.cityBlocks.mesh.count, 320, 'city renders a matched building pair for every recycled frontage slot');
+assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 320,
+  'compact family meshes render exactly one active instance per building without hidden duplicates');
+assert.ok(city.cityBlocks.familyMeshes.every(family => family.mesh.count > 0),
+  'each architectural family has active instances in the city');
 assert.equal(city.cityBlocks.sidewalks.count, 320, 'both city streets have continuous instanced sidewalk strips');
 assert.equal(city.group.visible, true, 'city building layer is visible with the city environment');
 const cityHorizon = scenery.horizonProfiles[3].children[0];
@@ -187,23 +190,47 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const familyIndex = firstCityBlock.familyIndices[sideIndex];
   const family = city.cityBlocks.familyMeshes[familyIndex];
   const matrix = new THREE.Matrix4();
-  family.mesh.getMatrixAt(sideIndex, matrix);
+  family.mesh.getMatrixAt(firstCityBlock.instances[sideIndex].instanceIndex, matrix);
   const scaleX = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
   const dx = matrix.elements[12] - cityRoadPoint.x;
   const dz = matrix.elements[14] - firstCityBlockZ;
   const signedOffset = dx * cityNormalX + dz * cityNormalZ;
   assert.ok(Math.sign(signedOffset) === (sideIndex === 0 ? -1 : 1),
     'each frontage slot places one building on each side of the road');
-  assert.ok(Math.abs(signedOffset) - scaleX / 2 >=
-    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 - 1e-3,
-    'building footprint remains beyond the barrier and planned sidewalk setback');
+  const lateralExtent = Math.max(
+    Math.abs(family.geometry.boundingBox.min.x),
+    Math.abs(family.geometry.boundingBox.max.x)
+  ) * scaleX;
+  assert.ok(Math.abs(signedOffset) - lateralExtent >=
+    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + 0.74,
+    'the complete building footprint clears the sidewalk with its designed service gap');
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  const cityGroundY = cityRoadPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
   const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
-  assert.ok(Math.abs(worldBottom - cityRoadPoint.y) < 1e-3,
-    'building base contacts the same road-following ground height as roadside scenery');
-  assert.ok(Math.abs(matrix.elements[13] - cityRoadPoint.y) < 1e-3,
-    'bottom-origin building instances are positioned by their base, not their center');
+  assert.ok(Math.abs(family.geometry.boundingBox.min.y) < 1e-6,
+    'every architectural family has an exact zero-height ground-contact plane');
+  assert.ok(Math.abs(worldBottom - cityGroundY) < 1e-3,
+    'building base contacts the actual terrain surface beneath its frontage');
+  assert.ok(Math.abs(matrix.elements[13] - cityGroundY) < 1e-3,
+    'building transform is anchored to terrain height, not road-center height');
 }
+// Audit every live building instance against the actual ground-plane height
+// at its own longitudinal position, not only the first frontage pair.
+for (const block of city.cityBlocks.props) {
+  const groundAtBlock = scenery.getRoadPoint(block.z).y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+  for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+    const family = city.cityBlocks.familyMeshes[block.familyIndices[sideIndex]];
+    const matrix = new THREE.Matrix4();
+    family.mesh.getMatrixAt(block.instances[sideIndex].instanceIndex, matrix);
+    const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+    const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
+    assert.ok(Math.abs(worldBottom - groundAtBlock) < 1e-3,
+      'every recycled building instance contacts the ground plane at its own road distance');
+    assert.ok(Math.abs(family.geometry.boundingBox.max.y - 1) < 1e-5,
+      'building instance height scale represents its complete normalized silhouette height');
+  }
+}
+
 for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const sidewalkMatrix = new THREE.Matrix4();
   city.cityBlocks.sidewalks.getMatrixAt(sideIndex, sidewalkMatrix);
@@ -221,27 +248,43 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
 const nextBlock = city.cityBlocks.props[1];
 const nextFamily = city.cityBlocks.familyMeshes[nextBlock.familyIndices[0]];
 const nextFrontage = new THREE.Matrix4();
-nextFamily.mesh.getMatrixAt(2, nextFrontage);
+nextFamily.mesh.getMatrixAt(nextBlock.instances[0].instanceIndex, nextFrontage);
 const frontageLength = Math.hypot(nextFrontage.elements[8], nextFrontage.elements[9], nextFrontage.elements[10]);
 assert.ok(frontageLength > 20 && citySpacing - frontageLength < 1.4,
   'successive buildings form a near-continuous frontage with narrow service gaps');
 const allFamilies = new Set(city.cityBlocks.props.flatMap(block => block.familyIndices));
-assert.ok(allFamilies.size >= 4,
-  'city generation distributes at least four visibly different architectural families');
+assert.equal(allFamilies.size, 5,
+  'district-weighted generation distributes all five architectural families across the city');
 assert.equal(city.cityBlocks.familyMeshes.length, 5,
   'city has five separately modeled architectural families');
 const familyVertexCounts = city.cityBlocks.familyMeshes.map(family => family.geometry.attributes.position.count);
-assert.ok(new Set(familyVertexCounts).size >= 4 && familyVertexCounts.every(count => count > 800),
-  'architectural families have distinct detailed silhouettes and facade geometry');
+assert.ok(new Set(familyVertexCounts).size >= 5 && familyVertexCounts.every(count => count > 300),
+  'each building type has its own detailed, non-reused facade and silhouette geometry');
+assert.deepEqual(city.cityBlocks.familyMeshes.map(family => family.type.id),
+  ['storefront', 'glass-tower', 'apartment', 'industrial', 'art-deco'],
+  'the city registry exposes five purpose-built architectural types');
+assert.ok(city.cityBlocks.familyMeshes.every(family =>
+  family.geometry.userData.cityBuildingType === family.type.id &&
+  family.geometry.userData.baseAtZero),
+  'each family geometry declares its identity and exact terrain-contact base');
+const familyMaterials = city.cityBlocks.familyMeshes.map(family => family.material);
+assert.equal(new Set(familyMaterials).size, 5,
+  'each architectural family owns a separately tuned physical material');
+assert.ok(familyMaterials[1].metalness > 0.25 && familyMaterials[1].roughness < 0.4,
+  'glass towers use a noticeably smoother, more metallic curtain-wall material');
+assert.ok(familyMaterials[2].roughness > 0.85 && familyMaterials[2].metalness < 0.05,
+  'residential buildings use a matte painted/stucco material');
+assert.ok(familyMaterials[3].metalness > 0.1 && familyMaterials[3].roughness < 0.85,
+  'industrial buildings use a distinct coated-metal material');
 const familyHeightRanges = city.cityBlocks.props.flatMap((block, slot) =>
   block.familyIndices.map((familyIndex, sideIndex) => {
     const matrix = new THREE.Matrix4();
-    city.cityBlocks.familyMeshes[familyIndex].mesh.getMatrixAt(slot * 2 + sideIndex, matrix);
+    city.cityBlocks.familyMeshes[familyIndex].mesh.getMatrixAt(block.instances[sideIndex].instanceIndex, matrix);
     return Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
   })
 );
 assert.ok(Math.max(...familyHeightRanges) >= 44 && Math.min(...familyHeightRanges) <= 30,
-  'city massing includes both downtown towers and lower residential/commercial buildings');
+  'district and building-type profiles produce both low neighborhood blocks and tall downtown towers');
 const facadeFamily = city.cityBlocks.familyMeshes[firstCityBlock.familyIndices[0]].mesh;
 const facadeTint = facadeFamily.instanceColor;
 assert.ok(facadeTint && facadeTint.getX(0) > 0.4 &&

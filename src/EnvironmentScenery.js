@@ -10,10 +10,33 @@ const CITY_BLOCK_COUNT = 160;
 const CITY_DISTRICT_LENGTH = 480;
 const CITY_SIDEWALK_WIDTH = 3.2;
 const CITY_DISTRICTS = Object.freeze([
-  Object.freeze({ id: 'commercial', height: [22, 38], width: [25, 31], length: [20.05, 20.55], palette: [0xd5aaa6, 0xd9b7ac, 0xcbb0b6, 0xd9bfae] }),
-  Object.freeze({ id: 'downtown', height: [44, 76], width: [24, 30], length: [20.05, 20.55], palette: [0xc5d7e5, 0xcbdce8, 0xbfd1e1, 0xd0dfe8] }),
-  Object.freeze({ id: 'residential', height: [18, 30], width: [28, 35], length: [20.05, 20.55], palette: [0xd1c0b4, 0xcbbfd3, 0xdac8b8, 0xc6c5d2] }),
-  Object.freeze({ id: 'warehouse', height: [20, 35], width: [29, 36], length: [20.05, 20.55], palette: [0xc8c3bf, 0xd4c4b4, 0xbecbd0, 0xd0c5be] })
+  Object.freeze({
+    id: 'commercial', height: [12, 26], width: [22, 28], length: [20.05, 20.55],
+    palette: [0xd5aaa6, 0xd9b7ac, 0xcbb0b6, 0xd9bfae],
+    familyWeights: [0.50, 0.08, 0.18, 0.06, 0.18]
+  }),
+  Object.freeze({
+    id: 'downtown', height: [38, 76], width: [22, 29], length: [20.05, 20.55],
+    palette: [0xc5d7e5, 0xcbdce8, 0xbfd1e1, 0xd0dfe8],
+    familyWeights: [0.08, 0.42, 0.12, 0.04, 0.34]
+  }),
+  Object.freeze({
+    id: 'residential', height: [18, 38], width: [24, 32], length: [20.05, 20.55],
+    palette: [0xd1c0b4, 0xcbbfd3, 0xdac8b8, 0xc6c5d2],
+    familyWeights: [0.08, 0.08, 0.58, 0.08, 0.18]
+  }),
+  Object.freeze({
+    id: 'warehouse', height: [12, 30], width: [28, 36], length: [20.05, 20.55],
+    palette: [0xc8c3bf, 0xd4c4b4, 0xbecbd0, 0xd0c5be],
+    familyWeights: [0.08, 0.04, 0.12, 0.66, 0.10]
+  })
+]);
+const CITY_BUILDING_TYPES = Object.freeze([
+  Object.freeze({ id: 'storefront', heightScale: 0.92, widthScale: 1.02 }),
+  Object.freeze({ id: 'glass-tower', heightScale: 1.18, widthScale: 0.88 }),
+  Object.freeze({ id: 'apartment', heightScale: 0.96, widthScale: 1.00 }),
+  Object.freeze({ id: 'industrial', heightScale: 0.78, widthScale: 1.10 }),
+  Object.freeze({ id: 'art-deco', heightScale: 1.08, widthScale: 0.94 })
 ]);
 const CITY_DISTRICT_SEQUENCE = Object.freeze([0, 1, 2, 0, 1, 3, 2, 1]);
 
@@ -213,107 +236,164 @@ function makePropGeometry(id, defaultColor) {
 function makeCityBuildingGeometry(familyIndex = 0) {
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const parts = [];
-  const add = (w, h, d, x, y, z, color) =>
-    parts.push({ geometry: box(w, h, d), position: [x, y, z], color });
-  const addWindow = (width, height, x, y, z, rotationY, color) =>
-    parts.push({
-      geometry: new THREE.PlaneGeometry(width, height),
-      position: [x, y, z], rotation: [0, rotationY, 0], color
-    });
+  const add = (w, h, d, x, y, z, color, rotation = [0, 0, 0]) =>
+    parts.push({ geometry: box(w, h, d), position: [x, y, z], rotation, color });
+  const windowOnX = (x, y, z, width, height, color = 0x8eb4c5) =>
+    add(0.018, height, width, x, y, z, color);
+  const windowOnZ = (z, y, x, width, height, color = 0x8eb4c5) =>
+    add(width, height, 0.018, x, y, z, color);
+  const floorBand = (y, color = 0x4b5268) => {
+    add(1.006, 0.018, 0.018, 0, y, -0.505, color);
+    add(1.006, 0.018, 0.018, 0, y, 0.505, color);
+  };
 
-  // Normalized building kit: local X is perpendicular to the road and local
-  // Z follows it. Instances share this geometry and vary only by transform.
-  add(1, 1, 1, 0, 0.5, 0, 0xc8c8ce);
-  add(1.045, 0.045, 1.045, 0, 0.985, 0, 0x34394e);
-  add(1.025, 0.055, 1.025, 0, 0.035, 0, 0xc4bcb9);
-  add(1.015, 0.035, 1.015, 0, 0.13, 0, 0x4b5268);
-
-  for (const x of [-0.485, 0.485]) {
-    for (const z of [-0.485, 0.485]) add(0.026, 0.91, 0.026, x, 0.53, z, 0xd0c8c5);
-  }
-  for (let floor = 1; floor <= 6; floor++) {
-    const y = floor / 7;
-    add(1.006, 0.009, 0.012, 0, y, -0.495, 0x555d72);
-    add(1.006, 0.009, 0.012, 0, y, 0.495, 0x555d72);
-  }
-
-  // Warm, individually varied window rows on both long facades.
-  for (const x of [-0.506, 0.506]) {
-    for (let row = 0; row < 6; row++) {
-      for (let col = 0; col < 4; col++) {
-        const y = 0.22 + row * 0.115;
-        const z = -0.34 + col * 0.225;
-        const lit = (row * 7 + col * 3 + (x > 0 ? 1 : 0)) % 5 !== 0;
-        addWindow(0.125, 0.067, x, y, z, x > 0 ? Math.PI / 2 : -Math.PI / 2,
-          lit ? 0xffc987 : 0x566276);
-      }
-    }
-  }
-  for (const z of [-0.506, 0.506]) {
-    for (let row = 0; row < 6; row++) {
-      for (let col = 0; col < 3; col++) {
-        const y = 0.22 + row * 0.115;
-        const x = -0.31 + col * 0.31;
-        const lit = (row * 5 + col * 2 + (z > 0 ? 1 : 0)) % 4 !== 0;
-        addWindow(0.105, 0.067, x, y, z, z > 0 ? 0 : Math.PI,
-          lit ? 0xffc987 : 0x566276);
-      }
-    }
-  }
-
-  for (const x of [-0.506, 0.506]) {
-    addWindow(0.72, 0.16, x, 0.105, 0, x > 0 ? Math.PI / 2 : -Math.PI / 2, 0xf3b978);
-    add(0.018, 0.018, 0.76, x, 0.205, 0, 0x34394e);
-  }
-  add(0.24, 0.11, 0.20, 0.18, 1.045, -0.18, 0x51586a);
-  add(0.15, 0.08, 0.14, -0.22, 1.025, 0.19, 0x62697a);
-
-  // Distinct architectural families change silhouette and facade rhythm, not
-  // just tint: commercial, glass tower, apartment, industrial and Art Deco.
   if (familyIndex === 0) {
-    add(1.08, 0.075, 1.08, 0, 0.19, 0, 0x4a4050);
-    add(1.12, 0.035, 0.20, 0, 0.24, 0.48, 0xe6b27e);
-    add(1.12, 0.035, 0.20, 0, 0.24, -0.48, 0xe6b27e);
-    add(1.08, 0.045, 0.08, 0, 0.88, 0.50, 0xd7b9a0);
-  } else if (familyIndex === 1) {
-    add(0.88, 0.11, 0.88, 0, 1.04, 0, 0x8799ad);
-    add(0.62, 0.15, 0.62, 0, 1.16, 0, 0x9fb1c3);
-    add(0.16, 0.20, 0.16, 0, 1.32, 0, 0xc3ccd4);
-    for (const x of [-0.49, 0.49]) {
-      add(0.025, 0.94, 0.035, x, 0.52, 0, 0x9eacb8);
+    // Neon Run commercial strip: broad, low shopfronts with glass bays,
+    // colored awnings, a strong sign band and a set-back upper story.
+    add(1, 0.80, 1, 0, 0.40, 0, 0xd8b6a5);
+    add(0.78, 0.18, 0.82, 0, 0.89, 0, 0xc9a99b);
+    add(1.035, 0.035, 1.035, 0, 0.9825, 0, 0x393d55);
+    add(1.08, 0.045, 0.16, 0, 0.49, 0.49, 0xffb85f);
+    add(1.08, 0.045, 0.16, 0, 0.49, -0.49, 0xff8c73);
+    for (const x of [-0.51, 0.51]) {
+      for (let bay = 0; bay < 4; bay++) {
+        const z = -0.36 + bay * 0.24;
+        windowOnX(x, 0.27, z, 0.19, 0.38, bay % 2 ? 0x83b6c5 : 0x6e9eae);
+        add(0.035, 0.43, 0.018, x * 1.005, 0.27, z - 0.105, 0xf2c18e);
+        add(0.035, 0.43, 0.018, x * 1.005, 0.27, z + 0.105, 0xf2c18e);
+        windowOnX(x, 0.73, z, 0.13, 0.085, 0x687d91);
+      }
     }
+    for (const z of [-0.51, 0.51]) {
+      for (let bay = 0; bay < 3; bay++) {
+        const x = -0.30 + bay * 0.30;
+        windowOnZ(z, 0.73, x, 0.16, 0.085, 0x687d91);
+      }
+    }
+    add(0.06, 0.035, 0.62, -0.40, 0.55, 0.51, 0xffe2a1);
+    add(0.06, 0.035, 0.62, 0.40, 0.55, -0.51, 0xffd38a);
+    floorBand(0.62, 0x554a55);
+  } else if (familyIndex === 1) {
+    // Glass tower: narrow curtain-wall shaft, stepped crown and antenna.
+    add(1, 0.15, 1, 0, 0.075, 0, 0x596879);
+    add(0.72, 0.72, 0.72, 0, 0.51, 0, 0x78a8ba);
+    add(0.50, 0.08, 0.50, 0, 0.91, 0, 0x9eb9c7);
+    add(0.045, 0.10, 0.045, 0, 0.99, 0, 0xe9c17a);
+    for (const x of [-0.37, 0.37]) {
+      add(0.035, 0.74, 0.035, x, 0.51, 0, 0xb2cbd2);
+      for (let floor = 0; floor < 8; floor++) {
+        const y = 0.19 + floor * 0.085;
+        for (const z of [-0.22, 0, 0.22]) windowOnX(x * 0.99, y, z, 0.12, 0.065, floor % 3 ? 0x79aebe : 0xffc98c);
+      }
+    }
+    for (const z of [-0.37, 0.37]) {
+      add(0.035, 0.74, 0.035, 0, 0.51, z, 0xb2cbd2);
+      for (let floor = 0; floor < 8; floor++) {
+        const y = 0.19 + floor * 0.085;
+        for (const x of [-0.22, 0, 0.22]) windowOnZ(z * 0.99, y, x, 0.12, 0.065, floor % 3 ? 0x79aebe : 0xffc98c);
+      }
+    }
+    add(0.82, 0.025, 0.82, 0, 0.16, 0, 0x343f56);
   } else if (familyIndex === 2) {
-    for (const x of [-0.52, 0.52]) {
-      for (let floor = 1; floor <= 5; floor++) {
-        const y = 0.25 + floor * 0.12;
-        for (const z of [-0.28, 0, 0.28]) {
-          add(0.10, 0.025, 0.20, x, y, z, 0xc9c5c0);
-          add(0.018, 0.055, 0.20, x, y + 0.035, z - 0.09, 0x6d7885);
-          add(0.018, 0.055, 0.20, x, y + 0.035, z + 0.09, 0x6d7885);
+    // Apartments: substantial mid-rise massing, repeating projecting
+    // balconies, visible railings and rooftop service penthouse.
+    add(1, 0.88, 0.92, 0, 0.44, 0, 0xd2bcae);
+    add(0.72, 0.10, 0.72, 0, 0.93, 0, 0x8c7774);
+    add(0.28, 0.08, 0.28, 0.12, 0.97, -0.10, 0xb4a49a);
+    for (const x of [-0.51, 0.51]) {
+      for (let floor = 0; floor < 5; floor++) {
+        const y = 0.20 + floor * 0.145;
+        for (const z of [-0.30, 0, 0.30]) {
+          windowOnX(x, y + 0.035, z, 0.15, 0.095, 0x7896a5);
+          add(0.15, 0.025, 0.22, x * 1.075, y - 0.035, z, 0xd9c9b9);
+          add(0.018, 0.055, 0.22, x * 1.12, y + 0.005, z - 0.10, 0x687887);
+          add(0.018, 0.055, 0.22, x * 1.12, y + 0.005, z + 0.10, 0x687887);
         }
       }
     }
-    add(0.22, 0.18, 0.22, 0.28, 1.10, -0.22, 0x8a6d63);
-    add(0.18, 0.12, 0.18, -0.28, 1.07, 0.22, 0x8a6d63);
+    for (const z of [-0.47, 0.47]) {
+      for (let floor = 0; floor < 5; floor++) {
+        const y = 0.20 + floor * 0.145;
+        for (const x of [-0.25, 0, 0.25]) windowOnZ(z, y + 0.035, x, 0.14, 0.095, 0x7896a5);
+      }
+    }
+    add(0.04, 0.20, 0.04, -0.30, 0.90, -0.24, 0x76645d);
+    add(0.04, 0.20, 0.04, 0.30, 0.90, 0.24, 0x76645d);
   } else if (familyIndex === 3) {
-    add(1.08, 0.07, 1.08, 0, 1.03, 0, 0x8c8a85);
-    for (const z of [-0.34, 0, 0.34]) {
-      add(0.90, 0.22, 0.045, 0, 0.22, z, 0x555b61);
-      add(0.94, 0.025, 0.06, 0, 0.34, z, 0xb0a79a);
+    // Industrial sheds: low broad volume, sawtooth roof, loading doors,
+    // metal cladding, vents and a short exhaust stack.
+    add(1, 0.60, 1, 0, 0.30, 0, 0xb1aaa0);
+    add(0.52, 0.14, 1.02, -0.24, 0.67, 0, 0x777e83, [0, 0, -0.16]);
+    add(0.52, 0.14, 1.02, 0.24, 0.67, 0, 0x92999b, [0, 0, 0.16]);
+    for (const x of [-0.51, 0.51]) {
+      for (const z of [-0.32, 0, 0.32]) {
+        add(0.025, 0.36, 0.23, x, 0.22, z, 0x4c5661);
+        add(0.032, 0.035, 0.26, x * 1.01, 0.405, z, 0xd7b27e);
+      }
     }
-    add(0.12, 0.28, 0.12, -0.30, 1.20, -0.25, 0x686c70);
-    add(0.12, 0.22, 0.12, 0.30, 1.17, 0.25, 0x686c70);
+    for (let band = 0; band < 5; band++) {
+      const y = 0.12 + band * 0.105;
+      add(0.016, 0.012, 0.98, -0.505, y, 0, 0x777d82);
+      add(0.016, 0.012, 0.98, 0.505, y, 0, 0x777d82);
+    }
+    const vent = new THREE.CylinderGeometry(0.055, 0.07, 0.20, 6);
+    parts.push({ geometry: vent, position: [-0.28, 0.84, -0.28], color: 0x555f67 });
+    const vent2 = new THREE.CylinderGeometry(0.045, 0.06, 0.16, 6);
+    parts.push({ geometry: vent2, position: [0.28, 0.82, 0.28], color: 0x626b70 });
   } else {
-    add(0.92, 0.08, 0.92, 0, 1.04, 0, 0xb5a18f);
-    add(0.72, 0.10, 0.72, 0, 1.13, 0, 0x8c7774);
-    add(0.48, 0.13, 0.48, 0, 1.245, 0, 0xc8ae91);
-    add(0.10, 0.28, 0.10, 0, 1.45, 0, 0xd6bd9b);
-    for (const x of [-0.50, 0.50]) {
-      add(0.04, 0.96, 0.04, x, 0.52, -0.48, 0xbda58f);
-      add(0.04, 0.96, 0.04, x, 0.52, 0.48, 0xbda58f);
+    // Art Deco landmark: stepped setbacks, strong vertical pilasters,
+    // symmetrical window bays and a compact illuminated crown.
+    add(1, 0.66, 1, 0, 0.33, 0, 0xd6c2a4);
+    add(0.82, 0.18, 0.82, 0, 0.75, 0, 0xc7ad91);
+    add(0.62, 0.12, 0.62, 0, 0.90, 0, 0xe0c8a7);
+    add(0.30, 0.08, 0.30, 0, 0.98, 0, 0x9e8179);
+    for (const x of [-0.48, 0.48]) {
+      add(0.045, 0.88, 0.045, x, 0.44, 0, 0xf0d9b5);
+      for (let floor = 0; floor < 6; floor++) {
+        const y = 0.15 + floor * 0.12;
+        for (const z of [-0.28, 0, 0.28]) windowOnX(x * 1.02, y, z, 0.12, 0.075, 0x6f8791);
+      }
     }
+    for (const z of [-0.48, 0.48]) {
+      for (let floor = 0; floor < 6; floor++) {
+        const y = 0.15 + floor * 0.12;
+        for (const x of [-0.28, 0, 0.28]) windowOnZ(z, y, x, 0.12, 0.075, 0x6f8791);
+      }
+    }
+    add(0.72, 0.025, 0.72, 0, 0.67, 0, 0x514c58);
   }
-  return mergeParts(parts, 0xc8c8ce);
+
+  const geometry = mergeParts(parts, 0xc8c8ce);
+  // Normalize each authored silhouette to a 0..1 vertical envelope. The
+  // instance Y scale therefore represents its true finished building height.
+  const authoredHeight = geometry.boundingBox.max.y;
+  if (!(authoredHeight > 0)) throw new Error('City building geometry must have positive height');
+  geometry.scale(1, 1 / authoredHeight, 1);
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  geometry.userData.cityBuildingType = CITY_BUILDING_TYPES[familyIndex]?.id || 'unknown';
+  geometry.userData.baseAtZero = Math.abs(geometry.boundingBox.min.y) < 1e-6;
+  return geometry;
+}
+
+function makeCityBuildingMaterial(familyIndex) {
+  const profiles = [
+    { roughness: 0.88, metalness: 0.025, emissive: 0x24131a, emissiveIntensity: 0.16 },
+    { roughness: 0.30, metalness: 0.34, emissive: 0x132b3a, emissiveIntensity: 0.42 },
+    { roughness: 0.92, metalness: 0.015, emissive: 0x21151a, emissiveIntensity: 0.12 },
+    { roughness: 0.76, metalness: 0.16, emissive: 0x1a1b1c, emissiveIntensity: 0.10 },
+    { roughness: 0.68, metalness: 0.075, emissive: 0x251a17, emissiveIntensity: 0.20 }
+  ];
+  const profile = profiles[familyIndex];
+  return new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: profile.roughness,
+    metalness: profile.metalness,
+    emissive: profile.emissive,
+    emissiveIntensity: profile.emissiveIntensity,
+    flatShading: true
+  });
 }
 
 function makeHorizonProfile(id, parent) {
@@ -446,22 +526,19 @@ export class EnvironmentScenery {
     });
     let cityBlocks = null;
     if (definition.id === 'city') {
-      const material = new THREE.MeshStandardMaterial({
-        color: 0xffffff, vertexColors: true, roughness: 0.88,
-        metalness: 0.06, emissive: 0x171321, emissiveIntensity: 0.32,
-        flatShading: true
-      });
-      const familyMeshes = Array.from({ length: 5 }, (_, familyIndex) => {
+      const familyMeshes = Array.from({ length: CITY_BUILDING_TYPES.length }, (_, familyIndex) => {
         const geometry = makeCityBuildingGeometry(familyIndex);
+        const material = makeCityBuildingMaterial(familyIndex);
         const mesh = new THREE.InstancedMesh(geometry, material, CITY_BLOCK_COUNT * 2);
-        mesh.name = 'city-building-family-' + familyIndex;
+        mesh.name = 'city-building-' + CITY_BUILDING_TYPES[familyIndex].id;
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         group.add(mesh);
-        return { geometry, mesh };
+        return { geometry, material, mesh, type: CITY_BUILDING_TYPES[familyIndex] };
       });
       const geometry = familyMeshes[0].geometry;
       const mesh = familyMeshes[0].mesh;
+      const material = familyMeshes[0].material;
       const sidewalkGeometry = new THREE.BoxGeometry(1, 1, 1);
       const sidewalkMaterial = new THREE.MeshStandardMaterial({
         color: 0x656879, roughness: 1, flatShading: true
@@ -474,7 +551,7 @@ export class EnvironmentScenery {
       sidewalks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       group.add(sidewalks);
       cityBlocks = {
-        geometry, material, mesh, familyMeshes,
+        geometry, material, mesh, familyMeshes, buildingTypes: CITY_BUILDING_TYPES,
         sidewalkGeometry, sidewalkMaterial, sidewalks,
         props: Array.from({ length: CITY_BLOCK_COUNT }, (_, slot) => ({
           slot, generation: 0, z: 0
@@ -681,43 +758,56 @@ export class EnvironmentScenery {
     // consistent frontage setback and rotate with the local road tangent.
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex === 0 ? -1 : 1;
-      const instanceIndex = block.slot * 2 + sideIndex;
       const instanceSeed = seed + sideIndex * 104729;
       const randomRange = (range, salt) =>
         range[0] + hash01(instanceSeed + salt) * (range[1] - range[0]);
-      const height = randomRange(district.height, 1);
-      const width = randomRange(district.width, 2);
+      const familyPick = hash01(instanceSeed + 41);
+      const familyWeights = district.familyWeights;
+      const familyTotal = familyWeights.reduce((sum, weight) => sum + weight, 0);
+      let familyRoll = familyPick * familyTotal;
+      let familyIndex = familyWeights.length - 1;
+      for (let candidate = 0; candidate < familyWeights.length; candidate++) {
+        familyRoll -= familyWeights[candidate];
+        if (familyRoll <= 0) {
+          familyIndex = candidate;
+          break;
+        }
+      }
+      const buildingType = CITY_BUILDING_TYPES[familyIndex];
+      const height = randomRange(district.height, 1) * buildingType.heightScale;
+      const width = randomRange(district.width, 2) * buildingType.widthScale;
       const frontage = randomRange(district.length, 3);
+      const familyGeometry = city.familyMeshes[familyIndex].geometry;
+      const lateralHalfExtent = Math.max(
+        Math.abs(familyGeometry.boundingBox.min.x),
+        Math.abs(familyGeometry.boundingBox.max.x)
+      );
       const offset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
-        CITY_SIDEWALK_WIDTH + width / 2;
+        CITY_SIDEWALK_WIDTH + width * lateralHalfExtent + 0.75;
 
-      const familyIndex = Math.floor(hash01(instanceSeed + 41) * city.familyMeshes.length);
       block.familyIndices ||= [];
       block.familyIndices[sideIndex] = familyIndex;
       const buildingX = point.x + side * normalX * offset;
       const buildingZ = block.z + side * normalZ * offset;
+      const buildingGroundY = point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
       const color = new THREE.Color(
         district.palette[Math.floor(hash01(instanceSeed + 5) * district.palette.length)]
       );
-      for (let family = 0; family < city.familyMeshes.length; family++) {
-        const familyMesh = city.familyMeshes[family].mesh;
-        if (family === familyIndex) {
-          // The shared building kit is bottom-origin (local Y 0..1).
-          // Position its local base directly on the road-following ground.
-          this.dummy.position.set(buildingX, point.y, buildingZ);
-          this.dummy.rotation.set(0, yaw, 0);
-          this.dummy.scale.set(width, height, frontage);
-          this.dummy.updateMatrix();
-          familyMesh.setMatrixAt(instanceIndex, this.dummy.matrix);
-          familyMesh.setColorAt(instanceIndex, color);
-        } else {
-          this.dummy.position.set(buildingX, point.y - 100, buildingZ);
-          this.dummy.rotation.set(0, yaw, 0);
-          this.dummy.scale.set(HIDDEN_SCALE, HIDDEN_SCALE, HIDDEN_SCALE);
-          this.dummy.updateMatrix();
-          familyMesh.setMatrixAt(instanceIndex, this.dummy.matrix);
-        }
-      }
+      // Store only active instance data. The family meshes are compacted into
+      // dense per-type ranges after recycling, avoiding hundreds of tiny hidden
+      // instances being submitted to the GPU for every architectural family.
+      block.instances ||= [];
+      block.instances[sideIndex] = {
+        familyIndex,
+        x: buildingX,
+        y: buildingGroundY,
+        z: buildingZ,
+        yaw,
+        width,
+        height,
+        frontage,
+        color
+      };
 
       const sidewalkOffset = CONFIG.ROAD.BARRIER_CENTER +
         CONFIG.ROAD.BARRIER_THICKNESS / 2 + CITY_SIDEWALK_WIDTH / 2;
@@ -729,7 +819,33 @@ export class EnvironmentScenery {
       this.dummy.rotation.set(0, yaw, 0);
       this.dummy.scale.set(CITY_SIDEWALK_WIDTH, 0.18, this.ringLength / CITY_BLOCK_COUNT);
       this.dummy.updateMatrix();
-      city.sidewalks.setMatrixAt(instanceIndex, this.dummy.matrix);
+      city.sidewalks.setMatrixAt(block.slot * 2 + sideIndex, this.dummy.matrix);
+    }
+  }
+
+  rebuildCityFamilyInstances(city) {
+    const counts = new Uint16Array(city.familyMeshes.length);
+    for (const block of city.props) {
+      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+        const instance = block.instances?.[sideIndex];
+        if (!instance) continue;
+        const family = city.familyMeshes[instance.familyIndex];
+        const instanceIndex = counts[instance.familyIndex]++;
+        this.dummy.position.set(instance.x, instance.y, instance.z);
+        this.dummy.rotation.set(0, instance.yaw, 0);
+        this.dummy.scale.set(instance.width, instance.height, instance.frontage);
+        this.dummy.updateMatrix();
+        family.mesh.setMatrixAt(instanceIndex, this.dummy.matrix);
+        family.mesh.setColorAt(instanceIndex, instance.color);
+        instance.instanceIndex = instanceIndex;
+      }
+    }
+
+    for (let familyIndex = 0; familyIndex < city.familyMeshes.length; familyIndex++) {
+      const mesh = city.familyMeshes[familyIndex].mesh;
+      mesh.count = counts[familyIndex];
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 
@@ -762,10 +878,7 @@ export class EnvironmentScenery {
       }
     }
     if (changed) {
-      for (const family of city.familyMeshes) {
-        family.mesh.instanceMatrix.needsUpdate = true;
-        if (family.mesh.instanceColor) family.mesh.instanceColor.needsUpdate = true;
-      }
+      this.rebuildCityFamilyInstances(city);
       city.sidewalks.instanceMatrix.needsUpdate = true;
     }
   }
@@ -950,9 +1063,9 @@ export class EnvironmentScenery {
           environment.group.remove(family.mesh);
           family.mesh.dispose();
           family.geometry.dispose();
+          family.material.dispose();
         }
         environment.group.remove(city.sidewalks);
-        city.material.dispose();
         city.sidewalks.dispose();
         city.sidewalkGeometry.dispose();
         city.sidewalkMaterial.dispose();
