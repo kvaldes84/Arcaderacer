@@ -180,8 +180,14 @@ assert.ok(cityRockField.userData.roadPiece.obstacles.every(obstacle =>
 const cityNarrowBridge = createNarrowBridgePiece({ metrics, seed: 95, theme: 'city' });
 assert.ok(cityNarrowBridge.children.some(child =>
   child.name === 'bump-jump-urban-excavation'));
-assert.ok(cityNarrowBridge.children.some(child =>
-  child.name === 'bump-jump-city-concrete-barrier'));
+const cityLaneBarriers = cityNarrowBridge.children.filter(child =>
+  child.name === 'bump-jump-city-concrete-barrier');
+assert.equal(cityLaneBarriers.length, 2);
+for (const barrier of cityLaneBarriers) {
+  assert.ok(Math.abs(barrier.position.x) - 0.25 >
+    cityNarrowBridge.userData.roadPiece.bridgeWidth / 2 + 0.7,
+    'temporary barriers stay outside the vehicle-safe lane-diversion deck');
+}
 assert.equal(cityNarrowBridge.children.some(child =>
   child.name === 'bump-jump-road-hazard-water'), false);
 
