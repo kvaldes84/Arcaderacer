@@ -353,13 +353,14 @@ function createCityLaneBarriers(group, centerX, width, startZ, endZ) {
     color: 0xe5a33e, roughness: 0.82, flatShading: true
   });
   for (const side of [-1, 1]) {
-    const x = centerX + side * (width / 2 + 0.36);
+    // Keep the barrier fully outside the vehicle-safe deck envelope.
+    const x = centerX + side * (width / 2 + 1.20);
     const barrier = addMesh(group,
-      new THREE.BoxGeometry(0.62, 0.88, depth),
+      new THREE.BoxGeometry(0.50, 0.88, depth),
       barrierMaterial, x, 0.44, (startZ + endZ) / 2);
     barrier.name = 'bump-jump-city-concrete-barrier';
     const stripe = addMesh(group,
-      new THREE.BoxGeometry(0.66, 0.18, depth),
+      new THREE.BoxGeometry(0.54, 0.18, depth),
       stripeMaterial, x, 0.73, (startZ + endZ) / 2);
     stripe.name = 'bump-jump-city-barrier-marking';
   }
@@ -593,6 +594,8 @@ export function createNarrowBridgePiece({
   const { group, warningGroup } = makeHazardGroup(
     'bump-jump-narrow-bridge-piece', roadWidth, 'bridge', theme
   );
+  // In City, this existing narrow-deck encounter becomes a temporary lane
+  // diversion around damaged street infrastructure, not a bridge or tunnel.
   if (theme === 'city') {
     createUrbanExcavation(group, roadWidth, bridgeStartZ - 8, bridgeEndZ + 8, {
       width: roadWidth + 18, y: -0.90
