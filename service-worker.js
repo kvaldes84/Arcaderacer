@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neon-run-shell-v52';
+const CACHE_NAME = 'neon-run-shell-v53';
 const APP_SHELL = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then(response => {
+    event.respondWith(fetch(request, { cache: 'no-store' }).then(response => {
       if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put('./index.html', response.clone()));
       return response;
     }).catch(() => caches.match('./index.html')));
@@ -37,7 +37,7 @@ self.addEventListener('fetch', event => {
   // JavaScript modules must refresh after a Pages deployment. Keep an offline
   // copy, but prefer the network so an unchanged cache name cannot pin old game code.
   if (request.destination === 'script') {
-    event.respondWith(fetch(request).then(response => {
+    event.respondWith(fetch(request, { cache: 'no-store' }).then(response => {
       if (response.ok && response.type === 'basic') {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
