@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from '../src/config.js';
+import { BumpJumpRoadSystem } from '../src/bump-jump/BumpJumpRoadSystem.js';
 import {
   createOpenRoadPiece,
   createRockFieldPiece,
@@ -203,6 +204,24 @@ for (const cityPiece of [cityWashedRoad, cityWashedBridge, cityLinkedJumps]) {
 assert.equal(cityWashedRoad.userData.roadPiece.type, 'washedOutRoad');
 assert.equal(cityWashedBridge.userData.roadPiece.type, 'washedOutBridge');
 assert.equal(cityLinkedJumps.userData.roadPiece.type, 'linkedBridgeJumps');
+
+// Integration check: the selected City environment reaches the live B&J planner.
+const cityEnvironmentIndex = CONFIG.ENVIRONMENTS.findIndex(environment =>
+  environment.name === 'CITY'
+);
+assert.ok(cityEnvironmentIndex >= 0, 'City environment exists');
+const cityRoadSystem = new BumpJumpRoadSystem(new THREE.Scene());
+cityRoadSystem.reset(0x51a7e, cityEnvironmentIndex);
+cityRoadSystem.planAhead(20000);
+assert.equal(cityRoadSystem.environmentIndex, cityEnvironmentIndex);
+assert.equal(cityRoadSystem.theme, 'city');
+assert.ok(cityRoadSystem.pieces.length > 0, 'City road planner schedules hazards');
+assert.ok(cityRoadSystem.pieces.some(piece => piece.group.children.some(child =>
+  child.name === 'bump-jump-urban-excavation' ||
+  child.name === 'bump-jump-city-work-zone-obstacles' ||
+  child.name === 'bump-jump-city-concrete-barrier'
+)), 'live City hazards use the City visual profile');
+cityRoadSystem.clear();
 
 const seededA = createSeededRandom(123);
 const seededB = createSeededRandom(123);
