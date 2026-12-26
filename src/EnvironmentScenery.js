@@ -758,7 +758,6 @@ export class EnvironmentScenery {
     // consistent frontage setback and rotate with the local road tangent.
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex === 0 ? -1 : 1;
-      const instanceIndex = block.slot * 2 + sideIndex;
       const instanceSeed = seed + sideIndex * 104729;
       const randomRange = (range, salt) =>
         range[0] + hash01(instanceSeed + salt) * (range[1] - range[0]);
