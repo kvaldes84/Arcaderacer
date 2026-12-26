@@ -253,10 +253,12 @@ export class BumpJumpRoadSystem {
     this.lastOccurrenceByType = new Map();
   }
 
-  reset(seed = 1) {
+  reset(seed = 1, environmentIndex = 0) {
     this.clear();
     this.resetState();
     this.seed = (Number(seed) >>> 0) || 1;
+    this.environmentIndex = Number.isInteger(environmentIndex) ? environmentIndex : 0;
+    this.theme = this.environmentIndex === 3 ? 'city' : 'default';
     this.random = createSeededRandom(this.seed);
     this.metrics = getBumpJumpRoadRuntimeMetrics();
 
@@ -291,7 +293,8 @@ export class BumpJumpRoadSystem {
       random: this.random,
       roadWidth: CONFIG.ROAD.WIDTH,
       carWidth: CONFIG.TIME.CAR_WIDTH,
-      laneWidth: Math.abs(CONFIG.TRAFFIC.LANES[1] - CONFIG.TRAFFIC.LANES[0])
+      laneWidth: Math.abs(CONFIG.TRAFFIC.LANES[1] - CONFIG.TRAFFIC.LANES[0]),
+      theme: this.theme
     };
     if (type === 'rockField') return createRockFieldPiece(options);
     if (type === 'narrowBridge') return createNarrowBridgePiece(options);
