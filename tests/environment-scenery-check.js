@@ -27,7 +27,7 @@ const expectedArchetypes = [
   ['palm', 'dune', 'coastal-rock'],
   ['cactus', 'mesa', 'dry-shrub'],
   ['pine', 'forest-rock', 'stump'],
-  ['streetlight'],
+  ['city-streetlight'],
   ['snow-pine', 'snowbank', 'ice-rock']
 ];
 
@@ -164,6 +164,7 @@ for (const prop of scenery.props) {
 scenery.setEnvironment(3, 0);
 const city = scenery.environments[3];
 assert.equal(city.cityBlocks.mesh.count, 320, 'city renders a matched building pair for every recycled frontage slot');
+assert.equal(city.cityBlocks.sidewalks.count, 320, 'both city streets have continuous instanced sidewalk strips');
 assert.equal(city.group.visible, true, 'city building layer is visible with the city environment');
 const cityHorizon = scenery.horizonProfiles[3].children[0];
 const cityBuildingMatrix = new THREE.Matrix4();
@@ -206,6 +207,20 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   assert.ok(Math.abs(worldBottom - cityRoadPoint.y) < 1e-3,
     'both city building rows rest on the terrain ground line');
 }
+for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+  const sidewalkMatrix = new THREE.Matrix4();
+  city.cityBlocks.sidewalks.getMatrixAt(sideIndex, sidewalkMatrix);
+  const sidewalkWidth = Math.hypot(
+    sidewalkMatrix.elements[0], sidewalkMatrix.elements[1], sidewalkMatrix.elements[2]
+  );
+  const sidewalkOffset = Math.abs(
+    (sidewalkMatrix.elements[12] - cityRoadPoint.x) * cityNormalX +
+    (sidewalkMatrix.elements[14] - firstCityBlockZ) * cityNormalZ
+  );
+  assert.ok(Math.abs(sidewalkWidth - 3.2) < 1e-3 &&
+    Math.abs(sidewalkOffset - (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.6)) < 1e-3,
+    'sidewalk strips fill the planned road-to-building frontage setback');
+}
 const nextFrontage = new THREE.Matrix4();
 city.cityBlocks.mesh.getMatrixAt(2, nextFrontage);
 const frontageLength = Math.hypot(nextFrontage.elements[8], nextFrontage.elements[9], nextFrontage.elements[10]);
@@ -234,6 +249,9 @@ for (const prop of scenery.props) {
   assert.ok(Math.abs(matrix.elements[12] - expectedX) < 1e-3 &&
     Math.abs(matrix.elements[14] - expectedZ) < 1e-3,
     'city streetlights follow the curved road normal rather than world X');
+  assert.ok(prop.offset >= CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 &&
+    prop.offset <= CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2,
+    'city streetlight bases remain inside the sidewalk strip');
 }
 scenery.update(firstCityBlockZ + 101, 3);
 assert.ok(city.cityBlocks.props[0].z > firstCityBlockZ,
