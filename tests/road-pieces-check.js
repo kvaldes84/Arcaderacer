@@ -164,6 +164,40 @@ assert.ok(linkedJumps.children.some(child =>
 assert.ok(linkedJumps.children.some(child =>
   child.name === 'bump-jump-road-warning-signs'));
 
+// City profile: urban construction/utility visuals replace wilderness assets,
+// while preserving the same hazard metadata and legal geometry.
+const cityRockField = createRockFieldPiece({ ...options, theme: 'city' });
+const cityObstacleMesh = cityRockField.children.find(child =>
+  child.name === 'bump-jump-city-work-zone-obstacles');
+assert.ok(cityObstacleMesh instanceof THREE.InstancedMesh);
+assert.equal(cityObstacleMesh.geometry.type, 'BoxGeometry');
+assert.equal(cityRockField.userData.roadPiece.type, 'rockField',
+  'City presentation does not change the collision hazard type');
+assert.ok(cityRockField.userData.roadPiece.obstacles.every(obstacle =>
+  obstacle.heightScale >= 0.42 && obstacle.heightScale <= 0.62
+));
+
+const cityNarrowBridge = createNarrowBridgePiece({ metrics, seed: 95, theme: 'city' });
+assert.ok(cityNarrowBridge.children.some(child =>
+  child.name === 'bump-jump-urban-excavation'));
+assert.ok(cityNarrowBridge.children.some(child =>
+  child.name === 'bump-jump-city-concrete-barrier'));
+assert.equal(cityNarrowBridge.children.some(child =>
+  child.name === 'bump-jump-road-hazard-water'), false);
+
+const cityWashedRoad = createWashedOutRoadPiece({ metrics, seed: 96, theme: 'city' });
+const cityWashedBridge = createWashedOutBridgePiece({ metrics, seed: 97, theme: 'city' });
+const cityLinkedJumps = createLinkedBridgeJumpsPiece({ metrics, seed: 98, theme: 'city' });
+for (const cityPiece of [cityWashedRoad, cityWashedBridge, cityLinkedJumps]) {
+  assert.ok(cityPiece.children.some(child =>
+    child.name === 'bump-jump-urban-excavation'));
+  assert.equal(cityPiece.children.some(child =>
+    child.name === 'bump-jump-road-hazard-water'), false);
+}
+assert.equal(cityWashedRoad.userData.roadPiece.type, 'washedOutRoad');
+assert.equal(cityWashedBridge.userData.roadPiece.type, 'washedOutBridge');
+assert.equal(cityLinkedJumps.userData.roadPiece.type, 'linkedBridgeJumps');
+
 const seededA = createSeededRandom(123);
 const seededB = createSeededRandom(123);
 assert.deepEqual(
