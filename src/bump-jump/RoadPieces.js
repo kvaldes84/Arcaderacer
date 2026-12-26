@@ -12,6 +12,8 @@ const ROAD_MARK_COLOR = 0xf7f0df;
 const GUIDE_COLOR = 0x39e4d2;
 const ROCK_PALETTE = Object.freeze([0xd86b3f, 0xc75a34, 0xe18a49, 0x94513b, 0xf0a75a]);
 const CITY_WORK_PALETTE = Object.freeze([0x747d86, 0x9aa2a8, 0xe3a33e, 0xf0e6cf, 0x4c5963]);
+const CITY_CARGO_PALETTE = Object.freeze([0x9b6c3f, 0xb8834b, 0xd09a5d, 0x805b3c]);
+const CITY_VEHICLE_PALETTE = Object.freeze([0x3d79a8, 0xb94e45, 0xd8d8d1, 0x566b78]);
 
 const positive = (value, name) => {
   if (!Number.isFinite(value) || value <= 0) {
@@ -266,6 +268,136 @@ function createRockInstances(group, obstacles, theme = 'default') {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   group.add(mesh);
   return mesh;
+}
+
+
+function createCityObstacleInstances(group, obstacles) {
+  const cityGroup = new THREE.Group();
+  cityGroup.name = 'bump-jump-city-incident-and-cargo-obstacles';
+  group.add(cityGroup);
+
+  const buckets = {
+    barrier: obstacles.filter(item => item.kind === 'barrier'),
+    cargo: obstacles.filter(item => item.kind === 'cargo'),
+    vehicle: obstacles.filter(item => item.kind === 'vehicle')
+  };
+  const makeInstances = (name, geometry, material, count) => {
+    if (!count) return null;
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    mesh.name = name;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    cityGroup.add(mesh);
+    return mesh;
+  };
+  const write = (mesh, index, item, position, scale, rotation, color) => {
+    const dummy = new THREE.Object3D();
+    dummy.position.copy(position);
+    dummy.scale.copy(scale);
+    dummy.rotation.copy(rotation);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index, dummy.matrix);
+    if (color != null) mesh.setColorAt(index, new THREE.Color(color));
+  };
+  const makeMaterial = () => new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.9, metalness: 0.02, flatShading: true
+  });
+
+  // Construction barriers: the collision envelope remains the existing
+  // circular obstacle radius; the visible blocks fit entirely inside it.
+  const barrierGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const barriers = makeInstances(
+    'bump-jump-city-concrete-barriers', barrierGeometry, makeMaterial(),
+    buckets.barrier.length
+  );
+  const stripeGeometry = new THREE.BoxGeometry(1, 0.14, 1);
+  const stripes = makeInstances(
+    'bump-jump-city-barrier-stripes', stripeGeometry, makeMaterial(),
+    buckets.barrier.length
+  );
+  buckets.barrier.forEach((item, index) => {
+    const height = item.radius * item.heightScale * 2;
+    const rotation = new THREE.Euler(0, item.rotationY, 0);
+    write(barriers, index, item,
+      new THREE.Vector3(item.x, height / 2 + 0.04, item.z),
+      new THREE.Vector3(item.radius * 1.7, height, item.radius * 0.7),
+      rotation, item.color);
+    write(stripes, index, item,
+      new THREE.Vector3(item.x, height * 0.70 + 0.04, item.z),
+      new THREE.Vector3(item.radius * 1.68, 1, item.radius * 0.68),
+      rotation, 0xe5a33e);
+  });
+  if (barriers) barriers.instanceMatrix.needsUpdate = true;
+  if (barriers?.instanceColor) barriers.instanceColor.needsUpdate = true;
+  if (stripes) stripes.instanceMatrix.needsUpdate = true;
+  if (stripes?.instanceColor) stripes.instanceColor.needsUpdate = true;
+
+  // Commercial cargo spill: low-poly pallet/crate blocks use warm timber tones.
+  const cargo = makeInstances(
+    'bump-jump-city-cargo-crates', new THREE.BoxGeometry(1, 1, 1),
+    makeMaterial(), buckets.cargo.length
+  );
+  buckets.cargo.forEach((item, index) => {
+    const height = item.radius * item.heightScale * 2;
+    write(cargo, index, item,
+      new THREE.Vector3(item.x, height / 2 + 0.04, item.z),
+      new THREE.Vector3(item.radius * 1.3, height, item.radius * 1.3),
+      new THREE.Euler(0, item.rotationY, 0), item.color);
+  });
+  if (cargo) cargo.instanceMatrix.needsUpdate = true;
+  if (cargo?.instanceColor) cargo.instanceColor.needsUpdate = true;
+
+  // Disabled urban vehicles: separate instanced body, cabin and wheels keep
+  // the silhouette readable without allocating a unique mesh per vehicle.
+  const vehicleBody = makeInstances(
+    'bump-jump-city-incident-vehicle-bodies', new THREE.BoxGeometry(1, 1, 1),
+    makeMaterial(), buckets.vehicle.length
+  );
+  const vehicleCabin = makeInstances(
+    'bump-jump-city-incident-vehicle-cabins', new THREE.BoxGeometry(1, 1, 1),
+    makeMaterial(), buckets.vehicle.length
+  );
+  const wheels = makeInstances(
+    'bump-jump-city-incident-vehicle-wheels',
+    new THREE.CylinderGeometry(0.22, 0.22, 0.18, 8),
+    new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 1, flatShading: true }),
+    buckets.vehicle.length * 4
+  );
+  buckets.vehicle.forEach((item, index) => {
+    const height = item.radius * item.heightScale * 2;
+    const bodyHeight = height * 0.62;
+    const cabinHeight = height * 0.38;
+    const yaw = item.rotationY;
+    write(vehicleBody, index, item,
+      new THREE.Vector3(item.x, bodyHeight / 2 + 0.04, item.z),
+      new THREE.Vector3(item.radius * 1.2, bodyHeight, item.radius * 1.4),
+      new THREE.Euler(0, yaw, 0), item.color);
+    write(vehicleCabin, index, item,
+      new THREE.Vector3(item.x, bodyHeight + cabinHeight / 2 + 0.04, item.z - 0.08),
+      new THREE.Vector3(item.radius * 0.9, cabinHeight, item.radius * 0.72),
+      new THREE.Euler(0, yaw, 0), 0x35434d);
+    let wheelIndex = index * 4;
+    for (const side of [-1, 1]) {
+      for (const axle of [-1, 1]) {
+        const wheelPosition = new THREE.Vector3(
+          item.x + side * item.radius * 0.52,
+          0.24,
+          item.z + axle * item.radius * 0.45
+        );
+        write(wheels, wheelIndex++, item, wheelPosition,
+          new THREE.Vector3(1, 1, 1),
+          new THREE.Euler(0, yaw, Math.PI / 2), null);
+      }
+    }
+  });
+  if (vehicleBody) vehicleBody.instanceMatrix.needsUpdate = true;
+  if (vehicleBody?.instanceColor) vehicleBody.instanceColor.needsUpdate = true;
+  if (vehicleCabin) vehicleCabin.instanceMatrix.needsUpdate = true;
+  if (vehicleCabin?.instanceColor) vehicleCabin.instanceColor.needsUpdate = true;
+  if (wheels) wheels.instanceMatrix.needsUpdate = true;
+
+  return cityGroup;
 }
 
 function createClearPathGuides(group, points, clearWidth, roadWidth, theme = 'default') {
@@ -962,14 +1094,21 @@ export function createRockFieldPiece({
         rotationX: uniformBetween(rng, -0.18, 0.18),
         rotationY: uniformBetween(rng, 0, Math.PI * 2),
         rotationZ: uniformBetween(rng, -0.18, 0.18),
-        color: (theme === 'city' ? CITY_WORK_PALETTE : ROCK_PALETTE)[
-          Math.floor(rng() * (theme === 'city' ? CITY_WORK_PALETTE : ROCK_PALETTE).length)
-        ]
+        kind: theme === 'city'
+          ? ['barrier', 'cargo', 'vehicle'][Math.floor(rng() * 3)]
+          : 'rock',
+        color: theme === 'city'
+          ? (rng() < 0.42 ? CITY_WORK_PALETTE : rng() < 0.55 ? CITY_CARGO_PALETTE : CITY_VEHICLE_PALETTE)[
+              Math.floor(rng() * (rng() < 0.42 ? CITY_WORK_PALETTE : rng() < 0.55 ? CITY_CARGO_PALETTE : CITY_VEHICLE_PALETTE).length)
+            ]
+          : ROCK_PALETTE[Math.floor(rng() * ROCK_PALETTE.length)]
       });
     }
   }
 
-  const obstacleMesh = createRockInstances(group, obstacles, theme);
+  const obstacleMesh = theme === 'city'
+    ? createCityObstacleInstances(group, obstacles)
+    : createRockInstances(group, obstacles);
   const clearGuides = createClearPathGuides(
     group, clearPath, safeClearWidth, roadWidth, theme
   );
