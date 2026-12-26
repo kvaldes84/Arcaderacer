@@ -549,7 +549,8 @@ function makeHazardGroup(name, roadWidth, warningStyle, theme = 'default') {
   const group = new THREE.Group();
   group.name = name;
   const cityStyle = theme === 'city'
-    ? (warningStyle === 'gap' ? 'utility' : warningStyle === 'rock' ? 'construction' : warningStyle)
+    ? (warningStyle === 'gap' ? 'utility' :
+      (warningStyle === 'rock' || warningStyle === 'bridge') ? 'construction' : warningStyle)
     : warningStyle;
   const warningGroup = createRoadWarningGroup(group, roadWidth, cityStyle);
   return { group, warningGroup };
