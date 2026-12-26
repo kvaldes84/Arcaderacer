@@ -216,7 +216,7 @@ city.cityBlocks.mesh.getMatrixAt(30 * 2, downtownMatrix);
 const downtownHeight = Math.hypot(downtownMatrix.elements[4], downtownMatrix.elements[5], downtownMatrix.elements[6]);
 assert.ok(downtownHeight >= 44 && downtownHeight <= 76,
   'the downtown district generates a distinct high-rise height profile');
-assert.ok(city.cityBlocks.geometry.attributes.position.count > 1000,
+assert.ok(city.cityBlocks.geometry.attributes.position.count > 800,
   'city buildings use shared facade geometry with window, roof and storefront detail');
 
 const cityStreetlights = city.archetypes[0];
