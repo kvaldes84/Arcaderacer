@@ -710,7 +710,8 @@ export class Game {
   }
 
   startBumpJump() {
-    // Bump & Jump remains on the original base path and dedicated hazard geometry.
+    // Bump & Jump keeps its dedicated road and hazard systems; Forest may activate
+    // its separate mountain elevation provider without using Cup/Endless patterns.
     clearRoadPatternPath();
     this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     this.activeMode = 'BUMP_JUMP';
