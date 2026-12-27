@@ -28,18 +28,18 @@
 
 ## Milestones
 1. Baseline and architecture review — complete.
-2. Elevation provider and mathematical regression tests — implemented; automated validation pending.
+2. Elevation provider and mathematical regression tests — complete; automated validation passed.
 3. Road, terrain, and vehicle integration — complete.
 4. Existing hazard compatibility and full hazard regression — complete.
 5. Camera, performance, and cross-mode regression — automated checks passed; production visual/performance review awaits user verification.
 6. Browser acceptance — complete in desktop and mobile Chromium; user live gameplay verification pending.
-7. Release and production verification — pending user live gate.
+7. Release and production deployment — complete; GitHub Pages deployment succeeded. Final production gameplay verification is pending user testing.
 
 ## Test status
 - Automated baseline: passed on current main via the recorded Actions runs above.
 - Browser baseline: Chromium Cup smoke test passed on current main.
 - Physical-device baseline: not independently tested in this session.
-- User live test: not yet performed for this feature.
+- User live test: pending; user must verify production gameplay on a real device/browser.
 
 ## Change record
 - No gameplay source changes have been made at baseline.
@@ -63,3 +63,12 @@
 - Added a bounded four-cycle profile cache and removed cache-order mutation from every sample. Profile generation occurs once per cycle; normal sampling uses cached typed arrays and Hermite math without per-frame profile reconstruction.
 - Playwright browser smoke has passed on the desktop Forest Bump & Jump launch, mobile Forest Bump & Jump launch, and mobile Snow Bump & Jump launch. It also continues to launch Cup and Endless and reports no uncaught runtime errors.
 - Self-audit: the provider remains isolated to Bump & Jump Forest. Cup/Endless continue to use their existing road-pattern path; Bump & Jump non-Forest retains legacy elevation. The earlier legacy fallback regression was fixed and the full suite passed afterward.
+
+
+### Milestone 7 — Release and deployment
+- Pull request #193 merged into main on 2026-12-27 as merge commit `b50b6cc3f2c367a60c4d385ca6af186c1141fb5f`.
+- Final pull-request checks passed on the final reviewed head: source validation and app/game validation (runs 52170036615 and 52170036649).
+- Post-merge main-branch source validation and app/game validation both passed (runs 52170282994 and 52170282993).
+- GitHub Pages build and deployment succeeded (run 52170281477). No Cloudflare services or leaderboard configuration were changed.
+- Production URL: https://kvaldes84.github.io/Arcaderacer/
+- Remaining acceptance gate: user gameplay verification of Bump & Jump Forest on the deployed production build, including grade feel, road/terrain alignment, hazard visibility and bridge-jump fairness, normal jump/camera behavior, and a non-Forest Bump & Jump control run.
