@@ -387,6 +387,7 @@ export class SnowComposition {
       slot.generation = Math.floor(distance / this.ringLength);
       this.placeLakeSlot(slot);
     }
+    this.nextLakeIndex = 0;
     this.lakeMesh.instanceMatrix.needsUpdate = true;
     this.lakeRimMesh.instanceMatrix.needsUpdate = true;
     if (this.lakeMesh.instanceColor) this.lakeMesh.instanceColor.needsUpdate = true;
