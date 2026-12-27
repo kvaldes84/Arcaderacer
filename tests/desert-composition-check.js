@@ -78,7 +78,6 @@ for (const layer of Object.values(composition.layers)) {
         layer.key + '/' + active.entry.id + ' full geometry footprint clears the road boundary');
       assert.ok(Math.abs(active.position.y - (roadPoint.y + .025)) < 1e-4,
         layer.key + '/' + active.entry.id + ' rests on the local road-height datum');
-      if (activeTotal === 1) active.matrix.decompose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3());
     }
   }
 }
