@@ -14,6 +14,19 @@ const forest = new ForestComposition(scene, getRoadPoint);
 assert.equal(forest.group.visible, false, 'forest composition starts hidden until Forest is selected');
 assert.deepEqual(Object.keys(forest.layers), ['trees', 'understory', 'floor'],
   'forest is composed from distinct canopy, mid-story and forest-floor layers');
+assert.equal(forest.getCompositionProfile(0).fromId, 'old-growth',
+  'the forest begins in a mature old-growth composition');
+assert.equal(forest.getCompositionProfile(760).fromId, 'shaded-ravine',
+  'composition profiles progress into shaded ravines');
+assert.equal(forest.getCompositionProfile(1500).fromId, 'open-woodland',
+  'composition profiles include open woodland clearings');
+assert.equal(forest.getCompositionProfile(2250).fromId, 'mountain-slope',
+  'composition profiles include higher mountain slopes');
+assert.equal(forest.getCompositionProfile(3000).fromId, 'regrowth',
+  'composition profiles include younger regrowth zones');
+const profileTransition = forest.getCompositionProfile(720 * 0.82);
+assert.ok(profileTransition.blend > 0 && profileTransition.blend < 1,
+  'forest composition transitions gradually rather than switching abruptly');
 assert.equal(forest.layers.trees.meshes.length, 3,
   'canopy contains conifer, broadleaf and dead-snag silhouettes');
 assert.equal(forest.layers.understory.meshes.length, 2,
