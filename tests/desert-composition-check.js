@@ -1,1 +1,115 @@
-import assert from 'node:assert/strict';import * as THREE from '../vendor/three.module.js';import{DesertComposition,DESERT_COMPOSITION_PROFILES}from'../src/DesertComposition.js';import{EnvironmentScenery}from'../src/EnvironmentScenery.js';const scene=new THREE.Scene();const road=(z,l=0)=>{const yaw=Math.atan2(Math.sin((z+3)*.001)*12-Math.sin((z-3)*.001)*12,6);return{x:Math.sin(z*.001)*12+Math.cos(yaw)*l,y:Math.sin(z*.002)*2,z:z-Math.sin(yaw)*l};};const d=new DesertComposition(scene,road,3420);assert.deepEqual(DESERT_COMPOSITION_PROFILES.map(p=>p.id),['open-mesa-country','canyon-passages','rocky-plateaus','desert-settlement','dry-valley']);assert.deepEqual(Object.keys(d.layers),['geology','vegetation','human']);for(const p of DESERT_COMPOSITION_PROFILES)for(const key of ['geology','vegetation','human'])assert.ok(Math.abs(p[key].reduce((sum,w)=>sum+w,0)-1)<1e-6,key+' weights are normalized');for(let i=0;i<5;i++)assert.equal(d.getCompositionProfile(i*620).fromId,DESERT_COMPOSITION_PROFILES[i].id);assert.ok(d.getCompositionProfile(496).blend>0&&d.getCompositionProfile(496).blend<1);const canyon=d.getCompositionProfile(620);assert.ok(canyon.geology[5]>.39&&canyon.geologyOffset[0]===48,'canyon passages prioritize near-road wall formations');for(const l of Object.values(d.layers)){for(const e of l.meshes){assert.ok(e.geometry.attributes.position.count>0&&e.geometry.userData.baseAtZero);assert.equal(e.mesh.count,l.stations*2);}let active=0;for(const s of l.slots)for(let side=0;side<2;side++){const i=s.slot*2+side;for(const e of l.meshes){const m=new THREE.Matrix4();e.mesh.getMatrixAt(i,m);if(Math.hypot(m.elements[0],m.elements[1],m.elements[2])>.01){active++;assert.ok(Math.abs(m.elements[13]-(Math.sin(s.z*.002)*2+.025))<1e-4);const roadPoint=road(s.z);const range=l.key==='geology'?d.getCompositionProfile(s.z).geologyOffset:l.offset;const offset=Math.hypot(m.elements[12]-roadPoint.x,m.elements[14]-s.z);assert.ok(offset>=range[0]-1&&offset<=range[1]+1,l.key+' placement respects its regional clearance band');break;}}}assert.ok(active>0,'each composition layer produces active roadside instances');}const reference=new THREE.Matrix4();d.layers.geology.meshes[0].mesh.getMatrixAt(0,reference);const referenceElements=reference.elements.slice();const snap=Object.values(d.layers).flatMap(l=>l.slots.map(s=>[s.z,s.generation]));d.update(240);d.update(3420*4+250);for(const l of Object.values(d.layers))assert.ok(l.slots.every(s=>s.z>=d.distance-100),'long-run recycling keeps every fixed slot ahead of the player');d.reset(0);assert.deepEqual(Object.values(d.layers).flatMap(l=>l.slots.map(s=>[s.z,s.generation])),snap);const repeated=new THREE.Matrix4();d.layers.geology.meshes[0].mesh.getMatrixAt(0,repeated);assert.deepEqual(repeated.elements,referenceElements,'same-seed reset reproduces exact instance transforms');d.dispose();const s=new THREE.Scene(),h=new THREE.Group();s.add(h);const e=new EnvironmentScenery(s,road,h);assert.equal(e.horizonProfiles[1].children.length,3,'Desert horizon uses three distinct depth bands');assert.deepEqual(e.horizonProfiles[1].children.map(layer=>layer.count),[11,15,19]);e.setEnvironment(1,0);assert.equal(e.desertComposition.group.visible,true);assert.ok(e.environments[1].archetypes.every(a=>!a.mesh.visible));e.setEnvironment(2,1000);assert.equal(e.desertComposition.group.visible,false);assert.equal(e.forestComposition.group.visible,true);e.dispose();console.log('Desert composition checks passed.');
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from '../src/config.js';
+import { DesertComposition, DESERT_COMPOSITION_PROFILES } from '../src/DesertComposition.js';
+import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
+
+const scene = new THREE.Scene();
+const road = (z, lateral = 0) => {
+  const yaw = Math.atan2(Math.sin((z + 3) * .001) * 12 - Math.sin((z - 3) * .001) * 12, 6);
+  return {
+    x: Math.sin(z * .001) * 12 + Math.cos(yaw) * lateral,
+    y: Math.sin(z * .002) * 2,
+    z: z - Math.sin(yaw) * lateral
+  };
+};
+const composition = new DesertComposition(scene, road, 3420);
+assert.deepEqual(DESERT_COMPOSITION_PROFILES.map(profile => profile.id), [
+  'open-mesa-country','canyon-passages','rocky-plateaus','desert-settlement','dry-valley'
+]);
+assert.deepEqual(Object.keys(composition.layers), ['geology','vegetation','human']);
+for (const profile of DESERT_COMPOSITION_PROFILES) {
+  for (const key of ['geology','vegetation','human']) {
+    assert.ok(Math.abs(profile[key].reduce((sum, weight) => sum + weight, 0) - 1) < 1e-6,
+      key + ' weights are normalized');
+  }
+}
+for (let index = 0; index < 5; index++) {
+  assert.equal(composition.getCompositionProfile(index * 620).fromId, DESERT_COMPOSITION_PROFILES[index].id);
+}
+assert.ok(composition.getCompositionProfile(496).blend > 0 && composition.getCompositionProfile(496).blend < 1);
+const canyon = composition.getCompositionProfile(620);
+assert.ok(canyon.geology[5] > .39 && canyon.geologyOffset[0] === 48,
+  'canyon passages retain their intended geological identity');
+
+const roadEdge = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
+const requiredClearance = roadEdge + 4.5;
+const reference = new THREE.Matrix4();
+let activeTotal = 0;
+for (const layer of Object.values(composition.layers)) {
+  for (const entry of layer.meshes) {
+    assert.ok(entry.geometry.attributes.position.count > 0 && entry.geometry.userData.baseAtZero,
+      entry.id + ' geometry has a grounded base');
+    assert.equal(entry.mesh.count, layer.stations * 2);
+    if (['spire','ridge','boulder'].includes(entry.id)) {
+      assert.ok(entry.geometry.userData.baseSupportRadius >= .78,
+        entry.id + ' has a broad lower support footprint');
+    }
+  }
+  for (const slot of layer.slots) {
+    for (let side = 0; side < 2; side++) {
+      const instanceIndex = slot.slot * 2 + side;
+      let active = null;
+      for (const entry of layer.meshes) {
+        const matrix = new THREE.Matrix4();
+        entry.mesh.getMatrixAt(instanceIndex, matrix);
+        const position = new THREE.Vector3();
+        const rotation = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+        matrix.decompose(position, rotation, scale);
+        if (scale.x > .01) {
+          assert.equal(active, null, 'each roadside slot activates only one archetype');
+          active = { entry, position, rotation, scale, matrix };
+        }
+      }
+      if (!active) continue;
+      activeTotal++;
+      const roadPoint = road(slot.z);
+      const previous = road(slot.z - 3);
+      const next = road(slot.z + 3);
+      const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
+      const objectYaw = new THREE.Euler().setFromQuaternion(active.rotation, 'YXZ').y;
+      const delta = objectYaw - roadYaw;
+      const [halfX, halfZ] = active.entry.geometry.userData.horizontalHalfExtents;
+      const footprint = halfX * active.scale.x * Math.abs(Math.cos(delta)) +
+        halfZ * active.scale.z * Math.abs(Math.sin(delta));
+      const centerOffset = Math.hypot(active.position.x - roadPoint.x, active.position.z - roadPoint.z);
+      assert.ok(centerOffset - footprint >= requiredClearance - .05,
+        layer.key + '/' + active.entry.id + ' full geometry footprint clears the road boundary');
+      assert.ok(Math.abs(active.position.y - (roadPoint.y + .025)) < 1e-4,
+        layer.key + '/' + active.entry.id + ' rests on the local road-height datum');
+      if (activeTotal === 1) active.matrix.decompose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3());
+    }
+  }
+}
+assert.ok(activeTotal > 0, 'composition produces active roadside content');
+composition.layers.geology.meshes[0].mesh.getMatrixAt(0, reference);
+const referenceElements = reference.elements.slice();
+const initialSlots = Object.values(composition.layers).flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation]));
+composition.update(240);
+composition.update(3420 * 4 + 250);
+for (const layer of Object.values(composition.layers)) {
+  assert.ok(layer.slots.every(slot => slot.z >= composition.distance - 100),
+    'long-run recycling keeps every fixed slot ahead of the player');
+}
+composition.reset(0);
+assert.deepEqual(Object.values(composition.layers).flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
+const repeated = new THREE.Matrix4();
+composition.layers.geology.meshes[0].mesh.getMatrixAt(0, repeated);
+assert.deepEqual(repeated.elements, referenceElements, 'same-distance reset reproduces exact instance transforms');
+composition.dispose();
+
+const environmentScene = new THREE.Scene();
+const horizon = new THREE.Group();
+environmentScene.add(horizon);
+const environment = new EnvironmentScenery(environmentScene, road, horizon);
+assert.equal(environment.horizonProfiles[1].children.length, 3, 'Desert horizon uses three depth bands');
+assert.deepEqual(environment.horizonProfiles[1].children.map(layer => layer.count), [11,15,19]);
+environment.setEnvironment(1, 0);
+assert.equal(environment.desertComposition.group.visible, true);
+assert.ok(environment.environments[1].archetypes.every(archetype => !archetype.mesh.visible));
+environment.setEnvironment(2, 1000);
+assert.equal(environment.desertComposition.group.visible, false);
+assert.equal(environment.forestComposition.group.visible, true);
+environment.dispose();
+console.log('Desert composition checks passed: full object footprints clear the road and rock forms have broad grounded bases.');
