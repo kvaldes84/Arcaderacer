@@ -55,3 +55,19 @@
 ## Known limitations
 - No physical-device frame-time baseline is available.
 - Cup and Endless visual/gameplay acceptance checks were completed and passed by the prompter. No physical-device frame-time baseline was collected.
+
+
+## Stage 10 — Forest mountain-road experience architecture
+- Latest pre-feature main commit audited: a1d6b298ffe656036ef1bf56913de8295e084502.
+- Current repository configuration at that audit used 12 active 120 m road segments; the earlier 18-segment figure in the historical initial audit is retained only as history.
+- The existing engine's prior maximum grade was 2.6% and its session-relative elevation envelope was 24 m. The Forest mountain-pass implementation raises the catalog grade ceiling to 15% and the elevation envelope to 72 m.
+- Added versioned `forest-mountain-pass-v1` experience phases: approach, sustained ascent, ridge traverse, crest, sustained descent, and valley recovery. The phases weight reusable patterns; they do not create a fixed track.
+- Added Forest-only mountain patterns across 5–8%, 9–10%, 11–12%, and 13–15% tiers. Runtime checks constrain steep-grade curvature and extreme-grade length.
+- Added a road-aligned Forest terrain corridor and a shared terrain-height sampler. ForestComposition grounds its instances against the corresponding terrain side.
+- Added grade-aware look-ahead and vertical damping to ChaseCamera only when the Forest mountain-pass profile is active.
+- Cup and Endless pass the experience-profile map. Bump & Jump continues to clear the road-pattern provider and retains its legacy road, ground, and camera behavior.
+- Feature branch: `feature/forest-mountain-road-experiences`.
+- PR #190: https://github.com/kvaldes84/Arcaderacer/pull/190.
+- Implementation commit before the documentation follow-up: 9d5917bcdb9198c0cf1d5b5a90c28afd2b9925d5.
+- Source validation: passed (run 52156638513); App and game validation / Chromium Cup smoke test: passed (run 52156638415).
+- Physical-device live gameplay and frame-time verification remain the next acceptance gate. No production merge or deployment has occurred for Stage 10.
