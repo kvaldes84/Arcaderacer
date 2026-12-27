@@ -1,7 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 
 const HIDDEN_SCALE = 0.001;
-const FOREST_RING_LENGTH = 3420;
 const LAYER_DEFINITIONS = Object.freeze({
   trees: Object.freeze({
     stations: 216, density: 0.82, offset: [36, 88], size: [21, 34],
@@ -133,7 +132,7 @@ function createForestGeometry(id) {
   return geometry;
 }
 
-function createLayerMesh(scene, group, id, count) {
+function createLayerMesh(group, id, count) {
   const geometry = createForestGeometry(id);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -150,12 +149,13 @@ function createLayerMesh(scene, group, id, count) {
 }
 
 export class ForestComposition {
-  constructor(scene, getRoadPoint) {
+  constructor(scene, getRoadPoint, ringLength = 3420) {
     if (!scene || typeof getRoadPoint !== 'function') {
       throw new TypeError('ForestComposition requires a scene and road-position resolver');
     }
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
+    this.ringLength = Math.max(1, ringLength);
     this.group = new THREE.Group();
     this.group.name = 'forest-ecology-composition';
     this.group.visible = false;
@@ -165,13 +165,13 @@ export class ForestComposition {
     this.layers = {};
     for (const [name, definition] of Object.entries(LAYER_DEFINITIONS)) {
       const count = definition.stations * 2;
-      const meshes = definition.variants.map(id => createLayerMesh(scene, this.group, id, count));
+      const meshes = definition.variants.map(id => createLayerMesh(this.group, id, count));
       this.layers[name] = {
         ...definition,
         name,
         meshes,
         slots: Array.from({ length: definition.stations }, (_, slot) => ({
-          slot, z: 60 + slot * (FOREST_RING_LENGTH / definition.stations), generation: 0
+          slot, z: 60 + slot * (this.ringLength / definition.stations), generation: 0
         })),
         nextIndex: 0,
         instanceCount: count
@@ -191,7 +191,6 @@ export class ForestComposition {
       slot, z: 130 + slot * 285, generation: 0
     }));
     this.mistNextIndex = 0;
-    this.updateMist(0, true);
     this.reset(0);
   }
 
@@ -248,8 +247,8 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of layer.slots) {
-        slot.z = distance + 60 + slot.slot * (FOREST_RING_LENGTH / layer.stations);
-        slot.generation = Math.floor(distance / FOREST_RING_LENGTH);
+        slot.z = distance + 60 + slot.slot * (this.ringLength / layer.stations);
+        slot.generation = Math.floor(distance / this.ringLength);
         this.updateLayerSlot(layer, slot);
       }
       layer.nextIndex = 0;
@@ -260,7 +259,7 @@ export class ForestComposition {
         const slot = layer.slots[layer.nextIndex];
         if (slot.z >= distance - 100) break;
         do {
-          slot.z += FOREST_RING_LENGTH;
+          slot.z += this.ringLength;
           slot.generation++;
         } while (slot.z < distance - 100);
         this.updateLayerSlot(layer, slot);
@@ -306,7 +305,7 @@ export class ForestComposition {
     if (force) {
       for (const slot of this.mistSlots) {
         slot.z = distance + 150 + slot.slot * 285;
-        slot.generation = Math.floor(distance / FOREST_RING_LENGTH);
+        slot.generation = Math.floor(distance / this.ringLength);
         this.updateMistSlot(slot);
       }
       this.mistNextIndex = 0;
@@ -317,7 +316,7 @@ export class ForestComposition {
         const slot = this.mistSlots[this.mistNextIndex];
         if (slot.z >= distance - 120) break;
         do {
-          slot.z += FOREST_RING_LENGTH;
+          slot.z += this.ringLength;
           slot.generation++;
         } while (slot.z < distance - 120);
         this.updateMistSlot(slot);
@@ -338,7 +337,7 @@ export class ForestComposition {
   update(distance) {
     const previousDistance = this.distance;
     const resetRing = distance < previousDistance ||
-      distance - previousDistance > FOREST_RING_LENGTH;
+      distance - previousDistance > this.ringLength;
     this.distance = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, resetRing);
     this.updateMist(distance, resetRing);
