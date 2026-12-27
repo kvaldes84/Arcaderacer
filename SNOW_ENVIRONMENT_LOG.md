@@ -25,3 +25,13 @@ No road generation, road geometry, road patterns, terrain elevation, physics, ve
 - Environment activation/deactivation and alpine horizon depth.
 - Full repository test suite and desktop Chromium browser smoke.
 - Live visual verification remains required; automated geometry assertions cannot establish artistic quality or physical-device performance.
+
+
+## Release and automated validation
+- Pull request: #197 — merged by squash.
+- Merge commit: 6b6628bd7b10a419d7eb8e26bef384f0084ba922.
+- Source validation run 52189272992 passed, including JavaScript syntax, local-import resolution, and the full headless test suite.
+- App and game validation run 52189272996 passed, including JavaScript syntax, the full game/app-shell regression suite, and the real-browser Chromium Cup smoke test.
+- During test-driven self-audits, corrected shrub and drift ground contact and removed a small rotation that caused the ice slab to dip below its base plane.
+- GitHub Pages deployment is being checked separately after the merge.
+- User live visual review remains required before the Snow environment is considered artistically accepted.
