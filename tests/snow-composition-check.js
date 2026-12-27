@@ -110,11 +110,29 @@ assert.deepEqual(repeated.elements, initialElements, 'same-distance reset reprod
 assert.deepEqual(Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
 
+let alignmentIndex = -1;
+let alignmentMesh = null;
+for (const entry of composition.layers.trees.meshes) {
+  for (let index = 0; index < entry.mesh.count; index++) {
+    const matrix = new THREE.Matrix4();
+    entry.mesh.getMatrixAt(index, matrix);
+    if (Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]) > .01) {
+      alignmentIndex = index;
+      alignmentMesh = entry.mesh;
+      break;
+    }
+  }
+  if (alignmentMesh) break;
+}
+assert.ok(alignmentMesh, 'an active tree instance is available for alignment testing');
+const beforeAlignment = new THREE.Matrix4();
+alignmentMesh.getMatrixAt(alignmentIndex, beforeAlignment);
 roadOffset += 25;
 composition.refreshRoadAlignment();
-const aligned = new THREE.Matrix4();
-composition.layers.trees.meshes[0].mesh.getMatrixAt(0, aligned);
-assert.ok(Number.isFinite(aligned.elements[12]), 'road realignment retains finite world transforms');
+const afterAlignment = new THREE.Matrix4();
+alignmentMesh.getMatrixAt(alignmentIndex, afterAlignment);
+assert.ok(Math.abs(afterAlignment.elements[12] - beforeAlignment.elements[12] - 25) < 1e-4,
+  'all Snow layers realign to a changed road path');
 composition.dispose();
 assert.equal(composition.group.parent, null, 'composition removes its group on disposal');
 
