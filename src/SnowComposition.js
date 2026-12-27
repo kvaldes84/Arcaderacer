@@ -181,7 +181,7 @@ function makeSnowGeometry(id) {
     add(sphere(), [0, .15, 0], [1, .15, .48], 0xd9e5e9);
     add(sphere(), [.12, .22, -.08], [.72, .17, .40], 0xf2f5f5);
   } else if (id === 'ice-slab') {
-    add(new THREE.BoxGeometry(1, .22, .62), [0, .11, 0], [1, 1, 1], 0x8eb6c5, [0, 0, -.035]);
+    add(new THREE.BoxGeometry(1, .22, .62), [0, .11, 0], [1, 1, 1], 0x8eb6c5);
     add(new THREE.BoxGeometry(.82, .08, .52), [.04, .25, .01], [1, 1, 1], 0xc5dce3, [0, .08, -.035]);
   } else if (id === 'moraine' || id === 'ice-spire' || id === 'boulder') {
     const kind = id === 'moraine' ? 'moraine' : id === 'ice-spire' ? 'ice' : 'boulder';
