@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 import { ForestComposition } from './ForestComposition.js';
 import { DesertComposition } from './DesertComposition.js';
+import { SnowComposition } from './SnowComposition.js';
 
 const PROP_COUNT = 180;
 const PROP_SPACING = 19;
@@ -482,9 +483,25 @@ function makeHorizonProfile(id, parent) {
       };
     });
   } else if (id === 'peaks') {
-    addInstances(new THREE.ConeGeometry(1, 1, 6), 0x9aaebc, 18, i => ({
-      x: (i - 8.5) * 84, y: 50 + (i % 4) * 12, z: 840 + (i % 5) * 95,
-      sx: 58 + (i % 4) * 12, sy: 145 + (i % 5) * 18, sz: 55 + (i % 3) * 10
+    // Three mountain depth bands create a layered alpine skyline rather than a single row of isolated cones.
+    const nearPeak = new THREE.ConeGeometry(1, 1, 6);
+    addInstances(nearPeak, 0x526d7b, 26, i => ({
+      x: (i - 12.5) * 68 + (i % 3) * 12, y: 34 + (i % 4) * 8, z: 760 + (i % 4) * 72,
+      sx: 58 + (i % 4) * 13, sy: 92 + (i % 5) * 16, sz: 48 + (i % 3) * 12
+    }));
+    addInstances(new THREE.ConeGeometry(1, 1, 7), 0x718b9a, 22, i => ({
+      x: (i - 10.5) * 82 + (i % 4) * 9, y: 72 + (i % 5) * 12, z: 1160 + (i % 5) * 88,
+      sx: 64 + (i % 4) * 14, sy: 158 + (i % 5) * 20, sz: 54 + (i % 3) * 12
+    }));
+    addInstances(new THREE.ConeGeometry(1, 1, 7), 0x9aaebc, 18, i => ({
+      x: (i - 8.5) * 98 + (i % 3) * 16, y: 92 + (i % 4) * 14, z: 1760 + (i % 4) * 120,
+      sx: 78 + (i % 4) * 16, sy: 205 + (i % 5) * 24, sz: 64 + (i % 3) * 14
+    }));
+    addInstances(new THREE.ConeGeometry(1, 1, 7), 0xe0e9ed, 18, i => ({
+      x: (i - 8.5) * 98 + (i % 3) * 16, y: 92 + (i % 4) * 14 + (205 + (i % 5) * 24) * .34,
+      z: 1760 + (i % 4) * 120,
+      sx: (78 + (i % 4) * 16) * .38, sy: (205 + (i % 5) * 24) * .32,
+      sz: (64 + (i % 3) * 14) * .38
     }));
   }
   return group;
@@ -522,6 +539,7 @@ export class EnvironmentScenery {
     this.coastline = this.createCoastline();
     this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.desertComposition = new DesertComposition(this.scene, this.getRoadPoint, this.ringLength);
+    this.snowComposition = new SnowComposition(this.scene, this.getRoadPoint, this.ringLength);
   }
 
   createEnvironment(definition) {
@@ -983,12 +1001,13 @@ export class EnvironmentScenery {
       this.horizonProfiles[i].visible = i === nextIndex;
       // Dedicated Desert and Forest compositions replace generic isolated prop scatter.
       for (const entry of this.environments[i].archetypes) {
-        entry.mesh.visible = i !== 1 && i !== 2;
+        entry.mesh.visible = i !== 1 && i !== 2 && i !== 4;
       }
     }
     this.coastline.group.visible = nextIndex === 0;
     this.forestComposition.group.visible = nextIndex === 2;
     this.desertComposition.group.visible = nextIndex === 1;
+    this.snowComposition.group.visible = nextIndex === 4;
     const environment = this.environments[nextIndex];
     for (const prop of this.props) {
       prop.z = distance + 50 + prop.slot * PROP_SPACING;
@@ -1003,6 +1022,7 @@ export class EnvironmentScenery {
     if (nextIndex === 0) this.updateCoastline(distance, true);
     if (nextIndex === 1) this.desertComposition.reset(distance);
     if (nextIndex === 2) this.forestComposition.reset(distance);
+    if (nextIndex === 4) this.snowComposition.reset(distance);
     if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
   }
 
@@ -1017,6 +1037,7 @@ export class EnvironmentScenery {
     if (this.activeIndex === 0) this.updateCoastline(this.distance, true);
     if (this.activeIndex === 1) this.desertComposition.refreshRoadAlignment();
     if (this.activeIndex === 2) this.forestComposition.refreshRoadAlignment();
+    if (this.activeIndex === 4) this.snowComposition.refreshRoadAlignment();
     if (this.activeIndex === 3) this.updateCityBlocks(environment, this.distance, true);
   }
 
@@ -1069,6 +1090,7 @@ export class EnvironmentScenery {
     if (this.activeIndex === 0) this.updateCoastline(distance);
     if (this.activeIndex === 1) this.desertComposition.update(distance);
     if (this.activeIndex === 2) this.forestComposition.update(distance);
+    if (this.activeIndex === 4) this.snowComposition.update(distance);
     if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
   }
 
@@ -1098,6 +1120,7 @@ export class EnvironmentScenery {
     }
     this.forestComposition.dispose();
     this.desertComposition.dispose();
+    this.snowComposition.dispose();
     this.scene.remove(this.coastline.group);
     this.coastline.beach.geometry.dispose();
     this.coastline.cliff.geometry.dispose();
