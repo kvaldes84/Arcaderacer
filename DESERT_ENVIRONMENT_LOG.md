@@ -21,8 +21,8 @@ Production design: five regions (Open Mesa Country, Canyon Passages, Rocky Plate
 - Pull request: #194 — merged by squash.
 - Merge commit: 3596331d2fd3fc05d14fb7daef67ea24c42ada49.
 - PR head validation: Source validation and full App/Game validation passed; browser smoke passed.
-- Post-merge main validation: Source validation run 52176013968 passed; App/Game validation run 52176013990 is completing its browser stage.
-- GitHub Pages build/deployment run 52176012139: build and deploy succeeded.
+- Post-merge main validation: Source validation run 52176013968 passed; App/Game validation run 52176013990 passed, including the browser smoke test.
+- GitHub Pages build/deployment runs 52176012139 and 52176145599: build and deploy succeeded.
 - Production URL: https://kvaldes84.github.io/Arcaderacer/
 - No Cloudflare services or leaderboard configuration changed.
 
