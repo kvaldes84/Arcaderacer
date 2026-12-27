@@ -182,7 +182,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v53'), 'Gameplay guidance should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v54'), 'Gameplay guidance should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMenuMusic()') && audio.includes('startRaceMusic()') && audio.includes('preloadRaceMusic()') && audio.includes('fadeOutMusic()'), 'AudioEngine should expose the three-track menu/race soundtrack controller');
