@@ -62,5 +62,5 @@ A live visual pass is still required to judge the five compositions, transition 
 ## Production cleanup — temporary FPS instrumentation
 - Removed the temporary FPS HUD element, sampling counters, frame-loop calculations, and CSS rule.
 - Updated the app entry query to `main.js?v=35` and service-worker cache to `neon-run-shell-v55` so installed/PWA clients receive the cleaned production shell.
-- Added negative regression assertions for the HUD element, frame-loop sampler, and stylesheet rule.
+- Added negative regression assertions for the HUD element, frame-loop sampler, and stylesheet rule. The Chromium browser smoke test also asserts the overlay is absent during live Forest gameplay.
 - No gameplay, rendering quality settings, adaptive-resolution behavior, or performance-control logic changed.
