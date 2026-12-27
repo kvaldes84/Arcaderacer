@@ -106,6 +106,40 @@ if (zone) {
 }
 setBumpJumpRoadPathZones([]);
 
+const expectedMountainHazards = new Set([
+  'rockField', 'narrowBridge', 'washedOutRoad',
+  'washedOutBridge', 'linkedBridgeJumps'
+]);
+const observedMountainHazards = new Set();
+for (let seed = 1; seed <= 160 && observedMountainHazards.size < expectedMountainHazards.size; seed++) {
+  road.reset(seed, forestIndex);
+  road.planAhead(14000);
+  for (const piece of road.pieces) {
+    observedMountainHazards.add(piece.type);
+    const roadHeight = roadY(piece.warningZ);
+    close(piece.zone.centerY, roadHeight, 1e-5);
+    close(piece.group.position.y,
+      roadHeight + CONFIG.ROAD.SURFACE_HALF_THICKNESS, 1e-5);
+  }
+  setBumpJumpRoadPathZones(road.getPathZones());
+  const path = getBumpJumpMountainPath();
+  for (const piece of road.pieces) {
+    const zone = piece.zone;
+    const midpoint = zone.warningZ + (zone.zoneEndZ - zone.warningZ) / 2;
+    close(roadY(midpoint), zone.centerY, 1e-5);
+    const transitionStart = zone.warningZ - zone.transitionLength;
+    const transitionEnd = zone.zoneEndZ + zone.transitionLength;
+    close(roadY(transitionStart),
+      roadYBase(0) + path.sampleElevation(transitionStart), 1e-5);
+    close(roadY(transitionEnd),
+      roadYBase(0) + path.sampleElevation(transitionEnd), 1e-5);
+  }
+  setBumpJumpRoadPathZones([]);
+}
+assert.deepEqual([...observedMountainHazards].sort(),
+  [...expectedMountainHazards].sort(),
+  'all five existing hazard types remain schedulable on Bump & Jump Forest mountain roads');
+
 road.clear();
 assert.equal(getBumpJumpMountainPath(), null,
   'clearing Bump & Jump removes its dedicated mountain provider');
