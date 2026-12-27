@@ -43,8 +43,8 @@ export class ChaseCamera {
     const x = roadX(distance) + lateral * 0.24 - steer * c.SWAY * swayScale;
     const y = currentRoadY + c.HEIGHT + ratio * 0.5;
 
-    // Only the Forest mountain-pass profile receives elevation-aware camera
-    // anticipation. Other environments and Bump & Jump retain legacy behavior.
+    // Active Forest mountain-pass profiles receive elevation-aware camera
+    // anticipation. Other environments retain their legacy camera response.
     this.normalPosition.x = THREE.MathUtils.damp(this.normalPosition.x, x, 3.5, dt);
     this.normalPosition.y = THREE.MathUtils.damp(this.normalPosition.y, y, verticalDamping, dt);
     this.normalPosition.z = distance - c.DISTANCE;
