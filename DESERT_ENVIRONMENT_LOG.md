@@ -57,3 +57,8 @@ User-reported live defects: some landscape objects visually intruded into or cov
 - Source and test changes are committed on branch fix/desert-road-clearance-and-rock-forms.
 - Automated validation and browser smoke are pending the pull-request workflow.
 - Live visual verification remains required after deployment; automated geometry checks cannot judge the final camera composition or artistic plausibility.
+
+
+## Live visual acceptance
+- User confirmed the Desert corrective pass as verified after production deployment.
+- The live visual acceptance gate for roadside clearance and grounded geological formations is complete.
