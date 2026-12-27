@@ -9,7 +9,68 @@ export const DESERT_COMPOSITION_PROFILES=Object.freeze([
 const D={geology:{stations:150,offset:[88,172],size:[26,54],variants:['mesa','butte','spire','ridge','boulder'],seed:0x31a71,key:'geology'},vegetation:{stations:240,offset:[23,58],size:[.85,1.55],variants:['cactus','yucca','scrub'],seed:0x52b83,key:'vegetation'},human:{stations:100,offset:[38,94],size:[.82,1.22],variants:['station','shed','pole','fence'],seed:0x74c95,key:'human'}};
 const hash=v=>{let x=Math.imul(v|0,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return((x^(x>>>16))>>>0)/4294967296;};
 function sample(d){const p=Math.max(0,d)/L,z=Math.floor(p),a=DESERT_COMPOSITION_PROFILES[z%5],b=DESERT_COMPOSITION_PROFILES[(z+1)%5],t=THREE.MathUtils.clamp((p-z-.68)/.24,0,1),w=t*t*(3-2*t),mix=k=>a[k].map((v,i)=>THREE.MathUtils.lerp(v,b[k][i],w));return{fromId:a.id,toId:b.id,blend:w,geology:mix('geology'),vegetation:mix('vegetation'),human:mix('human'),geologyDensity:THREE.MathUtils.lerp(a.gd,b.gd,w),vegetationDensity:THREE.MathUtils.lerp(a.vd,b.vd,w),humanDensity:THREE.MathUtils.lerp(a.hd,b.hd,w),scale:THREE.MathUtils.lerp(a.scale,b.scale,w)};}
-function make(id){const box=(a,b,c)=>new THREE.BoxGeometry(a,b,c),cyl=(a,b,c,n=6)=>new THREE.CylinderGeometry(a,b,c,n),cone=(a,b,n=6)=>new THREE.ConeGeometry(a,b,n),ico=()=>new THREE.IcosahedronGeometry(1,1);let g;if(id==='mesa'||id==='butte')g=cyl(id==='mesa'?.66:.22,1,1,5);else if(id==='spire'||id==='ridge')g=cone(id==='ridge'?.8:.5,1,5);else if(id==='boulder'||id==='scrub')g=ico();else if(id==='cactus')g=cyl(.13,.16,1);else if(id==='yucca')g=cone(.36,.9);else if(id==='station'||id==='shed')g=box(1,.62,.76);else if(id==='pole')g=cyl(.035,.05,1,5);else g=box(1,.55,.05);const colors={mesa:0xb8754d,butte:0x9e6046,spire:0xa96548,ridge:0x986148,boulder:0x8b7766,cactus:0x527c4d,yucca:0x92935b,scrub:0x92764e,station:0xc5a17e,shed:0x9b8065,pole:0x745a43,fence:0x826447};g.computeBoundingBox();g.translate(0,-g.boundingBox.min.y,0);g.computeBoundingBox();g.userData.baseAtZero=Math.abs(g.boundingBox.min.y)<1e-4;return{geometry:g,material:new THREE.MeshStandardMaterial({color:colors[id],roughness:1,flatShading:true})};}
+function make(id){
+ const parts=[];
+ const add=(g,p=[0,0,0],r=[0,0,0],sc=[1,1,1],c=0xb87950)=>parts.push({g,p,r,sc,c});
+ const box=(a,b,c)=>new THREE.BoxGeometry(a,b,c);
+ const cyl=(a,b,h,n=6)=>new THREE.CylinderGeometry(a,b,h,n);
+ const cone=(a,b,n=6)=>new THREE.ConeGeometry(a,b,n);
+ const ico=()=>new THREE.IcosahedronGeometry(1,1);
+ if(id==='mesa'){
+  add(cyl(.70,1,1,5),[0,.5,0],[0,0,0],[1,1,.84],0xb8754d);
+  add(cyl(.76,.76,.12,5),[0,.94,0],[0,0,0],[1,1,.84],0xd49a67);
+  add(box(.94,.035,.08),[0,.66,.38],[0,0,0],[1,1,1],0x985b40);
+  add(box(.94,.035,.08),[0,.40,.38],[0,0,0],[1,1,1],0x9e6246);
+ }else if(id==='butte'){
+  add(cyl(.22,.92,1,5),[0,.5,0],[0,0,0],[.74,1,.74],0x9e6046);
+  add(cyl(.36,.36,.10,5),[0,.96,0],[0,0,0],[.74,1,.74],0xd08a5b);
+  add(box(.40,.04,.04),[0,.70,.27],[0,0,0],[1,1,1],0x824b3c);
+ }else if(id==='spire'){
+  add(cone(.48,1,5),[0,.5,0],[0,0,0],[1,1.1,.92],0xa96548);
+  add(cone(.25,.48,5),[.06,.76,.02],[0,0,.2],[1,1,1],0xc58258);
+  add(ico(),[0,.10,0],[0,.2,0],[.54,.20,.48],0x86624f);
+ }else if(id==='ridge'){
+  add(cone(.72,1,5),[0,.5,0],[0,0,Math.PI/2],[1.45,.55,.72],0x986148);
+  add(cone(.48,.72,5),[.40,.35,.15],[0,0,Math.PI/2],[1.2,.48,.68],0xb97850);
+ }else if(id==='boulder'){
+  add(ico(),[0,.32,0],[.08,.2,.05],[.62,.34,.50],0x8b7766);
+  add(ico(),[.30,.20,.12],[-.1,.3,.12],[.32,.22,.28],0xa18a72);
+ }else if(id==='cactus'){
+  add(cyl(.12,.15,.82,6),[0,.41,0],[0,0,0],[1,1,1],0x527c4d);
+  add(cyl(.065,.085,.32,6),[.13,.48,0],[0,0,-Math.PI/2],[1,1,1],0x5d8954);
+  add(cyl(.055,.075,.26,6),[.28,.60,0],[0,0,0],[1,1,1],0x5d8954);
+  add(cyl(.065,.085,.28,6),[-.12,.49,0],[0,0,Math.PI/2],[1,1,1],0x477548);
+  add(cyl(.055,.075,.23,6),[-.25,.60,0],[0,0,0],[1,1,1],0x477548);
+ }else if(id==='yucca'){
+  add(cyl(.07,.10,.32,5),[0,.16,0],[0,0,0],[1,1,1],0x8c7547);
+  for(let i=0;i<9;i++){const a=i*Math.PI*2/9;add(cone(.065,.72,5),[Math.cos(a)*.14,.46,Math.sin(a)*.14],[Math.cos(a)*.62,0,-Math.sin(a)*.62],[1,1,1],i%2?0x78834e:0x9a985d);}
+ }else if(id==='scrub'){
+  add(ico(),[0,.19,0],[0,.2,0],[.40,.20,.34],0x92764e);
+  add(ico(),[-.20,.22,.08],[0,0,0],[.24,.17,.22],0xa18a58);
+  add(cyl(.02,.04,.30,4),[.08,.26,0],[0,0,-.45],[1,1,1],0x7e7049);
+ }else if(id==='station'){
+  add(box(1,.46,.72),[0,.23,0],[0,0,0],[1,1,1],0xc5a17e);
+  add(box(1.08,.08,.78),[0,.50,0],[0,0,0],[1,1,1],0x9f5c43);
+  add(box(.30,.25,.025),[0,.28,.37],[0,0,0],[1,1,1],0x6e9aa2);
+  add(box(.13,.22,.12),[.52,.18,.25],[0,0,0],[1,1,1],0xd5c09b);
+  add(box(.08,.08,.08),[.52,.34,.25],[0,0,0],[1,1,1],0xd9b65d);
+ }else if(id==='shed'){
+  add(box(.90,.42,.70),[0,.21,0],[0,0,0],[1,1,1],0x9b8065);
+  add(cone(.68,.30,4),[0,.55,0],[0,Math.PI/4,0],[1,1,1],0x725744);
+  add(box(.18,.26,.025),[0,.14,.36],[0,0,0],[1,1,1],0x493d35);
+ }else if(id==='pole'){
+  add(cyl(.035,.05,1,5),[0,.50,0],[0,0,0],[1,1,1],0x745a43);
+  add(box(.62,.035,.05),[0,.86,0],[0,0,0],[1,1,1],0x6c5848);
+  for(const x of [-.24,.24])add(cyl(.018,.018,.14,5),[x,.94,0],[0,0,0],[1,1,1],0x574f49);
+ }else{
+  for(const x of [-.5,0,.5])add(box(.045,.72,.045),[x,.36,0],[0,0,0],[1,1,1],0x826447);
+  for(const y of [.28,.60])add(box(1,.055,.045),[0,y,0],[0,0,0],[1,1,1],0x9a7955);
+ }
+ const positions=[],colors=[],indices=[];let offset=0;
+ for(const part of parts){const m=new THREE.Matrix4().compose(new THREE.Vector3(...part.p),new THREE.Quaternion().setFromEuler(new THREE.Euler(...part.r)),new THREE.Vector3(...part.sc));part.g.applyMatrix4(m);const a=part.g.getAttribute('position'),color=new THREE.Color(part.c);for(let i=0;i<a.count;i++){positions.push(a.getX(i),a.getY(i),a.getZ(i));colors.push(color.r,color.g,color.b);}if(part.g.index){for(const i of part.g.index.array)indices.push(i+offset);}else for(let i=0;i<a.count;i++)indices.push(i+offset);offset+=a.count;part.g.dispose();}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingBox();g.translate(0,-g.boundingBox.min.y,0);g.computeBoundingBox();g.computeBoundingSphere();g.userData.baseAtZero=Math.abs(g.boundingBox.min.y)<1e-4;
+ return{geometry:g,material:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,flatShading:true})};
+}
 export class DesertComposition{
 constructor(scene,getRoadPoint,ringLength=3420){if(!scene||typeof getRoadPoint!=='function')throw new TypeError('DesertComposition requires scene and road resolver');this.scene=scene;this.getRoadPoint=getRoadPoint;this.ringLength=Math.max(1,ringLength);this.group=new THREE.Group();this.group.name='desert-regional-composition';this.group.visible=false;scene.add(this.group);this.dummy=new THREE.Object3D();this.layers={};this.distance=0;this.origin=0;for(const[name,d]of Object.entries(D)){const meshes=d.variants.map(id=>{const a=make(id),mesh=new THREE.InstancedMesh(a.geometry,a.material,d.stations*2);mesh.name='desert-'+id;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.group.add(mesh);return{...a,id,mesh};});this.layers[name]={...d,meshes,slots:Array.from({length:d.stations},(_,slot)=>({slot,z:0,generation:0})),next:0};}this.reset(0);}
 getCompositionProfile(d){return sample(Math.max(0,d-this.origin));}
