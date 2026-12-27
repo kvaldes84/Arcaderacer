@@ -107,7 +107,8 @@ for (const [name, layer] of Object.entries(forest.layers)) {
     }
   }
   assert.ok(activeInstances > layer.slots.length * 0.8,
-    name + ' populates both sides of the road with clustered variation');
+    name + ' populates both sides of the road with clustered variation (' +
+      activeInstances + '/' + layer.slots.length * 2 + ' active)');
 }
 
 const treeClearance = forest.layers.trees.offset[0] - forest.layers.trees.maxFootprint;
