@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
+import { ForestComposition } from './ForestComposition.js';
 
 const PROP_COUNT = 180;
 const PROP_SPACING = 19;
@@ -509,6 +510,7 @@ export class EnvironmentScenery {
     );
     for (const group of this.horizonProfiles) group.visible = false;
     this.coastline = this.createCoastline();
+    this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint);
   }
 
   createEnvironment(definition) {
@@ -970,6 +972,7 @@ export class EnvironmentScenery {
       this.horizonProfiles[i].visible = i === nextIndex;
     }
     this.coastline.group.visible = nextIndex === 0;
+    this.forestComposition.group.visible = nextIndex === 2;
     const environment = this.environments[nextIndex];
     for (const prop of this.props) {
       prop.z = distance + 50 + prop.slot * PROP_SPACING;
@@ -982,6 +985,7 @@ export class EnvironmentScenery {
       if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
     }
     if (nextIndex === 0) this.updateCoastline(distance, true);
+    if (nextIndex === 2) this.forestComposition.reset(distance);
     if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
   }
 
@@ -994,6 +998,7 @@ export class EnvironmentScenery {
       if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
     }
     if (this.activeIndex === 0) this.updateCoastline(this.distance, true);
+    if (this.activeIndex === 2) this.forestComposition.refreshRoadAlignment();
     if (this.activeIndex === 3) this.updateCityBlocks(environment, this.distance, true);
   }
 
@@ -1044,6 +1049,7 @@ export class EnvironmentScenery {
       }
     }
     if (this.activeIndex === 0) this.updateCoastline(distance);
+    if (this.activeIndex === 2) this.forestComposition.update(distance);
     if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
   }
 
@@ -1071,6 +1077,7 @@ export class EnvironmentScenery {
         city.sidewalkMaterial.dispose();
       }
     }
+    this.forestComposition.dispose();
     this.scene.remove(this.coastline.group);
     this.coastline.beach.geometry.dispose();
     this.coastline.cliff.geometry.dispose();
