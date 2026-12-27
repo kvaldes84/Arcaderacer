@@ -107,6 +107,8 @@ assert.deepEqual(matrixAfterReset.elements, matrixBeforeReset.elements,
 
 const originalZ = firstTreeSlot.z;
 forest.update(200);
+assert.ok(mockShader.uniforms.uForestWindTime.value > 0,
+  'the forest update advances the foliage wind uniform without rebuilding instance geometry');
 assert.ok(firstTreeSlot.z > originalZ,
   'expired canopy instances recycle ahead of the player without accumulating objects');
 
