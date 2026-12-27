@@ -150,6 +150,10 @@ for (const layer of forestHorizon.children) {
 
 scenery.setEnvironment(2, 2000);
 const forest = scenery.environments[2];
+assert.equal(scenery.forestComposition.group.visible, true,
+  'the dedicated layered forest composition activates with the Forest environment');
+assert.ok(forest.archetypes.every(entry => entry.mesh.visible === false),
+  'legacy isolated Forest props are hidden so they cannot dilute the new ecological composition');
 for (const prop of scenery.props) {
   const archetype = forest.archetypes[prop.archetypeIndex];
   const matrix = new THREE.Matrix4();
@@ -162,6 +166,8 @@ for (const prop of scenery.props) {
 }
 
 scenery.setEnvironment(3, 0);
+assert.equal(scenery.forestComposition.group.visible, false,
+  'layered forest geometry is hidden immediately when leaving the Forest environment');
 const city = scenery.environments[3];
 assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 320,
   'compact family meshes render exactly one active instance per building without hidden duplicates');
