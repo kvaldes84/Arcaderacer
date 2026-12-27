@@ -43,6 +43,9 @@ assert.equal(composition.getCompositionProfile(560).fromId, 'subalpine-meadow');
 assert.equal(composition.getCompositionProfile(1120).fromId, 'glacial-moraine');
 assert.equal(composition.getCompositionProfile(1680).fromId, 'frozen-lake-basin');
 assert.equal(composition.getCompositionProfile(2240).fromId, 'wind-scoured-ridge');
+assert.equal(composition.getCompositionProfile(0).lakeDensity, 0);
+assert.equal(composition.getCompositionProfile(1680).lakeDensity, 1,
+  'the frozen-lake basin has an explicit lake-surface feature');
 const transition = composition.getCompositionProfile(560 * .78);
 assert.ok(transition.blend > 0 && transition.blend < 1,
   'regional identities blend gradually instead of switching abruptly');
@@ -91,6 +94,37 @@ for (const [name, layer] of Object.entries(composition.layers)) {
   }
 }
 assert.ok(activeCount > 0, 'Snow composition produces visible roadside scenery');
+
+assert.equal(composition.lakeMesh.count, 40, 'frozen lake uses a fixed, bounded surface-instance pool');
+assert.equal(composition.lakeRimMesh.count, 40, 'frozen lake shoreline uses a fixed, bounded rim pool');
+let activeLakePanels = 0;
+for (const slot of composition.lakeSlots) {
+  const matrix = new THREE.Matrix4();
+  composition.lakeMesh.getMatrixAt(slot.slot, matrix);
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  matrix.decompose(position, rotation, scale);
+  if (scale.x <= .01) continue;
+  activeLakePanels++;
+  const profile = composition.getCompositionProfile(slot.z);
+  assert.ok(profile.lakeDensity > .01, 'lake panels only appear during the frozen-lake regional transition');
+  const roadPoint = road(slot.z);
+  const centerOffset = Math.hypot(position.x - roadPoint.x, position.z - roadPoint.z);
+  assert.ok(centerOffset - scale.x / 2 >= requiredClearance - .06,
+    'the complete frozen-lake surface clears the road barrier and safety margin');
+  const groundY = roadPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+  assert.ok(position.y + .0125 >= groundY - .002 && position.y - .0125 <= groundY + .002,
+    'frozen lake surface intersects the ground datum without floating above it');
+  const rim = new THREE.Matrix4();
+  composition.lakeRimMesh.getMatrixAt(slot.slot, rim);
+  const rimPosition = new THREE.Vector3();
+  const rimScale = new THREE.Vector3();
+  rim.decompose(rimPosition, new THREE.Quaternion(), rimScale);
+  assert.ok(Math.abs(rimPosition.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS * -1 + roadPoint.y - .19) < .02,
+    'snow shoreline berm is grounded to the local ground datum');
+}
+assert.ok(activeLakePanels >= 4, 'frozen-lake profile creates a continuous sequence of overlapping ice panels');
 
 const initialMatrix = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, initialMatrix);
