@@ -461,11 +461,6 @@ try {
   assert.ok(forestMountainState.maximumGrade >= 0.05 &&
     forestMountainState.maximumGrade <= 0.15,
   'the live Forest mountain profile should remain within its designed 5–15% grade range');
-  await page.waitForFunction(() => {
-    const indicator = document.getElementById('fps-indicator');
-    return indicator && !indicator.classList.contains('hidden') &&
-      /^FPS \d+$/.test(indicator.textContent);
-  }, null, { timeout: 10000 });
   const desktopForestState = await page.evaluate(() => {
     const canvas = document.querySelector('#game canvas');
     const rect = canvas.getBoundingClientRect();
@@ -473,8 +468,7 @@ try {
       width: window.innerWidth,
       height: window.innerHeight,
       canvasWidth: rect.width,
-      canvasHeight: rect.height,
-      fps: document.getElementById('fps-indicator').textContent
+      canvasHeight: rect.height
     };
   });
   assert.equal(desktopForestState.width, 1920,
@@ -485,8 +479,8 @@ try {
     'the game canvas should fill the full desktop viewport width');
   assert.equal(desktopForestState.canvasHeight, 1080,
     'the game canvas should fill the full desktop viewport height');
-  assert.match(desktopForestState.fps, /^FPS \d+$/,
-    'the temporary FPS indicator should report rendered frames during Forest gameplay');
+  assert.equal(await page.locator('#fps-indicator').count(), 0,
+    'production Forest gameplay must not display the temporary FPS overlay');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: 'domcontentloaded' });
