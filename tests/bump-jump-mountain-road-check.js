@@ -79,7 +79,7 @@ for (let z = 1; z < BUMP_JUMP_MOUNTAIN_CYCLE_LENGTH - 1; z += 5) {
     Math.abs((roadY(z + 0.5) - roadY(z - 0.5))));
 }
 assert.ok(maximumCombinedGrade <= 0.15 + 0.002,
-  'combined mountain and legacy rolling elevation remains within the 15% grade envelope');
+  'the actual Bump & Jump Forest road remains within the 15% grade envelope');
 
 const camera = new ChaseCamera(new THREE.PerspectiveCamera(65, 1, 0.1, 2000));
 assert.equal(camera.isForestMountainExperienceActive(1000), true,
