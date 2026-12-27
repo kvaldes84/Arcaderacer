@@ -484,26 +484,35 @@ function makeHorizonProfile(id, parent) {
     });
   } else if (id === 'peaks') {
     // Three mountain depth bands create a layered alpine skyline rather than a single row of isolated cones.
-    const nearPeak = new THREE.ConeGeometry(1, 1, 6);
-    addInstances(nearPeak, 0x526d7b, 26, i => ({
-      x: (i - 12.5) * 68 + (i % 3) * 12, y: 34 + (i % 4) * 8, z: 760 + (i % 4) * 72,
-      sx: 58 + (i % 4) * 13, sy: 92 + (i % 5) * 16, sz: 48 + (i % 3) * 12
-    }));
-    addInstances(new THREE.ConeGeometry(1, 1, 7), 0x718b9a, 22, i => ({
-      x: (i - 10.5) * 82 + (i % 4) * 9, y: 72 + (i % 5) * 12, z: 1160 + (i % 5) * 88,
-      sx: 64 + (i % 4) * 14, sy: 158 + (i % 5) * 20, sz: 54 + (i % 3) * 12
-    }));
-    addInstances(new THREE.ConeGeometry(1, 1, 7), 0x9aaebc, 18, i => ({
-      x: (i - 8.5) * 98 + (i % 3) * 16, y: 92 + (i % 4) * 14, z: 1760 + (i % 4) * 120,
-      sx: 78 + (i % 4) * 16, sy: 205 + (i % 5) * 24, sz: 64 + (i % 3) * 14
-    }));
-    addInstances(new THREE.ConeGeometry(1, 1, 7), 0xe0e9ed, 18, i => ({
-      x: (i - 8.5) * 98 + (i % 3) * 16, y: 92 + (i % 4) * 14 + (205 + (i % 5) * 24) * .34,
-      z: 1760 + (i % 4) * 120,
-      sx: (78 + (i % 4) * 16) * .38, sy: (205 + (i % 5) * 24) * .32,
-      sz: (64 + (i % 3) * 14) * .38
-    }));
-  }
+    addInstances(new THREE.ConeGeometry(1, 1, 6), 0x526d7b, 26, i => {
+      const height = 92 + (i % 5) * 16;
+      return {
+        x: (i - 12.5) * 68 + (i % 3) * 12, y: height / 2, z: 760 + (i % 4) * 72,
+        sx: 58 + (i % 4) * 13, sy: height, sz: 48 + (i % 3) * 12
+      };
+    });
+    addInstances(new THREE.ConeGeometry(1, 1, 7), 0x718b9a, 22, i => {
+      const height = 158 + (i % 5) * 20;
+      return {
+        x: (i - 10.5) * 82 + (i % 4) * 9, y: height / 2, z: 1160 + (i % 5) * 88,
+        sx: 64 + (i % 4) * 14, sy: height, sz: 54 + (i % 3) * 12
+      };
+    });
+    addInstances(new THREE.ConeGeometry(1, 1, 7), 0x9aaebc, 18, i => {
+      const height = 205 + (i % 5) * 24;
+      return {
+        x: (i - 8.5) * 98 + (i % 3) * 16, y: height / 2, z: 1760 + (i % 4) * 120,
+        sx: 78 + (i % 4) * 16, sy: height, sz: 64 + (i % 3) * 14
+      };
+    });
+    addInstances(new THREE.ConeGeometry(1, 1, 7), 0xe0e9ed, 18, i => {
+      const height = 205 + (i % 5) * 24;
+      return {
+        x: (i - 8.5) * 98 + (i % 3) * 16, y: height * .84, z: 1760 + (i % 4) * 120,
+        sx: (78 + (i % 4) * 16) * .38, sy: height * .32,
+        sz: (64 + (i % 3) * 14) * .38
+      };
+    });
   return group;
 }
 
