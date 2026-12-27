@@ -281,7 +281,9 @@ export class ForestComposition {
       const sunExposure = THREE.MathUtils.lerp(exposureNoise, profile.sunExposure, 0.62);
       const elevation = THREE.MathUtils.lerp(roadElevation, profile.elevation, 0.38);
       const profileKey = definition.profileKey || definition.name;
-      const profileDensity = profile[profileKey + 'Density'];
+      // Profile fields use singular "tree" while the placement layer is named "trees".
+      const profileField = profileKey === 'trees' ? 'tree' : profileKey;
+      const profileDensity = profile[profileField + 'Density'];
       const curveDensity = side === outsideTurnSide
         ? 1 + turnStrength * 0.16
         : 1 - turnStrength * 0.18;
@@ -312,7 +314,7 @@ export class ForestComposition {
           break;
         }
       }
-      const profileScale = profile[profileKey + 'Scale'];
+      const profileScale = profile[profileField + 'Scale'];
       const size = (definition.size[0] +
         hash01(seed + 37) * (definition.size[1] - definition.size[0])) * profileScale;
       const offset = definition.offset[0] +
