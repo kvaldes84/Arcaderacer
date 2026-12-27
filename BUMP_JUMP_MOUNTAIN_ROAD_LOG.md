@@ -19,7 +19,7 @@
 ## Engineering decisions
 - Add an independent, seeded Bump & Jump mountain-elevation provider, active only for Bump & Jump Forest.
 - Keep the legacy horizontal path and dedicated hazard system.
-- Make roadY and all existing road-coordinate consumers use one authoritative Bump & Jump Forest elevation source while active.
+- Make roadY and all existing road-coordinate consumers use one authoritative Bump & Jump Forest elevation source while active. The mountain profile replaces the legacy rolling-wave elevation only in Bump & Jump Forest; it retains the original starting road height.
 - Integrate the existing hazard flattening path with the mountain profile so flat authored hazard pieces remain grounded and their approach/landing geometry remains continuous.
 - Do not modify hazard frequency, hazard weights, warning distances, jump requirements, or gameplay collision logic to accommodate elevation.
 - Reuse Forest terrain geometry only when the Bump & Jump Forest provider is active.
@@ -51,4 +51,5 @@
 - Existing Forest terrain geometry and normal chase-camera anticipation recognize the Bump & Jump provider. The dedicated jump camera and jump controller are untouched.
 - Bump & Jump cleanup clears the provider and global hazard path zones; returning to the title also performs cleanup. Non-Forest environments retain legacy elevation.
 - Added mathematical, determinism, grade-distribution, lifecycle, hazard-grounding, terrain-activation, and camera-activation tests.
+- Extended the actual Playwright browser smoke test to launch Bump & Jump Forest, inspect the active mountain profile and grade range, then launch Bump & Jump Snow and verify that the mountain provider is inactive.
 - Self-audit: no jump, physics, collision, enemy, semi, debris, hazard weighting, warning distance, scoring, or difficulty rules were changed. CI validation is the next verification gate.
