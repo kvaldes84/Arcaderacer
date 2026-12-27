@@ -73,6 +73,13 @@ assert.ok(getBumpJumpMountainPath(), 'Forest Bump & Jump activates its dedicated
 const forestRoadY = roadY(1000);
 assert.notEqual(forestRoadY, roadYBase(1000),
   'Forest Bump & Jump uses mountain elevation through the shared road coordinate');
+let maximumCombinedGrade = 0;
+for (let z = 1; z < BUMP_JUMP_MOUNTAIN_CYCLE_LENGTH - 1; z += 5) {
+  maximumCombinedGrade = Math.max(maximumCombinedGrade,
+    Math.abs((roadY(z + 0.5) - roadY(z - 0.5))));
+}
+assert.ok(maximumCombinedGrade <= 0.15 + 0.002,
+  'combined mountain and legacy rolling elevation remains within the 15% grade envelope');
 
 const camera = new ChaseCamera(new THREE.PerspectiveCamera(65, 1, 0.1, 2000));
 assert.equal(camera.isForestMountainExperienceActive(1000), true,
