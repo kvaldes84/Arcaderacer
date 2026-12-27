@@ -19,6 +19,30 @@ const LAYER_DEFINITIONS = Object.freeze({
   })
 });
 
+const FOREST_COMPOSITION_PROFILES = Object.freeze([
+  Object.freeze({ id: 'old-growth', treeDensity: 1.18, understoryDensity: 1.10, floorDensity: 0.92, moisture: 0.58, sunExposure: 0.28, elevation: 0.22, mistScale: 0.82 }),
+  Object.freeze({ id: 'shaded-ravine', treeDensity: 1.08, understoryDensity: 1.28, floorDensity: 1.08, moisture: 0.94, sunExposure: 0.16, elevation: 0.30, mistScale: 1.28 }),
+  Object.freeze({ id: 'open-woodland', treeDensity: 0.72, understoryDensity: 0.88, floorDensity: 0.76, moisture: 0.38, sunExposure: 0.92, elevation: 0.24, mistScale: 0.24 }),
+  Object.freeze({ id: 'mountain-slope', treeDensity: 1.02, understoryDensity: 0.74, floorDensity: 1.22, moisture: 0.30, sunExposure: 0.58, elevation: 0.88, mistScale: 0.58 }),
+  Object.freeze({ id: 'regrowth', treeDensity: 0.88, understoryDensity: 1.24, floorDensity: 1.10, moisture: 0.52, sunExposure: 0.72, elevation: 0.46, mistScale: 0.38 })
+]);
+const FOREST_PROFILE_LENGTH = 720;
+
+function sampleForestProfile(distance) {
+  const position = Math.max(0, distance) / FOREST_PROFILE_LENGTH;
+  const zone = Math.floor(position);
+  const from = FOREST_COMPOSITION_PROFILES[zone % FOREST_COMPOSITION_PROFILES.length];
+  const to = FOREST_COMPOSITION_PROFILES[(zone + 1) % FOREST_COMPOSITION_PROFILES.length];
+  const progress = position - zone;
+  const transition = THREE.MathUtils.clamp((progress - 0.68) / 0.28, 0, 1);
+  const blend = transition * transition * (3 - 2 * transition);
+  const result = { fromId: from.id, toId: to.id, blend };
+  for (const key of ['treeDensity', 'understoryDensity', 'floorDensity', 'moisture', 'sunExposure', 'elevation', 'mistScale']) {
+    result[key] = THREE.MathUtils.lerp(from[key], to[key], blend);
+  }
+  return result;
+}
+
 function hash01(value) {
   let x = Math.imul(value | 0, 0x45d9f3b);
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
@@ -210,8 +234,13 @@ export class ForestComposition {
     this.reset(0);
   }
 
+  getCompositionProfile(distance) {
+    return sampleForestProfile(distance);
+  }
+
   updateLayerSlot(layer, slot) {
     const definition = layer;
+    const profile = this.getCompositionProfile(slot.z);
     const road = this.getRoadPoint(slot.z);
     const previous = this.getRoadPoint(slot.z - 3);
     const next = this.getRoadPoint(slot.z + 3);
@@ -223,15 +252,19 @@ export class ForestComposition {
       const seed = slot.slot * 977 + slot.generation * 7919 +
         definition.seed + sideIndex * 104729;
       const clusterWave = (Math.sin((slot.z + side * 71) * 0.009 + definition.phase) + 1) * 0.5;
-      const elevation = THREE.MathUtils.clamp((road.y + 2) / 4, 0, 1);
+      const roadElevation = THREE.MathUtils.clamp((road.y + 2) / 4, 0, 1);
       const grade = Math.abs(next.y - previous.y) / 6;
-      // Moisture and exposure form broad deterministic ecological zones. They
-      // do not add gameplay terrain or alter the road; they vary plant families.
+      // Local noise breaks up each authored profile while broad profile zones
+      // establish recognizable old-growth, ravine, clearing, slope and regrowth.
       const moistureZone = Math.floor(slot.z / 280);
-      const moisture = hash01(moistureZone * 7919 + sideIndex * 104729 + 0x4d21);
+      const moistureNoise = hash01(moistureZone * 7919 + sideIndex * 104729 + 0x4d21);
+      const moisture = THREE.MathUtils.lerp(moistureNoise, profile.moisture, 0.62);
       const exposureZone = Math.floor(slot.z / 430);
-      const sunExposure = hash01(exposureZone * 3571 + sideIndex * 65537 + 0x2a17);
-      const localDensity = definition.density * (0.58 + clusterWave * 0.62) *
+      const exposureNoise = hash01(exposureZone * 3571 + sideIndex * 65537 + 0x2a17);
+      const sunExposure = THREE.MathUtils.lerp(exposureNoise, profile.sunExposure, 0.62);
+      const elevation = THREE.MathUtils.lerp(roadElevation, profile.elevation, 0.38);
+      const profileDensity = profile[definition.name + 'Density'];
+      const localDensity = definition.density * profileDensity * (0.58 + clusterWave * 0.62) *
         (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
           definition.name === 'floor' ? 0.90 + grade * 0.35 : 1);
       const active = hash01(seed + 11) < localDensity;
@@ -334,6 +367,7 @@ export class ForestComposition {
     const yaw = Math.atan2(next.x - previous.x, 6);
     const side = slot.slot % 2 ? 1 : -1;
     const seed = slot.slot * 811 + slot.generation * 3571 + 0x6f19;
+    const profile = this.getCompositionProfile(slot.z);
     const offset = 48 + hash01(seed + 1) * 38;
     this.dummy.position.set(
       road.x + Math.cos(yaw) * side * offset,
@@ -341,12 +375,12 @@ export class ForestComposition {
       slot.z - Math.sin(yaw) * side * offset
     );
     this.dummy.rotation.set(0, yaw, 0);
-    this.dummy.scale.set(24 + hash01(seed + 3) * 18, 1.8, 7 + hash01(seed + 4) * 5);
+    this.dummy.scale.set((24 + hash01(seed + 3) * 18) * profile.mistScale, 1.8, (7 + hash01(seed + 4) * 5) * profile.mistScale);
     this.dummy.updateMatrix();
     this.mist.setMatrixAt(slot.slot * 2, this.dummy.matrix);
     this.dummy.position.x += Math.cos(yaw) * side * 18;
     this.dummy.position.z -= Math.sin(yaw) * side * 18;
-    this.dummy.scale.set(18 + hash01(seed + 5) * 13, 1.4, 6 + hash01(seed + 6) * 4);
+    this.dummy.scale.set((18 + hash01(seed + 5) * 13) * profile.mistScale, 1.4, (6 + hash01(seed + 6) * 4) * profile.mistScale);
     this.dummy.updateMatrix();
     this.mist.setMatrixAt(slot.slot * 2 + 1, this.dummy.matrix);
   }
