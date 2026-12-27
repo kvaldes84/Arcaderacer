@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from '../src/config.js';
+import { ForestComposition } from '../src/ForestComposition.js';
+
+let roadOffset = 0;
+const getRoadPoint = z => ({
+  x: roadOffset + Math.sin(z * 0.001) * 12,
+  y: Math.sin(z * 0.002) * 2
+});
+const scene = new THREE.Scene();
+const forest = new ForestComposition(scene, getRoadPoint);
+
+assert.equal(forest.group.visible, false, 'forest composition starts hidden until Forest is selected');
+assert.deepEqual(Object.keys(forest.layers), ['trees', 'understory', 'floor'],
+  'forest is composed from distinct canopy, mid-story and forest-floor layers');
+assert.equal(forest.layers.trees.meshes.length, 3,
+  'canopy contains conifer, broadleaf and dead-snag silhouettes');
+assert.equal(forest.layers.understory.meshes.length, 2,
+  'understory contains fern and shrub silhouettes');
+assert.equal(forest.layers.floor.meshes.length, 3,
+  'forest floor contains rock, fallen-log and stump silhouettes');
+
+for (const layer of Object.values(forest.layers)) {
+  assert.ok(layer.instanceCount >= 350, layer.name + ' uses a substantial fixed instance pool');
+  assert.ok(layer.meshes.every(entry => entry.mesh.count === layer.instanceCount),
+    layer.name + ' variants share fixed-size instance buffers');
+  assert.ok(layer.meshes.every(entry => entry.geometry.userData.baseAtZero),
+    layer.name + ' geometry has a consistent ground-contact origin');
+  assert.ok(layer.meshes.every(entry => entry.geometry.attributes.position.count > 0),
+    layer.name + ' variants contain renderable geometry');
+  assert.ok(layer.offset[0] - layer.maxFootprint >
+    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.5,
+    layer.name + ' remains outside the drivable road and barrier corridor');
+}
+
+forest.group.visible = true;
+forest.reset(0);
+assert.ok(forest.group.visible);
+const firstTreeSlot = forest.layers.trees.slots[0];
+assert.equal(firstTreeSlot.z, 60, 'tree ring starts ahead of the player');
+for (const [name, layer] of Object.entries(forest.layers)) {
+  let activeInstances = 0;
+  for (const slot of layer.slots) {
+    const road = getRoadPoint(slot.z);
+    const previous = getRoadPoint(slot.z - 3);
+    const next = getRoadPoint(slot.z + 3);
+    const yaw = Math.atan2(next.x - previous.x, 6);
+    const normalX = Math.cos(yaw);
+    const normalZ = -Math.sin(yaw);
+    for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+      const instanceIndex = slot.slot * 2 + sideIndex;
+      let activeMatrix = null;
+      for (const entry of layer.meshes) {
+        const matrix = new THREE.Matrix4();
+        entry.mesh.getMatrixAt(instanceIndex, matrix);
+        const scale = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
+        if (scale > 0.01) {
+          activeMatrix = matrix;
+          break;
+        }
+      }
+      if (!activeMatrix) continue;
+      activeInstances++;
+      const dx = activeMatrix.elements[12] - road.x;
+      const dz = activeMatrix.elements[14] - slot.z;
+      const offset = Math.abs(dx * normalX + dz * normalZ);
+      assert.ok(offset >= layer.offset[0] - 1e-3 && offset <= layer.offset[1] + 1e-3,
+        name + ' placement stays within its authored road-relative ecological band');
+    }
+  }
+  assert.ok(activeInstances > layer.slots.length,
+    name + ' populates both sides of the road with clustered variation');
+}
+
+const treeClearance = forest.layers.trees.offset[0] - forest.layers.trees.maxFootprint;
+assert.ok(treeClearance > CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 2,
+  'the canopy envelope stays well outside the road corridor, including during Bump & Jump');
+assert.ok(forest.mist.count === 24, 'morning valley mist uses a fixed recycled instance pool');
+assert.ok(forest.mist.material.transparent && forest.mist.material.depthWrite === false,
+  'morning mist uses low-cost transparent geometry without writing depth');
+
+const matrixBeforeReset = new THREE.Matrix4();
+forest.layers.trees.meshes[0].mesh.getMatrixAt(0, matrixBeforeReset);
+forest.reset(0);
+const matrixAfterReset = new THREE.Matrix4();
+forest.layers.trees.meshes[0].mesh.getMatrixAt(0, matrixAfterReset);
+assert.deepEqual(matrixAfterReset.elements, matrixBeforeReset.elements,
+  'forest composition is deterministic when restarted with the same distance seed');
+
+const originalZ = firstTreeSlot.z;
+forest.update(200);
+assert.ok(firstTreeSlot.z > originalZ,
+  'expired canopy instances recycle ahead of the player without accumulating objects');
+
+const activeTree = forest.layers.trees.meshes.find(entry => {
+  const matrix = new THREE.Matrix4();
+  entry.mesh.getMatrixAt(0, matrix);
+  return Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]) > 0.01;
+});
+assert.ok(activeTree, 'the recycled tree layer retains active geometry');
+const beforeAlignment = new THREE.Matrix4();
+activeTree.mesh.getMatrixAt(0, beforeAlignment);
+roadOffset += 25;
+forest.refreshRoadAlignment();
+const afterAlignment = new THREE.Matrix4();
+activeTree.mesh.getMatrixAt(0, afterAlignment);
+assert.ok(Math.abs(afterAlignment.elements[12] - beforeAlignment.elements[12] - 25) < 1e-4,
+  'all forest layers realign when the underlying road path changes');
+
+forest.dispose();
+assert.equal(forest.group.parent, null, 'forest composition removes its group during disposal');
+console.log('Forest composition checks passed: ecological layers, deterministic placement, road clearance, mist, recycling, alignment and disposal.');
