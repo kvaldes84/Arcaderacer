@@ -167,8 +167,8 @@ function makeSnowGeometry(id) {
     add(cone(.42, .64, 7), [0, .34, 0], [1, 1, 1], 0x3c6a5c);
     add(cone(.30, .22, 7), [0, .48, 0], [1, 1, 1], 0xe8efed);
   } else if (id === 'shrub') {
-    add(sphere(), [-.18, .18, 0], [.30, .22, .27], 0x6c877b);
-    add(sphere(), [.16, .16, .08], [.28, .19, .25], 0x82998d);
+    add(sphere(), [-.18, .22, 0], [.30, .22, .27], 0x6c877b);
+    add(sphere(), [.16, .20, .08], [.28, .19, .25], 0x82998d);
     add(sphere(), [0, .24, -.14], [.24, .23, .22], 0x9aaea5);
   } else if (id === 'snow-rock') {
     add(makeRockGeometry('boulder'), [0, 0, 0], [.58, .42, .54], 0x879ca6);
