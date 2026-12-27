@@ -50,3 +50,9 @@ A live visual pass is still required to judge the five compositions, transition 
 - The Forest-only chase-camera adjustment anticipates a clamped fraction of the road elevation at look-ahead and increases vertical damping in proportion to grade. Other environments and Bump & Jump retain the previous camera response.
 - Automated validation covers terrain cross-section direction, finite mesh vertices, geometry creation, instance ground-height sampling, mountain-grade constraints, and camera behavior in/out of the Forest profile.
 - Physical-device visual review and mobile/desktop frame-time testing remain outstanding.
+
+
+### Release and verification status
+- Merged to `main` through PR #190 at commit `867affd82fc372d0215c5dc9a6f37405864e963d`.
+- Main App and game validation passed, including the Chromium Cup smoke test. The GitHub Pages deployment check also passed.
+- Physical-device Forest Cup/Endless review and mobile/desktop frame-time verification remain outstanding.

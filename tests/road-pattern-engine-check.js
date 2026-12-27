@@ -13,7 +13,11 @@ import {
   ROAD_PATTERN_STEP
 } from '../src/road/RoadPatternCatalog.js';
 import { RoadPatternEngine } from '../src/road/RoadPatternEngine.js';
-import { ROAD_ENVIRONMENT_EXPERIENCES } from '../src/road/RoadExperienceCatalog.js';
+import {
+  ROAD_ENVIRONMENT_EXPERIENCES,
+  ROAD_EXPERIENCE_CONTROLLED_PATTERNS,
+  ROAD_EXPERIENCE_PROFILES
+} from '../src/road/RoadExperienceCatalog.js';
 import { activateRoadPatternPath, clearRoadPatternPath } from '../src/road/RoadPatternPath.js';
 import { roadX, roadXBase, roadY, roadYBase, setBumpJumpRoadPathZones } from '../src/track.js';
 
@@ -130,6 +134,44 @@ assert.ok(forestRun.engine.getWeightsAt(900)['mountain-ascent'] >
 assert.ok(forestRun.engine.getWeightsAt(3500)['mountain-descent'] >
   forestRun.engine.getWeightsAt(900)['mountain-descent'],
   'the Forest route director deliberately transitions from ascent to descent');
+
+const forestProfile = ROAD_EXPERIENCE_PROFILES['forest-mountain-pass-v1'];
+assert.equal(ROAD_ENVIRONMENT_EXPERIENCES.forest, forestProfile.id,
+  'Forest maps to a versioned road-experience profile');
+assert.equal(forestProfile.phases[0].start, 0,
+  'the first Forest experience phase starts at the environment origin');
+for (let i = 0; i < forestProfile.phases.length; i++) {
+  const phase = forestProfile.phases[i];
+  assert.ok(phase.end > phase.start, phase.id + ' has positive duration');
+  if (i > 0) assert.equal(forestProfile.phases[i - 1].end, phase.start,
+    'Forest experience phases are contiguous without gaps or overlaps');
+  for (const id of ROAD_EXPERIENCE_CONTROLLED_PATTERNS) {
+    assert.ok(Number.isFinite(phase.weights[id]) && phase.weights[id] >= 0,
+      phase.id + ' defines a finite multiplier for ' + id);
+  }
+}
+assert.equal(forestProfile.phases.at(-1).end, forestProfile.cycleDistance,
+  'the Forest experience phases cover the full environment span');
+
+const endlessForestEngine = new RoadPatternEngine({
+  seed: 0xC0FFEE,
+  environmentSpan: ROAD_PATTERN_ENVIRONMENT_SPAN,
+  transitionDistance: 640,
+  environmentAt: distance => Math.floor(Math.max(0, distance) /
+    ROAD_PATTERN_ENVIRONMENT_SPAN) % ROAD_ENVIRONMENT_ORDER.length,
+  experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES
+});
+const forestEntry = ROAD_PATTERN_ENVIRONMENT_SPAN * 2;
+const forestExit = ROAD_PATTERN_ENVIRONMENT_SPAN * 3;
+assert.equal(endlessForestEngine.getWeightsAt(forestEntry - 640)['mountain-ascent'], 0,
+  'mountain patterns do not leak into the preceding environment');
+assert.equal(endlessForestEngine.getWeightsAt(forestEntry)['mountain-ascent'], 0,
+  'the Forest approach phase begins without a sudden steep ascent');
+assert.ok(endlessForestEngine.getWeightsAt(forestEntry + 900)['mountain-ascent'] > 0,
+  'Endless enables the Forest ascent after the approach phase');
+assert.equal(endlessForestEngine.getWeightsAt(forestExit)['mountain-descent'], 0,
+  'mountain patterns are removed cleanly at the Forest-to-next-environment transition');
+
 
 for (const entry of sequence.slice(1)) {
   const boundary = entry.start;
