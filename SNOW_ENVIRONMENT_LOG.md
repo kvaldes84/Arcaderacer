@@ -37,3 +37,14 @@ No road generation, road geometry, road patterns, terrain elevation, physics, ve
 - During test-driven self-audits, corrected shrub and drift ground contact and removed a small rotation that caused the ice slab to dip below its base plane.
 - GitHub Pages deployment is being checked separately after the merge.
 - User live visual review remains required before the Snow environment is considered artistically accepted.
+
+
+## Frozen-lake basin refinement
+- Follow-up pull request #198 merged by squash.
+- Merge commit: af832b5b1b999700e01dcf8013766374d025d0a3.
+- Added 40 overlapping fixed-pool ice panels and 40 matching shoreline berm instances. They fade in and out with the frozen-lake regional profile.
+- The lake remains on one side for the full five-region cycle; panels overlap longitudinally and the road-facing shore is grounded to the shared ground datum.
+- The complete ice-panel footprint clears the barrier by the existing 4.5 m margin plus an additional 7 m placement allowance.
+- Source validation run 52190044189 passed, including the full headless suite and frozen-lake assertions.
+- App and game validation run 52190044150 passed, including the real-browser Chromium Cup smoke test.
+- Production deployment is being checked separately after the merge.
