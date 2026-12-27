@@ -683,6 +683,8 @@ export class Game {
 
   returnToTitle() {
     clearRoadPatternPath();
+    this.bumpJumpRoad.clear();
+    this.track.clearBumpJumpRoadZones();
     this.bumpJumpDestruction.reset();
     this.bumpJumpDestructionLastTime = null;
     this.bumpJumpCrashCamera = null;
