@@ -140,6 +140,21 @@ function createLayerMesh(group, id, count) {
     roughness: 1,
     flatShading: true
   });
+  if (id === 'conifer' || id === 'broadleaf' || id === 'snag' || id === 'fern' || id === 'shrub') {
+    material.userData.windTime = 0;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uForestWindTime = { value: material.userData.windTime };
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        '#include <common>\\nuniform float uForestWindTime;'
+      ).replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\\nfloat forestWindWeight = smoothstep(0.12, 0.92, position.y);\\ntransformed.x += sin(uForestWindTime * 0.82 + position.y * 5.0 + position.z * 2.0) * forestWindWeight * 0.012;'
+      );
+      material.userData.shader = shader;
+    };
+    material.customProgramCacheKey = () => 'forest-foliage-wind-v1';
+  }
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = 'forest-' + id;
   mesh.frustumCulled = false;
@@ -162,6 +177,7 @@ export class ForestComposition {
     this.scene.add(this.group);
     this.dummy = new THREE.Object3D();
     this.distance = 0;
+    this.windTime = 0;
     this.layers = {};
     for (const [name, definition] of Object.entries(LAYER_DEFINITIONS)) {
       const count = definition.stations * 2;
@@ -339,8 +355,17 @@ export class ForestComposition {
     const resetRing = distance < previousDistance ||
       distance - previousDistance > this.ringLength;
     this.distance = distance;
+    this.windTime += 1 / 60;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, resetRing);
     this.updateMist(distance, resetRing);
+    for (const name of ['trees', 'understory']) {
+      for (const entry of this.layers[name].meshes) {
+        entry.material.userData.windTime = this.windTime;
+        if (entry.material.userData.shader) {
+          entry.material.userData.shader.uniforms.uForestWindTime.value = this.windTime;
+        }
+      }
+    }
   }
 
   refreshRoadAlignment() {
