@@ -22,7 +22,7 @@ const LAYER_DEFINITIONS = Object.freeze({
 const FOREST_COMPOSITION_PROFILES = Object.freeze([
   Object.freeze({ id: 'old-growth', treeDensity: 1.18, understoryDensity: 1.10, floorDensity: 0.92, moisture: 0.58, sunExposure: 0.28, elevation: 0.22, mistScale: 0.82 }),
   Object.freeze({ id: 'shaded-ravine', treeDensity: 1.08, understoryDensity: 1.28, floorDensity: 1.08, moisture: 0.94, sunExposure: 0.16, elevation: 0.30, mistScale: 1.28 }),
-  Object.freeze({ id: 'open-woodland', treeDensity: 0.72, understoryDensity: 0.88, floorDensity: 0.76, moisture: 0.38, sunExposure: 0.92, elevation: 0.24, mistScale: 0.24 }),
+  Object.freeze({ id: 'open-woodland', treeDensity: 0.50, understoryDensity: 0.88, floorDensity: 0.76, moisture: 0.38, sunExposure: 0.92, elevation: 0.24, mistScale: 0.24 }),
   Object.freeze({ id: 'mountain-slope', treeDensity: 1.02, understoryDensity: 0.74, floorDensity: 1.22, moisture: 0.30, sunExposure: 0.58, elevation: 0.88, mistScale: 0.58 }),
   Object.freeze({ id: 'regrowth', treeDensity: 0.88, understoryDensity: 1.24, floorDensity: 1.10, moisture: 0.52, sunExposure: 0.72, elevation: 0.46, mistScale: 0.38 })
 ]);
@@ -245,6 +245,11 @@ export class ForestComposition {
     const previous = this.getRoadPoint(slot.z - 3);
     const next = this.getRoadPoint(slot.z + 3);
     const yaw = Math.atan2(next.x - previous.x, 6);
+    const yawBefore = Math.atan2(road.x - previous.x, 3);
+    const yawAfter = Math.atan2(next.x - road.x, 3);
+    const curvature = Math.atan2(Math.sin(yawAfter - yawBefore), Math.cos(yawAfter - yawBefore));
+    const turnStrength = THREE.MathUtils.clamp(Math.abs(curvature) * 24, 0, 1);
+    const outsideTurnSide = curvature > 0 ? -1 : 1;
     const normalX = Math.cos(yaw);
     const normalZ = -Math.sin(yaw);
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
@@ -266,8 +271,11 @@ export class ForestComposition {
       const profileDensity = definition.name === 'trees'
         ? profile.treeDensity
         : profile[definition.name + 'Density'];
+      const curveDensity = side === outsideTurnSide
+        ? 1 + turnStrength * 0.16
+        : 1 - turnStrength * 0.18;
       const localDensity = definition.density * profileDensity * (0.58 + clusterWave * 0.62) *
-        (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
+        curveDensity * (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
           definition.name === 'floor' ? 0.90 + grade * 0.35 : 1);
       const active = hash01(seed + 11) < localDensity;
       let weights;
