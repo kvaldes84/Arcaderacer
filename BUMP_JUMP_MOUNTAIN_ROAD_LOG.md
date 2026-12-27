@@ -28,7 +28,7 @@
 
 ## Milestones
 1. Baseline and architecture review — complete.
-2. Elevation provider and mathematical regression tests — pending.
+2. Elevation provider and mathematical regression tests — implemented; automated validation pending.
 3. Road, terrain, and vehicle integration — pending.
 4. Existing hazard compatibility and full hazard regression — pending.
 5. Camera, performance, and cross-mode regression — pending.
@@ -43,3 +43,12 @@
 
 ## Change record
 - No gameplay source changes have been made at baseline.
+
+### Milestone 2 — Elevation provider and integration foundation
+- Added a dedicated deterministic Bump & Jump Forest mountain profile with 6 km procedural passes, mirrored ascent/descent grades, smooth Hermite sampling, seeded grade variation, and a four-cycle cache.
+- The provider is activated only by the Bump & Jump road system when Forest (environment index 2) is selected. It does not use the Cup/Endless RoadPatternEngine.
+- The shared roadY interface remains authoritative. Existing hazard flattening now blends against the mountain profile, and each hazard piece anchors to the same roadY sample used by the road.
+- Existing Forest terrain geometry and normal chase-camera anticipation recognize the Bump & Jump provider. The dedicated jump camera and jump controller are untouched.
+- Bump & Jump cleanup clears the provider and global hazard path zones; returning to the title also performs cleanup. Non-Forest environments retain legacy elevation.
+- Added mathematical, determinism, grade-distribution, lifecycle, hazard-grounding, terrain-activation, and camera-activation tests.
+- Self-audit: no jump, physics, collision, enemy, semi, debris, hazard weighting, warning distance, scoring, or difficulty rules were changed. CI validation is the next verification gate.
