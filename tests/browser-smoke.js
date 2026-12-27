@@ -438,6 +438,29 @@ try {
   await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.locator('#bump-jump-tutorial-tag').textContent(), 'BUMP',
     'first-time Bump & Jump should begin with one focused bump instruction');
+
+  const forestMountainState = await page.evaluate(async () => {
+    const track = await import('/src/track.js');
+    const path = track.getBumpJumpMountainPath();
+    let maximumGrade = 0;
+    if (path) {
+      for (let z = 0; z <= 6000; z += 10) {
+        maximumGrade = Math.max(maximumGrade, Math.abs(path.sampleGrade(z)));
+      }
+    }
+    return {
+      active: !!path,
+      elevationDelta: track.roadY(1500) - track.roadYBase(1500),
+      maximumGrade
+    };
+  });
+  assert.equal(forestMountainState.active, true,
+    'the actual Bump & Jump Forest session should activate its dedicated mountain profile');
+  assert.ok(forestMountainState.elevationDelta > 5,
+    'the live Forest road should visibly rise above its legacy rolling baseline');
+  assert.ok(forestMountainState.maximumGrade >= 0.05 &&
+    forestMountainState.maximumGrade <= 0.15,
+  'the live Forest mountain profile should remain within its designed 5–15% grade range');
   await page.waitForFunction(() => {
     const indicator = document.getElementById('fps-indicator');
     return indicator && !indicator.classList.contains('hidden') &&
@@ -504,6 +527,17 @@ try {
     'touch selection should update the selected environment state');
   await page.locator('#location-start').tap();
   await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 10000 });
+  const snowMountainState = await page.evaluate(async () => {
+    const track = await import('/src/track.js');
+    return {
+      active: !!track.getBumpJumpMountainPath(),
+      elevationDelta: track.roadY(1500) - track.roadYBase(1500)
+    };
+  });
+  assert.equal(snowMountainState.active, false,
+    'Bump & Jump Snow must not activate the Forest mountain provider');
+  assert.ok(Math.abs(snowMountainState.elevationDelta) < 1e-8,
+    'non-Forest Bump & Jump must retain its legacy elevation path');
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
