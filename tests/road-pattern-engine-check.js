@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from '../src/config.js';
+import { ChaseCamera } from '../src/camera.js';
 import {
   ROAD_ENVIRONMENT_ORDER,
   ROAD_ENVIRONMENT_PROFILES,
@@ -183,10 +186,56 @@ const baseY = roadYBase(700);
 assert.equal(roadX(700), baseX, 'legacy road path remains active when patterns are disabled');
 assert.equal(roadY(700), baseY, 'legacy elevation path remains active when patterns are disabled');
 
-activateRoadPatternPath({ seed: 7, environmentIndex: 2 });
+const forestCameraPath = activateRoadPatternPath({
+  seed: 0xF07E57,
+  environmentIndex: 2,
+  experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES
+});
 assert.notEqual(roadX(700), baseX, 'active pattern path supplies horizontal coordinates');
 assert.notEqual(roadY(700), baseY, 'active pattern path supplies elevation coordinates');
+
+let steepCameraDistance = null;
+for (let distance = 520; distance < 4300; distance += ROAD_PATTERN_STEP) {
+  const grade = Math.abs(forestCameraPath.sampleGrade(distance));
+  const lookAheadDelta = roadY(distance + CONFIG.CAMERA.LOOK_AHEAD) - roadY(distance);
+  if (grade >= 0.05 && Math.abs(lookAheadDelta) > 1.2) {
+    steepCameraDistance = distance;
+    break;
+  }
+}
+assert.ok(Number.isFinite(steepCameraDistance),
+  'the Forest experience provides a sustained grade for camera validation');
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 2000);
+const chase = new ChaseCamera(camera);
+const cameraDt = 0.1;
+const cameraSpeed = CONFIG.CAR.MAX_SPEED;
+const currentRoadY = roadY(steepCameraDistance);
+const aheadRoadY = roadY(steepCameraDistance + CONFIG.CAMERA.LOOK_AHEAD);
+const expectedLead = THREE.MathUtils.clamp(aheadRoadY - currentRoadY, -8, 8) * 0.35;
+const localGrade = (roadY(steepCameraDistance + 8) -
+  roadY(steepCameraDistance - 8)) / 16;
+const expectedDamping = 4 + Math.min(2, Math.abs(localGrade) * 10);
+const expectedCameraY = THREE.MathUtils.damp(
+  chase.normalPosition.y,
+  currentRoadY + CONFIG.CAMERA.HEIGHT + 0.5,
+  expectedDamping,
+  cameraDt
+);
+chase.update(cameraDt, steepCameraDistance, 0, 0, cameraSpeed);
+assert.ok(Math.abs(chase.normalTarget.y - (currentRoadY + 2 + expectedLead)) < 1e-6,
+  'Forest mountain camera anticipates the actual elevation at its look-ahead point');
+assert.ok(Math.abs(chase.normalPosition.y - expectedCameraY) < 1e-6,
+  'Forest mountain camera increases vertical damping in proportion to road grade');
+assert.ok(chase.isForestMountainExperienceActive(steepCameraDistance),
+  'camera elevation adaptation is enabled for the Forest mountain-pass experience');
+
 clearRoadPatternPath();
+chase.update(cameraDt, steepCameraDistance, 0, 0, cameraSpeed);
+assert.equal(chase.normalTarget.y, roadYBase(steepCameraDistance) + 2,
+  'legacy camera look target is retained when the mountain experience is inactive');
+assert.equal(chase.isForestMountainExperienceActive(steepCameraDistance), false,
+  'Bump & Jump and non-profile sessions do not activate mountain camera behavior');
 assert.equal(roadX(700), baseX, 'clearing a pattern session restores the original road path');
 assert.equal(roadY(700), baseY, 'clearing a pattern session restores original elevation');
 
