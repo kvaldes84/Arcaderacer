@@ -441,7 +441,7 @@ try {
   await page.waitForFunction(() => {
     const indicator = document.getElementById('fps-indicator');
     return indicator && !indicator.classList.contains('hidden') &&
-      /^FPS \\d+$/.test(indicator.textContent);
+      /^FPS \d+$/.test(indicator.textContent);
   }, null, { timeout: 10000 });
   const desktopForestState = await page.evaluate(() => {
     const canvas = document.querySelector('#game canvas');
@@ -462,7 +462,7 @@ try {
     'the game canvas should fill the full desktop viewport width');
   assert.equal(desktopForestState.canvasHeight, 1080,
     'the game canvas should fill the full desktop viewport height');
-  assert.match(desktopForestState.fps, /^FPS \\d+$/,
+  assert.match(desktopForestState.fps, /^FPS \d+$/,
     'the temporary FPS indicator should report rendered frames during Forest gameplay');
 
   await page.setViewportSize({ width: 390, height: 844 });
