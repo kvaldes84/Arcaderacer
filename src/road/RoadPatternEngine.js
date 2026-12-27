@@ -1,4 +1,5 @@
 import { createRng } from '../rng/mulberry32.js';
+import { ROAD_EXPERIENCE_CONTROLLED_PATTERNS, ROAD_EXPERIENCE_PROFILES, sampleRoadExperienceWeights } from './RoadExperienceCatalog.js';
 import {
   ROAD_ENVIRONMENT_ORDER,
   ROAD_ENVIRONMENT_PROFILES,
@@ -6,6 +7,7 @@ import {
   ROAD_PATTERN_ENVIRONMENT_BLEND,
   ROAD_PATTERN_ENVIRONMENT_SPAN,
   ROAD_PATTERN_MAX_ELEVATION,
+  ROAD_PATTERN_MAX_GRADE,
   ROAD_PATTERN_MAX_HEADING,
   ROAD_PATTERN_STEP
 } from './RoadPatternCatalog.js';
@@ -54,7 +56,8 @@ export class RoadPatternEngine {
     environmentIndex: fixedEnvironmentIndex = 0,
     environmentAt = null,
     environmentSpan = ROAD_PATTERN_ENVIRONMENT_SPAN,
-    transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND
+    transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND,
+    experienceProfiles = {}
   } = {}) {
     if (!Number.isFinite(seed)) throw new TypeError('Road pattern seed must be finite.');
     if (environmentAt !== null && typeof environmentAt !== 'function') {
@@ -66,6 +69,10 @@ export class RoadPatternEngine {
     this.environmentAt = environmentAt;
     this.environmentSpan = Math.max(1, environmentSpan);
     this.transitionDistance = Math.max(0, transitionDistance);
+    if (!experienceProfiles || typeof experienceProfiles !== 'object' || Array.isArray(experienceProfiles)) {
+      throw new TypeError('experienceProfiles must be an environment-to-profile map.');
+    }
+    this.experienceProfiles = { ...experienceProfiles };
     this.capacity = 1024;
     this.count = 1;
     this.x = new Float64Array(this.capacity);
@@ -88,23 +95,78 @@ export class RoadPatternEngine {
     return environmentIndex(this.environmentAt(Math.max(0, distance)));
   }
 
+  getExperienceMultipliers(index, localDistance, cycleIndex = 0, wrap = false) {
+    const environment = ROAD_ENVIRONMENT_ORDER[environmentIndex(index)];
+    const profileId = this.experienceProfiles[environment];
+    const profile = profileId ? ROAD_EXPERIENCE_PROFILES[profileId] : null;
+    if (!profile) return Object.fromEntries(ROAD_EXPERIENCE_CONTROLLED_PATTERNS.map(id => [id, 0]));
+    return sampleRoadExperienceWeights(profile, localDistance, cycleIndex, wrap);
+  }
+
   getWeightsAt(distance) {
-    if (!this.environmentAt || this.transitionDistance <= 0) {
-      return ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[this.getEnvironmentAt(distance)]];
+    let baseWeights;
+    let experienceMultipliers = null;
+
+    if (!this.environmentAt) {
+      const index = this.fixedEnvironmentIndex;
+      baseWeights = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[index]];
+      const profileId = this.experienceProfiles[ROAD_ENVIRONMENT_ORDER[index]];
+      const profile = profileId ? ROAD_EXPERIENCE_PROFILES[profileId] : null;
+      if (profile) {
+        const cycleIndex = Math.floor(Math.max(0, distance) / profile.cycleDistance);
+        const localDistance = Math.max(0, distance) - cycleIndex * profile.cycleDistance;
+        experienceMultipliers = sampleRoadExperienceWeights(profile, localDistance, cycleIndex, true);
+      } else {
+        experienceMultipliers = this.getExperienceMultipliers(index, Math.max(0, distance), 0, false);
+      }
+    } else if (this.transitionDistance <= 0) {
+      const index = this.getEnvironmentAt(distance);
+      baseWeights = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[index]];
+      const localDistance = Math.max(0, distance) -
+        Math.floor(Math.max(0, distance) / this.environmentSpan) * this.environmentSpan;
+      experienceMultipliers = this.getExperienceMultipliers(index, localDistance, 0, false);
+    } else {
+      const boundaryIndex = Math.round(distance / this.environmentSpan);
+      const delta = distance - boundaryIndex * this.environmentSpan;
+      if (boundaryIndex > 0 && Math.abs(delta) <= this.transitionDistance) {
+        const previousIndex = environmentIndex(boundaryIndex - 1);
+        const nextIndex = environmentIndex(boundaryIndex);
+        const previous = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[previousIndex]];
+        const next = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[nextIndex]];
+        const blend = smoothstep((delta + this.transitionDistance) / (2 * this.transitionDistance));
+        baseWeights = {};
+        for (const id of Object.keys(ROAD_PATTERN_CATALOG)) {
+          baseWeights[id] = lerp(previous[id] || 0, next[id] || 0, blend);
+        }
+        const previousMultipliers = this.getExperienceMultipliers(
+          previousIndex, distance - (boundaryIndex - 1) * this.environmentSpan, 0, false
+        );
+        const nextMultipliers = this.getExperienceMultipliers(
+          nextIndex, distance - boundaryIndex * this.environmentSpan, 0, false
+        );
+        experienceMultipliers = {};
+        for (const id of Object.keys(ROAD_PATTERN_CATALOG)) {
+          experienceMultipliers[id] = lerp(
+            previousMultipliers?.[id] ?? 1,
+            nextMultipliers?.[id] ?? 1,
+            blend
+          );
+        }
+      } else {
+        const index = this.getEnvironmentAt(distance);
+        baseWeights = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[index]];
+        const localDistance = Math.max(0, distance) -
+          Math.floor(Math.max(0, distance) / this.environmentSpan) * this.environmentSpan;
+        experienceMultipliers = this.getExperienceMultipliers(index, localDistance, 0, false);
+      }
     }
-    const boundaryIndex = Math.round(distance / this.environmentSpan);
-    const delta = distance - boundaryIndex * this.environmentSpan;
-    if (boundaryIndex <= 0 || Math.abs(delta) > this.transitionDistance) {
-      return ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[this.getEnvironmentAt(distance)]];
-    }
-    const previous = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[environmentIndex(boundaryIndex - 1)]];
-    const next = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[environmentIndex(boundaryIndex)]];
-    const blend = smoothstep((delta + this.transitionDistance) / (2 * this.transitionDistance));
-    const weights = {};
+
+    if (!experienceMultipliers) return baseWeights;
+    const result = {};
     for (const id of Object.keys(ROAD_PATTERN_CATALOG)) {
-      weights[id] = lerp(previous[id] || 0, next[id] || 0, blend);
+      result[id] = (baseWeights[id] || 0) * (experienceMultipliers[id] ?? 1);
     }
-    return weights;
+    return result;
   }
 
   ensureCapacity(required) {
@@ -148,6 +210,10 @@ export class RoadPatternEngine {
       const headingRange = profileDisplacementRange(
         definition.curve, length, definition.maxCurvature * direction
       );
+      if (definition.maxGrade > ROAD_PATTERN_MAX_GRADE) continue;
+      if (definition.maxGrade >= 0.09 && definition.maxCurvature > 0.00004) continue;
+      if (definition.maxGrade >= 0.13 &&
+          (definition.maxCurvature > 0.00002 || length > 128)) continue;
       const elevationRange = profileDisplacementRange(
         definition.grade, length, definition.maxGrade
       );
@@ -191,7 +257,10 @@ export class RoadPatternEngine {
       endIndex: startIndex + steps,
       length: steps * ROAD_PATTERN_STEP,
       direction,
-      environment
+      environment,
+      gradeScale: definition.gradeRange
+        ? lerp(definition.gradeRange[0], definition.gradeRange[1], this.random())
+        : definition.maxGrade
     };
     this.sequence.push({
       id: pattern.id,
@@ -199,7 +268,8 @@ export class RoadPatternEngine {
       start: startIndex * ROAD_PATTERN_STEP,
       length: pattern.length,
       direction,
-      environment
+      environment,
+      gradeScale: pattern.gradeScale
     });
     this.history.push({ id: pattern.id, family: pattern.family });
     if (this.history.length > 3) this.history.shift();
@@ -231,7 +301,7 @@ export class RoadPatternEngine {
       const previousHeading = this.heading[previousIndex];
       const nextHeading = clamp(previousHeading + requestedCurvature * ROAD_PATTERN_STEP,
         -ROAD_PATTERN_MAX_HEADING, ROAD_PATTERN_MAX_HEADING);
-      const grade = profileValue(definition.grade, t) * definition.maxGrade;
+      const grade = profileValue(definition.grade, t) * pattern.gradeScale;
 
       this.x[sampleIndex] = this.x[previousIndex] +
         Math.tan((previousHeading + nextHeading) * 0.5) * ROAD_PATTERN_STEP;

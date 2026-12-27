@@ -319,9 +319,13 @@ export class ForestComposition {
         hash01(seed + 37) * (definition.size[1] - definition.size[0])) * profileScale;
       const offset = definition.offset[0] +
         hash01(seed + 53) * (definition.offset[1] - definition.offset[0]);
-      const worldX = road.x + side * normalX * offset;
-      const worldZ = slot.z + side * normalZ * offset;
-      const groundY = road.y + (definition.name === 'trees' ? 0 : 0.025);
+      const terrainPoint = this.getRoadPoint(slot.z, side * offset);
+      const worldX = Number.isFinite(terrainPoint.x)
+        ? terrainPoint.x : road.x + side * normalX * offset;
+      const worldZ = Number.isFinite(terrainPoint.z)
+        ? terrainPoint.z : slot.z + side * normalZ * offset;
+      const groundY = (Number.isFinite(terrainPoint.y) ? terrainPoint.y : road.y) +
+        (definition.name === 'trees' ? 0 : 0.025);
       const instanceIndex = slot.slot * 2 + sideIndex;
       for (let variant = 0; variant < definition.meshes.length; variant++) {
         const entry = definition.meshes[variant];

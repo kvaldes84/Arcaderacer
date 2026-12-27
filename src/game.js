@@ -26,6 +26,7 @@ import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
 import { activateRoadPatternPath, clearRoadPatternPath } from './road/RoadPatternPath.js';
+import { ROAD_ENVIRONMENT_EXPERIENCES } from './road/RoadExperienceCatalog.js';
 import { consumeModeIntro, FirstMileTutorial } from './ui/GameplayGuidance.js';
 
 export class Game {
@@ -324,7 +325,7 @@ export class Game {
     this.rankCandidateSince = 0;
     this.displayRank = 1;
     const seed = (this.cup.seed + Math.imul(heat, 0x9e3779b9)) >>> 0;
-    activateRoadPatternPath({ seed, environmentIndex });
+    activateRoadPatternPath({ seed, environmentIndex, experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES });
     this.raceSim = new RaceSim({
       seed,
       heat,
@@ -1191,7 +1192,8 @@ export class Game {
       environmentSpan,
       transitionDistance: 640,
       environmentAt: distance => Math.floor(Math.max(0, distance) / environmentSpan) %
-        CONFIG.ENVIRONMENTS.length
+        CONFIG.ENVIRONMENTS.length,
+      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES
     });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
