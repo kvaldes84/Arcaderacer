@@ -539,6 +539,52 @@ try {
   assert.ok(Math.abs(snowMountainState.elevationDelta) < 1e-8,
     'non-Forest Bump & Jump must retain its legacy elevation path');
 
+  // Repeat the Forest mountain-road launch at a phone viewport.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  await page.locator('#bump-jump-button').tap();
+  await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
+  await page.locator('#location-forest').tap();
+  await page.locator('#location-start').tap();
+  await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 10000 });
+  const mobileForestMountain = await page.evaluate(async () => {
+    const track = await import('/src/track.js');
+    const path = track.getBumpJumpMountainPath();
+    const canvas = document.querySelector('#game canvas');
+    const rect = canvas.getBoundingClientRect();
+    let maximumGrade = 0;
+    if (path) {
+      for (let z = 0; z <= 6000; z += 10) {
+        maximumGrade = Math.max(maximumGrade, Math.abs(path.sampleGrade(z)));
+      }
+    }
+    return {
+      active: !!path,
+      elevationDelta: track.roadY(1500) - track.roadYBase(1500),
+      maximumGrade,
+      canvasWidth: rect.width,
+      canvasHeight: rect.height,
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth
+    };
+  });
+  assert.equal(mobileForestMountain.active, true,
+    'Bump & Jump Forest should activate mountain elevation on a phone viewport');
+  assert.ok(mobileForestMountain.elevationDelta > 5,
+    'the mobile Forest road should use the mountain elevation profile');
+  assert.ok(mobileForestMountain.maximumGrade >= 0.05 &&
+    mobileForestMountain.maximumGrade <= 0.15,
+  'mobile Forest grade sampling should remain within the design envelope');
+  assert.equal(mobileForestMountain.canvasWidth, 390,
+    'the mobile game canvas should fill the phone viewport width');
+  assert.equal(mobileForestMountain.canvasHeight, 844,
+    'the mobile game canvas should fill the phone viewport height');
+  assert.ok(mobileForestMountain.documentWidth <= mobileForestMountain.viewportWidth,
+    'mobile Forest Bump & Jump should not create horizontal page overflow');
+
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
     const loading = document.getElementById('loading');
