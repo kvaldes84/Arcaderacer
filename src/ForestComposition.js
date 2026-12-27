@@ -146,10 +146,10 @@ function createLayerMesh(group, id, count) {
       shader.uniforms.uForestWindTime = { value: material.userData.windTime };
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\\nuniform float uForestWindTime;'
+        '#include <common>\nuniform float uForestWindTime;'
       ).replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\\nfloat forestWindWeight = smoothstep(0.12, 0.92, position.y);\\ntransformed.x += sin(uForestWindTime * 0.82 + position.y * 5.0 + position.z * 2.0) * forestWindWeight * 0.012;'
+        '#include <begin_vertex>\nfloat forestWindWeight = smoothstep(0.12, 0.92, position.y);\ntransformed.x += sin(uForestWindTime * 0.82 + position.y * 5.0 + position.z * 2.0) * forestWindWeight * 0.012;'
       );
       material.userData.shader = shader;
     };
