@@ -7,6 +7,7 @@ button:disabled{opacity:.42;cursor:default}
 #game{position:fixed;inset:0;overflow:hidden;background:#17203a;isolation:isolate;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #hud{position:absolute;inset:0;z-index:4;padding:calc(8px + var(--st)) 18px calc(16px + var(--sb));pointer-events:none;text-shadow:0 2px 8px #1119}
+#fps-indicator{position:absolute;z-index:7;top:calc(61px + var(--st));right:14px;min-width:54px;padding:3px 6px;border:1px solid #8ffaff66;border-radius:3px;background:#08101bd9;color:#c8fff6;text-align:center;font:700 9px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.45px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000;pointer-events:none}
 .top{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:48px}
 .top>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .top small,.gate-progress small{font-size:10px;font-weight:900;letter-spacing:2px}
