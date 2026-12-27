@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
-import { roadXBase, roadYBase } from '../track.js';
+import { roadXBase, roadY, setBumpJumpMountainPath, clearBumpJumpMountainPath, setBumpJumpRoadPathZones } from '../track.js';
 import {
   createSeededRandom,
   deriveRoadRuntimeMetrics,
@@ -261,6 +261,7 @@ export class BumpJumpRoadSystem {
     this.seed = (Number(seed) >>> 0) || 1;
     this.environmentIndex = Number.isInteger(environmentIndex) ? environmentIndex : 0;
     this.theme = this.environmentIndex === 3 ? 'city' : 'default';
+    setBumpJumpMountainPath(this.seed, this.environmentIndex === 2);
     this.random = createSeededRandom(this.seed);
     this.metrics = getBumpJumpRoadRuntimeMetrics();
 
@@ -363,7 +364,7 @@ export class BumpJumpRoadSystem {
     const data = group.userData.roadPiece;
     const zoneEndZ = warningZ + data.zoneEndZ;
     const centerX = roadXBase(warningZ);
-    const centerY = roadYBase(warningZ);
+    const centerY = roadY(warningZ);
     group.position.set(
       centerX,
       centerY + CONFIG.ROAD.SURFACE_HALF_THICKNESS,
@@ -598,6 +599,8 @@ export class BumpJumpRoadSystem {
 
   clear() {
     for (const piece of this.pieces || []) disposePiece(piece.group);
+    clearBumpJumpMountainPath();
+    setBumpJumpRoadPathZones([]);
     this.resetState();
   }
 }
