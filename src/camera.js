@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
-import { roadX, roadY } from './track.js';
+import { roadX, roadY, getBumpJumpMountainPath } from './track.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 
 export class ChaseCamera {
@@ -13,6 +13,7 @@ export class ChaseCamera {
   }
 
   isForestMountainExperienceActive(distance) {
+    if (getBumpJumpMountainPath()) return true;
     const path = getActiveRoadPatternPath();
     if (!path || path.experienceProfiles?.forest !== 'forest-mountain-pass-v1') return false;
     const environmentIndex = path.environmentAt
