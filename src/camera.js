@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
-import { roadX, roadY } from './track.js';
+import { roadX, roadY, getBumpJumpMountainPath } from './track.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 
 export class ChaseCamera {
@@ -13,6 +13,7 @@ export class ChaseCamera {
   }
 
   isForestMountainExperienceActive(distance) {
+    if (getBumpJumpMountainPath()) return true;
     const path = getActiveRoadPatternPath();
     if (!path || path.experienceProfiles?.forest !== 'forest-mountain-pass-v1') return false;
     const environmentIndex = path.environmentAt
@@ -42,8 +43,8 @@ export class ChaseCamera {
     const x = roadX(distance) + lateral * 0.24 - steer * c.SWAY * swayScale;
     const y = currentRoadY + c.HEIGHT + ratio * 0.5;
 
-    // Only the Forest mountain-pass profile receives elevation-aware camera
-    // anticipation. Other environments and Bump & Jump retain legacy behavior.
+    // Active Forest mountain-pass profiles receive elevation-aware camera
+    // anticipation. Other environments retain their legacy camera response.
     this.normalPosition.x = THREE.MathUtils.damp(this.normalPosition.x, x, 3.5, dt);
     this.normalPosition.y = THREE.MathUtils.damp(this.normalPosition.y, y, verticalDamping, dt);
     this.normalPosition.z = distance - c.DISTANCE;

@@ -3,11 +3,36 @@ import { CONFIG } from './config.js';
 import { EnvironmentScenery } from './EnvironmentScenery.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
+import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 const C = CONFIG.ROAD;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
 // mesh, then clear the override before another game mode starts.
 const bumpJumpRoadPath = { zones: [], version: 0 };
+const bumpJumpMountainPath = { current: null };
+
+export function setBumpJumpMountainPath(seed, enabled = true) {
+  if (!enabled) return clearBumpJumpMountainPath();
+  bumpJumpMountainPath.current = new BumpJumpMountainPath(seed);
+  bumpJumpRoadPath.version++;
+  return bumpJumpRoadPath.version;
+}
+
+export function clearBumpJumpMountainPath() {
+  if (!bumpJumpMountainPath.current) return bumpJumpRoadPath.version;
+  bumpJumpMountainPath.current = null;
+  bumpJumpRoadPath.version++;
+  return bumpJumpRoadPath.version;
+}
+
+export function getBumpJumpMountainPath() {
+  return bumpJumpMountainPath.current;
+}
+
+function roadYWithBumpJumpMountain(z) {
+  const path = bumpJumpMountainPath.current;
+  return path ? roadYBase(0) + path.sampleElevation(z) : roadYBase(z);
+}
 const smoothstep01 = value => {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);
@@ -42,7 +67,7 @@ export function getBumpJumpRoadPathVersion() {
 }
 
 function getFlattenedCoordinate(z, axis) {
-  const base = axis === 'x' ? roadXBase : roadYBase;
+  const base = axis === 'x' ? roadXBase : roadYWithBumpJumpMountain;
   for (const zone of bumpJumpRoadPath.zones) {
     const transition = Number.isFinite(zone.transitionLength) && zone.transitionLength > 0
       ? zone.transitionLength : CONFIG.CAR.MAX_SPEED * 2;
@@ -69,11 +94,11 @@ export function roadX(z) {
   return getFlattenedCoordinate(z, 'x');
 }
 export function roadY(z) {
-  if (!bumpJumpRoadPath.zones.length) {
-    const patternPath = getActiveRoadPatternPath();
-    if (patternPath) return patternPath.sampleY(z);
-  }
-  return getFlattenedCoordinate(z, 'y');
+  if (bumpJumpRoadPath.zones.length) return getFlattenedCoordinate(z, 'y');
+  if (bumpJumpMountainPath.current) return roadYWithBumpJumpMountain(z);
+  const patternPath = getActiveRoadPatternPath();
+  if (patternPath) return patternPath.sampleY(z);
+  return roadYBase(z);
 }
 export function groundY(z) {
   return roadY(z) - C.SURFACE_HALF_THICKNESS;
@@ -365,7 +390,7 @@ export class Track {
   }
 
   isForestMountainTerrainActive() {
-    return this.theme === 2 && Boolean(getActiveRoadPatternPath());
+    return this.theme === 2 && (Boolean(getActiveRoadPatternPath()) || Boolean(getBumpJumpMountainPath()));
   }
 
   updateForestTerrainSegment(segment) {
