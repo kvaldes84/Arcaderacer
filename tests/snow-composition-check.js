@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from '../src/config.js';
+import { SnowComposition, SNOW_COMPOSITION_PROFILES } from '../src/SnowComposition.js';
+import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
+
+let roadOffset = 0;
+const road = (z, lateral = 0) => {
+  const roadX = roadOffset + Math.sin(z * .001) * 12;
+  const yaw = Math.atan2(
+    Math.sin((z + 3) * .001) * 12 - Math.sin((z - 3) * .001) * 12, 6
+  );
+  return {
+    x: roadX + Math.cos(yaw) * lateral,
+    y: Math.sin(z * .002) * 2,
+    z: z - Math.sin(yaw) * lateral
+  };
+};
+
+assert.deepEqual(SNOW_COMPOSITION_PROFILES.map(profile => profile.id), [
+  'alpine-conifer-forest',
+  'subalpine-meadow',
+  'glacial-moraine',
+  'frozen-lake-basin',
+  'wind-scoured-ridge'
+]);
+
+for (const profile of SNOW_COMPOSITION_PROFILES) {
+  for (const key of ['trees', 'understory', 'snow', 'geology']) {
+    assert.ok(Math.abs(profile[key].reduce((sum, weight) => sum + weight, 0) - 1) < 1e-6,
+      key + ' profile weights are normalized');
+    assert.ok(profile[key + 'Density'] >= 0 && Number.isFinite(profile[key + 'Density']),
+      key + ' density is finite and non-negative');
+  }
+}
+
+const scene = new THREE.Scene();
+const composition = new SnowComposition(scene, road, 3420);
+assert.equal(composition.group.visible, false, 'Snow composition starts hidden until Snow is selected');
+assert.deepEqual(Object.keys(composition.layers), ['trees', 'understory', 'snow', 'geology']);
+assert.equal(composition.getCompositionProfile(0).fromId, 'alpine-conifer-forest');
+assert.equal(composition.getCompositionProfile(560).fromId, 'subalpine-meadow');
+assert.equal(composition.getCompositionProfile(1120).fromId, 'glacial-moraine');
+assert.equal(composition.getCompositionProfile(1680).fromId, 'frozen-lake-basin');
+assert.equal(composition.getCompositionProfile(2240).fromId, 'wind-scoured-ridge');
+const transition = composition.getCompositionProfile(560 * .78);
+assert.ok(transition.blend > 0 && transition.blend < 1,
+  'regional identities blend gradually instead of switching abruptly');
+
+const roadEdge = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
+const requiredClearance = roadEdge + 4.5;
+let activeCount = 0;
+for (const [name, layer] of Object.entries(composition.layers)) {
+  for (const entry of layer.meshes) {
+    assert.equal(entry.mesh.count, layer.stations * 2, name + '/' + entry.id + ' uses a fixed instance pool');
+    assert.ok(entry.geometry.attributes.position.count > 0, entry.id + ' has renderable geometry');
+    assert.ok(entry.geometry.boundingBox.min.y >= -1e-4, entry.id + ' does not materially sink below its ground datum');
+    assert.ok(entry.geometry.userData.baseAtZero, entry.id + ' has geometry rooted at its ground datum');
+    if (['moraine', 'ice-spire', 'boulder'].includes(entry.id)) {
+      assert.ok(entry.geometry.userData.baseSupportRadius >= .82,
+        entry.id + ' has a broad, terrain-supported lower footprint');
+    }
+  }
+
+  for (const slot of layer.slots) {
+    for (let side = 0; side < 2; side++) {
+      const index = slot.slot * 2 + side;
+      let active = null;
+      for (const entry of layer.meshes) {
+        const matrix = new THREE.Matrix4();
+        entry.mesh.getMatrixAt(index, matrix);
+        const position = new THREE.Vector3();
+        const rotation = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+        matrix.decompose(position, rotation, scale);
+        if (scale.x > .01) {
+          assert.equal(active, null, name + ' slot activates only one archetype');
+          active = { entry, position, rotation, scale };
+        }
+      }
+      if (!active) continue;
+      activeCount++;
+      const roadPoint = road(slot.z);
+      const footprint = active.entry.geometry.userData.horizontalRadius * active.scale.x;
+      const centerOffset = Math.hypot(active.position.x - roadPoint.x, active.position.z - roadPoint.z);
+      assert.ok(centerOffset - footprint >= requiredClearance - .06,
+        name + '/' + active.entry.id + ' full conservative footprint clears the road and barrier');
+      assert.ok(Math.abs(active.position.y - (roadPoint.y + .025)) < 1e-4,
+        name + '/' + active.entry.id + ' is grounded to the local road-height datum');
+    }
+  }
+}
+assert.ok(activeCount > 0, 'Snow composition produces visible roadside scenery');
+
+const initialMatrix = new THREE.Matrix4();
+composition.layers.trees.meshes[0].mesh.getMatrixAt(0, initialMatrix);
+const initialElements = initialMatrix.elements.slice();
+const initialSlots = Object.values(composition.layers)
+  .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation]));
+composition.update(250);
+composition.update(3420 * 4 + 250);
+for (const layer of Object.values(composition.layers)) {
+  assert.ok(layer.slots.every(slot => slot.z >= composition.distance - 100),
+    'fixed-size slots recycle ahead of the player');
+}
+composition.reset(0);
+const repeated = new THREE.Matrix4();
+composition.layers.trees.meshes[0].mesh.getMatrixAt(0, repeated);
+assert.deepEqual(repeated.elements, initialElements, 'same-distance reset reproduces deterministic transforms');
+assert.deepEqual(Object.values(composition.layers)
+  .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
+
+let alignmentIndex = -1;
+let alignmentMesh = null;
+for (const entry of composition.layers.trees.meshes) {
+  for (let index = 0; index < entry.mesh.count; index++) {
+    const matrix = new THREE.Matrix4();
+    entry.mesh.getMatrixAt(index, matrix);
+    if (Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]) > .01) {
+      alignmentIndex = index;
+      alignmentMesh = entry.mesh;
+      break;
+    }
+  }
+  if (alignmentMesh) break;
+}
+assert.ok(alignmentMesh, 'an active tree instance is available for alignment testing');
+const beforeAlignment = new THREE.Matrix4();
+alignmentMesh.getMatrixAt(alignmentIndex, beforeAlignment);
+roadOffset += 25;
+composition.refreshRoadAlignment();
+const afterAlignment = new THREE.Matrix4();
+alignmentMesh.getMatrixAt(alignmentIndex, afterAlignment);
+assert.ok(Math.abs(afterAlignment.elements[12] - beforeAlignment.elements[12] - 25) < 1e-4,
+  'all Snow layers realign to a changed road path');
+composition.dispose();
+assert.equal(composition.group.parent, null, 'composition removes its group on disposal');
+
+const environmentScene = new THREE.Scene();
+const horizon = new THREE.Group();
+environmentScene.add(horizon);
+const scenery = new EnvironmentScenery(environmentScene, road, horizon);
+assert.equal(scenery.horizonProfiles[4].children.length, 4,
+  'Snow horizon uses near, middle, distant, and snowcap depth bands');
+assert.deepEqual(scenery.horizonProfiles[4].children.map(mesh => mesh.count), [26, 22, 18, 18]);
+for (const mountain of scenery.horizonProfiles[4].children.slice(0, 3)) {
+  const matrix = new THREE.Matrix4();
+  mountain.getMatrixAt(0, matrix);
+  const height = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  assert.ok(Math.abs(matrix.elements[13] - height / 2) < 1e-4,
+    'each alpine mountain band is grounded on the horizon baseline');
+}
+const farMountain = new THREE.Matrix4();
+const snowcap = new THREE.Matrix4();
+scenery.horizonProfiles[4].children[2].getMatrixAt(0, farMountain);
+scenery.horizonProfiles[4].children[3].getMatrixAt(0, snowcap);
+const mountainHeight = Math.hypot(farMountain.elements[4], farMountain.elements[5], farMountain.elements[6]);
+const capHeight = Math.hypot(snowcap.elements[4], snowcap.elements[5], snowcap.elements[6]);
+assert.ok(Math.abs(snowcap.elements[13] + capHeight / 2 - mountainHeight) < 1e-3,
+  'far snowcaps sit against the upper mountain silhouette instead of floating separately');
+scenery.setEnvironment(4, 0);
+assert.equal(scenery.snowComposition.group.visible, true);
+assert.ok(scenery.environments[4].archetypes.every(archetype => !archetype.mesh.visible),
+  'legacy generic Snow scatter is hidden while the dedicated composition is active');
+assert.equal(scenery.forestComposition.group.visible, false);
+assert.equal(scenery.desertComposition.group.visible, false);
+scenery.update(180, 4);
+scenery.refreshRoadAlignment();
+scenery.dispose();
+console.log('Snow composition checks passed: five regional profiles, layered instancing, road clearance, grounding, determinism, recycling, horizon depth and lifecycle.');
