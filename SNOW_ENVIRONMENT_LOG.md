@@ -8,6 +8,7 @@ The existing Snow environment used the generic three-prop scatter (snow-pine, sn
 - Added four independently weighted scenery layers: tree canopy, understory, snow formations, and distant geology.
 - Added spruce, fir, snag, dwarf-pine, shrub, snow-covered rock, drift, wind-drift, ice slab, moraine, ice-spire, and boulder archetypes.
 - Added a three-depth alpine mountain skyline plus a separate snowcap band.
+- Added a deterministic frozen-lake surface during the frozen-lake-basin profile, with overlapping fixed-pool ice panels and a continuous snow shoreline berm.
 - Regional profiles blend smoothly; each run resets to the first profile and uses deterministic slot/generation placement.
 - All layers use fixed-size InstancedMesh pools, bounded recycling, shared road-relative placement, road realignment, and explicit disposal.
 - Placement uses conservative full-geometry horizontal radii and enforces a 4.5 m safety margin beyond the road barrier. Objects are grounded against the local road-height datum.
@@ -22,6 +23,7 @@ No road generation, road geometry, road patterns, terrain elevation, physics, ve
 - Geometry grounding and broad rock support.
 - Full conservative object-footprint clearance beyond the road barrier.
 - Fixed pool sizing, recycling, road realignment, and disposal.
+- Frozen-lake visibility, overlap continuity, shoreline grounding, and full-panel road clearance.
 - Environment activation/deactivation and alpine horizon depth.
 - Full repository test suite and desktop Chromium browser smoke.
 - Live visual verification remains required; automated geometry assertions cannot establish artistic quality or physical-device performance.
