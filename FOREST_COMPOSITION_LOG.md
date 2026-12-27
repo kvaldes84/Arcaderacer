@@ -10,7 +10,7 @@ Replace Forest's sparse, randomly scattered prop presentation with a dense, laye
 - Atmosphere: low-opacity, recycled morning valley mist in the distant forest bands.
 - Distant structure: retain the existing ridge and distant tree silhouettes.
 - Ecology: five smoothly blended profiles—old-growth, shaded ravine, open woodland, mountain slope and regrowth—vary canopy density, understory, floor detail, moisture, sun exposure and distant mist.
-- Terrain response: profile weights are combined with road elevation, grade and deterministic local moisture/exposure variation.
+- Terrain response: profile weights are combined with road elevation, grade and deterministic local moisture/exposure variation. Outside-turn vegetation is denser while inside-turn vegetation is reduced to preserve sightlines; open woodland profiles create broader clearings.
 - Living detail: canopy and understory foliage use restrained vertex-shader wind sway.
 - Variation: deterministic placement from slot, recycle generation and layer seeds.
 - Recycling: fixed-size instance pools use the same ring length as the existing environment scenery.
