@@ -34,3 +34,26 @@ Production design: five regions (Open Mesa Country, Canyon Passages, Rocky Plate
 - Stage 5 — Automated regression and browser smoke: passed on PR head.
 - Stage 6 — Merge and GitHub Pages deployment: complete.
 - Remaining acceptance gate: user live visual review and physical-device performance verification.
+
+
+## Corrective visual-quality pass — road clearance and geological grounding
+
+User-reported live defects: some landscape objects visually intruded into or covered the road; several rock formations appeared physically unsupported or balanced on narrow points.
+
+### Root causes confirmed in code
+- The original clearance test checked roadside instance centers against placement bands, but did not account for the archetype's scaled horizontal footprint. Large mesas and other formations could therefore extend into the road despite passing the test.
+- Geological scale was shared too broadly across archetypes. Small boulders could inherit cliff-scale dimensions.
+- The ridge archetype used sideways cones, and spire/boulder forms relied on simple primitive combinations rather than a broad, irregular, terrain-supported base.
+
+### Corrections
+- Placement now calculates each selected archetype's lateral footprint after scaling and rotation, then enforces a minimum distance beyond the road barrier plus a 4.5 m visual safety margin.
+- Canyon walls are aligned to the road with only slight variation, preventing long wall segments from rotating toward the road.
+- Geological size ranges are now archetype-specific; boulders are substantially smaller than mesas, buttes and canyon formations.
+- Replaced point-supported spire, ridge and boulder shapes with faceted forms featuring broad lower support rings and closed flat bases.
+- Kept deterministic generation, fixed instance pools, five regional profiles, environment lifecycle, road system, game modes, physics and Bump & Jump isolation unchanged.
+- Replaced center-only clearance assertions with per-instance checks that include the full projected geometry footprint, local road-height grounding, and broad rock-base support.
+
+### Validation status
+- Source and test changes are committed on branch fix/desert-road-clearance-and-rock-forms.
+- Automated validation and browser smoke are pending the pull-request workflow.
+- Live visual verification remains required after deployment; automated geometry checks cannot judge the final camera composition or artistic plausibility.
