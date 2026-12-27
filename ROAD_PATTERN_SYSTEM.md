@@ -269,5 +269,8 @@ The chase camera receives a Forest-profile-only elevation anticipation adjustmen
 - Forest terrain geometry, cross-section, and vegetation grounding checks: automated Node suite passed.
 - JavaScript syntax and local module-import checks: passed.
 - Chromium Cup smoke test: passed.
+- Follow-up assertions for phase continuity and Endless Forest entry/exit blending are included in PR #192.
 - Physical-device visual review, mobile/desktop frame-time review, and live Cup/Endless gameplay acceptance remain outstanding. These cannot be established by the automated checks.
-- Implementation is in PR #190 and has not yet been merged to production.
+- Merged into `main` through PR #190 at commit `867affd82fc372d0215c5dc9a6f37405864e963d`.
+- Main-branch App and game validation passed (run 52157604253), and the GitHub Pages deployment check passed (run 52157602643).
+- Physical-device visual review, mobile/desktop frame-time review, and live Cup/Endless gameplay acceptance remain outstanding.

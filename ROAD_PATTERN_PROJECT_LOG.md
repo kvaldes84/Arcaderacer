@@ -70,4 +70,9 @@
 - PR #190: https://github.com/kvaldes84/Arcaderacer/pull/190.
 - Implementation commit before the documentation follow-up: 9d5917bcdb9198c0cf1d5b5a90c28afd2b9925d5.
 - Source validation: passed (run 52156638513); App and game validation / Chromium Cup smoke test: passed (run 52156638415).
-- Physical-device live gameplay and frame-time verification remain the next acceptance gate. No production merge or deployment has occurred for Stage 10.
+- PR #190 merged into `main` at commit `867affd82fc372d0215c5dc9a6f37405864e963d`.
+- Main App and game validation passed (run 52157604253); GitHub Pages deployment check passed (run 52157602643).
+- Source validation on the final feature PR head passed (run 52157548637); App and game validation on that head passed (run 52157548738).
+- PR #191's duplicate preview snapshot was superseded by the production merge and was not merged.
+- Additional explicit phase-continuity and Endless environment-transition assertions are in follow-up PR #192.
+- Physical-device live gameplay and frame-time verification remain outstanding; automated validation does not replace that acceptance gate.
