@@ -1,0 +1,1104 @@
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from './config.js';
+import { ForestComposition } from './ForestComposition.js';
+
+const PROP_COUNT = 180;
+const PROP_SPACING = 19;
+const HIDDEN_SCALE = 0.001;
+const COAST_SEGMENT_LENGTH = 60;
+const COAST_SEGMENT_COUNT = 64;
+const CITY_BLOCK_COUNT = 160;
+const CITY_DISTRICT_LENGTH = 480;
+const CITY_SIDEWALK_WIDTH = 3.2;
+const CITY_DISTRICTS = Object.freeze([
+  Object.freeze({
+    id: 'commercial', height: [12, 26], width: [22, 28], length: [20.05, 20.55],
+    palette: [0xd5aaa6, 0xd9b7ac, 0xcbb0b6, 0xd9bfae],
+    familyWeights: [0.50, 0.08, 0.18, 0.06, 0.18]
+  }),
+  Object.freeze({
+    id: 'downtown', height: [38, 76], width: [22, 29], length: [20.05, 20.55],
+    palette: [0xc5d7e5, 0xcbdce8, 0xbfd1e1, 0xd0dfe8],
+    familyWeights: [0.08, 0.42, 0.12, 0.04, 0.34]
+  }),
+  Object.freeze({
+    id: 'residential', height: [18, 38], width: [24, 32], length: [20.05, 20.55],
+    palette: [0xd1c0b4, 0xcbbfd3, 0xdac8b8, 0xc6c5d2],
+    familyWeights: [0.08, 0.08, 0.58, 0.08, 0.18]
+  }),
+  Object.freeze({
+    id: 'warehouse', height: [12, 30], width: [28, 36], length: [20.05, 20.55],
+    palette: [0xc8c3bf, 0xd4c4b4, 0xbecbd0, 0xd0c5be],
+    familyWeights: [0.08, 0.04, 0.12, 0.66, 0.10]
+  })
+]);
+const CITY_BUILDING_TYPES = Object.freeze([
+  Object.freeze({ id: 'storefront', heightScale: 0.92, widthScale: 1.02 }),
+  Object.freeze({ id: 'glass-tower', heightScale: 1.18, widthScale: 0.88 }),
+  Object.freeze({ id: 'apartment', heightScale: 0.96, widthScale: 1.00 }),
+  Object.freeze({ id: 'industrial', heightScale: 0.78, widthScale: 1.10 }),
+  Object.freeze({ id: 'art-deco', heightScale: 1.08, widthScale: 0.94 })
+]);
+const CITY_DISTRICT_SEQUENCE = Object.freeze([0, 1, 2, 0, 1, 3, 2, 1]);
+
+const COAST_SHORE_OFFSET = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12;
+const COAST_BEACH_WIDTH = 48;
+const COAST_SEA_LEVEL = 0;
+const COAST_CLIFF_THRESHOLD = 1.5;
+const COAST_OCEAN_WIDTH = 180;
+const ENVIRONMENT_DEFINITIONS = Object.freeze([
+  {
+    id: 'coast',
+    props: [
+      { id: 'palm', color: 0x4d986c, weight: 0.46, scale: [0.78, 1.18], offset: [22, 54] },
+      { id: 'dune', color: 0xd6b77b, weight: 0.30, scale: [0.75, 1.45], offset: [28, 60] },
+      { id: 'coastal-rock', color: 0x8c8d91, weight: 0.24, scale: [0.7, 1.65], offset: [22, 56] }
+    ],
+    horizon: 'islands'
+  },
+  {
+    id: 'desert',
+    props: [
+      { id: 'cactus', color: 0x54885a, weight: 0.34, scale: [0.72, 1.28], offset: [20, 55] },
+      { id: 'mesa', color: 0xb97843, weight: 0.40, scale: [0.78, 1.55], offset: [34, 70] },
+      { id: 'dry-shrub', color: 0x9b7548, weight: 0.26, scale: [0.65, 1.35], offset: [18, 52] }
+    ],
+    horizon: 'mesas'
+  },
+  {
+    id: 'forest',
+    props: [
+      { id: 'pine', color: 0x246b4b, weight: 0.56, scale: [0.78, 1.42], offset: [24, 58] },
+      { id: 'forest-rock', color: 0x747d72, weight: 0.24, scale: [0.7, 1.55], offset: [22, 55] },
+      { id: 'stump', color: 0x79523c, weight: 0.20, scale: [0.75, 1.3], offset: [18, 50] }
+    ],
+    horizon: 'ridge'
+  },
+  {
+    id: 'city',
+    // Building massing is generated as continuous rows below; this pool is
+    // reserved for regularly spaced street furniture.
+    props: [
+      { id: 'city-streetlight', color: 0xe9c77d, weight: 1, scale: [0.88, 1.08], offset: [13.8, 14.6] }
+    ],
+    horizon: 'skyline'
+  },
+  {
+    id: 'snow',
+    props: [
+      { id: 'snow-pine', color: 0x467d83, weight: 0.48, scale: [0.8, 1.4], offset: [24, 58] },
+      { id: 'snowbank', color: 0xe5edf2, weight: 0.30, scale: [0.8, 1.5], offset: [28, 60] },
+      { id: 'ice-rock', color: 0x8fa8b8, weight: 0.22, scale: [0.75, 1.5], offset: [22, 55] }
+    ],
+    horizon: 'peaks'
+  }
+]);
+
+function hash01(value) {
+  let x = Math.imul(value | 0, 0x45d9f3b);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  x = (x ^ (x >>> 16)) >>> 0;
+  return x / 4294967296;
+}
+
+function mergeParts(parts, defaultColor) {
+  const positions = [];
+  const colors = [];
+  const indices = [];
+  let vertexOffset = 0;
+  for (const part of parts) {
+    const geometry = part.geometry;
+    const rotation = part.direction
+      ? new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0), new THREE.Vector3(...part.direction).normalize()
+      )
+      : new THREE.Quaternion().setFromEuler(new THREE.Euler(...(part.rotation || [0, 0, 0])));
+    const matrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(...(part.position || [0, 0, 0])),
+      rotation,
+      new THREE.Vector3(...(part.scale || [1, 1, 1]))
+    );
+    geometry.applyMatrix4(matrix);
+    const attribute = geometry.getAttribute('position');
+    const partColor = new THREE.Color(part.color ?? defaultColor);
+    for (let i = 0; i < attribute.count; i++) {
+      positions.push(attribute.getX(i), attribute.getY(i), attribute.getZ(i));
+      colors.push(partColor.r, partColor.g, partColor.b);
+    }
+    if (geometry.index) {
+      for (const index of geometry.index.array) indices.push(index + vertexOffset);
+    } else {
+      for (let i = 0; i < attribute.count; i++) indices.push(i + vertexOffset);
+    }
+    vertexOffset += attribute.count;
+    geometry.dispose();
+  }
+  const result = new THREE.BufferGeometry();
+  result.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  result.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  result.setIndex(indices);
+  result.computeVertexNormals();
+  result.computeBoundingBox();
+  result.computeBoundingSphere();
+  return result;
+}
+
+function makePropGeometry(id, defaultColor) {
+  const cylinder = (radiusTop, radiusBottom, height, segments = 5) =>
+    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments, 1);
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const cone = (radius, height, segments = 5) => new THREE.ConeGeometry(radius, height, segments);
+  const sphere = () => new THREE.IcosahedronGeometry(1, 1);
+  const parts = [];
+
+  if (id === 'palm') {
+    parts.push({ geometry: cylinder(0.28, 0.48, 12, 5), position: [0, 6, 0], rotation: [0, 0, -0.035], color: 0x79513a });
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI * 2 / 8;
+      const direction = [Math.cos(angle) * 0.82, -0.36, Math.sin(angle) * 0.82];
+      parts.push({
+        geometry: cone(0.48, 7.4, 5),
+        position: [Math.cos(angle) * 3.0, 10.1, Math.sin(angle) * 3.0],
+        direction,
+        color: i % 2 ? 0x43875e : 0x559f70
+      });
+    }
+  } else if (id === 'dune') {
+    parts.push({ geometry: sphere(), position: [0, 2.1, 0], scale: [6.8, 2.1, 4.8] });
+    parts.push({ geometry: sphere(), position: [3.4, 1.5, 1.2], scale: [3.8, 1.5, 3.0] });
+  } else if (id === 'coastal-rock' || id === 'forest-rock' || id === 'ice-rock') {
+    parts.push({ geometry: sphere(), position: [0, 3.0, 0], scale: [3.8, 3.0, 3.1] });
+    parts.push({ geometry: sphere(), position: [2.1, 2.0, -0.8], scale: [2.4, 2.0, 2.5] });
+  } else if (id === 'cactus') {
+    parts.push({ geometry: cylinder(0.62, 0.82, 8, 6), position: [0, 4, 0], color: 0x4f8654 });
+    parts.push({ geometry: cylinder(0.38, 0.48, 3.1, 5), position: [1.05, 4.7, 0], rotation: [0, 0, -Math.PI / 2] });
+    parts.push({ geometry: cylinder(0.34, 0.43, 2.6, 5), position: [1.95, 6.0, 0] });
+    parts.push({ geometry: cylinder(0.34, 0.44, 2.6, 5), position: [-1.0, 5.1, 0], rotation: [0, 0, Math.PI / 2] });
+    parts.push({ geometry: cylinder(0.30, 0.4, 2.2, 5), position: [-1.85, 6.2, 0] });
+  } else if (id === 'mesa') {
+    parts.push({ geometry: cylinder(5.6, 8.8, 16, 5), position: [0, 8, 0] });
+    parts.push({ geometry: cylinder(6.4, 6.8, 2.2, 5), position: [0, 16.2, 0], color: 0xd29a62 });
+  } else if (id === 'dry-shrub') {
+    parts.push({ geometry: sphere(), position: [0, 1.6, 0], scale: [2.8, 1.6, 2.4] });
+    parts.push({ geometry: cylinder(0.12, 0.2, 2.8, 4), position: [0.6, 2.3, 0], rotation: [0, 0, -0.5] });
+    parts.push({ geometry: cylinder(0.12, 0.2, 2.4, 4), position: [-0.7, 2.1, 0], rotation: [0, 0, 0.55] });
+  } else if (id === 'pine' || id === 'snow-pine') {
+    parts.push({ geometry: cylinder(0.32, 0.55, 10, 5), position: [0, 5, 0], color: 0x76533e });
+    const snow = id === 'snow-pine';
+    for (let i = 0; i < 3; i++) {
+      const radius = 4.8 - i * 1.0;
+      const height = 8.2 - i * 0.9;
+      parts.push({ geometry: cone(radius, height, 6), position: [0, 4.1 + i * 3.4, 0], color: snow ? 0x477c69 : 0x246b4b });
+      if (snow) {
+        // Keep the upper snow highlight and add a broader lower-edge snow lip to each tier.
+        parts.push({
+          geometry: cone(radius * 0.76, height * 0.78, 6),
+          position: [0, 4.45 + i * 3.4, 0],
+          scale: [1.0, 0.18, 1.0],
+          color: 0xeaf2f5
+        });
+        parts.push({
+          geometry: cone(radius * 0.88, height * 0.30, 6),
+          position: [0, 2.65 + i * 3.4, 0],
+          scale: [1.0, 0.72, 1.0],
+          color: 0xf4f8fa
+        });
+      }
+    }
+  } else if (id === 'stump') {
+    parts.push({ geometry: cylinder(1.0, 1.3, 2.2, 6), position: [0, 1.1, 0] });
+    parts.push({ geometry: cylinder(1.1, 1.0, 0.18, 6), position: [0, 2.2, 0], color: 0xc19a70 });
+  } else if (id === 'lowrise') {
+    parts.push({ geometry: box(9, 12, 8), position: [0, 6, 0] });
+    parts.push({ geometry: box(7, 3, 7), position: [0.6, 13.5, 0], color: 0xd49a79 });
+    parts.push({ geometry: box(3, 1.2, 3), position: [-1.4, 15.6, 0], color: 0x8f6875 });
+  } else if (id === 'tower') {
+    parts.push({ geometry: box(7, 20, 7), position: [0, 10, 0] });
+    parts.push({ geometry: box(5.5, 4, 5.5), position: [0, 22, 0], color: 0x8999ad });
+    parts.push({ geometry: box(2.2, 3, 2.2), position: [0, 25.5, 0], color: 0xe0b77c });
+  } else if (id === 'streetlight') {
+    parts.push({ geometry: cylinder(0.10, 0.14, 11, 5), position: [0, 5.5, 0], color: 0x59616a });
+    parts.push({ geometry: cylinder(0.10, 0.10, 3.0, 5), position: [1.3, 10.8, 0], rotation: [0, 0, Math.PI / 2] });
+    parts.push({ geometry: box(0.8, 0.35, 0.65), position: [2.55, 10.65, 0], color: 0xffe4a2 });
+  } else if (id === 'city-streetlight') {
+    // Compact lamp head keeps the pole entirely within the sidewalk strip.
+    parts.push({ geometry: cylinder(0.10, 0.14, 10.8, 5), position: [0, 5.4, 0], color: 0x59616a });
+    parts.push({ geometry: cylinder(0.13, 0.13, 0.42, 5), position: [0, 10.85, 0], color: 0x59616a });
+    parts.push({ geometry: box(0.72, 0.22, 0.48), position: [0, 10.55, 0], color: 0xffe4a2 });
+  } else if (id === 'snowbank') {
+    parts.push({ geometry: sphere(), position: [0, 1.6, 0], scale: [6.2, 1.6, 4.2] });
+    parts.push({ geometry: sphere(), position: [2.6, 1.7, 0.5], scale: [3.0, 1.7, 2.8] });
+  }
+
+  return mergeParts(parts, defaultColor);
+}
+
+
+function makeCityBuildingGeometry(familyIndex = 0) {
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const parts = [];
+  const add = (w, h, d, x, y, z, color, rotation = [0, 0, 0]) =>
+    parts.push({ geometry: box(w, h, d), position: [x, y, z], rotation, color });
+  const windowOnX = (x, y, z, width, height, color = 0x8eb4c5) =>
+    add(0.018, height, width, x, y, z, color);
+  const windowOnZ = (z, y, x, width, height, color = 0x8eb4c5) =>
+    add(width, height, 0.018, x, y, z, color);
+  const floorBand = (y, color = 0x4b5268) => {
+    add(1.006, 0.018, 0.018, 0, y, -0.505, color);
+    add(1.006, 0.018, 0.018, 0, y, 0.505, color);
+  };
+
+  if (familyIndex === 0) {
+    // Neon Run commercial strip: broad, low shopfronts with glass bays,
+    // colored awnings, a strong sign band and a set-back upper story.
+    add(1, 0.80, 1, 0, 0.40, 0, 0xd8b6a5);
+    add(0.78, 0.18, 0.82, 0, 0.89, 0, 0xc9a99b);
+    add(1.035, 0.035, 1.035, 0, 0.9825, 0, 0x393d55);
+    add(1.08, 0.045, 0.16, 0, 0.49, 0.49, 0xffb85f);
+    add(1.08, 0.045, 0.16, 0, 0.49, -0.49, 0xff8c73);
+    for (const x of [-0.51, 0.51]) {
+      for (let bay = 0; bay < 4; bay++) {
+        const z = -0.36 + bay * 0.24;
+        windowOnX(x, 0.27, z, 0.19, 0.38, bay % 2 ? 0x83b6c5 : 0x6e9eae);
+        add(0.035, 0.43, 0.018, x * 1.005, 0.27, z - 0.105, 0xf2c18e);
+        add(0.035, 0.43, 0.018, x * 1.005, 0.27, z + 0.105, 0xf2c18e);
+        windowOnX(x, 0.73, z, 0.13, 0.085, 0x687d91);
+      }
+    }
+    for (const z of [-0.51, 0.51]) {
+      for (let bay = 0; bay < 3; bay++) {
+        const x = -0.30 + bay * 0.30;
+        windowOnZ(z, 0.73, x, 0.16, 0.085, 0x687d91);
+      }
+    }
+    add(0.06, 0.035, 0.62, -0.40, 0.55, 0.51, 0xffe2a1);
+    add(0.06, 0.035, 0.62, 0.40, 0.55, -0.51, 0xffd38a);
+    floorBand(0.62, 0x554a55);
+  } else if (familyIndex === 1) {
+    // Glass tower: narrow curtain-wall shaft, stepped crown and antenna.
+    add(1, 0.15, 1, 0, 0.075, 0, 0x596879);
+    add(0.72, 0.72, 0.72, 0, 0.51, 0, 0x78a8ba);
+    add(0.50, 0.08, 0.50, 0, 0.91, 0, 0x9eb9c7);
+    add(0.045, 0.10, 0.045, 0, 0.99, 0, 0xe9c17a);
+    for (const x of [-0.37, 0.37]) {
+      add(0.035, 0.74, 0.035, x, 0.51, 0, 0xb2cbd2);
+      for (let floor = 0; floor < 8; floor++) {
+        const y = 0.19 + floor * 0.085;
+        for (const z of [-0.22, 0, 0.22]) windowOnX(x * 0.99, y, z, 0.12, 0.065, floor % 3 ? 0x79aebe : 0xffc98c);
+      }
+    }
+    for (const z of [-0.37, 0.37]) {
+      add(0.035, 0.74, 0.035, 0, 0.51, z, 0xb2cbd2);
+      for (let floor = 0; floor < 8; floor++) {
+        const y = 0.19 + floor * 0.085;
+        for (const x of [-0.22, 0, 0.22]) windowOnZ(z * 0.99, y, x, 0.12, 0.065, floor % 3 ? 0x79aebe : 0xffc98c);
+      }
+    }
+    add(0.82, 0.025, 0.82, 0, 0.16, 0, 0x343f56);
+  } else if (familyIndex === 2) {
+    // Apartments: substantial mid-rise massing, repeating projecting
+    // balconies, visible railings and rooftop service penthouse.
+    add(1, 0.88, 0.92, 0, 0.44, 0, 0xd2bcae);
+    add(0.72, 0.10, 0.72, 0, 0.93, 0, 0x8c7774);
+    add(0.28, 0.08, 0.28, 0.12, 0.97, -0.10, 0xb4a49a);
+    for (const x of [-0.51, 0.51]) {
+      for (let floor = 0; floor < 5; floor++) {
+        const y = 0.20 + floor * 0.145;
+        for (const z of [-0.30, 0, 0.30]) {
+          windowOnX(x, y + 0.035, z, 0.15, 0.095, 0x7896a5);
+          add(0.15, 0.025, 0.22, x * 1.075, y - 0.035, z, 0xd9c9b9);
+          add(0.018, 0.055, 0.22, x * 1.12, y + 0.005, z - 0.10, 0x687887);
+          add(0.018, 0.055, 0.22, x * 1.12, y + 0.005, z + 0.10, 0x687887);
+        }
+      }
+    }
+    for (const z of [-0.47, 0.47]) {
+      for (let floor = 0; floor < 5; floor++) {
+        const y = 0.20 + floor * 0.145;
+        for (const x of [-0.25, 0, 0.25]) windowOnZ(z, y + 0.035, x, 0.14, 0.095, 0x7896a5);
+      }
+    }
+    add(0.04, 0.20, 0.04, -0.30, 0.90, -0.24, 0x76645d);
+    add(0.04, 0.20, 0.04, 0.30, 0.90, 0.24, 0x76645d);
+  } else if (familyIndex === 3) {
+    // Industrial sheds: low broad volume, sawtooth roof, loading doors,
+    // metal cladding, vents and a short exhaust stack.
+    add(1, 0.60, 1, 0, 0.30, 0, 0xb1aaa0);
+    add(0.52, 0.14, 1.02, -0.24, 0.67, 0, 0x777e83, [0, 0, -0.16]);
+    add(0.52, 0.14, 1.02, 0.24, 0.67, 0, 0x92999b, [0, 0, 0.16]);
+    for (const x of [-0.51, 0.51]) {
+      for (const z of [-0.32, 0, 0.32]) {
+        add(0.025, 0.36, 0.23, x, 0.22, z, 0x4c5661);
+        add(0.032, 0.035, 0.26, x * 1.01, 0.405, z, 0xd7b27e);
+      }
+    }
+    for (let band = 0; band < 5; band++) {
+      const y = 0.12 + band * 0.105;
+      add(0.016, 0.012, 0.98, -0.505, y, 0, 0x777d82);
+      add(0.016, 0.012, 0.98, 0.505, y, 0, 0x777d82);
+    }
+    const vent = new THREE.CylinderGeometry(0.055, 0.07, 0.20, 6);
+    parts.push({ geometry: vent, position: [-0.28, 0.84, -0.28], color: 0x555f67 });
+    const vent2 = new THREE.CylinderGeometry(0.045, 0.06, 0.16, 6);
+    parts.push({ geometry: vent2, position: [0.28, 0.82, 0.28], color: 0x626b70 });
+  } else {
+    // Art Deco landmark: stepped setbacks, strong vertical pilasters,
+    // symmetrical window bays and a compact illuminated crown.
+    add(1, 0.66, 1, 0, 0.33, 0, 0xd6c2a4);
+    add(0.82, 0.18, 0.82, 0, 0.75, 0, 0xc7ad91);
+    add(0.62, 0.12, 0.62, 0, 0.90, 0, 0xe0c8a7);
+    add(0.30, 0.08, 0.30, 0, 0.98, 0, 0x9e8179);
+    for (const x of [-0.48, 0.48]) {
+      add(0.045, 0.88, 0.045, x, 0.44, 0, 0xf0d9b5);
+      for (let floor = 0; floor < 6; floor++) {
+        const y = 0.15 + floor * 0.12;
+        for (const z of [-0.28, 0, 0.28]) windowOnX(x * 1.02, y, z, 0.12, 0.075, 0x6f8791);
+      }
+    }
+    for (const z of [-0.48, 0.48]) {
+      for (let floor = 0; floor < 6; floor++) {
+        const y = 0.15 + floor * 0.12;
+        for (const x of [-0.28, 0, 0.28]) windowOnZ(z, y, x, 0.12, 0.075, 0x6f8791);
+      }
+    }
+    add(0.72, 0.025, 0.72, 0, 0.67, 0, 0x514c58);
+  }
+
+  const geometry = mergeParts(parts, 0xc8c8ce);
+  // Normalize each authored silhouette to a 0..1 vertical envelope. The
+  // instance Y scale therefore represents its true finished building height.
+  const authoredHeight = geometry.boundingBox.max.y;
+  if (!(authoredHeight > 0)) throw new Error('City building geometry must have positive height');
+  geometry.scale(1, 1 / authoredHeight, 1);
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  geometry.userData.cityBuildingType = CITY_BUILDING_TYPES[familyIndex]?.id || 'unknown';
+  geometry.userData.baseAtZero = Math.abs(geometry.boundingBox.min.y) < 1e-6;
+  return geometry;
+}
+
+function makeCityBuildingMaterial(familyIndex) {
+  const profiles = [
+    { roughness: 0.88, metalness: 0.025, emissive: 0x24131a, emissiveIntensity: 0.16 },
+    { roughness: 0.30, metalness: 0.34, emissive: 0x132b3a, emissiveIntensity: 0.42 },
+    { roughness: 0.92, metalness: 0.015, emissive: 0x21151a, emissiveIntensity: 0.12 },
+    { roughness: 0.76, metalness: 0.16, emissive: 0x1a1b1c, emissiveIntensity: 0.10 },
+    { roughness: 0.68, metalness: 0.075, emissive: 0x251a17, emissiveIntensity: 0.20 }
+  ];
+  const profile = profiles[familyIndex];
+  return new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: profile.roughness,
+    metalness: profile.metalness,
+    emissive: profile.emissive,
+    emissiveIntensity: profile.emissiveIntensity,
+    flatShading: true
+  });
+}
+
+function makeHorizonProfile(id, parent) {
+  const group = new THREE.Group();
+  parent.add(group);
+  const addInstances = (geometry, color, count, configure) => {
+    const mesh = new THREE.InstancedMesh(
+      geometry,
+      new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
+      count
+    );
+    mesh.frustumCulled = false;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const spec = configure(i);
+      dummy.position.set(spec.x, spec.y, spec.z);
+      dummy.rotation.set(spec.rx || 0, spec.ry || 0, spec.rz || 0);
+      dummy.scale.set(spec.sx, spec.sy, spec.sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+  };
+
+  if (id === 'islands') {
+    // Sparse high cloud clusters replace the old low boulder/island silhouettes.
+    const cloudGeometry = mergeParts([
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [-0.58, -0.08, 0], scale: [0.78, 0.38, 0.52] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [0.08, 0.02, 0], scale: [0.92, 0.48, 0.62] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [0.72, -0.08, 0], scale: [0.68, 0.34, 0.48] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [-0.18, 0.28, 0], scale: [0.48, 0.36, 0.42] },
+      { geometry: new THREE.SphereGeometry(1, 12, 8), position: [0.42, 0.22, 0], scale: [0.42, 0.32, 0.38] }
+    ], 0xe6e8e8);
+    addInstances(cloudGeometry, 0xe6e8e8, 6, i => ({
+      x: (i - 2.5) * 235,
+      y: 120 + (i % 3) * 9,
+      z: 900 + (i % 3) * 125,
+      sx: 42 + (i % 2) * 12, sy: 15 + (i % 2) * 3, sz: 18 + (i % 2) * 5
+    }));
+  } else if (id === 'mesas') {
+    addInstances(new THREE.CylinderGeometry(1, 1.3, 1, 5), 0x9b6849, 15, i => ({
+      x: (i - 7) * 95, y: 24 + (i % 3) * 10, z: 850 + (i % 4) * 115,
+      sx: 45 + (i % 4) * 10, sy: 55 + (i % 3) * 16, sz: 45 + (i % 5) * 8
+    }));
+  } else if (id === 'ridge') {
+    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x536e68, 20, i => {
+      const sy = 90 + (i % 4) * 14;
+      return {
+        x: (i - 9.5) * 75, y: sy / 2, z: 850 + (i % 4) * 100,
+        sx: 62 + (i % 3) * 8, sy, sz: 48 + (i % 5) * 8
+      };
+    });
+    addInstances(new THREE.ConeGeometry(1, 1, 5), 0x244f3d, 42, i => {
+      const sy = 35 + (i % 5) * 9;
+      return {
+        x: (i - 20.5) * 34, y: sy / 2, z: 760 + (i % 3) * 42,
+        sx: 12 + (i % 3) * 3, sy, sz: 12 + (i % 4) * 3
+      };
+    });
+  } else if (id === 'skyline') {
+    // Clustered skyline with a stepped central core and shorter outer blocks.
+    addInstances(new THREE.BoxGeometry(1, 1, 1), 0x555d7d, 72, i => {
+      const lane = i % 24;
+      const row = Math.floor(i / 24);
+      const centerBias = 1 - Math.min(1, Math.abs(lane - 11.5) / 12);
+      const sy = 42 + centerBias * 78 + ((i * 7) % 5) * 8 + row * 4;
+      return {
+        x: (lane - 11.5) * 35 + (row - 1) * 18,
+        y: sy / 2,
+        z: 760 + row * 105 + ((i * 13) % 4) * 24,
+        sx: 24 + ((i * 5) % 4) * 5,
+        sy,
+        sz: 22 + ((i * 3) % 4) * 6
+      };
+    });
+  } else if (id === 'peaks') {
+    addInstances(new THREE.ConeGeometry(1, 1, 6), 0x9aaebc, 18, i => ({
+      x: (i - 8.5) * 84, y: 50 + (i % 4) * 12, z: 840 + (i % 5) * 95,
+      sx: 58 + (i % 4) * 12, sy: 145 + (i % 5) * 18, sz: 55 + (i % 3) * 10
+    }));
+  }
+  return group;
+}
+
+export class EnvironmentScenery {
+  constructor(scene, getRoadPoint, horizonParent) {
+    if (!scene || typeof getRoadPoint !== 'function' || !horizonParent) {
+      throw new TypeError('EnvironmentScenery requires a scene, road-position resolver and horizon parent');
+    }
+    this.scene = scene;
+    this.getRoadPoint = getRoadPoint;
+    this.horizonParent = horizonParent;
+    this.ringLength = Math.max(
+      CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
+      PROP_COUNT * PROP_SPACING
+    );
+    this.dummy = new THREE.Object3D();
+    this.distance = 0;
+    this.activeIndex = -1;
+    this.nextPropIndex = 0;
+    this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
+      slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
+    }));
+    if (CONFIG.ENVIRONMENTS.length !== ENVIRONMENT_DEFINITIONS.length ||
+      ENVIRONMENT_DEFINITIONS.some((definition, index) =>
+        CONFIG.ENVIRONMENTS[index]?.prop !== definition.id)) {
+      throw new Error('Environment scenery definitions must match CONFIG.ENVIRONMENTS order and IDs');
+    }
+    this.environments = ENVIRONMENT_DEFINITIONS.map(definition => this.createEnvironment(definition));
+    this.horizonProfiles = ENVIRONMENT_DEFINITIONS.map(definition =>
+      makeHorizonProfile(definition.horizon, this.horizonParent)
+    );
+    for (const group of this.horizonProfiles) group.visible = false;
+    this.coastline = this.createCoastline();
+    this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
+  }
+
+  createEnvironment(definition) {
+    const group = new THREE.Group();
+    group.name = 'environment-' + definition.id;
+    const archetypes = definition.props.map(spec => {
+      const geometry = makePropGeometry(spec.id, spec.color);
+      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true });
+      const mesh = new THREE.InstancedMesh(geometry, material, PROP_COUNT);
+      mesh.name = definition.id + '-' + spec.id;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(mesh);
+      return { ...spec, geometry, material, mesh };
+    });
+    let cityBlocks = null;
+    if (definition.id === 'city') {
+      const familyMeshes = Array.from({ length: CITY_BUILDING_TYPES.length }, (_, familyIndex) => {
+        const geometry = makeCityBuildingGeometry(familyIndex);
+        const material = makeCityBuildingMaterial(familyIndex);
+        const mesh = new THREE.InstancedMesh(geometry, material, CITY_BLOCK_COUNT * 2);
+        mesh.name = 'city-building-' + CITY_BUILDING_TYPES[familyIndex].id;
+        mesh.frustumCulled = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        group.add(mesh);
+        return { geometry, material, mesh, type: CITY_BUILDING_TYPES[familyIndex] };
+      });
+      const geometry = familyMeshes[0].geometry;
+      const mesh = familyMeshes[0].mesh;
+      const material = familyMeshes[0].material;
+      const sidewalkGeometry = new THREE.BoxGeometry(1, 1, 1);
+      const sidewalkMaterial = new THREE.MeshStandardMaterial({
+        color: 0x656879, roughness: 1, flatShading: true
+      });
+      const sidewalks = new THREE.InstancedMesh(
+        sidewalkGeometry, sidewalkMaterial, CITY_BLOCK_COUNT * 2
+      );
+      sidewalks.name = 'city-continuous-sidewalks';
+      sidewalks.frustumCulled = false;
+      sidewalks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(sidewalks);
+      cityBlocks = {
+        geometry, material, mesh, familyMeshes, buildingTypes: CITY_BUILDING_TYPES,
+        sidewalkGeometry, sidewalkMaterial, sidewalks,
+        props: Array.from({ length: CITY_BLOCK_COUNT }, (_, slot) => ({
+          slot, generation: 0, z: 0
+        })),
+        nextIndex: 0
+      };
+    }
+    this.scene.add(group);
+    group.visible = false;
+    return { ...definition, group, archetypes, cityBlocks };
+  }
+
+
+  createCoastline() {
+    const group = new THREE.Group();
+    group.name = 'coastline-ocean-and-beach';
+    const beachMaterial = new THREE.MeshStandardMaterial({
+      color: 0xd9c18f, roughness: 1, flatShading: true, side: THREE.DoubleSide
+    });
+    const beach = new THREE.Mesh(new THREE.BufferGeometry(), beachMaterial);
+    beach.name = 'coast-sandy-shore';
+    beach.frustumCulled = false;
+
+    const cliffMaterial = new THREE.MeshStandardMaterial({
+      color: 0x8b7866, roughness: 1, flatShading: true, side: THREE.DoubleSide
+    });
+    const cliff = new THREE.Mesh(new THREE.BufferGeometry(), cliffMaterial);
+    cliff.name = 'coast-cliff-face';
+    cliff.frustumCulled = false;
+
+    const waterMaterial = new THREE.MeshStandardMaterial({
+      color: 0x12617b, roughness: 0.28, metalness: 0.08, side: THREE.DoubleSide
+    });
+    waterMaterial.onBeforeCompile = shader => {
+      shader.uniforms.uTime = { value: waterMaterial.userData.time || 0 };
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        '#include <common>\nuniform float uTime;\nvarying float vOceanWave;'
+      ).replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvOceanWave = sin(position.x * 0.075 + position.z * 0.11 + uTime * 1.35) + sin(position.x * 0.035 - position.z * 0.065 + uTime * 0.82) * 0.65;'
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <common>',
+        '#include <common>\nuniform float uTime;\nvarying float vOceanWave;'
+      ).replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\nfloat ripple = sin(vOceanWave * 3.0 + uTime * 1.7);\nfloat foam = smoothstep(0.72, 0.96, ripple);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.82, 0.86), foam * 0.24);\ndiffuseColor.rgb *= 0.94 + 0.06 * sin(uTime * 0.6 + vOceanWave);'
+      );
+      waterMaterial.userData.shader = shader;
+    };
+    waterMaterial.customProgramCacheKey = () => 'coast-static-sea-level-ripples-v4';
+    const ocean = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial);
+    ocean.name = 'coast-static-ocean';
+    ocean.frustumCulled = false;
+    group.add(beach, cliff, ocean);
+    this.scene.add(group);
+    group.visible = false;
+    return {
+      group, beach, beachMaterial, cliff, cliffMaterial,
+      ocean, waterMaterial, segmentIndex: Number.NaN, time: 0
+    };
+  }
+
+  buildCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt) {
+    const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
+    template.rotateX(-Math.PI / 2);
+    const templatePositions = template.getAttribute('position');
+    const templateIndices = template.index.array;
+    const verticesPerSegment = templatePositions.count;
+    const positions = new Float32Array(COAST_SEGMENT_COUNT * verticesPerSegment * 3);
+    const indices = new (positions.length / 3 > 65535 ? Uint32Array : Uint16Array)(
+      COAST_SEGMENT_COUNT * templateIndices.length
+    );
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    let vertexOffset = 0;
+    let indexOffset = 0;
+
+    for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
+      const centerZ = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
+        COAST_SEGMENT_LENGTH / 2;
+      for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
+        const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
+        const worldZ = centerZ + templatePositions.getZ(vertex);
+        const point = this.getRoadPoint(worldZ);
+        const previous = this.getRoadPoint(worldZ - 3);
+        const next = this.getRoadPoint(worldZ + 3);
+        const yaw = Math.atan2(next.x - previous.x, 6);
+        const normalX = Math.cos(yaw);
+        const normalZ = -Math.sin(yaw);
+        const offset = startOffset + lateralT * width;
+        const index = (segment * verticesPerSegment + vertex) * 3;
+        positions[index] = point.x - normalX * offset;
+        positions[index + 1] = heightAt(point.y, lateralT, worldZ);
+        positions[index + 2] = worldZ - normalZ * offset;
+      }
+      for (let i = 0; i < templateIndices.length; i += 3) {
+        indices[indexOffset++] = templateIndices[i] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 2] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 1] + vertexOffset;
+      }
+      vertexOffset += verticesPerSegment;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    template.dispose();
+    return geometry;
+  }
+
+  buildCoastCliffGeometry(distance) {
+    const positions = [];
+    const indices = [];
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    const seaLevel = COAST_SEA_LEVEL;
+    const cliffThreshold = COAST_CLIFF_THRESHOLD;
+    for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
+      const centerZ = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
+        COAST_SEGMENT_LENGTH / 2;
+      const rows = 12;
+      for (let row = 0; row <= rows; row++) {
+        const worldZ = centerZ - COAST_SEGMENT_LENGTH / 2 + COAST_SEGMENT_LENGTH * row / rows;
+        const point = this.getRoadPoint(worldZ);
+        const previous = this.getRoadPoint(worldZ - 3);
+        const next = this.getRoadPoint(worldZ + 3);
+        const yaw = Math.atan2(next.x - previous.x, 6);
+        const normalX = Math.cos(yaw);
+        const normalZ = -Math.sin(yaw);
+        const landY = point.y;
+        const cliffTop = landY > seaLevel + cliffThreshold ? landY : seaLevel;
+        const x = point.x - normalX * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        const z = worldZ - normalZ * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        positions.push(x, cliffTop, z, x, seaLevel + 0.015, z);
+        if (row === 0) continue;
+        const a = (segment * (rows + 1) + row - 1) * 2;
+        const b = a + 2;
+        if (cliffTop > seaLevel + cliffThreshold || positions[a * 3 + 1] > seaLevel + cliffThreshold) {
+          indices.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+
+  updateCoastline(distance, force = false) {
+    const coast = this.coastline;
+    if (!coast) return;
+    coast.time += 1 / 60;
+    coast.waterMaterial.userData.time = coast.time;
+    if (coast.waterMaterial.userData.shader) {
+      coast.waterMaterial.userData.shader.uniforms.uTime.value = coast.time;
+    }
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    if (!force && segmentIndex === coast.segmentIndex) return;
+    coast.segmentIndex = segmentIndex;
+
+    const shoreOffset = COAST_SHORE_OFFSET;
+    const beachWidth = COAST_BEACH_WIDTH;
+    const seaLevel = COAST_SEA_LEVEL;
+    const cliffThreshold = COAST_CLIFF_THRESHOLD;
+    const oldBeach = coast.beach.geometry;
+    const oldCliff = coast.cliff.geometry;
+    const oldOcean = coast.ocean.geometry;
+    coast.beach.geometry = this.buildCoastSurfaceGeometry(
+      distance, shoreOffset, beachWidth, 4, 12,
+      (landY, t) => landY > seaLevel + cliffThreshold
+        ? seaLevel + 0.015
+        : landY + (seaLevel - landY) * t + 0.015
+    );
+    coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
+    coast.ocean.geometry = this.buildCoastSurfaceGeometry(
+      distance, shoreOffset + beachWidth, 180, 12, 12,
+      () => seaLevel
+    );
+    oldBeach.dispose();
+    oldCliff.dispose();
+    oldOcean.dispose();
+  }
+
+
+  updateCityBlock(block, city) {
+    const point = this.getRoadPoint(block.z);
+    const previous = this.getRoadPoint(block.z - 3);
+    const next = this.getRoadPoint(block.z + 3);
+    const yaw = Math.atan2(next.x - previous.x, 6);
+    const normalX = Math.cos(yaw);
+    const normalZ = -Math.sin(yaw);
+    const seed = block.slot * 977 + block.generation * 7919 + 0x51f15e;
+    const districtSlot = Math.floor(block.z / CITY_DISTRICT_LENGTH) % CITY_DISTRICT_SEQUENCE.length;
+    const districtIndex = CITY_DISTRICT_SEQUENCE[
+      (districtSlot + CITY_DISTRICT_SEQUENCE.length) % CITY_DISTRICT_SEQUENCE.length
+    ];
+    const district = CITY_DISTRICTS[districtIndex];
+
+    // Every longitudinal slot creates a matched pair. Both rows share a
+    // consistent frontage setback and rotate with the local road tangent.
+    for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+      const side = sideIndex === 0 ? -1 : 1;
+      const instanceSeed = seed + sideIndex * 104729;
+      const randomRange = (range, salt) =>
+        range[0] + hash01(instanceSeed + salt) * (range[1] - range[0]);
+      const familyPick = hash01(instanceSeed + 41);
+      const familyWeights = district.familyWeights;
+      const familyTotal = familyWeights.reduce((sum, weight) => sum + weight, 0);
+      let familyRoll = familyPick * familyTotal;
+      let familyIndex = familyWeights.length - 1;
+      for (let candidate = 0; candidate < familyWeights.length; candidate++) {
+        familyRoll -= familyWeights[candidate];
+        if (familyRoll <= 0) {
+          familyIndex = candidate;
+          break;
+        }
+      }
+      const buildingType = CITY_BUILDING_TYPES[familyIndex];
+      const height = randomRange(district.height, 1) * buildingType.heightScale;
+      const width = randomRange(district.width, 2) * buildingType.widthScale;
+      const frontage = randomRange(district.length, 3);
+      const familyGeometry = city.familyMeshes[familyIndex].geometry;
+      const lateralHalfExtent = Math.max(
+        Math.abs(familyGeometry.boundingBox.min.x),
+        Math.abs(familyGeometry.boundingBox.max.x)
+      );
+      const offset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
+        CITY_SIDEWALK_WIDTH + width * lateralHalfExtent + 0.75;
+
+      block.familyIndices ||= [];
+      block.familyIndices[sideIndex] = familyIndex;
+      const buildingX = point.x + side * normalX * offset;
+      const buildingZ = block.z + side * normalZ * offset;
+      const buildingGroundY = point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+      const color = new THREE.Color(
+        district.palette[Math.floor(hash01(instanceSeed + 5) * district.palette.length)]
+      );
+      // Store only active instance data. The family meshes are compacted into
+      // dense per-type ranges after recycling, avoiding hundreds of tiny hidden
+      // instances being submitted to the GPU for every architectural family.
+      block.instances ||= [];
+      block.instances[sideIndex] = {
+        familyIndex,
+        x: buildingX,
+        y: buildingGroundY,
+        z: buildingZ,
+        yaw,
+        width,
+        height,
+        frontage,
+        color
+      };
+
+      const sidewalkOffset = CONFIG.ROAD.BARRIER_CENTER +
+        CONFIG.ROAD.BARRIER_THICKNESS / 2 + CITY_SIDEWALK_WIDTH / 2;
+      this.dummy.position.set(
+        point.x + side * normalX * sidewalkOffset,
+        point.y + 0.09,
+        block.z + side * normalZ * sidewalkOffset
+      );
+      this.dummy.rotation.set(0, yaw, 0);
+      this.dummy.scale.set(CITY_SIDEWALK_WIDTH, 0.18, this.ringLength / CITY_BLOCK_COUNT);
+      this.dummy.updateMatrix();
+      city.sidewalks.setMatrixAt(block.slot * 2 + sideIndex, this.dummy.matrix);
+    }
+  }
+
+  rebuildCityFamilyInstances(city) {
+    const counts = new Uint16Array(city.familyMeshes.length);
+    for (const block of city.props) {
+      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+        const instance = block.instances?.[sideIndex];
+        if (!instance) continue;
+        const family = city.familyMeshes[instance.familyIndex];
+        const instanceIndex = counts[instance.familyIndex]++;
+        this.dummy.position.set(instance.x, instance.y, instance.z);
+        this.dummy.rotation.set(0, instance.yaw, 0);
+        this.dummy.scale.set(instance.width, instance.height, instance.frontage);
+        this.dummy.updateMatrix();
+        family.mesh.setMatrixAt(instanceIndex, this.dummy.matrix);
+        family.mesh.setColorAt(instanceIndex, instance.color);
+        instance.instanceIndex = instanceIndex;
+      }
+    }
+
+    for (let familyIndex = 0; familyIndex < city.familyMeshes.length; familyIndex++) {
+      const mesh = city.familyMeshes[familyIndex].mesh;
+      mesh.count = counts[familyIndex];
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  updateCityBlocks(environment, distance, force = false) {
+    const city = environment?.cityBlocks;
+    if (!city) return;
+    const spacing = this.ringLength / CITY_BLOCK_COUNT;
+    let changed = false;
+    if (force) {
+      for (const block of city.props) {
+        block.z = distance + 60 + block.slot * spacing;
+        block.generation = Math.floor(distance / this.ringLength);
+        this.updateCityBlock(block, city);
+      }
+      city.nextIndex = 0;
+      changed = true;
+    } else {
+      let processed = 0;
+      while (processed < city.props.length) {
+        const block = city.props[city.nextIndex];
+        if (block.z >= distance - 100) break;
+        do {
+          block.z += this.ringLength;
+          block.generation++;
+        } while (block.z < distance - 100);
+        this.updateCityBlock(block, city);
+        city.nextIndex = (city.nextIndex + 1) % city.props.length;
+        processed++;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.rebuildCityFamilyInstances(city);
+      city.sidewalks.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  selectArchetype(environment, value) {
+    let total = 0;
+    for (const spec of environment.props) total += spec.weight;
+    let pick = value * total;
+    for (let i = 0; i < environment.props.length; i++) {
+      pick -= environment.props[i].weight;
+      if (pick <= 0) return i;
+    }
+    return environment.props.length - 1;
+  }
+
+  updateProp(prop, environment) {
+    const point = this.getRoadPoint(prop.z);
+    const seed = prop.slot * 977 + prop.generation * 7919 + this.activeIndex * 104729;
+    const archetypeIndex = this.selectArchetype(environment, hash01(seed));
+    const archetype = environment.archetypes[archetypeIndex];
+    const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
+    // Coast scenery frames both sides of the road. The negative side is the
+    // shoreline side, so keep those props entirely inside the beach band.
+    // Alternating coast slots guarantees the opposite side is never barren.
+    prop.side = this.activeIndex === 0
+      ? (prop.slot % 2 === 0 ? -1 : 1)
+      : (hash01(seed + 31) < 0.5 ? -1 : 1);
+    prop.offset = archetype.offset[0] +
+      hash01(seed + 47) * (archetype.offset[1] - archetype.offset[0]);
+    const horizontalFootprint = Math.max(
+      Math.abs(archetype.geometry.boundingBox.min.x),
+      Math.abs(archetype.geometry.boundingBox.max.x),
+      Math.abs(archetype.geometry.boundingBox.min.z),
+      Math.abs(archetype.geometry.boundingBox.max.z)
+    ) * size;
+    if (this.activeIndex === 0 && prop.side < 0) {
+      const beachMinimum = COAST_SHORE_OFFSET + horizontalFootprint + 1.5;
+      const beachMaximum = COAST_SHORE_OFFSET + COAST_BEACH_WIDTH - horizontalFootprint - 1.5;
+      prop.offset = THREE.MathUtils.clamp(prop.offset, beachMinimum, beachMaximum);
+    }
+    prop.archetypeIndex = archetypeIndex;
+    prop.size = size;
+    prop.rotation = (hash01(seed + 61) - 0.5) * 0.28;
+
+    const previous = this.getRoadPoint(prop.z - 3);
+    const next = this.getRoadPoint(prop.z + 3);
+    const yaw = Math.atan2(next.x - previous.x, 6);
+    const normalX = Math.cos(yaw);
+    const normalZ = -Math.sin(yaw);
+    const followsRoadNormal = this.activeIndex === 0 || this.activeIndex === 3;
+    const worldX = followsRoadNormal
+      ? point.x + prop.side * normalX * prop.offset
+      : point.x + prop.side * prop.offset;
+    const worldZ = followsRoadNormal
+      ? prop.z + prop.side * normalZ * prop.offset
+      : prop.z;
+    let groundY = point.y;
+    if (this.activeIndex === 0 && prop.side < 0) {
+      const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
+      groundY = point.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
+        ? COAST_SEA_LEVEL + 0.015
+        : point.y + (COAST_SEA_LEVEL - point.y) * beachT + 0.015;
+    }
+
+    for (let i = 0; i < environment.archetypes.length; i++) {
+      const entry = environment.archetypes[i];
+      const active = i === archetypeIndex;
+      this.dummy.position.set(worldX, groundY, worldZ);
+      this.dummy.rotation.set(0, prop.rotation, 0);
+      const scale = active ? size : HIDDEN_SCALE;
+      this.dummy.scale.setScalar(scale);
+      this.dummy.updateMatrix();
+      entry.mesh.setMatrixAt(prop.slot, this.dummy.matrix);
+      if (active) {
+        const variation = 0.88 + hash01(seed + 73) * 0.22;
+        const tint = new THREE.Color(variation, variation, variation);
+        entry.mesh.setColorAt(prop.slot, tint);
+      }
+    }
+  }
+
+  setEnvironment(index, distance = this.distance) {
+    const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
+    if (nextIndex === this.activeIndex) return;
+    this.activeIndex = nextIndex;
+    this.distance = distance;
+    for (let i = 0; i < this.environments.length; i++) {
+      this.environments[i].group.visible = i === nextIndex;
+      this.horizonProfiles[i].visible = i === nextIndex;
+      // The layered Forest system replaces the old isolated pine/rock/stump scatter.
+      for (const entry of this.environments[i].archetypes) {
+        entry.mesh.visible = i !== 2;
+      }
+    }
+    this.coastline.group.visible = nextIndex === 0;
+    this.forestComposition.group.visible = nextIndex === 2;
+    const environment = this.environments[nextIndex];
+    for (const prop of this.props) {
+      prop.z = distance + 50 + prop.slot * PROP_SPACING;
+      prop.generation = Math.floor(distance / this.ringLength);
+      this.updateProp(prop, environment);
+    }
+    this.nextPropIndex = 0;
+    for (const entry of environment.archetypes) {
+      entry.mesh.instanceMatrix.needsUpdate = true;
+      if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+    }
+    if (nextIndex === 0) this.updateCoastline(distance, true);
+    if (nextIndex === 2) this.forestComposition.reset(distance);
+    if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
+  }
+
+  refreshRoadAlignment() {
+    if (this.activeIndex < 0) return;
+    const environment = this.environments[this.activeIndex];
+    for (const prop of this.props) this.updateProp(prop, environment);
+    for (const entry of environment.archetypes) {
+      entry.mesh.instanceMatrix.needsUpdate = true;
+      if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+    }
+    if (this.activeIndex === 0) this.updateCoastline(this.distance, true);
+    if (this.activeIndex === 2) this.forestComposition.refreshRoadAlignment();
+    if (this.activeIndex === 3) this.updateCityBlocks(environment, this.distance, true);
+  }
+
+  reset(distance, index) {
+    this.distance = distance;
+    this.activeIndex = -1;
+    this.setEnvironment(index, distance);
+  }
+
+  update(distance, index) {
+    const previousDistance = this.distance;
+    const environmentChanged = index !== this.activeIndex;
+    this.distance = distance;
+    if (environmentChanged) this.setEnvironment(index, distance);
+    const environment = this.environments[this.activeIndex];
+    const resetRing = !environmentChanged &&
+      (distance < previousDistance || distance - previousDistance > this.ringLength);
+    let changed = false;
+
+    if (resetRing) {
+      for (const prop of this.props) {
+        prop.z = distance + 50 + prop.slot * PROP_SPACING;
+        prop.generation = Math.floor(distance / this.ringLength);
+        this.updateProp(prop, environment);
+      }
+      this.nextPropIndex = 0;
+      changed = true;
+    } else {
+      let processed = 0;
+      while (processed < this.props.length) {
+        const prop = this.props[this.nextPropIndex];
+        if (prop.z >= distance - 100) break;
+        do {
+          prop.z += this.ringLength;
+          prop.generation++;
+        } while (prop.z < distance - 100);
+        this.updateProp(prop, environment);
+        this.nextPropIndex = (this.nextPropIndex + 1) % this.props.length;
+        processed++;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      for (const entry of environment.archetypes) {
+        entry.mesh.instanceMatrix.needsUpdate = true;
+        if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    if (this.activeIndex === 0) this.updateCoastline(distance);
+    if (this.activeIndex === 2) this.forestComposition.update(distance);
+    if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
+  }
+
+  dispose() {
+    for (const environment of this.environments) {
+      this.scene.remove(environment.group);
+      for (const entry of environment.archetypes) {
+        entry.mesh.dispose();
+        entry.geometry.dispose();
+        entry.material.dispose();
+      }
+    }
+    for (const environment of this.environments) {
+      if (environment.cityBlocks) {
+        const city = environment.cityBlocks;
+        for (const family of city.familyMeshes) {
+          environment.group.remove(family.mesh);
+          family.mesh.dispose();
+          family.geometry.dispose();
+          family.material.dispose();
+        }
+        environment.group.remove(city.sidewalks);
+        city.sidewalks.dispose();
+        city.sidewalkGeometry.dispose();
+        city.sidewalkMaterial.dispose();
+      }
+    }
+    this.forestComposition.dispose();
+    this.scene.remove(this.coastline.group);
+    this.coastline.beach.geometry.dispose();
+    this.coastline.cliff.geometry.dispose();
+    this.coastline.ocean.geometry.dispose();
+    this.coastline.beachMaterial.dispose();
+    this.coastline.cliffMaterial.dispose();
+    this.coastline.waterMaterial.dispose();
+    for (const group of this.horizonProfiles) {
+      group.parent?.remove(group);
+      group.traverse(object => {
+        if (!object.isInstancedMesh) return;
+        object.dispose();
+        object.geometry.dispose();
+        object.material.dispose();
+      });
+    }
+  }
+}
+
+export { ENVIRONMENT_DEFINITIONS };
