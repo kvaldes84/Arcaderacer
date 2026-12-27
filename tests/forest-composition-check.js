@@ -12,7 +12,7 @@ const scene = new THREE.Scene();
 const forest = new ForestComposition(scene, getRoadPoint);
 
 assert.equal(forest.group.visible, false, 'forest composition starts hidden until Forest is selected');
-assert.deepEqual(Object.keys(forest.layers), ['trees', 'understory', 'floor'],
+assert.deepEqual(Object.keys(forest.layers), ['trees', 'backgroundTrees', 'understory', 'floor'],
   'forest is composed from distinct canopy, mid-story and forest-floor layers');
 assert.equal(forest.getCompositionProfile(0).fromId, 'old-growth',
   'the forest begins in a mature old-growth composition');
@@ -41,6 +41,18 @@ assert.equal(forest.getCompositionProfile(2760).fromId, 'shaded-ravine');
 forest.reset(0);
 assert.equal(forest.layers.trees.meshes.length, 3,
   'canopy contains conifer, broadleaf and dead-snag silhouettes');
+assert.equal(forest.layers.backgroundTrees.meshes.length, 3,
+  'a separate background canopy band creates visible forest depth');
+assert.ok(forest.layers.trees.stations >= 300,
+  'the roadside canopy has enough longitudinal samples for continuous coverage');
+assert.ok(forest.layers.backgroundTrees.offset[0] > forest.layers.trees.offset[1],
+  'background trees remain behind the roadside canopy as a distinct depth layer');
+assert.ok(forest.layers.trees.size[0] >= 25 &&
+  forest.layers.trees.size[1] >= 39,
+  'primary canopy is authored at full PC scene scale rather than miniature prop scale');
+assert.ok(forest.layers.understory.stations >= 400 &&
+  forest.layers.understory.size[0] >= 3,
+  'mid-story coverage is materially denser and larger');
 assert.equal(forest.layers.understory.meshes.length, 2,
   'understory contains fern and shrub silhouettes');
 assert.equal(forest.layers.floor.meshes.length, 3,
