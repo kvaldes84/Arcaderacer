@@ -263,7 +263,9 @@ export class ForestComposition {
       const exposureNoise = hash01(exposureZone * 3571 + sideIndex * 65537 + 0x2a17);
       const sunExposure = THREE.MathUtils.lerp(exposureNoise, profile.sunExposure, 0.62);
       const elevation = THREE.MathUtils.lerp(roadElevation, profile.elevation, 0.38);
-      const profileDensity = profile[definition.name + 'Density'];
+      const profileDensity = definition.name === 'trees'
+        ? profile.treeDensity
+        : profile[definition.name + 'Density'];
       const localDensity = definition.density * profileDensity * (0.58 + clusterWave * 0.62) *
         (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
           definition.name === 'floor' ? 0.90 + grade * 0.35 : 1);
