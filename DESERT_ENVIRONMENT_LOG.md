@@ -1,0 +1,6 @@
+# Desert Environment Composition
+Baseline main: 18417d19b4cae2f7b1c55538e7e1c6b41708b7a5. Existing Desert used generic cactus/mesa/shrub pools and one static mesa horizon; no regional controller or dedicated infrastructure. EnvironmentScenery owns shared lifecycle; ForestComposition is the fixed-pool procedural precedent.
+
+Production design: five regions (Open Mesa Country, Canyon Passages, Rocky Plateaus, Desert Settlement, Dry Valley); three deterministic layers (geology, vegetation, human infrastructure); smooth profile weighting; road-relative placement; fixed instanced pools; clean lifecycle. Existing Desert scatter is hidden while the new system is active. No road, physics, traffic, hazard, mode, or external dependency changes. Bump & Jump keeps its specialized road/hazard architecture.
+
+Stage 1 audit and Stage 2 design complete. Implementation added; automated/browser/regression QA pending. Acceptance requires five distinguishable regions, determinism, continuity, bounded pools, road clearance, lifecycle isolation, all mode/environment regressions, browser checks, and user live visual/device verification.
