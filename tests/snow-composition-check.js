@@ -121,7 +121,7 @@ for (const slot of composition.lakeSlots) {
   const rimPosition = new THREE.Vector3();
   const rimScale = new THREE.Vector3();
   rim.decompose(rimPosition, new THREE.Quaternion(), rimScale);
-  assert.ok(Math.abs(rimPosition.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS * -1 + roadPoint.y - .19) < .02,
+  assert.ok(Math.abs(rimPosition.y - (roadPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + .19)) < .02,
     'snow shoreline berm is grounded to the local ground datum');
 }
 assert.ok(activeLakePanels >= 4, 'frozen-lake profile creates a continuous sequence of overlapping ice panels');
