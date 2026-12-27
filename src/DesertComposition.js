@@ -188,6 +188,7 @@ function make(id) {
   geometry.userData.baseAtZero=Math.abs(boxBounds.min.y)<1e-4;
   geometry.userData.horizontalHalfExtents=[halfX,halfZ];
   geometry.userData.horizontalRadius=Math.hypot(halfX,halfZ);
+  geometry.userData.baseSupportRadius=Math.max(0,...parts.map(part=>part.geometry.userData.baseSupportRadius||0));
   return {
     geometry,
     material:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,flatShading:true})
