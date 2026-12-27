@@ -76,6 +76,23 @@ for (const [name, layer] of Object.entries(forest.layers)) {
 const treeClearance = forest.layers.trees.offset[0] - forest.layers.trees.maxFootprint;
 assert.ok(treeClearance > CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 2,
   'the canopy envelope stays well outside the road corridor, including during Bump & Jump');
+for (const layer of Object.values(forest.layers)) {
+  assert.ok(layer.meshes.every(entry => {
+    for (let index = 0; index < entry.mesh.count; index++) {
+      const matrix = new THREE.Matrix4();
+      entry.mesh.getMatrixAt(index, matrix);
+      if (Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]) > 0.01) return true;
+    }
+    return false;
+  }), layer.name + ' ecology selects every authored variant across the procedural ring');
+}
+const foliageMaterial = forest.layers.trees.meshes[0].material;
+const mockShader = { uniforms: {}, vertexShader: '#include <common>\\n#include <begin_vertex>' };
+foliageMaterial.onBeforeCompile(mockShader);
+assert.ok(mockShader.uniforms.uForestWindTime,
+  'foliage materials expose a lightweight wind animation uniform');
+assert.match(mockShader.vertexShader, /forestWindWeight/,
+  'foliage vertex shader applies restrained height-weighted wind sway');
 assert.ok(forest.mist.count === 24, 'morning valley mist uses a fixed recycled instance pool');
 assert.ok(forest.mist.material.transparent && forest.mist.material.depthWrite === false,
   'morning mist uses low-cost transparent geometry without writing depth');
