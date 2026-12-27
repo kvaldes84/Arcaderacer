@@ -513,6 +513,7 @@ function makeHorizonProfile(id, parent) {
         sz: (64 + (i % 3) * 14) * .38
       };
     });
+  }
   return group;
 }
 
