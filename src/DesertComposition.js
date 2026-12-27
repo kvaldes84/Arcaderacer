@@ -4,7 +4,7 @@ export const DESERT_COMPOSITION_PROFILES=Object.freeze([
 {id:'open-mesa-country',geology:[.34,.24,.08,.22,.12],vegetation:[.12,.12,.76],human:[.06,.12,.42,.40],gd:.72,vd:.74,hd:.10,scale:1},
 {id:'canyon-passages',geology:[.12,.12,.10,.52,.14],vegetation:[.08,.16,.76],human:[.04,.10,.46,.40],gd:.92,vd:.54,hd:.04,scale:1.16},
 {id:'rocky-plateaus',geology:[.16,.20,.28,.16,.20],vegetation:[.10,.22,.68],human:[.04,.10,.42,.44],gd:.96,vd:.62,hd:.06,scale:1.08},
-{id:'desert-settlement',geology:[.20,.14,.08,.12,.26],vegetation:[.06,.12,.82],human:[.38,.26,.22,.14],gd:.54,vd:.48,hd:.78,scale:.88},
+{id:'desert-settlement',geology:[.30,.16,.10,.14,.30],vegetation:[.06,.12,.82],human:[.38,.26,.22,.14],gd:.54,vd:.48,hd:.78,scale:.88},
 {id:'dry-valley',geology:[.26,.16,.06,.18,.34],vegetation:[.04,.10,.86],human:[.04,.08,.48,.40],gd:.58,vd:.42,hd:.03,scale:.92}]);
 const D={geology:{stations:150,offset:[88,172],size:[26,54],variants:['mesa','butte','spire','ridge','boulder'],seed:0x31a71,key:'geology'},vegetation:{stations:240,offset:[23,58],size:[.85,1.55],variants:['cactus','yucca','scrub'],seed:0x52b83,key:'vegetation'},human:{stations:100,offset:[38,94],size:[.82,1.22],variants:['station','shed','pole','fence'],seed:0x74c95,key:'human'}};
 const hash=v=>{let x=Math.imul(v|0,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return((x^(x>>>16))>>>0)/4294967296;};
