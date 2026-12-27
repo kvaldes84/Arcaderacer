@@ -2,29 +2,38 @@ import * as THREE from '../vendor/three.module.js';
 
 const HIDDEN_SCALE = 0.001;
 const LAYER_DEFINITIONS = Object.freeze({
+  // The primary canopy now forms a continuous roadside forest wall at PC
+  // viewing distances; larger crowns overlap without entering the road corridor.
   trees: Object.freeze({
-    stations: 216, density: 0.82, offset: [36, 88], size: [21, 34],
+    stations: 320, density: 1.00, offset: [32, 68], size: [25, 39],
     variants: ['conifer', 'broadleaf', 'snag'], seed: 0x19a31,
-    maxFootprint: 10.5, phase: 0.2
+    maxFootprint: 16, phase: 0.2, profileKey: 'trees'
+  }),
+  // A second, deeper tree band closes the gaps behind the roadside canopy and
+  // gives the forest a layered horizon instead of two isolated rows of props.
+  backgroundTrees: Object.freeze({
+    stations: 280, density: 1.08, offset: [72, 126], size: [30, 44],
+    variants: ['conifer', 'broadleaf', 'snag'], seed: 0x5d913,
+    maxFootprint: 20, phase: 0.9, profileKey: 'trees'
   }),
   understory: Object.freeze({
-    stations: 320, density: 0.76, offset: [18, 34], size: [2.4, 4.2],
+    stations: 420, density: 0.96, offset: [18, 34], size: [3.2, 5.2],
     variants: ['fern', 'shrub'], seed: 0x2b741,
     maxFootprint: 2.5, phase: 1.7
   }),
   floor: Object.freeze({
-    stations: 176, density: 0.62, offset: [18, 31], size: [1.5, 3.4],
+    stations: 240, density: 0.82, offset: [18, 31], size: [1.8, 3.8],
     variants: ['rock', 'fallen-log', 'stump'], seed: 0x3c852,
     maxFootprint: 2.8, phase: 2.8
   })
 });
 
 const FOREST_COMPOSITION_PROFILES = Object.freeze([
-  Object.freeze({ id: 'old-growth', treeDensity: 1.14, understoryDensity: 1.02, floorDensity: 0.94, treeScale: 1.20, understoryScale: 0.96, floorScale: 0.92, clearingStrength: 0.08, treeVariants: Object.freeze([0.42, 0.48, 0.10]), understoryVariants: Object.freeze([0.66, 0.34]), floorVariants: Object.freeze([0.22, 0.40, 0.38]), moisture: 0.62, sunExposure: 0.25, elevation: 0.18, mistScale: 0.85 }),
-  Object.freeze({ id: 'shaded-ravine', treeDensity: 1.08, understoryDensity: 1.32, floorDensity: 1.12, treeScale: 1.04, understoryScale: 1.14, floorScale: 1.06, clearingStrength: 0.04, treeVariants: Object.freeze([0.24, 0.64, 0.12]), understoryVariants: Object.freeze([0.80, 0.20]), floorVariants: Object.freeze([0.16, 0.48, 0.36]), moisture: 0.96, sunExposure: 0.12, elevation: 0.26, mistScale: 1.50 }),
-  Object.freeze({ id: 'open-woodland', treeDensity: 0.62, understoryDensity: 0.86, floorDensity: 0.70, treeScale: 0.94, understoryScale: 0.90, floorScale: 0.82, clearingStrength: 0.94, treeVariants: Object.freeze([0.24, 0.68, 0.08]), understoryVariants: Object.freeze([0.44, 0.56]), floorVariants: Object.freeze([0.25, 0.38, 0.37]), moisture: 0.38, sunExposure: 0.95, elevation: 0.22, mistScale: 0.08 }),
-  Object.freeze({ id: 'mountain-slope', treeDensity: 0.98, understoryDensity: 0.68, floorDensity: 1.25, treeScale: 0.90, understoryScale: 0.72, floorScale: 1.18, clearingStrength: 0.18, treeVariants: Object.freeze([0.82, 0.08, 0.10]), understoryVariants: Object.freeze([0.30, 0.70]), floorVariants: Object.freeze([0.48, 0.30, 0.22]), moisture: 0.26, sunExposure: 0.64, elevation: 0.92, mistScale: 0.50 }),
-  Object.freeze({ id: 'regrowth', treeDensity: 0.94, understoryDensity: 1.34, floorDensity: 1.16, treeScale: 0.66, understoryScale: 1.05, floorScale: 0.96, clearingStrength: 0.38, treeVariants: Object.freeze([0.18, 0.74, 0.08]), understoryVariants: Object.freeze([0.72, 0.28]), floorVariants: Object.freeze([0.18, 0.44, 0.38]), moisture: 0.56, sunExposure: 0.78, elevation: 0.46, mistScale: 0.25 })
+  Object.freeze({ id: 'old-growth', treeDensity: 1.28, understoryDensity: 1.18, floorDensity: 1.04, treeScale: 1.20, understoryScale: 1.12, floorScale: 1.02, clearingStrength: 0.08, treeVariants: Object.freeze([0.42, 0.48, 0.10]), understoryVariants: Object.freeze([0.66, 0.34]), floorVariants: Object.freeze([0.22, 0.40, 0.38]), moisture: 0.62, sunExposure: 0.25, elevation: 0.18, mistScale: 0.85 }),
+  Object.freeze({ id: 'shaded-ravine', treeDensity: 1.22, understoryDensity: 1.48, floorDensity: 1.20, treeScale: 1.08, understoryScale: 1.24, floorScale: 1.12, clearingStrength: 0.04, treeVariants: Object.freeze([0.24, 0.64, 0.12]), understoryVariants: Object.freeze([0.80, 0.20]), floorVariants: Object.freeze([0.16, 0.48, 0.36]), moisture: 0.96, sunExposure: 0.12, elevation: 0.26, mistScale: 1.50 }),
+  Object.freeze({ id: 'open-woodland', treeDensity: 0.72, understoryDensity: 0.98, floorDensity: 0.82, treeScale: 0.98, understoryScale: 1.02, floorScale: 0.92, clearingStrength: 0.94, treeVariants: Object.freeze([0.24, 0.68, 0.08]), understoryVariants: Object.freeze([0.44, 0.56]), floorVariants: Object.freeze([0.25, 0.38, 0.37]), moisture: 0.38, sunExposure: 0.95, elevation: 0.22, mistScale: 0.08 }),
+  Object.freeze({ id: 'mountain-slope', treeDensity: 1.12, understoryDensity: 0.82, floorDensity: 1.34, treeScale: 0.96, understoryScale: 0.84, floorScale: 1.28, clearingStrength: 0.18, treeVariants: Object.freeze([0.82, 0.08, 0.10]), understoryVariants: Object.freeze([0.30, 0.70]), floorVariants: Object.freeze([0.48, 0.30, 0.22]), moisture: 0.26, sunExposure: 0.64, elevation: 0.92, mistScale: 0.50 }),
+  Object.freeze({ id: 'regrowth', treeDensity: 1.12, understoryDensity: 1.52, floorDensity: 1.28, treeScale: 0.70, understoryScale: 1.18, floorScale: 1.08, clearingStrength: 0.38, treeVariants: Object.freeze([0.18, 0.74, 0.08]), understoryVariants: Object.freeze([0.72, 0.28]), floorVariants: Object.freeze([0.18, 0.44, 0.38]), moisture: 0.56, sunExposure: 0.78, elevation: 0.46, mistScale: 0.25 })
 ]);
 const FOREST_PROFILE_LENGTH = 360;
 
@@ -271,13 +280,14 @@ export class ForestComposition {
       const exposureNoise = hash01(exposureZone * 3571 + sideIndex * 65537 + 0x2a17);
       const sunExposure = THREE.MathUtils.lerp(exposureNoise, profile.sunExposure, 0.62);
       const elevation = THREE.MathUtils.lerp(roadElevation, profile.elevation, 0.38);
-      const profileDensity = definition.name === 'trees'
-        ? profile.treeDensity
-        : profile[definition.name + 'Density'];
+      const profileKey = definition.profileKey || definition.name;
+      // Profile fields use singular "tree" while the placement layer is named "trees".
+      const profileField = profileKey === 'trees' ? 'tree' : profileKey;
+      const profileDensity = profile[profileField + 'Density'];
       const curveDensity = side === outsideTurnSide
         ? 1 + turnStrength * 0.16
         : 1 - turnStrength * 0.18;
-      const clearingMultiplier = definition.name === 'trees'
+      const clearingMultiplier = profileKey === 'trees'
         ? 1 - profile.clearingStrength * (1 - clearingCluster) * 0.94
         : definition.name === 'understory'
           ? 1 - profile.clearingStrength * (1 - clearingCluster) * 0.24 : 1;
@@ -287,7 +297,7 @@ export class ForestComposition {
           definition.name === 'floor' ? 0.90 + grade * 0.35 : 1);
       const active = hash01(seed + 11) < localDensity;
       let weights;
-      if (definition.name === 'trees') {
+      if (profileKey === 'trees') {
         weights = [profile.treeVariants[0] * (0.92 + elevation * 0.18), profile.treeVariants[1] * (0.92 + moisture * 0.14), profile.treeVariants[2] * (0.86 + grade * 0.42)];
       } else if (definition.name === 'understory') {
         weights = [profile.understoryVariants[0] * (0.90 + moisture * 0.18), profile.understoryVariants[1] * (0.90 + (1 - moisture) * 0.18)];
@@ -304,9 +314,7 @@ export class ForestComposition {
           break;
         }
       }
-      const profileScale = definition.name === 'trees'
-        ? profile.treeScale
-        : profile[definition.name + 'Scale'];
+      const profileScale = profile[profileField + 'Scale'];
       const size = (definition.size[0] +
         hash01(seed + 37) * (definition.size[1] - definition.size[0])) * profileScale;
       const offset = definition.offset[0] +
@@ -323,9 +331,11 @@ export class ForestComposition {
         this.dummy.rotation.set(0, rotation, 0);
         if (!visible) {
           this.dummy.scale.setScalar(HIDDEN_SCALE);
-        } else if (definition.name === 'trees') {
+        } else if (profileKey === 'trees') {
           const height = size;
-          const width = height * (0.42 + hash01(seed + 83) * 0.12);
+          const widthFactor = definition.name === 'backgroundTrees' ? 0.58 : 0.50;
+          const widthRange = definition.name === 'backgroundTrees' ? 0.14 : 0.14;
+          const width = height * (widthFactor + hash01(seed + 83) * widthRange);
           this.dummy.scale.set(width, height, width);
         } else {
           this.dummy.scale.setScalar(size);

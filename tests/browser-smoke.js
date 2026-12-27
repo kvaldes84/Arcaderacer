@@ -414,8 +414,9 @@ try {
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
-  // Exercise Bump & Jump's real title-screen route as well. This verifies the
-  // dedicated mode initializes in Chromium without changing Cup or Endless.
+  // Exercise Bump & Jump at a desktop resolution with the Forest selected.
+  // This makes the heaviest gameplay mode the integration check for the denser canopy.
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
     const loading = document.getElementById('loading');
@@ -423,6 +424,7 @@ try {
   }, null, { timeout: 20000 });
   await page.locator('#bump-jump-button').click();
   await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
+  await page.locator('#location-forest').click();
   assert.equal(await page.locator('#location-vehicle-name').textContent(), 'IROC',
     'Bump & Jump preparation should use the same selected vehicle');
   assert.equal(await page.locator('#difficulty').inputValue(), 'NORMAL',
@@ -436,7 +438,32 @@ try {
   await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.locator('#bump-jump-tutorial-tag').textContent(), 'BUMP',
     'first-time Bump & Jump should begin with one focused bump instruction');
-  await page.waitForTimeout(750);
+  await page.waitForFunction(() => {
+    const indicator = document.getElementById('fps-indicator');
+    return indicator && !indicator.classList.contains('hidden') &&
+      /^FPS \d+$/.test(indicator.textContent);
+  }, null, { timeout: 10000 });
+  const desktopForestState = await page.evaluate(() => {
+    const canvas = document.querySelector('#game canvas');
+    const rect = canvas.getBoundingClientRect();
+    return {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      canvasWidth: rect.width,
+      canvasHeight: rect.height,
+      fps: document.getElementById('fps-indicator').textContent
+    };
+  });
+  assert.equal(desktopForestState.width, 1920,
+    'Bump & Jump Forest integration should run at a desktop-width viewport');
+  assert.equal(desktopForestState.height, 1080,
+    'Bump & Jump Forest integration should run at a full-HD viewport');
+  assert.equal(desktopForestState.canvasWidth, 1920,
+    'the game canvas should fill the full desktop viewport width');
+  assert.equal(desktopForestState.canvasHeight, 1080,
+    'the game canvas should fill the full desktop viewport height');
+  assert.match(desktopForestState.fps, /^FPS \d+$/,
+    'the temporary FPS indicator should report rendered frames during Forest gameplay');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: 'domcontentloaded' });
