@@ -174,8 +174,9 @@ function makeSnowGeometry(id) {
     add(makeRockGeometry('boulder'), [0, 0, 0], [.58, .42, .54], 0x879ca6);
     add(sphere(), [.10, .23, -.04], [.32, .15, .28], 0xf0f4f4);
   } else if (id === 'drift') {
-    add(sphere(), [-.12, .18, 0], [.88, .20, .58], 0xe8eff1);
-    add(sphere(), [.38, .14, .12], [.50, .14, .44], 0xf5f7f6);
+    add(new THREE.BoxGeometry(1.25, .04, .76), [0, .02, 0], [1, 1, 1], 0xe8eff1);
+    add(sphere(), [-.12, .24, 0], [.88, .20, .58], 0xe8eff1);
+    add(sphere(), [.38, .18, .12], [.50, .14, .44], 0xf5f7f6);
   } else if (id === 'wind-drift') {
     add(sphere(), [0, .15, 0], [1, .15, .48], 0xd9e5e9);
     add(sphere(), [.12, .22, -.08], [.72, .17, .40], 0xf2f5f5);
