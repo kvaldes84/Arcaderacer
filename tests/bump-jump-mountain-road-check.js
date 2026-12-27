@@ -41,7 +41,15 @@ for (let cycle = 0; cycle < 8; cycle++) {
   assert.ok(Math.abs(first.sampleGrade(start + BUMP_JUMP_MOUNTAIN_CYCLE_LENGTH - 0.01) -
     first.sampleGrade(start + BUMP_JUMP_MOUNTAIN_CYCLE_LENGTH + 0.01)) < 0.002,
   'cycle boundaries are continuous in grade');
+  for (let z = start + 15; z < start + BUMP_JUMP_MOUNTAIN_CYCLE_LENGTH - 15; z += 73) {
+    const derivative = (first.sampleElevation(z + 0.05) -
+      first.sampleElevation(z - 0.05)) / 0.1;
+    assert.ok(Math.abs(derivative - first.sampleGrade(z)) < 1e-4,
+      'sampled elevation and reported grade share the same smooth derivative');
+  }
 }
+
+assert.ok(first.cache.size <= 4, 'profile cache remains bounded during long-distance sampling');
 
 let observedBase = false;
 let observedSteep = false;
