@@ -76,7 +76,7 @@ assert.ok(html.includes('id="showcase-hint-dismiss"') && html.includes('id="show
 assert.ok(entry.includes("classList.add('vehicle-showcase-active')") && entry.includes("classList.remove('vehicle-showcase-active')"), 'Showroom state should be explicitly enabled and cleared');
 assert.ok(read('src/style.css').includes('#game.vehicle-showcase-active #hud') && read('src/style.css').includes('#game.vehicle-showcase-active #touch-controls'), 'Race HUD and mobile driving controls must be hidden during the showroom');
 assert.ok(renderer.includes('this.showcase?.active'), 'Renderer switches to the dedicated showroom scene only while active');
-assert.ok(html.includes('src/main.js?v=34'), 'forest composition and FPS HUD changes invalidate the cached app entry');
+assert.ok(html.includes('src/main.js?v=35'), 'FPS HUD removal invalidates the cached app entry');
 assert.ok(html.includes('id="results-screen"') && html.includes('id="results-primary"') && html.includes('id="results-secondary"'), 'All modes should share a results surface with replay and Main Menu actions');
 assert.ok(html.includes('id="results-high-scores"') && html.includes('id="results-leaderboard-status"'), 'Results should expose High Scores and persistent leaderboard status');
 assert.ok(html.includes('id="cup-screen-menu"') && read('src/ui/ScreenManager.js').includes('cupMenuHandler'), 'Cup heat and points result screens should offer a direct Main Menu action');
@@ -145,7 +145,7 @@ assert.ok(!html.includes('selected-vehicle-panel') && !html.includes('selected-v
 assert.ok(!html.includes('difficulty-panel') && html.indexOf('id="difficulty"') > html.indexOf('id="location-screen"'), 'Difficulty selection should appear only during mode preparation');
 assert.ok(!html.toLowerCase().includes('last racer alive'), 'Title copy must not frame the race as survival');
 assert.ok(game.includes('this.showHeatRanking();') && !game.includes("'You won the heat.'"), 'Cup winners should proceed directly to combined heat results without an extra win screen');
-assert.ok(worker.includes("neon-run-shell-v54"), 'A new cache version should invalidate stale cached app modules');
+assert.ok(worker.includes("neon-run-shell-v55"), 'A new cache version should invalidate stale cached app modules');
 assert.ok(!worker.includes("./assets/audio/Menu background.mp3") && !worker.includes("./assets/audio/Race music.mp3") && !worker.includes("./assets/audio/Race music 2.mp3"), 'Large music tracks must not block service-worker installation or first launch');
 assert.ok(entry.includes("window.addEventListener('pointerdown', unlockTitleMusic, { capture: true })") && entry.includes("window.addEventListener('keydown', unlockTitleMusic, { capture: true })") && !entry.includes("unlockTitleMusic, { capture: true, once: true }"), 'Title music unlock must remain available after an early gesture until audio can be started');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
@@ -182,7 +182,7 @@ assert.ok(game.includes('this.audio.semiDrop()') && game.includes('this.audio.bu
 assert.ok(game.includes('this.audio.railCrash()') && game.includes('this.audio.debrisImpact()'), 'Rail and debris impacts should have dedicated sound hooks');
 assert.ok(read('src/audio.js').includes('semiDrop()') && read('src/audio.js').includes('landing()'), 'Bump & Jump sound effects should be available in the audio engine');
 assert.ok(read('src/style.css').includes('.bump-jump-rear-warning') && read('src/style.css').includes('@keyframes tutorial-in'), 'Stage 9 HUD warnings and tutorial should have arcade presentation');
-assert.ok(worker.includes('neon-run-shell-v54'), 'Gameplay guidance should invalidate the prior cached shell');
+assert.ok(worker.includes('neon-run-shell-v55'), 'Gameplay guidance should invalidate the prior cached shell');
 
 const audio = read('src/audio.js');
 assert.ok(audio.includes('startMenuMusic()') && audio.includes('startRaceMusic()') && audio.includes('preloadRaceMusic()') && audio.includes('fadeOutMusic()'), 'AudioEngine should expose the three-track menu/race soundtrack controller');
@@ -217,10 +217,10 @@ assert.ok(highScoresCss.includes('high-score-road') && highScoresCss.includes('p
 assert.ok(highScoresWorkerSource.includes('Access-Control-Allow-Origin') && highScoresWorkerSource.includes('MAX_BODY_BYTES'), 'Worker should enforce CORS and request-size limits');
 assert.ok(highScoresWrangler.includes('name = "arcaderacer"') && highScoresWrangler.includes('binding = "DB"') && highScoresWrangler.includes('6d4d20b9-d53f-4969-900e-da432ca9f07d'), 'Worker name and D1 binding must match the provisioned resources');
 assert.ok(packageJson.scripts.test.includes('high-scores-worker-check.js'), 'npm test should run the local Worker integration suite');
-assert.ok(worker.includes('neon-run-shell-v54'), 'Service worker cache should be invalidated for the updated forest and FPS HUD');
+assert.ok(worker.includes('neon-run-shell-v55'), 'Service worker cache should be invalidated after removing temporary FPS instrumentation');
 
 assert.ok(desktop.includes("scheme: 'arcaderacer'") && desktop.includes("loadURL('arcaderacer://app/index.html' + migrationQuery)"), 'Electron should use the exact secure origin allowed by the score API');
 assert.ok(entry.includes('restoreLegacyStorageFromLaunchUrl') && entry.includes('legacyStorage'), 'Secure Electron origin must preserve existing localStorage values');
-assert.ok(html.includes('id="fps-indicator"'));
-assert.ok(entry.includes('fpsRenderedFrames') && entry.includes('fpsIndicator.textContent = `FPS ${fps}`'));
-assert.ok(read('src/style.css').includes('#fps-indicator{') && read('src/style.css').includes('top:calc(61px + var(--st));right:14px;'));
+assert.ok(!html.includes('id="fps-indicator"'), 'Temporary FPS instrumentation must not appear in the production HUD');
+assert.ok(!entry.includes('fpsRenderedFrames') && !entry.includes('fpsIndicator'), 'Production frame loop must not retain temporary FPS sampling work');
+assert.ok(!read('src/style.css').includes('#fps-indicator{'), 'Production stylesheet must not retain the temporary FPS overlay');

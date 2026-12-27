@@ -33,9 +33,10 @@ Track updates environment scenery in Bump & Jump as well as Cup and Endless. The
 Added forest-specific checks for layer composition, gradual ecology-profile transitions, ground-contact origins, road-relative placement bands, road/barrier clearance, deterministic resets, recycling, road-path alignment, foliage wind shader, mist configuration and disposal. CI also caught and corrected a marginal forest-floor setback before the final validation pass. Existing environment and Bump & Jump tests remain part of the repository validation suite.
 
 ## Temporary testing instrumentation
-- A small top-right FPS indicator is visible only while a gameplay mode is running.
-- FPS is calculated from actual renderer calls over a rolling 500 ms sample, not from requestAnimationFrame callbacks.
-- The indicator is temporary and must be removed after the final project verification. It is not a production feature.
+- The temporary top-right FPS indicator and its frame-loop sampling were removed after the Forest live verification.
+- The production HUD and stylesheet contain no FPS overlay; no per-frame FPS sampling work remains.
+- The app entry query and service-worker shell cache version were incremented to invalidate stale cached UI code.
+- The app-shell regression test now asserts that the temporary instrumentation stays absent.
 
 ## Remaining manual review
 A live visual pass is still required to judge the five compositions, transition timing, silhouette overlap, morning atmosphere, road readability and physical-device frame rate on desktop and mobile. Automated geometry tests cannot fully validate artistic composition or frame-time behavior on physical devices.
@@ -56,3 +57,10 @@ A live visual pass is still required to judge the five compositions, transition 
 - Merged to `main` through PR #190 at commit `867affd82fc372d0215c5dc9a6f37405864e963d`.
 - Main App and game validation passed, including the Chromium Cup smoke test. The GitHub Pages deployment check also passed.
 - Physical-device Forest Cup/Endless review and mobile/desktop frame-time verification remain outstanding.
+
+
+## Production cleanup — temporary FPS instrumentation
+- Removed the temporary FPS HUD element, sampling counters, frame-loop calculations, and CSS rule.
+- Updated the app entry query to `main.js?v=35` and service-worker cache to `neon-run-shell-v55` so installed/PWA clients receive the cleaned production shell.
+- Added negative regression assertions for the HUD element, frame-loop sampler, and stylesheet rule. The Chromium browser smoke test also asserts the overlay is absent during live Forest gameplay.
+- No gameplay, rendering quality settings, adaptive-resolution behavior, or performance-control logic changed.
