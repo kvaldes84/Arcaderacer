@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 
 const PROFILE_LENGTH = 560;
+const LAKE_SLOT_COUNT = 40;
 const ROAD_EDGE = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
 const ROAD_CLEARANCE = 4.5;
 const HIDDEN_SCALE = 0.001;
@@ -10,31 +11,31 @@ export const SNOW_COMPOSITION_PROFILES = Object.freeze([
   Object.freeze({
     id: 'alpine-conifer-forest',
     trees: [.62, .30, .08], understory: [.42, .38, .20], snow: [.72, .20, .08], geology: [.50, .38, .12],
-    treesDensity: 1.04, understoryDensity: .92, snowDensity: .84, geologyDensity: .42,
+    treesDensity: 1.04, understoryDensity: .92, snowDensity: .84, geologyDensity: .42, lakeDensity: 0,
     scale: 1.0, geologyOffset: [92, 158]
   }),
   Object.freeze({
     id: 'subalpine-meadow',
     trees: [.30, .42, .28], understory: [.26, .54, .20], snow: [.78, .16, .06], geology: [.30, .55, .15],
-    treesDensity: .58, understoryDensity: .74, snowDensity: 1.16, geologyDensity: .52,
+    treesDensity: .58, understoryDensity: .74, snowDensity: 1.16, geologyDensity: .52, lakeDensity: 0,
     scale: .94, geologyOffset: [100, 174]
   }),
   Object.freeze({
     id: 'glacial-moraine',
     trees: [.12, .20, .68], understory: [.12, .22, .66], snow: [.30, .26, .44], geology: [.12, .52, .36],
-    treesDensity: .36, understoryDensity: .42, snowDensity: .82, geologyDensity: .98,
+    treesDensity: .36, understoryDensity: .42, snowDensity: .82, geologyDensity: .98, lakeDensity: 0,
     scale: 1.12, geologyOffset: [78, 142]
   }),
   Object.freeze({
     id: 'frozen-lake-basin',
     trees: [.26, .38, .36], understory: [.25, .55, .20], snow: [.86, .10, .04], geology: [.20, .24, .56],
-    treesDensity: .48, understoryDensity: .54, snowDensity: 1.20, geologyDensity: .38,
+    treesDensity: .48, understoryDensity: .54, snowDensity: 1.20, geologyDensity: .38, lakeDensity: 1,
     scale: .98, geologyOffset: [118, 190]
   }),
   Object.freeze({
     id: 'wind-scoured-ridge',
     trees: [.10, .20, .70], understory: [.12, .18, .70], snow: [.40, .44, .16], geology: [.10, .54, .36],
-    treesDensity: .28, understoryDensity: .36, snowDensity: 1.02, geologyDensity: .88,
+    treesDensity: .28, understoryDensity: .36, snowDensity: 1.02, geologyDensity: .88, lakeDensity: 0,
     scale: 1.06, geologyOffset: [72, 138]
   })
 ]);
@@ -224,6 +225,7 @@ function sampleProfile(distance) {
       THREE.MathUtils.lerp(from.geologyOffset[1], to.geologyOffset[1], blend)
     ]
   };
+  result.lakeDensity = THREE.MathUtils.lerp(from.lakeDensity, to.lakeDensity, blend);
   for (const key of ['trees', 'understory', 'snow', 'geology']) {
     result[key] = from[key].map((value, index) => THREE.MathUtils.lerp(value, to[key][index], blend));
     result[key + 'Density'] = THREE.MathUtils.lerp(from[key + 'Density'], to[key + 'Density'], blend);
@@ -245,6 +247,23 @@ export class SnowComposition {
     scene.add(this.group);
     this.dummy = new THREE.Object3D();
     this.layers = {};
+    this.lakeGeometry = new THREE.BoxGeometry(1, .025, 1);
+    this.lakeMaterial = new THREE.MeshStandardMaterial({
+      color: 0x789eaf, roughness: .28, metalness: .08, flatShading: true
+    });
+    this.lakeMesh = new THREE.InstancedMesh(this.lakeGeometry, this.lakeMaterial, LAKE_SLOT_COUNT);
+    this.lakeMesh.name = 'snow-frozen-lake-surfaces';
+    this.lakeMesh.frustumCulled = false;
+    this.lakeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.lakeMesh);
+    this.lakeRimGeometry = new THREE.BoxGeometry(.8, .22, 1);
+    this.lakeRimMaterial = new THREE.MeshStandardMaterial({ color: 0xe7eff0, roughness: .96, flatShading: true });
+    this.lakeRimMesh = new THREE.InstancedMesh(this.lakeRimGeometry, this.lakeRimMaterial, LAKE_SLOT_COUNT);
+    this.lakeRimMesh.name = 'snow-frozen-lake-shoreline';
+    this.lakeRimMesh.frustumCulled = false;
+    this.lakeRimMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.lakeRimMesh);
+    this.lakeSlots = Array.from({ length: LAKE_SLOT_COUNT }, (_, slot) => ({ slot, z: 0, generation: 0 }));
     this.distance = 0;
     this.origin = 0;
 
@@ -362,6 +381,87 @@ export class SnowComposition {
     this.distance = distance;
     this.origin = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, true);
+    for (const slot of this.lakeSlots) {
+      slot.z = distance + 60 + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
+      slot.generation = Math.floor(distance / this.ringLength);
+      this.placeLakeSlot(slot);
+    }
+    this.lakeMesh.instanceMatrix.needsUpdate = true;
+    this.lakeRimMesh.instanceMatrix.needsUpdate = true;
+    if (this.lakeMesh.instanceColor) this.lakeMesh.instanceColor.needsUpdate = true;
+    if (this.lakeRimMesh.instanceColor) this.lakeRimMesh.instanceColor.needsUpdate = true;
+  }
+
+  placeLakeSlot(slot) {
+    const profile = this.getCompositionProfile(slot.z);
+    const density = THREE.MathUtils.clamp(profile.lakeDensity, 0, 1);
+    const seed = slot.slot * 1877 + slot.generation * 7919 + 0x5a71d;
+    const zone = Math.floor(Math.max(0, slot.z - this.origin) / PROFILE_LENGTH);
+    const side = hash(zone * 104729 + 0x4a17) < .5 ? -1 : 1;
+    const width = 118 + hash(seed + 17) * 58;
+    const length = 124 + hash(seed + 29) * 24;
+    const offset = ROAD_EDGE + ROAD_CLEARANCE + width / 2 + 7;
+    const previous = this.getRoadPoint(slot.z - 3);
+    const next = this.getRoadPoint(slot.z + 3);
+    const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
+    const point = this.getRoadPoint(slot.z, side * offset);
+    const visibleWidth = width * density;
+    const visible = density > .015;
+    const surfaceIndex = slot.slot;
+
+    this.dummy.position.set(visible ? point.x : 0,
+      visible ? point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS - .006 : 0,
+      visible ? point.z : 0);
+    this.dummy.rotation.set(0, roadYaw, 0);
+    this.dummy.scale.set(visible ? visibleWidth : HIDDEN_SCALE, 1, visible ? length : HIDDEN_SCALE);
+    this.dummy.updateMatrix();
+    this.lakeMesh.setMatrixAt(surfaceIndex, this.dummy.matrix);
+    this.lakeMesh.setColorAt(surfaceIndex, new THREE.Color(
+      .88 + hash(seed + 31) * .12,
+      .94 + hash(seed + 37) * .06,
+      .98 + hash(seed + 41) * .02
+    ));
+
+    const shorePoint = this.getRoadPoint(slot.z, side * (offset - visibleWidth / 2 + .45));
+    this.dummy.position.set(visible ? shorePoint.x : 0,
+      visible ? shorePoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + .11 : 0,
+      visible ? shorePoint.z : 0);
+    this.dummy.rotation.set(0, roadYaw, 0);
+    this.dummy.scale.set(1, 1, visible ? length : HIDDEN_SCALE);
+    this.dummy.updateMatrix();
+    this.lakeRimMesh.setMatrixAt(surfaceIndex, this.dummy.matrix);
+    this.lakeRimMesh.setColorAt(surfaceIndex, new THREE.Color(.94 + hash(seed + 47) * .06, .96, .97));
+  }
+
+  updateLake(distance, force = false) {
+    let changed = false;
+    if (force) {
+      for (const slot of this.lakeSlots) {
+        slot.z = distance + 60 + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
+        slot.generation = Math.floor(distance / this.ringLength);
+        this.placeLakeSlot(slot);
+      }
+      changed = true;
+    } else {
+      let processed = 0;
+      while (processed < this.lakeSlots.length) {
+        const slot = this.lakeSlots[processed];
+        if (slot.z >= distance - 100) break;
+        do {
+          slot.z += this.ringLength;
+          slot.generation++;
+        } while (slot.z < distance - 100);
+        this.placeLakeSlot(slot);
+        processed++;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.lakeMesh.instanceMatrix.needsUpdate = true;
+      this.lakeRimMesh.instanceMatrix.needsUpdate = true;
+      if (this.lakeMesh.instanceColor) this.lakeMesh.instanceColor.needsUpdate = true;
+      if (this.lakeRimMesh.instanceColor) this.lakeRimMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   update(distance) {
@@ -370,6 +470,7 @@ export class SnowComposition {
     if (distance < previousDistance) this.origin = distance;
     this.distance = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, reset);
+    this.updateLake(distance, reset);
   }
 
   refreshRoadAlignment() {
@@ -380,10 +481,22 @@ export class SnowComposition {
         if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
       }
     }
+    for (const slot of this.lakeSlots) this.placeLakeSlot(slot);
+    this.lakeMesh.instanceMatrix.needsUpdate = true;
+    this.lakeRimMesh.instanceMatrix.needsUpdate = true;
+    if (this.lakeMesh.instanceColor) this.lakeMesh.instanceColor.needsUpdate = true;
+    if (this.lakeRimMesh.instanceColor) this.lakeRimMesh.instanceColor.needsUpdate = true;
   }
 
   dispose() {
     this.scene.remove(this.group);
+    this.group.remove(this.lakeMesh, this.lakeRimMesh);
+    this.lakeMesh.dispose();
+    this.lakeRimMesh.dispose();
+    this.lakeGeometry.dispose();
+    this.lakeMaterial.dispose();
+    this.lakeRimGeometry.dispose();
+    this.lakeRimMaterial.dispose();
     for (const layer of Object.values(this.layers)) {
       for (const entry of layer.meshes) {
         this.group.remove(entry.mesh);
