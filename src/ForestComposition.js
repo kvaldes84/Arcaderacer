@@ -304,9 +304,11 @@ export class ForestComposition {
           break;
         }
       }
+      const profileScale = definition.name === 'trees'
+        ? profile.treeScale
+        : profile[definition.name + 'Scale'];
       const size = (definition.size[0] +
-        hash01(seed + 37) * (definition.size[1] - definition.size[0])) *
-        profile[definition.name + 'Scale'];
+        hash01(seed + 37) * (definition.size[1] - definition.size[0])) * profileScale;
       const offset = definition.offset[0] +
         hash01(seed + 53) * (definition.offset[1] - definition.offset[0]);
       const worldX = road.x + side * normalX * offset;
