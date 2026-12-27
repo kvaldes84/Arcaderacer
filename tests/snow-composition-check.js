@@ -129,6 +129,20 @@ assert.ok(activeLakePanels >= 4, 'frozen-lake profile creates a continuous seque
 const initialMatrix = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, initialMatrix);
 const initialElements = initialMatrix.elements.slice();
+let lakeAlignmentIndex = -1;
+for (let index = 0; index < composition.lakeMesh.count; index++) {
+  const matrix = new THREE.Matrix4();
+  composition.lakeMesh.getMatrixAt(index, matrix);
+  if (Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]) > .01) {
+    lakeAlignmentIndex = index;
+    break;
+  }
+}
+assert.ok(lakeAlignmentIndex >= 0, 'an active frozen lake panel is available for lifecycle tests');
+const initialLakeMatrix = new THREE.Matrix4();
+composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, initialLakeMatrix);
+const initialLakeElements = initialLakeMatrix.elements.slice();
+const initialLakeSlots = composition.lakeSlots.map(slot => [slot.z, slot.generation]);
 const initialSlots = Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation]));
 composition.update(250);
@@ -137,10 +151,17 @@ for (const layer of Object.values(composition.layers)) {
   assert.ok(layer.slots.every(slot => slot.z >= composition.distance - 100),
     'fixed-size slots recycle ahead of the player');
 }
+assert.ok(composition.lakeSlots.every(slot => slot.z >= composition.distance - 100),
+  'frozen lake panels recycle ahead of the player with a bounded cursor');
 composition.reset(0);
 const repeated = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, repeated);
 assert.deepEqual(repeated.elements, initialElements, 'same-distance reset reproduces deterministic transforms');
+const repeatedLake = new THREE.Matrix4();
+composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, repeatedLake);
+assert.deepEqual(repeatedLake.elements, initialLakeElements,
+  'same-distance reset reproduces deterministic frozen lake placement');
+assert.deepEqual(composition.lakeSlots.map(slot => [slot.z, slot.generation]), initialLakeSlots);
 assert.deepEqual(Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
 
@@ -161,12 +182,18 @@ for (const entry of composition.layers.trees.meshes) {
 assert.ok(alignmentMesh, 'an active tree instance is available for alignment testing');
 const beforeAlignment = new THREE.Matrix4();
 alignmentMesh.getMatrixAt(alignmentIndex, beforeAlignment);
+const beforeLakeAlignment = new THREE.Matrix4();
+composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, beforeLakeAlignment);
 roadOffset += 25;
 composition.refreshRoadAlignment();
 const afterAlignment = new THREE.Matrix4();
 alignmentMesh.getMatrixAt(alignmentIndex, afterAlignment);
 assert.ok(Math.abs(afterAlignment.elements[12] - beforeAlignment.elements[12] - 25) < 1e-4,
   'all Snow layers realign to a changed road path');
+const afterLakeAlignment = new THREE.Matrix4();
+composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, afterLakeAlignment);
+assert.ok(Math.abs(afterLakeAlignment.elements[12] - beforeLakeAlignment.elements[12] - 25) < 1e-4,
+  'frozen lake surfaces realign with the changed road path');
 composition.dispose();
 assert.equal(composition.group.parent, null, 'composition removes its group on disposal');
 
