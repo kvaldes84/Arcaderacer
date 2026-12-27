@@ -223,9 +223,44 @@ export class ForestComposition {
       const seed = slot.slot * 977 + slot.generation * 7919 +
         definition.seed + sideIndex * 104729;
       const clusterWave = (Math.sin((slot.z + side * 71) * 0.009 + definition.phase) + 1) * 0.5;
-      const localDensity = definition.density * (0.58 + clusterWave * 0.62);
+      const elevation = THREE.MathUtils.clamp((road.y + 2) / 4, 0, 1);
+      const grade = Math.abs(next.y - previous.y) / 6;
+      // Moisture and exposure form broad deterministic ecological zones. They
+      // do not add gameplay terrain or alter the road; they vary plant families.
+      const moistureZone = Math.floor(slot.z / 280);
+      const moisture = hash01(moistureZone * 7919 + sideIndex * 104729 + 0x4d21);
+      const exposureZone = Math.floor(slot.z / 430);
+      const sunExposure = hash01(exposureZone * 3571 + sideIndex * 65537 + 0x2a17);
+      const localDensity = definition.density * (0.58 + clusterWave * 0.62) *
+        (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
+          definition.name === 'floor' ? 0.90 + grade * 0.35 : 1);
       const active = hash01(seed + 11) < localDensity;
-      const variantIndex = Math.floor(hash01(seed + 23) * definition.variants.length);
+      let weights;
+      if (definition.name === 'trees') {
+        weights = [
+          0.30 + elevation * 0.40 + sunExposure * 0.05,
+          0.56 * (1 - elevation) + moisture * 0.16,
+          0.08 + grade * 0.70 + (1 - moisture) * 0.08
+        ];
+      } else if (definition.name === 'understory') {
+        weights = [0.35 + moisture * 0.55, 0.65 + (1 - moisture) * 0.25];
+      } else {
+        weights = [
+          0.25 + grade * 1.20,
+          0.45 + moisture * 0.25,
+          0.30 + (1 - moisture) * 0.20
+        ];
+      }
+      const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+      let variantRoll = hash01(seed + 23) * weightTotal;
+      let variantIndex = weights.length - 1;
+      for (let candidate = 0; candidate < weights.length; candidate++) {
+        variantRoll -= weights[candidate];
+        if (variantRoll <= 0) {
+          variantIndex = candidate;
+          break;
+        }
+      }
       const size = definition.size[0] +
         hash01(seed + 37) * (definition.size[1] - definition.size[0]);
       const offset = definition.offset[0] +
