@@ -13,7 +13,7 @@ const LAYER_DEFINITIONS = Object.freeze({
     maxFootprint: 2.5, phase: 1.7
   }),
   floor: Object.freeze({
-    stations: 176, density: 0.62, offset: [17, 31], size: [1.5, 3.4],
+    stations: 176, density: 0.62, offset: [18, 31], size: [1.5, 3.4],
     variants: ['rock', 'fallen-log', 'stump'], seed: 0x3c852,
     maxFootprint: 2.8, phase: 2.8
   })
