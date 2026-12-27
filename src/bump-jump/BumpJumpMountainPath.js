@@ -145,17 +145,15 @@ export class BumpJumpMountainPath {
     if (!Number.isFinite(seed)) throw new TypeError('Mountain-road seed must be finite.');
     this.seed = (seed >>> 0) || 1;
     this.cache = new Map();
+    // A small FIFO cache covers the active road window and look-ahead without
+    // mutating Map order on every road-coordinate sample.
     this.maxCachedCycles = 4;
   }
 
   getCycle(index) {
     const cycleIndex = Math.max(0, Math.trunc(index));
     const cached = this.cache.get(cycleIndex);
-    if (cached) {
-      this.cache.delete(cycleIndex);
-      this.cache.set(cycleIndex, cached);
-      return cached;
-    }
+    if (cached) return cached;
     const profile = buildCycle(this.seed, cycleIndex);
     this.cache.set(cycleIndex, profile);
     while (this.cache.size > this.maxCachedCycles) {
