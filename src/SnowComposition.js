@@ -57,7 +57,9 @@ function mergeParts(parts) {
   const colors = [];
   const indices = [];
   let vertexOffset = 0;
+  let baseSupportRadius = 0;
   for (const part of parts) {
+    baseSupportRadius = Math.max(baseSupportRadius, part.geometry.userData.baseSupportRadius || 0);
     const geometry = part.geometry;
     const matrix = new THREE.Matrix4().compose(
       new THREE.Vector3(...(part.position || [0, 0, 0])),
@@ -87,6 +89,7 @@ function mergeParts(parts) {
   result.computeBoundingBox();
   result.computeBoundingSphere();
   result.userData.baseAtZero = Math.abs(result.boundingBox.min.y) < 1e-5;
+  result.userData.baseSupportRadius = baseSupportRadius;
   result.userData.horizontalRadius = Math.max(
     Math.abs(result.boundingBox.min.x), Math.abs(result.boundingBox.max.x),
     Math.abs(result.boundingBox.min.z), Math.abs(result.boundingBox.max.z)
