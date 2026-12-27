@@ -256,7 +256,7 @@ export class SnowComposition {
     this.lakeMesh.frustumCulled = false;
     this.lakeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.group.add(this.lakeMesh);
-    this.lakeRimGeometry = new THREE.BoxGeometry(.8, .22, 1);
+    this.lakeRimGeometry = new THREE.BoxGeometry(2.4, .38, 1);
     this.lakeRimMaterial = new THREE.MeshStandardMaterial({ color: 0xe7eff0, roughness: .96, flatShading: true });
     this.lakeRimMesh = new THREE.InstancedMesh(this.lakeRimGeometry, this.lakeRimMaterial, LAKE_SLOT_COUNT);
     this.lakeRimMesh.name = 'snow-frozen-lake-shoreline';
@@ -264,6 +264,7 @@ export class SnowComposition {
     this.lakeRimMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.group.add(this.lakeRimMesh);
     this.lakeSlots = Array.from({ length: LAKE_SLOT_COUNT }, (_, slot) => ({ slot, z: 0, generation: 0 }));
+    this.nextLakeIndex = 0;
     this.distance = 0;
     this.origin = 0;
 
@@ -396,8 +397,8 @@ export class SnowComposition {
     const profile = this.getCompositionProfile(slot.z);
     const density = THREE.MathUtils.clamp(profile.lakeDensity, 0, 1);
     const seed = slot.slot * 1877 + slot.generation * 7919 + 0x5a71d;
-    const zone = Math.floor(Math.max(0, slot.z - this.origin) / PROFILE_LENGTH);
-    const side = hash(zone * 104729 + 0x4a17) < .5 ? -1 : 1;
+    const cycle = Math.floor(Math.max(0, slot.z - this.origin) / (PROFILE_LENGTH * SNOW_COMPOSITION_PROFILES.length));
+    const side = hash(cycle * 104729 + 0x4a17) < .5 ? -1 : 1;
     const width = 118 + hash(seed + 17) * 58;
     const length = 124 + hash(seed + 29) * 24;
     const offset = ROAD_EDGE + ROAD_CLEARANCE + width / 2 + 7;
@@ -422,9 +423,9 @@ export class SnowComposition {
       .98 + hash(seed + 41) * .02
     ));
 
-    const shorePoint = this.getRoadPoint(slot.z, side * (offset - visibleWidth / 2 + .45));
+    const shorePoint = this.getRoadPoint(slot.z, side * (offset - visibleWidth / 2 + 1.2));
     this.dummy.position.set(visible ? shorePoint.x : 0,
-      visible ? shorePoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + .11 : 0,
+      visible ? shorePoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + .19 : 0,
       visible ? shorePoint.z : 0);
     this.dummy.rotation.set(0, roadYaw, 0);
     this.dummy.scale.set(1, 1, visible ? length : HIDDEN_SCALE);
@@ -442,16 +443,18 @@ export class SnowComposition {
         this.placeLakeSlot(slot);
       }
       changed = true;
+      this.nextLakeIndex = 0;
     } else {
       let processed = 0;
       while (processed < this.lakeSlots.length) {
-        const slot = this.lakeSlots[processed];
+        const slot = this.lakeSlots[this.nextLakeIndex];
         if (slot.z >= distance - 100) break;
         do {
           slot.z += this.ringLength;
           slot.generation++;
         } while (slot.z < distance - 100);
         this.placeLakeSlot(slot);
+        this.nextLakeIndex = (this.nextLakeIndex + 1) % this.lakeSlots.length;
         processed++;
         changed = true;
       }
