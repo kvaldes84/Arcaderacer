@@ -437,9 +437,18 @@ function makeHorizonProfile(id, parent) {
       sx: 42 + (i % 2) * 12, sy: 15 + (i % 2) * 3, sz: 18 + (i % 2) * 5
     }));
   } else if (id === 'mesas') {
-    addInstances(new THREE.CylinderGeometry(1, 1.3, 1, 5), 0x9b6849, 15, i => ({
-      x: (i - 7) * 95, y: 24 + (i % 3) * 10, z: 850 + (i % 4) * 115,
-      sx: 45 + (i % 4) * 10, sy: 55 + (i % 3) * 16, sz: 45 + (i % 5) * 8
+    // Three atmospheric depth bands give the horizon varied silhouettes and scale.
+    addInstances(new THREE.CylinderGeometry(0.62, 1, 1, 5), 0x8d5c43, 11, i => ({
+      x: (i - 5) * 138 + (i % 3) * 19, y: 28 + (i % 4) * 9, z: 690 + (i % 3) * 54,
+      sx: 58 + (i % 4) * 13, sy: 66 + (i % 3) * 18, sz: 48 + (i % 5) * 11
+    }));
+    addInstances(new THREE.CylinderGeometry(0.78, 1, 1, 6), 0xa87552, 15, i => ({
+      x: (i - 7) * 116 + (i % 4) * 13, y: 42 + (i % 5) * 8, z: 1030 + (i % 4) * 92,
+      sx: 72 + (i % 4) * 12, sy: 88 + (i % 3) * 18, sz: 62 + (i % 5) * 9
+    }));
+    addInstances(new THREE.ConeGeometry(1, 1, 6), 0xc08b66, 19, i => ({
+      x: (i - 9) * 104 + (i % 5) * 11, y: 34 + (i % 4) * 7, z: 1500 + (i % 5) * 105,
+      sx: 92 + (i % 3) * 16, sy: 112 + (i % 4) * 20, sz: 76 + (i % 4) * 12
     }));
   } else if (id === 'ridge') {
     addInstances(new THREE.ConeGeometry(1, 1, 5), 0x536e68, 20, i => {
