@@ -2,12 +2,52 @@ import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from '../src/config.js';
 import { ForestComposition } from '../src/ForestComposition.js';
+import { createForestTerrainGeometry, FOREST_TERRAIN_EDGE, sampleForestTerrainOffset } from '../src/ForestTerrain.js';
 
 let roadOffset = 0;
-const getRoadPoint = z => ({
-  x: roadOffset + Math.sin(z * 0.001) * 12,
-  y: Math.sin(z * 0.002) * 2
+const getRoadPoint = (z, lateral = 0) => {
+  const roadX = roadOffset + Math.sin(z * 0.001) * 12;
+  const yaw = Math.atan2(
+    Math.sin((z + 3) * 0.001) * 12 - Math.sin((z - 3) * 0.001) * 12, 6
+  );
+  return {
+    x: roadX + Math.cos(yaw) * lateral,
+    y: Math.sin(z * 0.002) * 2 + sampleForestTerrainOffset(lateral, z),
+    z: z - Math.sin(yaw) * lateral
+  };
+};
+assert.equal(sampleForestTerrainOffset(0, 100), 0,
+  'the terrain profile does not lift the road corridor');
+assert.equal(sampleForestTerrainOffset(FOREST_TERRAIN_EDGE, 100), 0,
+  'terrain begins beyond the road and barrier clearance');
+assert.ok(sampleForestTerrainOffset(80, 500) > 0,
+  'the mountain-side terrain rises above the road');
+assert.ok(sampleForestTerrainOffset(-80, 500) < 0,
+  'the valley-side terrain falls away from the road');
+assert.ok(sampleForestTerrainOffset(126, 500) > 10,
+  'the mountainside forms a meaningful rise behind the roadside canopy');
+assert.ok(sampleForestTerrainOffset(-126, 500) < -10,
+  'the valley side forms a meaningful drop behind the roadside canopy');
+
+const terrainGeometry = createForestTerrainGeometry({
+  startZ: 0,
+  segmentLength: 120,
+  centerX: 0,
+  centerY: 0,
+  roadXAt: z => Math.sin(z * 0.001) * 12,
+  roadYAt: z => Math.sin(z * 0.002) * 2,
+  surfaceHalfThickness: 0.15
 });
+assert.equal(terrainGeometry.userData.forestTerrain, true,
+  'Forest terrain is generated as actual road-aligned geometry');
+assert.ok(terrainGeometry.attributes.position.count > 400,
+  'the terrain corridor has enough cross-section and longitudinal detail');
+assert.ok(terrainGeometry.attributes.color,
+  'the terrain uses vertex color variation for stylized low-poly presentation');
+assert.ok(Array.from(terrainGeometry.attributes.position.array).every(Number.isFinite),
+  'all terrain vertices remain finite');
+terrainGeometry.dispose();
+
 const scene = new THREE.Scene();
 const forest = new ForestComposition(scene, getRoadPoint);
 
@@ -104,6 +144,10 @@ for (const [name, layer] of Object.entries(forest.layers)) {
       const offset = Math.abs(dx * normalX + dz * normalZ);
       assert.ok(offset >= layer.offset[0] - 1e-3 && offset <= layer.offset[1] + 1e-3,
         name + ' placement stays within its authored road-relative ecological band');
+      const side = sideIndex === 0 ? -1 : 1;
+      const expectedGround = road.y + sampleForestTerrainOffset(side * offset, slot.z);
+      assert.ok(Math.abs(activeMatrix.elements[13] - expectedGround) <= 0.03,
+        name + ' instances are grounded on the matching mountainside or valley terrain');
     }
   }
   assert.ok(activeInstances > layer.slots.length * 0.8,

@@ -39,3 +39,14 @@ Added forest-specific checks for layer composition, gradual ecology-profile tran
 
 ## Remaining manual review
 A live visual pass is still required to judge the five compositions, transition timing, silhouette overlap, morning atmosphere, road readability and physical-device frame rate on desktop and mobile. Automated geometry tests cannot fully validate artistic composition or frame-time behavior on physical devices.
+
+
+## Forest mountain-road terrain integration (Stage 10 / PR #190)
+- Added a road-aligned terrain corridor for Cup and Endless while the Forest mountain-pass road profile is active.
+- The terrain is generated per existing 120 m recycled road segment and extends roughly 300 m from the road edge. Its cross-section rises on the mountainside and falls away on the valley side; the principal slope reaches its height profile over 180 m.
+- The terrain uses shared roadX/roadY samplers, so the corridor follows actual road curvature and elevation. Geometry is rebuilt on segment recycling or road-path reset, not every frame.
+- ForestComposition now asks the shared road-point callback for each instance's lateral terrain position and uses the returned height and world position. This keeps trees, understory, and floor details grounded on the corresponding terrain side.
+- The terrain is enabled only when the Forest environment and the versioned mountain-pass road profile are both active. Bump & Jump clears the road-pattern provider, so its legacy ground plane, road path, and camera behavior remain in use.
+- The Forest-only chase-camera adjustment anticipates a clamped fraction of the road elevation at look-ahead and increases vertical damping in proportion to grade. Other environments and Bump & Jump retain the previous camera response.
+- Automated validation covers terrain cross-section direction, finite mesh vertices, geometry creation, instance ground-height sampling, mountain-grade constraints, and camera behavior in/out of the Forest profile.
+- Physical-device visual review and mobile/desktop frame-time testing remain outstanding.

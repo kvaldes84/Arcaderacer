@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 import { EnvironmentScenery } from './EnvironmentScenery.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
+import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
 const C = CONFIG.ROAD;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
@@ -253,7 +254,17 @@ export class Track {
     this.buildRoad();
     this.environmentScenery = new EnvironmentScenery(
       scene,
-      z => ({ x: roadX(z), y: groundY(z) }),
+      (z, lateral = 0) => {
+        const yaw = Math.atan2(roadX(z + 2) - roadX(z - 2), 4);
+        const normalX = Math.cos(yaw);
+        const normalZ = -Math.sin(yaw);
+        const terrainActive = this.isForestMountainTerrainActive();
+        return {
+          x: roadX(z) + normalX * lateral,
+          y: groundY(z) + (terrainActive ? sampleForestTerrainOffset(lateral, z) : 0),
+          z: z + normalZ * lateral
+        };
+      },
       this.horizon
     );
     this.environmentScenery.reset(0, 0);
@@ -311,7 +322,11 @@ export class Track {
       barrier: material(0x9aa5ad, false),
       strip: material(0xffffff),
       post: material(0x68737c),
-      dash: material(0xf6f1d8)
+      dash: material(0xf6f1d8),
+      terrain: new THREE.MeshStandardMaterial({
+        color: 0xffffff, vertexColors: true, roughness: 1,
+        flatShading: true, side: THREE.DoubleSide
+      })
     };
     this.roadDetailGeometries = {
       strip: new THREE.BoxGeometry(1.5, 0.06, 5),
@@ -322,6 +337,11 @@ export class Track {
     for (let i = 0; i < C.SEGMENT_COUNT; i++) {
       const startZ = i * C.SEGMENT_LENGTH;
       const group = new THREE.Group();
+      const terrain = new THREE.Mesh(new THREE.BufferGeometry(), this.roadMaterials.terrain);
+      terrain.name = 'forest-mountain-terrain';
+      terrain.frustumCulled = false;
+      terrain.visible = false;
+      group.add(terrain);
       const roadMesh = new THREE.Mesh(createRoadGeometry(startZ), this.roadMaterials.road);
       group.add(roadMesh);
       const detailGroup = new THREE.Group();
@@ -338,13 +358,47 @@ export class Track {
       for (const mesh of roadMeshes) mesh.frustumCulled = false;
       this.scene.add(group);
       this.segments.push({
-        group, detailGroup, roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes,
-        start: startZ, geometryStart: startZ, detailsInitialized: false
+        group, detailGroup, terrain, roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes,
+        start: startZ, geometryStart: startZ, terrainGeometryStart: Number.NaN, detailsInitialized: false
       });
     }
   }
 
+  isForestMountainTerrainActive() {
+    return this.theme === 2 && Boolean(getActiveRoadPatternPath());
+  }
+
+  updateForestTerrainSegment(segment) {
+    if (!segment.terrain) return;
+    const centerZ = segment.start + C.SEGMENT_LENGTH / 2;
+    const centerX = roadX(centerZ);
+    const centerY = roadY(centerZ);
+    const previousGeometry = segment.terrain.geometry;
+    segment.terrain.geometry = createForestTerrainGeometry({
+      startZ: segment.start,
+      segmentLength: C.SEGMENT_LENGTH,
+      centerX,
+      centerY,
+      roadXAt: roadX,
+      roadYAt: roadY,
+      surfaceHalfThickness: C.SURFACE_HALF_THICKNESS
+    });
+    previousGeometry?.dispose();
+    segment.terrainGeometryStart = segment.start;
+    segment.terrain.visible = true;
+  }
+
   updateGround() {
+    const terrainActive = this.isForestMountainTerrainActive();
+    this.ground.visible = !terrainActive;
+    if (terrainActive) {
+      for (const segment of this.segments) {
+        if (segment.terrainGeometryStart !== segment.start) this.updateForestTerrainSegment(segment);
+        else segment.terrain.visible = true;
+      }
+      return;
+    }
+    for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
     const positions = this.ground.geometry.attributes.position;
     const coastActive = this.theme === 0;
     const groundOriginX = roadX(this.distance);
@@ -411,10 +465,11 @@ export class Track {
     this.skyCtx.fillRect(0, 0, 2, 256);
     this.skyTexture.needsUpdate = true;
     this.ground.material.color.set(theme.ground);
-    for (const segment of this.segments) segment.group.children[0].material.color.set(theme.road);
+    for (const segment of this.segments) segment.roadMesh.material.color.set(theme.road);
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.horizon.position.z = this.distance;
     this.updateGround();
+    if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
   }
 
   setNextMarker(mile) {
@@ -474,6 +529,7 @@ export class Track {
       // A new mode/heat may have activated a different road-coordinate provider.
       // Force every recycled mesh to rebuild from the active path, even at z=0.
       this.segments[i].geometryStart = Number.NaN;
+      this.segments[i].terrainGeometryStart = Number.NaN;
     }
 
     // Re-seed the scenery ring around the new heat's start distance. Track.update()
@@ -492,7 +548,10 @@ export class Track {
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     const roadPathChanged = this.roadPathVersion !== getBumpJumpRoadPathVersion();
     if (roadPathChanged) {
-      for (const segment of this.segments) segment.geometryStart = Number.NaN;
+      for (const segment of this.segments) {
+        segment.geometryStart = Number.NaN;
+        segment.terrainGeometryStart = Number.NaN;
+      }
       this.roadPathVersion = getBumpJumpRoadPathVersion();
       this.environmentScenery?.refreshRoadAlignment();
     }
