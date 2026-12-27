@@ -29,11 +29,11 @@
 ## Milestones
 1. Baseline and architecture review — complete.
 2. Elevation provider and mathematical regression tests — implemented; automated validation pending.
-3. Road, terrain, and vehicle integration — pending.
-4. Existing hazard compatibility and full hazard regression — pending.
-5. Camera, performance, and cross-mode regression — pending.
-6. Browser acceptance and user live gameplay verification — pending.
-7. Release and production verification — pending.
+3. Road, terrain, and vehicle integration — complete.
+4. Existing hazard compatibility and full hazard regression — complete.
+5. Camera, performance, and cross-mode regression — automated checks passed; production visual/performance review awaits user verification.
+6. Browser acceptance — complete in desktop and mobile Chromium; user live gameplay verification pending.
+7. Release and production verification — pending user live gate.
 
 ## Test status
 - Automated baseline: passed on current main via the recorded Actions runs above.
@@ -53,3 +53,13 @@
 - Added mathematical, determinism, grade-distribution, lifecycle, hazard-grounding, terrain-activation, and camera-activation tests.
 - Extended the actual Playwright browser smoke test to launch Bump & Jump Forest, inspect the active mountain profile and grade range, then launch Bump & Jump Snow and verify that the mountain provider is inactive.
 - Self-audit: no jump, physics, collision, enemy, semi, debris, hazard weighting, warning distance, scoring, or difficulty rules were changed. CI validation is the next verification gate.
+
+### Milestones 3–6 — Integration and validation
+- Track's existing roadY API now supplies the dedicated Forest elevation to the road mesh, road-aligned barriers/details, player/NPC/vehicle positioning, and existing terrain/scenery placement.
+- Forest terrain and normal chase-camera grade anticipation activate only when the Bump & Jump Forest provider is active. The Bump & Jump jump camera remains authoritative during jumps and was not changed.
+- Existing Bump & Jump hazard pieces use flat local geometry. Their established path zones already flatten the road through the authored piece and smoothly reconnect to the mountain profile using the existing transition length. This is the correct compatibility mechanism for the current hazard catalog; a second per-hazard policy framework would duplicate the same geometry rule without changing behavior.
+- Regression coverage now schedules all five existing hazard types under the mountain provider (rock field, narrow bridge, washed-out road, washed-out bridge, linked bridge jumps), checks each piece's road-height alignment, checks the flattened zone, and checks both transitions reconnect to the profile.
+- Existing Bump & Jump gameplay regression checks continue to pass, including the two-second jump arc/camera, hazard collisions, road pieces, NPC/semi behavior, debris and the full headless gameplay suite. No gameplay physics or collision rules were changed.
+- Added a bounded four-cycle profile cache and removed cache-order mutation from every sample. Profile generation occurs once per cycle; normal sampling uses cached typed arrays and Hermite math without per-frame profile reconstruction.
+- Playwright browser smoke has passed on the desktop Forest Bump & Jump launch, mobile Forest Bump & Jump launch, and mobile Snow Bump & Jump launch. It also continues to launch Cup and Endless and reports no uncaught runtime errors.
+- Self-audit: the provider remains isolated to Bump & Jump Forest. Cup/Endless continue to use their existing road-pattern path; Bump & Jump non-Forest retains legacy elevation. The earlier legacy fallback regression was fixed and the full suite passed afterward.
