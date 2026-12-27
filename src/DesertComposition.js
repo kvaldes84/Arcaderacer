@@ -76,7 +76,7 @@ function makeRockGeometry(kind) {
   }
   const center = positions.length / 3;
   positions.push(0, 0, 0);
-  for (let side = 0; side < sides; side++) indices.push(center, (side + 1) % sides, side);
+  for (let side = 0; side < sides; side++) indices.push(center, side, (side + 1) % sides);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
@@ -113,8 +113,8 @@ function make(id) {
     add(makeRockGeometry('spire'),[.12,.50,.20],[0,0,-.10],[.32,.36,.38],0xb77b55);
     add(box(.44,.06,.62),[0,.68,.02],[0,0,0],[1,1,1],0x754637);
   } else if (id === 'ridge') {
-    add(makeRockGeometry('ridge'),[0,0,0],[0,0,0],[1.9,.62,1.25],0x986148);
-    add(makeRockGeometry('ridge'),[.36,.04,.12],[0,.1,0],[1.1,.48,.82],0xb97850);
+    add(makeRockGeometry('ridge'),[0,0,0],[0,0,0],[1.25,.62,1.9],0x986148);
+    add(makeRockGeometry('ridge'),[.36,.04,.12],[0,.1,0],[.82,.48,1.1],0xb97850);
   } else if (id === 'boulder') {
     add(makeRockGeometry('boulder'),[0,0,0],[0,.2,0],[1,.72,.88],0x8b7766);
     add(makeRockGeometry('boulder'),[.34,.04,.12],[0,.3,.08],[.48,.48,.42],0xa18a72);
