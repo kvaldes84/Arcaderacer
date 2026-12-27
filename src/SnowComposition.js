@@ -40,10 +40,10 @@ export const SNOW_COMPOSITION_PROFILES = Object.freeze([
 ]);
 
 const LAYERS = Object.freeze({
-  trees: Object.freeze({ stations: 180, offset: [32, 72], size: [16, 27], variants: ['spruce', 'fir', 'snag'], seed: 0x19d31 }),
-  understory: Object.freeze({ stations: 220, offset: [19, 38], size: [3.0, 6.2], variants: ['dwarf-pine', 'shrub', 'snow-rock'], seed: 0x2ae42 }),
-  snow: Object.freeze({ stations: 200, offset: [23, 48], size: [5.5, 10.5], variants: ['drift', 'wind-drift', 'ice-slab'], seed: 0x3bf53 }),
-  geology: Object.freeze({ stations: 110, offset: [84, 158], size: [17, 30], variants: ['moraine', 'ice-spire', 'boulder'], seed: 0x4c064 })
+  trees: Object.freeze({ key: 'trees', stations: 180, offset: [32, 72], size: [16, 27], variants: ['spruce', 'fir', 'snag'], seed: 0x19d31 }),
+  understory: Object.freeze({ key: 'understory', stations: 220, offset: [19, 38], size: [3.0, 6.2], variants: ['dwarf-pine', 'shrub', 'snow-rock'], seed: 0x2ae42 }),
+  snow: Object.freeze({ key: 'snow', stations: 200, offset: [23, 48], size: [5.5, 10.5], variants: ['drift', 'wind-drift', 'ice-slab'], seed: 0x3bf53 }),
+  geology: Object.freeze({ key: 'geology', stations: 110, offset: [84, 158], size: [17, 30], variants: ['moraine', 'ice-spire', 'boulder'], seed: 0x4c064 })
 });
 
 const hash = value => {
@@ -172,9 +172,9 @@ function makeSnowGeometry(id) {
     add(sphere(), [.10, .23, -.04], [.32, .15, .28], 0xf0f4f4);
   } else if (id === 'drift') {
     add(sphere(), [-.12, .18, 0], [.88, .20, .58], 0xe8eff1);
-    add(sphere(), [.38, .12, .12], [.50, .14, .44], 0xf5f7f6);
+    add(sphere(), [.38, .14, .12], [.50, .14, .44], 0xf5f7f6);
   } else if (id === 'wind-drift') {
-    add(sphere(), [0, .14, 0], [1, .15, .48], 0xd9e5e9);
+    add(sphere(), [0, .15, 0], [1, .15, .48], 0xd9e5e9);
     add(sphere(), [.12, .22, -.08], [.72, .17, .40], 0xf2f5f5);
   } else if (id === 'ice-slab') {
     add(new THREE.BoxGeometry(1, .22, .62), [0, .11, 0], [1, 1, 1], 0x8eb6c5, [0, 0, -.035]);
@@ -286,7 +286,7 @@ export class SnowComposition {
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex ? 1 : -1;
       const randomSeed = seed + sideIndex * 104729;
-      const key = layer.variants === undefined ? '' : Object.keys(LAYERS).find(name => this.layers[name] === layer);
+      const key = layer.key;
       const weights = profile[key];
       const density = profile[key + 'Density'];
       const cluster = .62 + .52 * (Math.sin((slot.z + side * 83) * .008 + layer.seed * .0001) + 1) * .5;
