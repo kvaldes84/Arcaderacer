@@ -9,8 +9,11 @@ Replace Forest's sparse, randomly scattered prop presentation with a dense, laye
 - Forest floor: instanced rocks, fallen logs and stumps, kept outside the road/barrier corridor.
 - Atmosphere: low-opacity, recycled morning valley mist in the distant forest bands.
 - Distant structure: retain the existing ridge and distant tree silhouettes.
-- Ecology: five smoothly blended profiles—old-growth, shaded ravine, open woodland, mountain slope and regrowth—vary canopy density, understory, floor detail, moisture, sun exposure and distant mist.
-- Terrain response: profile weights are combined with road elevation, grade and deterministic local moisture/exposure variation. Outside-turn vegetation is denser while inside-turn vegetation is reduced to preserve sightlines; open woodland profiles create broader clearings.
+- Ecology: five smoothly blended profiles—old-growth, shaded ravine, open woodland, mountain slope and regrowth—vary canopy density, canopy height, species mix, understory scale and species, floor-detail mix, moisture, sun exposure and distant mist.
+- Profile timing: each profile occupies 360 road units, with a smooth transition during the final 30% of the zone. The full five-profile cycle spans 1,800 units.
+- Profile entry: every time Forest is selected, its ecological progression starts at old-growth regardless of accumulated distance in the previous mode.
+- Open woodland: a deterministic broad clearing wave creates spatially coherent canopy gaps rather than uniformly reducing every tree's spawn chance.
+- Terrain response: profile weights are combined with road elevation, grade and deterministic local moisture/exposure variation. Outside-turn vegetation is denser while inside-turn vegetation is reduced to preserve sightlines.
 - Living detail: canopy and understory foliage use restrained vertex-shader wind sway.
 - Variation: deterministic placement from slot, recycle generation and layer seeds.
 - Recycling: fixed-size instance pools use the same ring length as the existing environment scenery.
@@ -29,5 +32,10 @@ Track updates environment scenery in Bump & Jump as well as Cup and Endless. The
 ## Validation
 Added forest-specific checks for layer composition, gradual ecology-profile transitions, ground-contact origins, road-relative placement bands, road/barrier clearance, deterministic resets, recycling, road-path alignment, foliage wind shader, mist configuration and disposal. CI also caught and corrected a marginal forest-floor setback before the final validation pass. Existing environment and Bump & Jump tests remain part of the repository validation suite.
 
+## Temporary testing instrumentation
+- A small top-right FPS indicator is visible only while a gameplay mode is running.
+- FPS is calculated from actual renderer calls over a rolling 500 ms sample, not from requestAnimationFrame callbacks.
+- The indicator is temporary and must be removed after the final project verification. It is not a production feature.
+
 ## Remaining manual review
-A live visual pass is still required to judge perceived density, silhouette overlap, morning atmosphere and road readability on desktop and mobile. Automated geometry tests cannot fully validate artistic composition or frame-time behavior on physical devices.
+A live visual pass is still required to judge the five compositions, transition timing, silhouette overlap, morning atmosphere, road readability and physical-device frame rate on desktop and mobile. Automated geometry tests cannot fully validate artistic composition or frame-time behavior on physical devices.

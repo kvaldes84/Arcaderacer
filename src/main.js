@@ -88,6 +88,9 @@ async function boot() {
   // Load the three independent global boards before the first run can finish.
   void highScores.refresh();
   const $ = id => document.getElementById(id);
+  const fpsIndicator = $('fps-indicator');
+  let fpsWindowStart = 0;
+  let fpsRenderedFrames = 0;
   const { VEHICLE_CATALOG, getSelectedVehicleId, getSelectedPaintIndex } = vehicleCatalog;
   function updateVehicleSummary() {
     const id = getSelectedVehicleId();
@@ -700,9 +703,26 @@ async function boot() {
     }
     game.updateRealTime(now);
     if (showcase.active) showcase.update(raw);
+    const gameplayActive = game.mode === 'running';
+    fpsIndicator.classList.toggle('hidden', !gameplayActive);
+    if (!gameplayActive) {
+      fpsWindowStart = 0;
+      fpsRenderedFrames = 0;
+    }
     if (game.shouldRender()) {
       renderer.adapt(raw * 1000, raw);
       renderer.render();
+      if (gameplayActive) {
+        if (fpsWindowStart === 0) fpsWindowStart = now;
+        fpsRenderedFrames++;
+        const sampleDuration = now - fpsWindowStart;
+        if (sampleDuration >= 500) {
+          const fps = Math.round(fpsRenderedFrames * 1000 / sampleDuration);
+          fpsIndicator.textContent = `FPS ${fps}`;
+          fpsWindowStart = now;
+          fpsRenderedFrames = 0;
+        }
+      }
     }
   }
   requestAnimationFrame(frame);

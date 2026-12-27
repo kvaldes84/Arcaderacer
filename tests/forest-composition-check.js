@@ -16,17 +16,29 @@ assert.deepEqual(Object.keys(forest.layers), ['trees', 'understory', 'floor'],
   'forest is composed from distinct canopy, mid-story and forest-floor layers');
 assert.equal(forest.getCompositionProfile(0).fromId, 'old-growth',
   'the forest begins in a mature old-growth composition');
-assert.equal(forest.getCompositionProfile(760).fromId, 'shaded-ravine',
-  'composition profiles progress into shaded ravines');
-assert.equal(forest.getCompositionProfile(1500).fromId, 'open-woodland',
-  'composition profiles include open woodland clearings');
-assert.equal(forest.getCompositionProfile(2250).fromId, 'mountain-slope',
-  'composition profiles include higher mountain slopes');
-assert.equal(forest.getCompositionProfile(3000).fromId, 'regrowth',
-  'composition profiles include younger regrowth zones');
-const profileTransition = forest.getCompositionProfile(720 * 0.82);
+assert.equal(forest.getCompositionProfile(360).fromId, 'shaded-ravine',
+  'the first transition enters a visibly denser, moisture-rich ravine');
+assert.equal(forest.getCompositionProfile(720).fromId, 'open-woodland',
+  'the second profile creates broad, sunlit canopy clearings');
+assert.equal(forest.getCompositionProfile(1080).fromId, 'mountain-slope',
+  'the mountain profile shifts toward conifers and exposed rock');
+assert.equal(forest.getCompositionProfile(1440).fromId, 'regrowth',
+  'the regrowth profile uses a younger, lower canopy and fuller understory');
+const oldGrowthProfile = forest.getCompositionProfile(0);
+const openWoodlandProfile = forest.getCompositionProfile(720);
+const mountainProfile = forest.getCompositionProfile(1080);
+const regrowthProfile = forest.getCompositionProfile(1440);
+assert.ok(openWoodlandProfile.treeDensity < oldGrowthProfile.treeDensity * 0.6);
+assert.ok(openWoodlandProfile.clearingStrength > 0.9);
+assert.ok(mountainProfile.treeVariants[0] > 0.75);
+assert.ok(regrowthProfile.treeScale < oldGrowthProfile.treeScale * 0.6);
+const profileTransition = forest.getCompositionProfile(360 * 0.73);
 assert.ok(profileTransition.blend > 0 && profileTransition.blend < 1,
   'forest composition transitions gradually rather than switching abruptly');
+forest.reset(2400);
+assert.equal(forest.getCompositionProfile(2400).fromId, 'old-growth');
+assert.equal(forest.getCompositionProfile(2760).fromId, 'shaded-ravine');
+forest.reset(0);
 assert.equal(forest.layers.trees.meshes.length, 3,
   'canopy contains conifer, broadleaf and dead-snag silhouettes');
 assert.equal(forest.layers.understory.meshes.length, 2,

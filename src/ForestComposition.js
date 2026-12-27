@@ -20,13 +20,13 @@ const LAYER_DEFINITIONS = Object.freeze({
 });
 
 const FOREST_COMPOSITION_PROFILES = Object.freeze([
-  Object.freeze({ id: 'old-growth', treeDensity: 1.18, understoryDensity: 1.10, floorDensity: 0.92, moisture: 0.58, sunExposure: 0.28, elevation: 0.22, mistScale: 0.82 }),
-  Object.freeze({ id: 'shaded-ravine', treeDensity: 1.08, understoryDensity: 1.28, floorDensity: 1.08, moisture: 0.94, sunExposure: 0.16, elevation: 0.30, mistScale: 1.28 }),
-  Object.freeze({ id: 'open-woodland', treeDensity: 0.50, understoryDensity: 0.88, floorDensity: 0.76, moisture: 0.38, sunExposure: 0.92, elevation: 0.24, mistScale: 0.24 }),
-  Object.freeze({ id: 'mountain-slope', treeDensity: 1.02, understoryDensity: 0.74, floorDensity: 1.22, moisture: 0.30, sunExposure: 0.58, elevation: 0.88, mistScale: 0.58 }),
-  Object.freeze({ id: 'regrowth', treeDensity: 0.88, understoryDensity: 1.24, floorDensity: 1.10, moisture: 0.52, sunExposure: 0.72, elevation: 0.46, mistScale: 0.38 })
+  Object.freeze({ id: 'old-growth', treeDensity: 1.14, understoryDensity: 1.02, floorDensity: 0.94, treeScale: 1.20, understoryScale: 0.96, floorScale: 0.92, clearingStrength: 0.08, treeVariants: Object.freeze([0.42, 0.48, 0.10]), understoryVariants: Object.freeze([0.66, 0.34]), floorVariants: Object.freeze([0.22, 0.40, 0.38]), moisture: 0.62, sunExposure: 0.25, elevation: 0.18, mistScale: 0.85 }),
+  Object.freeze({ id: 'shaded-ravine', treeDensity: 1.08, understoryDensity: 1.32, floorDensity: 1.12, treeScale: 1.04, understoryScale: 1.14, floorScale: 1.06, clearingStrength: 0.04, treeVariants: Object.freeze([0.24, 0.64, 0.12]), understoryVariants: Object.freeze([0.80, 0.20]), floorVariants: Object.freeze([0.16, 0.48, 0.36]), moisture: 0.96, sunExposure: 0.12, elevation: 0.26, mistScale: 1.50 }),
+  Object.freeze({ id: 'open-woodland', treeDensity: 0.62, understoryDensity: 0.86, floorDensity: 0.70, treeScale: 0.94, understoryScale: 0.90, floorScale: 0.82, clearingStrength: 0.94, treeVariants: Object.freeze([0.24, 0.68, 0.08]), understoryVariants: Object.freeze([0.44, 0.56]), floorVariants: Object.freeze([0.25, 0.38, 0.37]), moisture: 0.38, sunExposure: 0.95, elevation: 0.22, mistScale: 0.08 }),
+  Object.freeze({ id: 'mountain-slope', treeDensity: 0.98, understoryDensity: 0.68, floorDensity: 1.25, treeScale: 0.90, understoryScale: 0.72, floorScale: 1.18, clearingStrength: 0.18, treeVariants: Object.freeze([0.82, 0.08, 0.10]), understoryVariants: Object.freeze([0.30, 0.70]), floorVariants: Object.freeze([0.48, 0.30, 0.22]), moisture: 0.26, sunExposure: 0.64, elevation: 0.92, mistScale: 0.50 }),
+  Object.freeze({ id: 'regrowth', treeDensity: 0.94, understoryDensity: 1.34, floorDensity: 1.16, treeScale: 0.66, understoryScale: 1.05, floorScale: 0.96, clearingStrength: 0.38, treeVariants: Object.freeze([0.18, 0.74, 0.08]), understoryVariants: Object.freeze([0.72, 0.28]), floorVariants: Object.freeze([0.18, 0.44, 0.38]), moisture: 0.56, sunExposure: 0.78, elevation: 0.46, mistScale: 0.25 })
 ]);
-const FOREST_PROFILE_LENGTH = 720;
+const FOREST_PROFILE_LENGTH = 360;
 
 function sampleForestProfile(distance) {
   const position = Math.max(0, distance) / FOREST_PROFILE_LENGTH;
@@ -34,12 +34,11 @@ function sampleForestProfile(distance) {
   const from = FOREST_COMPOSITION_PROFILES[zone % FOREST_COMPOSITION_PROFILES.length];
   const to = FOREST_COMPOSITION_PROFILES[(zone + 1) % FOREST_COMPOSITION_PROFILES.length];
   const progress = position - zone;
-  const transition = THREE.MathUtils.clamp((progress - 0.68) / 0.28, 0, 1);
+  const transition = THREE.MathUtils.clamp((progress - 0.58) / 0.30, 0, 1);
   const blend = transition * transition * (3 - 2 * transition);
   const result = { fromId: from.id, toId: to.id, blend };
-  for (const key of ['treeDensity', 'understoryDensity', 'floorDensity', 'moisture', 'sunExposure', 'elevation', 'mistScale']) {
-    result[key] = THREE.MathUtils.lerp(from[key], to[key], blend);
-  }
+  for (const key of ['treeDensity','understoryDensity','floorDensity','treeScale','understoryScale','floorScale','clearingStrength','moisture','sunExposure','elevation','mistScale']) result[key] = THREE.MathUtils.lerp(from[key], to[key], blend);
+  for (const key of ['treeVariants','understoryVariants','floorVariants']) result[key] = from[key].map((value,index)=>THREE.MathUtils.lerp(value,to[key][index],blend));
   return result;
 }
 
@@ -201,6 +200,7 @@ export class ForestComposition {
     this.scene.add(this.group);
     this.dummy = new THREE.Object3D();
     this.distance = 0;
+    this.profileOrigin = 0;
     this.windTime = 0;
     this.layers = {};
     for (const [name, definition] of Object.entries(LAYER_DEFINITIONS)) {
@@ -235,7 +235,7 @@ export class ForestComposition {
   }
 
   getCompositionProfile(distance) {
-    return sampleForestProfile(distance);
+    return sampleForestProfile(Math.max(0, distance - this.profileOrigin));
   }
 
   updateLayerSlot(layer, slot) {
@@ -257,6 +257,9 @@ export class ForestComposition {
       const seed = slot.slot * 977 + slot.generation * 7919 +
         definition.seed + sideIndex * 104729;
       const clusterWave = (Math.sin((slot.z + side * 71) * 0.009 + definition.phase) + 1) * 0.5;
+      const clearingWave = (Math.sin((slot.z + side * 67) * 0.021 + definition.phase * 1.7) + 1) * 0.5;
+      const clearingProgress = THREE.MathUtils.clamp((clearingWave - 0.22) / 0.56, 0, 1);
+      const clearingCluster = clearingProgress * clearingProgress * (3 - 2 * clearingProgress);
       const roadElevation = THREE.MathUtils.clamp((road.y + 2) / 4, 0, 1);
       const grade = Math.abs(next.y - previous.y) / 6;
       // Local noise breaks up each authored profile while broad profile zones
@@ -274,25 +277,22 @@ export class ForestComposition {
       const curveDensity = side === outsideTurnSide
         ? 1 + turnStrength * 0.16
         : 1 - turnStrength * 0.18;
+      const clearingMultiplier = definition.name === 'trees'
+        ? 1 - profile.clearingStrength * (1 - clearingCluster) * 0.94
+        : definition.name === 'understory'
+          ? 1 - profile.clearingStrength * (1 - clearingCluster) * 0.24 : 1;
       const localDensity = definition.density * profileDensity * (0.58 + clusterWave * 0.62) *
-        curveDensity * (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
+        curveDensity * clearingMultiplier *
+        (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
           definition.name === 'floor' ? 0.90 + grade * 0.35 : 1);
       const active = hash01(seed + 11) < localDensity;
       let weights;
       if (definition.name === 'trees') {
-        weights = [
-          0.30 + elevation * 0.40 + sunExposure * 0.05,
-          0.56 * (1 - elevation) + moisture * 0.16,
-          0.08 + grade * 0.70 + (1 - moisture) * 0.08
-        ];
+        weights = [profile.treeVariants[0] * (0.92 + elevation * 0.18), profile.treeVariants[1] * (0.92 + moisture * 0.14), profile.treeVariants[2] * (0.86 + grade * 0.42)];
       } else if (definition.name === 'understory') {
-        weights = [0.35 + moisture * 0.55, 0.65 + (1 - moisture) * 0.25];
+        weights = [profile.understoryVariants[0] * (0.90 + moisture * 0.18), profile.understoryVariants[1] * (0.90 + (1 - moisture) * 0.18)];
       } else {
-        weights = [
-          0.25 + grade * 1.20,
-          0.45 + moisture * 0.25,
-          0.30 + (1 - moisture) * 0.20
-        ];
+        weights = [profile.floorVariants[0] * (0.90 + grade * 0.30), profile.floorVariants[1] * (0.92 + moisture * 0.12), profile.floorVariants[2] * (0.92 + (1 - moisture) * 0.12)];
       }
       const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
       let variantRoll = hash01(seed + 23) * weightTotal;
@@ -304,8 +304,11 @@ export class ForestComposition {
           break;
         }
       }
-      const size = definition.size[0] +
-        hash01(seed + 37) * (definition.size[1] - definition.size[0]);
+      const profileScale = definition.name === 'trees'
+        ? profile.treeScale
+        : profile[definition.name + 'Scale'];
+      const size = (definition.size[0] +
+        hash01(seed + 37) * (definition.size[1] - definition.size[0])) * profileScale;
       const offset = definition.offset[0] +
         hash01(seed + 53) * (definition.offset[1] - definition.offset[0]);
       const worldX = road.x + side * normalX * offset;
@@ -425,6 +428,7 @@ export class ForestComposition {
 
   reset(distance = 0) {
     this.distance = distance;
+    this.profileOrigin = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, true);
     this.updateMist(distance, true);
   }
@@ -433,6 +437,7 @@ export class ForestComposition {
     const previousDistance = this.distance;
     const resetRing = distance < previousDistance ||
       distance - previousDistance > this.ringLength;
+    if (distance < previousDistance) this.profileOrigin = distance;
     this.distance = distance;
     this.windTime += 1 / 60;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, resetRing);
