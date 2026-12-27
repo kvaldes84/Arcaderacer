@@ -510,7 +510,7 @@ export class EnvironmentScenery {
     );
     for (const group of this.horizonProfiles) group.visible = false;
     this.coastline = this.createCoastline();
-    this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint);
+    this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
   }
 
   createEnvironment(definition) {
@@ -970,6 +970,10 @@ export class EnvironmentScenery {
     for (let i = 0; i < this.environments.length; i++) {
       this.environments[i].group.visible = i === nextIndex;
       this.horizonProfiles[i].visible = i === nextIndex;
+      // The layered Forest system replaces the old isolated pine/rock/stump scatter.
+      for (const entry of this.environments[i].archetypes) {
+        entry.mesh.visible = i !== 2;
+      }
     }
     this.coastline.group.visible = nextIndex === 0;
     this.forestComposition.group.visible = nextIndex === 2;
