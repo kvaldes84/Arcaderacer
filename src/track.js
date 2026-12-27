@@ -30,7 +30,8 @@ export function getBumpJumpMountainPath() {
 }
 
 function roadYWithBumpJumpMountain(z) {
-  return roadYBase(0) + (bumpJumpMountainPath.current?.sampleElevation(z) || 0);
+  const path = bumpJumpMountainPath.current;
+  return path ? roadYBase(0) + path.sampleElevation(z) : roadYBase(z);
 }
 const smoothstep01 = value => {
   const t = Math.max(0, Math.min(1, value));
