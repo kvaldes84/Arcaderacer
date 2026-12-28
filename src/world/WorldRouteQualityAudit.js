@@ -138,10 +138,10 @@ export function measureWorldRouteSelfIntersections(points, {
   let minimumObservedSeparationMeters = Infinity;
   for (let index = 0; index < segmentCount; index++) {
     const a = points[index], b = points[index + 1];
-    const minCellX = Math.floor((Math.min(a.x, b.x) - minimumSeparationMeters) / cellSizeMeters);
-    const maxCellX = Math.floor((Math.max(a.x, b.x) + minimumSeparationMeters) / cellSizeMeters);
-    const minCellZ = Math.floor((Math.min(a.z, b.z) - minimumSeparationMeters) / cellSizeMeters);
-    const maxCellZ = Math.floor((Math.max(a.z, b.z) + minimumSeparationMeters) / cellSizeMeters);
+    const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
+    const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
+    const minCellZ = Math.floor(Math.min(a.z, b.z) / cellSizeMeters);
+    const maxCellZ = Math.floor(Math.max(a.z, b.z) / cellSizeMeters);
     const candidates = new Set();
     for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
       for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
