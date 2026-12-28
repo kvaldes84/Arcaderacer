@@ -109,7 +109,8 @@ export class WorldFieldSampler {
     const mountainRelief = mountainInfluence * (1450 + broad * 260 + (detail - 0.5) * 80) + snowPeakInfluence * 320;
     const urbanPlain = cityInfluence * 22;
     const landElevation = Math.max(0, lowland + aridRelief + mountainRelief - urbanPlain - coastInfluence * 38);
-    return land < 0.5 ? -18 - (0.5 - land) * 35 : landElevation;
+    // Blend ocean depth into the landform through the coastline field so the shoreline is continuous.
+    return (land * 2 - 1) * landElevation;
   }
 
   sample(x, z, out = {}) {
