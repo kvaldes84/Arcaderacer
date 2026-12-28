@@ -7,7 +7,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const positiveModulo = (value, modulus) => ((value % modulus) + modulus) % modulus;
 
 export class RoadFrameSampler {
-  constructor(samplePosition, { sampleStep = 2, loopLength = null } = {}) {
+  constructor(samplePosition, { sampleStep = 2, loopLength = null, frameTable = null } = {}) {
     if (typeof samplePosition !== 'function') throw new TypeError('RoadFrameSampler requires a position sampling function.');
     if (!Number.isFinite(sampleStep) || sampleStep <= 0) throw new RangeError('RoadFrameSampler sampleStep must be positive and finite.');
     if (loopLength !== null && (!Number.isFinite(loopLength) || loopLength <= 0)) {
@@ -16,6 +16,7 @@ export class RoadFrameSampler {
     this.samplePosition = samplePosition;
     this.sampleStep = sampleStep;
     this.loopLength = loopLength;
+    this.frameTable = null;
     this.version = 0;
     this.center = { x: 0, y: 0, z: 0, bankRadians: 0 };
     this.before = { x: 0, y: 0, z: 0, bankRadians: 0 };
@@ -32,7 +33,21 @@ export class RoadFrameSampler {
     };
   }
 
+  setFrameTable(frameTable = null) {
+    if (frameTable !== null && typeof frameTable.sample !== 'function') {
+      throw new TypeError('RoadFrameSampler frameTable must expose sample(distance, out).');
+    }
+    if (frameTable === this.frameTable) return this;
+    this.frameTable = frameTable;
+    this.loopLength = frameTable?.loopLength ?? null;
+    this.version = (this.version + 1) >>> 0;
+    return this;
+  }
+
   setLoopLength(loopLength = null) {
+    if (this.frameTable) {
+      throw new Error('Loop length is owned by the active RoadFrameTable; replace the table to change it.');
+    }
     if (loopLength !== null && (!Number.isFinite(loopLength) || loopLength <= 0)) {
       throw new RangeError('RoadFrameSampler loopLength must be positive and finite when supplied.');
     }
@@ -174,6 +189,7 @@ export class RoadFrameSampler {
     out.verticalCurvature = verticalCurvature;
     out.spatialCurvature = spatialCurvature;
     out.bankRadians = bankRadians;
+    out.frameMode = 'gravity-aligned-legacy-compatibility';
     return out;
   }
 
