@@ -444,6 +444,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
         Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
       endlessCycleCandidateCount: endlessCycleCandidates.length,
       rejectedCycleCandidateCount: rejectedCycleCandidates.length,
+      totalSearchExpandedNodes,
       selectedRouteSearchExpandedNodes: totalSearchExpandedNodes,
       rejectedCycleSearchExpandedNodes,
       totalRoutePlanningExpandedNodes: totalSearchExpandedNodes + rejectedCycleSearchExpandedNodes,
