@@ -186,8 +186,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const totalSearchExpandedNodes = allCorridors.reduce(
     (sum, corridor) => sum + corridor.search.totalExpandedNodes, 0
   );
-  const maximumGradePenaltyScale = Math.max(
-    ...allCorridors.map(corridor => corridor.search.gradePenaltyScale)
+  const maximumGradePenaltyExponent = Math.max(
+    ...allCorridors.map(corridor => corridor.search.gradePenaltyExponent)
   );
   const maximumRoadGrade = Math.max(
     ...allCorridors.map(corridor => corridor.metrics.maximumAbsoluteGrade)
@@ -224,7 +224,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       requiredCupCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters,
       endlessCycleCandidateCount: endlessCycleCandidates.length,
       totalSearchExpandedNodes,
-      maximumGradePenaltyScale,
+      maximumGradePenaltyExponent,
       maximumRoadGrade,
       maximumExceptionalGradeRunMeters,
       maximumVerticalDeviationMeters,
