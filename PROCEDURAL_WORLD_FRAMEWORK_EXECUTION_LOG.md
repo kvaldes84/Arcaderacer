@@ -290,3 +290,11 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Extended `road-frame-table-check.js` to assert that the table object is frozen and that mutable station/position arrays are not publicly exposed.
 - This is an API-hardening correction; frame generation, interpolation and runtime route behavior are unchanged.
 - Implementation commit: e0a4f86de801082f74ef67ad94dff3ecfa0826ab. Test commit: 24ad6603616a7032951cecae8ae2b5c25dc0bc99. Full validation for the updated branch head is pending.
+
+
+### Stage 3 API audit — cross-section profile immutability (2026-12-28)
+
+- The same shallow-freeze issue existed in `RoadCrossSectionProfile`: its public `Float64Array` lateral/height data could be mutated after construction, changing road surface sampling unexpectedly.
+- Moved the copied profile arrays into module-private WeakMap storage. The source point tuples are copied during construction, the public profile exposes only frozen metadata and sampling methods, and caller mutation of the original point list cannot alter the profile.
+- Added `road-cross-section-profile-check.js` for crown interpolation, slopes, out-of-range behavior, input validation and immutability; added it to the full `npm test` sequence.
+- Implementation commit: 58a2d996efa5362a530a1f9344bec44b89c52751. Test and package registration commits: 1ed47e8e8eb6ce44e60b2f6a26dd0559bf40359b and 056c99bd2dd66a233d03484b8564e178e7a38783. CI results are pending; do not treat this as validated until the workflows run.
