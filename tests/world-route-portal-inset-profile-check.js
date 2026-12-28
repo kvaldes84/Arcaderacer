@@ -34,8 +34,9 @@ for (const corePortalInsetFraction of portalInsetCandidates) {
     outcomes.push(Object.freeze({
       corePortalInsetFraction,
       accepted: true,
-      endlessCycleCandidateCount: network.endlessCycleCandidates.length,
-      connectorCount: Object.keys(network.connectorsByPair).length,
+      endlessCycleCandidateCount: network.summary.endlessCycleCandidateCount,
+      cupConnectorCount: Object.keys(network.connectorsByPair).length,
+      endlessCycleConnectorCount: Object.keys(network.endlessConnectorsByPair).length,
       maximumTransferLengthMeters: Math.max(
         ...Object.values(network.routePathsByPair).map(path => path.routeLengthMeters)
       )
