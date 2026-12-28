@@ -45,12 +45,14 @@ assert.throws(() => createWorldRoutePlannerConfig({
 }), /cannot exceed the planning cell size/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
+  corePortalInsetFraction: 0.55,
   minimumWaterClearanceMeters: 10,
   minimumLandMask: .5,
   minimumRoadSuitability: 1.1
 }), /between zero and one/);
 assert.throws(() => createWorldRoutePlannerConfig({
-  planningCellSizeMeters: 100, routeSampleSpacingMeters: 50
+  planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
+  corePortalInsetFraction: 0.55
 }), /Minimum water clearance/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
