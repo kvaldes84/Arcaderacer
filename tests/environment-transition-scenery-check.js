@@ -12,6 +12,10 @@ scenery.setEnvironment(0, 0);
 const coastPropMaterial = scenery.environments[0].archetypes[0].material;
 const desertPropMaterial = scenery.environments[1].archetypes[0].material;
 const coastHorizonMaterial = scenery.horizonProfiles[0].children[0].material;
+const smooth = value => value * value * (3 - 2 * value);
+const horizonWeight = smooth(0.5 / 0.72);
+const landscapeWeight = smooth((0.5 - 0.12) / 0.76);
+const roadsideWeight = smooth((0.5 - 0.28) / 0.72);
 scenery.setTransition(0, 1, 0.5, 100);
 
 assert.equal(scenery.activeIndex, 1, 'incoming environment owns the active procedural update');
@@ -19,15 +23,18 @@ assert.equal(scenery.environments[0].group.visible, true, 'outgoing roadside com
 assert.equal(scenery.environments[1].group.visible, true, 'incoming roadside composition becomes visible');
 assert.equal(scenery.horizonProfiles[0].visible, true);
 assert.equal(scenery.horizonProfiles[1].visible, true);
-assert.ok(Math.abs(coastPropMaterial.opacity - 0.5) < 1e-6);
-assert.ok(Math.abs(desertPropMaterial.opacity - 0.5) < 1e-6);
-assert.ok(Math.abs(coastHorizonMaterial.opacity - 0.5) < 1e-6);
+assert.ok(Math.abs(coastPropMaterial.opacity - (1 - roadsideWeight)) < 1e-6);
+assert.ok(Math.abs(desertPropMaterial.opacity - roadsideWeight) < 1e-6);
+assert.ok(Math.abs(coastHorizonMaterial.opacity - (1 - horizonWeight)) < 1e-6);
+assert.ok(horizonWeight > landscapeWeight && landscapeWeight > roadsideWeight,
+  'distant skyline transitions before landscape formations and roadside detail');
 assert.equal(coastPropMaterial.transparent, true);
 assert.equal(coastPropMaterial.depthWrite, false);
 
 scenery.setTransition(0, 1, 0.75, 400);
-assert.ok(Math.abs(coastPropMaterial.opacity - 0.25) < 1e-6);
-assert.ok(Math.abs(desertPropMaterial.opacity - 0.75) < 1e-6);
+const laterRoadsideWeight = smooth((0.75 - 0.28) / 0.72);
+assert.ok(Math.abs(coastPropMaterial.opacity - (1 - laterRoadsideWeight)) < 1e-6);
+assert.ok(Math.abs(desertPropMaterial.opacity - laterRoadsideWeight) < 1e-6);
 
 scenery.setTransition(0, 1, 1, 740);
 assert.equal(scenery.environments[0].group.visible, false);
