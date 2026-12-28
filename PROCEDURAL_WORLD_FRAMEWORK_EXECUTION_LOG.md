@@ -363,3 +363,10 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Desert and snow roadside props now use the sampled point heading for orientation, retaining neighbor-sample fallback only for legacy resolvers that omit heading. Snow lake orientation follows the sampled heading as well. This removes unnecessary neighboring route samples on the production frame path and avoids remaining world-Z assumptions in these road-aligned composition transforms.
 - Updated Forest, Desert and Snow composition test resolvers to supply the route-frame metrics exercised by production code.
 - Source validation and App/game regression, including the Playwright Chromium Cup smoke test, passed on revision `52034f422a2565d90fc852fc1571b986e195550f` (Source run `52289211115`; App/game run `52289211083`). Subsequent commits only updated documentation; the current documentation head `0f012a77a9f7fadc1557ac2300b4167d649dc00b` has passed Source validation and its App/game confirmation run is in progress.
+
+
+### Stage 3 automated gate and non-production preview handoff (2026-12-28)
+
+- Source validation and App/game validation, including Playwright Chromium Cup smoke, passed on code revision `52034f422a2565d90fc852fc1571b986e195550f` (runs `52289211115` and `52289211083`). Subsequent commits are documentation-only; a final confirmation run is queued on the current documentation head.
+- Prepared an immutable preview snapshot from the validated code commit: `https://rawcdn.githack.com/kvaldes84/Arcaderacer/52034f422a2565d90fc852fc1571b986e195550f/index.html`. This uses a third-party read-only GitHub-file proxy; it does not modify GitHub Pages, use Cloudflare APIs, or change production.
+- Stage 3 now pauses only for the required user visual gate. No merge, production deployment or activation of a non-Z geographic route has occurred.
