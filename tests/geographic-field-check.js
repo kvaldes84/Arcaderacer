@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { GeographicField } from '../src/world/GeographicField.js';
+import { WorldPlan } from '../src/world/WorldPlan.js';
 
+const plan = new WorldPlan({ seed: 42 });
+const regions = plan.getTransitionAt(plan.environmentSpan).profile.regions;
 const field = new GeographicField({
   shorelineX: -20, seed: 42, curveAmplitude: 0,
-  recedeStartDistance: 100, recedeEndDistance: 1100, coastRecedeMeters: 500
+  recedeStartDistance: 100, recedeEndDistance: 1100, coastRecedeMeters: 500,
+  regions
 });
 const coast = field.sample(-5, 100);
 const inland = field.sample(900, 100);
@@ -24,7 +28,8 @@ for (const x of [-100, -20, 0, 40, 100, 180, 300]) {
 }
 const same = new GeographicField({
   shorelineX: -20, seed: 42, curveAmplitude: 0,
-  recedeStartDistance: 100, recedeEndDistance: 1100, coastRecedeMeters: 500
+  recedeStartDistance: 100, recedeEndDistance: 1100, coastRecedeMeters: 500,
+  regions
 });
 assert.equal(field.getDesertWeight(210, 100), same.getDesertWeight(210, 100));
 assert.equal(field.getShorelineX(100), -20);
