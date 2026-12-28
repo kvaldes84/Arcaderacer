@@ -29,6 +29,7 @@ import {
   isBumpJumpRoadFrameActive,
   sampleRoadFrame,
   sampleRoadPoint,
+  clearBumpJumpMountainPath,
   setBumpJumpRoadPathZones
 } from '../src/track.js';
 
@@ -219,6 +220,7 @@ const afterTransition = firstPiece.zoneEndZ + zones[0].transitionLength;
 approx(roadX(afterTransition), roadXBase(afterTransition));
 approx(roadY(afterTransition), roadYBase(afterTransition));
 setBumpJumpRoadPathZones([]);
+clearBumpJumpMountainPath();
 assert.equal(isBumpJumpRoadFrameActive(), false,
   'clearing Bump & Jump zones restores the shared 3D route frame');
 approx(roadX(centerSampleZ), roadXBase(centerSampleZ));
