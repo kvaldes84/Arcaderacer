@@ -74,7 +74,10 @@ try {
       maximumCurvaturePerMeter: attempt.candidateGeometry.maximumCurvaturePerMeter ?? null,
       maximumAbsoluteGrade: attempt.candidateGeometry.maximumAbsoluteGrade ?? null,
       maximumGradeChangePer100m: attempt.candidateGeometry.maximumGradeChangePer100m ?? null,
-      viaIntentAffinity: attempt.candidateGeometry.viaIntentAffinity ?? null
+      viaIntentAffinity: attempt.candidateGeometry.viaIntentAffinity ?? null,
+      start: attempt.candidateGeometry.start ?? null,
+      end: attempt.candidateGeometry.end ?? null,
+      selfIntersectionWindows: attempt.candidateGeometry.selfIntersectionWindows ?? []
     } : null,
     coreConflicts: (attempt.coreConflicts || []).map(item => ({
       coreId: item.coreId,

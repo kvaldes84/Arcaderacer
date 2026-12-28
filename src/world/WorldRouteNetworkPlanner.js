@@ -543,7 +543,26 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
               maximumGradeChangePer100m: candidate.metrics.maximumGradeChangePer100m,
               viaIntentAffinity: candidate.search.viaIntentAffinity,
               start: candidate.points[0],
-              end: candidate.points[candidate.points.length - 1]
+              end: candidate.points[candidate.points.length - 1],
+              selfIntersectionWindows: Object.freeze(selfAudit.examples.map(example => {
+                const windowFor = segmentIndex => Object.freeze(
+                  candidate.points.slice(
+                    Math.max(0, segmentIndex - 2),
+                    Math.min(candidate.points.length, segmentIndex + 4)
+                  ).map(point => Object.freeze({
+                    x: point.x,
+                    z: point.z,
+                    station: Number.isFinite(point.station) ? point.station : null
+                  }))
+                );
+                return Object.freeze({
+                  type: example.type,
+                  firstSegmentIndex: example.firstSegmentIndex,
+                  secondSegmentIndex: example.secondSegmentIndex,
+                  firstPoints: windowFor(example.firstSegmentIndex),
+                  secondPoints: windowFor(example.secondSegmentIndex)
+                });
+              }))
             }),
             coreConflicts: Object.freeze(coreConflicts),
             connectorConflicts: Object.freeze(connectorConflicts),
