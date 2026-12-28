@@ -36,6 +36,8 @@ The runtime sampler derives or consumes:
 
 For generated geographic routes, build a deterministic, arc-length-indexed frame table using parallel transport (rotation-minimizing frames). Initialize from a stable world reference, transport the lateral axis by the minimal rotation between successive tangents, reproject for numerical stability, and distribute closed-loop residual twist around the loop so the seam closes. The current gravity-aligned basis remains a compatibility path only; it is not sufficient as the final frame for arbitrary 3D geography.
 
+The frame table uses cubic Hermite interpolation between sampled centerline positions and endpoint tangents. The queried tangent is the normalized derivative of that same interpolated centerline, preserving first-derivative continuity at sample boundaries instead of independently interpolating a straight position chord and a separate tangent.
+
 The frame basis is right-handed and orthonormal:
 - local X = lateral;
 - local Y = road up;
@@ -118,6 +120,7 @@ Automated checks must cover:
 - horizontal, vertical and spatial curvature;
 - invalid samples and invalid configuration;
 - closed-loop position/frame seam continuity;
+- centerline/tangent derivative consistency between samples and at sample boundaries;
 - monotonic simulation station across repeated loop traversals;
 - road geometry cross-sections following the sampled frame;
 - recycled segments rebuild without stale geometry;
@@ -129,7 +132,7 @@ A live user test is required for the rendered road, shoulders, barriers, marking
 
 ## 9. Implementation modules
 - `RoadFrameSampler.js`: runtime 3D route-frame query facade, bank, curvature and loop-aware station sampling; delegates to the installed table when present and retains the legacy provider compatibility path.
-- `RoadFrameTable.js`: implemented immutable sampled rotation-minimizing/parallel-transport frame table with defensive typed-array copies, loop residual-twist correction and seam validation.
+- `RoadFrameTable.js`: implemented immutable sampled rotation-minimizing/parallel-transport frame table with defensive typed-array copies, cubic Hermite centerline interpolation, derivative-consistent tangents, loop residual-twist correction and seam validation.
 - `RoadCrossSectionProfile.js`: implemented data-driven road width, shoulder, crown and crossfall profile with private sample storage and surface-height/slope queries.
 - `LegacyRoadFrameSampler.js`: Bump & Jump planar compatibility frame.
 - `RoadFrameTransform.js`: reusable Three.js Object3D position/quaternion adapter with caller-owned scratch.
