@@ -46,19 +46,19 @@ export class GeographicField {
     const inland = worldX - shoreline;
     // Region bands span the full inland journey. The previous narrow bands
     // reached desert-core weighting before the route had crossed the foothills.
-    const raw = [
-      Math.max(0, 1 - smoothstep((inland - 12) / 180)),
-      smoothstep((inland - 20) / 120) * (1 - smoothstep((inland - 230) / 170)),
-      smoothstep((inland - 160) / 150) * (1 - smoothstep((inland - 470) / 170)),
-      smoothstep((inland - 350) / 220)
-    ];
-    const total = raw.reduce((sum, value) => sum + value, 0) || 1;
+    const coast = Math.max(0, 1 - smoothstep((inland - 12) / 180));
+    const inlandHill = smoothstep((inland - 20) / 120) *
+      (1 - smoothstep((inland - 230) / 170));
+    const dryFoothill = smoothstep((inland - 160) / 150) *
+      (1 - smoothstep((inland - 470) / 170));
+    const desert = smoothstep((inland - 350) / 220);
+    const total = coast + inlandHill + dryFoothill + desert || 1;
     out.shorelineX = shoreline;
     out.inlandDistance = inland;
-    out.coastWeight = raw[0] / total;
-    out.inlandHillWeight = raw[1] / total;
-    out.dryFoothillWeight = raw[2] / total;
-    out.desertWeight = raw[3] / total;
+    out.coastWeight = coast / total;
+    out.inlandHillWeight = inlandHill / total;
+    out.dryFoothillWeight = dryFoothill / total;
+    out.desertWeight = desert / total;
     return out;
   }
 
