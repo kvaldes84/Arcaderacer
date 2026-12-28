@@ -372,7 +372,8 @@ export function fitWorldRoadVerticalAlignment(points, {
       earthworkMeasurementToleranceMeters: EARTHWORK_MEASUREMENT_TOLERANCE_METERS,
       rmsVerticalDeviationMeters: Math.sqrt(squaredDeviation / metricCount),
       maximumGradeChangePer100m,
-      verticalAlignmentMethod: ALIGNMENT_METHOD
+      verticalAlignmentMethod: ALIGNMENT_METHOD,
+      alignmentTargetSource: targetFromRoadProfile ? 'preserved-road-profile' : 'terrain-elevation'
     })
   });
 }
