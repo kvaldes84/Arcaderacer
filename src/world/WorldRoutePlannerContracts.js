@@ -1,6 +1,7 @@
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
 import { getWorldGeographicConnection } from './WorldGeographyGraph.js';
 import { WORLD_REGION_IDS } from './WorldSchema.js';
+import { validateWorldBounds } from './WorldCoordinates.js';
 
 export const WORLD_ROUTE_PLANNER_VERSION = 1;
 export const CUP_MARKER_COUNT = 5;
@@ -20,7 +21,12 @@ function validateWorld(world) {
       !Number.isInteger(world.seed) || !Array.isArray(world.regions)) {
     throw new TypeError('Route planning requires a generated world descriptor.');
   }
+  if (!Number.isInteger(world.seed) || world.seed < 0 || world.seed > 0xffffffff) {
+    throw new TypeError('Route planning requires a normalized unsigned world seed.');
+  }
+  validateWorldBounds(world.bounds);
   const byId = new Map(world.regions.map(region => [region.id, region]));
+  if (byId.size !== world.regions.length) throw new TypeError('World region IDs must be unique.');
   for (const id of WORLD_REGION_IDS) {
     const region = byId.get(id);
     if (!region || !Number.isFinite(region.core?.x) || !Number.isFinite(region.core?.z) ||
@@ -56,28 +62,43 @@ export function createCupHeatRequirement({
   });
 }
 
+function validateHeatRequirement(requirement) {
+  if (!requirement || !Number.isInteger(requirement.markerCount) || requirement.markerCount < 1 ||
+      !Number.isFinite(requirement.markerIntervalMeters) || requirement.markerIntervalMeters <= 0 ||
+      !Number.isFinite(requirement.leadInMeters) || requirement.leadInMeters < 0 ||
+      !Number.isFinite(requirement.runoutMeters) || requirement.runoutMeters < 0) {
+    throw new TypeError('Route planner heat requirement is incomplete or invalid.');
+  }
+  const markerProgressionMeters = requirement.markerCount * requirement.markerIntervalMeters;
+  const requiredCoreLengthMeters = markerProgressionMeters + requirement.leadInMeters + requirement.runoutMeters;
+  if (Math.abs(requirement.markerProgressionMeters - markerProgressionMeters) > EPSILON ||
+      Math.abs(requirement.requiredCoreLengthMeters - requiredCoreLengthMeters) > EPSILON) {
+    throw new RangeError('Route planner heat requirement totals do not match its marker and buffer values.');
+  }
+  return createCupHeatRequirement({
+    markerCount: requirement.markerCount,
+    markerIntervalMeters: requirement.markerIntervalMeters,
+    leadInMeters: requirement.leadInMeters,
+    runoutMeters: requirement.runoutMeters
+  });
+}
+
 export function createWorldRoutePlannerConfig({
   planningCellSizeMeters,
   routeSampleSpacingMeters,
   heatRequirement = createCupHeatRequirement(),
-  minimumWaterClearanceMeters = 0,
-  minimumRoadSuitability = 0,
-  minimumRegionWeight = 0.5,
-  maximumTerrainSlope = 0.12,
-  maximumSustainedGrade = 0.08,
-  maximumExceptionalGrade = 0.12,
-  maximumExceptionalGradeDistanceMeters = 0,
-  allowBridges = false
+  minimumWaterClearanceMeters,
+  minimumRoadSuitability,
+  minimumRegionWeight,
+  maximumTerrainSlope,
+  maximumSustainedGrade,
+  maximumExceptionalGrade,
+  maximumExceptionalGradeDistanceMeters,
+  allowBridges
 } = {}) {
   requirePositive(planningCellSizeMeters, 'Route planning cell size');
   requirePositive(routeSampleSpacingMeters, 'Route sample spacing');
-  if (routeSampleSpacingMeters > planningCellSizeMeters * 2 + EPSILON) {
-    throw new RangeError('Route sample spacing cannot exceed twice the planning cell size.');
-  }
-  if (!heatRequirement || !Number.isFinite(heatRequirement.requiredCoreLengthMeters) ||
-      heatRequirement.requiredCoreLengthMeters <= 0) {
-    throw new TypeError('Route planner requires a valid Cup heat-capacity requirement.');
-  }
+  const normalizedHeatRequirement = validateHeatRequirement(heatRequirement);
   if (!Number.isFinite(minimumWaterClearanceMeters) || minimumWaterClearanceMeters < 0) {
     throw new RangeError('Minimum water clearance must be finite and non-negative.');
   }
@@ -99,12 +120,12 @@ export function createWorldRoutePlannerConfig({
       maximumExceptionalGradeDistanceMeters < 0) {
     throw new RangeError('Exceptional-grade distance must be finite and non-negative.');
   }
-  if (typeof allowBridges !== 'boolean') throw new TypeError('allowBridges must be boolean.');
+  if (typeof allowBridges !== 'boolean') throw new TypeError('allowBridges must be explicitly configured as boolean.');
   return Object.freeze({
     plannerVersion: WORLD_ROUTE_PLANNER_VERSION,
     planningCellSizeMeters,
     routeSampleSpacingMeters,
-    heatRequirement,
+    heatRequirement: normalizedHeatRequirement,
     minimumWaterClearanceMeters,
     minimumRoadSuitability,
     minimumRegionWeight,
@@ -124,6 +145,7 @@ export function createCupRouteRequest({ world, selectedRegions, eventSeed, heatR
     throw new TypeError('Cup route requests require three distinct registered environment IDs.');
   }
   const normalizedSeed = normalizeWorldSeed(eventSeed);
+  const normalizedHeatRequirement = validateHeatRequirement(heatRequirement || createCupHeatRequirement());
   const connectors = [];
   for (let index = 0; index < selectedRegions.length - 1; index++) {
     const from = selectedRegions[index];
@@ -147,7 +169,7 @@ export function createCupRouteRequest({ world, selectedRegions, eventSeed, heatR
     eventSeed: normalizedSeed,
     regionOrder: Object.freeze([...selectedRegions]),
     connectors: Object.freeze(connectors),
-    heatRequirement: heatRequirement || createCupHeatRequirement()
+    heatRequirement: normalizedHeatRequirement
   });
 }
 
