@@ -1,6 +1,6 @@
 # Stage 1 — Mode Architecture Decisions and Acceptance Addendum
 
-**Status:** IN PROGRESS — architecture decisions updated from the user's Endless and Cup requirements.  
+**Status:** COMPLETE — mode architecture decisions and acceptance requirements finalized; implementation has not started.  
 **Applies to:** `PROCEDURAL_WORLD_FRAMEWORK_MASTER_PLAN.md`  
 **No gameplay code is authorized or changed by this document.**
 
