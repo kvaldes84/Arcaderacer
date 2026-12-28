@@ -166,7 +166,8 @@ function createGrid(world, config) {
     snowSuitabilities,
     regionWeights,
     traversable,
-    sampleScratch
+    sampleScratch,
+    edgeValidityByCore: new Map()
   };
 }
 
@@ -272,7 +273,11 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const parent = new Int32Array(data.count);
   parent.fill(-1);
   const closed = new Uint8Array(data.count);
-  const edgeValidity = new Uint8Array(data.count * DIRECTIONS.length);
+  let edgeValidity = data.edgeValidityByCore.get(coreIndex);
+  if (!edgeValidity) {
+    edgeValidity = new Uint8Array(data.count * DIRECTIONS.length);
+    data.edgeValidityByCore.set(coreIndex, edgeValidity);
+  }
   const heap = new MinHeap();
   const goalColumn = nodeColumn(data, goal);
   const goalRow = nodeRow(data, goal);
