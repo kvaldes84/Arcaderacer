@@ -5,45 +5,6 @@ import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerCon
 import { planWorldRouteNetwork } from '../src/world/WorldRouteNetworkPlanner.js';
 import { assembleWorldEndlessLoop } from '../src/world/WorldRouteLoopAssembler.js';
 
-function orientation(a, b, c) {
-  return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
-}
-
-function withinSegmentBounds(a, b, p, epsilon = 1e-7) {
-  return p.x >= Math.min(a.x, b.x) - epsilon &&
-    p.x <= Math.max(a.x, b.x) + epsilon &&
-    p.z >= Math.min(a.z, b.z) - epsilon &&
-    p.z <= Math.max(a.z, b.z) + epsilon;
-}
-
-function segmentsIntersect(a, b, c, d) {
-  const o1 = orientation(a, b, c);
-  const o2 = orientation(a, b, d);
-  const o3 = orientation(c, d, a);
-  const o4 = orientation(c, d, b);
-  const epsilon = 1e-7;
-  if (Math.abs(o1) <= epsilon && withinSegmentBounds(a, b, c)) return true;
-  if (Math.abs(o2) <= epsilon && withinSegmentBounds(a, b, d)) return true;
-  if (Math.abs(o3) <= epsilon && withinSegmentBounds(c, d, a)) return true;
-  if (Math.abs(o4) <= epsilon && withinSegmentBounds(c, d, b)) return true;
-  return (o1 > epsilon && o2 < -epsilon || o1 < -epsilon && o2 > epsilon) &&
-    (o3 > epsilon && o4 < -epsilon || o3 < -epsilon && o4 > epsilon);
-}
-
-function sectionAtStation(loop, stationMeters) {
-  for (const [regionId, section] of Object.entries(loop.coreSections)) {
-    if (stationMeters >= section.startStation && stationMeters <= section.endStation) {
-      return 'core:' + regionId;
-    }
-  }
-  for (const [pairId, section] of Object.entries(loop.connectorSections)) {
-    if (stationMeters >= section.startStation && stationMeters <= section.endStation) {
-      return 'connector:' + pairId;
-    }
-  }
-  return 'join-or-boundary';
-}
-
 function normalizedDirection(a, b) {
   const x = b.x - a.x;
   const z = b.z - a.z;
@@ -74,50 +35,6 @@ function measurePortalHeadingMismatches(network) {
     maximumDestinationMismatchRadians: Math.max(...measurements.map(item => item.destinationMismatchRadians)),
     measurements: Object.freeze(measurements)
   });
-}
-
-function measureSelfIntersections(points, cellSizeMeters = 250) {
-  const segmentCount = points.length - 1;
-  const buckets = new Map();
-  const examples = [];
-  let crossingCount = 0;
-  for (let index = 0; index < segmentCount; index++) {
-    const a = points[index], b = points[index + 1];
-    const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
-    const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
-    const minCellZ = Math.floor(Math.min(a.z, b.z) / cellSizeMeters);
-    const maxCellZ = Math.floor(Math.max(a.z, b.z) / cellSizeMeters);
-    const candidates = new Set();
-    for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
-      for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
-        const bucket = buckets.get(cellX + ':' + cellZ);
-        if (bucket) for (const other of bucket) candidates.add(other);
-      }
-    }
-    for (const other of candidates) {
-      if (Math.abs(index - other) <= 1 ||
-          (index === segmentCount - 1 && other === 0)) continue;
-      if (!segmentsIntersect(points[other], points[other + 1], a, b)) continue;
-      crossingCount++;
-      if (examples.length < 20) {
-        examples.push(Object.freeze({
-          firstSegmentIndex: other,
-          secondSegmentIndex: index,
-          firstStationMeters: points[other].station,
-          secondStationMeters: points[index].station
-        }));
-      }
-    }
-    for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
-      for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
-        const key = cellX + ':' + cellZ;
-        let bucket = buckets.get(key);
-        if (!bucket) buckets.set(key, bucket = []);
-        bucket.push(index);
-      }
-    }
-  }
-  return Object.freeze({ crossingCount, examples: Object.freeze(examples), cellSizeMeters });
 }
 
 const cases = Object.freeze([
@@ -162,15 +79,7 @@ for (const testCase of cases) {
     const assemblyStartedAt = performance.now();
     const loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: testCase.seed });
     const assemblyElapsedMs = performance.now() - assemblyStartedAt;
-    const rawIntersectionAudit = measureSelfIntersections(loop.points);
-    const intersectionAudit = Object.freeze({
-      ...rawIntersectionAudit,
-      examples: Object.freeze(rawIntersectionAudit.examples.map(example => Object.freeze({
-        ...example,
-        firstSection: sectionAtStation(loop, example.firstStationMeters),
-        secondSection: sectionAtStation(loop, example.secondStationMeters)
-      })))
-    });
+    const intersectionAudit = loop.intersectionAudit;
     const portalHeadingAudit = measurePortalHeadingMismatches(network);
     const coreMargins = Object.values(loop.coreSections).map(section =>
       section.lengthMeters - config.heatRequirement.requiredCoreLengthMeters
@@ -235,7 +144,9 @@ for (const testCase of cases) {
         code: failure.code,
         message: failure.message,
         expandedNodes: failure.details?.expandedNodes ?? null,
-        maximumSearchExpansions: failure.details?.maximumSearchExpansions ?? null
+        maximumSearchExpansions: failure.details?.maximumSearchExpansions ?? null,
+        intersectionCount: failure.details?.intersectionAudit?.crossingCount ?? null,
+        intersectionExamples: failure.details?.intersectionAudit?.examples?.slice(0, 5) ?? []
       }))),
       totalElapsedMs: performance.now() - startedAt,
       memoryDeltaBytes: Object.freeze({
