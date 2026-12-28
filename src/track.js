@@ -895,7 +895,25 @@ export class Track {
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
-    const gatePoint = sampleRoadPoint(this.nextMarkerZ, 0, C.SURFACE_HALF_THICKNESS, ROAD_POINT_SCRATCH);
-    this.gate.position.set(gatePoint.x, gatePoint.y, gatePoint.z);
+    const gateFrame = sampleRoadFrame(this.nextMarkerZ, ROAD_FRAME_SCRATCH);
+    if (isBumpJumpRoadFrameActive()) {
+      const angle = Math.atan2(roadX(this.nextMarkerZ + 1) - roadX(this.nextMarkerZ - 1), 2);
+      const pitch = -Math.atan2(roadY(this.nextMarkerZ + 1) - roadY(this.nextMarkerZ - 1), 2);
+      this.frameEuler.set(pitch, angle, 0, 'YXZ');
+      this.frameQuaternion.setFromEuler(this.frameEuler);
+      this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
+    } else {
+      this.frameLateral.set(gateFrame.lateralX, gateFrame.lateralY, gateFrame.lateralZ);
+      this.frameUp.set(gateFrame.upX, gateFrame.upY, gateFrame.upZ);
+      this.frameTangent.set(gateFrame.tangentX, gateFrame.tangentY, gateFrame.tangentZ);
+      this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
+      this.frameQuaternion.setFromRotationMatrix(this.frameMatrix);
+      this.gate.position.set(
+        gateFrame.x + gateFrame.upX * C.SURFACE_HALF_THICKNESS,
+        gateFrame.y + gateFrame.upY * C.SURFACE_HALF_THICKNESS,
+        gateFrame.z + gateFrame.upZ * C.SURFACE_HALF_THICKNESS
+      );
+    }
+    this.gate.quaternion.copy(this.frameQuaternion);
   }
 }
