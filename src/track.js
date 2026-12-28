@@ -616,8 +616,11 @@ export class Track {
         const palette = this.geographicGroundPalette;
         const color = new THREE.Color();
         for (let i = 0; i < positions.count; i++) {
-          const worldX = groundOriginX + this.groundBaseX[i];
           const worldZ = this.distance + 500 + this.groundBaseZ[i];
+          const shorelineLocalX = this.geographicField.getShorelineX(worldZ) - groundOriginX;
+          const across = (this.groundBaseX[i] + 2500) / 5000;
+          const localX = shorelineLocalX + across * (2500 - shorelineLocalX);
+          const worldX = groundOriginX + localX;
           const geography = this.geographicField.sample(
             worldX, worldZ, this.geographicGroundScratch
           );
@@ -633,7 +636,7 @@ export class Track {
             geography.dryFoothillWeight * 17 +
             geography.desertWeight * 10
           ) * hillEnvelope * noise;
-          positions.setX(i, this.groundBaseX[i]);
+          positions.setX(i, localX);
           positions.setY(i, groundY(worldZ) + relief);
           const coastWeight = geography.coastWeight;
           const inlandWeight = geography.inlandHillWeight;
@@ -680,11 +683,14 @@ export class Track {
     for (let i = 0; i < positions.count; i++) {
       const worldZ = this.distance + 500 + this.groundBaseZ[i];
       positions.setY(i, groundY(worldZ));
-      if (this.groundBaseX[i] < 0 && coastBlend > 0.001) {
+      if (coastBlend > 0.001) {
         const yaw = Math.atan2(roadX(worldZ + 3) - roadX(worldZ - 3), 6);
         const coastEdgeX = roadX(worldZ) - Math.cos(yaw) * shoreOffset;
+        const coastEdgeLocalX = coastEdgeX - groundOriginX;
+        const across = (this.groundBaseX[i] + 2500) / 5000;
+        const coastLocalX = coastEdgeLocalX + across * (2500 - coastEdgeLocalX);
         positions.setX(i, THREE.MathUtils.lerp(
-          this.groundBaseX[i], coastEdgeX - groundOriginX, coastBlend
+          this.groundBaseX[i], coastLocalX, coastBlend
         ));
       } else {
         positions.setX(i, this.groundBaseX[i]);
