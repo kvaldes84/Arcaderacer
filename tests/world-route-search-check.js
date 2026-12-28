@@ -143,6 +143,7 @@ const restrictive = createWorldRoutePlannerConfig({
   maximumExceptionalGrade: 0.95,
   maximumExceptionalGradeDistanceMeters: 10000,
   maximumSearchExpansions: 1,
+  minimumRoadSeparationMeters: 35,
   allowBridges: false,
   frameSampleSpacingMeters: 125
 });
