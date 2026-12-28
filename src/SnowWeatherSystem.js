@@ -120,7 +120,7 @@ const FLAKE_FRAGMENT_SHADER = [
   '  vec2 atlasUv = vec2((vUv.x + vVariant) * 0.25, vUv.y);',
   '  float shape = texture2D(uFlakeAtlas, atlasUv).a;',
   '  float alpha = shape * vOpacity * uTransitionOpacity;',
-  '  if (alpha < 0.012) discard',
+  '  if (alpha < 0.012) discard;',
   '  gl_FragColor = vec4(uTint, alpha);',
   '  #include <tonemapping_fragment>',
   '  #include <colorspace_fragment>',
