@@ -55,7 +55,7 @@ assert.equal(
 assert.equal(
   network.summary.reusedDirectedConnectorCount,
   Object.entries(network.endlessConnectorsByPair).filter(([pairId, corridor]) =>
-    corridor === network.connectorsByPair[pairId]
+    corridor.search === network.connectorsByPair[pairId].search
   ).length,
   'reuse diagnostics must match actual directed connector object reuse'
 );
