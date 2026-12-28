@@ -17,6 +17,7 @@ import { validateWorldDescriptor } from '../src/world/WorldDescriptorValidator.j
 import { getWorldGeographicConnection, validateWorldGeographyGraph } from '../src/world/WorldGeographyGraph.js';
 
 const bounds = Object.freeze({ minX: -20000, maxX: 20000, minZ: -25000, maxZ: 25000 });
+const worldWidth = bounds.maxX - bounds.minX;
 const world = generateWorldDescriptor({ seed: 1984, bounds });
 const report = validateWorldDescriptor(world);
 assert.equal(report.valid, true, report.errors.join('; '));
@@ -76,9 +77,9 @@ assert.ok(samples.snow.snowSuitability > 0.2, 'alpine core has snow-supporting e
 assert.ok(samples.forest.mountainInfluence > 0.15, 'forest core belongs to the mountain system');
 
 const coastPoint = world.coastline.points[Math.floor(world.coastline.points.length / 2)];
-const oceanPoint = { x: coastPoint.x - bounds.width * 0.05, z: coastPoint.z };
+const oceanPoint = { x: coastPoint.x - worldWidth * 0.05, z: coastPoint.z };
 assert.ok(sampler.sample(oceanPoint.x, oceanPoint.z, {}).landMask < 0.5, 'ocean lies west of the coastline');
-assert.ok(sampler.sample(coastPoint.x + bounds.width * 0.08, coastPoint.z, {}).landMask > 0.9, 'land lies east of the coastline');
+assert.ok(sampler.sample(coastPoint.x + worldWidth * 0.08, coastPoint.z, {}).landMask > 0.9, 'land lies east of the coastline');
 
 const river = world.rivers[0];
 assert.ok(sampler.sampleElevation(river.points[0].x, river.points[0].z) >
