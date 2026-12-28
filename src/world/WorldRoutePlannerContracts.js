@@ -92,6 +92,7 @@ function validateHeatRequirement(requirement) {
 export function createWorldRoutePlannerConfig({
   planningCellSizeMeters,
   routeSampleSpacingMeters,
+  frameSampleSpacingMeters,
   corePortalInsetFraction,
   coreJoinBlendLengthMeters,
   heatRequirement = createCupHeatRequirement(),
@@ -108,7 +109,14 @@ export function createWorldRoutePlannerConfig({
 } = {}) {
   requirePositive(planningCellSizeMeters, 'Route planning cell size');
   requirePositive(routeSampleSpacingMeters, 'Route sample spacing');
+  requirePositive(frameSampleSpacingMeters, 'Frame sample spacing');
+  if (frameSampleSpacingMeters > routeSampleSpacingMeters + EPSILON) {
+    throw new RangeError('Frame sample spacing cannot exceed route sample spacing.');
+  }
   requirePositive(coreJoinBlendLengthMeters, 'Core/connector join blend length');
+  if (coreJoinBlendLengthMeters < frameSampleSpacingMeters * 2) {
+    throw new RangeError('Core/connector join blend must span at least two frame samples.');
+  }
   if (!Number.isFinite(corePortalInsetFraction) || corePortalInsetFraction <= 0 || corePortalInsetFraction >= 0.9) {
     throw new RangeError('Core portal inset fraction must be greater than zero and less than 0.9.');
   }
@@ -146,6 +154,7 @@ export function createWorldRoutePlannerConfig({
     plannerVersion: WORLD_ROUTE_PLANNER_VERSION,
     planningCellSizeMeters,
     routeSampleSpacingMeters,
+    frameSampleSpacingMeters,
     corePortalInsetFraction,
     coreJoinBlendLengthMeters,
     heatRequirement: normalizedHeatRequirement,
