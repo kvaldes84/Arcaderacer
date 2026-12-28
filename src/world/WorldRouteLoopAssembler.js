@@ -208,11 +208,11 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
 
     const coreInterior = search.validatePolyline(
       slicePolyline(core.points, blend, coreLength - blend),
-      { regionId, sampleSpacingMeters: config.frameSampleSpacingMeters }
+      { regionId, sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5 }
     );
     const connectorInterior = search.validatePolyline(
       slicePolyline(connector.points, blend, connectorLength - blend),
-      { sampleSpacingMeters: config.frameSampleSpacingMeters }
+      { sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5 }
     );
     const outgoingJoinKey = 'core-exit:' + pairId;
     let outgoingBlend = joinCache.get(outgoingJoinKey);
