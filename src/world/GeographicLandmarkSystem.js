@@ -94,7 +94,7 @@ export class GeographicLandmarkSystem {
       return;
     }
     this.root.visible = distance >= this.journey.startDistance - 1600 &&
-      distance <= this.journey.endDistance + 2200;
+      distance <= this.journey.endDistance + 2500;
     for (const entry of this.landmarks.values()) {
       entry.group.visible = this.root.visible &&
         distance <= entry.worldZ + 2500 && distance >= entry.worldZ - 900;
