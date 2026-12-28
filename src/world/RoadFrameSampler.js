@@ -37,6 +37,14 @@ export class RoadFrameSampler {
     };
   }
 
+  setLoopLength(loopLength = null) {
+    if (loopLength !== null && (!Number.isFinite(loopLength) || loopLength <= 0)) {
+      throw new RangeError('RoadFrameSampler loopLength must be positive and finite when supplied.');
+    }
+    this.loopLength = loopLength;
+    return this;
+  }
+
   readPosition(distance, out) {
     out.bankRadians = 0;
     const providerStation = this.loopLength === null
