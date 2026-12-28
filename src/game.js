@@ -404,7 +404,6 @@ export class Game {
     this.nextMarker = player.nextMarker;
     this.track.setNextMarker(player.nextMarker);
     this.traffic.sync(this.raceSim.traffic, dt);
-    this.traffic.sync(this.raceSim.traffic, dt);
     this.syncRacerModels(dt);
     this.updatePickupView(dt);
     if (player.alive && player.physics.result.offroad && Math.random() < 0.65) {

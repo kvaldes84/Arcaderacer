@@ -3,7 +3,6 @@ import * as THREE from '../vendor/three.module.js';
 const GROUND_DRIFT_COUNT = 36;
 const FLAKE_COUNT = 180;
 const PROFILE_CYCLE = 560 * 5;
-const ROAD_FORWARD = new THREE.Vector3(0, 0, 1);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 const hash = value => {
@@ -291,12 +290,12 @@ export class SnowWeatherSystem {
     particle.width = .9 + hash(seed + 13) * 1.9;
   }
 
-  respawnFlake(particle, ahead = true) {
+  respawnFlake(particle) {
     particle.generation++;
     const seed = particle.index * 104729 + particle.generation * 7919 + Math.floor(this.origin);
     particle.x = (hash(seed + 3) - .5) * 92;
     particle.y = -8 + hash(seed + 7) * 30;
-    particle.z = ahead ? -18 - hash(seed + 11) * 82 : -18 - hash(seed + 11) * 82;
+    particle.z = -18 - hash(seed + 11) * 82;
     particle.size = .32 + hash(seed + 13) * .78;
     particle.variant = Math.floor(hash(seed + 17) * 4);
     particle.opacity = .22 + hash(seed + 19) * .42;
