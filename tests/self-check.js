@@ -1469,8 +1469,8 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /segment\.strips\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.barrierPosts\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.dashes\.computeBoundingSphere\(\)/);
-  assert.match(game, /setObjectOnRoadFrame\(\s*model, frame, racer\.lateral, CONFIG\.CAR\.ROOT_GROUND_OFFSET/,
-    'Cup racers are placed and oriented from the shared road frame');
+  assert.match(game, /const frame = sampleRoadSurfaceFrame\(racer\.distance, racer\.lateral, this\.roadFrameScratch\);[\s\S]*?setObjectOnRoadFrame\(\s*model, frame, 0, CONFIG\.CAR\.ROOT_GROUND_OFFSET/,
+    'Cup racers use the sampled road-surface frame, including lateral cross-section height and orientation');
   assert.match(traffic, /setObjectOnRoadFrame\(\s*car\.model, frame, car\.lane, car\.model\.userData\.rootGroundOffset/,
     'traffic vehicles are placed and oriented from the shared road frame');
   assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
