@@ -23,6 +23,9 @@ const config = createWorldRoutePlannerConfig({
   maximumExceptionalGrade: 0.99,
   maximumExceptionalGradeDistanceMeters: 100000,
   maximumSearchExpansions: 30000,
+  // This 1 km grid exercises network topology, not the strict road-radius envelope.
+  // The dedicated 250 m quality profile enforces the production curvature limit.
+  maximumHorizontalCurvaturePerMeter: 0.01,
   minimumRoadSeparationMeters: 35,
   allowBridges: false
 });
