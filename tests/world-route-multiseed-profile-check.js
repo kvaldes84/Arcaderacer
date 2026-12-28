@@ -242,7 +242,7 @@ console.log('world route multi-seed profile: ' + JSON.stringify({
   failureClasses,
   results
 }));
-assert.ok(acceptedCount >= 1, 'At least one explicit multi-seed profile case must produce a valid route.');
+assert.equal(acceptedCount, cases.length, 'Every controlled seed must produce a valid route; one successful seed is not sufficient evidence of deterministic seed robustness.');
 for (const result of results.filter(entry => entry.status === 'accepted')) {
   assert.ok(result.loopLengthMeters > 0);
   assert.ok(result.minimumCupCoreMarginMeters >= -0.01);
