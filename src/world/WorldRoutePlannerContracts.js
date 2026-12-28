@@ -104,6 +104,9 @@ export function createWorldRoutePlannerConfig({
 } = {}) {
   requirePositive(planningCellSizeMeters, 'Route planning cell size');
   requirePositive(routeSampleSpacingMeters, 'Route sample spacing');
+  if (routeSampleSpacingMeters > planningCellSizeMeters + EPSILON) {
+    throw new RangeError('Route sample spacing cannot exceed the planning cell size.');
+  }
   const normalizedHeatRequirement = validateHeatRequirement(heatRequirement);
   if (!Number.isFinite(minimumWaterClearanceMeters) || minimumWaterClearanceMeters < 0) {
     throw new RangeError('Minimum water clearance must be finite and non-negative.');
