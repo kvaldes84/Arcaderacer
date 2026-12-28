@@ -98,6 +98,7 @@ function createGrid(world, config) {
   const traversable = new Uint8Array(count);
   const sampleOut = { regionWeights: new Float32Array(WORLD_REGION_IDS.length) };
   const sampler = new WorldFieldSampler(world);
+  const sampleScratch = { regionWeights: new Float32Array(WORLD_REGION_IDS.length) };
   let validNodeCount = 0;
 
   for (let row = 0; row < rows; row++) {
@@ -142,7 +143,8 @@ function createGrid(world, config) {
     waterDistances,
     roughness,
     regionWeights,
-    traversable
+    traversable,
+    sampleScratch
   };
 }
 
@@ -241,15 +243,14 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent) {
     if (closed[current]) continue;
     closed[current] = 1;
     expandedNodes++;
-    if (current === goal) {
-      return { indices: reconstructPath(parent, goal), expandedNodes, startNode: start, endNode: goal };
-    }
     if (expandedNodes > data.config.maximumSearchExpansions) {
       throw new WorldRoutePlanningError('SEARCH_BUDGET_EXCEEDED',
         'Geographic corridor search exceeded its configured expansion budget.',
         { expandedNodes, maximumSearchExpansions: data.config.maximumSearchExpansions });
     }
-
+    if (current === goal) {
+      return { indices: reconstructPath(parent, goal), expandedNodes, startNode: start, endNode: goal };
+    }
     const currentColumn = nodeColumn(data, current);
     const currentRow = nodeRow(data, current);
     const currentX = nodeX(data, currentColumn);
@@ -282,7 +283,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent) {
 }
 
 function samplePoint(data, x, z, coreIndex) {
-  const fields = data.sampler.sample(x, z, {});
+  const fields = data.sampler.sample(x, z, data.sampleScratch);
   if (!sampleFieldsValid(fields, data.config, coreIndex)) {
     throw new WorldRoutePlanningError('SMOOTHING_LEFT_FEASIBLE_CORRIDOR',
       'Path simplification or resampling left the validated geographic corridor.',
@@ -296,7 +297,7 @@ function lineOfSight(data, a, b, coreIndex) {
   const steps = Math.max(1, Math.ceil(distance / (data.config.planningCellSizeMeters * 0.5)));
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    const fields = data.sampler.sample(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, {});
+    const fields = data.sampler.sample(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, data.sampleScratch);
     if (!sampleFieldsValid(fields, data.config, coreIndex)) return false;
   }
   return true;
