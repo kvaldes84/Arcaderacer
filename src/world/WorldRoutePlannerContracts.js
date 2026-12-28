@@ -106,7 +106,7 @@ export function createWorldRoutePlannerConfig({
   maximumExceptionalGrade,
   maximumExceptionalGradeDistanceMeters,
   maximumSearchExpansions,
-  minimumRoadSeparationMeters = 35,
+  minimumRoadSeparationMeters,
   allowBridges
 } = {}) {
   requirePositive(planningCellSizeMeters, 'Route planning cell size');
