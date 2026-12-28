@@ -40,3 +40,11 @@ Replace the abrupt three-mile Endless environment switch with a continuous, dist
 2. Real-browser desktop and mobile smoke tests pass without shader errors or console exceptions.
 3. Live Endless visual verification confirms transitions read as changing geography rather than a graphics crossfade; verify Coast→Desert, Desert→Forest, Forest→City, City→Snow and Snow→Coast at normal racing speed. Automated Chromium checks do not replace this visual gate.
 4. Confirm Cup and Bump & Jump remain visually and functionally unchanged.
+
+## Release record
+- PR #201 merged to `main` with squash commit `438e137357e5bb819be8267527dd9ad1b1edd4fe`.
+- Final PR-head Source validation and App/game validation passed. The App/game run included the full regression suite and Chromium browser smoke testing of all five directional environment transitions.
+- Post-merge Source validation passed on the main commit.
+- GitHub Pages build and deployment completed successfully for the main commit.
+- Production URL: https://kvaldes84.github.io/ArcadeRacer/
+- Remaining acceptance gate: live visual verification at normal racing speed, especially staged skyline/landscape/roadside timing and the Forest, Coast and Snow transition-specific behavior. Automated tests do not establish visual acceptance.
