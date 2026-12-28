@@ -1049,13 +1049,19 @@ export class EnvironmentScenery {
     }
   }
 
+  getLandscapeRoot(index) {
+    if (index === 0) return this.coastline.group;
+    if (index === 1) return this.desertComposition.group;
+    if (index === 2) return this.forestComposition.group;
+    if (index === 4) return this.snowComposition.group;
+    return null;
+  }
+
   getTransitionRoots(index) {
-    const roots = [this.environments[index]?.group, this.horizonProfiles[index]];
-    if (index === 0) roots.push(this.coastline.group);
-    if (index === 1) roots.push(this.desertComposition.group);
-    if (index === 2) roots.push(this.forestComposition.group);
-    if (index === 4) roots.push(this.snowComposition.group);
-    return roots.filter(Boolean);
+    const landscape = this.getLandscapeRoot(index);
+    return landscape
+      ? [this.environments[index]?.group, this.horizonProfiles[index], landscape]
+      : [this.environments[index]?.group, this.horizonProfiles[index]].filter(Boolean);
   }
 
   clearTransition() {
@@ -1089,35 +1095,29 @@ export class EnvironmentScenery {
       this.clearTransition();
       this.setEnvironment(toIndex, distance, weatherMotion);
     }
-    const fromRoots = this.getTransitionRoots(fromIndex);
-    const toRoots = this.getTransitionRoots(toIndex);
     // Stage the handoff from far to near: skyline first, large landscape
     // formations second, and roadside/building detail last.
     const horizonWeight = transitionWeight(blend, 0, 0.72);
     const landscapeWeight = transitionWeight(blend, 0.12, 0.88);
     const roadsideWeight = transitionWeight(blend, 0.28, 1);
-    const applyEnvironmentLayers = (index, incoming) => {
-      const weight = value => incoming ? value : 1 - value;
-      setTransitionOpacity(this.horizonProfiles[index], weight(horizonWeight));
-      const landscape = index === 0 ? this.coastline.group
-        : index === 1 ? this.desertComposition.group
-        : index === 2 ? this.forestComposition.group
-        : index === 4 ? this.snowComposition.group : null;
-      if (landscape) setTransitionOpacity(landscape, weight(landscapeWeight));
-      setTransitionOpacity(this.environments[index].group, weight(roadsideWeight));
-    };
-    applyEnvironmentLayers(fromIndex, false);
-    applyEnvironmentLayers(toIndex, true);
+    setTransitionOpacity(this.horizonProfiles[fromIndex], 1 - horizonWeight);
+    setTransitionOpacity(this.horizonProfiles[toIndex], horizonWeight);
+    const fromLandscape = this.getLandscapeRoot(fromIndex);
+    const toLandscape = this.getLandscapeRoot(toIndex);
+    if (fromLandscape) setTransitionOpacity(fromLandscape, 1 - landscapeWeight);
+    if (toLandscape) setTransitionOpacity(toLandscape, landscapeWeight);
+    setTransitionOpacity(this.environments[fromIndex].group, 1 - roadsideWeight);
+    setTransitionOpacity(this.environments[toIndex].group, roadsideWeight);
     this.transitionState = {
       fromIndex, toIndex, progress: blend,
       horizonWeight, landscapeWeight, roadsideWeight
     };
     if (blend >= 0.999) {
-      for (const root of fromRoots) {
+      for (const root of this.getTransitionRoots(fromIndex)) {
         setTransitionOpacity(root, 1);
         root.visible = false;
       }
-      for (const root of toRoots) setTransitionOpacity(root, 1);
+      for (const root of this.getTransitionRoots(toIndex)) setTransitionOpacity(root, 1);
       this.transitionState = null;
     }
   }
