@@ -273,6 +273,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             routeIntent: connection,
             intermediateRegions: connection.via,
             avoidanceIndex,
+            diagnoseSelfIntersections: true,
             routeSeed
           });
           const selfAudit = measureWorldRouteSelfIntersections(candidate.points, {
