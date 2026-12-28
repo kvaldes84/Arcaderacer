@@ -25,7 +25,17 @@ const config = createWorldRoutePlannerConfig({
   minimumRoadSeparationMeters: 35,
   allowBridges: false
 });
-const network = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
+let network;
+try {
+  network = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
+} catch (error) {
+  console.log('world route network planner rejected: ' + JSON.stringify({
+    code: error.code,
+    message: error.message,
+    rejectedCycleCandidates: error.details?.rejectedCycleCandidates
+  }));
+  throw error;
+}
 assert.equal(network.worldId, world.worldId);
 assert.equal(network.summary.coreCorridorCount, 5);
 assert.equal(network.summary.directedConnectorCount, 5);
