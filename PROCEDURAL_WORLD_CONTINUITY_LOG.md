@@ -75,7 +75,21 @@ New tests added:
 - `tests/geographic-field-check.js`: shared shoreline curve, deterministic region weights and natural coast recession.
 - `tests/geographic-landmark-check.js`: catalog-driven landmark placement, visibility lifecycle and cleanup.
 
-Validation status at this log update: automated tests and browser validation have not yet been run on the revised implementation. Do not open the live visual gate until CI and browser smoke checks pass.
+### Self-audit follow-up
+
+The first subdivided ground-plane implementation exposed a compatibility issue: the previous coast-ground remap assumed a single X segment. Applying that remap to a subdivided mesh collapsed the seaward half of the terrain. The remap was corrected to transform the complete grid from the coastline edge toward the inland extent, preserving the mesh topology in both the geographic and legacy coast paths.
+
+Coastal beach vegetation was also moved from road-relative placement to the same world-space shoreline curve as the beach mesh. This ensures the outgoing beach props recede with the coast rather than following the road inland. The geographic journey test checks this alignment and the shoreline surface height.
+
+### Validation results
+
+- Source validation run `52209233252`: passed syntax checks, local module-import verification and headless self-check.
+- App/game validation run `52209233262`: passed installation, syntax checks, the complete `npm test` regression suite, Chromium installation and real-browser smoke test.
+- The browser smoke test now exercises the Coast → Desert geographic field in a real browser context, including destination scenery activation, exact shoreline alignment, spatial ground mesh, three world-space landmarks, route-offset progression, natural coastline release and landmark retirement.
+- The first run of the new journey test exposed only a test-tolerance issue caused by Float32 instance-matrix storage at large world coordinates. The tolerance was corrected to a suitable 0.01 m; the complete suite then passed.
+
+Stage 3 implementation is ready for the required live visual verification. PR #203 remains draft and unmerged. No production deployment has been performed. The prompter must verify the actual driving experience before this stage can be accepted.
+
 
 Coast → Desert vertical slice. Must include a world-anchored coastline, route intent that moves inland, continuous terrain/ground/vegetation/geology fields, persistent distant landmarks and bounded streaming. Stop for live visual verification after the complete journey is playable.
 
