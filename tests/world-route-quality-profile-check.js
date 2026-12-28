@@ -44,6 +44,8 @@ const report = {
   loopLengthMeters: loop.lengthMeters,
   regionOrder: loop.regionOrder,
   coreLengthsMeters: Object.fromEntries(Object.entries(loop.coreSections).map(([id, value]) => [id, value.lengthMeters])),
+  coreStationRanges: Object.fromEntries(Object.entries(loop.coreSections).map(([id, value]) => [id, { startStationMeters: value.startStation, endStationMeters: value.endStation }])),
+  connectorStationRanges: Object.fromEntries(Object.entries(loop.connectorSections).map(([id, value]) => [id, { startStationMeters: value.startStation, endStationMeters: value.endStation, lengthMeters: value.lengthMeters }])),
   maximumAbsoluteGrade: loop.metrics.maximumAbsoluteGrade,
   maximumVerticalDeviationMeters: loop.metrics.maximumVerticalDeviationMeters,
   maximumCutMeters: loop.metrics.maximumCutMeters,
