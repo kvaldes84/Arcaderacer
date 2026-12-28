@@ -53,6 +53,13 @@ export function validateWorldDescriptor(world) {
       errors.push('Region footprint is invalid: ' + id);
     }
     if (![region.core.x, region.core.z].every(Number.isFinite)) errors.push('Region core coordinate is invalid: ' + id);
+    const c = Math.cos(f.rotationRadians), s = Math.sin(f.rotationRadians);
+    const extentX = Math.hypot(f.radiusX * c, f.radiusZ * s);
+    const extentZ = Math.hypot(f.radiusX * s, f.radiusZ * c);
+    if (f.centerX - extentX < bounds.minX || f.centerX + extentX > bounds.maxX ||
+        f.centerZ - extentZ < bounds.minZ || f.centerZ + extentZ > bounds.maxZ) {
+      errors.push('Region footprint extends outside world bounds: ' + id);
+    }
   }
   if (errors.length) return Object.freeze({ valid: false, errors: Object.freeze(errors), warnings: Object.freeze(warnings) });
 
