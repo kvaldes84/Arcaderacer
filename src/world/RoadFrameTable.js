@@ -128,7 +128,6 @@ export class RoadFrameTable {
     const end = this.stations[index + 1];
     const blend = end > start ? clamp((pathStation - start) / (end - start), 0, 1) : 0;
     const a3 = index * 3, b3 = (index + 1) * 3;
-    const lerp = (a, b) => a + (b - a) * blend;
 
     const x = lerp(this.positions[a3], this.positions[b3], blend);
     const y = lerp(this.positions[a3 + 1], this.positions[b3 + 1], blend);
@@ -169,7 +168,6 @@ export class RoadFrameTable {
     out.horizontalCurvature = out.curvature;
     out.verticalCurvature = lerp(this.verticalCurvatures[index], this.verticalCurvatures[index + 1], blend);
     out.spatialCurvature = lerp(this.spatialCurvatures[index], this.spatialCurvatures[index + 1], blend);
-    out.curvatureDerivative = lerp(this.curvatureDerivatives[index], this.curvatureDerivatives[index + 1]);
     out.bankRadians = lerp(this.bankRadians[index], this.bankRadians[index + 1], blend);
     out.curvatureDerivative = lerp(this.curvatureDerivatives[index], this.curvatureDerivatives[index + 1], blend);
     out.frameMode = this.frameMode;
