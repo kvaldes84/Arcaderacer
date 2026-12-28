@@ -4,7 +4,8 @@ import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
 import { WORLD_REGION_IDS } from './WorldSchema.js';
 import {
   createRouteCapacityReport,
-  enumerateEndlessCycleCandidates
+  enumerateEndlessCycleCandidates,
+  validateWorldRoutePlannerConfig
 } from './WorldRoutePlannerContracts.js';
 import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
 
@@ -57,14 +58,15 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       'The route planner rejected an invalid geographic world descriptor.',
       { errors: validation.errors });
   }
+  const validatedConfig = validateWorldRoutePlannerConfig(config);
   const seed = normalizeWorldSeed(routeSeed ?? world.seed);
-  const search = new WorldRouteSearch(world, config);
+  const search = new WorldRouteSearch(world, validatedConfig);
   const coreCorridors = {};
   const failures = [];
 
   for (const regionId of WORLD_REGION_IDS) {
     const region = world.regions.find(item => item.id === regionId);
-    const portals = createCorePortals(region, config.corePortalInsetFraction);
+    const portals = createCorePortals(region, validatedConfig.corePortalInsetFraction);
     try {
       const corridor = search.planCorridor({
         id: 'core:' + regionId,
@@ -153,7 +155,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     id, corridor.lengthMeters
   ]));
   const capacityReport = createRouteCapacityReport({
-    requiredCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters,
+    requiredCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
     coreLengthsByRegion,
     connectorLengthsByPair
   });
@@ -169,7 +171,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     .reduce((sum, corridor) => sum + corridor.lengthMeters, 0);
   return Object.freeze({
     schemaVersion: 1,
-    plannerVersion: config.plannerVersion,
+    plannerVersion: validatedConfig.plannerVersion,
     worldId: world.worldId,
     routeSeed: seed,
     coreCorridors: Object.freeze(coreCorridors),
