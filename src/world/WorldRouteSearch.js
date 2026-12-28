@@ -1,4 +1,5 @@
 import { WorldFieldSampler } from './WorldFieldSampler.js';
+import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
 import { WORLD_REGION_IDS } from './WorldSchema.js';
 
@@ -94,6 +95,10 @@ function createGrid(world, config) {
   const roadSuitability = new Float32Array(count);
   const waterDistances = new Float32Array(count);
   const roughness = new Float32Array(count);
+  const temperatures = new Float32Array(count);
+  const moistures = new Float32Array(count);
+  const aridities = new Float32Array(count);
+  const snowSuitabilities = new Float32Array(count);
   const regionWeights = new Float32Array(count * WORLD_REGION_IDS.length);
   const traversable = new Uint8Array(count);
   const sampleOut = { regionWeights: new Float32Array(WORLD_REGION_IDS.length) };
@@ -113,6 +118,10 @@ function createGrid(world, config) {
       roadSuitability[index] = fields.roadSuitability;
       waterDistances[index] = fields.waterDistanceMeters;
       roughness[index] = fields.terrainRoughness;
+      temperatures[index] = fields.temperatureC;
+      moistures[index] = fields.moisture;
+      aridities[index] = fields.aridity;
+      snowSuitabilities[index] = fields.snowSuitability;
       const weightOffset = index * WORLD_REGION_IDS.length;
       for (let region = 0; region < WORLD_REGION_IDS.length; region++) {
         regionWeights[weightOffset + region] = fields.regionWeights[region];
@@ -142,6 +151,10 @@ function createGrid(world, config) {
     roadSuitability,
     waterDistances,
     roughness,
+    temperatures,
+    moistures,
+    aridities,
+    snowSuitabilities,
     regionWeights,
     traversable,
     sampleScratch
@@ -194,9 +207,24 @@ function segmentCost(data, fromIndex, toIndex, distance, routeIntent) {
   const suitabilityPenalty = 1 - data.roadSuitability[toIndex];
   const roughnessPenalty = data.roughness[toIndex];
   let directionPenalty = 0;
-  const trend = routeIntent?.elevationTrend || '';
-  if (/ascent|rise/i.test(trend) && grade < -0.015) directionPenalty = Math.min(1.5, Math.abs(grade) * 2.5);
-  if (/descent|fall/i.test(trend) && grade > 0.015) directionPenalty = Math.min(1.5, Math.abs(grade) * 2.5);
+  const elevationTrend = routeIntent?.elevationTrend || '';
+  if (/ascent|rise/i.test(elevationTrend) && grade < -0.015) directionPenalty += Math.min(1.5, Math.abs(grade) * 2.5);
+  if (/descent|fall/i.test(elevationTrend) && grade > 0.015) directionPenalty += Math.min(1.5, Math.abs(grade) * 2.5);
+
+  // Climate progression is a soft route preference. Hard feasibility still
+  // comes from the sampled terrain/grade/water/land constraints and the
+  // completed route's measured field profile.
+  const temperatureDelta = data.temperatures[toIndex] - data.temperatures[fromIndex];
+  const moistureDelta = data.moistures[toIndex] - data.moistures[fromIndex];
+  const aridityDelta = data.aridities[toIndex] - data.aridities[fromIndex];
+  const snowDelta = data.snowSuitabilities[toIndex] - data.snowSuitabilities[fromIndex];
+  const climateTrend = routeIntent?.climateTrend || '';
+  if (/warmer/i.test(climateTrend) && temperatureDelta < 0) directionPenalty += Math.min(0.75, -temperatureDelta * 0.08);
+  if (/(cooler|colder)/i.test(climateTrend) && temperatureDelta > 0) directionPenalty += Math.min(0.75, temperatureDelta * 0.08);
+  if (/wetter/i.test(climateTrend) && moistureDelta < 0) directionPenalty += Math.min(0.5, -moistureDelta * 1.5);
+  if (/drier/i.test(climateTrend) && aridityDelta < 0) directionPenalty += Math.min(0.5, -aridityDelta * 1.5);
+  if (/snowier/i.test(climateTrend) && snowDelta < 0) directionPenalty += Math.min(0.5, -snowDelta * 1.5);
+
   return distance * (
     1 +
     slopeRatio * slopeRatio * 1.25 +
@@ -356,7 +384,12 @@ function samplePolyline(data, polyline, coreIndex) {
       slope: fields.slope,
       roadSuitability: fields.roadSuitability,
       waterDistanceMeters: fields.waterDistanceMeters,
-      regionWeight: coreIndex < 0 ? null : fields.regionWeights[coreIndex]
+      regionWeight: coreIndex < 0 ? null : fields.regionWeights[coreIndex],
+      temperatureC: fields.temperatureC,
+      moisture: fields.moisture,
+      aridity: fields.aridity,
+      snowSuitability: fields.snowSuitability,
+      dominantRegion: fields.dominantRegion
     });
   }
 
@@ -364,12 +397,23 @@ function samplePolyline(data, polyline, coreIndex) {
   let maxAbsoluteTerrainSlope = 0;
   let minimumRoadSuitability = 1;
   let minimumWaterClearanceMeters = Infinity;
+  let minimumTemperatureC = Infinity, maximumTemperatureC = -Infinity;
+  let minimumMoisture = Infinity, maximumMoisture = -Infinity;
+  let minimumSnowSuitability = Infinity, maximumSnowSuitability = -Infinity;
+  let minimumRegionWeight = Infinity;
   let exceptionalGradeRunMeters = 0;
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
     maxAbsoluteTerrainSlope = Math.max(maxAbsoluteTerrainSlope, point.slope);
     minimumRoadSuitability = Math.min(minimumRoadSuitability, point.roadSuitability);
     minimumWaterClearanceMeters = Math.min(minimumWaterClearanceMeters, point.waterDistanceMeters);
+    minimumTemperatureC = Math.min(minimumTemperatureC, point.temperatureC);
+    maximumTemperatureC = Math.max(maximumTemperatureC, point.temperatureC);
+    minimumMoisture = Math.min(minimumMoisture, point.moisture);
+    maximumMoisture = Math.max(maximumMoisture, point.moisture);
+    minimumSnowSuitability = Math.min(minimumSnowSuitability, point.snowSuitability);
+    maximumSnowSuitability = Math.max(maximumSnowSuitability, point.snowSuitability);
+    if (point.regionWeight !== null) minimumRegionWeight = Math.min(minimumRegionWeight, point.regionWeight);
     if (i === 0) continue;
     const previous = points[i - 1];
     const distance = Math.hypot(point.x - previous.x, point.z - previous.z);
@@ -413,6 +457,13 @@ function samplePolyline(data, polyline, coreIndex) {
       maximumTerrainSlope: maxAbsoluteTerrainSlope,
       minimumRoadSuitability,
       minimumWaterClearanceMeters,
+      minimumTemperatureC,
+      maximumTemperatureC,
+      minimumMoisture,
+      maximumMoisture,
+      minimumSnowSuitability,
+      maximumSnowSuitability,
+      minimumRegionWeight: coreIndex < 0 ? null : minimumRegionWeight,
       maximumCurvature
     })
   };
@@ -453,6 +504,7 @@ export class WorldRouteSearch {
     end,
     regionId = null,
     routeIntent = null,
+    intermediateRegions = null,
     routeSeed
   } = {}) {
     const data = WORLD_ROUTE_SEARCH_DATA.get(this);
@@ -473,6 +525,10 @@ export class WorldRouteSearch {
     if (routeIntent !== null && (typeof routeIntent !== 'object' || Array.isArray(routeIntent))) {
       throw new TypeError('Corridor route intent must be an object when supplied.');
     }
+    const intendedRegions = intermediateRegions ?? routeIntent?.via ?? [];
+    if (!Array.isArray(intendedRegions) || intendedRegions.some(id => !getGeographicRegion(id))) {
+      throw new TypeError('Corridor intermediate-region intent must contain registered geographic region IDs.');
+    }
     const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
     const search = findGridPath(data, start, end, coreIndex, routeIntent);
     const rawPath = simplifyPath(data, search.indices, coreIndex);
@@ -487,6 +543,7 @@ export class WorldRouteSearch {
       regionId,
       seed,
       routeIntent: routeIntent ? Object.freeze({ ...routeIntent }) : null,
+      intermediateRegions: Object.freeze([...intendedRegions]),
       points: sampled.points,
       lengthMeters: sampled.lengthMeters,
       metrics: sampled.metrics,
