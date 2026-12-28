@@ -126,6 +126,44 @@ for (const slot of composition.lakeSlots) {
 }
 assert.ok(activeLakePanels >= 4, 'frozen-lake profile creates a continuous sequence of overlapping ice panels');
 
+assert.equal(composition.bankMesh.count, 320, 'plow-created roadside snowbanks use a fixed, bounded two-sided instance pool');
+assert.equal(composition.bankSlots.length, 160);
+assert.ok(composition.bankGeometry.userData.baseAtZero, 'plow banks have a grounded base plane');
+let activeBanks = 0;
+let bankAlignmentIndex = -1;
+for (const slot of composition.bankSlots) {
+  for (let side = 0; side < 2; side++) {
+    const index = slot.slot * 2 + side;
+    const matrix = new THREE.Matrix4();
+    composition.bankMesh.getMatrixAt(index, matrix);
+    const position = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    matrix.decompose(position, rotation, scale);
+    if (scale.x <= .01) continue;
+    activeBanks++;
+    if (bankAlignmentIndex < 0) bankAlignmentIndex = index;
+    const roadPoint = road(slot.z);
+    const centerOffset = Math.hypot(position.x - roadPoint.x, position.z - roadPoint.z);
+    assert.ok(centerOffset - scale.x / 2 >= roadEdge + .38 - .06,
+      'full plow-bank footprint remains outside the barrier with a shoulder gap');
+    assert.ok(Math.abs(position.y - (roadPoint.y + .012)) < 1e-4,
+      'plow-created snowbanks are grounded to the local road-height datum');
+    assert.ok(scale.y >= .58 && scale.y <= 1.22);
+  }
+}
+assert.ok(activeBanks > 200, 'both shoulders receive continuous, varied plow-created snowbanks');
+assert.equal(composition.weather.streakMesh.count, 88, 'cross-road blowing snow uses a fixed instanced streak pool');
+assert.equal(composition.weather.flakeStates.length, 180, 'airborne snow dust uses a fixed particle pool');
+assert.ok(composition.getCompositionProfile(2240).windExposure >
+  composition.getCompositionProfile(0).windExposure,
+  'exposed ridge weather is stronger than sheltered conifer forest weather');
+composition.weather.update(0, 1 / 60);
+assert.ok(Number.isFinite(composition.weather.gust) && composition.weather.gust >= .16 &&
+  composition.weather.gust <= 1, 'gust intensity remains finite and bounded');
+assert.ok([...composition.weather.flakePositions].every(Number.isFinite),
+  'airborne snow particle positions remain finite');
+
 const initialMatrix = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, initialMatrix);
 const initialElements = initialMatrix.elements.slice();
