@@ -558,3 +558,24 @@ Stage 4D remains **IN PROGRESS / BLOCKED**. No live user test is appropriate yet
 
 ### Status
 Stage 4D remains **IN PROGRESS / BLOCKED**. The turn-cost configuration fix is not accepted until current-head standard tests pass and a new strict profile demonstrates a feasible route. Curvature-controlled geometry, vertical-curve constraints, persistent geographic subregion fields, robust seed coverage, route pacing and browser-appropriate generation performance remain required before Stage 5.
+
+
+## Stage 4D profile outcome — controlled seed matrix — 2026-12-28
+
+- Run `52348872842` completed after the CI workflow was split. Standard syntax, full game/application regression and Chromium smoke passed. Both geographic profile steps failed, as expected for the current route quality.
+- Strict profile: `NO_FEASIBLE_ENDLESS_CYCLE`. All 12 deterministic cycle candidates were rejected during connector planning. Connector diagnostics repeatedly reached the 200,000 heading-state expansion budget. No closed loop was assembled, so no current-head curvature or vertical-alignment measurements were produced.
+- Multi-seed profile: **0 of 3 worlds accepted**. The script now correctly fails rather than treating one accepted case as sufficient.
+  - Seed 87231, 120 km × 120 km, 250 m grid: no feasible Endless cycle; planning elapsed 242,268 ms; memory deltas approximately 13.9 MB heap, 66.1 MB external/array buffers and 223.9 MB RSS.
+  - Seed 87232, 140 km × 140 km, 500 m grid: Forest core portal planning failed. One portal orientation found no corridor after 46,139 expansions; the other three orientations had no valid portal node.
+  - Seed 87233, 160 km × 160 km, 750 m grid: Coast and Forest core planning failed. Coast's four portal orientations failed corridor planning; Forest had one smoothing-left-feasible-corridor failure and three orientations with no valid portal node.
+- This matrix is still confounded because seed, world bounds and planning resolution all vary together. It proves the tested set is currently unreliable; it does not isolate which variable caused each rejection.
+- The profile used the previous hard-coded 0.65 turn cost. It does not evaluate the new configurable 0.2 default. A fresh strict profile and controlled seed matrix are still required for the new configuration.
+- The search algorithm and its configurable turn cost now change route output semantics. `WORLD_ROUTE_PLANNER_VERSION` was therefore incremented from 1 to 2 in commit `a5653a2bdd967a9d5e54dc67d56bc4d45f52ae7c`; the contract test now asserts version 2 and rejects version 1 configs. Current-head standard validation after this version bump is pending.
+
+### Updated diagnosis
+1. The four core portal orientations are insufficient for seed robustness. The planner needs a richer deterministic candidate set or route-aware world-anchor placement, with no relaxation of field feasibility.
+2. A route candidate can fail during line-of-sight simplification/sampling even after A* found a path (`SMOOTHING_LEFT_FEASIBLE_CORRIDOR`). Smoothing must become a constrained curve-fitting stage that validates every sample and can request alternatives.
+3. The current network planner repeatedly attempts connector searches across cycle permutations and reaches per-search state budgets. Add network-wide accounting and reuse/rank validated connector alternatives before simply raising limits.
+4. A successful geographic transition needs spatially realized via-subregions, not just soft affinity scores derived from macro-region weights.
+
+Stage 4D remains **IN PROGRESS / BLOCKED**. No gameplay integration, production merge or deployment has occurred.
