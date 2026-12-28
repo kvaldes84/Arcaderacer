@@ -1,5 +1,6 @@
 import { WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from './ProceduralWorldGenerator.js';
 import { WORLD_SEED_HASH_VERSION } from './WorldSeed.js';
+import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { validateWorldGeographyGraph, WORLD_GEOGRAPHY_GRAPH_VERSION } from './WorldGeographyGraph.js';
 import { WorldFieldSampler } from './WorldFieldSampler.js';
 import { normalizedWorldPoint, validateWorldBounds } from './WorldCoordinates.js';
@@ -104,6 +105,13 @@ export function validateWorldDescriptor(world) {
     metrics.desertAridity = samples.desert.aridity;
     metrics.forestMoisture = samples.forest.moisture;
     metrics.snowSuitability = samples.snow.snowSuitability;
+    for (const id of WORLD_REGION_IDS) {
+      const profile = getGeographicRegion(id + '-core');
+      const elevation = samples[id].elevationMeters;
+      if (profile && (elevation < profile.elevationMeters[0] - 20 || elevation > profile.elevationMeters[1] + 20)) {
+        errors.push(id + ' core elevation is outside its geographic region catalog range.');
+      }
+    }
     if (samples.coast.landMask < 0.5) errors.push('Coast core must be on the land side of the coastline.');
     if (samples.city.elevationMeters > 500) errors.push('City core is not in a plausible lowland.');
     if (samples.snow.elevationMeters <= samples.forest.elevationMeters + 250) errors.push('Alpine core must be materially higher than the forest core.');
