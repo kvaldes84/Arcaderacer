@@ -518,3 +518,20 @@ Stage 4D remains **IN PROGRESS** and is not ready for gameplay integration. Next
 
 ### Status
 Stage 4D remains **IN PROGRESS / BLOCKED**. No live user test is appropriate yet because these routes are not connected to gameplay. No production integration, merge or deployment has occurred.
+
+
+## Stage 4D heading-aware A* regression and CI diagnostic correction — 2026-12-28
+
+- Current-head validation run `52347547404` completed with failure in the strict route profile. JavaScript syntax, full game/application regression and Chromium smoke steps all passed, including startup of Cup, Endless and Bump & Jump.
+- The strict profile failed with `NO_FEASIBLE_ENDLESS_CYCLE`. All 12 deterministic five-region cycle candidates were rejected while attempting their connectors; the logged candidate diagnostics show connector search totals of 200,001 or 225,267 expanded states and only one topology attempt before rejection.
+- The current A* expansion counter counts node-heading states (up to eight per grid node), while the profile still configures `maximumSearchExpansions: 200000`. The observed 200,001 state counts are consistent with the search budget being reached. This is the leading cause to investigate; it does not yet prove that raising the budget will produce a valid non-intersecting route.
+- The heading-aware change is therefore not accepted. Do not silently increase the budget without profiling the resulting time/memory and checking route topology and curvature. Evaluate a lower, configurable turn penalty and/or a search-budget contract that explicitly distinguishes expanded heading states from unique grid nodes. Keep the search deterministic.
+- The combined CI profile command used `profile:route-quality && profile:route-multiseed`; strict-profile failure prevented the independent multi-seed diagnostic from running. Workflow commit `816f391da9cdcb664953cba6d2ebfcb861bc8169` separates the two steps and allows multi-seed diagnostics to run after a strict-profile failure, provided standard regression and browser smoke succeeded.
+- This current run did not produce new curvature or memory measurements because it failed before loop assembly. The cache-lifetime memory improvement remains unverified. No new seed-robustness conclusion can be drawn from this run.
+
+### Required next investigation
+1. Confirm the search-budget exhaustion path from connector-level diagnostics, including which connector and candidate route order hit the cap.
+2. Compare the incoming-heading implementation against a controlled lower turn-cost weight without changing terrain, water, grade, earthwork, capacity or topology constraints.
+3. Decide whether the budget is defined in expanded heading states or unique grid nodes, document the contract, and set limits from measured generation cost rather than silently multiplying it.
+4. Add a path-level regression that proves the turn-aware search reduces avoidable heading reversals while remaining deterministic and preserving portal heading constraints.
+5. Re-run strict route profile and independent seed diagnostics. Stage 4D remains blocked until a valid closed route is assembled and all geometric, vertical, topology, capacity, robustness and performance checks pass.
