@@ -27,7 +27,7 @@ function smoothTargets(points, closed) {
 
 function projectGradeConstraints(profile, points, maximumGrade) {
   const count = profile.length;
-  const totalLength = points[count - 1].station;
+  const totalLength = points[count - 1].station - points[0].station;
   const endpointGrade = Math.abs(profile[count - 1] - profile[0]) /
     Math.max(1e-9, totalLength);
   if (endpointGrade > maximumGrade + 1e-8) {
