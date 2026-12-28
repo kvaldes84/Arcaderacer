@@ -252,7 +252,7 @@ function reconstructPath(parent, endIndex) {
   return path;
 }
 
-function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent) {
+function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed) {
   const start = nearestValidNode(data, startPoint, coreIndex);
   const goal = nearestValidNode(data, endPoint, coreIndex);
   const gScore = new Float64Array(data.count);
@@ -290,7 +290,9 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent) {
     const currentRow = nodeRow(data, current);
     const currentX = nodeX(data, currentColumn);
     const currentZ = nodeZ(data, currentRow);
-    for (const [dx, dz] of DIRECTIONS) {
+    const directionOffset = routeSeed % DIRECTIONS.length;
+    for (let direction = 0; direction < DIRECTIONS.length; direction++) {
+      const [dx, dz] = DIRECTIONS[(direction + directionOffset) % DIRECTIONS.length];
       const column = currentColumn + dx;
       const row = currentRow + dz;
       if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) continue;
@@ -538,7 +540,7 @@ export class WorldRouteSearch {
         })
       : null;
     const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
-    const search = findGridPath(data, start, end, coreIndex, normalizedIntent);
+    const search = findGridPath(data, start, end, coreIndex, normalizedIntent, seed);
     const rawPath = simplifyPath(data, search.indices, coreIndex);
     const sampled = samplePolyline(data, rawPath, coreIndex);
     return Object.freeze({
