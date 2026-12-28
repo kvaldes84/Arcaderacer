@@ -72,9 +72,28 @@ for (const [regionId, core] of Object.entries(network.coreCorridors)) {
   assert.deepEqual(core.exitPortal, core.corridor.points[core.corridor.points.length - 1]);
 }
 
+function shortestTransferCost(from, to, visited = new Set([from])) {
+  if (from === to) return 0;
+  let best = Infinity;
+  for (const next of Object.keys(network.coreCorridors)) {
+    if (visited.has(next) || !network.connectorsByPair[from + '>' + next]) continue;
+    const connector = network.connectorsByPair[from + '>' + next];
+    const intermediateCoreCost = next === to
+      ? 0
+      : network.coreCorridors[next].corridor.roadLengthMeters;
+    const nextVisited = new Set(visited);
+    nextVisited.add(next);
+    best = Math.min(best,
+      connector.roadLengthMeters + intermediateCoreCost +
+      shortestTransferCost(next, to, nextVisited));
+  }
+  return best;
+}
 for (const [pairId, transfer] of Object.entries(network.routePathsByPair)) {
   const [from, to] = pairId.split('>');
   const resolved = resolveWorldRouteTransferPath(network, from, to);
+  assert.ok(Math.abs(transfer.routeLengthMeters - shortestTransferCost(from, to)) < 1e-4,
+    pairId + ' transfer must use the shortest feasible directed path');
   assert.equal(transfer.from, from);
   assert.equal(transfer.to, to);
   assert.equal(resolved.sections.length, transfer.sectionIds.length);
