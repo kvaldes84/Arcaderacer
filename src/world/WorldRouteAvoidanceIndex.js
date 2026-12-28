@@ -170,8 +170,10 @@ export function createWorldRouteAvoidanceIndex(paths, {
               const candidateDistance = segment.allowedCandidateEndpoint === 'start'
                 ? candidateProgress?.distanceFromStartMeters
                 : candidateProgress?.distanceToGoalMeters;
-              if (Number.isFinite(candidateDistance) &&
-                  candidateDistance <= segment.allowedCandidateRadiusMeters) continue;
+              const candidateSpan = candidateProgress?.pathDistanceSpanMeters ??
+                Math.hypot(b.x - a.x, b.z - a.z);
+              if (Number.isFinite(candidateDistance) && Number.isFinite(candidateSpan) &&
+                  candidateDistance + candidateSpan <= segment.allowedCandidateRadiusMeters) continue;
             }
             return true;
           }
