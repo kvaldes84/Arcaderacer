@@ -396,7 +396,8 @@ export function validateWorldRoadVerticalAlignment(points, {
   let previousDistance = null;
   let firstGrade = null, firstDistance = null;
   let lastGrade = null, lastDistance = null;
-  let maximumVerticalDeviationMeters = 0;
+  const maximumVerticalDeviationLimitMeters = maximumVerticalDeviationMeters;
+  let maximumVerticalDeviationMetersObserved = 0;
   let maximumCutMeters = 0, maximumFillMeters = 0;
   let maximumDeviationStationMeters = 0;
   let maximumCutStationMeters = 0, maximumFillStationMeters = 0;
@@ -407,17 +408,17 @@ export function validateWorldRoadVerticalAlignment(points, {
     const terrain = point.terrainElevationMeters ?? point.y;
     const cutFill = Number.isFinite(point.cutFillMeters) ? point.cutFillMeters : point.y - terrain;
     const deviation = Math.abs(cutFill);
-    if (deviation > maximumVerticalDeviationMeters + 1e-6) {
+    if (deviation > maximumVerticalDeviationLimitMeters + 1e-6) {
       const error = new RangeError('Road vertical alignment exceeds the configured cut/fill envelope.');
       error.details = Object.freeze({
         maximumVerticalDeviationMeters: deviation,
-        maximumVerticalDeviationLimitMeters: maximumVerticalDeviationMeters,
+        maximumVerticalDeviationLimitMeters,
         maximumDeviationStationMeters: point.station
       });
       throw error;
     }
-    if (deviation > maximumVerticalDeviationMeters) {
-      maximumVerticalDeviationMeters = deviation;
+    if (deviation > maximumVerticalDeviationMetersObserved) {
+      maximumVerticalDeviationMetersObserved = deviation;
       maximumDeviationStationMeters = point.station;
     }
     if (-cutFill > maximumCutMeters) {
@@ -518,7 +519,7 @@ export function validateWorldRoadVerticalAlignment(points, {
     metrics: Object.freeze({
       maximumAbsoluteGrade,
       maximumExceptionalGradeRunMeters,
-      maximumVerticalDeviationMeters,
+      maximumVerticalDeviationMeters: maximumVerticalDeviationMetersObserved,
       maximumCutMeters,
       maximumFillMeters,
       maximumGradeChangePer100m,
