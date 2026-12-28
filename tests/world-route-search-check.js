@@ -53,7 +53,12 @@ assert.ok(Number.isFinite(corridor.metrics.minimumTemperatureC));
 assert.ok(Number.isFinite(corridor.metrics.maximumMoisture));
 assert.equal(corridor.points.length, corridor.search.outputSampleCount);
 assert.ok(corridor.points.length > 2);
-assert.ok(corridor.roadLengthMeters >= corridor.lengthMeters);
+const sampledHorizontalLengthMeters = corridor.points.slice(1).reduce((sum, point, index) => {
+  const previous = corridor.points[index];
+  return sum + Math.hypot(point.x - previous.x, point.z - previous.z);
+}, 0);
+assert.ok(corridor.roadLengthMeters + 1e-6 >= sampledHorizontalLengthMeters,
+  'Engineered road length must not be shorter than its emitted horizontal sample polyline.');
 assert.ok(corridor.lengthMeters > Math.hypot(
   city.core.x - coast.core.x, city.core.z - coast.core.z
 ) - 1);
