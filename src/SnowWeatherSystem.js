@@ -74,8 +74,8 @@ export class SnowWeatherSystem {
       index,
       zOffset: 30 + hash(index * 17 + 3) * 540,
       lateral: 0,
-      length: 2.2 + hash(index * 23 + 7) * 5.2,
-      thickness: .12 + hash(index * 31 + 11) * .24,
+      length: 3.5 + hash(index * 23 + 7) * 6,
+      thickness: .48 + hash(index * 31 + 11) * .92,
       generation: 0
     }));
 
@@ -133,8 +133,8 @@ export class SnowWeatherSystem {
     const seed = particle.index * 65537 + particle.generation * 7919 + Math.floor(this.origin);
     particle.zOffset = 90 + hash(seed + 3) * 540;
     particle.lateral = -this.direction * (14 + hash(seed + 7) * 10);
-    particle.length = 2.2 + hash(seed + 11) * 5.2;
-    particle.thickness = .12 + hash(seed + 13) * .24;
+    particle.length = 3.5 + hash(seed + 11) * 6;
+    particle.thickness = .48 + hash(seed + 13) * .92;
   }
 
   respawnFlake(particle) {
