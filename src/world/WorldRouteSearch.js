@@ -1,4 +1,5 @@
 import { WorldFieldSampler } from './WorldFieldSampler.js';
+import { fitWorldRoadVerticalAlignment } from './WorldRoadVerticalAlignment.js';
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
 import { validateWorldRoutePlannerConfig } from './WorldRoutePlannerContracts.js';
@@ -442,7 +443,6 @@ function samplePolyline(data, polyline, coreIndex, sampleSpacingMeters = data.co
   let minimumMoisture = Infinity, maximumMoisture = -Infinity;
   let minimumSnowSuitability = Infinity, maximumSnowSuitability = -Infinity;
   let minimumRegionWeight = Infinity;
-  let exceptionalGradeRunMeters = 0;
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
     maxAbsoluteTerrainSlope = Math.max(maxAbsoluteTerrainSlope, point.slope);
@@ -461,21 +461,8 @@ function samplePolyline(data, polyline, coreIndex, sampleSpacingMeters = data.co
     const grade = (point.y - previous.y) / Math.max(1e-9, distance);
     const absoluteGrade = Math.abs(grade);
     maxAbsoluteGrade = Math.max(maxAbsoluteGrade, absoluteGrade);
-    if (absoluteGrade > data.config.maximumExceptionalGrade) {
-      throw new WorldRoutePlanningError('EXCESSIVE_GRADE',
-        'The smoothed corridor exceeds the configured exceptional road-grade limit.',
-        { grade, maximumExceptionalGrade: data.config.maximumExceptionalGrade, station: point.station });
-    }
-    if (absoluteGrade > data.config.maximumSustainedGrade) {
-      exceptionalGradeRunMeters += distance;
-      if (exceptionalGradeRunMeters > data.config.maximumExceptionalGradeDistanceMeters) {
-        throw new WorldRoutePlanningError('EXCEPTIONAL_GRADE_RUN_TOO_LONG',
-          'The corridor exceeds the configured distance allowance for exceptional grade.',
-          { exceptionalGradeRunMeters, maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters });
-      }
-    } else {
-      exceptionalGradeRunMeters = 0;
-    }
+    // This is the terrain's longitudinal gradient, not the engineered road grade.
+    // Road grade is fitted separately after the horizontal corridor is validated.
   }
 
   let maximumCurvature = 0;
@@ -494,7 +481,7 @@ function samplePolyline(data, polyline, coreIndex, sampleSpacingMeters = data.co
     points: Object.freeze(points.map(point => Object.freeze(point))),
     lengthMeters,
     metrics: Object.freeze({
-      maximumAbsoluteGrade: maxAbsoluteGrade,
+      maximumTerrainLongitudinalGradient: maxAbsoluteGrade,
       maximumTerrainSlope: maxAbsoluteTerrainSlope,
       minimumRoadSuitability,
       minimumWaterClearanceMeters,
@@ -591,6 +578,10 @@ export class WorldRouteSearch {
     const search = findGridPath(data, start, end, coreIndex, normalizedIntent, seed);
     const rawPath = simplifyPath(data, search.indices, coreIndex);
     const sampled = samplePolyline(data, rawPath, coreIndex);
+    const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
+      maximumSustainedGrade: data.config.maximumSustainedGrade,
+      maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
+    });
     return Object.freeze({
       schemaVersion: 1,
       plannerVersion: data.config.plannerVersion,
@@ -602,9 +593,9 @@ export class WorldRouteSearch {
       seed,
       routeIntent: normalizedIntent,
       intermediateRegions: Object.freeze([...intendedRegions]),
-      points: sampled.points,
+      points: aligned.points,
       lengthMeters: sampled.lengthMeters,
-      metrics: sampled.metrics,
+      metrics: Object.freeze({ ...sampled.metrics, ...aligned.metrics }),
       search: Object.freeze({
         expandedNodes: search.expandedNodes,
         rawPathNodeCount: search.indices.length,
