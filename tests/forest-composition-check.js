@@ -7,13 +7,25 @@ import { createForestTerrainGeometry, FOREST_TERRAIN_EDGE, sampleForestTerrainOf
 let roadOffset = 0;
 const getRoadPoint = (z, lateral = 0) => {
   const roadX = roadOffset + Math.sin(z * 0.001) * 12;
-  const yaw = Math.atan2(
-    Math.sin((z + 3) * 0.001) * 12 - Math.sin((z - 3) * 0.001) * 12, 6
-  );
+  const dx = .012 * Math.cos(z * .001);
+  const dy = .004 * Math.cos(z * .002);
+  const heading = Math.atan2(dx, 1);
+  const tangentLength = Math.hypot(dx, dy, 1);
+  const lateralLength = Math.hypot(1, dx);
+  const tangentX = dx / tangentLength, tangentY = dy / tangentLength, tangentZ = 1 / tangentLength;
+  const lateralX = 1 / lateralLength, lateralY = 0, lateralZ = -dx / lateralLength;
   return {
-    x: roadX + Math.cos(yaw) * lateral,
-    y: Math.sin(z * 0.002) * 2 + sampleForestTerrainOffset(lateral, z),
-    z: z - Math.sin(yaw) * lateral
+    x: roadX + lateralX * lateral,
+    y: Math.sin(z * .002) * 2 + sampleForestTerrainOffset(lateral, z),
+    z: z + lateralZ * lateral,
+    heading,
+    curvature: -.000012 * Math.sin(z * .001) / (1 + dx * dx),
+    grade: Math.atan2(dy, Math.sqrt(1 + dx * dx)),
+    tangentX, tangentY, tangentZ,
+    lateralX, lateralY, lateralZ,
+    upX: tangentY * lateralZ,
+    upY: tangentZ * lateralX - tangentX * lateralZ,
+    upZ: -tangentY * lateralX
   };
 };
 assert.equal(sampleForestTerrainOffset(0, 100), 0,
