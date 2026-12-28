@@ -1,6 +1,11 @@
 import * as THREE from '../vendor/three.module.js';
 
 const GROUND_DRIFT_COUNT = 36;
+const ROAD_FRAME_COMPONENTS = Object.freeze([
+  'tangentX', 'tangentY', 'tangentZ',
+  'lateralX', 'lateralY', 'lateralZ',
+  'upX', 'upY', 'upZ'
+]);
 const FLAKE_COUNT = 180;
 const PROFILE_CYCLE = 560 * 5;
 
@@ -308,17 +313,9 @@ export class SnowWeatherSystem {
     const point = this.getRoadPoint(z, lateral, target);
     if (point !== target) {
       target.set(point.x, point.y, point.z);
-      for (const key of [
-        'tangentX', 'tangentY', 'tangentZ',
-        'lateralX', 'lateralY', 'lateralZ',
-        'upX', 'upY', 'upZ'
-      ]) target[key] = point[key];
+      for (const key of ROAD_FRAME_COMPONENTS) target[key] = point[key];
     }
-    for (const key of [
-      'tangentX', 'tangentY', 'tangentZ',
-      'lateralX', 'lateralY', 'lateralZ',
-      'upX', 'upY', 'upZ'
-    ]) {
+    for (const key of ROAD_FRAME_COMPONENTS) {
       if (!Number.isFinite(target[key])) {
         throw new TypeError('Snow weather road resolver must provide a finite 3D route frame.');
       }
