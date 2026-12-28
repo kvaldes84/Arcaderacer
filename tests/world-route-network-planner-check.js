@@ -38,7 +38,8 @@ assert.ok(network.summary.minimumWaterClearanceMeters >= config.minimumWaterClea
 assert.equal(network.capacityReport.accepted, true);
 assert.equal(network.capacityReport.coreCapacity.length, 5);
 assert.equal(network.capacityReport.requiredGameplayCoreLengthMeters, config.heatRequirement.requiredCoreLengthMeters);
-assert.equal(network.capacityReport.joinBlendAllowanceMeters, config.coreJoinBlendLengthMeters * 2);
+assert.ok(Math.abs(network.capacityReport.joinBlendAllowanceMeters -
+  config.coreJoinBlendLengthMeters * 2 * Math.sqrt(1 + config.maximumExceptionalGrade ** 2)) < 1e-6);
 assert.ok(network.summary.totalCoreLengthMeters >= 5 * network.capacityReport.requiredCoreLengthMeters);
 assert.ok(network.summary.totalDirectedConnectorLengthMeters > 0);
 
