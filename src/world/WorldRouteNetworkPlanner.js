@@ -225,6 +225,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
                 firstIgnoreEndDistanceMeters: coreId === to ? joinExclusionMeters : 0,
                 secondIgnoreStartDistanceMeters: coreId === to ? joinExclusionMeters : 0,
                 secondIgnoreEndDistanceMeters: coreId === from ? joinExclusionMeters : 0,
+                minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters,
                 maximumExamples: 5
               }
             );
@@ -237,6 +238,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
               existing.points,
               {
                 cellSizeMeters: auditCellSizeMeters,
+                minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters,
                 maximumExamples: 5
               }
             );
