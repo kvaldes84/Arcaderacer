@@ -376,13 +376,14 @@ function segmentCost(data, fromIndex, toIndex, distance, routeIntent, viaContext
   );
 }
 
-function reconstructPath(parent, endIndex) {
+function reconstructPath(parent, endState, startState, startNode) {
   const path = [];
-  let current = endIndex;
-  while (current >= 0) {
-    path.push(current);
-    current = parent[current];
+  let currentState = endState;
+  while (currentState >= 0 && currentState !== startState) {
+    path.push(Math.floor(currentState / DIRECTIONS.length));
+    currentState = parent[currentState];
   }
+  path.push(startNode);
   path.reverse();
   return path;
 }
@@ -400,17 +401,22 @@ function normalizeHorizontalTangent(tangent, label) {
 function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent, viaContext, avoidanceIndex) {
   const start = nearestValidNode(data, startPoint, coreIndex);
   const goal = nearestValidNode(data, endPoint, coreIndex);
-  const gScore = new Float64Array(data.count);
+  // A node can be reached with materially different arrival headings. Keeping
+  // one score per node discards that information and makes turn-aware costs
+  // ineffective, so each node has one state per incoming grid direction.
+  const stateCount = data.count * DIRECTIONS.length;
+  const startState = stateCount; // Dedicated state with no incoming heading.
+  const gScore = new Float64Array(stateCount + 1);
   gScore.fill(Infinity);
-  const routeDistance = new Float64Array(data.count);
-  const parent = new Int32Array(data.count);
+  const routeDistance = new Float64Array(stateCount + 1);
+  const parent = new Int32Array(stateCount + 1);
   parent.fill(-1);
-  const closed = new Uint8Array(data.count);
+  const closed = new Uint8Array(stateCount + 1);
   const edgeValidityCache = avoidanceIndex ? data.edgeValidityByAvoidance : data.edgeValidityByCore;
   const edgeCacheKey = avoidanceIndex || coreIndex;
   let edgeValidity = edgeValidityCache.get(edgeCacheKey);
   if (!edgeValidity) {
-    edgeValidity = new Uint8Array(data.count * DIRECTIONS.length);
+    edgeValidity = new Uint8Array(stateCount);
     edgeValidityCache.set(edgeCacheKey, edgeValidity);
   }
   const heap = new MinHeap();
@@ -418,26 +424,38 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const goalRow = nodeRow(data, goal);
   const goalX = nodeX(data, goalColumn);
   const goalZ = nodeZ(data, goalRow);
-  gScore[start] = 0;
-  heap.push(start, Math.hypot(
+  gScore[startState] = 0;
+  heap.push(startState, Math.hypot(
     nodeX(data, nodeColumn(data, start)) - goalX,
     nodeZ(data, nodeRow(data, start)) - goalZ
   ));
   let expandedNodes = 0;
   const directionOffset = routeSeed % DIRECTIONS.length;
+  const turnCostWeight = 0.65;
 
   while (heap.size) {
-    const current = heap.pop();
-    if (closed[current]) continue;
-    closed[current] = 1;
+    const currentState = heap.pop();
+    if (closed[currentState]) continue;
+    closed[currentState] = 1;
     expandedNodes++;
     if (expandedNodes > data.config.maximumSearchExpansions) {
       throw new WorldRoutePlanningError('SEARCH_BUDGET_EXCEEDED',
         'Geographic corridor search exceeded its configured expansion budget.',
         { expandedNodes, maximumSearchExpansions: data.config.maximumSearchExpansions });
     }
+    const current = currentState === startState
+      ? start
+      : Math.floor(currentState / DIRECTIONS.length);
+    const incomingDirection = currentState === startState
+      ? -1
+      : currentState % DIRECTIONS.length;
     if (current === goal) {
-      return { indices: reconstructPath(parent, goal), expandedNodes, startNode: start, endNode: goal };
+      return {
+        indices: reconstructPath(parent, currentState, startState, start),
+        expandedNodes,
+        startNode: start,
+        endNode: goal
+      };
     }
     const currentColumn = nodeColumn(data, current);
     const currentRow = nodeRow(data, current);
@@ -450,7 +468,8 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       const row = currentRow + dz;
       if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) continue;
       const next = row * data.columns + column;
-      if (closed[next] || !isNodeValid(data, next, coreIndex)) continue;
+      const nextState = next * DIRECTIONS.length + directionIndex;
+      if (closed[nextState] || !isNodeValid(data, next, coreIndex)) continue;
       if (dx !== 0 && dz !== 0) {
         const horizontal = currentRow * data.columns + column;
         const vertical = row * data.columns + currentColumn;
@@ -461,7 +480,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       const moveX = nextX - currentX;
       const moveZ = nextZ - currentZ;
       const moveLength = Math.hypot(moveX, moveZ);
-      if (current === start && startTangent &&
+      if (currentState === startState && startTangent &&
           (moveX * startTangent.x + moveZ * startTangent.z) / moveLength < MINIMUM_PORTAL_HEADING_DOT) {
         continue;
       }
@@ -483,7 +502,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
           coreIndex,
           avoidanceIndex,
           {
-            distanceFromStartMeters: routeDistance[current],
+            distanceFromStartMeters: routeDistance[currentState],
             distanceToGoalMeters: Math.hypot(goalX - nextX, goalZ - nextZ)
           }
         );
@@ -491,14 +510,25 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
         edgeValidity[edgeOffset] = edgeState;
       }
       if (edgeState !== 1) continue;
-      const distance = Math.hypot(nextX - currentX, nextZ - currentZ);
-      const tentative = gScore[current] + segmentCost(data, current, next, distance, routeIntent, viaContext);
-      if (tentative >= gScore[next]) continue;
-      parent[next] = current;
-      gScore[next] = tentative;
-      routeDistance[next] = routeDistance[current] + distance;
+      const distance = moveLength;
+      let turnPenalty = 0;
+      if (incomingDirection >= 0) {
+        const [previousDx, previousDz] = DIRECTIONS[incomingDirection];
+        const previousLength = Math.hypot(previousDx, previousDz);
+        const directionDot = Math.max(-1, Math.min(1,
+          (previousDx * dx + previousDz * dz) / (previousLength * Math.hypot(dx, dz))
+        ));
+        turnPenalty = distance * turnCostWeight * (1 - directionDot);
+      }
+      const tentative = gScore[currentState] +
+        segmentCost(data, current, next, distance, routeIntent, viaContext) +
+        turnPenalty;
+      if (tentative >= gScore[nextState]) continue;
+      parent[nextState] = currentState;
+      gScore[nextState] = tentative;
+      routeDistance[nextState] = routeDistance[currentState] + distance;
       const heuristic = Math.hypot(goalX - nextX, goalZ - nextZ);
-      heap.push(next, tentative + heuristic);
+      heap.push(nextState, tentative + heuristic);
     }
   }
   throw new WorldRoutePlanningError('NO_FEASIBLE_CORRIDOR',
