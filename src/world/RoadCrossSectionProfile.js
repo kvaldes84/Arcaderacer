@@ -1,4 +1,5 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const ROAD_CROSS_SECTION_DATA = new WeakMap();
 
 export class RoadCrossSectionProfile {
   constructor({
@@ -22,8 +23,8 @@ export class RoadCrossSectionProfile {
     if (!Array.isArray(points) || points.length < 2) {
       throw new TypeError('Road cross-section profilePoints requires at least two [lateral, height] points.');
     }
-    this.lateral = new Float64Array(points.length);
-    this.height = new Float64Array(points.length);
+    const lateral = new Float64Array(points.length);
+    const height = new Float64Array(points.length);
     for (let i = 0; i < points.length; i++) {
       const point = points[i];
       if (!Array.isArray(point) || point.length < 2 ||
@@ -33,12 +34,12 @@ export class RoadCrossSectionProfile {
       if (i > 0 && point[0] <= points[i - 1][0]) {
         throw new RangeError('Road cross-section lateral points must be strictly increasing.');
       }
-      this.lateral[i] = point[0];
-      this.height[i] = point[1];
+      lateral[i] = point[0];
+      height[i] = point[1];
     }
     const tolerance = 1e-6;
-    if (this.lateral[0] > -halfExtent + tolerance ||
-        this.lateral[this.lateral.length - 1] < halfExtent - tolerance) {
+    if (lateral[0] > -halfExtent + tolerance ||
+        lateral[lateral.length - 1] < halfExtent - tolerance) {
       throw new RangeError('Road cross-section profile must cover the full road and shoulder width.');
     }
     this.roadWidth = roadWidth;
@@ -46,14 +47,16 @@ export class RoadCrossSectionProfile {
     this.surfaceThickness = surfaceThickness;
     this.name = String(name);
     this.pointCount = points.length;
+    ROAD_CROSS_SECTION_DATA.set(this, { lateral, height });
     Object.freeze(this);
   }
 
   findSegment(lateral) {
+    const { lateral: coordinates } = ROAD_CROSS_SECTION_DATA.get(this);
     let low = 0, high = this.pointCount - 1;
     while (low + 1 < high) {
       const middle = (low + high) >>> 1;
-      if (this.lateral[middle] <= lateral) low = middle;
+      if (coordinates[middle] <= lateral) low = middle;
       else high = middle;
     }
     return low;
@@ -61,28 +64,30 @@ export class RoadCrossSectionProfile {
 
   sampleHeight(lateral) {
     if (!Number.isFinite(lateral)) throw new TypeError('Road cross-section lateral coordinate must be finite.');
-    const min = this.lateral[0], max = this.lateral[this.pointCount - 1];
+    const { lateral: coordinates, height } = ROAD_CROSS_SECTION_DATA.get(this);
+    const min = coordinates[0], max = coordinates[this.pointCount - 1];
     const clamped = clamp(lateral, min, max);
     const index = this.findSegment(clamped);
-    const span = this.lateral[index + 1] - this.lateral[index];
-    const blend = span > 0 ? (clamped - this.lateral[index]) / span : 0;
-    return this.height[index] + (this.height[index + 1] - this.height[index]) * blend;
+    const span = coordinates[index + 1] - coordinates[index];
+    const blend = span > 0 ? (clamped - coordinates[index]) / span : 0;
+    return height[index] + (height[index + 1] - height[index]) * blend;
   }
 
   sampleSlope(lateral) {
     if (!Number.isFinite(lateral)) throw new TypeError('Road cross-section lateral coordinate must be finite.');
-    if (lateral < this.lateral[0] || lateral > this.lateral[this.pointCount - 1]) return 0;
+    const { lateral: coordinates, height } = ROAD_CROSS_SECTION_DATA.get(this);
+    if (lateral < coordinates[0] || lateral > coordinates[this.pointCount - 1]) return 0;
     const index = this.findSegment(lateral);
-    const atKnot = Math.abs(lateral - this.lateral[index]) <= 1e-9;
+    const atKnot = Math.abs(lateral - coordinates[index]) <= 1e-9;
     if (atKnot && index > 0) {
-      const leftSlope = (this.height[index] - this.height[index - 1]) /
-        (this.lateral[index] - this.lateral[index - 1]);
-      const rightSlope = (this.height[index + 1] - this.height[index]) /
-        (this.lateral[index + 1] - this.lateral[index]);
+      const leftSlope = (height[index] - height[index - 1]) /
+        (coordinates[index] - coordinates[index - 1]);
+      const rightSlope = (height[index + 1] - height[index]) /
+        (coordinates[index + 1] - coordinates[index]);
       return (leftSlope + rightSlope) * 0.5;
     }
-    return (this.height[index + 1] - this.height[index]) /
-      (this.lateral[index + 1] - this.lateral[index]);
+    return (height[index + 1] - height[index]) /
+      (coordinates[index + 1] - coordinates[index]);
   }
 }
 
