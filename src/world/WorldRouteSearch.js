@@ -331,7 +331,12 @@ function samplePoint(data, x, z, coreIndex) {
 
 function lineOfSight(data, a, b, coreIndex) {
   const distance = Math.hypot(b.x - a.x, b.z - a.z);
-  const steps = Math.max(1, Math.ceil(distance / (data.config.planningCellSizeMeters * 0.5)));
+  const validationStep = Math.min(
+    data.config.planningCellSizeMeters * 0.5,
+    data.config.routeSampleSpacingMeters,
+    data.config.frameSampleSpacingMeters
+  );
+  const steps = Math.max(1, Math.ceil(distance / validationStep));
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const fields = data.sampler.sample(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, data.sampleScratch);
