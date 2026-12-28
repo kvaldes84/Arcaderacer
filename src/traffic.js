@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth } from './config.js';
 import { createTrafficVehicle, animateCar } from './vehicles.js';
-import { roadX, roadY } from './track.js';
+import { roadX, sampleRoadFrame, sampleRoadPoint } from './track.js';
 import { Physics } from './physics.js';
 import { NpcDriver } from './ai/NpcDriver.js';
 
@@ -31,6 +31,8 @@ export class Traffic {
       halfWidth: CONFIG.TIME.CAR_WIDTH / 2
     };
     this.contactAt = new Map();
+    this.roadFrameScratch = {};
+    this.roadPointScratch = {};
 
     for (let i = 0; i < CONFIG.TRAFFIC.COUNT; i++) {
       const vehicleSpec = getTrafficVehicleSpec(i);
@@ -225,14 +227,15 @@ export class Traffic {
         }
       }
 
-      car.model.position.set(
-        roadX(car.z) + car.lane,
-        roadY(car.z) + car.model.userData.rootGroundOffset,
-        car.z
+      const frame = sampleRoadFrame(car.z, this.roadFrameScratch);
+      const point = sampleRoadPoint(car.z, car.lane, car.model.userData.rootGroundOffset, this.roadPointScratch);
+      car.model.position.set(point.x, point.y, point.z);
+      car.model.rotation.set(
+        -Math.atan(frame.grade),
+        frame.heading + car.physics.steer * 0.07 + car.physics.spin * 0.08,
+        frame.bankRadians,
+        'YXZ'
       );
-      car.model.rotation.y = (roadX(car.z + 2) - roadX(car.z - 2)) / 4 +
-        car.physics.steer * 0.07 + car.physics.spin * 0.08;
-      car.model.rotation.x = -(roadY(car.z + 1) - roadY(car.z - 1)) / 2;
       animateCar(car.model, car.speed, car.physics.steer, dt);
     }
   }
@@ -246,10 +249,15 @@ export class Traffic {
         continue;
       }
       model.visible = true;
-      model.position.set(roadX(record.z) + record.lane, roadY(record.z) + model.userData.rootGroundOffset, record.z);
-      model.rotation.y = (roadX(record.z + 2) - roadX(record.z - 2)) / 4 +
-        (record.physics?.steer || 0) * 0.07 + (record.physics?.spin || 0) * 0.08;
-      model.rotation.x = -(roadY(record.z + 1) - roadY(record.z - 1)) / 2;
+      const frame = sampleRoadFrame(record.z, this.roadFrameScratch);
+      const point = sampleRoadPoint(record.z, record.lane, model.userData.rootGroundOffset, this.roadPointScratch);
+      model.position.set(point.x, point.y, point.z);
+      model.rotation.set(
+        -Math.atan(frame.grade),
+        frame.heading + (record.physics?.steer || 0) * 0.07 + (record.physics?.spin || 0) * 0.08,
+        frame.bankRadians,
+        'YXZ'
+      );
       animateCar(model, record.speed, record.physics?.steer || 0, dt);
     }
   }
