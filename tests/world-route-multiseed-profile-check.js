@@ -160,31 +160,63 @@ for (const testCase of cases) {
       status: 'rejected',
       failureCode: code,
       failureMessage: error.message,
-      failureDetails: Object.freeze((error.details?.failures || []).map(failure => Object.freeze({
-        order: failure.order ?? failure.details?.regionOrder ?? null,
-        stage: failure.stage,
-        id: failure.id,
-        code: failure.code,
-        message: failure.message,
-        expandedNodes: failure.details?.expandedNodes ?? null,
-        maximumSearchExpansions: failure.details?.maximumSearchExpansions ?? null,
-        intersectionCount: failure.details?.intersectionAudit?.crossingCount ?? null,
-        intersectionTouchCount: failure.details?.intersectionAudit?.touchCount ?? null,
-        overlapPairCount: failure.details?.intersectionAudit?.overlapPairCount ?? null,
-        overlapLengthMeters: failure.details?.intersectionAudit?.overlapLengthMeters ?? null,
-        conflictCount: failure.details?.intersectionAudit?.conflictCount ?? null,
-        intersectionExamples: failure.details?.intersectionAudit?.examples?.slice(0, 5) ?? [],
-        reusedDirectedConnectorCount: failure.details?.reusedDirectedConnectorCount ?? null,
-        reroutedConnectorCount: failure.details?.reroutedConnectorCount ?? null,
-        portalAttempts: failure.details?.portalAttempts?.map(attempt => ({
-          axisIndex: attempt.axisIndex,
-          axisAngleRadians: attempt.axisAngleRadians,
-          code: attempt.code,
-          roadLengthMeters: attempt.roadLengthMeters,
-          requiredLengthMeters: attempt.requiredLengthMeters,
-          expandedNodes: attempt.details?.expandedNodes
-        })) ?? []
-      }))),
+      failureDetails: Object.freeze([
+        ...(error.details?.failures || []).map(failure => ({
+          order: failure.order ?? failure.details?.regionOrder ?? null,
+          stage: failure.stage,
+          id: failure.id,
+          code: failure.code,
+          message: failure.message,
+          expandedNodes: failure.details?.expandedNodes ?? null,
+          maximumSearchExpansions: failure.details?.maximumSearchExpansions ?? null,
+          intersectionCount: failure.details?.intersectionAudit?.crossingCount ?? null,
+          intersectionTouchCount: failure.details?.intersectionAudit?.touchCount ?? null,
+          overlapPairCount: failure.details?.intersectionAudit?.overlapPairCount ?? null,
+          overlapLengthMeters: failure.details?.intersectionAudit?.overlapLengthMeters ?? null,
+          conflictCount: failure.details?.intersectionAudit?.conflictCount ?? null,
+          intersectionExamples: failure.details?.intersectionAudit?.examples?.slice(0, 5) ?? [],
+          portalAttempts: failure.details?.portalAttempts?.map(attempt => ({
+            axisIndex: attempt.axisIndex,
+            axisAngleRadians: attempt.axisAngleRadians,
+            code: attempt.code,
+            roadLengthMeters: attempt.roadLengthMeters,
+            requiredLengthMeters: attempt.requiredLengthMeters,
+            expandedNodes: attempt.details?.expandedNodes
+          })) ?? []
+        })),
+        ...(error.details?.rejectedCycleCandidates || []).map(candidate => ({
+          order: candidate.order,
+          expandedNodes: candidate.expandedNodes,
+          rejectedTopologyAttempts: candidate.rejectedTopologyAttempts,
+          reusedDirectedConnectorCount: candidate.reusedDirectedConnectorCount,
+          reroutedConnectorCount: candidate.reroutedConnectorCount,
+          failures: (candidate.failures || []).map(failure => ({
+            id: failure.id,
+            code: failure.code,
+            message: failure.message,
+            topologyRejectedExpandedNodes: failure.details?.topologyRejectedExpandedNodes ?? null,
+            attempts: (failure.details?.attempts || []).map(attempt => ({
+              attempt: attempt.attempt,
+              routeSeed: attempt.routeSeed,
+              code: attempt.code,
+              message: attempt.message,
+              expandedNodes: attempt.expandedNodes ?? attempt.details?.expandedNodes ?? null,
+              maximumSearchExpansions: attempt.details?.maximumSearchExpansions ?? null,
+              selfConflictCount: attempt.selfAudit?.conflictCount ?? null,
+              coreConflicts: (attempt.coreConflicts || []).map(item => ({
+                coreId: item.coreId,
+                conflictCount: item.audit.conflictCount,
+                examples: item.audit.examples?.slice(0, 5) ?? []
+              })),
+              connectorConflicts: (attempt.connectorConflicts || []).map(item => ({
+                pairId: item.pairId,
+                conflictCount: item.audit.conflictCount,
+                examples: item.audit.examples?.slice(0, 5) ?? []
+              }))
+            }))
+          }))
+        }))
+      ]),
       totalElapsedMs: performance.now() - startedAt,
       memoryDeltaBytes: Object.freeze({
         heapUsed: process.memoryUsage().heapUsed - memoryBefore.heapUsed,
