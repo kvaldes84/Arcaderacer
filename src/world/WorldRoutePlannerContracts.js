@@ -94,12 +94,14 @@ export function createWorldRoutePlannerConfig({
   routeSampleSpacingMeters,
   heatRequirement = createCupHeatRequirement(),
   minimumWaterClearanceMeters,
+  minimumLandMask,
   minimumRoadSuitability,
   minimumRegionWeight,
   maximumTerrainSlope,
   maximumSustainedGrade,
   maximumExceptionalGrade,
   maximumExceptionalGradeDistanceMeters,
+  maximumSearchExpansions,
   allowBridges
 } = {}) {
   requirePositive(planningCellSizeMeters, 'Route planning cell size');
@@ -112,6 +114,7 @@ export function createWorldRoutePlannerConfig({
     throw new RangeError('Minimum water clearance must be finite and non-negative.');
   }
   for (const [value, label] of [
+    [minimumLandMask, 'Minimum land mask'],
     [minimumRoadSuitability, 'Minimum road suitability'],
     [minimumRegionWeight, 'Minimum region weight']
   ]) {
@@ -129,6 +132,9 @@ export function createWorldRoutePlannerConfig({
       maximumExceptionalGradeDistanceMeters < 0) {
     throw new RangeError('Exceptional-grade distance must be finite and non-negative.');
   }
+  if (!Number.isInteger(maximumSearchExpansions) || maximumSearchExpansions < 1) {
+    throw new RangeError('Maximum search expansions must be a positive integer.');
+  }
   if (typeof allowBridges !== 'boolean') throw new TypeError('allowBridges must be explicitly configured as boolean.');
   return Object.freeze({
     plannerVersion: WORLD_ROUTE_PLANNER_VERSION,
@@ -136,12 +142,14 @@ export function createWorldRoutePlannerConfig({
     routeSampleSpacingMeters,
     heatRequirement: normalizedHeatRequirement,
     minimumWaterClearanceMeters,
+    minimumLandMask,
     minimumRoadSuitability,
     minimumRegionWeight,
     maximumTerrainSlope,
     maximumSustainedGrade,
     maximumExceptionalGrade,
     maximumExceptionalGradeDistanceMeters,
+    maximumSearchExpansions,
     allowBridges
   });
 }
