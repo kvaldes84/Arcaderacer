@@ -13,6 +13,7 @@ const DIRECTIONS = Object.freeze([
 ]);
 const OPPOSITE_DIRECTION_INDEX = Object.freeze([7, 6, 5, 4, 3, 2, 1, 0]);
 const MAXIMUM_SHORTCUT_NODE_SPAN = 12;
+const MINIMUM_PORTAL_HEADING_DOT = 0;
 
 export class WorldRoutePlanningError extends Error {
   constructor(code, message, details = {}) {
@@ -269,7 +270,17 @@ function reconstructPath(parent, endIndex) {
   return path;
 }
 
-function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed) {
+function normalizeHorizontalTangent(tangent, label) {
+  if (tangent === null || tangent === undefined) return null;
+  if (!tangent || !Number.isFinite(tangent.x) || !Number.isFinite(tangent.z)) {
+    throw new TypeError(label + ' must contain finite horizontal components.');
+  }
+  const magnitude = Math.hypot(tangent.x, tangent.z);
+  if (magnitude < 1e-8) throw new RangeError(label + ' must have non-zero horizontal length.');
+  return Object.freeze({ x: tangent.x / magnitude, z: tangent.z / magnitude });
+}
+
+function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent) {
   const start = nearestValidNode(data, startPoint, coreIndex);
   const goal = nearestValidNode(data, endPoint, coreIndex);
   const gScore = new Float64Array(data.count);
@@ -328,6 +339,17 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       }
       const nextX = nodeX(data, column);
       const nextZ = nodeZ(data, row);
+      const moveX = nextX - currentX;
+      const moveZ = nextZ - currentZ;
+      const moveLength = Math.hypot(moveX, moveZ);
+      if (current === start && startTangent &&
+          (moveX * startTangent.x + moveZ * startTangent.z) / moveLength < MINIMUM_PORTAL_HEADING_DOT) {
+        continue;
+      }
+      if (next === goal && endTangent &&
+          (moveX * endTangent.x + moveZ * endTangent.z) / moveLength < MINIMUM_PORTAL_HEADING_DOT) {
+        continue;
+      }
       const edgeOffset = current * DIRECTIONS.length + directionIndex;
       let edgeState = edgeValidity[edgeOffset];
       if (edgeState === 0) {
@@ -609,6 +631,8 @@ export class WorldRouteSearch {
     regionId = null,
     routeIntent = null,
     intermediateRegions = null,
+    startTangent = null,
+    endTangent = null,
     routeSeed
   } = {}) {
     const data = WORLD_ROUTE_SEARCH_DATA.get(this);
@@ -619,6 +643,8 @@ export class WorldRouteSearch {
     }
     finitePoint(start, 'Corridor start');
     finitePoint(end, 'Corridor end');
+    const normalizedStartTangent = normalizeHorizontalTangent(startTangent, 'Corridor start tangent');
+    const normalizedEndTangent = normalizeHorizontalTangent(endTangent, 'Corridor end tangent');
     if (start.x < data.bounds.minX || start.x > data.bounds.maxX ||
         start.z < data.bounds.minZ || start.z > data.bounds.maxZ ||
         end.x < data.bounds.minX || end.x > data.bounds.maxX ||
@@ -650,7 +676,7 @@ export class WorldRouteSearch {
         ...(normalizedIntent || {}),
         gradePenaltyExponent
       });
-      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed);
+      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent);
       totalExpandedNodes += search.expandedNodes;
       const rawPath = simplifyPath(data, search.indices, coreIndex);
       // Engineer the vertical road profile at the same density used by the final
@@ -739,6 +765,8 @@ export class WorldRouteSearch {
         simplifiedPointCount: rawPath.length,
         outputSampleCount: sampled.points.length,
         profileSampleSpacingMeters,
+        startTangent: normalizedStartTangent,
+        endTangent: normalizedEndTangent,
         gridNodeCount: data.count,
         traversableNodeCount: data.validNodeCount
       })
