@@ -6,7 +6,8 @@ import {
   createCupRouteRequest,
   createRouteCapacityReport,
   createWorldRoutePlannerConfig,
-  enumerateEndlessCycleCandidates
+  enumerateEndlessCycleCandidates,
+  validateWorldRoutePlannerConfig
 } from '../src/world/WorldRoutePlannerContracts.js';
 
 const bounds = Object.freeze({ minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 });
@@ -44,7 +45,7 @@ assert.equal(config.turnCostWeight, 0.2);
 assert.deepEqual(config.heatRequirement, heat);
 assert.throws(() => createWorldRoutePlannerConfig({ ...config, turnCostWeight: -0.01 }), /Turn cost weight/);
 assert.throws(() => createWorldRoutePlannerConfig({ ...config, turnCostWeight: 2.01 }), /Turn cost weight/);
-assert.throws(() => createWorldRoutePlannerConfig({ ...config, plannerVersion: 1 }), /Unsupported or missing world route planner version/);
+assert.throws(() => validateWorldRoutePlannerConfig({ ...config, plannerVersion: 1 }), /Unsupported or missing world route planner version/);
 const { minimumRoadSeparationMeters: _ignoredSeparation, ...configWithoutRoadSeparation } = config;
 assert.throws(
   () => createWorldRoutePlannerConfig(configWithoutRoadSeparation),
