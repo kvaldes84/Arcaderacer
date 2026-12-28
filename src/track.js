@@ -770,7 +770,14 @@ export class Track {
       coastRecedeMeters: routeIntent.shorelineRecessionMeters ?? 0,
       regions: transition.profile.regions
     });
-    this.geographicJourney = { startDistance, endDistance, shorelineX };
+    const shorelineTail = routeIntent.shorelineRecessionTailMeters ?? 0;
+    const coastVisibilityTail = routeIntent.coastVisibilityTailMeters ?? shorelineTail;
+    this.geographicJourney = {
+      startDistance, endDistance, shorelineX,
+      terrainReleaseDistance: endDistance + shorelineTail,
+      coastVisibilityEndDistance: endDistance + coastVisibilityTail,
+      releaseDistance: endDistance + Math.max(shorelineTail, coastVisibilityTail)
+    };
     this.environmentScenery?.setGeographicJourney({
       worldPlan, field: this.geographicField, shorelineX, startDistance, endDistance,
       coastVisibilityEndDistance: this.geographicJourney.coastVisibilityEndDistance
