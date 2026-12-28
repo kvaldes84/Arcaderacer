@@ -145,6 +145,96 @@ try {
   assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->0'],
     'all five Endless environment handoffs should complete in the real browser');
 
+  // Exercise the actual Coast → Desert geographic field, anchored coastline,
+  // world-space landmarks, and automatic lifecycle release in WebGL browser context.
+  const geographicJourneySmoke = await page.evaluate(async () => {
+    const [THREE, trackModule, worldModule, configModule, pathModule] = await Promise.all([
+      import('/vendor/three.module.js'),
+      import('/src/track.js'),
+      import('/src/world/WorldPlan.js'),
+      import('/src/config.js'),
+      import('/src/road/RoadPatternPath.js')
+    ]);
+    const activePath = pathModule.getActiveRoadPatternPath();
+    if (!activePath) throw new Error('Endless road path must be active before geographic journey smoke testing');
+    const { Track, roadX } = trackModule;
+    const { WorldPlan } = worldModule;
+    const { CONFIG } = configModule;
+    const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
+    const plan = new WorldPlan({
+      seed: activePath.seed,
+      environmentOrder: CONFIG.ENVIRONMENTS.map(environment => environment.prop),
+      environmentSpan
+    });
+    const profile = plan.getTransitionAt(environmentSpan).profile;
+    const startDistance = environmentSpan - profile.lengthMeters / 2;
+    const endDistance = environmentSpan + profile.lengthMeters / 2;
+    const shorelineX = roadX(startDistance) -
+      (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+    const scene = new THREE.Scene();
+    const track = new Track(scene);
+    track.setFixedEnvironment(null);
+    track.setGeographicJourney({
+      worldPlan: plan, shorelineX, startDistance, endDistance, seed: activePath.seed
+    });
+    track.reset(0);
+    track.update(startDistance);
+    const entry = {
+      activeEnvironment: track.environmentScenery.activeIndex,
+      fieldActive: !!track.geographicField,
+      coastVisible: track.environmentScenery.coastline.group.visible,
+      desertCompositionVisible: track.environmentScenery.desertComposition.group.visible,
+      landmarkCount: track.environmentScenery.geographicLandmarks.landmarks.size,
+      landmarkRootVisible: track.environmentScenery.geographicLandmarks.root.visible,
+      shorelineEntryError: Math.abs(track.geographicField.getShorelineX(startDistance) - shorelineX),
+      terrainVertexCount: track.ground.geometry.attributes.position.count,
+      terrainHasSpatialColors: !!track.ground.geometry.attributes.color
+    };
+    track.update(endDistance + 601);
+    const afterCoastRecession = {
+      fieldReleased: track.geographicField === null,
+      planRetained: track.worldPlan === plan,
+      coastHidden: !track.environmentScenery.coastline.group.visible,
+      desertStillActive: track.environmentScenery.desertComposition.group.visible,
+      landmarksStillVisible: track.environmentScenery.geographicLandmarks.root.visible
+    };
+    track.update(endDistance + 2201);
+    const afterLandmarkPass = !track.environmentScenery.geographicLandmarks.root.visible;
+    track.environmentScenery.dispose();
+    return {
+      entry, afterCoastRecession, afterLandmarkPass,
+      routeOffsets: [
+        plan.getRouteOffsetAt(startDistance),
+        plan.getRouteOffsetAt((startDistance + endDistance) * 0.5),
+        plan.getRouteOffsetAt(endDistance)
+      ]
+    };
+  });
+  assert.equal(geographicJourneySmoke.entry.activeEnvironment, 1,
+    'the Coast → Desert corridor should enter the destination scenery profile');
+  assert.equal(geographicJourneySmoke.entry.fieldActive, true,
+    'the geographic field should be active during the first transition');
+  assert.equal(geographicJourneySmoke.entry.coastVisible, true,
+    'the anchored outgoing coastline should remain visible during the journey');
+  assert.equal(geographicJourneySmoke.entry.desertCompositionVisible, true,
+    'the destination composition should be introduced during the journey');
+  assert.equal(geographicJourneySmoke.entry.landmarkCount, 3,
+    'the transition should create its three catalog-driven world landmarks');
+  assert.equal(geographicJourneySmoke.entry.landmarkRootVisible, true);
+  assert.ok(geographicJourneySmoke.entry.shorelineEntryError < 1e-6,
+    'the coastline should align exactly with the shared shoreline field at journey entry');
+  assert.ok(geographicJourneySmoke.entry.terrainVertexCount > 8000 &&
+    geographicJourneySmoke.entry.terrainHasSpatialColors,
+  'the geographic terrain should use a subdivided, spatially colored ground surface');
+  assert.deepEqual(geographicJourneySmoke.routeOffsets.map(value => Math.round(value)),
+    [0, 90, 180], 'the inland route sweep should be smooth and return to its designed end offset');
+  assert.deepEqual(geographicJourneySmoke.afterCoastRecession, {
+    fieldReleased: true, planRetained: true, coastHidden: true,
+    desertStillActive: true, landmarksStillVisible: true
+  }, 'the coastline field should release only after receding while the destination and landmarks persist');
+  assert.equal(geographicJourneySmoke.afterLandmarkPass, true,
+    'world-space landmarks should retire after the player has passed them');
+
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'resume',
