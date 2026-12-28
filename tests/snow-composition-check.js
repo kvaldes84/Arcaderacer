@@ -200,7 +200,7 @@ const firstGroundStation = composition.weather.distance + firstGroundParticle.zO
 const firstGroundPoint = road(firstGroundStation, firstGroundParticle.lateral);
 const firstGroundMatrix = new THREE.Matrix4();
 composition.weather.groundMesh.getMatrixAt(firstGroundParticle.index, firstGroundMatrix);
-const expectedGroundLift = .055 + composition.weather.strength * .16;
+const expectedGroundLift = CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 + .018 + .055 + composition.weather.strength * .16;
 assert.ok(Math.abs(firstGroundMatrix.elements[12] -
   (firstGroundPoint.x + firstGroundPoint.upX * expectedGroundLift)) < 1e-4 &&
   Math.abs(firstGroundMatrix.elements[13] -
