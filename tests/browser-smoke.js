@@ -189,8 +189,11 @@ try {
       coastHorizonVisible: track.environmentScenery.horizonProfiles[0].visible,
       desertHorizonVisible: track.environmentScenery.horizonProfiles[1].visible,
       shorelineEntryError: Math.abs(track.geographicField.getShorelineX(startDistance) - shorelineX),
-      terrainVertexCount: track.ground.geometry.attributes.position.count,
-      terrainHasSpatialColors: !!track.ground.geometry.attributes.color
+      geographicTerrainVisible: track.geographicGround.visible,
+      legacyGroundHidden: !track.ground.visible,
+      terrainVertexCount: track.geographicGround.geometry.attributes.position.count,
+      terrainHasSpatialColors: !!track.geographicGround.geometry.attributes.color,
+      baseGroundVertexCount: track.ground.geometry.attributes.position.count
     };
     track.update(endDistance + 1201);
     const afterCoastRecession = {
@@ -198,6 +201,8 @@ try {
       planRetained: track.worldPlan === plan,
       coastHidden: !track.environmentScenery.coastline.group.visible,
       desertStillActive: track.environmentScenery.desertComposition.group.visible,
+      geographicTerrainHidden: !track.geographicGround.visible,
+      legacyGroundRestored: track.ground.visible,
       landmarksStillVisible: track.environmentScenery.geographicLandmarks.root.visible
     };
     track.update(endDistance + 2501);
@@ -228,14 +233,18 @@ try {
     'the destination horizon should emerge behind the receding coastal horizon');
   assert.ok(geographicJourneySmoke.entry.shorelineEntryError < 1e-6,
     'the coastline should align exactly with the shared shoreline field at journey entry');
+  assert.equal(geographicJourneySmoke.entry.geographicTerrainVisible, true);
+  assert.equal(geographicJourneySmoke.entry.legacyGroundHidden, true);
   assert.ok(geographicJourneySmoke.entry.terrainVertexCount > 8000 &&
-    geographicJourneySmoke.entry.terrainHasSpatialColors,
+    geographicJourneySmoke.entry.terrainHasSpatialColors &&
+    geographicJourneySmoke.entry.baseGroundVertexCount < 300,
   'the geographic terrain should use a subdivided, spatially colored ground surface');
   assert.deepEqual(geographicJourneySmoke.routeOffsets.map(value => Math.round(value)),
     [0, 90, 180], 'the inland route sweep should be smooth and return to its designed end offset');
   assert.deepEqual(geographicJourneySmoke.afterCoastRecession, {
     fieldReleased: true, planRetained: true, coastHidden: true,
-    desertStillActive: true, landmarksStillVisible: true
+    desertStillActive: true, geographicTerrainHidden: true,
+    legacyGroundRestored: true, landmarksStillVisible: true
   }, 'the coastline field should release only after receding while the destination and landmarks persist');
   assert.equal(geographicJourneySmoke.afterLandmarkPass, true,
     'world-space landmarks should retire after the player has passed them');
