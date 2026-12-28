@@ -370,3 +370,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Source validation and App/game validation, including Playwright Chromium Cup smoke, passed on code revision `52034f422a2565d90fc852fc1571b986e195550f` (runs `52289211115` and `52289211083`). Subsequent commits are documentation-only; a final confirmation run is queued on the current documentation head.
 - Prepared an immutable preview snapshot from the validated code commit: `https://rawcdn.githack.com/kvaldes84/Arcaderacer/52034f422a2565d90fc852fc1571b986e195550f/index.html`. This uses a third-party read-only GitHub-file proxy; it does not modify GitHub Pages, use Cloudflare APIs, or change production.
 - Stage 3 now pauses only for the required user visual gate. No merge, production deployment or activation of a non-Z geographic route has occurred.
+
+
+### Stage 3 camera framing correction — visual review follow-up (2026-12-28)
+
+- User visual review confirmed smooth running across all environments and identified the chase camera as more zoomed out than the previous presentation.
+- Audit found two framing regressions introduced by the road-frame migration: longitudinal camera position was damped (so at speed the camera trailed farther behind the player), and camera/target vertical anchors were sampled at different route stations rather than preserving the legacy player-relative elevation.
+- Corrected the camera to preserve immediate longitudinal tracking, keep its height anchored to the player's current road elevation, and keep the look target at current-road elevation plus the existing forest-grade anticipation. Horizontal follow offset still aligns with route heading; road-frame camera up/bank behavior and original FOV/follow-distance settings are retained.
+- Added pure framing math in `src/world/ChaseCameraFraming.js`, unit coverage in `tests/chase-camera-framing-check.js`, and integrated the test into `npm test`. Updated the road-pattern camera regression to verify mountain anticipation, player-relative height and immediate longitudinal tracking.
+- Full Source validation passed on code revision `569b03eed1da4350c83de0a7ade5fad288780b65` (run `52292033293`). Full App/game regression and Playwright Chromium Cup smoke passed on the same revision (run `52292033177`).
+- The revised camera is ready for one focused user visual check. No production deployment or merge has occurred.
