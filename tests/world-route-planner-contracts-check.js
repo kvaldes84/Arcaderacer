@@ -43,6 +43,21 @@ assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
   minimumRoadSuitability: 1.1
 }), /between zero and one/);
+assert.throws(() => createWorldRoutePlannerConfig({
+  planningCellSizeMeters: 100, routeSampleSpacingMeters: 50
+}), /Minimum water clearance/);
+assert.throws(() => createWorldRoutePlannerConfig({
+  planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
+  minimumWaterClearanceMeters: 10,
+  minimumRoadSuitability: .2,
+  minimumRegionWeight: .5,
+  maximumTerrainSlope: .18,
+  maximumSustainedGrade: .08,
+  maximumExceptionalGrade: .12,
+  maximumExceptionalGradeDistanceMeters: 100,
+  allowBridges: false,
+  heatRequirement: { ...heat, markerProgressionMeters: NaN }
+}), /totals do not match/);
 
 let orderedTriples = 0;
 for (const a of WORLD_REGION_IDS) for (const b of WORLD_REGION_IDS) for (const c of WORLD_REGION_IDS) {
