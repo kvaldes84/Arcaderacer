@@ -1250,6 +1250,7 @@ export class WorldRouteSearch {
     endTangent = null,
     avoidPaths = [],
     avoidanceIndex: suppliedAvoidanceIndex = null,
+    diagnoseSelfIntersections = false,
     routeSeed
   } = {}) {
     const data = WORLD_ROUTE_SEARCH_DATA.get(this);
@@ -1457,11 +1458,13 @@ export class WorldRouteSearch {
     const { search, rawPath, simplifiedPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent, turnCostWeight } = selected;
     // Diagnostic-only stage audits identify whether a self-crossing originates
     // in the grid path, shortcut simplification, or curvature fitting.
-    const pathStageSelfIntersections = Object.freeze({
-      raw: measureWorldRouteSelfIntersections(rawPath, { cellSizeMeters: 250, maximumExamples: 3 }),
-      simplified: measureWorldRouteSelfIntersections(simplifiedPath, { cellSizeMeters: 250, maximumExamples: 3 }),
-      fitted: measureWorldRouteSelfIntersections(geometry.points, { cellSizeMeters: 250, maximumExamples: 3 })
-    });
+    const pathStageSelfIntersections = diagnoseSelfIntersections
+      ? Object.freeze({
+          raw: measureWorldRouteSelfIntersections(rawPath, { cellSizeMeters: 250, maximumExamples: 3 }),
+          simplified: measureWorldRouteSelfIntersections(simplifiedPath, { cellSizeMeters: 250, maximumExamples: 3 }),
+          fitted: measureWorldRouteSelfIntersections(geometry.points, { cellSizeMeters: 250, maximumExamples: 3 })
+        })
+      : null;
     return Object.freeze({
       schemaVersion: 1,
       plannerVersion: data.config.plannerVersion,
