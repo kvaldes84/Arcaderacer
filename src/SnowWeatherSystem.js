@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 
 const GROUND_DRIFT_COUNT = 36;
+const SNOW_DRIFT_SURFACE_TOP_OFFSET = CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 + .018;
 const ROAD_FRAME_COMPONENTS = Object.freeze([
   'tangentX', 'tangentY', 'tangentZ',
   'lateralX', 'lateralY', 'lateralZ',
@@ -455,7 +456,7 @@ export class SnowWeatherSystem {
       }
       const z = distance + particle.zOffset;
       const point = this.sampleRoadPoint(z, particle.lateral, this.pointScratch);
-      const lift = .055 + strength * .16;
+      const lift = SNOW_DRIFT_SURFACE_TOP_OFFSET + .055 + strength * .16;
       this.dummy.position.set(
         point.x + point.upX * lift,
         point.y + point.upY * lift,
