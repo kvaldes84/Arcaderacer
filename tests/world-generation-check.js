@@ -7,12 +7,13 @@ import {
 import {
   WORLD_COORDINATE_SYSTEM,
   getMacroCellAddress,
+  getMacroCellBounds,
   getMacroCellKey,
   normalizedWorldPoint,
   validateWorldBounds
 } from '../src/world/WorldCoordinates.js';
 import { deriveWorldSeed, createWorldRng, normalizeWorldSeed } from '../src/world/WorldSeed.js';
-import { WorldFieldSampler, sampleWorldFields } from '../src/world/WorldFieldSampler.js';
+import { WORLD_GEOLOGY_IDS, WorldFieldSampler, sampleWorldFields } from '../src/world/WorldFieldSampler.js';
 import { validateWorldDescriptor } from '../src/world/WorldDescriptorValidator.js';
 import { getWorldGeographicConnection, validateWorldGeographyGraph } from '../src/world/WorldGeographyGraph.js';
 
@@ -60,8 +61,14 @@ for (const region of world.regions) {
   assert.ok(sample.moisture >= 0 && sample.moisture <= 1);
   assert.ok(sample.aridity >= 0 && sample.aridity <= 1);
   assert.ok(sample.roadSuitability >= 0 && sample.roadSuitability <= 1);
+  assert.ok(sample.windExposure >= 0 && sample.windExposure <= 1);
+  assert.ok(sample.vegetationSuitability >= 0 && sample.vegetationSuitability <= 1);
+  assert.ok(sample.terrainRoughness >= 0 && sample.terrainRoughness <= 1);
   assert.ok(sample.regionWeights instanceof Float32Array);
   assert.equal(sample.regionWeights.length, WORLD_REGION_IDS.length);
+  assert.ok(sample.geologyWeights instanceof Float32Array);
+  assert.equal(sample.geologyWeights.length, WORLD_GEOLOGY_IDS.length);
+  for (const value of sample.geologyWeights) assert.ok(value >= 0 && value <= 1);
   const total = sample.regionWeights.reduce((sum, value) => sum + value, 0) + sample.transitionWeight;
   assert.ok(Math.abs(total - 1) < 1e-5, region.id + ' region and transition influences normalize');
 }
@@ -107,6 +114,10 @@ for (let i = 0; i < WORLD_REGION_IDS.length; i++) {
 
 const address = getMacroCellAddress(-19800, -24700, bounds, 256);
 assert.equal(getMacroCellKey(address), '0:1');
+assert.deepEqual(getMacroCellBounds(address, bounds, 256), {
+  minX: -20000, maxX: -19744, minZ: -25000, maxZ: -24744, width: 256, height: 256
+});
+assert.equal(getMacroCellBounds({ column: 999, row: 999 }, bounds, 256), null);
 assert.deepEqual(getMacroCellAddress(-20001, -25001, bounds, 256), { column: -1, row: -1 });
 assert.throws(() => getMacroCellAddress(0, 0, bounds, 0), RangeError);
 assert.throws(() => validateWorldBounds({ minX: 1, maxX: 1, minZ: 0, maxZ: 1 }), RangeError);
