@@ -1,0 +1,188 @@
+import { getWorldGeographicConnection } from './WorldGeographyGraph.js';
+import { validateWorldDescriptor } from './WorldDescriptorValidator.js';
+import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
+import { WORLD_REGION_IDS } from './WorldSchema.js';
+import {
+  createRouteCapacityReport,
+  enumerateEndlessCycleCandidates
+} from './WorldRoutePlannerContracts.js';
+import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
+
+function createCorePortals(region, insetFraction) {
+  const footprint = region.footprint;
+  const rotation = footprint.rotationRadians || 0;
+  let axisX, axisZ, majorRadius;
+  if (footprint.radiusX >= footprint.radiusZ) {
+    axisX = Math.cos(rotation);
+    axisZ = -Math.sin(rotation);
+    majorRadius = footprint.radiusX;
+  } else {
+    axisX = Math.sin(rotation);
+    axisZ = Math.cos(rotation);
+    majorRadius = footprint.radiusZ;
+  }
+  const offset = majorRadius * insetFraction;
+  const center = region.core;
+  return Object.freeze({
+    entry: Object.freeze({ x: center.x - axisX * offset, z: center.z - axisZ * offset }),
+    exit: Object.freeze({ x: center.x + axisX * offset, z: center.z + axisZ * offset })
+  });
+}
+
+function coreIntent(regionId) {
+  const intents = {
+    coast: 'coastal-highway-and-headland',
+    city: 'urban-arterial-and-boulevard',
+    desert: 'southern-desert-highway-and-canyon',
+    forest: 'forested-mountain-ascent-and-descent',
+    snow: 'alpine-pass-and-summit-road'
+  };
+  return Object.freeze({ landformIntent: intents[regionId] });
+}
+
+function freezeFailures(failures) {
+  return Object.freeze(failures.map(item => Object.freeze({
+    stage: item.stage,
+    id: item.id,
+    code: item.code,
+    message: item.message,
+    details: Object.freeze({ ...(item.details || {}) })
+  })));
+}
+
+export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
+  const validation = validateWorldDescriptor(world);
+  if (!validation.valid) {
+    throw new WorldRoutePlanningError('INVALID_WORLD_DESCRIPTOR',
+      'The route planner rejected an invalid geographic world descriptor.',
+      { errors: validation.errors });
+  }
+  const seed = normalizeWorldSeed(routeSeed ?? world.seed);
+  const search = new WorldRouteSearch(world, config);
+  const coreCorridors = {};
+  const failures = [];
+
+  for (const regionId of WORLD_REGION_IDS) {
+    const region = world.regions.find(item => item.id === regionId);
+    const portals = createCorePortals(region, config.corePortalInsetFraction);
+    try {
+      const corridor = search.planCorridor({
+        id: 'core:' + regionId,
+        from: regionId + ':entry',
+        to: regionId + ':exit',
+        start: portals.entry,
+        end: portals.exit,
+        regionId,
+        routeIntent: coreIntent(regionId),
+        routeSeed: deriveWorldSeed(seed, 'route.core-corridor', regionId)
+      });
+      coreCorridors[regionId] = Object.freeze({
+        regionId,
+        entryPortal: corridor.points[0],
+        exitPortal: corridor.points[corridor.points.length - 1],
+        corridor
+      });
+    } catch (error) {
+      failures.push({
+        stage: 'core',
+        id: regionId,
+        code: error.code || 'CORE_ROUTE_FAILED',
+        message: error.message,
+        details: error.details || {}
+      });
+    }
+  }
+
+  if (failures.length) {
+    throw new WorldRoutePlanningError('CORE_NETWORK_REJECTED',
+      'One or more required environment cores could not produce a feasible continuous corridor.',
+      { failures: freezeFailures(failures) });
+  }
+
+  const connectorsByPair = {};
+  for (const from of WORLD_REGION_IDS) {
+    for (const to of WORLD_REGION_IDS) {
+      if (from === to) continue;
+      const connection = getWorldGeographicConnection(from, to);
+      if (!connection) {
+        failures.push({
+          stage: 'connector',
+          id: from + '>' + to,
+          code: 'MISSING_GEOGRAPHIC_EDGE',
+          message: 'No directed geographic connector is registered.',
+          details: {}
+        });
+        continue;
+      }
+      const start = coreCorridors[from].exitPortal;
+      const end = coreCorridors[to].entryPortal;
+      const pairId = from + '>' + to;
+      try {
+        connectorsByPair[pairId] = search.planCorridor({
+          id: 'connector:' + pairId,
+          from,
+          to,
+          start,
+          end,
+          routeIntent: connection,
+          intermediateRegions: connection.via,
+          routeSeed: deriveWorldSeed(seed, 'route.connector-corridor', from, to)
+        });
+      } catch (error) {
+        failures.push({
+          stage: 'connector',
+          id: pairId,
+          code: error.code || 'CONNECTOR_FAILED',
+          message: error.message,
+          details: error.details || {}
+        });
+      }
+    }
+  }
+
+  if (failures.length) {
+    throw new WorldRoutePlanningError('CONNECTOR_NETWORK_REJECTED',
+      'One or more directed geographic connectors could not produce a feasible corridor.',
+      { failures: freezeFailures(failures) });
+  }
+
+  const coreLengthsByRegion = Object.fromEntries(WORLD_REGION_IDS.map(id => [
+    id, coreCorridors[id].corridor.lengthMeters
+  ]));
+  const connectorLengthsByPair = Object.fromEntries(Object.entries(connectorsByPair).map(([id, corridor]) => [
+    id, corridor.lengthMeters
+  ]));
+  const capacityReport = createRouteCapacityReport({
+    requiredCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters,
+    coreLengthsByRegion,
+    connectorLengthsByPair
+  });
+  if (!capacityReport.accepted) {
+    throw new WorldRoutePlanningError('CUP_CORE_CAPACITY_REJECTED',
+      'The generated world cannot host the full active Cup heat distance in every required environment core.',
+      { capacityReport });
+  }
+
+  const endlessCycleCandidates = enumerateEndlessCycleCandidates({ world, routeSeed: seed });
+  const totalCoreLengthMeters = WORLD_REGION_IDS.reduce((sum, id) => sum + coreLengthsByRegion[id], 0);
+  const totalConnectorLengthMeters = Object.values(connectorsByPair)
+    .reduce((sum, corridor) => sum + corridor.lengthMeters, 0);
+  return Object.freeze({
+    schemaVersion: 1,
+    plannerVersion: config.plannerVersion,
+    worldId: world.worldId,
+    routeSeed: seed,
+    coreCorridors: Object.freeze(coreCorridors),
+    connectorsByPair: Object.freeze(connectorsByPair),
+    endlessCycleCandidates,
+    capacityReport,
+    summary: Object.freeze({
+      coreCorridorCount: WORLD_REGION_IDS.length,
+      directedConnectorCount: Object.keys(connectorsByPair).length,
+      totalCoreLengthMeters,
+      totalDirectedConnectorLengthMeters: totalConnectorLengthMeters,
+      requiredCupCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters,
+      endlessCycleCandidateCount: endlessCycleCandidates.length
+    })
+  });
+}
