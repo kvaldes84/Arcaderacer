@@ -397,7 +397,7 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Current Cup minimum is derived from five markers × 1,609.34 m = 8,046.70 m; lead-in/runout are separate explicit values. No map bounds, tile dimensions, planning resolution, curvature radius or production feasibility limit is silently selected.
 - Planner feasibility thresholds are required configuration inputs; route sample spacing may not be coarser than the supplied search-cell resolution. These are route-planning parameters, not renderer tile sizes.
 - Added `tests/world-route-planner-contracts-check.js` and registered it in `npm test`. Coverage includes all 60 ordered Cup triples, 12 unique Endless cycle candidates, deterministic ordering, heat capacity, undersized-region rejection and invalid configuration.
-- Stage 4A implementation is in progress and awaits branch CI. Spatial path search, corridor geometry, core path generation and loop assembly have not yet been implemented.
+- Stage 4A contracts and deterministic route-request tests are implemented. Stage 4B spatial search/core/Cup transfer planning and Stage 4C isolated Endless cycle assembly are now implemented in the current branch; current-head validation and Stage 4D profiling remain in progress.
 
 
 ### Stage 4B — Spatial core/connector network implementation (2026-12-28)
