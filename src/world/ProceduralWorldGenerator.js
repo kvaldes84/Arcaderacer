@@ -1,10 +1,10 @@
 import { createWorldRng, deriveWorldSeed, normalizeWorldSeed, WORLD_SEED_HASH_VERSION } from './WorldSeed.js';
 import { validateWorldBounds, worldPointFromNormalized } from './WorldCoordinates.js';
 import { WORLD_GEOGRAPHIC_CONNECTIONS, WORLD_GEOGRAPHY_GRAPH_VERSION } from './WorldGeographyGraph.js';
+import { WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from './WorldSchema.js';
 
 export const WORLD_GENERATOR_VERSION = 1;
-export const WORLD_SCHEMA_VERSION = 1;
-export const WORLD_REGION_IDS = Object.freeze(['coast', 'city', 'desert', 'forest', 'snow']);
+export { WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from './WorldSchema.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
