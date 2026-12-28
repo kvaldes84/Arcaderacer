@@ -1,4 +1,4 @@
-const region = (id, affinity, elevation, ground, vegetation, geology, exposure = 'sheltered') =>
+const region = (id, affinity, elevation, ground, vegetation, geology, exposure = 'sheltered', spatialBand = null) =>
   Object.freeze({
     id,
     environmentAffinity: Object.freeze({ ...affinity }),
@@ -6,18 +6,19 @@ const region = (id, affinity, elevation, ground, vegetation, geology, exposure =
     groundFamily: ground,
     vegetationFamily: vegetation,
     geologyFamily: geology,
-    windExposure: exposure
+    windExposure: exposure,
+    spatialBand: spatialBand ? Object.freeze({ ...spatialBand }) : null
   });
 
 export const GEOGRAPHIC_REGION_CATALOG = Object.freeze({
-  'coast-core': region('coast-core', { coast: 1 }, [0, 35], 'coastal-sand-and-soil', 'coastal-scrub', 'coastal-sedimentary', 'exposed'),
+  'coast-core': region('coast-core', { coast: 1 }, [0, 35], 'coastal-sand-and-soil', 'coastal-scrub', 'coastal-sedimentary', 'exposed', { key: 'coast', minInland: -10000, maxInland: 12, fadeIn: 0, fadeOut: 180 }),
   'desert-core': region('desert-core', { desert: 1 }, [30, 260], 'arid-soil', 'xeric-scrub', 'weathered-sandstone', 'exposed'),
   'forest-core': region('forest-core', { forest: 1 }, [80, 620], 'forest-loam', 'mixed-conifer', 'mountain-rock', 'variable'),
   'city-core': region('city-core', { city: 1 }, [0, 180], 'urban-hardscape', 'urban-planting', 'urban-substrate', 'sheltered'),
   'snow-core': region('snow-core', { snow: 1 }, [650, 2200], 'snow-and-exposed-rock', 'subalpine-conifer', 'alpine-rock', 'exposed'),
-  'inland-coastal-hills': region('inland-coastal-hills', { coast: 0.62, desert: 0.38 }, [15, 180], 'sandy-loam', 'coastal-scrub-and-grass', 'coastal-sedimentary', 'exposed'),
-  'dry-foothills': region('dry-foothills', { desert: 0.68, forest: 0.32 }, [40, 260], 'dry-loam', 'dry-grass-and-scrub', 'weathered-rock', 'exposed'),
-  'arid-upland': region('arid-upland', { desert: 1 }, [80, 420], 'arid-soil', 'sparse-xeric-scrub', 'mesa-and-sandstone', 'exposed'),
+  'inland-coastal-hills': region('inland-coastal-hills', { coast: 0.62, desert: 0.38 }, [15, 180], 'sandy-loam', 'coastal-scrub-and-grass', 'coastal-sedimentary', 'exposed', { key: 'inlandHill', minInland: 20, maxInland: 230, fadeIn: 120, fadeOut: 170 }),
+  'dry-foothills': region('dry-foothills', { desert: 0.68, forest: 0.32 }, [40, 260], 'dry-loam', 'dry-grass-and-scrub', 'weathered-rock', 'exposed', { key: 'dryFoothill', minInland: 160, maxInland: 470, fadeIn: 150, fadeOut: 170 }),
+  'arid-upland': region('arid-upland', { desert: 1 }, [80, 420], 'arid-soil', 'sparse-xeric-scrub', 'mesa-and-sandstone', 'exposed', { key: 'desert', minInland: 350, maxInland: 10000, fadeIn: 220, fadeOut: 0 }),
   'open-upland': region('open-upland', { desert: 0.66, forest: 0.34 }, [100, 480], 'stony-loam', 'sparse-grass', 'upland-rock', 'exposed'),
   'dry-grassland': region('dry-grassland', { desert: 0.38, forest: 0.62 }, [120, 560], 'grassland-loam', 'dry-grass-and-young-trees', 'weathered-upland-rock', 'variable'),
   'wooded-foothills': region('wooded-foothills', { forest: 1 }, [180, 850], 'forest-loam', 'young-conifer-and-deciduous', 'foothill-rock', 'variable'),
