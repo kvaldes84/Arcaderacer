@@ -150,13 +150,44 @@ export class RoadFrameTable {
     const blend = end > start ? clamp((pathStation - start) / (end - start), 0, 1) : 0;
     const a3 = index * 3, b3 = (index + 1) * 3;
 
-    const x = lerp(data.positions[a3], data.positions[b3], blend);
-    const y = lerp(data.positions[a3 + 1], data.positions[b3 + 1], blend);
-    const z = lerp(data.positions[a3 + 2], data.positions[b3 + 2], blend);
+    const span = end - start;
+    const t2 = blend * blend, t3 = t2 * blend;
+    const h00 = 2 * t3 - 3 * t2 + 1;
+    const h10 = t3 - 2 * t2 + blend;
+    const h01 = -2 * t3 + 3 * t2;
+    const h11 = t3 - t2;
+    const dh00 = (6 * t2 - 6 * blend) / span;
+    const dh10 = 3 * t2 - 4 * blend + 1;
+    const dh01 = (-6 * t2 + 6 * blend) / span;
+    const dh11 = 3 * t2 - 2 * blend;
+
+    // Cubic Hermite interpolation keeps centerline position C1-continuous
+    // and makes the sampled tangent the derivative of that same centerline.
+    const x = h00 * data.positions[a3] +
+      h10 * span * data.tangents[a3] +
+      h01 * data.positions[b3] +
+      h11 * span * data.tangents[b3];
+    const y = h00 * data.positions[a3 + 1] +
+      h10 * span * data.tangents[a3 + 1] +
+      h01 * data.positions[b3 + 1] +
+      h11 * span * data.tangents[b3 + 1];
+    const z = h00 * data.positions[a3 + 2] +
+      h10 * span * data.tangents[a3 + 2] +
+      h01 * data.positions[b3 + 2] +
+      h11 * span * data.tangents[b3 + 2];
     normalize3(
-      lerp(data.tangents[a3], data.tangents[b3], blend),
-      lerp(data.tangents[a3 + 1], data.tangents[b3 + 1], blend),
-      lerp(data.tangents[a3 + 2], data.tangents[b3 + 2], blend),
+      dh00 * data.positions[a3] +
+        dh10 * data.tangents[a3] +
+        dh01 * data.positions[b3] +
+        dh11 * data.tangents[b3],
+      dh00 * data.positions[a3 + 1] +
+        dh10 * data.tangents[a3 + 1] +
+        dh01 * data.positions[b3 + 1] +
+        dh11 * data.tangents[b3 + 1],
+      dh00 * data.positions[a3 + 2] +
+        dh10 * data.tangents[a3 + 2] +
+        dh01 * data.positions[b3 + 2] +
+        dh11 * data.tangents[b3 + 2],
       out
     );
     const tangentX = out.x, tangentY = out.y, tangentZ = out.z;
