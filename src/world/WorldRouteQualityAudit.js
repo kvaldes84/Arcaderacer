@@ -170,3 +170,138 @@ export function measureWorldRouteSelfIntersections(points, {
     closedLoop
   });
 }
+
+function cumulativeStations(points) {
+  const stations = new Float64Array(points.length);
+  for (let index = 1; index < points.length; index++) {
+    const supplied = points[index].station;
+    stations[index] = Number.isFinite(supplied)
+      ? supplied
+      : stations[index - 1] + Math.hypot(
+          points[index].x - points[index - 1].x,
+          points[index].z - points[index - 1].z
+        );
+  }
+  return stations;
+}
+
+/**
+ * Measures geometric conflicts between two distinct open route polylines.
+ * Endpoint exclusion distances allow a connector to meet its own source and
+ * destination core corridors inside the engineered join envelope.
+ */
+export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints, {
+  cellSizeMeters = 250,
+  firstIgnoreStartDistanceMeters = 0,
+  firstIgnoreEndDistanceMeters = 0,
+  secondIgnoreStartDistanceMeters = 0,
+  secondIgnoreEndDistanceMeters = 0,
+  maximumExamples = 20
+} = {}) {
+  for (const [points, label] of [[firstPoints, 'First'], [secondPoints, 'Second']]) {
+    if (!Array.isArray(points) || points.length < 2) {
+      throw new TypeError(label + ' route polyline requires at least two points.');
+    }
+    for (const point of points) {
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) {
+        throw new TypeError(label + ' route polyline points must have finite XZ coordinates.');
+      }
+    }
+  }
+  for (const [value, label] of [
+    [cellSizeMeters, 'Cell size'],
+    [firstIgnoreStartDistanceMeters, 'First start exclusion'],
+    [firstIgnoreEndDistanceMeters, 'First end exclusion'],
+    [secondIgnoreStartDistanceMeters, 'Second start exclusion'],
+    [secondIgnoreEndDistanceMeters, 'Second end exclusion']
+  ]) {
+    if (!Number.isFinite(value) || (label === 'Cell size' ? value <= 0 : value < 0)) {
+      throw new RangeError('Route pair intersection ' + label + ' is invalid.');
+    }
+  }
+  if (!Number.isInteger(maximumExamples) || maximumExamples < 0) {
+    throw new RangeError('Route pair intersection example limit is invalid.');
+  }
+
+  const firstStations = cumulativeStations(firstPoints);
+  const secondStations = cumulativeStations(secondPoints);
+  const firstLength = firstStations[firstStations.length - 1];
+  const secondLength = secondStations[secondStations.length - 1];
+  const buckets = new Map();
+  for (let index = 0; index < secondPoints.length - 1; index++) {
+    const stationStart = secondStations[index];
+    const stationEnd = secondStations[index + 1];
+    if (stationEnd <= secondIgnoreStartDistanceMeters ||
+        stationStart >= secondLength - secondIgnoreEndDistanceMeters) continue;
+    const a = secondPoints[index], b = secondPoints[index + 1];
+    const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
+    const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
+    const minCellZ = Math.floor(Math.min(a.z, b.z) / cellSizeMeters);
+    const maxCellZ = Math.floor(Math.max(a.z, b.z) / cellSizeMeters);
+    for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+      for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
+        const key = cellX + ':' + cellZ;
+        let bucket = buckets.get(key);
+        if (!bucket) buckets.set(key, bucket = []);
+        bucket.push(index);
+      }
+    }
+  }
+
+  const examples = [];
+  const uniqueCrossings = new Set();
+  const uniqueTouches = new Set();
+  let overlapPairCount = 0;
+  let overlapLengthMeters = 0;
+  for (let index = 0; index < firstPoints.length - 1; index++) {
+    const stationStart = firstStations[index];
+    const stationEnd = firstStations[index + 1];
+    if (stationEnd <= firstIgnoreStartDistanceMeters ||
+        stationStart >= firstLength - firstIgnoreEndDistanceMeters) continue;
+    const a = firstPoints[index], b = firstPoints[index + 1];
+    const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
+    const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
+    const minCellZ = Math.floor(Math.min(a.z, b.z) / cellSizeMeters);
+    const maxCellZ = Math.floor(Math.max(a.z, b.z) / cellSizeMeters);
+    const candidates = new Set();
+    for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+      for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
+        const bucket = buckets.get(cellX + ':' + cellZ);
+        if (bucket) for (const other of bucket) candidates.add(other);
+      }
+    }
+    for (const other of candidates) {
+      const c = secondPoints[other], d = secondPoints[other + 1];
+      const intersection = classifySegmentIntersection(a, b, c, d);
+      if (!intersection) continue;
+      if (intersection.type === 'crossing') uniqueCrossings.add(locationKey(intersection.position));
+      else if (intersection.type === 'touch') uniqueTouches.add(locationKey(intersection.position));
+      else {
+        overlapPairCount++;
+        overlapLengthMeters += intersection.overlapLengthMeters;
+      }
+      if (examples.length < maximumExamples) {
+        examples.push(Object.freeze({
+          type: intersection.type,
+          firstSegmentIndex: index,
+          secondSegmentIndex: other,
+          firstStationMeters: firstStations[index],
+          secondStationMeters: secondStations[other],
+          position: intersection.position,
+          overlapLengthMeters: intersection.overlapLengthMeters
+        }));
+      }
+    }
+  }
+  const crossingCount = uniqueCrossings.size;
+  const touchCount = uniqueTouches.size;
+  return Object.freeze({
+    crossingCount,
+    touchCount,
+    overlapPairCount,
+    overlapLengthMeters,
+    conflictCount: crossingCount + touchCount + overlapPairCount,
+    examples: Object.freeze(examples),
+    cellSizeMeters
+  });
+}
