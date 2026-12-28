@@ -153,10 +153,17 @@ export function fitWorldRoadVerticalAlignment(points, {
   const edgeCount = count - 1;
   let previousGrade = null;
   let previousDistance = null;
+  let firstGrade = null;
+  let firstDistance = null;
+  let lastGrade = null;
+  let lastDistance = null;
   for (let i = 0; i < edgeCount; i++) {
     const next = i + 1;
     const distance = points[next].station - points[i].station;
     const grade = (profile[next] - profile[i]) / Math.max(1e-9, distance);
+    if (firstGrade === null) { firstGrade = grade; firstDistance = distance; }
+    lastGrade = grade;
+    lastDistance = distance;
     if (previousGrade !== null) {
       const interval = (previousDistance + distance) * 0.5;
       maximumGradeChangePer100m = Math.max(
@@ -166,6 +173,13 @@ export function fitWorldRoadVerticalAlignment(points, {
     }
     previousGrade = grade;
     previousDistance = distance;
+  }
+  if (closedLoop && firstGrade !== null && lastGrade !== null) {
+    const seamInterval = (firstDistance + lastDistance) * 0.5;
+    maximumGradeChangePer100m = Math.max(
+      maximumGradeChangePer100m,
+      Math.abs(firstGrade - lastGrade) * 100 / Math.max(1e-9, seamInterval)
+    );
   }
 
   if (maximumVerticalDeviationMetersObserved > maximumVerticalDeviationMeters + 1e-6) {
