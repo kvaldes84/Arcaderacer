@@ -38,6 +38,7 @@ assert.equal(loop.intersectionAudit.conflictCount, 0, 'accepted Endless loop mus
 assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
 assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
+assert.ok(loop.metrics.maximumHorizontalCurvaturePerMeter <= config.maximumHorizontalCurvaturePerMeter * 1.05, 'assembled loop curvature must remain within the corridor acceptance envelope');
 assert.equal(network.endlessCycleCandidates.length, 1);
 assert.equal(network.summary.endlessCycleCandidateCount, 12);
 assert.equal(loop.candidateCount, 12);
