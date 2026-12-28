@@ -13,7 +13,7 @@ const DIRECTIONS = Object.freeze([
 ]);
 const OPPOSITE_DIRECTION_INDEX = Object.freeze([7, 6, 5, 4, 3, 2, 1, 0]);
 const MAXIMUM_SHORTCUT_NODE_SPAN = 12;
-const MINIMUM_PORTAL_HEADING_DOT = 0;
+const MINIMUM_PORTAL_HEADING_DOT = Math.SQRT1_2; // Maximum 45-degree portal mismatch before blending.
 
 export class WorldRoutePlanningError extends Error {
   constructor(code, message, details = {}) {
