@@ -110,6 +110,9 @@ const FLAKE_VERTEX_SHADER = [
 ].join('\n');
 
 const FLAKE_FRAGMENT_SHADER = [
+  '#include <common>',
+  '#include <tonemapping_pars_fragment>',
+  '#include <colorspace_pars_fragment>',
   'uniform sampler2D uFlakeAtlas;',
   'uniform vec3 uTint;',
   'varying vec2 vUv;',
@@ -136,6 +139,9 @@ const GROUND_VERTEX_SHADER = [
 ].join('\n');
 
 const GROUND_FRAGMENT_SHADER = [
+  '#include <common>',
+  '#include <tonemapping_pars_fragment>',
+  '#include <colorspace_pars_fragment>',
   'uniform float uTime;',
   'uniform float uOpacity;',
   'uniform float uGust;',
