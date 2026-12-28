@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
 import { planWorldRouteNetwork } from '../src/world/WorldRouteNetworkPlanner.js';
+import { resolveWorldCupRoutePath, resolveWorldRouteTransferPath } from '../src/world/WorldRoutePathResolver.js';
 
 const bounds = Object.freeze({ minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 });
 const world = generateWorldDescriptor({ seed: 87231, bounds });
@@ -27,8 +28,12 @@ const config = createWorldRoutePlannerConfig({
 const network = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
 assert.equal(network.worldId, world.worldId);
 assert.equal(network.summary.coreCorridorCount, 5);
-assert.equal(network.summary.directedConnectorCount, 20);
+assert.equal(network.summary.directedConnectorCount, 5);
+assert.equal(network.summary.logicalDirectedPairCount, 20);
 assert.equal(network.summary.endlessCycleCandidateCount, 12);
+assert.equal(network.endlessCycleCandidates.length, 1);
+assert.equal(network.canonicalRegionOrder.length, 5);
+assert.equal(Object.keys(network.routePathsByPair).length, 20);
 assert.ok(network.summary.totalSearchExpandedNodes > 0);
 assert.ok(network.summary.maximumGradePenaltyExponent >= 2 && network.summary.maximumGradePenaltyExponent <= 6);
 assert.ok(network.summary.maximumRoadGrade <= config.maximumExceptionalGrade + 1e-6);
@@ -52,6 +57,30 @@ for (const [regionId, core] of Object.entries(network.coreCorridors)) {
   assert.deepEqual(core.entryPortal, core.corridor.points[0]);
   assert.deepEqual(core.exitPortal, core.corridor.points[core.corridor.points.length - 1]);
 }
+
+for (const [pairId, transfer] of Object.entries(network.routePathsByPair)) {
+  const [from, to] = pairId.split('>');
+  const resolved = resolveWorldRouteTransferPath(network, from, to);
+  assert.equal(transfer.from, from);
+  assert.equal(transfer.to, to);
+  assert.equal(resolved.sections.length, transfer.sectionIds.length);
+  assert.ok(resolved.routeLengthMeters > 0);
+  assert.deepEqual(resolved.intermediateRegions, transfer.intermediateRegions);
+}
+let orderedCupTriples = 0;
+for (const a of Object.keys(network.coreCorridors)) {
+  for (const b of Object.keys(network.coreCorridors)) {
+    for (const c of Object.keys(network.coreCorridors)) {
+      if (a === b || a === c || b === c) continue;
+      const cupRoute = resolveWorldCupRoutePath(network, [a, b, c]);
+      assert.deepEqual(cupRoute.regionOrder, [a, b, c]);
+      assert.equal(cupRoute.transfers.length, 2);
+      assert.ok(cupRoute.totalTransferLengthMeters > 0);
+      orderedCupTriples++;
+    }
+  }
+}
+assert.equal(orderedCupTriples, 60);
 
 for (const [pairId, corridor] of Object.entries(network.connectorsByPair)) {
   const [from, to] = pairId.split('>');
