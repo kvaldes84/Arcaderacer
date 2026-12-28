@@ -33,12 +33,20 @@ const corridorRequest = {
   to: 'city',
   start: coast.core,
   end: city.core,
-  routeIntent: { landformIntent: 'coastal-plain-to-urban-basin', elevationTrend: 'low-and-gently-rolling' },
+  routeIntent: {
+    landformIntent: 'coastal-plain-to-arid-upland',
+    elevationTrend: 'gentle-rise-then-open-lowland',
+    climateTrend: 'warmer-and-drier',
+    via: ['inland-coastal-hills', 'dry-foothills', 'arid-upland']
+  },
   routeSeed: 991
 };
 const corridor = search.planCorridor(corridorRequest);
 assert.equal(corridor.worldId, world.worldId);
 assert.equal(corridor.id, corridorRequest.id);
+assert.deepEqual(corridor.intermediateRegions, corridorRequest.routeIntent.via);
+assert.ok(Number.isFinite(corridor.metrics.minimumTemperatureC));
+assert.ok(Number.isFinite(corridor.metrics.maximumMoisture));
 assert.equal(corridor.points.length, corridor.search.outputSampleCount);
 assert.ok(corridor.points.length > 2);
 assert.ok(corridor.lengthMeters > Math.hypot(
