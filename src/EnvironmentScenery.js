@@ -1062,7 +1062,7 @@ export class EnvironmentScenery {
     this.transitionState = null;
   }
 
-  setTransition(fromIndex, toIndex, progress, distance = this.distance) {
+  setTransition(fromIndex, toIndex, progress, distance = this.distance, weatherMotion = null) {
     if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
         fromIndex < 0 || toIndex < 0 ||
         fromIndex >= this.environments.length || toIndex >= this.environments.length ||
@@ -1076,8 +1076,13 @@ export class EnvironmentScenery {
       return;
     }
     if (this.activeIndex !== toIndex) {
+      // Snow may have been inactive for an entire environment cycle. Re-anchor
+      // its camera-relative particle field before either side of the handoff.
+      if (fromIndex === 4 && this.activeIndex === fromIndex) {
+        this.snowComposition.weather.reset(distance, weatherMotion);
+      }
       this.clearTransition();
-      this.setEnvironment(toIndex, distance);
+      this.setEnvironment(toIndex, distance, weatherMotion);
     }
     const fromRoots = this.getTransitionRoots(fromIndex);
     const toRoots = this.getTransitionRoots(toIndex);
@@ -1094,7 +1099,7 @@ export class EnvironmentScenery {
     }
   }
 
-  setEnvironment(index, distance = this.distance) {
+  setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
     if (nextIndex === this.activeIndex) return;
     this.activeIndex = nextIndex;
@@ -1125,7 +1130,7 @@ export class EnvironmentScenery {
     if (nextIndex === 0) this.updateCoastline(distance, true);
     if (nextIndex === 1) this.desertComposition.reset(distance);
     if (nextIndex === 2) this.forestComposition.reset(distance);
-    if (nextIndex === 4) this.snowComposition.reset(distance);
+    if (nextIndex === 4) this.snowComposition.reset(distance, weatherMotion);
     if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
   }
 
