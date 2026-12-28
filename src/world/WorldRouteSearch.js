@@ -442,8 +442,11 @@ function simplifyPath(data, indices, coreIndex) {
   }));
   const simplified = [raw[0]];
   let anchor = 0;
+  const maximumShortcutNodeSpan = Math.max(2, Math.ceil(
+    (data.config.planningCellSizeMeters * 12) / data.config.planningCellSizeMeters
+  ));
   while (anchor < raw.length - 1) {
-    let candidate = raw.length - 1;
+    let candidate = Math.min(raw.length - 1, anchor + maximumShortcutNodeSpan);
     while (candidate > anchor + 1 && (
       !lineOfSight(data, raw[anchor], raw[candidate], coreIndex) ||
       !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
@@ -723,6 +726,7 @@ export class WorldRouteSearch {
         expandedNodes: search.expandedNodes,
         totalExpandedNodes,
         gradePenaltyExponent,
+        maximumSimplificationSpanMeters: maximumShortcutNodeSpan * data.config.planningCellSizeMeters,
         rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts),
         rawPathNodeCount: search.indices.length,
         simplifiedPointCount: rawPath.length,
