@@ -144,4 +144,7 @@ assert.equal(invalid.valid, false, 'invalid world bounds are rejected');
 const clippedFootprint = structuredClone(world);
 clippedFootprint.regions[0].footprint.radiusX = bounds.maxX - bounds.minX;
 assert.equal(validateWorldDescriptor(clippedFootprint).valid, false, 'region footprints cannot extend outside the world bounds');
+const invalidTopology = structuredClone(world);
+invalidTopology.topology.requiredRegionIds = ['coast', 'city'];
+assert.equal(validateWorldDescriptor(invalidTopology).valid, false, 'required world topology cannot omit environments');
 console.log('Procedural world generation checks passed.');
