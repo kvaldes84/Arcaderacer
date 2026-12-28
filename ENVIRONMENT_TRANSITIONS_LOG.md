@@ -33,7 +33,7 @@ Replace the abrupt three-mile Endless environment switch with a continuous, dist
 - `tests/environment-transition-controller-check.js`: transition boundaries, smoothstep endpoints/midpoint, wraparound, fixed-environment behavior and invalid inputs.
 - `tests/environment-transition-scenery-check.js`: outgoing/incoming layer visibility, opacity, depth-write restoration, cleanup, reset, all five directed environment handoffs, and Snow shader opacity.
 - Both checks are included in the main `npm test` script.
-- Chromium browser smoke constructs the real Track and EnvironmentScenery systems and exercises the midpoint and completion of all five directional handoffs using the active Endless road-pattern provider. Existing desktop/mobile smoke checks continue to cover renderer and Snow shader stability.
+- Chromium browser smoke constructs the real Track and EnvironmentScenery systems and exercises the midpoint and completion of all five directional handoffs using the active Endless road-pattern provider. Unit tests verify the skyline, landscape and roadside stages are deliberately staggered. Existing desktop/mobile smoke checks continue to cover renderer and Snow shader stability.
 
 ## Acceptance gates
 1. Source and full regression suites pass.
