@@ -257,8 +257,9 @@ for (const block of city.cityBlocks.props) {
     const groundAtBlock = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
     const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
     const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
-    assert.ok(Math.abs(worldBottom - groundAtBlock) < 1e-3,
-      'every recycled building instance contacts the ground plane at its own road distance');
+    const groundError = worldBottom - groundAtBlock;
+    assert.ok(Math.abs(groundError) < 1e-3,
+      `every recycled building instance contacts the ground plane at its own road distance (error=${groundError}, block=${block.z}, side=${sideIndex}, offset=${buildingOffset})`);
     assert.ok(Math.abs(family.geometry.boundingBox.max.y - 1) < 1e-5,
       'building instance height scale represents its complete normalized silhouette height');
   }
