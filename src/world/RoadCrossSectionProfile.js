@@ -73,6 +73,14 @@ export class RoadCrossSectionProfile {
     if (!Number.isFinite(lateral)) throw new TypeError('Road cross-section lateral coordinate must be finite.');
     if (lateral < this.lateral[0] || lateral > this.lateral[this.pointCount - 1]) return 0;
     const index = this.findSegment(lateral);
+    const atKnot = Math.abs(lateral - this.lateral[index]) <= 1e-9;
+    if (atKnot && index > 0) {
+      const leftSlope = (this.height[index] - this.height[index - 1]) /
+        (this.lateral[index] - this.lateral[index - 1]);
+      const rightSlope = (this.height[index + 1] - this.height[index]) /
+        (this.lateral[index + 1] - this.lateral[index]);
+      return (leftSlope + rightSlope) * 0.5;
+    }
     return (this.height[index + 1] - this.height[index]) /
       (this.lateral[index + 1] - this.lateral[index]);
   }
