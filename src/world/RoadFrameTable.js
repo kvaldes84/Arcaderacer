@@ -108,20 +108,73 @@ const ROAD_FRAME_TABLE_DATA = new WeakMap();
 
 export class RoadFrameTable {
   constructor(data) {
+    if (!data || typeof data !== 'object') {
+      throw new TypeError('Road frame table construction requires a data object.');
+    }
+    const sampleCount = data.sampleCount;
+    if (!Number.isInteger(sampleCount) || sampleCount < 2) {
+      throw new RangeError('Road frame table requires at least two samples.');
+    }
+    if (!Number.isFinite(data.endStation) || data.endStation <= 0 ||
+      (data.loopLength !== null &&
+        (!Number.isFinite(data.loopLength) || data.loopLength <= 0 ||
+          Math.abs(data.loopLength - data.endStation) > Math.max(1e-6, data.endStation * 1e-9)))) {
+      throw new RangeError('Road frame table end station and loop length are invalid.');
+    }
+    if (typeof data.frameMode !== 'string' || data.frameMode.length === 0) {
+      throw new TypeError('Road frame table requires a frame mode identifier.');
+    }
     const arrayFields = [
       'stations', 'positions', 'tangents', 'laterals',
       'bankRadians', 'curvatures', 'verticalCurvatures',
       'spatialCurvatures', 'curvatureDerivatives'
     ];
+    const vectorFields = new Set(['positions', 'tangents', 'laterals']);
     const privateData = {};
     for (const field of arrayFields) {
       const source = data[field];
-      if (!ArrayBuffer.isView(source)) {
+      if (!ArrayBuffer.isView(source) || source instanceof DataView) {
         throw new TypeError('Road frame table data field "' + field + '" must be a typed array.');
+      }
+      const expectedLength = sampleCount * (vectorFields.has(field) ? 3 : 1);
+      if (source.length !== expectedLength) {
+        throw new RangeError('Road frame table data field "' + field + '" has an invalid length.');
+      }
+      for (let index = 0; index < source.length; index++) {
+        if (!Number.isFinite(source[index])) {
+          throw new TypeError('Road frame table data field "' + field + '" must contain only finite values.');
+        }
       }
       // Defensive copies keep the published table immutable even if a caller
       // retains and later mutates the arrays supplied to the constructor.
       privateData[field] = new source.constructor(source);
+    }
+    const stations = privateData.stations;
+    if (Math.abs(stations[0]) > 1e-8 ||
+      Math.abs(stations[sampleCount - 1] - data.endStation) > Math.max(1e-6, data.endStation * 1e-9)) {
+      throw new RangeError('Road frame table stations must span zero through endStation.');
+    }
+    for (let index = 1; index < sampleCount; index++) {
+      if (!(stations[index] > stations[index - 1])) {
+        throw new RangeError('Road frame table stations must be strictly increasing.');
+      }
+    }
+    for (let index = 0; index < sampleCount; index++) {
+      const offset = index * 3;
+      const tangentLength = Math.hypot(
+        privateData.tangents[offset], privateData.tangents[offset + 1], privateData.tangents[offset + 2]
+      );
+      const lateralLength = Math.hypot(
+        privateData.laterals[offset], privateData.laterals[offset + 1], privateData.laterals[offset + 2]
+      );
+      const tangentLateralDot = dot3(
+        privateData.tangents[offset], privateData.tangents[offset + 1], privateData.tangents[offset + 2],
+        privateData.laterals[offset], privateData.laterals[offset + 1], privateData.laterals[offset + 2]
+      );
+      if (Math.abs(tangentLength - 1) > 1e-3 || Math.abs(lateralLength - 1) > 1e-3 ||
+        Math.abs(tangentLateralDot) > 1e-3) {
+        throw new RangeError('Road frame table tangent/lateral axes must be normalized and orthogonal.');
+      }
     }
     for (const [key, value] of Object.entries(data)) {
       if (!arrayFields.includes(key) && !ArrayBuffer.isView(value)) this[key] = value;
