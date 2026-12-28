@@ -327,7 +327,7 @@ The framework is not complete until all are true:
 - `src/EnvironmentScenery.js` contains environment-root opacity transitions; coastline geometry is regenerated relative to the current road point, not a persistent global shoreline.
 - `src/ForestTerrain.js` samples terrain from road-relative coordinates.
 - Bump & Jump has dedicated modules under `src/bump-jump/` including its own mountain path and road system.
-- The current test workflow's browser smoke is a Cup smoke test; it does not certify visual quality of geographic Endless transitions.
+- The Playwright browser smoke exercises title/menu navigation, current Endless distance-based transition boundaries, Cup preparation/countdown/results UI, and Bump & Jump launches at desktop/mobile viewports. It does not run complete Cup/Endless/B&J races or certify live visual quality of geographic transitions.
 - PR #203 is open, draft and unmerged. Its Coast → Desert implementation failed the user's live visual acceptance and is not approved for reuse as the solution.
 - The existing world foundation and its tests are useful candidates for retention after review, not a reason to preserve a distance-based architecture.
 
