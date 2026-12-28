@@ -27,7 +27,7 @@ It produces an immutable, versioned `WorldRouteNetwork` containing:
 - named region-core corridors with entry/exit portals, centerline samples, length, elevation/grade statistics and region-dominance evidence;
 - five region-core corridors with four deterministic portal-axis candidates per region, plus up to 20 directed Cup connector alternatives; every selected corridor retains typed transition intent, centerline samples, sampled landscape/elevation profile and feasibility report;
 - a shortest feasible directed transfer path for every ordered region pair, preferring a direct connector and using intermediate core/connector sections only when a direct connector is unavailable or longer;
-- all 12 unique Endless cycle orders, evaluated in deterministic geometric-lower-bound order with cycle-specific connector routing and topology checks;
+- all 12 unique Endless cycle orders enumerated and attempted in deterministic geometric-lower-bound order until the first cycle-specific connector set passes topology checks;
 - a canonical Endless loop assembled from five region cores and a separate five-connector set that is isolated from Cup transfer alternatives;
 - route capacity report and rejection diagnostics;
 - deterministic content/route seed namespaces for downstream micro-road, scenery and encounter systems.
@@ -42,7 +42,7 @@ No Three.js objects, renderer state, UI state or mode lifecycle belongs in this 
 - The directed connector graph is deterministic and geographically feasible. The planner attempts all 20 ordered region transfers; a failed direct corridor may be replaced by a shortest feasible path through valid intermediate connector/core sections.
 - All 20 ordered region pairs and all 60 ordered three-region Cup selections must resolve through the generated directed graph. A direct connector is preferred when it is the shortest feasible transfer; intermediate core sections remain unscored and do not consume the next heat's marker distance.
 - Cup transfer alternatives and the Endless cycle connector set are planned independently. Crossings between inactive Cup alternatives must not invalidate the Endless loop; only the selected Endless cycle's five connectors are subject to its closed-loop topology audit.
-- All 12 unique Endless cycle orders are enumerated and attempted in deterministic lower-bound order. The first cycle with a fully feasible, non-intersecting connector set is passed to the loop assembler, which performs the definitive full-loop join, capacity and seam checks. Rejected cycle reasons are retained in diagnostics.
+- All 12 unique Endless cycle orders are enumerated; candidate connector sets are attempted in deterministic lower-bound order until the first fully feasible, non-intersecting set is found. That selected cycle is passed to the loop assembler for definitive full-loop join, capacity and seam checks. Rejected attempted-cycle reasons are retained in diagnostics.
 - The planner does not implement Cup heat lifecycle or score/marker logic. Those remain later mode-adapter responsibilities.
 
 ### Endless
