@@ -34,6 +34,8 @@ for (const a of WORLD_REGION_IDS) for (const b of WORLD_REGION_IDS) for (const c
   orderedTriples++;
 }
 assert.equal(orderedTriples, 60, 'all 5P3 ordered selections are represented by the geographic adjacency graph');
+assert.ok(!getWorldGeographicConnection('desert', 'snow').via.includes('mountain-descent'), 'desert-to-snow connector uses an ascent profile');
+assert.ok(getWorldGeographicConnection('snow', 'desert').via.includes('mountain-descent'), 'snow-to-desert connector uses a descent profile');
 assert.equal(Object.isFrozen(world), true);
 assert.equal(Object.isFrozen(world.regions), true);
 assert.equal(WORLD_COORDINATE_SYSTEM.upAxis, 'y');
