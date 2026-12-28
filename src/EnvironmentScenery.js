@@ -103,6 +103,46 @@ function hash01(value) {
   return x / 4294967296;
 }
 
+function setTransitionOpacity(root, opacity) {
+  if (!root) return;
+  const amount = THREE.MathUtils.clamp(opacity, 0, 1);
+  root.visible = amount > 0.001;
+  root.traverse(object => {
+    const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
+    for (const material of materials) {
+      material.userData ||= {};
+      let base = material.userData.environmentTransitionBase;
+      if (!base) {
+        base = material.userData.environmentTransitionBase = {
+          opacity: material.opacity,
+          transparent: material.transparent,
+          depthWrite: material.depthWrite,
+          uniformOpacity: Number.isFinite(material.uniforms?.uOpacity?.value)
+            ? material.uniforms.uOpacity.value : null
+        };
+      }
+      if (amount >= 0.999) {
+        material.opacity = base.opacity;
+        material.transparent = base.transparent;
+        material.depthWrite = base.depthWrite;
+        if (base.uniformOpacity !== null && material.uniforms?.uOpacity) {
+          material.uniforms.uOpacity.value = base.uniformOpacity;
+        }
+        material.needsUpdate = true;
+        delete material.userData.environmentTransitionBase;
+        continue;
+      }
+      if (base.uniformOpacity !== null && material.uniforms?.uOpacity) {
+        material.uniforms.uOpacity.value = base.uniformOpacity * amount;
+      }
+      if ('opacity' in material) material.opacity = (base.opacity ?? 1) * amount;
+      if (!material.transparent || material.depthWrite !== false) material.needsUpdate = true;
+      material.transparent = true;
+      material.depthWrite = false;
+    }
+  });
+}
+
 function mergeParts(parts, defaultColor) {
   const positions = [];
   const colors = [];
@@ -532,6 +572,7 @@ export class EnvironmentScenery {
     this.dummy = new THREE.Object3D();
     this.distance = 0;
     this.activeIndex = -1;
+    this.transitionState = null;
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
@@ -1001,6 +1042,56 @@ export class EnvironmentScenery {
     }
   }
 
+  getTransitionRoots(index) {
+    const roots = [this.environments[index]?.group, this.horizonProfiles[index]];
+    if (index === 0) roots.push(this.coastline.group);
+    if (index === 1) roots.push(this.desertComposition.group);
+    if (index === 2) roots.push(this.forestComposition.group);
+    if (index === 4) roots.push(this.snowComposition.group);
+    return roots.filter(Boolean);
+  }
+
+  clearTransition() {
+    if (!this.transitionState) return;
+    const { fromIndex, toIndex } = this.transitionState;
+    for (const root of [...this.getTransitionRoots(fromIndex), ...this.getTransitionRoots(toIndex)]) {
+      setTransitionOpacity(root, 1);
+    }
+    this.transitionState = null;
+  }
+
+  setTransition(fromIndex, toIndex, progress, distance = this.distance) {
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
+        fromIndex < 0 || toIndex < 0 ||
+        fromIndex >= this.environments.length || toIndex >= this.environments.length ||
+        !Number.isFinite(progress)) {
+      throw new TypeError('Environment transition requires valid environment indices and finite progress.');
+    }
+    const blend = THREE.MathUtils.clamp(progress, 0, 1);
+    if (fromIndex === toIndex) {
+      this.clearTransition();
+      this.setEnvironment(toIndex, distance);
+      return;
+    }
+    if (this.activeIndex !== toIndex) {
+      this.clearTransition();
+      this.setEnvironment(toIndex, distance);
+    }
+    const fromRoots = this.getTransitionRoots(fromIndex);
+    const toRoots = this.getTransitionRoots(toIndex);
+    for (const root of fromRoots) setTransitionOpacity(root, 1 - blend);
+    for (const root of toRoots) setTransitionOpacity(root, blend);
+    this.transitionState = { fromIndex, toIndex, progress: blend };
+    if (blend >= 0.999) {
+      for (const root of fromRoots) {
+        setTransitionOpacity(root, 1);
+        root.visible = false;
+      }
+      for (const root of toRoots) setTransitionOpacity(root, 1);
+      this.transitionState = null;
+    }
+  }
+
   setEnvironment(index, distance = this.distance) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
     if (nextIndex === this.activeIndex) return;
@@ -1052,6 +1143,7 @@ export class EnvironmentScenery {
   }
 
   reset(distance, index) {
+    this.clearTransition();
     this.distance = distance;
     this.activeIndex = -1;
     this.setEnvironment(index, distance);
