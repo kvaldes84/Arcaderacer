@@ -111,14 +111,9 @@ try {
   const transitionSmoke = await page.evaluate(async () => {
     const THREE = await import('/vendor/three.module.js');
     const { Track } = await import('/src/track.js');
-    const { activateRoadPatternPath, clearRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
+    const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
     const span = 3 * 1609.34;
-    activateRoadPatternPath({
-      seed: 0x71a5,
-      environmentSpan: span,
-      transitionDistance: 640,
-      environmentAt: distance => Math.floor(Math.max(0, distance) / span) % 5
-    });
+    if (!getActiveRoadPatternPath()) throw new Error('Endless road-pattern path should be active for transition smoke testing');
     const scene = new THREE.Scene();
     const track = new Track(scene);
     track.setFixedEnvironment(null);
@@ -145,7 +140,6 @@ try {
       transitions.push(fromIndex + '->' + toIndex);
     }
     track.environmentScenery.dispose();
-    clearRoadPatternPath();
     return transitions;
   });
   assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->0'],
