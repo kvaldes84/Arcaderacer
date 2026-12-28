@@ -68,7 +68,8 @@ function coastUAtV(points, v) {
     const a = points[i - 1], b = points[i];
     if (v > b.v) continue;
     const t = (v - a.v) / (b.v - a.v);
-    return lerp(a.u, b.u, t);
+    const eased = t * t * (3 - 2 * t);
+    return lerp(a.u, b.u, eased);
   }
   return points[points.length - 1].u;
 }
@@ -133,8 +134,10 @@ export class WorldFieldSampler {
     const elevation = this.sampleElevation(x, z);
     const climateNoise = fractalNoise(u * 5.5, v * 5.5, this.noiseSeeds.climate, 3) - 0.5;
     const temperatureC = 18 - 12 * v - elevation * 0.0065 + climateNoise * 2.4;
-    const riverDistance = this.world.rivers.reduce((nearest, river) =>
-      Math.min(nearest, distanceToPolyline(x, z, river.points)), Infinity);
+    let riverDistance = Infinity;
+    for (const river of this.world.rivers) {
+      riverDistance = Math.min(riverDistance, distanceToPolyline(x, z, river.points));
+    }
     const riverInfluence = Number.isFinite(riverDistance)
       ? 1 - smoothstep(riverDistance / (this.bounds.width * 0.012))
       : 0;
@@ -161,22 +164,22 @@ export class WorldFieldSampler {
     const weights = out.regionWeights instanceof Float32Array && out.regionWeights.length >= WORLD_REGION_IDS.length
       ? out.regionWeights
       : new Float32Array(WORLD_REGION_IDS.length);
-    const raw = [
-      coastFootprint * coastInfluence * landMask,
-      cityInfluence * landMask,
-      desertInfluence * (0.45 + aridity * 0.55) * landMask,
-      forestFootprint * mountainInfluence * (1 - snowSuitability) * landMask,
-      snowFootprint * mountainInfluence * snowSuitability * landMask
-    ];
-    let totalWeight = 0, maxWeight = 0, dominantRegion = 'transition';
-    for (let i = 0; i < raw.length; i++) {
-      weights[i] = raw[i];
-      totalWeight += raw[i];
-      if (raw[i] > maxWeight) {
-        maxWeight = raw[i];
-        dominantRegion = WORLD_REGION_IDS[i];
-      }
-    }
+    const w0 = coastFootprint * coastInfluence * landMask;
+    const w1 = cityInfluence * landMask;
+    const w2 = desertInfluence * (0.45 + aridity * 0.55) * landMask;
+    const w3 = forestFootprint * mountainInfluence * (1 - snowSuitability) * landMask;
+    const w4 = snowFootprint * mountainInfluence * snowSuitability * landMask;
+    weights[0] = w0;
+    weights[1] = w1;
+    weights[2] = w2;
+    weights[3] = w3;
+    weights[4] = w4;
+    let totalWeight = w0 + w1 + w2 + w3 + w4;
+    let maxWeight = w0, dominantRegion = WORLD_REGION_IDS[0];
+    if (w1 > maxWeight) { maxWeight = w1; dominantRegion = WORLD_REGION_IDS[1]; }
+    if (w2 > maxWeight) { maxWeight = w2; dominantRegion = WORLD_REGION_IDS[2]; }
+    if (w3 > maxWeight) { maxWeight = w3; dominantRegion = WORLD_REGION_IDS[3]; }
+    if (w4 > maxWeight) { maxWeight = w4; dominantRegion = WORLD_REGION_IDS[4]; }
     let transitionWeight = Math.max(0, 1 - totalWeight);
     if (totalWeight > 1) {
       for (let i = 0; i < weights.length; i++) weights[i] /= totalWeight;
