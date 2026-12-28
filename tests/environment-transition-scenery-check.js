@@ -13,6 +13,8 @@ const coastPropMaterial = scenery.environments[0].archetypes[0].material;
 const desertPropMaterial = scenery.environments[1].archetypes[0].material;
 const coastHorizonMaterial = scenery.horizonProfiles[0].children[0].material;
 scenery.setTransition(0, 1, 0.5, 100);
+const snowFlakeOpacity = scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value;
+const snowGroundOpacity = scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value;
 
 assert.equal(scenery.activeIndex, 1, 'incoming environment owns the active procedural update');
 assert.equal(scenery.environments[0].group.visible, true, 'outgoing roadside composition remains visible');
@@ -24,6 +26,8 @@ assert.ok(Math.abs(desertPropMaterial.opacity - 0.5) < 1e-6);
 assert.ok(Math.abs(coastHorizonMaterial.opacity - 0.5) < 1e-6);
 assert.equal(coastPropMaterial.transparent, true);
 assert.equal(coastPropMaterial.depthWrite, false);
+assert.equal(snowFlakeOpacity, 1, 'inactive Snow shader remains untouched outside its transition');
+assert.equal(snowGroundOpacity, 0.18, 'inactive Snow weather uniforms retain their authored values');
 
 scenery.setTransition(0, 1, 0.75, 400);
 assert.ok(Math.abs(coastPropMaterial.opacity - 0.25) < 1e-6);
