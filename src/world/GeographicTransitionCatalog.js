@@ -17,7 +17,14 @@ function defineTransition({ id, from, to, lengthMeters, routeIntent, regions, la
 export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
   'coast-to-desert': defineTransition({
     id: 'coast-to-desert', from: 'coast', to: 'desert', lengthMeters: 2012.3,
-    routeIntent: { character: 'broad-inland-sweep', geographicGoal: 'leave-shoreline', elevationChangeMeters: 30, lateralShiftMeters: 180, climateTrend: 'warmer-and-drier' },
+    routeIntent: {
+      character: 'broad-inland-sweep', geographicGoal: 'leave-shoreline',
+      elevationChangeMeters: 30, lateralShiftMeters: 180,
+      climateTrend: 'warmer-and-drier',
+      shorelineCurveAmplitude: 8,
+      shorelineRecessionMeters: 520,
+      shorelineRecessionTailMeters: 900
+    },
     regions: [
       { id: 'coast-core', start: 0, end: 0.28, blendIn: 0.08, blendOut: 0.12 },
       { id: 'inland-coastal-hills', start: 0.14, end: 0.58, blendIn: 0.12, blendOut: 0.12 },
