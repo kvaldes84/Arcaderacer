@@ -325,3 +325,11 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The active Cup/Endless route provider remains the legacy Z=station RoadPatternEngine. No arbitrary non-Z route is enabled.
 - The large ground plane, ForestTerrain, coastline/environment-specific terrain surfaces, and their geographic composition remain legacy terrain consumers for a later terrain/world-rendering stage.
 - RaceSim/Physics collision and NPC AI still use station plus scalar lateral coordinates and current roadX compatibility helpers. Bump & Jump remains isolated on its dedicated legacy road frame. These are explicit blockers to activating a generated geographic route, not regressions in the current route.
+
+
+### Stage 3 frame interpolation audit — derivative-consistent centerline sampling (2026-12-28)
+
+- The first frame-table implementation linearly interpolated centerline positions while independently interpolating tangents. Between samples, the returned tangent therefore did not exactly describe the derivative of the interpolated centerline.
+- Replaced the position/tangent interpolation with cubic Hermite interpolation using the sampled endpoint positions and unit tangents. The returned tangent is now the normalized derivative of that same interpolated centerline, including across internal sample boundaries and the closed-loop seam. Curvature and bank fields remain interpolated from their sampled data.
+- Added a closed-circle regression that checks finite-difference centerline direction against the sampled tangent between table stations and on a station boundary. The frame-table test passed in the workflow run for commit `0c7c3c0dc7b4ea5b0d7d72221999db4adcf77732`; the full suite then stopped later at an unrelated coastal scenery assertion, which has since been corrected in the test fixture.
+- Implementation commit: `1fd3457264adbe1e75aeb09ba821fe11279ccf0d`; derivative test commit: `0c7c3c0dc7b4ea5b0d7d72221999db4adcf77732`. Latest full validation is pending.
