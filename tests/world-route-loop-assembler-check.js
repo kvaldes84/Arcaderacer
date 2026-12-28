@@ -38,7 +38,8 @@ assert.equal(loop.intersectionAudit.conflictCount, 0, 'accepted Endless loop mus
 assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
 assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
-assert.equal(network.endlessCycleCandidates.length, 12);
+assert.equal(network.endlessCycleCandidates.length, 1);
+assert.equal(network.summary.endlessCycleCandidateCount, 12);
 assert.equal(loop.acceptedCandidateCount + loop.rejectedCandidates.length, network.endlessCycleCandidates.length);
 assert.ok(loop.lengthMeters > 50000);
 assert.ok(loop.metrics.roadLengthMeters >= loop.metrics.horizontalLengthMeters);
