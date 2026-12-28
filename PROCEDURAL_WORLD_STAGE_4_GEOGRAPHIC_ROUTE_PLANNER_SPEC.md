@@ -1,6 +1,6 @@
 # Stage 4 — Geographic Macro Route Planner Specification
 
-**Status:** IN PROGRESS — Stage 4A contracts and Stage 4B spatial core/connector network implementation are in place on `architecture/geographic-route-planner`, based on Stage 3 integration commit `dc8371c4718f78f3ae16e4d5d55c3495c6816025`. Current-head automated validation is running; Stage 4C loop assembly remains.  
+**Status:** IN PROGRESS — Stage 4A contracts, Stage 4B spatial core/connector network and Stage 4C closed-loop assembly are implemented on `architecture/geographic-route-planner`, based on Stage 3 integration commit `dc8371c4718f78f3ae16e4d5d55c3495c6816025`. Stage 4D multi-seed quality profiling remains.  
 **Scope:** Convert the deterministic Stage 2 geographic descriptor into a validated, deterministic road-corridor network and a canonical Endless loop. This stage produces route data only; it does not activate a new route in Cup or Endless gameplay.
 
 ## 1. Verified starting architecture
@@ -73,7 +73,7 @@ The path search must:
 
 Intermediate region catalog entries are ecological/landform intent. Until Stage 5 creates richer spatial region fields and terrain presentation, the route planner must not claim that a catalog name is a separately generated polygon. Instead it records both the intended intermediate sequence and the actual sampled continuous field profile along the corridor.
 
-Use an explicit planning resolution supplied by planner configuration. It is not a render-tile dimension and must not be treated as one. Stage 4B's network regression currently uses a 1,000 m planning cell and 500 m output sample on a 120 km × 120 km fixture only; these values are test inputs, not production defaults. Profile alternative resolutions against route quality, generation time and memory before selecting any production default.
+Use explicit planning-cell, route-sample and frame-sample resolutions supplied by planner configuration. Frame samples may be finer than route corridor samples, never coarser. Core/connector join blend length is explicit and must span at least two frame samples. It is not a render-tile dimension and must not be treated as one. Stage 4B's network regression currently uses a 1,000 m planning cell and 500 m output sample on a 120 km × 120 km fixture only; these values are test inputs, not production defaults. Profile alternative resolutions against route quality, generation time and memory before selecting any production default.
 
 ## 5. Region-core road capacity
 
@@ -146,14 +146,19 @@ Road-free visible geography, tile counts, LOD, active object counts, GPU cost an
 - [x] Generate all 20 directed connectors and record their intermediate-region intent plus actual sampled elevation, climate, region and road-quality profiles.
 - [x] Reject insufficient Cup core capacity before connector generation; reject any missing/infeasible directed connector rather than returning a partial network.
 - [x] Test full network capacity on an explicit 120 km × 120 km fixture and verify a deliberately undersized fixture is rejected. These are test bounds/resolution only, not production selections.
-- [ ] Complete current-head Source and App/browser CI confirmation.
-- [ ] Add further multi-seed route-quality, intersection and generation-cost profiling.
+- [x] Complete current-head Source validation for network search and capacity behavior.
+- [x] Complete App/game regression and Chromium smoke for the current route-only changes (pending latest documentation/identity-only commit confirmation).
+- [x] Add connector endpoint continuity and full-network deterministic replay checks.
+- [ ] Add broader multi-seed route-quality, intersection and generation-cost profiling.
 
 ### Stage 4C — Endless loop assembly and route-frame integration
-- Select a valid deterministic cycle through all five core corridors.
-- Assemble continuous centerline samples and validate closure.
-- Build a `RoadFrameTable` from the generated centerline and validate seam, curvature and cross-section continuity.
-- Keep gameplay provider unchanged; expose route data for later adapters.
+- [x] Evaluate the 12 unique region-order candidates using actual directed connector lengths and join feasibility; select the shortest accepted loop with deterministic tie-break.
+- [x] Trim core/connector ends and bridge every junction with a cubic-Hermite join; re-sample and validate each blend against continuous world fields.
+- [x] Re-check Cup core capacity after both join blends are removed from each environment core.
+- [x] Assemble a closed centerline with exact position closure and monotonic route station.
+- [x] Build a `RoadFrameTable` from the closed centerline and validate position, tangent and lateral-frame seam continuity.
+- [x] Keep gameplay provider unchanged; expose route data for later adapters.
+- [ ] Audit join curvature and route quality across a broader multi-seed matrix.
 
 ### Stage 4D — Multi-seed quality audit
 - Run a broad deterministic seed matrix across multiple explicit world bounds and planning resolutions.
