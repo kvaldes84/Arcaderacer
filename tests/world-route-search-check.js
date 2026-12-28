@@ -8,6 +8,7 @@ const world = generateWorldDescriptor({ seed: 87231, bounds });
 const config = createWorldRoutePlannerConfig({
   planningCellSizeMeters: 500,
   routeSampleSpacingMeters: 250,
+  frameSampleSpacingMeters: 125,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 0,
