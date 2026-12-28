@@ -48,7 +48,8 @@ try {
         coreId: item.coreId,
         conflictCount: item.audit.conflictCount,
         crossingCount: item.audit.crossingCount,
-        overlapPairCount: item.audit.overlapPairCount
+        overlapPairCount: item.audit.overlapPairCount,
+        examples: item.audit.examples
       }))
     }))
   }));
