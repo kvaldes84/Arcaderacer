@@ -283,7 +283,6 @@ assert.ok(chase.isForestMountainExperienceActive(steepCameraDistance),
 
 clearRoadPatternPath();
 chase.update(cameraDt, steepCameraDistance, 0, 0, cameraSpeed);
-const legacyTargetFrame = sampleRoadFrame(steepCameraDistance + CONFIG.CAMERA.LOOK_AHEAD);
 assert.equal(chase.normalTarget.y, sampleRoadFrame(steepCameraDistance).y + 2,
   'non-mountain camera look target preserves current-road elevation');
 assert.equal(chase.isForestMountainExperienceActive(steepCameraDistance), false,
