@@ -8,11 +8,21 @@ const scene = new THREE.Scene();
 const horizon = new THREE.Group();
 scene.add(horizon);
 let roadOffset = 0;
-const scenery = new EnvironmentScenery(
-  scene,
-  z => ({ x: roadOffset + Math.sin(z * 0.001) * 12, y: Math.sin(z * 0.002) * 2 }),
-  horizon
-);
+const getRoadPoint = (z, lateral = 0) => {
+  const heading = Math.atan2(0.012 * Math.cos(z * 0.001), 1);
+  const lateralX = Math.cos(heading);
+  const lateralZ = -Math.sin(heading);
+  return {
+    x: roadOffset + Math.sin(z * 0.001) * 12 + lateralX * lateral,
+    y: Math.sin(z * 0.002) * 2,
+    z: z + lateralZ * lateral,
+    heading,
+    lateralX, lateralY: 0, lateralZ,
+    tangentX: Math.sin(heading), tangentY: 0, tangentZ: Math.cos(heading),
+    upX: 0, upY: 1, upZ: 0
+  };
+};
+const scenery = new EnvironmentScenery(scene, getRoadPoint, horizon);
 
 assert.equal(ENVIRONMENT_DEFINITIONS.length, 5, 'all five named environments have dedicated definitions');
 assert.deepEqual(ENVIRONMENT_DEFINITIONS.map(environment => environment.id),
@@ -104,9 +114,9 @@ for (const prop of scenery.props) {
   const point = scenery.getRoadPoint(prop.z);
   const previous = scenery.getRoadPoint(prop.z - 3);
   const next = scenery.getRoadPoint(prop.z + 3);
-  const yaw = Math.atan2(next.x - previous.x, 6);
-  const normalX = Math.cos(yaw);
-  const normalZ = -Math.sin(yaw);
+  const yaw = point.heading;
+  const normalX = point.lateralX;
+  const normalZ = point.lateralZ;
   const dx = matrix.elements[12] - point.x;
   const dz = matrix.elements[14] - prop.z;
   const signedOffset = dx * normalX + dz * normalZ;
@@ -301,14 +311,9 @@ const cityStreetlights = city.archetypes[0];
 for (const prop of scenery.props) {
   const matrix = new THREE.Matrix4();
   cityStreetlights.mesh.getMatrixAt(prop.slot, matrix);
-  const point = scenery.getRoadPoint(prop.z);
-  const previous = scenery.getRoadPoint(prop.z - 3);
-  const next = scenery.getRoadPoint(prop.z + 3);
-  const yaw = Math.atan2(next.x - previous.x, 6);
-  const normalX = Math.cos(yaw);
-  const normalZ = -Math.sin(yaw);
-  const expectedX = point.x + prop.side * normalX * prop.offset;
-  const expectedZ = prop.z + prop.side * normalZ * prop.offset;
+  const expectedPoint = scenery.getRoadPoint(prop.z, prop.side * prop.offset);
+  const expectedX = expectedPoint.x;
+  const expectedZ = expectedPoint.z;
   assert.ok(Math.abs(matrix.elements[12] - expectedX) < 1e-3 &&
     Math.abs(matrix.elements[14] - expectedZ) < 1e-3,
     'city streetlights follow the curved road normal rather than world X');
