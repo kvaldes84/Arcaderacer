@@ -440,6 +440,7 @@ export class Track {
     this.segments = [];
     this.bumpJumpRoadZones = [];
     this.roadPathVersion = getBumpJumpRoadPathVersion();
+    this.roadFrameVersion = sharedRoadFrameSampler.version;
     this.dummy = new THREE.Object3D();
     this.frameLateral = new THREE.Vector3();
     this.frameUp = new THREE.Vector3();
@@ -800,12 +801,14 @@ export class Track {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     const roadPathChanged = this.roadPathVersion !== getBumpJumpRoadPathVersion();
-    if (roadPathChanged) {
+    const roadFrameChanged = this.roadFrameVersion !== sharedRoadFrameSampler.version;
+    if (roadPathChanged || roadFrameChanged) {
       for (const segment of this.segments) {
         segment.geometryStart = Number.NaN;
         segment.terrainGeometryStart = Number.NaN;
       }
       this.roadPathVersion = getBumpJumpRoadPathVersion();
+      this.roadFrameVersion = sharedRoadFrameSampler.version;
       this.environmentScenery?.refreshRoadAlignment();
     }
     for (const segment of this.segments) {
