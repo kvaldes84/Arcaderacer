@@ -205,6 +205,66 @@ function measureViaIntentPathAffinity(data, indices, context) {
   });
 }
 
+function viaRegionAffinityAtFields(fields, profile) {
+  let affinity = 0;
+  for (const item of profile.affinities) {
+    affinity += fields.regionWeights[item.index] * item.weight;
+  }
+  const elevationDistance = fields.elevationMeters < profile.minimumElevationMeters
+    ? profile.minimumElevationMeters - fields.elevationMeters
+    : fields.elevationMeters > profile.maximumElevationMeters
+      ? fields.elevationMeters - profile.maximumElevationMeters
+      : 0;
+  const elevationFit = Number.isFinite(elevationDistance)
+    ? Math.max(0, 1 - elevationDistance / 800)
+    : 1;
+  return affinity * elevationFit;
+}
+
+function viaAffinityAtPoint(data, x, z, context) {
+  if (!context) return 1;
+  const fields = data.sampler.sample(x, z, data.sampleScratch);
+  const progress = Math.max(0, Math.min(1,
+    ((x - context.startX) * context.deltaX + (z - context.startZ) * context.deltaZ) /
+    context.lengthSquared
+  )) * (context.profiles.length - 1);
+  const firstIndex = Math.min(context.profiles.length - 1, Math.floor(progress));
+  const secondIndex = Math.min(context.profiles.length - 1, firstIndex + 1);
+  const blend = progress - firstIndex;
+  const firstAffinity = viaRegionAffinityAtFields(fields, context.profiles[firstIndex]);
+  const secondAffinity = viaRegionAffinityAtFields(fields, context.profiles[secondIndex]);
+  return firstAffinity + (secondAffinity - firstAffinity) * blend;
+}
+
+function measureViaIntentPolylineAffinity(data, points, context, sampleSpacingMeters) {
+  if (!context) return null;
+  let total = 0;
+  let minimum = Infinity;
+  let sampleCount = 0;
+  const addSample = (x, z) => {
+    const affinity = viaAffinityAtPoint(data, x, z, context);
+    total += affinity;
+    minimum = Math.min(minimum, affinity);
+    sampleCount++;
+  };
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1], b = points[index];
+    const distance = Math.hypot(b.x - a.x, b.z - a.z);
+    const steps = Math.max(1, Math.ceil(distance / sampleSpacingMeters));
+    for (let step = 0; step < steps; step++) {
+      const t = step / steps;
+      addSample(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+    }
+  }
+  const last = points[points.length - 1];
+  addSample(last.x, last.z);
+  return Object.freeze({
+    sampleCount,
+    averageAffinity: sampleCount ? total / sampleCount : 0,
+    minimumAffinity: Number.isFinite(minimum) ? minimum : 0
+  });
+}
+
 function isNodeValid(data, index, coreIndex = -1) {
   if (index < 0 || index >= data.count || data.traversable[index] === 0) return false;
   return coreIndex < 0 ||
@@ -950,6 +1010,20 @@ export class WorldRouteSearch {
 
           // Re-sample the fitted curve at profile density before vertical engineering.
           const sampled = samplePolyline(data, geometry.points, coreIndex, profileSampleSpacingMeters);
+          const searchedViaAffinity = measureViaIntentPathAffinity(data, search.indices, viaContext);
+          const fittedViaAffinity = measureViaIntentPolylineAffinity(
+            data, geometry.points, viaContext, profileSampleSpacingMeters
+          );
+          if (searchedViaAffinity && (
+            fittedViaAffinity.averageAffinity < searchedViaAffinity.averageAffinity - 0.08 ||
+            fittedViaAffinity.minimumAffinity < searchedViaAffinity.minimumAffinity - 0.15
+          )) {
+            throw new WorldRoutePlanningError(
+              'VIA_INTENT_GEOMETRY_DEGRADED',
+              'The fitted road geometry no longer preserves the geographic via-region affinity of its A* route.',
+              { searchedViaAffinity, fittedViaAffinity }
+            );
+          }
           if (sampled.metrics.maximumCurvature > data.config.maximumHorizontalCurvaturePerMeter * 1.05) {
             throw new WorldRoutePlanningError(
               'HORIZONTAL_CURVATURE_LIMIT_EXCEEDED',
@@ -974,6 +1048,8 @@ export class WorldRouteSearch {
             geometry,
             sampled,
             aligned,
+            searchedViaAffinity,
+            fittedViaAffinity,
             gradePenaltyExponent
           };
           break;
@@ -1012,7 +1088,7 @@ export class WorldRouteSearch {
           attemptDiagnostics: JSON.stringify(attemptDiagnostics)
         });
     }
-    const { search, rawPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, gradePenaltyExponent } = selected;
+    const { search, rawPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent } = selected;
     return Object.freeze({
       schemaVersion: 1,
       plannerVersion: data.config.plannerVersion,
@@ -1046,7 +1122,8 @@ export class WorldRouteSearch {
         profileSampleSpacingMeters,
         startTangent: normalizedStartTangent,
         endTangent: normalizedEndTangent,
-        viaIntentAffinity: measureViaIntentPathAffinity(data, search.indices, viaContext),
+        viaIntentAffinity: fittedViaAffinity,
+        searchedViaIntentAffinity: searchedViaAffinity,
         turnCostWeight: data.config.turnCostWeight,
         gridNodeCount: data.count,
         traversableNodeCount: data.validNodeCount
