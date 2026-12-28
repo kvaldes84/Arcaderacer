@@ -341,3 +341,10 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - SnowWeatherSystem's road-point resolver anchors to the road underside for general roadside composition. Ground-drift ribbons now explicitly bridge the full road surface thickness plus the snow-overlay offset before applying their visible lift, so they render above the snow surface rather than inside the road mesh. The configured thickness is fixed by the active cross-section compatibility contract.
 - Updated the desert and environment-transition test resolvers to supply the complete 3D frame required by SnowWeatherSystem. City frontage checks now measure the true horizontal building/sidewalk clearance on a banked frame; snowbank instance checks account for Float32 instance-matrix precision.
 - Latest CI run reached the snowbank transform assertion after passing environment scenery and desert composition checks; the assertion tolerance was adjusted from 0.1 mm to 0.2 mm to reflect the measured Float32 transform precision (0.117 mm). A new full validation run is pending.
+
+
+### Stage 3 frame-table API hardening (2026-12-28)
+
+- Hardened the exported `RoadFrameTable` constructor: requires a valid sample count, finite positive end station, a consistent loop length, a frame-mode identifier, correctly sized finite typed arrays, strictly increasing station samples spanning the declared range, and normalized orthogonal tangent/lateral axes.
+- The constructor continues to make defensive copies before storing arrays in private WeakMap-backed state. Invalid external table data now fails immediately with a clear TypeError/RangeError instead of surfacing later as NaN geometry.
+- Added malformed-array-length and duplicate-station regression checks. The full source and App/browser workflows are rerunning on the hardened revision; the prior revision passed both headless checks and the Chromium Cup smoke test.
