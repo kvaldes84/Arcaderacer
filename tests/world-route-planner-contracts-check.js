@@ -36,6 +36,7 @@ const config = createWorldRoutePlannerConfig({
   maximumExceptionalGrade: 0.12,
   maximumExceptionalGradeDistanceMeters: 120,
   maximumSearchExpansions: 100000,
+  minimumRoadSeparationMeters: 35,
   allowBridges: false
 });
 assert.equal(config.plannerVersion, 1);
