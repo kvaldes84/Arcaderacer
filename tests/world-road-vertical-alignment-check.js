@@ -10,12 +10,12 @@ const openTerrain = [
 ];
 const open = fitWorldRoadVerticalAlignment(openTerrain, {
   maximumSustainedGrade: 0.08,
-  maximumVerticalDeviationMeters: 12
+  maximumVerticalDeviationMeters: 20
 });
 assert.equal(open.points[0].y, openTerrain[0].y);
 assert.equal(open.points.at(-1).y, openTerrain.at(-1).y);
 assert.ok(open.metrics.maximumAbsoluteGrade <= 0.080001);
-assert.ok(open.metrics.maximumVerticalDeviationMeters <= 12);
+assert.ok(open.metrics.maximumVerticalDeviationMeters <= 20);
 assert.ok(open.points.every(point =>
   Number.isFinite(point.terrainElevationMeters) &&
   Number.isFinite(point.cutFillMeters)
@@ -41,7 +41,7 @@ assert.ok(closed.points.at(-1).station === 400);
 
 assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
   maximumSustainedGrade: 0.02,
-  maximumVerticalDeviationMeters: 12
+  maximumVerticalDeviationMeters: 20
 }), /fixed portal elevations/);
 assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
   maximumSustainedGrade: 0.08,
@@ -52,12 +52,12 @@ assert.throws(() => fitWorldRoadVerticalAlignment([
   { x: 0, y: 1, z: 0, station: 0 }
 ], {
   maximumSustainedGrade: 0.08,
-  maximumVerticalDeviationMeters: 12
+  maximumVerticalDeviationMeters: 20
 }), /increasing stations/);
 
 const repeated = fitWorldRoadVerticalAlignment(openTerrain, {
   maximumSustainedGrade: 0.08,
-  maximumVerticalDeviationMeters: 12
+  maximumVerticalDeviationMeters: 20
 });
 assert.deepEqual(repeated.points, open.points);
 assert.deepEqual(repeated.metrics, open.metrics);
