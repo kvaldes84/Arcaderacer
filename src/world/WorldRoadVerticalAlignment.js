@@ -465,7 +465,11 @@ export function validateWorldRoadVerticalAlignment(points, {
         grade,
         maximumExceptionalGrade,
         startStationMeters: point.station,
-        endStationMeters: next.station
+        endStationMeters: next.station,
+        horizontalDistanceMeters: horizontalDistance,
+        elevationDeltaMeters: next.y - point.y,
+        startPoint: Object.freeze({ x: point.x, y: point.y, z: point.z }),
+        endPoint: Object.freeze({ x: next.x, y: next.y, z: next.z })
       });
       throw error;
     }
