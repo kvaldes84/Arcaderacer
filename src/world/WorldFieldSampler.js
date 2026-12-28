@@ -1,8 +1,6 @@
 import { deriveWorldSeed } from './WorldSeed.js';
 import { validateWorldBounds } from './WorldCoordinates.js';
-import { WORLD_REGION_IDS } from './ProceduralWorldGenerator.js';
-
-export const WORLD_GEOLOGY_IDS = Object.freeze(['coastal-sedimentary', 'alluvial', 'mountain-igneous', 'alpine-rock', 'urban-substrate']);
+import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from './WorldSchema.js';
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 const smoothstep = value => {
