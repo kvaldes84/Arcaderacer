@@ -577,6 +577,10 @@ export class EnvironmentScenery {
       PROP_COUNT * PROP_SPACING
     );
     this.dummy = new THREE.Object3D();
+    this.frameLateral = new THREE.Vector3();
+    this.frameUp = new THREE.Vector3();
+    this.frameTangent = new THREE.Vector3();
+    this.frameMatrix = new THREE.Matrix4();
     this.distance = 0;
     this.activeIndex = -1;
     this.transitionState = null;
@@ -903,11 +907,15 @@ export class EnvironmentScenery {
         CONFIG.ROAD.BARRIER_THICKNESS / 2 + CITY_SIDEWALK_WIDTH / 2;
       const sidewalkPoint = this.getRoadPoint(block.z, side * sidewalkOffset);
       this.dummy.position.set(
-        sidewalkPoint.x,
-        sidewalkPoint.y + 0.09,
-        sidewalkPoint.z
+        sidewalkPoint.x + sidewalkPoint.upX * 0.09,
+        sidewalkPoint.y + sidewalkPoint.upY * 0.09,
+        sidewalkPoint.z + sidewalkPoint.upZ * 0.09
       );
-      this.dummy.rotation.set(0, yaw, 0);
+      this.frameLateral.set(sidewalkPoint.lateralX, sidewalkPoint.lateralY, sidewalkPoint.lateralZ);
+      this.frameUp.set(sidewalkPoint.upX, sidewalkPoint.upY, sidewalkPoint.upZ);
+      this.frameTangent.set(sidewalkPoint.tangentX, sidewalkPoint.tangentY, sidewalkPoint.tangentZ);
+      this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
+      this.dummy.quaternion.setFromRotationMatrix(this.frameMatrix);
       this.dummy.scale.set(CITY_SIDEWALK_WIDTH, 0.18, this.ringLength / CITY_BLOCK_COUNT);
       this.dummy.updateMatrix();
       city.sidewalks.setMatrixAt(block.slot * 2 + sideIndex, this.dummy.matrix);
