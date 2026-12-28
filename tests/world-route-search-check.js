@@ -63,6 +63,16 @@ assert.ok(corridor.points.every(point =>
   point.roadSuitability >= config.minimumRoadSuitability &&
   point.waterDistanceMeters >= config.minimumWaterClearanceMeters
 ));
+assert.ok(corridor.points.every(point =>
+  Number.isFinite(point.terrainElevationMeters) &&
+  Math.abs(point.cutFillMeters) <= config.maximumVerticalDeviationMeters
+));
+for (let i = 1; i < corridor.points.length; i++) {
+  const previous = corridor.points[i - 1], current = corridor.points[i];
+  const horizontalDistance = Math.hypot(current.x - previous.x, current.z - previous.z);
+  const roadGrade = Math.abs(current.y - previous.y) / Math.max(1e-9, horizontalDistance);
+  assert.ok(roadGrade <= config.maximumSustainedGrade + 1e-6);
+}
 assert.ok(corridor.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade);
 assert.ok(corridor.metrics.minimumRoadSuitability >= config.minimumRoadSuitability);
 assert.deepEqual(corridor, search.planCorridor(corridorRequest),
