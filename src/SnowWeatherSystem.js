@@ -37,13 +37,13 @@ function makeStreakTexture() {
  * All particles are recycled; no per-frame scene objects are allocated.
  */
 export class SnowWeatherSystem {
-  constructor(parent, getRoadPoint, getProfile) {
-    if (!parent || typeof getRoadPoint !== 'function' || typeof getProfile !== 'function') {
+  constructor(parent, getRoadPoint, getWindExposure) {
+    if (!parent || typeof getRoadPoint !== 'function' || typeof getWindExposure !== 'function') {
       throw new TypeError('SnowWeatherSystem requires a parent, road resolver and profile resolver');
     }
     this.parent = parent;
     this.getRoadPoint = getRoadPoint;
-    this.getProfile = getProfile;
+    this.getWindExposure = getWindExposure;
     this.group = new THREE.Group();
     this.group.name = 'snow-gust-weather';
     parent.add(this.group);
@@ -170,8 +170,7 @@ export class SnowWeatherSystem {
     this.distance = distance;
     this.time += delta;
 
-    const profile = this.getProfile(distance);
-    const exposure = THREE.MathUtils.clamp(profile.windExposure ?? .5, .15, 1);
+    const exposure = THREE.MathUtils.clamp(this.getWindExposure(distance) ?? .5, .15, 1);
     const cycle = Math.floor(Math.max(0, distance - this.origin) / PROFILE_CYCLE);
     this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
     const primary = Math.max(0, Math.sin(this.time * .58 + distance * .00125 + .9));
