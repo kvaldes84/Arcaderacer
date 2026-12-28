@@ -15,6 +15,7 @@ The descriptor is data-only and immutable after generation. Rendering, route pla
 
 | Module | Responsibility |
 |---|---|
+| WorldSchema.js | Versioned schema identifiers and stable region/geology index order |
 | WorldSeed.js | Normalize world seeds, hash namespace inputs and derive independent deterministic random streams |
 | WorldCoordinates.js | Right-handed Y-up metre coordinate convention, normalized/map coordinate conversion and caller-sized macro-cell addressing/bounds queries |
 | ProceduralWorldGenerator.js | Build the versioned descriptor, coastline, region cores/footprints, mountain ridge, river, landmarks and generation seed manifest |
