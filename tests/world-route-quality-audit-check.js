@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { measureWorldRouteSelfIntersections } from '../src/world/WorldRouteQualityAudit.js';
+import { measureWorldRoutePolylineIntersections, measureWorldRouteSelfIntersections } from '../src/world/WorldRouteQualityAudit.js';
 
 const simpleLoop = [
   { x: 0, z: 0, station: 0 },
@@ -13,6 +13,36 @@ const simpleAudit = measureWorldRouteSelfIntersections(simpleLoop, {
   closedLoop: true
 });
 assert.equal(simpleAudit.crossingCount, 0);
+const firstPolyline = [
+  { x: 0, z: 0, station: 0 },
+  { x: 10, z: 10, station: 14.14 }
+];
+const secondPolyline = [
+  { x: 0, z: 10, station: 0 },
+  { x: 10, z: 0, station: 14.14 }
+];
+const pairAudit = measureWorldRoutePolylineIntersections(firstPolyline, secondPolyline, {
+  cellSizeMeters: 5
+});
+assert.equal(pairAudit.crossingCount, 1);
+assert.equal(pairAudit.conflictCount, 1);
+
+const portalTouchA = [
+  { x: 0, z: 0, station: 0 },
+  { x: 1, z: 0, station: 1 }
+];
+const portalTouchB = [
+  { x: 0, z: 0, station: 0 },
+  { x: 0, z: 1, station: 1 }
+];
+const portalExemptAudit = measureWorldRoutePolylineIntersections(portalTouchA, portalTouchB, {
+  cellSizeMeters: 1,
+  firstIgnoreStartDistanceMeters: 1,
+  secondIgnoreStartDistanceMeters: 1
+});
+assert.equal(portalExemptAudit.conflictCount, 0);
+
+
 
 const crossingLoop = [
   { x: 0, z: 0, station: 0 },
