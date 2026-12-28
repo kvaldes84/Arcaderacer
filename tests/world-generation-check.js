@@ -13,7 +13,7 @@ import {
 } from '../src/world/WorldCoordinates.js';
 import { deriveWorldSeed, createWorldRng, normalizeWorldSeed } from '../src/world/WorldSeed.js';
 import { WorldFieldSampler, sampleWorldFields } from '../src/world/WorldFieldSampler.js';
-import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from '../src/world/WorldSchema.js';
+import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from '../src/world/WorldSchema.js';
 import { validateWorldDescriptor } from '../src/world/WorldDescriptorValidator.js';
 import { getWorldGeographicConnection, validateWorldGeographyGraph } from '../src/world/WorldGeographyGraph.js';
 
@@ -23,7 +23,7 @@ const world = generateWorldDescriptor({ seed: 1984, bounds });
 const report = validateWorldDescriptor(world);
 assert.equal(report.valid, true, report.errors.join('; '));
 assert.equal(world.generatorVersion, WORLD_GENERATOR_VERSION);
-assert.equal(world.schemaVersion, 1);
+assert.equal(world.schemaVersion, WORLD_SCHEMA_VERSION);
 assert.deepEqual(world.topology.requiredRegionIds, WORLD_REGION_IDS);
 assert.equal(validateWorldGeographyGraph(world.geographicAdjacency.connections, WORLD_REGION_IDS).valid, true);
 let orderedTriples = 0;
