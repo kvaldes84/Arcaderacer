@@ -168,6 +168,7 @@ export class RoadFrameSampler {
     const bankedUpZ = upZ * bankCos - lateralZ * bankSin;
 
     out.distance = station;
+    out.pathDistance = this.loopLength === null ? station : positiveModulo(station, this.loopLength);
     out.x = this.center.x;
     out.y = this.center.y;
     out.z = this.center.z;
