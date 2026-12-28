@@ -477,3 +477,47 @@ For every accepted world seed:
 - Endless has a validated canonical cycle through all five cores. It may use a different connector selection from Cup but uses the same generated map and road network.
 
 The route planner should use constrained graph search/multi-objective scoring rather than a hard-coded five-environment sequence. Candidate scoring should account for geographic plausibility, road feasibility, route length, transition readability, landmark composition, driving rhythm and connector reuse. The generator rejects a seed when the graph cannot satisfy both Endless closure and all Cup route-order requirements.
+
+
+## 19. Lifecycle and generation flow diagrams
+
+### Cup heat and transfer lifecycle
+
+```mermaid
+flowchart TD
+    A[Heat core entry] --> B[Normal countdown]
+    B --> C[Active elimination heat]
+    C --> D[RaceDirector resolves sole winner]
+    D --> E[Record heat result]
+    E --> F[Existing heat-ranking screen]
+    F --> G{More heats remain?}
+    G -- No --> H[Final Cup standings]
+    G -- Yes --> I[Player continues]
+    I --> J[Controllable unscored connector leg]
+    J --> K[Next selected heat core entry]
+    K --> B
+```
+
+The connector is not part of either heat's marker distance. The event/world route station advances through it; heat-local distance begins at zero at the next core entry.
+
+### World-to-route generation pipeline
+
+```mermaid
+flowchart TD
+    A[World seed and generator version] --> B[Deterministic world descriptor]
+    B --> C[Geographic fields and region footprints]
+    C --> D[Region and connector graph]
+    D --> E[Road suitability and terrain constraints]
+    E --> F[Macro route planner]
+    F --> G[Route capacity and topology validation]
+    G --> H[Micro road-shape planner]
+    H --> I[3D arc-length route and road frames]
+    I --> J[Endless canonical loop]
+    I --> K[Cup event route assembly]
+    I --> L[Bump & Jump constrained route adapter]
+    B --> M[World-space tile/content streamer]
+    I --> M
+    M --> N[Camera-visible terrain, content and atmosphere]
+```
+
+A route is not accepted before its geographic topology and capacity pass validation. Rendering is downstream of the world descriptor and route plan; it must not invent or move geography to accommodate the road.
