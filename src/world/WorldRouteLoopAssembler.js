@@ -6,6 +6,45 @@ import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js
 
 function distance2D(a, b) { return Math.hypot(b.x - a.x, b.z - a.z); }
 
+function percentile(sortedValues, fraction) {
+  if (!sortedValues.length) return 0;
+  const position = Math.max(0, Math.min(sortedValues.length - 1, (sortedValues.length - 1) * fraction));
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  const blend = position - lower;
+  return sortedValues[lower] + (sortedValues[upper] - sortedValues[lower]) * blend;
+}
+
+function measureFrameCurvature(frameTable, loopLengthMeters, sampleSpacingMeters) {
+  const horizontal = [];
+  const spatial = [];
+  const derivatives = [];
+  const scratch = {};
+  const sampleCount = Math.max(1, Math.ceil(loopLengthMeters / sampleSpacingMeters));
+  for (let i = 0; i < sampleCount; i++) {
+    const frame = frameTable.sample(i * loopLengthMeters / sampleCount, scratch);
+    horizontal.push(Math.abs(frame.curvature || 0));
+    spatial.push(Math.abs(frame.spatialCurvature || 0));
+    derivatives.push(Math.abs(frame.curvatureDerivative || 0));
+  }
+  horizontal.sort((a, b) => a - b);
+  spatial.sort((a, b) => a - b);
+  derivatives.sort((a, b) => a - b);
+  const maximumHorizontalCurvaturePerMeter = horizontal[horizontal.length - 1] || 0;
+  return Object.freeze({
+    frameCurvatureSampleCount: sampleCount,
+    maximumCurvature: maximumHorizontalCurvaturePerMeter,
+    maximumHorizontalCurvaturePerMeter,
+    horizontalCurvatureP50PerMeter: percentile(horizontal, 0.50),
+    horizontalCurvatureP90PerMeter: percentile(horizontal, 0.90),
+    horizontalCurvatureP95PerMeter: percentile(horizontal, 0.95),
+    horizontalCurvatureP99PerMeter: percentile(horizontal, 0.99),
+    maximumSpatialCurvaturePerMeter: spatial[spatial.length - 1] || 0,
+    spatialCurvatureP95PerMeter: percentile(spatial, 0.95),
+    maximumCurvatureDerivativePerMeterSquared: derivatives[derivatives.length - 1] || 0
+  });
+}
+
 function pointAtDistance(points, station) {
   const endStation = points[points.length - 1].station;
   const target = Math.max(0, Math.min(endStation, station));
@@ -445,6 +484,9 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
       tangentStep: config.frameSampleSpacingMeters * 0.5
     }
   );
+  const frameCurvatureMetrics = measureFrameCurvature(
+    frameTable, loopLengthMeters, config.frameSampleSpacingMeters * 0.5
+  );
   const startFrame = frameTable.sample(0, {});
   const endFrame = frameTable.sample(loopLengthMeters, {});
   const seam = Object.freeze({
@@ -482,6 +524,8 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     metrics: Object.freeze({
       ...validatedLoop.metrics,
       ...alignedLoop.metrics,
+      ...frameCurvatureMetrics,
+      maximumPolylineCurvaturePerMeter: validatedLoop.metrics.maximumCurvature,
       horizontalLengthMeters: validatedLoop.lengthMeters,
       roadLengthMeters: loopLengthMeters
     }),
