@@ -348,3 +348,10 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Hardened the exported `RoadFrameTable` constructor: requires a valid sample count, finite positive end station, a consistent loop length, a frame-mode identifier, correctly sized finite typed arrays, strictly increasing station samples spanning the declared range, and normalized orthogonal tangent/lateral axes.
 - The constructor continues to make defensive copies before storing arrays in private WeakMap-backed state. Invalid external table data now fails immediately with a clear TypeError/RangeError instead of surfacing later as NaN geometry.
 - Added malformed-array-length and duplicate-station regression checks. The full source and App/browser workflows are rerunning on the hardened revision; the prior revision passed both headless checks and the Chromium Cup smoke test.
+
+
+### Stage 3 snow-weather lifecycle audit — camera pose source transitions (2026-12-28)
+
+- Mode/heat resets and road-alignment refreshes can initialize snow weather before a live chase-camera pose is supplied. The weather system uses a road-frame fallback in that case. Previously, switching from that fallback to the real camera (or back) could be interpreted as extreme camera velocity for one frame, causing a wind/particle spike.
+- Added explicit camera-pose-source tracking. On either source transition, previous camera position/orientation are re-anchored before velocity calculation. Normal frame-to-frame camera motion remains measured and contributes to the relative wind model.
+- Added regression checks for fallback-to-live, real camera movement, and live-to-fallback transitions. This closes the weather reset/refresh lifecycle path without changing Bump & Jump camera behavior.
