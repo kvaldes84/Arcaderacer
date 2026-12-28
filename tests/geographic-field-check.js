@@ -9,6 +9,12 @@ const coast = field.sample(-5, 100);
 const inland = field.sample(900, 100);
 assert.ok(coast.coastWeight > coast.desertWeight);
 assert.ok(inland.desertWeight > inland.coastWeight);
+const transitionCoast = field.sample(-8, 100);
+const transitionHills = field.sample(90, 600);
+const transitionDesert = field.sample(180, 1100);
+assert.ok(transitionCoast.coastWeight > transitionCoast.inlandHillWeight);
+assert.ok(transitionHills.dryFoothillWeight > transitionHills.coastWeight);
+assert.ok(transitionDesert.desertWeight > transitionDesert.dryFoothillWeight);
 for (const x of [-100, -20, 0, 40, 100, 180, 300]) {
   const sample = field.sample(x, 250);
   const total = sample.coastWeight + sample.inlandHillWeight +
