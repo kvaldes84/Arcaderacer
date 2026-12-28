@@ -103,9 +103,11 @@ This stage does not replace the simulation coordinate model:
 - RoadPatternEngine remains the active Cup/Endless route provider;
 - its current Z=station adapter remains valid.
 
-Visible player/racer/traffic/camera transforms must use the same road frame for current paths. Do not activate arbitrary non-Z world routes until the later stage migrates RaceSim collision geometry, physics boundaries, camera, effects, pickups, NPCs, Bump & Jump policy and environment streaming.
+The current Cup/Endless visible transforms use the shared frame for player/racer/traffic/camera placement, road-relative effects, roadside prop/building anchors, city sidewalks, snowbanks and snow-drift ribbons. These are presentation migrations; they do not convert simulation collision or NPC decision-making to arbitrary world-space routes.
 
-ForestTerrain and the large ground plane remain separate legacy terrain consumers. They must be migrated or replaced by the world terrain/tile layer before non-Z geographic routes are enabled.
+Do not activate arbitrary non-Z world routes until later stages migrate RaceSim collision geometry, physics boundaries and NPC route/avoidance logic, complete Bump & Jump policy, and replace the remaining environment terrain and streaming consumers. Pickups and the current visible traffic/player transforms already use the frame service, but that does not make the gameplay simulation route-agnostic.
+
+The large ground plane, ForestTerrain, coastline surfaces and other environment-specific terrain compositions remain legacy terrain consumers. They must be migrated or replaced by the world terrain/tile layer before non-Z geographic routes are enabled.
 
 ## 8. Tests and acceptance gates
 
@@ -126,13 +128,14 @@ Automated checks must cover:
 A live user test is required for the rendered road, shoulders, barriers, markings, scenery alignment, hills and camera continuity before this stage is merged or deployed.
 
 ## 9. Implementation modules
-- `RoadFrameSampler.js`: runtime 3D route-frame query facade, bank, curvature and loop-aware station sampling.
-- `RoadFrameTable.js` (to be implemented): immutable arc-length-indexed rotation-minimizing frame table with loop residual-twist correction.
-- `RoadCrossSectionProfile.js` (to be implemented): data-driven road width, shoulder, crown and crossfall profile.
+- `RoadFrameSampler.js`: runtime 3D route-frame query facade, bank, curvature and loop-aware station sampling; delegates to the installed table when present and retains the legacy provider compatibility path.
+- `RoadFrameTable.js`: implemented immutable sampled rotation-minimizing/parallel-transport frame table with defensive typed-array copies, loop residual-twist correction and seam validation.
+- `RoadCrossSectionProfile.js`: implemented data-driven road width, shoulder, crown and crossfall profile with private sample storage and surface-height/slope queries.
 - `LegacyRoadFrameSampler.js`: Bump & Jump planar compatibility frame.
 - `RoadFrameTransform.js`: reusable Three.js Object3D position/quaternion adapter with caller-owned scratch.
 - `Track.js`: frame-sampled road/snow/roadside geometry, instance alignment, segment center, gate and horizon anchors.
 - `camera.js`, `game.js`, `traffic.js`: Cup/Endless chase camera and visible actor transforms use the same frame; simulation/collision station-lateral model remains unchanged.
+- `EnvironmentScenery.js`, `SnowComposition.js`, `SnowWeatherSystem.js`, `effects.js`: migrated road-aligned prop anchors, city sidewalks, snowbanks, snow-drift ribbons and road-relative particle emission. Environment terrain surfaces remain deferred.
 
 ## 10. Deferred
 
