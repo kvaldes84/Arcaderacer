@@ -1187,9 +1187,9 @@ export class EnvironmentScenery {
     this.updateCoastline(startDistance, true);
   }
 
-  clearGeographicJourney() {
+  clearGeographicJourney({ keepLandmarks = false } = {}) {
     this.geographicJourney = null;
-    this.geographicLandmarks.clear();
+    if (!keepLandmarks) this.geographicLandmarks.clear();
     this.desertComposition.setGeographicField(null);
     this.coastline.anchorX = null;
     this.coastline.anchorZ = 0;
