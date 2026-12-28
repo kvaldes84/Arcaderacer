@@ -18,15 +18,19 @@ export class GeographicField {
     this.recedeStartDistance = recedeStartDistance;
     this.recedeEndDistance = recedeEndDistance;
     this.coastRecedeMeters = Math.max(0, coastRecedeMeters);
+    this.curveAnchor = this.curveValue(this.recedeStartDistance);
     this.scratch = {};
+  }
+
+  curveValue(worldZ) {
+    const phase = (worldZ + this.seed % 997) * 0.00032;
+    return Math.sin(phase) * this.curveAmplitude +
+      Math.sin(phase * 0.43 + 1.7) * this.curveAmplitude * 0.35;
   }
 
   getShorelineX(worldZ) {
     if (!Number.isFinite(worldZ)) throw new TypeError('Shoreline sampling requires a finite world Z coordinate.');
-    const phase = (worldZ + this.seed % 997) * 0.00032;
-    const naturalCurve =
-      Math.sin(phase) * this.curveAmplitude +
-      Math.sin(phase * 0.43 + 1.7) * this.curveAmplitude * 0.35;
+    const naturalCurve = this.curveValue(worldZ) - this.curveAnchor;
     const recession = this.recedeEndDistance > this.recedeStartDistance
       ? smoothstep((worldZ - this.recedeStartDistance) /
           (this.recedeEndDistance - this.recedeStartDistance))
