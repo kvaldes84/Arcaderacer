@@ -2,7 +2,8 @@
 
 ## Current status
 - Stage 0 — Baseline and scope audit: COMPLETE (repository/source baseline inspected; consumer inventory continues in Stage 1).
-- Stage 1 — Target architecture and acceptance specification: IN PROGRESS.
+- Stage 1 — Target architecture and acceptance specification: COMPLETE.
+- Stage 2 — Geographic world foundation: NOT STARTED.
 - Stages 2–8: NOT STARTED.
 - No code implementing the new full-world framework has been written.
 - No merge or production deployment has occurred for this project.
@@ -164,3 +165,31 @@ The sweep covered the repository's source tree, including:
 - Updated the master plan to reflect that the source consumer sweep, test dependency audit, Cup route/timing decision, route capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are documented.
 - Earlier log entries that listed the Cup route/timing choice or source/test sweep as unresolved are historical snapshots and are superseded by the later decision/audit sections.
 - Stage 1 remains IN PROGRESS pending final cross-document consistency review and a safe preview-path plan. No gameplay code or runtime tests have been changed/run in this documentation milestone.
+
+
+## Stage 1 gate review — COMPLETE
+
+**Decision:** Stage 1 passes its architecture/specification gate. Stage 2 may begin.
+
+### Completion evidence
+- Repository-wide source consumer sweep completed, including primary and secondary rendering, weather, effects, UI, simulation and Bump & Jump paths.
+- Existing test dependencies audited and separated into legacy presentation assertions to replace versus gameplay invariants to preserve.
+- One shared generated world and road network defined, with a canonical Endless loop and event-specific Cup route assembly.
+- All 60 ordered Cup selections (5P3) included in route-feasibility acceptance.
+- Cup connector timing resolved as a controllable unscored transfer after the heat-ranking screen and before the next heat countdown.
+- World coordinate contract, full 3D arc-length route frame, mode progress separation and initial loop seam tolerances documented.
+- Cup route capacity calculated from the current ruleset: 8,046.70 m per environment and 40,233.50 m aggregate minimum qualifying core road across all five environments.
+- Map extent derived from route/network footprint plus camera-visible off-road geography, prefetch and LOD margins. No arbitrary width/circumference locked.
+- Tile composition, taxonomy, profiling methodology, camera visibility, streaming and bounded-memory requirements specified. No tile size or content budget locked before measurement.
+- Seed hierarchy, stable world/region/connector/route/tile/content IDs, generator versioning, migration sequence and rollback strategy documented.
+- World topology/connector families, macro/micro route-planner responsibilities, Cup lifecycle diagram, world-generation pipeline diagram and full acceptance matrix documented.
+- Cross-document review completed. The earlier Endless-first continuity specification and log are explicitly marked historical where their scope conflicts with the current global architecture.
+- Branch is current with main. The branch comparison shows architecture-document additions only; no gameplay source, assets, tests or workflows were changed by this Stage 1 effort.
+
+### Operational caveat for later visual gates
+The repository's pull-request CI includes Playwright Chromium/SwiftShader browser smoke, but there is no tracked GitHub Pages preview deployment workflow and the Pages source setting is not visible through the connected repository read. A safe non-production preview path must be established before the first user live-visual gate. This does not block the architecture specification or pure-data Stage 2 work. Do not overwrite production Pages or use Cloudflare.
+
+### Stage 2 authorization
+Begin with deterministic, renderer-independent geographic world data only: coordinate system, world descriptor, seed/version contract, required region footprints, coastline/water, elevation, climate/moisture/exposure and region influence fields. Do not create Three.js meshes, switch gameplay modes, alter road rendering, or change gameplay/physics in Stage 2.
+
+No tests were executed as part of this documentation-only gate close. Stage 2 must add and run deterministic multi-seed invariant tests.
