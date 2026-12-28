@@ -18,7 +18,7 @@ Replace the abrupt three-mile Endless environment switch with a continuous, dist
 - `Track` blends sky, horizon, fog, ground and road colors. Snow road coating fades with Snow's transition weight.
 - Forest mountain terrain and Coast ground alignment use continuous blend weights rather than binary activation.
 - `EnvironmentScenery` keeps the outgoing and incoming environment roots visible together and applies reversible material opacity. The incoming environment owns procedural recycling. Dedicated outgoing compositions continue updating during the handoff; fixed pools cover the full corridor without unbounded allocation.
-- Custom Snow weather shaders expose transition opacity so airborne flakes and ground drift fade with the Snow composition.
+- Custom Snow weather shaders expose independent transition-opacity uniforms so airborne flakes and ground drift fade with the Snow composition without fighting live gust-intensity updates. Snow weather re-anchors to the current camera when entering or leaving Snow after inactivity.
 - On completion, outgoing roots are hidden and material transparency/depth-write settings are restored. Reset clears transition state.
 
 ## Performance and safety constraints
