@@ -236,6 +236,10 @@ assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExcepti
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
 assert.ok(Number.isFinite(loop.metrics.maximumGradeChangePer100m));
 assert.ok(Number.isFinite(loop.metrics.maximumHorizontalCurvaturePerMeter));
+assert.ok(
+  loop.metrics.maximumHorizontalCurvaturePerMeter <= config.maximumHorizontalCurvaturePerMeter * 1.05,
+  'assembled loop curvature must remain within the 5% acceptance envelope'
+);
 assert.ok(Number.isFinite(loop.metrics.maximumSpatialCurvaturePerMeter));
 assert.ok(loop.metrics.frameCurvatureSampleCount > 0);
 for (const entry of Object.values(network.coreCorridors)) {
