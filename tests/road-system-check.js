@@ -115,6 +115,12 @@ for (const name of ['roadMesh', 'shoulder', 'strips', 'edge', 'dashes', 'barrier
 }
 assert.equal(detailSegment.snowOverlay.visible, true,
   'Snow coating returns when the replacement hazard is cleared');
+Track.prototype.updateBumpJumpRoadPieceVisibility.call({
+  theme: 2,
+  bumpJumpRoadZones: []
+}, detailSegment);
+assert.equal(detailSegment.snowOverlay.visible, false,
+  'Snow road coating remains disabled in non-Snow environments');
 
 const stageFour = CONFIG.BUMP_JUMP.LEVELS.find(
   level => level.id === 'stage-4'
