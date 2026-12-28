@@ -165,6 +165,17 @@ assert.ok(Number.isFinite(composition.weather.gust) && composition.weather.gust 
   composition.weather.gust <= 1, 'gust intensity remains finite and bounded');
 assert.ok([...composition.weather.flakePositions].every(Number.isFinite),
   'airborne snow particle positions remain finite');
+assert.equal(composition.weather.group.parent, composition.group,
+  'weather effects remain isolated inside the Snow environment lifecycle');
+const initialGust = composition.weather.gust;
+for (let frame = 0; frame < 60; frame++) composition.weather.update(0, 1 / 60);
+assert.notEqual(composition.weather.gust, initialGust,
+  'gust intensity changes over time rather than remaining a static effect');
+composition.weather.reset(0);
+const initialWeatherMatrix = new THREE.Matrix4();
+composition.weather.streakMesh.getMatrixAt(0, initialWeatherMatrix);
+const initialWeatherElements = initialWeatherMatrix.elements.slice();
+const initialWeatherFlakes = [...composition.weather.flakePositions];
 
 const initialMatrix = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, initialMatrix);
@@ -213,6 +224,12 @@ composition.bankMesh.getMatrixAt(bankAlignmentIndex, repeatedBank);
 assert.deepEqual(repeatedBank.elements, initialBankElements,
   'same-distance reset reproduces deterministic snowbank placement');
 assert.deepEqual(composition.bankSlots.map(slot => [slot.z, slot.generation]), initialBankSlots);
+const repeatedWeatherMatrix = new THREE.Matrix4();
+composition.weather.streakMesh.getMatrixAt(0, repeatedWeatherMatrix);
+assert.deepEqual(repeatedWeatherMatrix.elements, initialWeatherElements,
+  'same-distance reset reproduces deterministic wind streak placement');
+assert.deepEqual([...composition.weather.flakePositions], initialWeatherFlakes,
+  'same-distance reset reproduces deterministic airborne snow positions');
 assert.deepEqual(Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
 
