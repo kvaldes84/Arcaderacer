@@ -550,7 +550,9 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   let expandedGridNodes = 0;
   const expandedGridNodeFlags = new Uint8Array(data.count);
   const directionOffset = routeSeed % DIRECTIONS.length;
-  const turnCostWeight = data.config.turnCostWeight;
+  const turnCostWeight = Number.isFinite(routeIntent?.turnCostWeight)
+    ? routeIntent.turnCostWeight
+    : data.config.turnCostWeight;
 
   while (heap.size) {
     const currentState = heap.pop();
@@ -992,6 +994,12 @@ export class WorldRouteSearch {
         })
       : null);
     const gradePenaltyExponents = [2, 3, 4, 5, 6];
+    const configuredTurnCostWeight = data.config.turnCostWeight;
+    // First preserve the configured route preference. Only if every geometry
+    // fit fails do we pay for a second A* pass that favors longer, gentler arcs.
+    const fallbackTurnCostWeight = Math.min(2,
+      Math.max(configuredTurnCostWeight * 4, configuredTurnCostWeight + 0.25));
+    const turnCostWeights = [...new Set([configuredTurnCostWeight, fallbackTurnCostWeight])];
     const profileSampleSpacingMeters = Math.min(
       data.config.routeSampleSpacingMeters,
       data.config.frameSampleSpacingMeters * 0.5
@@ -1000,118 +1008,130 @@ export class WorldRouteSearch {
     let selected = null;
     let totalExpandedNodes = 0;
 
-    for (const gradePenaltyExponent of gradePenaltyExponents) {
-      const attemptIntent = Object.freeze({
-        ...(normalizedIntent || {}),
-        gradePenaltyExponent
-      });
-      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex);
-      totalExpandedNodes += search.expandedNodes;
-      const rawPath = search.indices.map(index => ({
-        x: nodeX(data, nodeColumn(data, index)),
-        z: nodeZ(data, nodeRow(data, index))
-      }));
+    for (const turnCostWeight of turnCostWeights) {
+      for (const gradePenaltyExponent of gradePenaltyExponents) {
+        const attemptIntent = Object.freeze({
+          ...(normalizedIntent || {}),
+          gradePenaltyExponent,
+          turnCostWeight
+        });
+        const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex);
+        totalExpandedNodes += search.expandedNodes;
+        const rawPath = search.indices.map(index => ({
+          x: nodeX(data, nodeColumn(data, index)),
+          z: nodeZ(data, nodeRow(data, index))
+        }));
 
-      for (const shortcutNodeSpan of SIMPLIFICATION_NODE_SPANS) {
-        // Widen only after a tighter validated spine cannot fit the required
-        // curvature transitions. LOS, vertical grade and via-intent checks remain active.
-        const simplifiedPath = simplifyPath(
-          data, search.indices, coreIndex,
-          normalizedStartTangent, normalizedEndTangent, avoidanceIndex, shortcutNodeSpan, viaContext
-        );
+        for (const shortcutNodeSpan of SIMPLIFICATION_NODE_SPANS) {
+          // Widen only after a tighter validated spine cannot fit the required
+          // curvature transitions. LOS, vertical grade and via-intent checks remain active.
+          const simplifiedPath = simplifyPath(
+            data, search.indices, coreIndex,
+            normalizedStartTangent, normalizedEndTangent, avoidanceIndex, shortcutNodeSpan, viaContext
+          );
 
-        try {
-          const geometry = fitCurvatureBoundedPolyline(simplifiedPath, {
-            maximumCurvaturePerMeter: data.config.maximumHorizontalCurvaturePerMeter,
-            sampleSpacingMeters: Math.min(25, profileSampleSpacingMeters)
-          });
-          const geometryLengthMeters = geometry.points.slice(1).reduce((sum, point, index) =>
-            sum + Math.hypot(
-              point.x - geometry.points[index].x,
-              point.z - geometry.points[index].z
-            ), 0);
-          let pathLengthMeters = 0;
-          for (let index = 1; index < geometry.points.length; index++) {
-            const previous = geometry.points[index - 1];
-            const current = geometry.points[index];
-            const segmentLength = Math.hypot(current.x - previous.x, current.z - previous.z);
-            if (!lineOfSight(data, previous, current, coreIndex, avoidanceIndex, {
-              distanceFromStartMeters: pathLengthMeters,
-              distanceToGoalMeters: Math.max(0, geometryLengthMeters - pathLengthMeters - segmentLength)
-            })) {
+          try {
+            const geometry = fitCurvatureBoundedPolyline(simplifiedPath, {
+              maximumCurvaturePerMeter: data.config.maximumHorizontalCurvaturePerMeter,
+              sampleSpacingMeters: Math.min(25, profileSampleSpacingMeters)
+            });
+            const geometryLengthMeters = geometry.points.slice(1).reduce((sum, point, index) =>
+              sum + Math.hypot(
+                point.x - geometry.points[index].x,
+                point.z - geometry.points[index].z
+              ), 0);
+            let pathLengthMeters = 0;
+            for (let index = 1; index < geometry.points.length; index++) {
+              const previous = geometry.points[index - 1];
+              const current = geometry.points[index];
+              const segmentLength = Math.hypot(current.x - previous.x, current.z - previous.z);
+              if (!lineOfSight(data, previous, current, coreIndex, avoidanceIndex, {
+                distanceFromStartMeters: pathLengthMeters,
+                distanceToGoalMeters: Math.max(0, geometryLengthMeters - pathLengthMeters - segmentLength)
+              })) {
+                throw new WorldRoutePlanningError(
+                  'CURVATURE_SMOOTHING_LEFT_FEASIBLE_CORRIDOR',
+                  'A curvature-bounded transition left the validated terrain corridor or conflicted with another route.',
+                  { segmentIndex: index - 1, start: previous, end: current, distanceFromStartMeters: pathLengthMeters }
+                );
+              }
+              pathLengthMeters += segmentLength;
+            }
+
+            // Re-sample the fitted curve at profile density before vertical engineering.
+            const sampled = samplePolyline(data, geometry.points, coreIndex, profileSampleSpacingMeters);
+            const searchedViaAffinity = measureViaIntentPathAffinity(data, search.indices, viaContext);
+            const fittedViaAffinity = measureViaIntentPolylineAffinity(
+              data, geometry.points, viaContext, profileSampleSpacingMeters
+            );
+            if (searchedViaAffinity && (
+              fittedViaAffinity.averageAffinity < searchedViaAffinity.averageAffinity - 0.08 ||
+              fittedViaAffinity.minimumAffinity < searchedViaAffinity.minimumAffinity - 0.15
+            )) {
               throw new WorldRoutePlanningError(
-                'CURVATURE_SMOOTHING_LEFT_FEASIBLE_CORRIDOR',
-                'A curvature-bounded transition left the validated terrain corridor or conflicted with another route.',
-                { segmentIndex: index - 1, start: previous, end: current, distanceFromStartMeters: pathLengthMeters }
+                'VIA_INTENT_GEOMETRY_DEGRADED',
+                'The fitted road geometry no longer preserves the geographic via-region intent of the searched path.',
+                {
+                  searchedViaAffinity,
+                  fittedViaAffinity,
+                  averageAffinityTolerance: 0.08,
+                  minimumAffinityTolerance: 0.15
+                }
               );
             }
-            pathLengthMeters += segmentLength;
+            if (sampled.metrics.maximumCurvature > data.config.maximumHorizontalCurvaturePerMeter * 1.05) {
+              throw new WorldRoutePlanningError(
+                'HORIZONTAL_CURVATURE_LIMIT_EXCEEDED',
+                'The sampled route exceeds the configured horizontal-curvature envelope.',
+                {
+                  maximumCurvaturePerMeter: sampled.metrics.maximumCurvature,
+                  maximumHorizontalCurvaturePerMeter: data.config.maximumHorizontalCurvaturePerMeter
+                }
+              );
+            }
+            const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
+              maximumSustainedGrade: data.config.maximumSustainedGrade,
+              maximumExceptionalGrade: data.config.maximumExceptionalGrade,
+              maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
+              maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
+            });
+            selected = {
+              search,
+              rawPath,
+              simplifiedPointCount: simplifiedPath.length,
+              maximumSimplificationSpanMeters: shortcutNodeSpan * data.config.planningCellSizeMeters,
+              geometry,
+              sampled,
+              aligned,
+              searchedViaAffinity,
+              fittedViaAffinity,
+              gradePenaltyExponent,
+              turnCostWeight
+            };
+            break;
+          } catch (error) {
+            if (!(error instanceof RangeError) && !(error instanceof WorldRoutePlanningError)) throw error;
+            rejectedGeometryAttempts.push(Object.freeze({
+              gradePenaltyExponent,
+              turnCostWeight,
+              maximumSimplificationNodeSpan: shortcutNodeSpan,
+              expandedNodes: search.expandedNodes,
+              rawPathNodeCount: rawPath.length,
+              simplifiedPointCount: simplifiedPath.length,
+              code: error.code || 'ROAD_GEOMETRY_REJECTED',
+              message: error.message,
+              details: Object.freeze({ ...(error.details || {}) })
+            }));
           }
-
-          // Re-sample the fitted curve at profile density before vertical engineering.
-          const sampled = samplePolyline(data, geometry.points, coreIndex, profileSampleSpacingMeters);
-          const searchedViaAffinity = measureViaIntentPathAffinity(data, search.indices, viaContext);
-          const fittedViaAffinity = measureViaIntentPolylineAffinity(
-            data, geometry.points, viaContext, profileSampleSpacingMeters
-          );
-          if (searchedViaAffinity && (
-            fittedViaAffinity.averageAffinity < searchedViaAffinity.averageAffinity - 0.08 ||
-            fittedViaAffinity.minimumAffinity < searchedViaAffinity.minimumAffinity - 0.15
-          )) {
-            throw new WorldRoutePlanningError(
-              'VIA_INTENT_GEOMETRY_DEGRADED',
-              'The fitted road geometry no longer preserves the geographic via-region affinity of its A* route.',
-              { searchedViaAffinity, fittedViaAffinity }
-            );
-          }
-          if (sampled.metrics.maximumCurvature > data.config.maximumHorizontalCurvaturePerMeter * 1.05) {
-            throw new WorldRoutePlanningError(
-              'HORIZONTAL_CURVATURE_LIMIT_EXCEEDED',
-              'The emitted route samples exceed the configured horizontal-curvature envelope.',
-              {
-                maximumCurvaturePerMeter: sampled.metrics.maximumCurvature,
-                maximumHorizontalCurvaturePerMeter: data.config.maximumHorizontalCurvaturePerMeter
-              }
-            );
-          }
-          const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
-            maximumSustainedGrade: data.config.maximumSustainedGrade,
-            maximumExceptionalGrade: data.config.maximumExceptionalGrade,
-            maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
-            maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
-          });
-          selected = {
-            search,
-            rawPath,
-            simplifiedPointCount: simplifiedPath.length,
-            maximumSimplificationSpanMeters: shortcutNodeSpan * data.config.planningCellSizeMeters,
-            geometry,
-            sampled,
-            aligned,
-            searchedViaAffinity,
-            fittedViaAffinity,
-            gradePenaltyExponent
-          };
-          break;
-        } catch (error) {
-          if (!(error instanceof RangeError) && !(error instanceof WorldRoutePlanningError)) throw error;
-          rejectedGeometryAttempts.push(Object.freeze({
-            gradePenaltyExponent,
-            maximumSimplificationNodeSpan: shortcutNodeSpan,
-            expandedNodes: search.expandedNodes,
-            rawPathNodeCount: rawPath.length,
-            simplifiedPointCount: simplifiedPath.length,
-            code: error.code || 'ROAD_GEOMETRY_REJECTED',
-            message: error.message,
-            details: Object.freeze({ ...(error.details || {}) })
-          }));
         }
+        if (selected) break;
       }
       if (selected) break;
     }
     if (!selected) {
       const attemptDiagnostics = rejectedGeometryAttempts.map(attempt => ({
         gradePenaltyExponent: attempt.gradePenaltyExponent,
+        turnCostWeight: attempt.turnCostWeight,
         maximumSimplificationNodeSpan: attempt.maximumSimplificationNodeSpan,
         expandedNodes: attempt.expandedNodes,
         rawPathNodeCount: attempt.rawPathNodeCount,
@@ -1128,7 +1148,7 @@ export class WorldRouteSearch {
           attemptDiagnostics: JSON.stringify(attemptDiagnostics)
         });
     }
-    const { search, rawPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent } = selected;
+    const { search, rawPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent, turnCostWeight } = selected;
     return Object.freeze({
       schemaVersion: 1,
       plannerVersion: data.config.plannerVersion,
@@ -1164,7 +1184,9 @@ export class WorldRouteSearch {
         endTangent: normalizedEndTangent,
         viaIntentAffinity: fittedViaAffinity,
         searchedViaIntentAffinity: searchedViaAffinity,
-        turnCostWeight: data.config.turnCostWeight,
+        turnCostWeight,
+        configuredTurnCostWeight,
+        usedTurnCostFallback: turnCostWeight !== configuredTurnCostWeight,
         gridNodeCount: data.count,
         traversableNodeCount: data.validNodeCount
       })
