@@ -52,7 +52,7 @@ assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
   maximumExceptionalGrade: 0.12,
   maximumExceptionalGradeDistanceMeters: 120,
   maximumVerticalDeviationMeters: 20
-}), /fixed portal elevations/);
+}), /exceptional-grade run distance/);
 assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
   maximumSustainedGrade: 0.08,
   maximumExceptionalGrade: 0.12,
