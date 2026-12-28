@@ -39,6 +39,7 @@ const report = {
   regionOrder: loop.regionOrder,
   coreLengthsMeters: Object.fromEntries(Object.entries(loop.coreSections).map(([id, value]) => [id, value.lengthMeters])),
   maximumAbsoluteGrade: loop.metrics.maximumAbsoluteGrade,
+  maximumVerticalDeviationMeters: loop.metrics.maximumVerticalDeviationMeters,
   maximumTerrainSlope: loop.metrics.maximumTerrainSlope,
   maximumCurvature: loop.metrics.maximumCurvature,
   minimumRoadSuitability: loop.metrics.minimumRoadSuitability,
@@ -53,7 +54,16 @@ assert.equal(loop.regionOrder.length, 5);
 for (const regionId of ['coast', 'city', 'desert', 'forest', 'snow']) {
   assert.ok(loop.coreSections[regionId].lengthMeters >= config.heatRequirement.requiredCoreLengthMeters);
 }
-assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade);
+assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumSustainedGrade + 1e-6);
+assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
+for (const entry of Object.values(network.coreCorridors)) {
+  assert.ok(entry.corridor.metrics.maximumAbsoluteGrade <= config.maximumSustainedGrade + 1e-6);
+  assert.ok(entry.corridor.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
+}
+for (const corridor of Object.values(network.connectorsByPair)) {
+  assert.ok(corridor.metrics.maximumAbsoluteGrade <= config.maximumSustainedGrade + 1e-6);
+  assert.ok(corridor.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
+}
 assert.ok(loop.metrics.maximumTerrainSlope <= config.maximumTerrainSlope);
 assert.ok(loop.metrics.minimumRoadSuitability >= config.minimumRoadSuitability);
 assert.ok(loop.metrics.minimumWaterClearanceMeters >= config.minimumWaterClearanceMeters);
