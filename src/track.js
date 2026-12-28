@@ -7,7 +7,13 @@ import { createForestTerrainGeometry, sampleForestTerrainOffset } from './Forest
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 import { RoadFrameSampler } from './world/RoadFrameSampler.js';
 import { LegacyRoadFrameSampler } from './world/LegacyRoadFrameSampler.js';
+import { RoadCrossSectionProfile, createFlatRoadCrossSectionProfile } from './world/RoadCrossSectionProfile.js';
 const C = CONFIG.ROAD;
+let roadCrossSectionProfile = createFlatRoadCrossSectionProfile({
+  roadWidth: C.WIDTH,
+  surfaceThickness: C.SURFACE_HALF_THICKNESS * 2
+});
+let roadCrossSectionVersion = 0;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
 // mesh, then clear the override before another game mode starts.
@@ -146,9 +152,65 @@ export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out = {}) {
   return getActiveRoadFrameSampler().pointAt(distance, lateral, vertical, out);
 }
 
+export function sampleRoadSurfaceFrame(distance, lateral = 0, out = {}) {
+  const frame = sampleRoadFrame(distance, out);
+  if (isBumpJumpRoadFrameActive()) {
+    frame.x += frame.lateralX * lateral;
+    frame.y += frame.lateralY * lateral;
+    frame.z += frame.lateralZ * lateral;
+    frame.surfaceOffset = 0;
+    frame.surfaceSlope = 0;
+    return frame;
+  }
+  const surfaceOffset = roadCrossSectionProfile.sampleHeight(lateral);
+  const surfaceSlope = roadCrossSectionProfile.sampleSlope(lateral);
+  const baseLateralX = frame.lateralX, baseLateralY = frame.lateralY, baseLateralZ = frame.lateralZ;
+  const baseUpX = frame.upX, baseUpY = frame.upY, baseUpZ = frame.upZ;
+  frame.x += baseLateralX * lateral + baseUpX * surfaceOffset;
+  frame.y += baseLateralY * lateral + baseUpY * surfaceOffset;
+  frame.z += baseLateralZ * lateral + baseUpZ * surfaceOffset;
+  let lateralX = baseLateralX + baseUpX * surfaceSlope;
+  let lateralY = baseLateralY + baseUpY * surfaceSlope;
+  let lateralZ = baseLateralZ + baseUpZ * surfaceSlope;
+  const lateralLength = Math.hypot(lateralX, lateralY, lateralZ) || 1;
+  lateralX /= lateralLength; lateralY /= lateralLength; lateralZ /= lateralLength;
+  let upX = baseUpX - baseLateralX * surfaceSlope;
+  let upY = baseUpY - baseLateralY * surfaceSlope;
+  let upZ = baseUpZ - baseLateralZ * surfaceSlope;
+  const upLength = Math.hypot(upX, upY, upZ) || 1;
+  upX /= upLength; upY /= upLength; upZ /= upLength;
+  frame.lateralX = lateralX; frame.lateralY = lateralY; frame.lateralZ = lateralZ;
+  frame.normalX = lateralX; frame.normalY = lateralY; frame.normalZ = lateralZ;
+  frame.upX = upX; frame.upY = upY; frame.upZ = upZ;
+  frame.surfaceOffset = surfaceOffset;
+  frame.surfaceSlope = surfaceSlope;
+  return frame;
+}
+
+export function sampleRoadSurfacePoint(distance, lateral = 0, vertical = 0, out = {}) {
+  const frame = sampleRoadSurfaceFrame(distance, lateral, out);
+  frame.x += frame.upX * vertical;
+  frame.y += frame.upY * vertical;
+  frame.z += frame.upZ * vertical;
+  return frame;
+}
+
 export function setRoadFrameTable(frameTable = null) {
   sharedRoadFrameSampler.setFrameTable(frameTable);
   return frameTable;
+}
+
+export function setRoadCrossSectionProfile(profile) {
+  if (!(profile instanceof RoadCrossSectionProfile)) {
+    throw new TypeError('Road cross-section must be a RoadCrossSectionProfile.');
+  }
+  if (Math.abs(profile.roadWidth - C.WIDTH) > 1e-6 ||
+      Math.abs(profile.surfaceThickness - C.SURFACE_HALF_THICKNESS * 2) > 1e-6) {
+    throw new RangeError('Road width and surface thickness remain fixed compatibility dimensions until physics and collision profiles migrate.');
+  }
+  roadCrossSectionProfile = profile;
+  roadCrossSectionVersion = (roadCrossSectionVersion + 1) >>> 0;
+  return roadCrossSectionVersion;
 }
 
 export function setRoadLoopLength(loopLength = null) {
@@ -159,15 +221,17 @@ export function setRoadLoopLength(loopLength = null) {
 // Bump & Jump road meshes retain their original world-X/world-Y cross-section.
 // Cup and Endless road meshes use the full 3D route frame.
 function writeRoadVertex(positions, vertexIndex, frame, station, lateral, vertical, centerX, centerY, centerZ, legacyGeometry) {
+  const profileOffset = legacyGeometry ? 0 : roadCrossSectionProfile.sampleHeight(lateral);
+  const adjustedVertical = vertical + profileOffset;
   const worldX = legacyGeometry
     ? roadX(station) + lateral
-    : frame.x + frame.lateralX * lateral + frame.upX * vertical;
+    : frame.x + frame.lateralX * lateral + frame.upX * adjustedVertical;
   const worldY = legacyGeometry
     ? roadY(station) + vertical
-    : frame.y + frame.lateralY * lateral + frame.upY * vertical;
+    : frame.y + frame.lateralY * lateral + frame.upY * adjustedVertical;
   const worldZ = legacyGeometry
     ? station
-    : frame.z + frame.lateralZ * lateral + frame.upZ * vertical;
+    : frame.z + frame.lateralZ * lateral + frame.upZ * adjustedVertical;
   const offset = vertexIndex * 3;
   positions[offset] = worldX - centerX;
   positions[offset + 1] = worldY - centerY;
@@ -234,8 +298,8 @@ function createSnowRoadGeometry(startZ) {
   const centerFrame = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
   const centerX = centerFrame.x, centerY = centerFrame.y, centerWorldZ = centerFrame.z;
   const legacyGeometry = isBumpJumpRoadFrameActive();
-  const halfWidth = C.WIDTH / 2;
-  const halfThickness = C.SURFACE_HALF_THICKNESS;
+  const halfWidth = roadCrossSectionProfile.roadWidth / 2;
+  const halfThickness = roadCrossSectionProfile.surfaceThickness / 2;
   const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
     ...(zone.openRoadRanges || []),
     ...(zone.replaceSurfaceRanges || [])
@@ -392,16 +456,16 @@ function setRoadAlignedInstance(mesh, index, worldZ, centerX, centerY, centerZ, 
       worldZ - centerZ
     );
   } else {
-    const frame = sampleRoadFrame(worldZ, ROAD_FRAME_SCRATCH);
+    const frame = sampleRoadSurfaceFrame(worldZ, offsetX, ROAD_FRAME_SCRATCH);
     this.frameLateral.set(frame.lateralX, frame.lateralY, frame.lateralZ);
     this.frameUp.set(frame.upX, frame.upY, frame.upZ);
     this.frameTangent.set(frame.tangentX, frame.tangentY, frame.tangentZ);
     this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
     this.frameQuaternion.setFromRotationMatrix(this.frameMatrix);
     this.dummy.position.set(
-      frame.x - centerX + frame.lateralX * offsetX + frame.upX * offsetY,
-      frame.y - centerY + frame.lateralY * offsetX + frame.upY * offsetY,
-      frame.z - centerZ + frame.lateralZ * offsetX + frame.upZ * offsetY
+      frame.x - centerX + frame.upX * offsetY,
+      frame.y - centerY + frame.upY * offsetY,
+      frame.z - centerZ + frame.upZ * offsetY
     );
   }
   this.dummy.quaternion.copy(this.frameQuaternion);
@@ -452,6 +516,7 @@ export class Track {
     this.bumpJumpRoadZones = [];
     this.roadPathVersion = getBumpJumpRoadPathVersion();
     this.roadFrameVersion = sharedRoadFrameSampler.version;
+    this.roadCrossSectionVersion = roadCrossSectionVersion;
     this.dummy = new THREE.Object3D();
     this.frameLateral = new THREE.Vector3();
     this.frameUp = new THREE.Vector3();
@@ -464,7 +529,7 @@ export class Track {
     this.environmentScenery = new EnvironmentScenery(
       scene,
       (z, lateral = 0, target = null) => {
-        const point = sampleRoadPoint(z, lateral, -C.SURFACE_HALF_THICKNESS, target || {});
+        const point = sampleRoadSurfacePoint(z, lateral, -roadCrossSectionProfile.surfaceThickness / 2, target || {});
         const terrainBlend = this.forestTerrainBlend || 0;
         point.y += sampleForestTerrainOffset(lateral, z) * terrainBlend;
         return point;
@@ -817,13 +882,15 @@ export class Track {
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     const roadPathChanged = this.roadPathVersion !== getBumpJumpRoadPathVersion();
     const roadFrameChanged = this.roadFrameVersion !== sharedRoadFrameSampler.version;
-    if (roadPathChanged || roadFrameChanged) {
+    const crossSectionChanged = this.roadCrossSectionVersion !== roadCrossSectionVersion;
+    if (roadPathChanged || roadFrameChanged || crossSectionChanged) {
       for (const segment of this.segments) {
         segment.geometryStart = Number.NaN;
         segment.terrainGeometryStart = Number.NaN;
       }
       this.roadPathVersion = getBumpJumpRoadPathVersion();
       this.roadFrameVersion = sharedRoadFrameSampler.version;
+      this.roadCrossSectionVersion = roadCrossSectionVersion;
       this.environmentScenery?.refreshRoadAlignment();
     }
     for (const segment of this.segments) {
@@ -913,7 +980,7 @@ export class Track {
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
-    const gateFrame = sampleRoadFrame(this.nextMarkerZ, ROAD_FRAME_SCRATCH);
+    const gateFrame = sampleRoadSurfaceFrame(this.nextMarkerZ, 0, ROAD_FRAME_SCRATCH);
     if (isBumpJumpRoadFrameActive()) {
       const angle = Math.atan2(roadX(this.nextMarkerZ + 1) - roadX(this.nextMarkerZ - 1), 2);
       const pitch = -Math.atan2(roadY(this.nextMarkerZ + 1) - roadY(this.nextMarkerZ - 1), 2);
@@ -927,9 +994,9 @@ export class Track {
       this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
       this.frameQuaternion.setFromRotationMatrix(this.frameMatrix);
       this.gate.position.set(
-        gateFrame.x + gateFrame.upX * C.SURFACE_HALF_THICKNESS,
-        gateFrame.y + gateFrame.upY * C.SURFACE_HALF_THICKNESS,
-        gateFrame.z + gateFrame.upZ * C.SURFACE_HALF_THICKNESS
+        gateFrame.x + gateFrame.upX * roadCrossSectionProfile.surfaceThickness / 2,
+        gateFrame.y + gateFrame.upY * roadCrossSectionProfile.surfaceThickness / 2,
+        gateFrame.z + gateFrame.upZ * roadCrossSectionProfile.surfaceThickness / 2
       );
     }
     this.gate.quaternion.copy(this.frameQuaternion);
