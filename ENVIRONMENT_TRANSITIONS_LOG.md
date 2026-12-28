@@ -33,10 +33,10 @@ Replace the abrupt three-mile Endless environment switch with a continuous, dist
 - `tests/environment-transition-controller-check.js`: transition boundaries, smoothstep endpoints/midpoint, wraparound, fixed-environment behavior and invalid inputs.
 - `tests/environment-transition-scenery-check.js`: outgoing/incoming layer visibility, opacity, depth-write restoration, cleanup, reset, all five directed environment handoffs, and Snow shader opacity.
 - Both checks are included in the main `npm test` script.
-- Browser smoke validation remains required to confirm the integrated Endless experience and shader stability.
+- Chromium browser smoke constructs the real Track and EnvironmentScenery systems and exercises the midpoint and completion of all five directional handoffs using the active Endless road-pattern provider. Existing desktop/mobile smoke checks continue to cover renderer and Snow shader stability.
 
 ## Acceptance gates
 1. Source and full regression suites pass.
 2. Real-browser desktop and mobile smoke tests pass without shader errors or console exceptions.
-3. Live Endless visual verification confirms transitions read as changing geography rather than a graphics crossfade; verify Coast→Desert, Desert→Forest, Forest→City, City→Snow and Snow→Coast at normal racing speed.
+3. Live Endless visual verification confirms transitions read as changing geography rather than a graphics crossfade; verify Coast→Desert, Desert→Forest, Forest→City, City→Snow and Snow→Coast at normal racing speed. Automated Chromium checks do not replace this visual gate.
 4. Confirm Cup and Bump & Jump remain visually and functionally unchanged.
