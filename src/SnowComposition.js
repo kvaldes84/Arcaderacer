@@ -450,7 +450,7 @@ export class SnowComposition {
     }
   }
 
-  reset(distance = 0) {
+  reset(distance = 0, weatherMotion = null) {
     this.distance = distance;
     this.origin = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, true);
@@ -468,7 +468,7 @@ export class SnowComposition {
     this.nextBankIndex = 0;
     this.bankMesh.instanceMatrix.needsUpdate = true;
     if (this.bankMesh.instanceColor) this.bankMesh.instanceColor.needsUpdate = true;
-    this.weather.reset(distance);
+    this.weather.reset(distance, weatherMotion);
     this.lakeMesh.instanceMatrix.needsUpdate = true;
     this.lakeRimMesh.instanceMatrix.needsUpdate = true;
     if (this.lakeMesh.instanceColor) this.lakeMesh.instanceColor.needsUpdate = true;

@@ -103,6 +103,53 @@ function hash01(value) {
   return x / 4294967296;
 }
 
+function transitionWeight(progress, start, end) {
+  const t = THREE.MathUtils.clamp((progress - start) / Math.max(1e-6, end - start), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function setTransitionOpacity(root, opacity) {
+  if (!root) return;
+  const amount = THREE.MathUtils.clamp(opacity, 0, 1);
+  root.visible = amount > 0.001;
+  root.traverse(object => {
+    const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
+    for (const material of materials) {
+      material.userData ||= {};
+      let base = material.userData.environmentTransitionBase;
+      if (!base) {
+        const uniformName = material.uniforms?.uTransitionOpacity
+          ? 'uTransitionOpacity' : material.uniforms?.uOpacity ? 'uOpacity' : null;
+        base = material.userData.environmentTransitionBase = {
+          opacity: material.opacity,
+          transparent: material.transparent,
+          depthWrite: material.depthWrite,
+          uniformName,
+          uniformOpacity: uniformName ? material.uniforms[uniformName].value : null
+        };
+      }
+      if (amount >= 0.999) {
+        material.opacity = base.opacity;
+        material.transparent = base.transparent;
+        material.depthWrite = base.depthWrite;
+        if (base.uniformName && material.uniforms?.[base.uniformName]) {
+          material.uniforms[base.uniformName].value = base.uniformOpacity;
+        }
+        material.needsUpdate = true;
+        delete material.userData.environmentTransitionBase;
+        continue;
+      }
+      if (base.uniformName && material.uniforms?.[base.uniformName]) {
+        material.uniforms[base.uniformName].value = base.uniformOpacity * amount;
+      }
+      if ('opacity' in material) material.opacity = (base.opacity ?? 1) * amount;
+      if (!material.transparent || material.depthWrite !== false) material.needsUpdate = true;
+      material.transparent = true;
+      material.depthWrite = false;
+    }
+  });
+}
+
 function mergeParts(parts, defaultColor) {
   const positions = [];
   const colors = [];
@@ -532,6 +579,7 @@ export class EnvironmentScenery {
     this.dummy = new THREE.Object3D();
     this.distance = 0;
     this.activeIndex = -1;
+    this.transitionState = null;
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
@@ -1001,7 +1049,80 @@ export class EnvironmentScenery {
     }
   }
 
-  setEnvironment(index, distance = this.distance) {
+  getLandscapeRoot(index) {
+    if (index === 0) return this.coastline.group;
+    if (index === 1) return this.desertComposition.group;
+    if (index === 2) return this.forestComposition.group;
+    if (index === 4) return this.snowComposition.group;
+    return null;
+  }
+
+  getTransitionRoots(index) {
+    const landscape = this.getLandscapeRoot(index);
+    return landscape
+      ? [this.environments[index]?.group, this.horizonProfiles[index], landscape]
+      : [this.environments[index]?.group, this.horizonProfiles[index]].filter(Boolean);
+  }
+
+  clearTransition() {
+    if (!this.transitionState) return;
+    const { fromIndex, toIndex } = this.transitionState;
+    for (const root of [...this.getTransitionRoots(fromIndex), ...this.getTransitionRoots(toIndex)]) {
+      setTransitionOpacity(root, 1);
+    }
+    this.transitionState = null;
+  }
+
+  setTransition(fromIndex, toIndex, progress, distance = this.distance, weatherMotion = null) {
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
+        fromIndex < 0 || toIndex < 0 ||
+        fromIndex >= this.environments.length || toIndex >= this.environments.length ||
+        !Number.isFinite(progress)) {
+      throw new TypeError('Environment transition requires valid environment indices and finite progress.');
+    }
+    const blend = THREE.MathUtils.clamp(progress, 0, 1);
+    if (fromIndex === toIndex) {
+      this.clearTransition();
+      this.setEnvironment(toIndex, distance);
+      return;
+    }
+    if (this.activeIndex !== toIndex) {
+      // Snow may have been inactive for an entire environment cycle. Re-anchor
+      // its camera-relative particle field before either side of the handoff.
+      if (fromIndex === 4 && this.activeIndex === fromIndex) {
+        this.snowComposition.weather.reset(distance, weatherMotion);
+      }
+      this.clearTransition();
+      this.setEnvironment(toIndex, distance, weatherMotion);
+    }
+    // Stage the handoff from far to near: skyline first, large landscape
+    // formations second, and roadside/building detail last.
+    const horizonWeight = transitionWeight(blend, 0, 0.72);
+    const landscapeWeight = transitionWeight(blend, 0.12, 0.88);
+    const roadsideWeight = transitionWeight(blend, 0.28, 1);
+    setTransitionOpacity(this.horizonProfiles[fromIndex], 1 - horizonWeight);
+    setTransitionOpacity(this.horizonProfiles[toIndex], horizonWeight);
+    const fromLandscape = this.getLandscapeRoot(fromIndex);
+    const toLandscape = this.getLandscapeRoot(toIndex);
+    if (fromLandscape) setTransitionOpacity(fromLandscape, 1 - landscapeWeight);
+    if (toLandscape) setTransitionOpacity(toLandscape, landscapeWeight);
+    setTransitionOpacity(this.environments[fromIndex].group, 1 - roadsideWeight);
+    setTransitionOpacity(this.environments[toIndex].group, roadsideWeight);
+    this.transitionState = {
+      fromIndex, toIndex, progress: blend,
+      horizonWeight, landscapeWeight, roadsideWeight
+    };
+    if (blend >= 0.999) {
+      for (const root of this.getTransitionRoots(fromIndex)) {
+        setTransitionOpacity(root, 1);
+        root.visible = false;
+      }
+      for (const root of this.getTransitionRoots(toIndex)) setTransitionOpacity(root, 1);
+      this.transitionState = null;
+    }
+  }
+
+  setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
     if (nextIndex === this.activeIndex) return;
     this.activeIndex = nextIndex;
@@ -1032,7 +1153,7 @@ export class EnvironmentScenery {
     if (nextIndex === 0) this.updateCoastline(distance, true);
     if (nextIndex === 1) this.desertComposition.reset(distance);
     if (nextIndex === 2) this.forestComposition.reset(distance);
-    if (nextIndex === 4) this.snowComposition.reset(distance);
+    if (nextIndex === 4) this.snowComposition.reset(distance, weatherMotion);
     if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
   }
 
@@ -1052,6 +1173,7 @@ export class EnvironmentScenery {
   }
 
   reset(distance, index) {
+    this.clearTransition();
     this.distance = distance;
     this.activeIndex = -1;
     this.setEnvironment(index, distance);
@@ -1102,6 +1224,16 @@ export class EnvironmentScenery {
     if (this.activeIndex === 2) this.forestComposition.update(distance);
     if (this.activeIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
     if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
+
+    // Keep the outgoing dedicated composition alive while it crossfades away.
+    const outgoingIndex = this.transitionState?.fromIndex;
+    if (outgoingIndex !== undefined && outgoingIndex !== this.activeIndex) {
+      if (outgoingIndex === 0) this.updateCoastline(distance);
+      if (outgoingIndex === 1) this.desertComposition.update(distance);
+      if (outgoingIndex === 2) this.forestComposition.update(distance);
+      if (outgoingIndex === 3) this.updateCityBlocks(this.environments[3], distance);
+      if (outgoingIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
+    }
   }
 
   dispose() {

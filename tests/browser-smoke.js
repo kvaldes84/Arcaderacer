@@ -105,6 +105,46 @@ try {
   assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
     'first-time Endless entry should explain its time-extension loop without blocking play');
   await page.waitForFunction(() => document.getElementById('mode-intro')?.classList.contains('hidden'), null, { timeout: 7000 });
+
+  // Exercise the actual Track + EnvironmentScenery integration at every
+  // deterministic Endless transition boundary without simulating opponents.
+  const transitionSmoke = await page.evaluate(async () => {
+    const THREE = await import('/vendor/three.module.js');
+    const { Track } = await import('/src/track.js');
+    const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
+    const span = 3 * 1609.34;
+    if (!getActiveRoadPatternPath()) throw new Error('Endless road-pattern path should be active for transition smoke testing');
+    const scene = new THREE.Scene();
+    const track = new Track(scene);
+    track.setFixedEnvironment(null);
+    const transitions = [];
+    for (let boundaryIndex = 1; boundaryIndex <= 5; boundaryIndex++) {
+      const boundary = boundaryIndex * span;
+      const fromIndex = (boundaryIndex - 1) % 5;
+      const toIndex = boundaryIndex % 5;
+      track.reset(boundary - 640);
+      track.update(boundary);
+      const middle = track.environmentScenery.transitionState;
+      const outgoingVisible = track.environmentScenery.getTransitionRoots(fromIndex).every(root => root.visible);
+      const incomingVisible = track.environmentScenery.getTransitionRoots(toIndex).every(root => root.visible);
+      if (!middle || middle.fromIndex !== fromIndex || middle.toIndex !== toIndex ||
+          Math.abs(middle.progress - 0.5) > 1e-6 || !outgoingVisible || !incomingVisible) {
+        throw new Error('Environment transition midpoint failed for ' + fromIndex + ' -> ' + toIndex);
+      }
+      track.update(boundary + 640);
+      if (track.environmentScenery.transitionState !== null ||
+          track.environmentScenery.getTransitionRoots(fromIndex).some(root => root.visible) ||
+          track.environmentScenery.getTransitionRoots(toIndex).some(root => !root.visible)) {
+        throw new Error('Environment transition completion failed for ' + fromIndex + ' -> ' + toIndex);
+      }
+      transitions.push(fromIndex + '->' + toIndex);
+    }
+    track.environmentScenery.dispose();
+    return transitions;
+  });
+  assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->0'],
+    'all five Endless environment handoffs should complete in the real browser');
+
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'resume',
