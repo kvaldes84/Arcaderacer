@@ -33,7 +33,7 @@ assert.equal(loop.schemaVersion, 1);
 assert.equal(loop.regionOrder.length, 5);
 assert.equal(new Set(loop.regionOrder).size, 5);
 assert.equal(loop.capacityReport.accepted, true);
-assert.equal(loop.intersectionAudit.crossingCount, 0, 'accepted Endless loop must not self-intersect at grade');
+assert.equal(loop.intersectionAudit.conflictCount, 0, 'accepted Endless loop must not cross or overlap itself at grade');
 assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
 assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
