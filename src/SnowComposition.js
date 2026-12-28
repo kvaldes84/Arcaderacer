@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
+import { SnowWeatherSystem } from './SnowWeatherSystem.js';
 
 const PROFILE_LENGTH = 560;
 const LAKE_SLOT_COUNT = 40;
@@ -12,31 +13,31 @@ export const SNOW_COMPOSITION_PROFILES = Object.freeze([
     id: 'alpine-conifer-forest',
     trees: [.62, .30, .08], understory: [.42, .38, .20], snow: [.72, .20, .08], geology: [.50, .38, .12],
     treesDensity: 1.04, understoryDensity: .92, snowDensity: .84, geologyDensity: .42, lakeDensity: 0,
-    scale: 1.0, geologyOffset: [92, 158]
+    scale: 1.0, geologyOffset: [92, 158], windExposure: .34, bankDensity: .84
   }),
   Object.freeze({
     id: 'subalpine-meadow',
     trees: [.30, .42, .28], understory: [.26, .54, .20], snow: [.78, .16, .06], geology: [.30, .55, .15],
     treesDensity: .58, understoryDensity: .74, snowDensity: 1.16, geologyDensity: .52, lakeDensity: 0,
-    scale: .94, geologyOffset: [100, 174]
+    scale: .94, geologyOffset: [100, 174], windExposure: .58, bankDensity: .90
   }),
   Object.freeze({
     id: 'glacial-moraine',
     trees: [.12, .20, .68], understory: [.12, .22, .66], snow: [.30, .26, .44], geology: [.12, .52, .36],
     treesDensity: .36, understoryDensity: .42, snowDensity: .82, geologyDensity: .98, lakeDensity: 0,
-    scale: 1.12, geologyOffset: [78, 142]
+    scale: 1.12, geologyOffset: [78, 142], windExposure: .86, bankDensity: .95
   }),
   Object.freeze({
     id: 'frozen-lake-basin',
     trees: [.26, .38, .36], understory: [.25, .55, .20], snow: [.86, .10, .04], geology: [.20, .24, .56],
     treesDensity: .48, understoryDensity: .54, snowDensity: 1.20, geologyDensity: .38, lakeDensity: 1,
-    scale: .98, geologyOffset: [118, 190]
+    scale: .98, geologyOffset: [118, 190], windExposure: .94, bankDensity: .98
   }),
   Object.freeze({
     id: 'wind-scoured-ridge',
     trees: [.10, .20, .70], understory: [.12, .18, .70], snow: [.40, .44, .16], geology: [.10, .54, .36],
     treesDensity: .28, understoryDensity: .36, snowDensity: 1.02, geologyDensity: .88, lakeDensity: 0,
-    scale: 1.06, geologyOffset: [72, 138]
+    scale: 1.06, geologyOffset: [72, 138], windExposure: 1, bankDensity: .96
   })
 ]);
 
@@ -209,6 +210,50 @@ function makeSnowGeometry(id) {
   };
 }
 
+function makePlowBankGeometry() {
+  const longitudinalRows = 9;
+  const crossSection = [-.5, -.40, -.25, -.08, .12, .31, .43, .5];
+  const heightProfile = [0, .30, .67, .94, 1, .73, .34, 0];
+  const positions = [];
+  const colors = [];
+  const indices = [];
+  for (let row = 0; row <= longitudinalRows; row++) {
+    const z = row / longitudinalRows - .5;
+    const longitudinalVariation = .82 + .18 * Math.sin(row * 1.71 + .6) +
+      .07 * Math.sin(row * 3.13);
+    const endTaper = Math.min(1, row / 2, (longitudinalRows - row) / 2);
+    for (let section = 0; section < crossSection.length; section++) {
+      const x = crossSection[section];
+      const edge = section === 0 || section === crossSection.length - 1;
+      const localVariation = 1 + .06 * Math.sin(row * 2.37 + section * 1.91);
+      const y = edge ? 0 : heightProfile[section] * longitudinalVariation * localVariation * endTaper;
+      positions.push(x, y, z);
+      const snowTop = THREE.MathUtils.clamp(y * 1.35, 0, 1);
+      colors.push(.75 + snowTop * .20, .77 + snowTop * .20, .78 + snowTop * .21);
+    }
+  }
+  const stride = crossSection.length;
+  for (let row = 0; row < longitudinalRows; row++) {
+    for (let section = 0; section < stride - 1; section++) {
+      const a = row * stride + section;
+      const b = a + 1;
+      const c = (row + 1) * stride + section;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  geometry.userData.baseAtZero = Math.abs(geometry.boundingBox.min.y) < 1e-5;
+  geometry.userData.horizontalRadius = .5;
+  return geometry;
+}
+
 function sampleProfile(distance) {
   const position = Math.max(0, distance) / PROFILE_LENGTH;
   const zone = Math.floor(position);
@@ -226,6 +271,8 @@ function sampleProfile(distance) {
     ]
   };
   result.lakeDensity = THREE.MathUtils.lerp(from.lakeDensity, to.lakeDensity, blend);
+  result.windExposure = THREE.MathUtils.lerp(from.windExposure, to.windExposure, blend);
+  result.bankDensity = THREE.MathUtils.lerp(from.bankDensity, to.bankDensity, blend);
   for (const key of ['trees', 'understory', 'snow', 'geology']) {
     result[key] = from[key].map((value, index) => THREE.MathUtils.lerp(value, to[key][index], blend));
     result[key + 'Density'] = THREE.MathUtils.lerp(from[key + 'Density'], to[key + 'Density'], blend);
@@ -265,8 +312,22 @@ export class SnowComposition {
     this.group.add(this.lakeRimMesh);
     this.lakeSlots = Array.from({ length: LAKE_SLOT_COUNT }, (_, slot) => ({ slot, z: 0, generation: 0 }));
     this.nextLakeIndex = 0;
+    this.bankGeometry = makePlowBankGeometry();
+    this.bankMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, roughness: .97, flatShading: true,
+      side: THREE.DoubleSide
+    });
+    this.bankMesh = new THREE.InstancedMesh(this.bankGeometry, this.bankMaterial, 160 * 2);
+    this.bankMesh.name = 'snow-plow-roadside-windrows';
+    this.bankMesh.frustumCulled = false;
+    this.bankMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.bankMesh);
+    this.bankSlots = Array.from({ length: 160 }, (_, slot) => ({ slot, z: 0, generation: 0 }));
+    this.nextBankIndex = 0;
     this.distance = 0;
     this.origin = 0;
+    this.weather = new SnowWeatherSystem(this.group, this.getRoadPoint,
+      distance => this.getWindExposure(distance));
 
     for (const [name, definition] of Object.entries(LAYERS)) {
       const meshes = definition.variants.map(id => {
@@ -289,6 +350,17 @@ export class SnowComposition {
 
   getCompositionProfile(distance) {
     return sampleProfile(Math.max(0, distance - this.origin));
+  }
+
+  getWindExposure(distance) {
+    const position = Math.max(0, distance - this.origin) / PROFILE_LENGTH;
+    const zone = Math.floor(position);
+    const from = SNOW_COMPOSITION_PROFILES[zone % SNOW_COMPOSITION_PROFILES.length];
+    const to = SNOW_COMPOSITION_PROFILES[(zone + 1) % SNOW_COMPOSITION_PROFILES.length];
+    const progress = position - zone;
+    const t = THREE.MathUtils.clamp((progress - .64) / .28, 0, 1);
+    const blend = t * t * (3 - 2 * t);
+    return THREE.MathUtils.lerp(from.windExposure, to.windExposure, blend);
   }
 
   choose(weights, value) {
@@ -388,6 +460,15 @@ export class SnowComposition {
       this.placeLakeSlot(slot);
     }
     this.nextLakeIndex = 0;
+    for (const slot of this.bankSlots) {
+      slot.z = distance + 60 + slot.slot * this.ringLength / this.bankSlots.length;
+      slot.generation = Math.floor(distance / this.ringLength);
+      this.placeBankSlot(slot);
+    }
+    this.nextBankIndex = 0;
+    this.bankMesh.instanceMatrix.needsUpdate = true;
+    if (this.bankMesh.instanceColor) this.bankMesh.instanceColor.needsUpdate = true;
+    this.weather.reset(distance);
     this.lakeMesh.instanceMatrix.needsUpdate = true;
     this.lakeRimMesh.instanceMatrix.needsUpdate = true;
     if (this.lakeMesh.instanceColor) this.lakeMesh.instanceColor.needsUpdate = true;
@@ -468,13 +549,77 @@ export class SnowComposition {
     }
   }
 
-  update(distance) {
+  placeBankSlot(slot) {
+    const profile = this.getCompositionProfile(slot.z);
+    const seed = slot.slot * 3253 + slot.generation * 7919 + 0x6b19;
+    const active = hash(seed + 7) < profile.bankDensity *
+      (.92 + .08 * Math.sin(slot.z * .006 + slot.slot * .17));
+    for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+      const side = sideIndex ? 1 : -1;
+      const width = 3.4 + hash(seed + sideIndex * 101 + 13) * 1.35;
+      const height = .58 + hash(seed + sideIndex * 103 + 19) * .64;
+      const length = this.ringLength / this.bankSlots.length *
+        (1.02 + hash(seed + sideIndex * 107 + 23) * .13);
+      const offset = ROAD_EDGE + .38 + width / 2;
+      const point = this.getRoadPoint(slot.z, side * offset);
+      const previous = this.getRoadPoint(slot.z - 3);
+      const next = this.getRoadPoint(slot.z + 3);
+      const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
+      const index = slot.slot * 2 + sideIndex;
+      this.dummy.position.set(active ? point.x : 0, active ? point.y + .012 : 0, active ? point.z : 0);
+      this.dummy.rotation.set(0, roadYaw + (hash(seed + sideIndex * 109 + 29) - .5) * .025, 0);
+      this.dummy.scale.set(active ? width : HIDDEN_SCALE, active ? height : HIDDEN_SCALE,
+        active ? length : HIDDEN_SCALE);
+      this.dummy.updateMatrix();
+      this.bankMesh.setMatrixAt(index, this.dummy.matrix);
+      this.bankMesh.setColorAt(index, new THREE.Color(
+        .91 + hash(seed + sideIndex * 113 + 31) * .08,
+        .93 + hash(seed + sideIndex * 127 + 37) * .07,
+        .94 + hash(seed + sideIndex * 131 + 41) * .06
+      ));
+    }
+  }
+
+  updateBanks(distance, force = false) {
+    let changed = false;
+    if (force) {
+      for (const slot of this.bankSlots) {
+        slot.z = distance + 60 + slot.slot * this.ringLength / this.bankSlots.length;
+        slot.generation = Math.floor(distance / this.ringLength);
+        this.placeBankSlot(slot);
+      }
+      this.nextBankIndex = 0;
+      changed = true;
+    } else {
+      let processed = 0;
+      while (processed < this.bankSlots.length) {
+        const slot = this.bankSlots[this.nextBankIndex];
+        if (slot.z >= distance - 100) break;
+        do {
+          slot.z += this.ringLength;
+          slot.generation++;
+        } while (slot.z < distance - 100);
+        this.placeBankSlot(slot);
+        this.nextBankIndex = (this.nextBankIndex + 1) % this.bankSlots.length;
+        processed++;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.bankMesh.instanceMatrix.needsUpdate = true;
+      if (this.bankMesh.instanceColor) this.bankMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  update(distance, deltaSeconds = 1 / 60) {
     const previousDistance = this.distance;
     const reset = distance < previousDistance || distance - previousDistance > this.ringLength;
     if (distance < previousDistance) this.origin = distance;
     this.distance = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, reset);
     this.updateLake(distance, reset);
+    this.updateBanks(distance, reset);
+    this.weather.update(distance, deltaSeconds);
   }
 
   refreshRoadAlignment() {
@@ -486,6 +631,10 @@ export class SnowComposition {
       }
     }
     for (const slot of this.lakeSlots) this.placeLakeSlot(slot);
+    for (const slot of this.bankSlots) this.placeBankSlot(slot);
+    this.bankMesh.instanceMatrix.needsUpdate = true;
+    if (this.bankMesh.instanceColor) this.bankMesh.instanceColor.needsUpdate = true;
+    this.weather.refreshRoadAlignment();
     this.lakeMesh.instanceMatrix.needsUpdate = true;
     this.lakeRimMesh.instanceMatrix.needsUpdate = true;
     if (this.lakeMesh.instanceColor) this.lakeMesh.instanceColor.needsUpdate = true;
@@ -494,6 +643,11 @@ export class SnowComposition {
 
   dispose() {
     this.scene.remove(this.group);
+    this.weather.dispose();
+    this.group.remove(this.bankMesh);
+    this.bankMesh.dispose();
+    this.bankGeometry.dispose();
+    this.bankMaterial.dispose();
     this.group.remove(this.lakeMesh, this.lakeRimMesh);
     this.lakeMesh.dispose();
     this.lakeRimMesh.dispose();

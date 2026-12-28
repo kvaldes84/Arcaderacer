@@ -69,6 +69,7 @@ assert.ok(metrics.laneChangeDistance > 0);
 const detailSegment = {
   start: 0,
   roadMesh: { visible: true },
+  snowOverlay: { visible: false },
   shoulder: { visible: true },
   strips: { visible: true },
   edge: { visible: true },
@@ -77,6 +78,7 @@ const detailSegment = {
   barrierPosts: { visible: true }
 };
 Track.prototype.updateBumpJumpRoadPieceVisibility.call({
+  theme: 4,
   bumpJumpRoadZones: [{
     warningZ: 0,
     zoneEndZ: 240,
@@ -87,17 +89,38 @@ Track.prototype.updateBumpJumpRoadPieceVisibility.call({
   }]
 }, detailSegment);
 assert.equal(detailSegment.roadMesh.visible, true);
+assert.equal(detailSegment.snowOverlay.visible, true,
+  'Snow road coating remains on intact road rows around a localized open-road cutout');
 for (const name of ['shoulder', 'strips', 'edge', 'dashes', 'barrier', 'barrierPosts']) {
   assert.equal(detailSegment[name].visible, false,
     name + ' are hidden across an open road gap');
 }
 Track.prototype.updateBumpJumpRoadPieceVisibility.call({
+  theme: 4,
+  bumpJumpRoadZones: [{
+    warningZ: 0, zoneEndZ: 120, replaceRoadSurface: true,
+    openRoadRanges: [], replaceSurfaceRanges: [], openEdgeRanges: []
+  }]
+}, detailSegment);
+assert.equal(detailSegment.roadMesh.visible, false);
+assert.equal(detailSegment.snowOverlay.visible, false,
+  'Snow coating never covers a fully replaced bridge or hazard road surface');
+Track.prototype.updateBumpJumpRoadPieceVisibility.call({
+  theme: 4,
   bumpJumpRoadZones: []
 }, detailSegment);
 for (const name of ['roadMesh', 'shoulder', 'strips', 'edge', 'dashes', 'barrier', 'barrierPosts']) {
   assert.equal(detailSegment[name].visible, true,
     name + ' remains visible when no Bump & Jump hazard is active');
 }
+assert.equal(detailSegment.snowOverlay.visible, true,
+  'Snow coating returns when the replacement hazard is cleared');
+Track.prototype.updateBumpJumpRoadPieceVisibility.call({
+  theme: 2,
+  bumpJumpRoadZones: []
+}, detailSegment);
+assert.equal(detailSegment.snowOverlay.visible, false,
+  'Snow road coating remains disabled in non-Snow environments');
 
 const stageFour = CONFIG.BUMP_JUMP.LEVELS.find(
   level => level.id === 'stage-4'

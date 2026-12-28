@@ -5,16 +5,15 @@ import { SnowComposition, SNOW_COMPOSITION_PROFILES } from '../src/SnowCompositi
 import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
 
 let roadOffset = 0;
-const road = (z, lateral = 0) => {
+const road = (z, lateral = 0, target = null) => {
   const roadX = roadOffset + Math.sin(z * .001) * 12;
   const yaw = Math.atan2(
     Math.sin((z + 3) * .001) * 12 - Math.sin((z - 3) * .001) * 12, 6
   );
-  return {
-    x: roadX + Math.cos(yaw) * lateral,
-    y: Math.sin(z * .002) * 2,
-    z: z - Math.sin(yaw) * lateral
-  };
+  const x = roadX + Math.cos(yaw) * lateral;
+  const y = Math.sin(z * .002) * 2;
+  const pointZ = z - Math.sin(yaw) * lateral;
+  return target ? target.set(x, y, pointZ) : { x, y, z: pointZ };
 };
 
 assert.deepEqual(SNOW_COMPOSITION_PROFILES.map(profile => profile.id), [
@@ -32,6 +31,8 @@ for (const profile of SNOW_COMPOSITION_PROFILES) {
     assert.ok(profile[key + 'Density'] >= 0 && Number.isFinite(profile[key + 'Density']),
       key + ' density is finite and non-negative');
   }
+  assert.ok(profile.windExposure >= .15 && profile.windExposure <= 1);
+  assert.ok(profile.bankDensity >= .8 && profile.bankDensity <= 1);
 }
 
 const scene = new THREE.Scene();
@@ -46,6 +47,14 @@ assert.equal(composition.getCompositionProfile(2240).fromId, 'wind-scoured-ridge
 assert.equal(composition.getCompositionProfile(0).lakeDensity, 0);
 assert.equal(composition.getCompositionProfile(1680).lakeDensity, 1,
   'the frozen-lake basin has an explicit lake-surface feature');
+for (const distance of [0, 280, 560 * .78, 560, 1120, 1680, 2240, 2800]) {
+  assert.ok(Math.abs(composition.getWindExposure(distance) -
+    composition.getCompositionProfile(distance).windExposure) < 1e-8,
+    'lightweight wind exposure sampling matches the full regional profile');
+}
+const roadSampleTarget = new THREE.Vector3();
+assert.equal(composition.weather.sampleRoadPoint(120, 4, roadSampleTarget), roadSampleTarget,
+  'weather updates reuse caller-owned road sample vectors');
 const transition = composition.getCompositionProfile(560 * .78);
 assert.ok(transition.blend > 0 && transition.blend < 1,
   'regional identities blend gradually instead of switching abruptly');
@@ -126,6 +135,55 @@ for (const slot of composition.lakeSlots) {
 }
 assert.ok(activeLakePanels >= 4, 'frozen-lake profile creates a continuous sequence of overlapping ice panels');
 
+assert.equal(composition.bankMesh.count, 320, 'plow-created roadside snowbanks use a fixed, bounded two-sided instance pool');
+assert.equal(composition.bankSlots.length, 160);
+assert.ok(composition.bankGeometry.userData.baseAtZero, 'plow banks have a grounded base plane');
+let activeBanks = 0;
+let bankAlignmentIndex = -1;
+for (const slot of composition.bankSlots) {
+  for (let side = 0; side < 2; side++) {
+    const index = slot.slot * 2 + side;
+    const matrix = new THREE.Matrix4();
+    composition.bankMesh.getMatrixAt(index, matrix);
+    const position = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    matrix.decompose(position, rotation, scale);
+    if (scale.x <= .01) continue;
+    activeBanks++;
+    if (bankAlignmentIndex < 0) bankAlignmentIndex = index;
+    const roadPoint = road(slot.z);
+    const centerOffset = Math.hypot(position.x - roadPoint.x, position.z - roadPoint.z);
+    assert.ok(centerOffset - scale.x / 2 >= roadEdge + .38 - .06,
+      'full plow-bank footprint remains outside the barrier with a shoulder gap');
+    assert.ok(Math.abs(position.y - (roadPoint.y + .012)) < 1e-4,
+      'plow-created snowbanks are grounded to the local road-height datum');
+    assert.ok(scale.y >= .58 && scale.y <= 1.22);
+  }
+}
+assert.ok(activeBanks > 200, 'both shoulders receive continuous, varied plow-created snowbanks');
+assert.equal(composition.weather.streakMesh.count, 88, 'cross-road blowing snow uses a fixed instanced streak pool');
+assert.equal(composition.weather.flakeStates.length, 180, 'airborne snow dust uses a fixed particle pool');
+assert.ok(composition.getCompositionProfile(2240).windExposure >
+  composition.getCompositionProfile(0).windExposure,
+  'exposed ridge weather is stronger than sheltered conifer forest weather');
+composition.weather.update(0, 1 / 60);
+assert.ok(Number.isFinite(composition.weather.gust) && composition.weather.gust >= .16 &&
+  composition.weather.gust <= 1, 'gust intensity remains finite and bounded');
+assert.ok([...composition.weather.flakePositions].every(Number.isFinite),
+  'airborne snow particle positions remain finite');
+assert.equal(composition.weather.group.parent, composition.group,
+  'weather effects remain isolated inside the Snow environment lifecycle');
+const initialGust = composition.weather.gust;
+for (let frame = 0; frame < 60; frame++) composition.weather.update(0, 1 / 60);
+assert.notEqual(composition.weather.gust, initialGust,
+  'gust intensity changes over time rather than remaining a static effect');
+composition.weather.reset(0);
+const initialWeatherMatrix = new THREE.Matrix4();
+composition.weather.streakMesh.getMatrixAt(0, initialWeatherMatrix);
+const initialWeatherElements = initialWeatherMatrix.elements.slice();
+const initialWeatherFlakes = [...composition.weather.flakePositions];
+
 const initialMatrix = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, initialMatrix);
 const initialElements = initialMatrix.elements.slice();
@@ -143,6 +201,10 @@ const initialLakeMatrix = new THREE.Matrix4();
 composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, initialLakeMatrix);
 const initialLakeElements = initialLakeMatrix.elements.slice();
 const initialLakeSlots = composition.lakeSlots.map(slot => [slot.z, slot.generation]);
+const initialBankMatrix = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, initialBankMatrix);
+const initialBankElements = initialBankMatrix.elements.slice();
+const initialBankSlots = composition.bankSlots.map(slot => [slot.z, slot.generation]);
 const initialSlots = Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation]));
 composition.update(250);
@@ -153,6 +215,8 @@ for (const layer of Object.values(composition.layers)) {
 }
 assert.ok(composition.lakeSlots.every(slot => slot.z >= composition.distance - 100),
   'frozen lake panels recycle ahead of the player with a bounded cursor');
+assert.ok(composition.bankSlots.every(slot => slot.z >= composition.distance - 100),
+  'plow-bank segments recycle ahead of the player with a bounded cursor');
 composition.reset(0);
 const repeated = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, repeated);
@@ -162,6 +226,17 @@ composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, repeatedLake);
 assert.deepEqual(repeatedLake.elements, initialLakeElements,
   'same-distance reset reproduces deterministic frozen lake placement');
 assert.deepEqual(composition.lakeSlots.map(slot => [slot.z, slot.generation]), initialLakeSlots);
+const repeatedBank = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, repeatedBank);
+assert.deepEqual(repeatedBank.elements, initialBankElements,
+  'same-distance reset reproduces deterministic snowbank placement');
+assert.deepEqual(composition.bankSlots.map(slot => [slot.z, slot.generation]), initialBankSlots);
+const repeatedWeatherMatrix = new THREE.Matrix4();
+composition.weather.streakMesh.getMatrixAt(0, repeatedWeatherMatrix);
+assert.deepEqual(repeatedWeatherMatrix.elements, initialWeatherElements,
+  'same-distance reset reproduces deterministic wind streak placement');
+assert.deepEqual([...composition.weather.flakePositions], initialWeatherFlakes,
+  'same-distance reset reproduces deterministic airborne snow positions');
 assert.deepEqual(Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
 
@@ -184,6 +259,8 @@ const beforeAlignment = new THREE.Matrix4();
 alignmentMesh.getMatrixAt(alignmentIndex, beforeAlignment);
 const beforeLakeAlignment = new THREE.Matrix4();
 composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, beforeLakeAlignment);
+const beforeBankAlignment = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, beforeBankAlignment);
 roadOffset += 25;
 composition.refreshRoadAlignment();
 const afterAlignment = new THREE.Matrix4();
@@ -194,6 +271,10 @@ const afterLakeAlignment = new THREE.Matrix4();
 composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, afterLakeAlignment);
 assert.ok(Math.abs(afterLakeAlignment.elements[12] - beforeLakeAlignment.elements[12] - 25) < 1e-4,
   'frozen lake surfaces realign with the changed road path');
+const afterBankAlignment = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, afterBankAlignment);
+assert.ok(Math.abs(afterBankAlignment.elements[12] - beforeBankAlignment.elements[12] - 25) < 1e-4,
+  'plow-created snowbanks realign with the changed road path');
 composition.dispose();
 assert.equal(composition.group.parent, null, 'composition removes its group on disposal');
 
@@ -228,4 +309,4 @@ assert.equal(scenery.desertComposition.group.visible, false);
 scenery.update(180, 4);
 scenery.refreshRoadAlignment();
 scenery.dispose();
-console.log('Snow composition checks passed: five regional profiles, layered instancing, road clearance, grounding, determinism, recycling, horizon depth and lifecycle.');
+console.log('Snow composition checks passed: five regional profiles, scenery and plow-bank instancing, weather pools, road clearance, grounding, determinism, recycling, horizon depth and lifecycle.');
