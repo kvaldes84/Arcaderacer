@@ -121,3 +121,34 @@ See the master plan for all Stage 0–8 objectives and acceptance criteria. No s
 - No gameplay code, tests, deployment workflows, Cloudflare resources or production configuration were changed.
 - No tests were executed by this documentation update. Prior CI results remain historical baseline evidence only.
 - Stage 1 remains IN PROGRESS. Remaining work: final repository-wide consumer sweep, complete RoadPieces/shadow/particle audit, route-local regression matrix, seed/version/tile-ID contract, browser/device profiling protocol and complete acceptance matrix.
+
+
+## Stage 1 — Repository-wide source and test dependency sweep
+
+### Completed source-level review
+The sweep covered the repository's source tree, including:
+- Track/road geometry, segment recycling, road patterns and route-frame provider.
+- Chase camera, B&J jump camera, player/NPC/traffic/pickup/effect transforms.
+- Coast/Desert/Forest/City/Snow composition and terrain systems.
+- Snow wind/weather, sky/fog/horizon and renderer lighting.
+- B&J road pieces, hazard planning, enemy/debris fields, collisions, jump interactions and detached destruction effects.
+- Race simulation/director, scoring, Cup selection/state, Locked In, physics, input, HUD, high scores, vehicle-local geometry and UI.
+
+### Additional findings
+- DesertComposition, ForestComposition and SnowComposition all use distance-ring placement. Their current content profiles are reusable, but their slot placement is not a persistent world map.
+- B&J detached destruction shards/sparks advance along world Z. Their initial world velocity must be derived from the route frame; subsequent debris motion remains world-space.
+- VehicleBreakup front/rear part classification uses vehicle-local Z and must remain local model semantics.
+- Several tests assert legacy distance-based environment switching, opacity-root handoffs and station-Z composition placement. The new migration must replace those presentation assertions while retaining the gameplay and deterministic invariants.
+- The existing RoadFrameSampler test covers only straight and shallow X/Z curves; new tests must cover arbitrary 3D route frames, banking, crossfall and loop closure.
+- The current test suite has no global-map, Cup connector-graph, road-free camera-visible tile, tile LOD or repeated closed-loop streaming coverage.
+
+### Updated records
+- Expanded PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md with hierarchical seed/identity ownership, full source sweep findings, a mode/streaming acceptance matrix and existing test dependency audit.
+- Expanded PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md and updated its remaining evidence list.
+- Master plan and route decision record now agree on Cup route topology and transfer timing.
+
+### Current status
+- Source consumer inventory: substantially complete at source level.
+- Test dependency audit: complete at source level.
+- Stage 1: IN PROGRESS. Remaining work is browser preview/profiling protocol confirmation, measured desktop/mobile baseline methodology, and final acceptance/migration consistency review.
+- No runtime tests were run in this documentation-only milestone. No code, tests, Cloudflare resources or deployment workflows were changed.
