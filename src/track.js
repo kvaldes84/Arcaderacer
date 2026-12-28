@@ -6,6 +6,7 @@ import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 import { RoadFrameSampler } from './world/RoadFrameSampler.js';
+import { LegacyRoadFrameSampler } from './world/LegacyRoadFrameSampler.js';
 const C = CONFIG.ROAD;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
@@ -126,14 +127,51 @@ export function sampleRoadPosition(distance, out = {}) {
 }
 
 const sharedRoadFrameSampler = new RoadFrameSampler(sampleRoadPosition);
+const bumpJumpLegacyFrameSampler = new LegacyRoadFrameSampler(sampleRoadPosition);
+const ROAD_FRAME_SCRATCH = {};
+const ROAD_POINT_SCRATCH = {};
+
+function isBumpJumpRoadFrameActive() {
+  return Boolean(bumpJumpMountainPath.current) || bumpJumpRoadPath.zones.length > 0;
+}
+
+function getActiveRoadFrameSampler() {
+  return isBumpJumpRoadFrameActive() ? bumpJumpLegacyFrameSampler : sharedRoadFrameSampler;
+}
 
 export function sampleRoadFrame(distance, out) {
-  return sharedRoadFrameSampler.sample(distance, out);
+  return getActiveRoadFrameSampler().sample(distance, out);
 }
 
-export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out) {
+export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out = {}) {
+  return getActiveRoadFrameSampler().pointAt(distance, lateral, vertical, out);
+}
+
+export function setRoadLoopLength(loopLength = null) {
+  sharedRoadFrameSampler.setLoopLength(loopLength);
+  return loopLength;
+}
+
+// Bump & Jump road meshes retain their original world-X/world-Y cross-section.
+// Cup and Endless road meshes use the full 3D route frame.
+function sampleRoadGeometryPoint(distance, lateral, vertical, out = ROAD_POINT_SCRATCH) {
+  if (isBumpJumpRoadFrameActive()) {
+    out.x = roadX(distance) + lateral;
+    out.y = roadY(distance) + vertical;
+    out.z = distance;
+    return out;
+  }
   return sharedRoadFrameSampler.pointAt(distance, lateral, vertical, out);
 }
+
+function writeRoadVertex(positions, vertexIndex, station, lateral, vertical, center) {
+  const point = sampleRoadGeometryPoint(station, lateral, vertical, ROAD_POINT_SCRATCH);
+  const offset = vertexIndex * 3;
+  positions[offset] = point.x - center.x;
+  positions[offset + 1] = point.y - center.y;
+  positions[offset + 2] = point.z - center.z;
+}
+
 const ROAD_CURVE_STEP = 4;
 
 function createSnowRoadTexture() {
@@ -191,8 +229,7 @@ function createSnowRoadTexture() {
 function createSnowRoadGeometry(startZ) {
   const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
   const centerZ = startZ + C.SEGMENT_LENGTH / 2;
-  const centerX = roadX(centerZ);
-  const centerY = roadY(centerZ);
+  const center = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
   const halfWidth = C.WIDTH / 2;
   const halfThickness = C.SURFACE_HALF_THICKNESS;
   const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
@@ -207,14 +244,8 @@ function createSnowRoadGeometry(startZ) {
   const indices = [];
   for (let row = 0; row <= rows; row++) {
     const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
-    const localX = roadX(worldZ) - centerX;
-    const localY = roadY(worldZ) - centerY;
-    const localZ = worldZ - centerZ;
-    const base = row * 6;
-    positions.set([
-      localX - halfWidth, localY + halfThickness + .018, localZ,
-      localX + halfWidth, localY + halfThickness + .018, localZ
-    ], base);
+    writeRoadVertex(positions, row * 2, worldZ, -halfWidth, halfThickness + .018, center);
+    writeRoadVertex(positions, row * 2 + 1, worldZ, halfWidth, halfThickness + .018, center);
     const v = (worldZ - startZ) / 20;
     uvs.set([0, v, 1, v], row * 4);
     if (row === rows) continue;
@@ -238,8 +269,7 @@ function createSnowRoadGeometry(startZ) {
 function createRoadGeometry(startZ) {
   const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
   const centerZ = startZ + C.SEGMENT_LENGTH / 2;
-  const centerX = roadX(centerZ);
-  const centerY = roadY(centerZ);
+  const center = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
   const halfWidth = C.WIDTH / 2;
   const halfThickness = C.SURFACE_HALF_THICKNESS;
   const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
@@ -255,16 +285,11 @@ function createRoadGeometry(startZ) {
 
   for (let row = 0; row <= rows; row++) {
     const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
-    const localX = roadX(worldZ) - centerX;
-    const localY = roadY(worldZ) - centerY;
-    const localZ = worldZ - centerZ;
-    const base = row * 12;
-    positions.set([
-      localX - halfWidth, localY + halfThickness, localZ,
-      localX + halfWidth, localY + halfThickness, localZ,
-      localX - halfWidth, localY - halfThickness, localZ,
-      localX + halfWidth, localY - halfThickness, localZ
-    ], base);
+    const baseVertex = row * 4;
+    writeRoadVertex(positions, baseVertex, worldZ, -halfWidth, halfThickness, center);
+    writeRoadVertex(positions, baseVertex + 1, worldZ, halfWidth, halfThickness, center);
+    writeRoadVertex(positions, baseVertex + 2, worldZ, -halfWidth, -halfThickness, center);
+    writeRoadVertex(positions, baseVertex + 3, worldZ, halfWidth, -halfThickness, center);
     const v = (worldZ - startZ) / 20;
     uvs.set([0, v, 1, v, 0, v, 1, v], row * 8);
 
@@ -276,8 +301,6 @@ function createRoadGeometry(startZ) {
     if (isCutout) continue;
     const a = row * 4;
     const b = (row + 1) * 4;
-    // Top, underside, and longitudinal sides are omitted only across the
-    // aligned cutout rows, producing a true road opening for washed-out tiles.
     indices.push(a, b, a + 1, a + 1, b, b + 1);
     indices.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
     indices.push(a, a + 2, b, a + 2, b + 2, b);
@@ -295,22 +318,17 @@ function createRoadGeometry(startZ) {
 function createRoadsideGeometry(startZ, offsetX, width, height, offsetY) {
   const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
   const centerZ = startZ + C.SEGMENT_LENGTH / 2;
-  const centerX = roadX(centerZ);
-  const centerY = roadY(centerZ);
+  const center = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
   const positions = new Float32Array((rows + 1) * 4 * 3);
   const indices = [];
 
   for (let row = 0; row <= rows; row++) {
     const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
-    const x = roadX(worldZ) - centerX + offsetX;
-    const y = roadY(worldZ) - centerY + offsetY;
-    const z = worldZ - centerZ;
-    positions.set([
-      x - width / 2, y + height / 2, z,
-      x + width / 2, y + height / 2, z,
-      x - width / 2, y - height / 2, z,
-      x + width / 2, y - height / 2, z
-    ], row * 12);
+    const baseVertex = row * 4;
+    writeRoadVertex(positions, baseVertex, worldZ, offsetX - width / 2, offsetY + height / 2, center);
+    writeRoadVertex(positions, baseVertex + 1, worldZ, offsetX + width / 2, offsetY + height / 2, center);
+    writeRoadVertex(positions, baseVertex + 2, worldZ, offsetX - width / 2, offsetY - height / 2, center);
+    writeRoadVertex(positions, baseVertex + 3, worldZ, offsetX + width / 2, offsetY - height / 2, center);
     if (row === rows) continue;
     const a = row * 4, b = (row + 1) * 4;
     indices.push(a, b, a + 1, a + 1, b, b + 1);
@@ -352,16 +370,30 @@ function createPairedRoadsideGeometry(startZ, centerOffsetX, width, height, offs
 }
 
 function setRoadAlignedInstance(mesh, index, worldZ, centerX, centerY, centerZ, offsetX, offsetY) {
-  const angle = Math.atan2(roadX(worldZ + 1) - roadX(worldZ - 1), 2);
-  const pitch = -Math.atan2(roadY(worldZ + 1) - roadY(worldZ - 1), 2);
-  const rotation = new THREE.Euler(pitch, angle, 0, 'YXZ');
-  const quaternion = new THREE.Quaternion().setFromEuler(rotation);
-  this.dummy.position.set(
-    roadX(worldZ) - centerX + offsetX,
-    roadY(worldZ) - centerY + offsetY,
-    worldZ - centerZ
-  );
-  this.dummy.quaternion.copy(quaternion);
+  if (isBumpJumpRoadFrameActive()) {
+    const angle = Math.atan2(roadX(worldZ + 1) - roadX(worldZ - 1), 2);
+    const pitch = -Math.atan2(roadY(worldZ + 1) - roadY(worldZ - 1), 2);
+    this.frameEuler.set(pitch, angle, 0, 'YXZ');
+    this.frameQuaternion.setFromEuler(this.frameEuler);
+    this.dummy.position.set(
+      roadX(worldZ) - centerX + offsetX,
+      roadY(worldZ) - centerY + offsetY,
+      worldZ - centerZ
+    );
+  } else {
+    const frame = sampleRoadFrame(worldZ, ROAD_FRAME_SCRATCH);
+    this.frameLateral.set(frame.lateralX, frame.lateralY, frame.lateralZ);
+    this.frameUp.set(frame.upX, frame.upY, frame.upZ);
+    this.frameTangent.set(frame.tangentX, frame.tangentY, frame.tangentZ);
+    this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
+    this.frameQuaternion.setFromRotationMatrix(this.frameMatrix);
+    this.dummy.position.set(
+      frame.x - centerX + frame.lateralX * offsetX + frame.upX * offsetY,
+      frame.y - centerY + frame.lateralY * offsetX + frame.upY * offsetY,
+      frame.z - centerZ + frame.lateralZ * offsetX + frame.upZ * offsetY
+    );
+  }
+  this.dummy.quaternion.copy(this.frameQuaternion);
   this.dummy.scale.set(1, 1, 1);
   this.dummy.updateMatrix();
   mesh.setMatrixAt(index, this.dummy.matrix);
@@ -409,13 +441,18 @@ export class Track {
     this.bumpJumpRoadZones = [];
     this.roadPathVersion = getBumpJumpRoadPathVersion();
     this.dummy = new THREE.Object3D();
+    this.frameLateral = new THREE.Vector3();
+    this.frameUp = new THREE.Vector3();
+    this.frameTangent = new THREE.Vector3();
+    this.frameMatrix = new THREE.Matrix4();
+    this.frameQuaternion = new THREE.Quaternion();
+    this.frameEuler = new THREE.Euler();
     this.buildSky();
     this.buildRoad();
     this.environmentScenery = new EnvironmentScenery(
       scene,
       (z, lateral = 0, target = null) => {
-        const point = sharedRoadFrameSampler.pointAt(z, lateral, 0, target || {});
-        point.y -= C.SURFACE_HALF_THICKNESS;
+        const point = sampleRoadPoint(z, lateral, -C.SURFACE_HALF_THICKNESS, target || {});
         const terrainBlend = this.forestTerrainBlend || 0;
         point.y += sampleForestTerrainOffset(lateral, z) * terrainBlend;
         return point;
@@ -600,6 +637,11 @@ export class Track {
     this.ground.position.set(groundOriginX, 0, this.distance + 500);
   }
 
+  updateHorizonAnchor(distance) {
+    const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
+    this.horizon.position.set(frame.x, frame.y, frame.z);
+  }
+
   buildGate() {
     this.gate = new THREE.Group();
     const glow = new THREE.MeshStandardMaterial({ color: 0x51f2e7, emissive: 0x25d9ca, emissiveIntensity: 2 });
@@ -647,7 +689,7 @@ export class Track {
     for (const segment of this.segments) segment.roadMesh.material.color.set(theme.road);
     for (const segment of this.segments) segment.snowOverlay.visible = index === 4 && segment.roadMesh.visible;
     this.environmentScenery?.setEnvironment(index, this.distance);
-    this.horizon.position.z = this.distance;
+    this.updateHorizonAnchor(this.distance);
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
   }
 
@@ -679,7 +721,7 @@ export class Track {
     }
     this.theme = toIndex;
     this.environmentScenery?.setTransition(fromIndex, toIndex, progress, this.distance, weatherMotion);
-    this.horizon.position.z = this.distance;
+    this.updateHorizonAnchor(this.distance);
   }
 
   setNextMarker(mile) {
@@ -781,8 +823,9 @@ export class Track {
         segment.geometryStart = segment.start;
       }
       const z = segment.start + C.SEGMENT_LENGTH / 2;
-      const centerX = roadX(z), centerY = roadY(z);
-      segment.group.position.set(centerX, centerY, z);
+      const centerFrame = sampleRoadFrame(z, ROAD_FRAME_SCRATCH);
+      const centerX = centerFrame.x, centerY = centerFrame.y, centerZ = centerFrame.z;
+      segment.group.position.set(centerX, centerY, centerZ);
       segment.group.rotation.set(0, 0, 0);
       this.updateBumpJumpRoadPieceVisibility(segment);
       if (segmentGeometryChanged) {
@@ -803,7 +846,7 @@ export class Track {
         for (const sign of [-1, 1]) {
           for (let j = 0; j < 12; j++) {
             const worldZ = segment.start + C.SEGMENT_LENGTH / 2 - 60 + j * 10;
-            setRoadAlignedInstance.call(this, segment.strips, index, worldZ, centerX, centerY, z, sign * 11.6, 0.22);
+            setRoadAlignedInstance.call(this, segment.strips, index, worldZ, centerX, centerY, centerZ, sign * 11.6, 0.22);
             segment.strips.setColorAt(index, new THREE.Color(j % 2 ? 0xf5eee0 : 0xf04e64));
             index++;
           }
@@ -815,7 +858,7 @@ export class Track {
         for (const sign of [-1, 1]) {
           for (let j = 0; j < 12; j++) {
             const worldZ = segment.start + C.SEGMENT_LENGTH / 2 - 55 + j * 10;
-            setRoadAlignedInstance.call(this, segment.barrierPosts, index++, worldZ, centerX, centerY, z, sign * C.BARRIER_CENTER, 0.68);
+            setRoadAlignedInstance.call(this, segment.barrierPosts, index++, worldZ, centerX, centerY, centerZ, sign * C.BARRIER_CENTER, 0.68);
           }
         }
         segment.barrierPosts.instanceMatrix.needsUpdate = true;
@@ -824,7 +867,7 @@ export class Track {
         for (const laneOffset of [-4.75, 0, 4.75]) {
           for (let j = 0; j < 8; j++) {
             const worldZ = segment.start + C.SEGMENT_LENGTH / 2 - 53 + j * 16;
-            setRoadAlignedInstance.call(this, segment.dashes, index++, worldZ, centerX, centerY, z, laneOffset, 0.2);
+            setRoadAlignedInstance.call(this, segment.dashes, index++, worldZ, centerX, centerY, centerZ, laneOffset, 0.2);
           }
         }
         segment.dashes.instanceMatrix.needsUpdate = true;
@@ -835,7 +878,7 @@ export class Track {
         segment.detailsInitialized = true;
       }
     }
-    this.horizon.position.z = distance;
+    this.updateHorizonAnchor(distance);
     const transition = getEnvironmentTransition(
       distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
     );
@@ -852,6 +895,7 @@ export class Track {
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
-    this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
+    const gatePoint = sampleRoadPoint(this.nextMarkerZ, 0, C.SURFACE_HALF_THICKNESS, ROAD_POINT_SCRATCH);
+    this.gate.position.set(gatePoint.x, gatePoint.y, gatePoint.z);
   }
 }
