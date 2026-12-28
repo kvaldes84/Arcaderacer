@@ -425,6 +425,13 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const maximumVerticalDeviationMeters = Math.max(
     ...allCorridors.map(corridor => corridor.metrics.maximumVerticalDeviationMeters)
   );
+  const maximumCoreHorizontalCurvaturePerMeter = Math.max(
+    ...Object.values(coreCorridors).map(core => core.corridor.metrics.maximumCurvature || 0)
+  );
+  const maximumConnectorHorizontalCurvaturePerMeter = Math.max(
+    0,
+    ...Object.values(connectorsByPair).map(corridor => corridor.metrics.maximumCurvature || 0)
+  );
   const maximumGradeChangePer100m = Math.max(
     ...allCorridors.map(corridor => corridor.metrics.maximumGradeChangePer100m)
   );
@@ -467,6 +474,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       maximumRoadGrade,
       maximumExceptionalGradeRunMeters,
       maximumVerticalDeviationMeters,
+      maximumCoreHorizontalCurvaturePerMeter,
+      maximumConnectorHorizontalCurvaturePerMeter,
       maximumGradeChangePer100m,
       minimumWaterClearanceMeters,
       maximumTerrainSlope
