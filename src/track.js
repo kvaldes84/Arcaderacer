@@ -604,7 +604,7 @@ export class Track {
     const groundOriginX = roadX(this.distance);
     const geographicActive = !!this.geographicField && !!this.geographicJourney &&
       this.distance >= this.geographicJourney.startDistance - 900 &&
-      this.distance <= this.geographicJourney.endDistance + 1200;
+      this.distance <= this.geographicJourney.terrainReleaseDistance;
     if (geographicActive) {
       // The ground mesh follows the camera, but its terrain is sampled in world
       // coordinates. Refresh every 8 m: this keeps large landforms stable while
@@ -772,7 +772,8 @@ export class Track {
     });
     this.geographicJourney = { startDistance, endDistance, shorelineX };
     this.environmentScenery?.setGeographicJourney({
-      worldPlan, field: this.geographicField, shorelineX, startDistance, endDistance
+      worldPlan, field: this.geographicField, shorelineX, startDistance, endDistance,
+      coastVisibilityEndDistance: this.geographicJourney.coastVisibilityEndDistance
     });
   }
 
@@ -1017,7 +1018,7 @@ export class Track {
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
-    if (this.geographicJourney && distance > this.geographicJourney.endDistance + 600) {
+    if (this.geographicJourney && distance > this.geographicJourney.releaseDistance) {
       // The coastline and transition landmarks have naturally receded. Retain
       // WorldPlan for subsequent directed transitions, but release this window.
       this.clearGeographicJourney({ keepWorldPlan: true, keepLandmarks: true });
