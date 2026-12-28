@@ -241,7 +241,10 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             }));
           } catch (error) {
             const failedExpansions = (error.details?.rejectedAlignmentAttempts || [])
-              .reduce((sum, item) => sum + (item.expandedNodes || 0), 0);
+              .reduce((sum, item) => sum + (item.expandedNodes || 0), 0) ||
+              error.details?.expandedNodes ||
+              error.details?.totalExpandedNodes ||
+              0;
             topologyRejectedExpandedNodes += failedExpansions;
             topologyAttempts.push(Object.freeze({
               attempt,
