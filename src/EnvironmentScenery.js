@@ -1010,7 +1010,7 @@ export class EnvironmentScenery {
     const archetype = environment.archetypes[archetypeIndex];
     const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
     // Coast props occupy the shoreline side; their density follows the spatial
-    // region field as the road leaves the coast and enters inland terrain.
+    // region field as the route moves inland.
     prop.side = environmentIndex === 0
       ? (prop.slot % 2 === 0 ? -1 : 1)
       : (hash01(seed + 31) < 0.5 ? -1 : 1);
@@ -1037,18 +1037,37 @@ export class EnvironmentScenery {
     const normalX = Math.cos(yaw);
     const normalZ = -Math.sin(yaw);
     const followsRoadNormal = environmentIndex === 0 || environmentIndex === 3;
-    const worldX = followsRoadNormal
-      ? point.x + prop.side * normalX * prop.offset
-      : point.x + prop.side * prop.offset;
-    const worldZ = followsRoadNormal
-      ? prop.z + prop.side * normalZ * prop.offset
-      : prop.z;
+    let worldX;
+    let worldZ;
     let groundY = point.y;
-    if (environmentIndex === 0 && prop.side < 0 && !this.geographicJourney) {
-      const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
-      groundY = point.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
-        ? COAST_SEA_LEVEL + 0.015
-        : point.y + (COAST_SEA_LEVEL - point.y) * beachT + 0.015;
+    if (this.geographicJourney && environmentIndex === 0 && prop.side < 0) {
+      // The beach is a world-space feature, not a roadside attachment. Keep its
+      // props on the anchored shoreline as the road pulls inland and away.
+      const beachMinimum = horizontalFootprint + 1.5;
+      const beachMaximum = Math.max(beachMinimum, COAST_BEACH_WIDTH - horizontalFootprint - 1.5);
+      prop.offset = THREE.MathUtils.clamp(
+        4 + hash01(seed + 47) * (COAST_BEACH_WIDTH - 8),
+        beachMinimum, beachMaximum
+      );
+      worldX = this.geographicJourney.field.getShorelineX(prop.z) - prop.offset;
+      worldZ = prop.z;
+      const beachT = THREE.MathUtils.clamp(prop.offset / COAST_BEACH_WIDTH, 0, 1);
+      groundY = COAST_SEA_LEVEL + 0.6 * (1 - beachT) + 0.015;
+    } else {
+      worldX = followsRoadNormal
+        ? point.x + prop.side * normalX * prop.offset
+        : point.x + prop.side * prop.offset;
+      worldZ = followsRoadNormal
+        ? prop.z + prop.side * normalZ * prop.offset
+        : prop.z;
+      if (environmentIndex === 0 && prop.side < 0 && !this.geographicJourney) {
+        const beachT = THREE.MathUtils.clamp(
+          (prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1
+        );
+        groundY = point.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
+          ? COAST_SEA_LEVEL + 0.015
+          : point.y + (COAST_SEA_LEVEL - point.y) * beachT + 0.015;
+      }
     }
 
     let regionalWeight = 1;
