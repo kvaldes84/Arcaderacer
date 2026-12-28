@@ -48,7 +48,7 @@ Compatibility fields remain available:
 
 ## 3. Route station and closed-loop behavior
 
-Route station is an independent simulation coordinate. For an open provider, samples before station zero clamp to the start. For a closed provider, the sampler can be configured with a loop length:
+Route station is an independent simulation coordinate. The current RoadPatternEngine station is its longitudinal metre coordinate with Z=station; it is not guaranteed to be exact 3D centerline arc length. The future geographic route provider must arc-length reparameterize the centerline before its curvature and distance values can drive gameplay speed, marker spacing or elimination rules. For an open provider, samples before station zero clamp to the start. For a closed provider, the sampler can be configured with a loop length:
 - provider samples wrap periodically into world-route space;
 - output `distance` remains the unwrapped monotonic simulation station;
 - samples before/after the seam use wrapped positions so tangent, lateral, up, heading, grade, curvature and bank remain continuous.
