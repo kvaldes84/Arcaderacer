@@ -653,7 +653,14 @@ export class WorldRouteSearch {
       const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed);
       totalExpandedNodes += search.expandedNodes;
       const rawPath = simplifyPath(data, search.indices, coreIndex);
-      const sampled = samplePolyline(data, rawPath, coreIndex);
+      // Engineer the vertical road profile at the same density used by the final
+      // route-frame validation so cut/fill limits cannot be exceeded between
+      // coarse corridor samples during loop assembly.
+      const profileSampleSpacingMeters = Math.min(
+        data.config.routeSampleSpacingMeters,
+        data.config.frameSampleSpacingMeters * 0.5
+      );
+      const sampled = samplePolyline(data, rawPath, coreIndex, profileSampleSpacingMeters);
       try {
         const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
           maximumSustainedGrade: data.config.maximumSustainedGrade,
@@ -731,6 +738,7 @@ export class WorldRouteSearch {
         rawPathNodeCount: search.indices.length,
         simplifiedPointCount: rawPath.length,
         outputSampleCount: sampled.points.length,
+        profileSampleSpacingMeters,
         gridNodeCount: data.count,
         traversableNodeCount: data.validNodeCount
       })
