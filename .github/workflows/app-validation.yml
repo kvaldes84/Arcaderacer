@@ -31,6 +31,17 @@ jobs:
       - name: Run geographic route strict quality profile (Stage 4D)
         if: github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles')
         run: npm run profile:route-quality
+
+  route-multiseed:
+    if: ${{ github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles') }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
       - name: Run geographic route multi-seed diagnostics (Stage 4D)
-        if: ${{ always() && github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles') && steps.game_regression.outcome == 'success' && steps.browser_smoke.outcome == 'success' }}
         run: npm run profile:route-multiseed
