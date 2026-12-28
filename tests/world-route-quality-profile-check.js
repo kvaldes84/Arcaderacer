@@ -134,6 +134,8 @@ const report = {
   connectorStationRanges: Object.fromEntries(Object.entries(loop.connectorSections).map(([id, value]) => [id, { startStationMeters: value.startStation, endStationMeters: value.endStation, lengthMeters: value.lengthMeters }])),
   maximumAbsoluteGrade: loop.metrics.maximumAbsoluteGrade,
   maximumVerticalDeviationMeters: loop.metrics.maximumVerticalDeviationMeters,
+  maximumCoreHorizontalCurvaturePerMeter: network.summary.maximumCoreHorizontalCurvaturePerMeter,
+  maximumConnectorHorizontalCurvaturePerMeter: network.summary.maximumConnectorHorizontalCurvaturePerMeter,
   maximumCutMeters: loop.metrics.maximumCutMeters,
   maximumFillMeters: loop.metrics.maximumFillMeters,
   maximumExceptionalGradeRunMeters: loop.metrics.maximumExceptionalGradeRunMeters,
