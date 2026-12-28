@@ -21,6 +21,14 @@ const corner = fitCurvatureBoundedPolyline(cornerInput, {
   sampleSpacingMeters: 25
 });
 assert.equal(corner.smoothedCornerCount, 1);
+const turn95Radians = 95 * Math.PI / 180;
+const turn95 = fitCurvatureBoundedPolyline([
+  { x: 0, z: 0 },
+  { x: 10000, z: 0 },
+  { x: 10000 + Math.cos(turn95Radians) * 10000, z: Math.sin(turn95Radians) * 10000 }
+], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 });
+assert.equal(turn95.smoothedCornerCount, 1,
+  'a broad 95-degree mountain-road turn can be fitted when adequate runout exists');
 assert.ok(corner.generatedCurveSamples > 8);
 assert.ok(corner.maximumCurvaturePerMeter <= limit * 0.985);
 assert.deepEqual(corner.points[0], cornerInput[0]);

@@ -143,10 +143,10 @@ export function fitCurvatureBoundedPolyline(points, {
     const angle = Math.atan2(cross, dot);
     const absoluteAngle = Math.abs(angle);
     if (absoluteAngle < 1e-4) continue;
-    if (absoluteAngle > Math.PI * 0.5 + 1e-5) {
+    if (absoluteAngle > Math.PI * 2 / 3 + 1e-5) {
       throw new WorldRouteGeometryError(
         'TURN_EXCEEDS_CURVATURE_FIT_RANGE',
-        'A route contains a turn sharper than the supported 90-degree transition envelope.',
+        'A route contains a turn sharper than the supported 120-degree transition envelope.',
         { cornerIndex: index, angleRadians: angle, angleDegrees: absoluteAngle * 180 / Math.PI }
       );
     }
