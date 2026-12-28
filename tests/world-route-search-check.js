@@ -117,8 +117,8 @@ const restrictive = createWorldRoutePlannerConfig({
   maximumExceptionalGrade: 0.95,
   maximumExceptionalGradeDistanceMeters: 10000,
   maximumSearchExpansions: 1,
-  allowBridges: false
-  frameSampleSpacingMeters: 125,
+  allowBridges: false,
+  frameSampleSpacingMeters: 125
 });
 const limited = new WorldRouteSearch(world, restrictive);
 assert.throws(() => limited.planCorridor(corridorRequest), error =>
