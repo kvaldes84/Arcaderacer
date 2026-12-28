@@ -26,6 +26,9 @@ import {
   roadXBase,
   roadY,
   roadYBase,
+  isBumpJumpRoadFrameActive,
+  sampleRoadFrame,
+  sampleRoadPoint,
   setBumpJumpRoadPathZones
 } from '../src/track.js';
 
@@ -198,6 +201,13 @@ const firstPiece = road.pieces[0];
 const originalX = roadXBase(firstPiece.warningZ);
 const originalY = roadYBase(firstPiece.warningZ);
 setBumpJumpRoadPathZones(zones);
+assert.equal(isBumpJumpRoadFrameActive(), true,
+  'Bump & Jump activates its isolated legacy road frame');
+const legacyRoadFrame = sampleRoadFrame(firstPiece.warningZ + 30);
+assert.equal(legacyRoadFrame.tangentY, 0);
+assert.equal(legacyRoadFrame.upY, 1);
+const legacyRoadPoint = sampleRoadPoint(firstPiece.warningZ + 30, 2, 1.5);
+approx(legacyRoadPoint.y, roadY(firstPiece.warningZ + 30) + 1.5);
 const centerSampleZ = firstPiece.warningZ +
   (firstPiece.zoneEndZ - firstPiece.warningZ) / 2;
 approx(roadX(centerSampleZ), originalX);
@@ -209,6 +219,8 @@ const afterTransition = firstPiece.zoneEndZ + zones[0].transitionLength;
 approx(roadX(afterTransition), roadXBase(afterTransition));
 approx(roadY(afterTransition), roadYBase(afterTransition));
 setBumpJumpRoadPathZones([]);
+assert.equal(isBumpJumpRoadFrameActive(), false,
+  'clearing Bump & Jump zones restores the shared 3D route frame');
 approx(roadX(centerSampleZ), roadXBase(centerSampleZ));
 approx(roadY(centerSampleZ), roadYBase(centerSampleZ));
 
