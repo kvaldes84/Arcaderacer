@@ -579,3 +579,11 @@ Stage 4D remains **IN PROGRESS / BLOCKED**. The turn-cost configuration fix is n
 4. A successful geographic transition needs spatially realized via-subregions, not just soft affinity scores derived from macro-region weights.
 
 Stage 4D remains **IN PROGRESS / BLOCKED**. No gameplay integration, production merge or deployment has occurred.
+
+
+## Stage 4D validation update — planner version 2 — 2026-12-28
+
+- Current planner-version-2 standard validation completed successfully on run `52350969863`: JavaScript syntax, full game/application regression, Playwright Chromium installation and real-browser Cup smoke all passed. Source validation completed successfully on run `52350969888`, including the headless self-check.
+- The earlier failed run `52350859006` / `52350859125` checked the intermediate PR merge commit before the corrected planner-version test was pushed. It failed because that earlier commit's contract test asserted an obsolete-version exception against `createWorldRoutePlannerConfig`, which intentionally creates a fresh current-version config. The test was corrected to call `validateWorldRoutePlannerConfig`, the API that validates persisted config versions. The current-head runs above passed.
+- Geographic profile steps were skipped on `52350969863` because the `run-route-profiles` label was added after the workflow had already started and evaluated its job condition. A new workflow run must start with the label already present; no current-version-2 route profile result exists yet.
+- The successful standard validation does not resolve Stage 4D blockers. The route profile must still test the new 0.2 turn-cost default, and the controlled seed/resolution matrix remains necessary.
