@@ -299,3 +299,75 @@ Stage 1 may close only when:
 - Master plan, consumer map and execution log agree on the same decisions.
 
 No tile dimensions, detailed content budgets, route curvature radius, map width or loop circumference are approved by this document. They require generator feasibility and renderer/device measurements in later implementation stages.
+
+
+## 11. Deterministic identity, seed ownership and generation order
+
+A world instance owns a world seed and generator/schema version. The world descriptor is immutable after generation; mode sessions select routes and content policies over that descriptor rather than mutating its geography.
+
+Use domain-separated deterministic seeds:
+- World seed + generator version: macro geography, coastline, elevation, climate and region layout.
+- Stable region ID: region-specific feature families and connector candidate generation.
+- Route seed + stable route/segment ID: macro route and local road-pattern composition.
+- Tile seed: world seed + generator version + tile coordinates + layer/content-family namespace.
+- Feature seed: world seed + stable feature ID + content-family namespace.
+- Cup event seed: selected three-region order and deterministic event route; derive each heat and transfer leg from stable heat/connector IDs.
+- Endless loop index: encounter/traffic variation only; it must not move persistent world features.
+- Bump & Jump run seed: hazard/enemy scheduling, independently from the world generator stream.
+
+Never use one sequential random stream for the whole world. A change to tree placement must not reshuffle the coastline, road route, city blocks or Cup environment selection.
+
+Stable identity rules:
+- World identity includes the seed and generator/schema version.
+- Region, connector, route segment, landmark and content feature IDs are deterministic and independent of generation order.
+- A tile key includes world ID, spatial coordinates, content layer and LOD. Pool-slot index is never part of a persistent content ID.
+- Content placement is order-independent: deriving tile B before tile A must not change either result.
+- All LODs derive from the same canonical feature identities so changing LOD does not reroll the landscape.
+- Generator-version changes are explicit; do not claim that a new generator reproduces an old world unless compatibility is actually preserved.
+
+The world seed may be reused across modes within a world instance. Persisting one identical generated map across separate launches is not currently a product requirement; that choice remains a future save/profile policy, not a reason to couple world generation to a mode seed.
+
+## 12. Full source sweep — additional findings
+
+The wider source sweep found further station-relative content and transient world-axis dependencies:
+
+- DesertComposition, ForestComposition and SnowComposition all allocate scenery slots in distance/station rings. Their current object positions are generated from road points and road yaw. These are reusable composition recipes, not persistent map placement. Their profiles and geometry families may be retained, but placement must be driven by stable world tile/content IDs.
+- ForestComposition also applies shader wind to vegetation. Wind direction/strength must eventually come from spatial exposure/weather fields; shader animation may remain a presentation layer.
+- SnowComposition owns the SnowWeatherSystem and supplies wind exposure by route distance. This resolver must be replaced by spatial world sampling. Its lake/shore/rock/tree slots must become world anchored where they represent geography.
+- Desert, Forest and Snow composition profiles are currently sampled by distance from a composition origin. They can inform content style but cannot remain the authoritative source of region boundaries or geographic feature identity.
+- BumpJumpDestructionController advances detached shards and sparks along world Z. On a curved route, transient debris must receive initial world velocity/orientation from the route frame and then continue in world space; it must not keep treating global +Z as road-forward.
+- VehicleBreakup uses local model Z to identify front/rear vehicle parts and wheels. Those are vehicle-local geometry semantics and should remain unchanged. Only the detached pieces' world transform/initial velocity needs route-frame conversion.
+- RoadPieces contains station-Z geometry for specialized B&J road features. Keep its hazard and gap scheduling route-local; orient its rendered geometry using the shared route frame.
+- RoadExperienceCatalog and RoadPatternPath are road-experience/profile helpers, not geographic world providers. Their pattern-cycle distance remains subordinate to route intent.
+- RaceDirector, RaceSim, LockedIn, CupState, TimeBank, difficulty progression, score/high-score services and HUD primarily consume gameplay distance. They should remain route-local and must not be converted to world XYZ.
+- Physics, input, gamepad, menu navigation, vehicle catalog/model geometry and vehicle selection did not reveal a need for geographic world coordinates in their gameplay responsibilities. Vehicle mesh front/rear axes remain local model space.
+- Main and renderer setup own application/scene boot and global rendering resources. The scene renderer's fixed lighting and camera configuration require world-presentation integration, but menu/showcase cameras and vehicle showroom geometry are separate from the racing route and should not be routed through the world frame.
+
+The remaining direct station-Z assumptions are concentrated in Track, Game, Traffic, scenery compositions, ForestTerrain, SnowWeatherSystem, Bump & Jump road pieces, Bump & Jump jump camera and transient B&J destruction effects. The route-local simulation modules are intentionally not treated as defects.
+
+## 13. Stage 1 test and evidence matrix
+
+| Area | Automated acceptance | Browser / profiling evidence | User live verification |
+|---|---|---|---|
+| World generation | Required region anchors, spatial relationships, climate/elevation invariants, deterministic seed/version, invalid-seed rejection | Developer top-down map generated from the same descriptor | Map geography reads as one coherent place |
+| Cup capacity | Ruleset-derived heat length; all five cores meet capacity; changing marker/ruleset data recalculates capacity without world-generator edits | Capacity report for each generated seed | Each selected environment supports a full heat without premature region exit |
+| Cup route graph | Enumerate all 60 ordered three-environment selections (5P3); each accepted world can plan a continuous route with valid connectors | Inspect route and connector overlays on the generated map | Travel between heats feels like real geographic movement |
+| Cup lifecycle | heatEnd alone triggers result flow; connector does not award score/points or advance markers; heat distance starts at core entry | Browser walkthrough of result → transfer → countdown | Transfer is controllable, unscored and does not disrupt the ranking screen |
+| Endless loop | Periodic world sampling; monotonic simulation station; seam tolerances; multiple repeated traversals; deterministic reconstruction | Browser route trace, tile counts, memory/resource trend and frame-time capture | No visible seam, teleport, scenery shift or repetitive short-loop feel |
+| Route geometry | Full 3D frame orthogonality/handedness, grade, curvature, bank, crossfall, road-width and terrain-clearance constraints | Road/terrain debug overlays and camera-view capture | Road feels readable and connected at racing speed |
+| Tile composition | Suitability, neighbor compatibility, deterministic content IDs, no invalid placements | Isolated tile and mixed-neighborhood profile per LOD/quality tier | No biome clutter, mismatched props or abrupt density boundaries |
+| Visibility/streaming | Road-free visible tile inclusion, off-frustum detail rejection, conservative occlusion, prefetch bounds, LOD edge continuity | Actual renderer counters, CPU/GPU timing where available, allocation/resource trends | No missing scenery or tile/LOD popping through bends and camera sway |
+| Bump & Jump | Existing hazard, enemy, jump, collision and destruction tests remain unchanged; route-frame adapters are tested separately | Browser mode smoke and visual inspection | B&J gameplay remains unchanged while geography follows the route |
+| Regression/lifecycle | Start, restart, pause/resume, return-to-title, mode-switch and resource-disposal tests | Desktop and mobile browser smoke; long-session repeated-loop run | User tests the first complete migrated journey and each mode at designated gates |
+
+All 60 ordered Cup environment triples are required because selection is three distinct environments without replacement and order affects connector feasibility. A world seed is not accepted merely because one randomly sampled Cup order works.
+
+## 14. Evidence boundaries
+
+- Source inspection proves code relationships, not runtime behavior.
+- Unit/invariant tests prove deterministic logic and numerical constraints, not immersion.
+- Chromium/SwiftShader smoke is useful for interaction/regression but does not represent a physical mobile GPU.
+- Renderer counters and estimated buffer bytes are not a substitute for measured GPU time or device memory.
+- Profiling results must name the actual device/browser and distinguish measured values from estimates.
+- AI-generated driving simulations are not a substitute for user live gameplay verification.
+- No feature is visually accepted until the user has driven the required preview/live build and confirmed the intended experience.
