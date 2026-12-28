@@ -1,0 +1,154 @@
+# Stage 4 — Geographic Macro Route Planner Specification
+
+**Status:** IN PROGRESS on `architecture/geographic-route-planner`, based on Stage 3 integration commit `dc8371c4718f78f3ae16e4d5d55c3495c6816025`.  
+**Scope:** Convert the deterministic Stage 2 geographic descriptor into a validated, deterministic road-corridor network and a canonical Endless loop. This stage produces route data only; it does not activate a new route in Cup or Endless gameplay.
+
+## 1. Verified starting architecture
+
+- `ProceduralWorldGenerator` creates a versioned immutable world descriptor with explicit caller-supplied bounds, coastline, mountain ridge, river, five environment core footprints, landmarks and deterministic seed namespaces.
+- `WorldFieldSampler` provides continuous elevation, slope, land/water, climate, moisture/aridity, snow suitability, roughness, wind exposure, road suitability and five core-region influence weights at any world X/Z coordinate.
+- `WorldGeographyGraph` declares compatible region-pair transitions and intermediate landscape intent in both directions. It establishes graph connectivity, not physical road geometry.
+- `GeographicRegionCatalog` defines intermediate region elevation/ecology profiles. Those profiles are currently semantic constraints, not independently placed terrain polygons.
+- `RoadFrameTable` can consume a sampled 3D centerline and build the authoritative rotation-minimizing frame. `RoadPatternEngine` remains a local road-rhythm generator and must not determine world topology.
+- `WorldPlan` is a distance-based environment-cycle prototype. It is not a geographic route planner and must not be used as the authority for the generated world route.
+- No production map bounds, route circumference, planning grid resolution, tile size, renderer budget or minimum curvature radius is approved.
+
+## 2. Planner ownership and output contract
+
+Add a renderer-independent route-planning layer under `src/world/`. It consumes:
+- immutable world descriptor;
+- `WorldFieldSampler`;
+- geographic adjacency graph and intermediate region profiles;
+- explicit planner configuration and route/ruleset requirements;
+- deterministic route seed.
+
+It produces an immutable, versioned `WorldRouteNetwork` containing:
+- world identity, planner version and seed;
+- named region-core corridors with entry/exit portals, centerline samples, length, elevation/grade statistics and region-dominance evidence;
+- directed connector corridors between all required region pairs, with typed transition intent, centerline samples, sampled landscape/elevation profile and feasibility report;
+- a canonical Endless loop assembled from valid core and connector corridors;
+- route capacity report and rejection diagnostics;
+- deterministic content/route seed namespaces for downstream micro-road, scenery and encounter systems.
+
+No Three.js objects, renderer state, UI state or mode lifecycle belongs in this planner.
+
+## 3. Topology and mode requirements
+
+### Shared route network
+- Build one shared road network for the generated world.
+- Region-core corridors must be continuous and independently addressable.
+- Connector corridors must be directed and deterministic. Reverse travel must use a validated reversed route/profile, not merely negate an environment index.
+- All five required environment cores must be connected by feasible corridors.
+- Cup must be able to request any ordered triple of three distinct environment IDs. All 60 ordered triples must be representable through the connector network.
+- The planner does not implement Cup heat lifecycle or score/marker logic. Those remain Stage 6 mode-adapter responsibilities.
+
+### Endless
+- Select one canonical continuous closed loop through Coast, City, Forest, Snow and Desert using only validated core and connector corridors.
+- Route order may be selected deterministically from valid geography; it must not be hardcoded as a distance-driven environment carousel.
+- Loop spatial parameter wraps at circumference; the eventual simulation station remains monotonically increasing and is not reset here.
+- The loop must close in position, tangent, frame orientation, grade, curvature and road profile. Frame-level closure is validated by Stage 3 `RoadFrameTable` when the assembled route is sampled into its table.
+- No finish, lap reset, teleport or forced stop is introduced.
+
+### Cup route assembly
+- A route request accepts three unique selected environment IDs and an event seed.
+- It composes the selected core sections in the requested order with directed connectors between them.
+- Core distance is independent of connector distance. Connector legs never count toward the active heat's marker/elimination distance.
+- This stage provides deterministic route data only; Stage 6 connects it to the existing result-screen/transfer/heat lifecycle.
+
+### Bump & Jump
+- No B&J route activation or gameplay change in Stage 4.
+- The planner may expose shared route data in a future stage, but B&J road pieces, hazards, enemies, jump, collision and destruction remain isolated until a separately validated Stage 6 adapter.
+
+## 4. Geographic corridor construction
+
+Use a deterministic spatial path planner over the generated world fields, not a straight-line interpolation between region centers.
+
+The path search must:
+- stay within world bounds and on traversable land;
+- account for land mask, slope, elevation, roughness, road suitability, water/river proximity and region/transition intent;
+- prevent diagonal corner-cutting through blocked cells;
+- use direction-aware costs where the connector intent specifies ascent/descent or climate progression;
+- retain stable waypoint and corridor IDs derived from world identity, endpoint IDs, planner version and seed namespace;
+- produce a path whose sampled terrain elevation and longitudinal road grade can be validated independently.
+
+Intermediate region catalog entries are ecological/landform intent. Until Stage 5 creates richer spatial region fields and terrain presentation, the route planner must not claim that a catalog name is a separately generated polygon. Instead it records both the intended intermediate sequence and the actual sampled continuous field profile along the corridor.
+
+Use an explicit planning resolution supplied by planner configuration. It is not a render-tile dimension and must not be treated as one. Profile alternative resolutions against route quality, generation time and memory before selecting any production default.
+
+## 5. Region-core road capacity
+
+The current Cup ruleset requires 8,046.70 m of continuous marker-to-marker race progression in each selected environment. The planner must validate that every one of the five environment cores can host at least that much continuous road.
+
+- A core route must remain recognizably inside its intended environment core for the entire required heat interval.
+- Do not count transition connectors, detached patches or disconnected segments toward core capacity.
+- Core entry/exit portals must connect to the shared network without a discontinuous heading or grade jump.
+- If the supplied world bounds or generated geography cannot provide the required core capacity, reject that world/route plan with a specific capacity report. Do not silently shrink Cup rules, shorten the core, flatten terrain or expand bounds behind the caller's back.
+- Core-route shape may use deliberate region-appropriate macro geometry (coastal sweep, urban arterial, desert traverse, forest mountain climb/descent, alpine pass), but it must remain within measured road/terrain constraints.
+
+## 6. Road and terrain feasibility
+
+Planner configuration must expose versioned, explicit limits for:
+- sustained and exceptional longitudinal grade;
+- minimum water/river clearance;
+- minimum road suitability;
+- maximum terrain slope/roughness penalty;
+- maximum path curvature and curvature-change policy once supported by measured game-speed/camera constraints;
+- required region dominance/weight threshold;
+- connector and core minimum/maximum length policy.
+
+Current design targets of roughly 6–8% sustained grade and 10–12% short exceptional grade remain provisional. The planner must report actual values and reject violations according to the active configuration. Do not silently promote provisional targets into universal engineering facts.
+
+Curvature speed/radius limits remain provisional until current speed profiles, camera framing and steering response have been profiled. Stage 4 may measure and report curvature distributions, but must not lock an arbitrary minimum radius.
+
+## 7. Determinism and failure policy
+
+- Same world descriptor, planner version, configuration, route request and seed must produce byte-equivalent route identity and equivalent sampled path data.
+- Independent seed namespaces must isolate core shape, connector search tie-breaking and loop-order selection.
+- Invalid configuration, missing graph edge, blocked corridor, insufficient region capacity, route self-intersection beyond policy, out-of-bounds samples or failed loop closure must produce a structured rejection report.
+- Never fall back to a straight line through water/steep terrain just to return a route.
+- Never return a partially feasible network as valid.
+- Rejected seeds may be regenerated by the caller using an explicit seed-attempt policy; planner code must not mutate the supplied world.
+
+## 8. Route capacity and quality report
+
+Every accepted network reports:
+- total canonical loop circumference;
+- selected loop region order;
+- road length inside each environment core;
+- each connector's length and intermediate intent;
+- per-section minimum road suitability, water clearance, elevation change, maximum/sustained grade and curvature distribution;
+- core-capacity pass/fail for the active Cup ruleset;
+- loop closure position/tangent/frame and road-profile seam status;
+- route sample count and planning resolution;
+- planner generation time and search expansion counts where measurable;
+- rejected candidate reasons.
+
+Road-free visible geography, tile counts, LOD, active object counts, GPU cost and streaming budgets are Stage 5 profiling outputs, not fabricated by this planner.
+
+## 9. Staged implementation and self-audit
+
+### Stage 4A — Feasibility model and route contracts
+- Define versioned planner configuration, route request, route section, connector, network and capacity report contracts.
+- Add a core-capacity estimator and deterministic topology selection.
+- Test explicit bounds, five-core capacity, ordered Cup triples and rejection of undersized worlds.
+- Do not yet activate generated routes.
+
+### Stage 4B — Spatial connector and core path search
+- Build deterministic traversability/cost field and spatial path search.
+- Generate core corridors and directed connectors.
+- Smooth paths without violating terrain/grade/water/region constraints.
+- Validate length, field profile, slope, grade, bounds, intersections and deterministic replay.
+
+### Stage 4C — Endless loop assembly and route-frame integration
+- Select a valid deterministic cycle through all five core corridors.
+- Assemble continuous centerline samples and validate closure.
+- Build a `RoadFrameTable` from the generated centerline and validate seam, curvature and cross-section continuity.
+- Keep gameplay provider unchanged; expose route data for later adapters.
+
+### Stage 4D — Multi-seed quality audit
+- Run a broad deterministic seed matrix across multiple explicit world bounds and planning resolutions.
+- Report pass rate, failure classes, route capacity, route quality and generation cost.
+- Fix systematic geography/route-generator defects rather than weakening limits.
+- Do not choose production map bounds or planning resolution until the evidence supports them.
+
+**Stage 4 gate:** a generated, deterministic, geographically plausible, drivable route network and canonical closed loop with verified capacity for every Cup environment. No active gameplay switch occurs until later integration and visual gates.
