@@ -1,0 +1,502 @@
+import { WorldFieldSampler } from './WorldFieldSampler.js';
+import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
+import { WORLD_REGION_IDS } from './WorldSchema.js';
+
+const WORLD_ROUTE_SEARCH_DATA = new WeakMap();
+const DIRECTIONS = Object.freeze([
+  [-1, -1], [0, -1], [1, -1],
+  [-1, 0],             [1, 0],
+  [-1, 1],  [0, 1],   [1, 1]
+]);
+
+export class WorldRoutePlanningError extends Error {
+  constructor(code, message, details = {}) {
+    super(message);
+    this.name = 'WorldRoutePlanningError';
+    this.code = code;
+    this.details = Object.freeze({ ...details });
+  }
+}
+
+class MinHeap {
+  constructor() { this.items = []; }
+  get size() { return this.items.length; }
+  push(item) {
+    const items = this.items;
+    items.push(item);
+    let index = items.length - 1;
+    while (index > 0) {
+      const parent = (index - 1) >> 1;
+      if (items[parent].priority <= item.priority) break;
+      items[index] = items[parent];
+      index = parent;
+    }
+    items[index] = item;
+  }
+  pop() {
+    const items = this.items;
+    if (!items.length) return null;
+    const first = items[0];
+    const last = items.pop();
+    if (items.length) {
+      let index = 0;
+      while (true) {
+        const left = index * 2 + 1;
+        const right = left + 1;
+        if (left >= items.length) break;
+        let child = left;
+        if (right < items.length && items[right].priority < items[left].priority) child = right;
+        if (items[child].priority >= last.priority) break;
+        items[index] = items[child];
+        index = child;
+      }
+      items[index] = last;
+    }
+    return first;
+  }
+}
+
+function finitePoint(point, label) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) {
+    throw new TypeError(label + ' must contain finite world x and z coordinates.');
+  }
+}
+
+function regionIndex(regionId) {
+  if (regionId === null || regionId === undefined) return -1;
+  const index = WORLD_REGION_IDS.indexOf(regionId);
+  if (index < 0) throw new RangeError('Unknown world core region: ' + regionId + '.');
+  return index;
+}
+
+function isNodeValid(data, index, coreIndex = -1) {
+  if (index < 0 || index >= data.count || data.traversable[index] === 0) return false;
+  return coreIndex < 0 ||
+    data.regionWeights[index * WORLD_REGION_IDS.length + coreIndex] >= data.config.minimumRegionWeight;
+}
+
+function sampleFieldsValid(fields, config, coreIndex = -1) {
+  if (fields.landMask < config.minimumLandMask ||
+      fields.roadSuitability < config.minimumRoadSuitability ||
+      fields.slope > config.maximumTerrainSlope ||
+      fields.waterDistanceMeters < config.minimumWaterClearanceMeters) return false;
+  return coreIndex < 0 || fields.regionWeights[coreIndex] >= config.minimumRegionWeight;
+}
+
+function createGrid(world, config) {
+  const bounds = world.bounds;
+  const columns = Math.ceil(bounds.width / config.planningCellSizeMeters) + 1;
+  const rows = Math.ceil(bounds.height / config.planningCellSizeMeters) + 1;
+  const count = columns * rows;
+  const elevations = new Float32Array(count);
+  const slopes = new Float32Array(count);
+  const landMasks = new Float32Array(count);
+  const roadSuitability = new Float32Array(count);
+  const waterDistances = new Float32Array(count);
+  const roughness = new Float32Array(count);
+  const regionWeights = new Float32Array(count * WORLD_REGION_IDS.length);
+  const traversable = new Uint8Array(count);
+  const sampleOut = { regionWeights: new Float32Array(WORLD_REGION_IDS.length) };
+  const sampler = new WorldFieldSampler(world);
+  let validNodeCount = 0;
+
+  for (let row = 0; row < rows; row++) {
+    const z = bounds.minZ + Math.min(row * config.planningCellSizeMeters, bounds.height);
+    for (let column = 0; column < columns; column++) {
+      const x = bounds.minX + Math.min(column * config.planningCellSizeMeters, bounds.width);
+      const index = row * columns + column;
+      const fields = sampler.sample(x, z, sampleOut);
+      elevations[index] = fields.elevationMeters;
+      slopes[index] = fields.slope;
+      landMasks[index] = fields.landMask;
+      roadSuitability[index] = fields.roadSuitability;
+      waterDistances[index] = fields.waterDistanceMeters;
+      roughness[index] = fields.terrainRoughness;
+      const weightOffset = index * WORLD_REGION_IDS.length;
+      for (let region = 0; region < WORLD_REGION_IDS.length; region++) {
+        regionWeights[weightOffset + region] = fields.regionWeights[region];
+      }
+      if (fields.landMask >= config.minimumLandMask &&
+          fields.roadSuitability >= config.minimumRoadSuitability &&
+          fields.slope <= config.maximumTerrainSlope &&
+          fields.waterDistanceMeters >= config.minimumWaterClearanceMeters) {
+        traversable[index] = 1;
+        validNodeCount++;
+      }
+    }
+  }
+
+  return {
+    world,
+    config,
+    sampler,
+    bounds,
+    columns,
+    rows,
+    count,
+    validNodeCount,
+    elevations,
+    slopes,
+    landMasks,
+    roadSuitability,
+    waterDistances,
+    roughness,
+    regionWeights,
+    traversable
+  };
+}
+
+function nodeX(data, column) {
+  return data.bounds.minX + Math.min(column * data.config.planningCellSizeMeters, data.bounds.width);
+}
+function nodeZ(data, row) {
+  return data.bounds.minZ + Math.min(row * data.config.planningCellSizeMeters, data.bounds.height);
+}
+function nodeColumn(data, index) { return index % data.columns; }
+function nodeRow(data, index) { return Math.floor(index / data.columns); }
+
+function nearestValidNode(data, point, coreIndex) {
+  const approximateColumn = Math.max(0, Math.min(data.columns - 1,
+    Math.round((point.x - data.bounds.minX) / data.config.planningCellSizeMeters)));
+  const approximateRow = Math.max(0, Math.min(data.rows - 1,
+    Math.round((point.z - data.bounds.minZ) / data.config.planningCellSizeMeters)));
+  let bestIndex = -1;
+  let bestDistance = Infinity;
+  const radius = 8;
+  for (let ring = 0; ring <= radius; ring++) {
+    for (let dz = -ring; dz <= ring; dz++) {
+      for (let dx = -ring; dx <= ring; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+        const column = approximateColumn + dx;
+        const row = approximateRow + dz;
+        if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) continue;
+        const index = row * data.columns + column;
+        if (!isNodeValid(data, index, coreIndex)) continue;
+        const distance = Math.hypot(nodeX(data, column) - point.x, nodeZ(data, row) - point.z);
+        if (distance < bestDistance) { bestDistance = distance; bestIndex = index; }
+      }
+    }
+    if (bestIndex >= 0) break;
+  }
+  if (bestIndex < 0) {
+    throw new WorldRoutePlanningError('NO_VALID_PORTAL_NODE',
+      'No traversable planning-grid node was found near the requested corridor portal.',
+      { x: point.x, z: point.z, regionId: coreIndex < 0 ? null : WORLD_REGION_IDS[coreIndex] });
+  }
+  return bestIndex;
+}
+
+function segmentCost(data, fromIndex, toIndex, distance, routeIntent) {
+  const grade = (data.elevations[toIndex] - data.elevations[fromIndex]) / Math.max(1e-6, distance);
+  const slopeRatio = data.slopes[toIndex] / data.config.maximumTerrainSlope;
+  const suitabilityPenalty = 1 - data.roadSuitability[toIndex];
+  const roughnessPenalty = data.roughness[toIndex];
+  let directionPenalty = 0;
+  const trend = routeIntent?.elevationTrend || '';
+  if (/ascent|rise/i.test(trend) && grade < -0.015) directionPenalty = Math.min(1.5, Math.abs(grade) * 2.5);
+  if (/descent|fall/i.test(trend) && grade > 0.015) directionPenalty = Math.min(1.5, Math.abs(grade) * 2.5);
+  return distance * (
+    1 +
+    slopeRatio * slopeRatio * 1.25 +
+    roughnessPenalty * 0.35 +
+    suitabilityPenalty * 0.8 +
+    directionPenalty
+  );
+}
+
+function reconstructPath(parent, endIndex) {
+  const path = [];
+  let current = endIndex;
+  while (current >= 0) {
+    path.push(current);
+    current = parent[current];
+  }
+  path.reverse();
+  return path;
+}
+
+function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent) {
+  const start = nearestValidNode(data, startPoint, coreIndex);
+  const goal = nearestValidNode(data, endPoint, coreIndex);
+  const gScore = new Float64Array(data.count);
+  gScore.fill(Infinity);
+  const parent = new Int32Array(data.count);
+  parent.fill(-1);
+  const closed = new Uint8Array(data.count);
+  const heap = new MinHeap();
+  const goalColumn = nodeColumn(data, goal);
+  const goalRow = nodeRow(data, goal);
+  const goalX = nodeX(data, goalColumn);
+  const goalZ = nodeZ(data, goalRow);
+  gScore[start] = 0;
+  heap.push({ index: start, priority: Math.hypot(
+    nodeX(data, nodeColumn(data, start)) - goalX,
+    nodeZ(data, nodeRow(data, start)) - goalZ
+  ) });
+  let expandedNodes = 0;
+
+  while (heap.size) {
+    const currentEntry = heap.pop();
+    const current = currentEntry.index;
+    if (closed[current]) continue;
+    closed[current] = 1;
+    expandedNodes++;
+    if (current === goal) {
+      return { indices: reconstructPath(parent, goal), expandedNodes, startNode: start, endNode: goal };
+    }
+    if (expandedNodes > data.config.maximumSearchExpansions) {
+      throw new WorldRoutePlanningError('SEARCH_BUDGET_EXCEEDED',
+        'Geographic corridor search exceeded its configured expansion budget.',
+        { expandedNodes, maximumSearchExpansions: data.config.maximumSearchExpansions });
+    }
+
+    const currentColumn = nodeColumn(data, current);
+    const currentRow = nodeRow(data, current);
+    const currentX = nodeX(data, currentColumn);
+    const currentZ = nodeZ(data, currentRow);
+    for (const [dx, dz] of DIRECTIONS) {
+      const column = currentColumn + dx;
+      const row = currentRow + dz;
+      if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) continue;
+      const next = row * data.columns + column;
+      if (closed[next] || !isNodeValid(data, next, coreIndex)) continue;
+      if (dx !== 0 && dz !== 0) {
+        const horizontal = currentRow * data.columns + column;
+        const vertical = row * data.columns + currentColumn;
+        if (!isNodeValid(data, horizontal, coreIndex) || !isNodeValid(data, vertical, coreIndex)) continue;
+      }
+      const nextX = nodeX(data, column);
+      const nextZ = nodeZ(data, row);
+      const distance = Math.hypot(nextX - currentX, nextZ - currentZ);
+      const tentative = gScore[current] + segmentCost(data, current, next, distance, routeIntent);
+      if (tentative >= gScore[next]) continue;
+      parent[next] = current;
+      gScore[next] = tentative;
+      const heuristic = Math.hypot(goalX - nextX, goalZ - nextZ);
+      heap.push({ index: next, priority: tentative + heuristic });
+    }
+  }
+  throw new WorldRoutePlanningError('NO_FEASIBLE_CORRIDOR',
+    'No traversable geographic corridor connects the requested portals.',
+    { start: startPoint, end: endPoint, regionId: coreIndex < 0 ? null : WORLD_REGION_IDS[coreIndex], expandedNodes });
+}
+
+function samplePoint(data, x, z, coreIndex) {
+  const fields = data.sampler.sample(x, z, {});
+  if (!sampleFieldsValid(fields, data.config, coreIndex)) {
+    throw new WorldRoutePlanningError('SMOOTHING_LEFT_FEASIBLE_CORRIDOR',
+      'Path simplification or resampling left the validated geographic corridor.',
+      { x, z, landMask: fields.landMask, roadSuitability: fields.roadSuitability, slope: fields.slope, waterDistanceMeters: fields.waterDistanceMeters });
+  }
+  return fields;
+}
+
+function lineOfSight(data, a, b, coreIndex) {
+  const distance = Math.hypot(b.x - a.x, b.z - a.z);
+  const steps = Math.max(1, Math.ceil(distance / (data.config.planningCellSizeMeters * 0.5)));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const fields = data.sampler.sample(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, {});
+    if (!sampleFieldsValid(fields, data.config, coreIndex)) return false;
+  }
+  return true;
+}
+
+function simplifyPath(data, indices, coreIndex) {
+  if (indices.length <= 2) {
+    return indices.map(index => ({
+      x: nodeX(data, nodeColumn(data, index)),
+      z: nodeZ(data, nodeRow(data, index))
+    }));
+  }
+  const raw = indices.map(index => ({
+    x: nodeX(data, nodeColumn(data, index)),
+    z: nodeZ(data, nodeRow(data, index))
+  }));
+  const simplified = [raw[0]];
+  let anchor = 0;
+  while (anchor < raw.length - 1) {
+    let candidate = raw.length - 1;
+    while (candidate > anchor + 1 && !lineOfSight(data, raw[anchor], raw[candidate], coreIndex)) candidate--;
+    simplified.push(raw[candidate]);
+    anchor = candidate;
+  }
+  return simplified;
+}
+
+function samplePolyline(data, polyline, coreIndex) {
+  const cumulative = [0];
+  for (let i = 1; i < polyline.length; i++) {
+    cumulative.push(cumulative[i - 1] + Math.hypot(
+      polyline[i].x - polyline[i - 1].x,
+      polyline[i].z - polyline[i - 1].z
+    ));
+  }
+  const lengthMeters = cumulative[cumulative.length - 1];
+  if (!Number.isFinite(lengthMeters) || lengthMeters <= 0) {
+    throw new WorldRoutePlanningError('DEGENERATE_CORRIDOR', 'The planned corridor has no measurable length.');
+  }
+  const sampleCount = Math.max(2, Math.ceil(lengthMeters / data.config.routeSampleSpacingMeters) + 1);
+  const points = [];
+  let segment = 1;
+  for (let i = 0; i < sampleCount; i++) {
+    const station = lengthMeters * i / (sampleCount - 1);
+    while (segment < cumulative.length - 1 && cumulative[segment] < station) segment++;
+    const startDistance = cumulative[segment - 1];
+    const endDistance = cumulative[segment];
+    const span = Math.max(1e-9, endDistance - startDistance);
+    const t = Math.max(0, Math.min(1, (station - startDistance) / span));
+    const a = polyline[segment - 1], b = polyline[segment];
+    const x = a.x + (b.x - a.x) * t;
+    const z = a.z + (b.z - a.z) * t;
+    const fields = samplePoint(data, x, z, coreIndex);
+    points.push({
+      x, y: fields.elevationMeters, z, station,
+      slope: fields.slope,
+      roadSuitability: fields.roadSuitability,
+      waterDistanceMeters: fields.waterDistanceMeters,
+      regionWeight: coreIndex < 0 ? null : fields.regionWeights[coreIndex]
+    });
+  }
+
+  let maxAbsoluteGrade = 0;
+  let maxAbsoluteTerrainSlope = 0;
+  let minimumRoadSuitability = 1;
+  let minimumWaterClearanceMeters = Infinity;
+  let exceptionalGradeRunMeters = 0;
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    maxAbsoluteTerrainSlope = Math.max(maxAbsoluteTerrainSlope, point.slope);
+    minimumRoadSuitability = Math.min(minimumRoadSuitability, point.roadSuitability);
+    minimumWaterClearanceMeters = Math.min(minimumWaterClearanceMeters, point.waterDistanceMeters);
+    if (i === 0) continue;
+    const previous = points[i - 1];
+    const distance = Math.hypot(point.x - previous.x, point.z - previous.z);
+    const grade = (point.y - previous.y) / Math.max(1e-9, distance);
+    const absoluteGrade = Math.abs(grade);
+    maxAbsoluteGrade = Math.max(maxAbsoluteGrade, absoluteGrade);
+    if (absoluteGrade > data.config.maximumExceptionalGrade) {
+      throw new WorldRoutePlanningError('EXCESSIVE_GRADE',
+        'The smoothed corridor exceeds the configured exceptional road-grade limit.',
+        { grade, maximumExceptionalGrade: data.config.maximumExceptionalGrade, station: point.station });
+    }
+    if (absoluteGrade > data.config.maximumSustainedGrade) {
+      exceptionalGradeRunMeters += distance;
+      if (exceptionalGradeRunMeters > data.config.maximumExceptionalGradeDistanceMeters) {
+        throw new WorldRoutePlanningError('EXCEPTIONAL_GRADE_RUN_TOO_LONG',
+          'The corridor exceeds the configured distance allowance for exceptional grade.',
+          { exceptionalGradeRunMeters, maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters });
+      }
+    } else {
+      exceptionalGradeRunMeters = 0;
+    }
+  }
+
+  let maximumCurvature = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1], b = points[i], c = points[i + 1];
+    const abx = b.x - a.x, abz = b.z - a.z;
+    const bcx = c.x - b.x, bcz = c.z - b.z;
+    const abLength = Math.hypot(abx, abz);
+    const bcLength = Math.hypot(bcx, bcz);
+    const angle = Math.atan2(abx * bcz - abz * bcx, abx * bcx + abz * bcz);
+    maximumCurvature = Math.max(maximumCurvature,
+      Math.abs(angle) / Math.max(1e-9, (abLength + bcLength) * 0.5));
+  }
+
+  return {
+    points: Object.freeze(points.map(point => Object.freeze(point))),
+    lengthMeters,
+    metrics: Object.freeze({
+      maximumAbsoluteGrade: maxAbsoluteGrade,
+      maximumTerrainSlope: maxAbsoluteTerrainSlope,
+      minimumRoadSuitability,
+      minimumWaterClearanceMeters,
+      maximumCurvature
+    })
+  };
+}
+
+export class WorldRouteSearch {
+  constructor(world, config) {
+    if (!config || config.plannerVersion !== 1 ||
+        !Number.isFinite(config.planningCellSizeMeters) ||
+        !Number.isFinite(config.routeSampleSpacingMeters) ||
+        !Number.isInteger(config.maximumSearchExpansions)) {
+      throw new TypeError('WorldRouteSearch requires a validated route-planner configuration.');
+    }
+    if (config.allowBridges) {
+      throw new RangeError('Bridge corridors are not enabled until their road structures are implemented and validated.');
+    }
+    const grid = createGrid(world, config);
+    WORLD_ROUTE_SEARCH_DATA.set(this, grid);
+    Object.freeze(this);
+  }
+
+  getGridSummary() {
+    const data = WORLD_ROUTE_SEARCH_DATA.get(this);
+    return Object.freeze({
+      columns: data.columns,
+      rows: data.rows,
+      nodeCount: data.count,
+      traversableNodeCount: data.validNodeCount,
+      planningCellSizeMeters: data.config.planningCellSizeMeters
+    });
+  }
+
+  planCorridor({
+    id,
+    from,
+    to,
+    start,
+    end,
+    regionId = null,
+    routeIntent = null,
+    routeSeed
+  } = {}) {
+    const data = WORLD_ROUTE_SEARCH_DATA.get(this);
+    if (typeof id !== 'string' || !id.trim() ||
+        typeof from !== 'string' || !from.trim() ||
+        typeof to !== 'string' || !to.trim() || from === to) {
+      throw new TypeError('Corridor planning requires a unique ID and distinct from/to region IDs.');
+    }
+    finitePoint(start, 'Corridor start');
+    finitePoint(end, 'Corridor end');
+    if (start.x < data.bounds.minX || start.x > data.bounds.maxX ||
+        start.z < data.bounds.minZ || start.z > data.bounds.maxZ ||
+        end.x < data.bounds.minX || end.x > data.bounds.maxX ||
+        end.z < data.bounds.minZ || end.z > data.bounds.maxZ) {
+      throw new RangeError('Corridor portals must lie inside the generated world bounds.');
+    }
+    const coreIndex = regionIndex(regionId);
+    if (routeIntent !== null && (typeof routeIntent !== 'object' || Array.isArray(routeIntent))) {
+      throw new TypeError('Corridor route intent must be an object when supplied.');
+    }
+    const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
+    const search = findGridPath(data, start, end, coreIndex, routeIntent);
+    const rawPath = simplifyPath(data, search.indices, coreIndex);
+    const sampled = samplePolyline(data, rawPath, coreIndex);
+    return Object.freeze({
+      schemaVersion: 1,
+      plannerVersion: data.config.plannerVersion,
+      worldId: data.world.worldId,
+      id,
+      from,
+      to,
+      regionId,
+      seed,
+      routeIntent: routeIntent ? Object.freeze({ ...routeIntent }) : null,
+      points: sampled.points,
+      lengthMeters: sampled.lengthMeters,
+      metrics: sampled.metrics,
+      search: Object.freeze({
+        expandedNodes: search.expandedNodes,
+        rawPathNodeCount: search.indices.length,
+        simplifiedPointCount: rawPath.length,
+        outputSampleCount: sampled.points.length,
+        gridNodeCount: data.count,
+        traversableNodeCount: data.validNodeCount
+      })
+    });
+  }
+}
