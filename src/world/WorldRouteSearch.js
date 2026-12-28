@@ -748,6 +748,7 @@ export class WorldRouteSearch {
     startTangent = null,
     endTangent = null,
     avoidPaths = [],
+    avoidanceIndex: suppliedAvoidanceIndex = null,
     routeSeed
   } = {}) {
     const data = WORLD_ROUTE_SEARCH_DATA.get(this);
@@ -785,12 +786,15 @@ export class WorldRouteSearch {
     const toRegionId = to.split(':')[0];
     const viaContext = createViaContext(start, end, fromRegionId, toRegionId, intendedRegions);
     if (!Array.isArray(avoidPaths)) throw new TypeError('Corridor avoidPaths must be an array.');
-    const avoidanceIndex = avoidPaths.length
+    if (suppliedAvoidanceIndex && avoidPaths.length) {
+      throw new TypeError('Supply either avoidanceIndex or avoidPaths, not both.');
+    }
+    const avoidanceIndex = suppliedAvoidanceIndex || (avoidPaths.length
       ? createWorldRouteAvoidanceIndex(avoidPaths, {
           cellSizeMeters: Math.max(100, Math.min(250, data.config.planningCellSizeMeters)),
           minimumSeparationMeters: data.config.minimumRoadSeparationMeters
         })
-      : null;
+      : null);
     const gradePenaltyExponents = [2, 3, 4, 5, 6];
     const profileSampleSpacingMeters = Math.min(
       data.config.routeSampleSpacingMeters,
