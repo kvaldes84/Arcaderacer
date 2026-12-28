@@ -81,6 +81,8 @@ function projectGradeConstraints(profile, points, maximumGrade) {
 }
 export function fitWorldRoadVerticalAlignment(points, {
   maximumSustainedGrade,
+  maximumExceptionalGrade,
+  maximumExceptionalGradeDistanceMeters,
   maximumVerticalDeviationMeters,
   closedLoop = false
 } = {}) {
@@ -88,8 +90,10 @@ export function fitWorldRoadVerticalAlignment(points, {
     throw new TypeError('Road vertical alignment requires a valid sampled route.');
   }
   if (!Number.isFinite(maximumSustainedGrade) || maximumSustainedGrade <= 0 ||
+      !Number.isFinite(maximumExceptionalGrade) || maximumExceptionalGrade < maximumSustainedGrade ||
+      !Number.isFinite(maximumExceptionalGradeDistanceMeters) || maximumExceptionalGradeDistanceMeters <= 0 ||
       !Number.isFinite(maximumVerticalDeviationMeters) || maximumVerticalDeviationMeters <= 0) {
-    throw new RangeError('Road vertical alignment requires positive grade and cut/fill limits.');
+    throw new RangeError('Road vertical alignment requires valid sustained/exceptional grade and cut/fill limits.');
   }
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
@@ -111,10 +115,46 @@ export function fitWorldRoadVerticalAlignment(points, {
   const count = points.length;
   const metricCount = closedLoop ? count - 1 : count;
   const targets = smoothTargets(points, closedLoop);
-  const profile = new Float64Array(targets);
-  const maximumAbsoluteGrade = projectGradeConstraints(
-    profile, points, maximumSustainedGrade
-  );
+  let profile = new Float64Array(targets);
+  let maximumAbsoluteGrade = 0;
+  let alignmentGradeLimit = maximumSustainedGrade;
+  let sustainedFailure = null;
+  try {
+    maximumAbsoluteGrade = projectGradeConstraints(
+      profile, points, maximumSustainedGrade
+    );
+  } catch (error) {
+    sustainedFailure = error;
+  }
+
+  const measureDeviation = values => {
+    let maximum = 0;
+    for (let i = 0; i < metricCount; i++) {
+      const terrain = points[i].terrainElevationMeters ?? points[i].y;
+      maximum = Math.max(maximum, Math.abs(values[i] - terrain));
+    }
+    return maximum;
+  };
+
+  if (sustainedFailure || measureDeviation(profile) > maximumVerticalDeviationMeters) {
+    profile = new Float64Array(targets);
+    alignmentGradeLimit = maximumExceptionalGrade;
+    try {
+      maximumAbsoluteGrade = projectGradeConstraints(
+        profile, points, maximumExceptionalGrade
+      );
+    } catch (error) {
+      const failure = new RangeError('Road vertical alignment cannot satisfy even the configured exceptional grade envelope.');
+      failure.details = Object.freeze({
+        sustainedFailure: sustainedFailure?.message || null,
+        exceptionalFailure: error.message,
+        maximumExceptionalGrade,
+        maximumExceptionalGradeDistanceMeters
+      });
+      throw failure;
+    }
+  }
+
   const aligned = [];
   let maximumCutMeters = 0;
   let maximumFillMeters = 0;
@@ -182,6 +222,70 @@ export function fitWorldRoadVerticalAlignment(points, {
     );
   }
 
+  let exceptionalGradeRunMeters = 0;
+  let maximumExceptionalGradeRunMeters = 0;
+  let firstExceptional = -1;
+  let lastExceptional = -1;
+  const edgeGrades = [];
+  const edgeDistances = [];
+  for (let i = 0; i < count - 1; i++) {
+    const distance = points[i + 1].station - points[i].station;
+    const grade = Math.abs(profile[i + 1] - profile[i]) / Math.max(1e-9, distance);
+    edgeGrades.push(grade);
+    edgeDistances.push(distance);
+    if (grade > maximumSustainedGrade + 1e-8) {
+      if (firstExceptional < 0) firstExceptional = i;
+      lastExceptional = i;
+    }
+  }
+  if (closedLoop && firstExceptional >= 0) {
+    let foundNonExceptional = false;
+    for (let i = 0; i < edgeGrades.length; i++) {
+      if (edgeGrades[i] <= maximumSustainedGrade + 1e-8) {
+        foundNonExceptional = true;
+        break;
+      }
+    }
+    if (!foundNonExceptional) {
+      maximumExceptionalGradeRunMeters = edgeDistances.reduce((sum, distance) => sum + distance, 0);
+    } else {
+      let run = 0;
+      let started = false;
+      for (let offset = 0; offset < edgeGrades.length * 2; offset++) {
+        const i = offset % edgeGrades.length;
+        if (edgeGrades[i] > maximumSustainedGrade + 1e-8) {
+          run += edgeDistances[i];
+          started = true;
+          maximumExceptionalGradeRunMeters = Math.max(maximumExceptionalGradeRunMeters, run);
+        } else {
+          run = 0;
+          started = false;
+        }
+        if (offset >= edgeGrades.length && !started) break;
+      }
+    }
+  } else {
+    for (let i = 0; i < edgeGrades.length; i++) {
+      if (edgeGrades[i] > maximumSustainedGrade + 1e-8) {
+        exceptionalGradeRunMeters += edgeDistances[i];
+        maximumExceptionalGradeRunMeters = Math.max(
+          maximumExceptionalGradeRunMeters, exceptionalGradeRunMeters
+        );
+      } else {
+        exceptionalGradeRunMeters = 0;
+      }
+    }
+  }
+  if (maximumExceptionalGradeRunMeters > maximumExceptionalGradeDistanceMeters + 1e-6) {
+    const error = new RangeError('Road vertical alignment exceeds the configured exceptional-grade run distance.');
+    error.details = Object.freeze({
+      maximumExceptionalGradeRunMeters,
+      maximumExceptionalGradeDistanceMeters,
+      alignmentGradeLimit,
+      maximumAbsoluteGrade
+    });
+    throw error;
+  }
   if (maximumVerticalDeviationMetersObserved > maximumVerticalDeviationMeters + 1e-6) {
     const error = new RangeError('Road vertical alignment exceeds the configured cut/fill envelope.');
     error.details = Object.freeze({
@@ -191,7 +295,9 @@ export function fitWorldRoadVerticalAlignment(points, {
       maximumCutMeters,
       maximumCutStationMeters: maximumCutStation,
       maximumFillMeters,
-      maximumFillStationMeters: maximumFillStation
+      maximumFillStationMeters: maximumFillStation,
+      alignmentGradeLimit,
+      maximumExceptionalGradeRunMeters
     });
     throw error;
   }
@@ -212,6 +318,8 @@ export function fitWorldRoadVerticalAlignment(points, {
       roadLengthMeters,
       horizontalLengthMeters,
       maximumAbsoluteGrade,
+      maximumExceptionalGradeRunMeters,
+      alignmentGradeLimit,
       maximumCutMeters,
       maximumFillMeters,
       maximumVerticalDeviationMeters: maximumVerticalDeviationMetersObserved,
