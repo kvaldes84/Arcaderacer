@@ -875,8 +875,14 @@ export class EnvironmentScenery {
         Math.abs(familyGeometry.boundingBox.min.x),
         Math.abs(familyGeometry.boundingBox.max.x)
       );
-      const offset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
-        CITY_SIDEWALK_WIDTH + width * lateralHalfExtent + 0.75;
+      const horizontalLateralLength = Math.hypot(point.lateralX, point.lateralZ);
+      const frontageBase = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
+        CITY_SIDEWALK_WIDTH;
+      // Buildings stay upright in world space while the sidewalk follows road
+      // banking. Compensate the lateral offset so the horizontal service gap
+      // remains stable instead of shrinking with the bank projection.
+      const offset = frontageBase +
+        (width * lateralHalfExtent + 0.75) / Math.max(horizontalLateralLength, 0.1);
 
       block.familyIndices ||= [];
       block.familyIndices[sideIndex] = familyIndex;
