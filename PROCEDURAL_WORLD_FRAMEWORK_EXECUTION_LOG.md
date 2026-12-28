@@ -72,3 +72,14 @@ The approved direction is a geography-first procedural world framework shared by
 
 ## Mandatory stage gates
 See the master plan for all Stage 0–8 objectives and acceptance criteria. No stage may be skipped or marked complete without evidence. Live visual acceptance is a separate required gate; no merge/deploy before it.
+
+
+## Stage 1 — Route capacity and tile profiling expansion
+- Added PROCEDURAL_WORLD_STAGE_1_TERRAIN_TILE_AND_CAPACITY_SPEC.md.
+- Corrected the earlier provisional map-scale proposal: 10–12 km map width and 24–30 km circumference are not accepted as locked values because they were not derived from Cup capacity and transition geography.
+- Verified current Cup ruleset source: five racers, three heats, five marker intervals (aliveAfterMarker [5,4,3,2,1]), one game mile per marker. Current heat marker progression is therefore 8,046.7 m; approach/runout and connectors are additional.
+- Every selectable environment must support a complete current-format Cup heat unless selection policy changes.
+- Expanded road constraints into context-sensitive road classes, grade/vertical geometry, speed-aware curvature, width/cross-section, terrain feasibility and roadside envelopes.
+- Added composable tile taxonomy and mandatory profiling across isolated tile types, LODs and mixed camera-visible neighborhoods. Tile size, density, streaming radius and content budgets remain unapproved until actual renderer/device profiling.
+- Specified camera-frustum visibility, distance/LOD, conservative occlusion and route-aware prefetch. Visible non-road tiles must render; road adjacency is not a visibility criterion.
+- No gameplay code changed. No merge or deployment. Stage 1 remains in progress pending remaining consumer audit, profiling methodology completion, route/map sizing calculations and acceptance matrix.
