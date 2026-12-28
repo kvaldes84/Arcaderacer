@@ -27,6 +27,16 @@ const pairAudit = measureWorldRoutePolylineIntersections(firstPolyline, secondPo
 assert.equal(pairAudit.crossingCount, 1);
 assert.equal(pairAudit.conflictCount, 1);
 
+const closeParallelAudit = measureWorldRoutePolylineIntersections(
+  [{ x: 0, z: 0, station: 0 }, { x: 10, z: 0, station: 10 }],
+  [{ x: 0, z: 5, station: 0 }, { x: 10, z: 5, station: 10 }],
+  { cellSizeMeters: 5, minimumSeparationMeters: 10 }
+);
+assert.equal(closeParallelAudit.crossingCount, 0);
+assert.equal(closeParallelAudit.clearanceViolationCount, 1);
+assert.equal(closeParallelAudit.conflictCount, 1);
+assert.equal(closeParallelAudit.minimumObservedSeparationMeters, 5);
+
 const portalTouchA = [
   { x: 0, z: 0, station: 0 },
   { x: 1, z: 0, station: 1 }
