@@ -1,7 +1,7 @@
 # Stage 3 — Authoritative 3D Route Frames and Road Geometry
 
 **Status:** In progress on architecture/procedural-world-framework.  
-**Scope:** Establish one authoritative route-station-to-world-frame service and migrate road geometry/road-aligned presentation to it while preserving the existing gameplay simulation and Bump & Jump isolation.
+**Scope:** Establish one authoritative route-station-to-world-frame service and migrate road geometry/road-aligned presentation to it while preserving the existing gameplay simulation and Bump & Jump isolation. The geographic-route implementation must use a rotation-minimizing/parallel-transport frame table; the current gravity-aligned sampler is only a compatibility fallback for the shallow legacy road provider.
 
 ## 1. Source audit findings
 
@@ -21,7 +21,7 @@ A route provider maps a monotonic route station (s) to a world-space centerline 
 - position ((x,y,z)) in metres;
 - optional `bankRadians` describing road cross-section roll.
 
-The sampler derives:
+The runtime sampler derives or consumes:
 - unit 3D tangent;
 - gravity-aligned lateral axis;
 - road up axis;
@@ -33,6 +33,8 @@ The sampler derives:
 - spatial curvature.
 
 `bankRadians` is the uniform cross-section roll/superelevation of the road frame. A future road-class cross-section profile may additionally define crown and distinct left/right crossfall for drainage; those surface-profile values must not be conflated with the route frame's bank.
+
+For generated geographic routes, build a deterministic, arc-length-indexed frame table using parallel transport (rotation-minimizing frames). Initialize from a stable world reference, transport the lateral axis by the minimal rotation between successive tangents, reproject for numerical stability, and distribute closed-loop residual twist around the loop so the seam closes. The current gravity-aligned basis remains a compatibility path only; it is not sufficient as the final frame for arbitrary 3D geography.
 
 The frame basis is right-handed and orthonormal:
 - local X = lateral;
@@ -89,7 +91,11 @@ Each recycled segment is rebuilt from its current station range and the active r
 
 Instanced details use the frame basis for orientation and frame-relative placement. Bump & Jump retains the legacy orientation branch.
 
-## 6. Current gameplay compatibility boundary
+## 6. Road cross-section profile
+
+Route-frame banking and road-surface crossfall are separate concerns. The route frame owns authored superelevation/roll. A data-driven cross-section profile owns road width, shoulders, crown, left/right crossfall, surface thickness and shoulder transitions. The profile must be sampled by road geometry rather than hardcoding one width or assuming a flat planar cross-section. Current road dimensions remain compatibility defaults until road-class profiles are introduced and validated.
+
+## 7. Current gameplay compatibility boundary
 
 This stage does not replace the simulation coordinate model:
 - player/racer/traffic simulation still advances by route station and scalar lateral position;
@@ -101,7 +107,7 @@ Visible player/racer/traffic/camera transforms must use the same road frame for 
 
 ForestTerrain and the large ground plane remain separate legacy terrain consumers. They must be migrated or replaced by the world terrain/tile layer before non-Z geographic routes are enabled.
 
-## 7. Tests and acceptance gates
+## 8. Tests and acceptance gates
 
 Automated checks must cover:
 - straight, curved and graded 3D centerlines;
@@ -119,14 +125,16 @@ Automated checks must cover:
 
 A live user test is required for the rendered road, shoulders, barriers, markings, scenery alignment, hills and camera continuity before this stage is merged or deployed.
 
-## 8. Implementation modules
-- `RoadFrameSampler.js`: authoritative 3D route frame, bank, curvature and loop-aware station sampling.
+## 9. Implementation modules
+- `RoadFrameSampler.js`: runtime 3D route-frame query facade, bank, curvature and loop-aware station sampling.
+- `RoadFrameTable.js` (to be implemented): immutable arc-length-indexed rotation-minimizing frame table with loop residual-twist correction.
+- `RoadCrossSectionProfile.js` (to be implemented): data-driven road width, shoulder, crown and crossfall profile.
 - `LegacyRoadFrameSampler.js`: Bump & Jump planar compatibility frame.
 - `RoadFrameTransform.js`: reusable Three.js Object3D position/quaternion adapter with caller-owned scratch.
 - `Track.js`: frame-sampled road/snow/roadside geometry, instance alignment, segment center, gate and horizon anchors.
 - `camera.js`, `game.js`, `traffic.js`: Cup/Endless chase camera and visible actor transforms use the same frame; simulation/collision station-lateral model remains unchanged.
 
-## 9. Deferred
+## 10. Deferred
 
 - Generated macro route network and road feasibility.
 - Endless canonical world loop selection/closure.
