@@ -96,7 +96,12 @@ const coastCore = search.planCorridor({
   routeSeed: 123
 });
 assert.ok(coastCore.lengthMeters > 8000);
-assert.ok(coastCore.roadLengthMeters >= coastCore.lengthMeters);
+const coastCoreSampledHorizontalLengthMeters = coastCore.points.slice(1).reduce((sum, point, index) => {
+  const previous = coastCore.points[index];
+  return sum + Math.hypot(point.x - previous.x, point.z - previous.z);
+}, 0);
+assert.ok(coastCore.roadLengthMeters + 1e-6 >= coastCoreSampledHorizontalLengthMeters,
+  'Engineered core road length must not be shorter than its emitted horizontal sample polyline.');
 assert.ok(coastCore.points.every(point => point.regionWeight >= config.minimumRegionWeight),
   'region-core corridors must remain inside their required region influence');
 
