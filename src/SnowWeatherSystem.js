@@ -57,7 +57,6 @@ export class SnowWeatherSystem {
 
     this.streakTexture = makeStreakTexture();
     this.streakGeometry = new THREE.PlaneGeometry(1, 1);
-    this.streakGeometry.rotateX(-Math.PI / 2);
     this.streakMaterial = new THREE.MeshBasicMaterial({
       color: 0xf1f7fb,
       map: this.streakTexture,
@@ -85,7 +84,7 @@ export class SnowWeatherSystem {
     this.flakeGeometry.setAttribute('position', new THREE.BufferAttribute(this.flakePositions, 3));
     this.flakeMaterial = new THREE.PointsMaterial({
       color: 0xf5f9ff,
-      size: .34,
+      size: 2.2,
       sizeAttenuation: true,
       transparent: true,
       opacity: .32,
@@ -208,7 +207,7 @@ export class SnowWeatherSystem {
     }
     this.flakeGeometry.attributes.position.needsUpdate = true;
     this.flakeMaterial.opacity = .12 + strength * .32;
-    this.flakeMaterial.size = .22 + strength * .22;
+    this.flakeMaterial.size = 1.8 + strength * 1.2;
   }
 
   refreshRoadAlignment() {
