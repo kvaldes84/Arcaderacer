@@ -479,3 +479,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 
 ### Status and next work
 Stage 4D remains **IN PROGRESS** and is not ready for gameplay integration. Next: correct temporary avoidance-index retention; diagnose and smooth horizontal curvature with field/topology revalidation; add a measured vertical-curve constraint; improve core portal/seed robustness; reduce route scale and generation cost; then expand the seed/resolution matrix and require robust acceptance. Cup and Endless active route providers remain unchanged. Bump & Jump remains unchanged. No production merge or deployment occurred.
+
+
+## Stage 4D follow-up — connector cache lifetime correction
+
+- Commit: `6d2159458ba0c9c3b52e34e84e0710dab6fddbc1`.
+- Changed temporary connector-avoidance edge-validation caches from a strong `Map` to a `WeakMap`; numeric core-region caches remain in a normal `Map`.
+- Rationale: the prior strong object-keyed cache retained each temporary avoidance index and its spatial buckets for the lifetime of the search instance. Weak keys align cache lifetime with the temporary index lifetime.
+- Standard CI on this commit passed source validation and app/game validation, including syntax checks, regression suite and browser Cup smoke. The route-profile step was skipped in that run because the PR label was not present when that workflow execution evaluated its condition; the profile comparison remains outstanding.
+- No memory improvement is claimed until a repeat profile reports heap, external/array-buffer and RSS measurements against the 385 MB baseline.
+- Curvature investigation confirms that A* has no incoming-heading state or turn cost, simplification uses straight-line shortcuts, and corridor sampling linearly interpolates those vertices. This is a geometry-quality defect, not a terrain-clearance defect. The next correction must address path heading continuity and sampled-curve feasibility together, while preserving portal tangents and all existing terrain, water, earthwork, road-separation and self-intersection constraints.
