@@ -111,6 +111,9 @@ export function createWorldRouteAvoidanceIndex(paths, {
         stationStart,
         stationEnd,
         allowedCandidatePoint: allowedJoin?.candidatePoint || null,
+        allowedCandidateEndpoint: allowedJoin === startJoin ? 'end' :
+          allowedJoin === endJoin ? 'start' : null,
+        allowedCandidateRadiusMeters: allowedJoin?.candidateRadiusMeters || 0,
         allowedCandidateRadiusSquared: allowedJoin
           ? allowedJoin.candidateRadiusMeters * allowedJoin.candidateRadiusMeters
           : 0
@@ -137,7 +140,7 @@ export function createWorldRouteAvoidanceIndex(paths, {
     cellSizeMeters,
     minimumSeparationMeters,
     segmentCount: segments.length,
-    conflictsSegment(a, b) {
+    conflictsSegment(a, b, candidateProgress = null) {
       if (minimumSeparationMeters <= 0 || segments.length === 0) return false;
       queryStamp = (queryStamp + 1) >>> 0;
       if (queryStamp === 0) {
@@ -163,7 +166,13 @@ export function createWorldRouteAvoidanceIndex(paths, {
                   segment.allowedCandidatePoint,
                   a,
                   b
-                ) <= segment.allowedCandidateRadiusSquared) continue;
+                ) <= segment.allowedCandidateRadiusSquared) {
+              const candidateDistance = segment.allowedCandidateEndpoint === 'start'
+                ? candidateProgress?.distanceFromStartMeters
+                : candidateProgress?.distanceToGoalMeters;
+              if (Number.isFinite(candidateDistance) &&
+                  candidateDistance <= segment.allowedCandidateRadiusMeters) continue;
+            }
             return true;
           }
         }
