@@ -167,21 +167,25 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
         let topologyRejectedExpandedNodes = 0;
         let corridor = null;
         const joinExclusionMeters = validatedConfig.coreJoinBlendLengthMeters * 2;
+        const portalAvoidanceExclusionMeters = Math.max(
+          50,
+          validatedConfig.minimumRoadSeparationMeters * 2
+        );
         const auditCellSizeMeters = Math.max(100, Math.min(250, validatedConfig.planningCellSizeMeters));
         const avoidPaths = [
           ...Object.entries(coreCorridors).map(([coreId, core]) => ({
             id: 'core:' + coreId,
             points: core.corridor.points,
-            ignoreStartDistanceMeters: coreId === to ? joinExclusionMeters : 0,
-            ignoreEndDistanceMeters: coreId === from ? joinExclusionMeters : 0
+            ignoreStartDistanceMeters: coreId === to ? portalAvoidanceExclusionMeters : 0,
+            ignoreEndDistanceMeters: coreId === from ? portalAvoidanceExclusionMeters : 0
           })),
           ...Object.entries(connectorsByPair).map(([existingPairId, existing]) => ({
             id: 'connector:' + existingPairId,
             points: existing.points,
             ignoreStartDistanceMeters:
-              existing.from === from || existing.from === to ? joinExclusionMeters : 0,
+              existing.from === from || existing.from === to ? portalAvoidanceExclusionMeters : 0,
             ignoreEndDistanceMeters:
-              existing.to === from || existing.to === to ? joinExclusionMeters : 0
+              existing.to === from || existing.to === to ? portalAvoidanceExclusionMeters : 0
           }))
         ];
         const avoidanceIndex = createWorldRouteAvoidanceIndex(avoidPaths, {
