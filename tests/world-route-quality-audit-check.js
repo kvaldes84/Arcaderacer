@@ -32,15 +32,35 @@ const portalTouchA = [
   { x: 1, z: 0, station: 1 }
 ];
 const portalTouchB = [
-  { x: 0, z: 0, station: 0 },
-  { x: 0, z: 1, station: 1 }
+  { x: 1, z: 0, station: 0 },
+  { x: 1, z: 1, station: 1 }
 ];
 const portalExemptAudit = measureWorldRoutePolylineIntersections(portalTouchA, portalTouchB, {
   cellSizeMeters: 1,
-  firstIgnoreStartDistanceMeters: 1,
+  firstIgnoreEndDistanceMeters: 1,
   secondIgnoreStartDistanceMeters: 1
 });
 assert.equal(portalExemptAudit.conflictCount, 0);
+
+const mismatchedPortalA = [
+  { x: 0, z: 0, station: 0 },
+  { x: 10, z: 0, station: 10 }
+];
+const mismatchedPortalB = [
+  { x: 5, z: -1, station: 0 },
+  { x: 5, z: 10, station: 11 }
+];
+const mismatchedPortalAudit = measureWorldRoutePolylineIntersections(
+  mismatchedPortalA,
+  mismatchedPortalB,
+  {
+    cellSizeMeters: 2,
+    firstIgnoreEndDistanceMeters: 2,
+    secondIgnoreStartDistanceMeters: 2
+  }
+);
+assert.equal(mismatchedPortalAudit.crossingCount, 1);
+assert.equal(mismatchedPortalAudit.conflictCount, 1);
 
 
 
