@@ -515,7 +515,7 @@ function normalizeHorizontalTangent(tangent, label) {
   return Object.freeze({ x: tangent.x / magnitude, z: tangent.z / magnitude });
 }
 
-function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent, viaContext, avoidanceIndex) {
+function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent, viaContext, avoidanceIndex, allowedNodeMask = null) {
   const start = nearestValidNode(data, startPoint, coreIndex);
   const goal = nearestValidNode(data, endPoint, coreIndex);
   // A node can be reached with materially different arrival headings. Keeping
@@ -629,7 +629,8 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) continue;
       const next = row * data.columns + column;
       const nextState = next * DIRECTIONS.length + directionIndex;
-      if (closed[nextState] || !isNodeValid(data, next, coreIndex)) continue;
+      if (closed[nextState] || !isNodeValid(data, next, coreIndex) ||
+          (allowedNodeMask && allowedNodeMask[next] === 0)) continue;
       if (dx !== 0 && dz !== 0) {
         const horizontal = currentRow * data.columns + column;
         const vertical = row * data.columns + currentColumn;
@@ -738,6 +739,150 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       expandedGridNodes,
       maximumSearchExpansions: data.config.maximumSearchExpansions
     });
+}
+
+
+function createCorridorNodeMask(fineData, coarseData, coarsePathIndices, halfWidthMeters) {
+  const mask = new Uint8Array(fineData.count);
+  const fineSpacing = fineData.config.planningCellSizeMeters;
+  const radiusCells = Math.ceil(halfWidthMeters / fineSpacing);
+  const radiusSquared = radiusCells * radiusCells;
+  for (const coarseIndex of coarsePathIndices) {
+    const coarseColumn = nodeColumn(coarseData, coarseIndex);
+    const coarseRow = nodeRow(coarseData, coarseIndex);
+    const x = nodeX(coarseData, coarseColumn);
+    const z = nodeZ(coarseData, coarseRow);
+    const centerColumn = Math.max(0, Math.min(fineData.columns - 1,
+      Math.round((x - fineData.bounds.minX) / fineSpacing)));
+    const centerRow = Math.max(0, Math.min(fineData.rows - 1,
+      Math.round((z - fineData.bounds.minZ) / fineSpacing)));
+    for (let dz = -radiusCells; dz <= radiusCells; dz++) {
+      const row = centerRow + dz;
+      if (row < 0 || row >= fineData.rows) continue;
+      for (let dx = -radiusCells; dx <= radiusCells; dx++) {
+        if (dx * dx + dz * dz > radiusSquared) continue;
+        const column = centerColumn + dx;
+        if (column < 0 || column >= fineData.columns) continue;
+        mask[row * fineData.columns + column] = 1;
+      }
+    }
+  }
+  return mask;
+}
+
+function findHierarchicalGridPath(
+  fineData,
+  coarseData,
+  startPoint,
+  endPoint,
+  coreIndex,
+  routeIntent,
+  routeSeed,
+  startTangent,
+  endTangent,
+  viaContext,
+  avoidanceIndex
+) {
+  if (!coarseData) {
+    const direct = findGridPath(
+      fineData, startPoint, endPoint, coreIndex, routeIntent, routeSeed,
+      startTangent, endTangent, viaContext, avoidanceIndex
+    );
+    return {
+      ...direct,
+      totalExpandedNodes: direct.expandedNodes,
+      coarseExpandedNodes: 0,
+      corridorHalfWidthMeters: null,
+      searchStrategy: 'fine-grid'
+    };
+  }
+
+  let coarseSearch;
+  try {
+    coarseSearch = findGridPath(
+      coarseData, startPoint, endPoint, coreIndex, routeIntent, routeSeed,
+      startTangent, endTangent, viaContext, avoidanceIndex
+    );
+  } catch (error) {
+    // Coarse sampling is only a search accelerator. If it misses a narrow
+    // traversable passage or cannot represent a feasible turn, the original
+    // full-resolution search remains the correctness-preserving fallback.
+    if (error instanceof WorldRoutePlanningError &&
+        (error.code === 'NO_FEASIBLE_CORRIDOR' || error.code === 'SEARCH_BUDGET_EXCEEDED' ||
+         error.code === 'NO_VALID_PORTAL_NODE')) {
+      const direct = findGridPath(
+        fineData, startPoint, endPoint, coreIndex, routeIntent, routeSeed,
+        startTangent, endTangent, viaContext, avoidanceIndex
+      );
+      return {
+        ...direct,
+        totalExpandedNodes: coarseSearch?.expandedNodes || 0 + direct.expandedNodes,
+        coarseExpandedNodes: coarseSearch?.expandedNodes || 0,
+        corridorHalfWidthMeters: null,
+        searchStrategy: 'fine-grid-fallback'
+      };
+    }
+    throw error;
+  }
+
+  const corridorWidths = [
+    Math.max(6000, fineData.config.planningCellSizeMeters * 16),
+    Math.max(12000, fineData.config.planningCellSizeMeters * 32)
+  ];
+  let lastError = null;
+  let fineExpandedNodes = 0;
+  for (const halfWidthMeters of corridorWidths) {
+    const allowedNodeMask = createCorridorNodeMask(
+      fineData, coarseData, coarseSearch.indices, halfWidthMeters
+    );
+    try {
+      const fineSearch = findGridPath(
+        fineData, startPoint, endPoint, coreIndex, routeIntent, routeSeed,
+        startTangent, endTangent, viaContext, avoidanceIndex, allowedNodeMask
+      );
+      fineExpandedNodes += fineSearch.expandedNodes;
+      return {
+        ...fineSearch,
+        totalExpandedNodes: coarseSearch.expandedNodes + fineExpandedNodes,
+        coarseExpandedNodes: coarseSearch.expandedNodes,
+        corridorHalfWidthMeters: halfWidthMeters,
+        searchStrategy: 'hierarchical'
+      };
+    } catch (error) {
+      if (!(error instanceof WorldRoutePlanningError) ||
+          !['NO_FEASIBLE_CORRIDOR', 'SEARCH_BUDGET_EXCEEDED'].includes(error.code)) {
+        throw error;
+      }
+      fineExpandedNodes += error.details?.expandedNodes || 0;
+      lastError = error;
+    }
+  }
+
+  try {
+    const direct = findGridPath(
+      fineData, startPoint, endPoint, coreIndex, routeIntent, routeSeed,
+      startTangent, endTangent, viaContext, avoidanceIndex
+    );
+    return {
+      ...direct,
+      totalExpandedNodes: coarseSearch.expandedNodes + fineExpandedNodes + direct.expandedNodes,
+      coarseExpandedNodes: coarseSearch.expandedNodes,
+      corridorHalfWidthMeters: null,
+      searchStrategy: 'fine-grid-fallback'
+    };
+  } catch (error) {
+    if (error instanceof WorldRoutePlanningError) {
+      throw new WorldRoutePlanningError(error.code, error.message, {
+        ...error.details,
+        coarseExpandedNodes: coarseSearch.expandedNodes,
+        corridorFineExpandedNodes: fineExpandedNodes,
+        corridorHalfWidthsTriedMeters: Object.freeze([...corridorWidths]),
+        searchStrategy: 'hierarchical-fallback',
+        lastCorridorFailure: lastError?.code || null
+      });
+    }
+    throw error;
+  }
 }
 
 function samplePoint(data, x, z, coreIndex) {
@@ -961,7 +1106,13 @@ export class WorldRouteSearch {
       throw new RangeError('Bridge corridors are not enabled until their road structures are implemented and validated.');
     }
     const grid = createGrid(world, validatedConfig);
-    WORLD_ROUTE_SEARCH_DATA.set(this, grid);
+    const coarseGrid = validatedConfig.planningCellSizeMeters <= 500
+      ? createGrid(world, validateWorldRoutePlannerConfig({
+          ...validatedConfig,
+          planningCellSizeMeters: Math.max(500, validatedConfig.planningCellSizeMeters * 2)
+        }))
+      : null;
+    WORLD_ROUTE_SEARCH_DATA.set(this, { ...grid, coarseGrid });
     Object.freeze(this);
   }
 
@@ -972,7 +1123,9 @@ export class WorldRouteSearch {
       rows: data.rows,
       nodeCount: data.count,
       traversableNodeCount: data.validNodeCount,
-      planningCellSizeMeters: data.config.planningCellSizeMeters
+      planningCellSizeMeters: data.config.planningCellSizeMeters,
+      coarseGridNodeCount: data.coarseGrid?.count || 0,
+      coarsePlanningCellSizeMeters: data.coarseGrid?.config.planningCellSizeMeters || null
     });
   }
 
@@ -1083,8 +1236,11 @@ export class WorldRouteSearch {
           gradePenaltyExponent,
           turnCostWeight
         });
-        const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex);
-        totalExpandedNodes += search.expandedNodes;
+        const search = findHierarchicalGridPath(
+          data, data.coarseGrid, start, end, coreIndex, attemptIntent, seed,
+          normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex
+        );
+        totalExpandedNodes += search.totalExpandedNodes ?? search.expandedNodes;
         const rawPath = search.indices.map(index => ({
           x: nodeX(data, nodeColumn(data, index)),
           z: nodeZ(data, nodeRow(data, index))
@@ -1238,6 +1394,9 @@ export class WorldRouteSearch {
         expandedHeadingStates: search.expandedHeadingStates,
         expandedGridNodes: search.expandedGridNodes,
         curvatureFeasibilityRejectedTransitions: search.curvatureFeasibilityRejectedTransitions,
+        coarseExpandedNodes: search.coarseExpandedNodes || 0,
+        corridorHalfWidthMeters: search.corridorHalfWidthMeters ?? null,
+        searchStrategy: search.searchStrategy || 'fine-grid',
         totalExpandedNodes,
         gradePenaltyExponent,
         maximumSimplificationSpanMeters,
