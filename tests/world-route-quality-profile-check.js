@@ -118,7 +118,8 @@ try {
 }
 const corridorSearches = [
   ...Object.values(network.coreCorridors).map(entry => entry.corridor.search),
-  ...Object.values(network.connectorsByPair).map(corridor => corridor.search)
+  ...Object.values(network.connectorsByPair).map(corridor => corridor.search),
+  ...Object.values(network.endlessConnectorsByPair).map(corridor => corridor.search)
 ];
 const designSpeedMetersPerSecond = CONFIG.CAR.MAX_SPEED;
 const report = {
@@ -184,7 +185,10 @@ for (const entry of Object.values(network.coreCorridors)) {
   assert.ok(entry.corridor.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
   assert.ok(entry.corridor.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 }
-for (const corridor of Object.values(network.connectorsByPair)) {
+for (const corridor of [
+  ...Object.values(network.connectorsByPair),
+  ...Object.values(network.endlessConnectorsByPair)
+]) {
   assert.ok(corridor.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
   assert.ok(corridor.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
   assert.ok(corridor.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
