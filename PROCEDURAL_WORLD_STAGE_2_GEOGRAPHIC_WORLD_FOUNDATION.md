@@ -99,12 +99,12 @@ Automated tests cover:
 - Domain-separated seed streams remain independent.
 - All five required region identities and stable landmarks exist.
 - Coastline, river and ridge points remain inside the supplied map bounds; the shoreline elevation blends continuously through sea level.
-- Desert is south of the city; city is a lowland; forest belongs to the mountain system; alpine core is higher and colder/snowier.
+- Desert is south of the city; city is a coastal lowland; the mountain range occupies the eastern interior; forest is on a lower mountain flank; alpine core is north of and materially higher/colder than the forest core.
 - Core elevation ranges agree with GeographicRegionCatalog.
 - Rotated region footprints remain entirely inside world bounds; persistent landmark/river IDs and the domain-separated generation seed manifest are complete and unique.
 - Moisture/aridity, snow, wind, water proximity, slope and road-suitability values remain finite and bounded.
 - Region and transition influences normalize.
-- Geographic adjacency is connected and all 60 ordered Cup triples have a topological path.
+- Geographic adjacency is connected and all 60 ordered Cup triples have a topological path; ascent and descent landscape sequences are directional and separately validated.
 - Macro-cell indexing and clipped bounds are deterministic and accept an explicit cell size rather than imposing a tile size.
 - Normalized region topology remains scale-independent across different supplied bounds.
 - Invalid descriptors and bounds are rejected.
