@@ -3,12 +3,7 @@ name: App and game validation
 on:
   pull_request:
   push:
-    branches: [main, architecture/procedural-world-framework]
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'package.json'
-      - '.github/workflows/app-validation.yml'
+    branches: [main]
 
 jobs:
   validate:
