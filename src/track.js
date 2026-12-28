@@ -458,14 +458,33 @@ export class Track {
   }
 
   buildRoad() {
-    const groundGeometry = new THREE.PlaneGeometry(5000, 5000, 1, 128);
+    const groundGeometry = new THREE.PlaneGeometry(5000, 5000, 64, 128);
     groundGeometry.rotateX(-Math.PI / 2);
-    this.ground = new THREE.Mesh(groundGeometry, material(0x419d80));
+    const groundColors = new Float32Array(groundGeometry.attributes.position.count * 3);
+    groundColors.fill(1);
+    groundGeometry.setAttribute('color', new THREE.BufferAttribute(groundColors, 3));
+    this.ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({
+      color: 0x419d80, vertexColors: true, roughness: 1, flatShading: true,
+      side: THREE.DoubleSide
+    }));
     this.ground.frustumCulled = false;
     this.groundBaseX = Float32Array.from(
       Array.from({ length: groundGeometry.attributes.position.count }, (_, i) =>
         groundGeometry.attributes.position.getX(i))
     );
+    this.groundBaseZ = Float32Array.from(
+      Array.from({ length: groundGeometry.attributes.position.count }, (_, i) =>
+        groundGeometry.attributes.position.getZ(i))
+    );
+    this.geographicGroundLastDistance = -Infinity;
+    this.geographicGroundActive = false;
+    this.geographicGroundScratch = {};
+    this.geographicGroundPalette = {
+      coast: new THREE.Color(0xb8a57e),
+      inland: new THREE.Color(0x89966f),
+      foothills: new THREE.Color(0xb39a6c),
+      desert: new THREE.Color(0xc29a68)
+    };
     this.scene.add(this.ground);
     this.updateGround();
 
@@ -579,12 +598,85 @@ export class Track {
     } else {
       for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
     }
+
     const positions = this.ground.geometry.attributes.position;
-    const coastBlend = THREE.MathUtils.clamp(this.coastGroundBlend || 0, 0, 1);
+    const colors = this.ground.geometry.attributes.color;
     const groundOriginX = roadX(this.distance);
+    const geographicActive = !!this.geographicField && !!this.geographicJourney &&
+      this.distance >= this.geographicJourney.startDistance - 900 &&
+      this.distance <= this.geographicJourney.endDistance + 1200;
+    if (geographicActive) {
+      // The ground mesh follows the camera, but its terrain is sampled in world
+      // coordinates. Refresh every 8 m: this keeps large landforms stable while
+      // avoiding a full vertex-field evaluation every rendered frame.
+      const refresh = !this.geographicGroundActive ||
+        this.distance < this.geographicGroundLastDistance ||
+        this.distance - this.geographicGroundLastDistance >= 8;
+      if (refresh) {
+        const palette = this.geographicGroundPalette;
+        const color = new THREE.Color();
+        for (let i = 0; i < positions.count; i++) {
+          const worldX = groundOriginX + this.groundBaseX[i];
+          const worldZ = this.distance + 500 + this.groundBaseZ[i];
+          const geography = this.geographicField.sample(
+            worldX, worldZ, this.geographicGroundScratch
+          );
+          const roadCenterX = roadX(worldZ);
+          const lateral = worldX - roadCenterX;
+          const hillEnvelope = smoothstep01((Math.abs(lateral) - 18) / 140);
+          const noise = THREE.MathUtils.clamp(
+            0.56 + Math.sin(worldX * 0.0021 + worldZ * 0.0014) * 0.22 +
+            Math.sin(worldX * 0.0012 - worldZ * 0.0023) * 0.22, 0.12, 1
+          );
+          const relief = (
+            geography.inlandHillWeight * 8 +
+            geography.dryFoothillWeight * 17 +
+            geography.desertWeight * 10
+          ) * hillEnvelope * noise;
+          positions.setX(i, this.groundBaseX[i]);
+          positions.setY(i, groundY(worldZ) + relief);
+          const coastWeight = geography.coastWeight;
+          const inlandWeight = geography.inlandHillWeight;
+          const foothillWeight = geography.dryFoothillWeight;
+          const desertWeight = geography.desertWeight;
+          const total = coastWeight + inlandWeight + foothillWeight + desertWeight || 1;
+          color.setRGB(
+            (palette.coast.r * coastWeight + palette.inland.r * inlandWeight +
+              palette.foothills.r * foothillWeight + palette.desert.r * desertWeight) / total,
+            (palette.coast.g * coastWeight + palette.inland.g * inlandWeight +
+              palette.foothills.g * foothillWeight + palette.desert.g * desertWeight) / total,
+            (palette.coast.b * coastWeight + palette.inland.b * inlandWeight +
+              palette.foothills.b * foothillWeight + palette.desert.b * desertWeight) / total
+          );
+          colors.setXYZ(i, color.r, color.g, color.b);
+        }
+        positions.needsUpdate = true;
+        colors.needsUpdate = true;
+        this.ground.geometry.computeVertexNormals();
+        this.geographicGroundLastDistance = this.distance;
+      }
+      this.geographicGroundActive = true;
+      this.ground.material.color.set(0xffffff);
+      this.ground.position.set(groundOriginX, 0, this.distance + 500);
+      return;
+    }
+
+    if (this.geographicGroundActive) {
+      for (let i = 0; i < positions.count; i++) {
+        positions.setX(i, this.groundBaseX[i]);
+        colors.setXYZ(i, 1, 1, 1);
+      }
+      positions.needsUpdate = true;
+      colors.needsUpdate = true;
+      this.ground.geometry.computeVertexNormals();
+      this.geographicGroundActive = false;
+      this.geographicGroundLastDistance = -Infinity;
+    }
+
+    const coastBlend = THREE.MathUtils.clamp(this.coastGroundBlend || 0, 0, 1);
     const shoreOffset = C.BARRIER_CENTER + C.BARRIER_THICKNESS / 2 + 0.12;
     for (let i = 0; i < positions.count; i++) {
-      const worldZ = this.distance + 500 + positions.getZ(i);
+      const worldZ = this.distance + 500 + this.groundBaseZ[i];
       positions.setY(i, groundY(worldZ));
       if (this.groundBaseX[i] < 0 && coastBlend > 0.001) {
         const yaw = Math.atan2(roadX(worldZ + 3) - roadX(worldZ - 3), 6);
@@ -600,7 +692,6 @@ export class Track {
     this.ground.geometry.computeVertexNormals();
     this.ground.position.set(groundOriginX, 0, this.distance + 500);
   }
-
   buildGate() {
     this.gate = new THREE.Group();
     const glow = new THREE.MeshStandardMaterial({ color: 0x51f2e7, emissive: 0x25d9ca, emissiveIntensity: 2 });
@@ -693,7 +784,7 @@ export class Track {
     this.skyCtx.fillRect(0,0,2,256);
     this.skyTexture.needsUpdate=true;
     this.scene.fog.color.copy(blendColor(from.fog,to.fog));
-    this.ground.material.color.copy(blendColor(from.ground,to.ground));
+    this.ground.material.color.set(0xffffff);
     const roadColor=blendColor(from.road,to.road);
     for(const segment of this.segments) segment.roadMesh.material.color.copy(roadColor);
     this.coastGroundBlend=0;
