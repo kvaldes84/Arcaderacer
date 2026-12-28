@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
-import { WorldRoutePlanningError, WorldRouteSearch } from '../src/world/WorldRouteSearch.js';
+import { calculateWorldRouteTurnPenalty, WorldRoutePlanningError, WorldRouteSearch } from '../src/world/WorldRouteSearch.js';
+
+const straightTurnCost = calculateWorldRouteTurnPenalty(1, 1, 100, 0.2);
+const fortyFiveDegreeTurnCost = calculateWorldRouteTurnPenalty(1, 2, 100, 0.2);
+const ninetyDegreeTurnCost = calculateWorldRouteTurnPenalty(1, 4, 100, 0.2);
+const reversalTurnCost = calculateWorldRouteTurnPenalty(1, 6, 100, 0.2);
+assert.equal(straightTurnCost, 0);
+assert.ok(fortyFiveDegreeTurnCost > 0);
+assert.ok(ninetyDegreeTurnCost > fortyFiveDegreeTurnCost);
+assert.ok(reversalTurnCost > ninetyDegreeTurnCost);
+assert.throws(() => calculateWorldRouteTurnPenalty(-1, 1, 100, 0.2), /direction indices/);
+assert.throws(() => calculateWorldRouteTurnPenalty(1, 1, 100, -1), /distance and weight/);
 
 const bounds = Object.freeze({ minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 });
 const world = generateWorldDescriptor({ seed: 87231, bounds });
@@ -53,6 +64,9 @@ assert.deepEqual(corridor.intermediateRegions, corridorRequest.routeIntent.via);
 assert.ok(Number.isFinite(corridor.metrics.minimumTemperatureC));
 assert.ok(Number.isFinite(corridor.metrics.maximumMoisture));
 assert.equal(corridor.points.length, corridor.search.outputSampleCount);
+assert.equal(corridor.search.turnCostWeight, config.turnCostWeight);
+assert.equal(corridor.search.expandedHeadingStates, corridor.search.expandedNodes);
+assert.ok(corridor.search.expandedGridNodes <= corridor.search.expandedHeadingStates);
 assert.ok(corridor.points.length > 2);
 const sampledHorizontalLengthMeters = corridor.points.slice(1).reduce((sum, point, index) => {
   const previous = corridor.points[index];
