@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
-import { calculateWorldRouteTurnPenalty, WorldRoutePlanningError, WorldRouteSearch } from '../src/world/WorldRouteSearch.js';
+import { calculateWorldRouteTurnPenalty, isWorldRoutePortalHeadingCompatible, WorldRoutePlanningError, WorldRouteSearch } from '../src/world/WorldRouteSearch.js';
 
 const straightTurnCost = calculateWorldRouteTurnPenalty(1, 1, 100, 0.2);
 const fortyFiveDegreeTurnCost = calculateWorldRouteTurnPenalty(1, 2, 100, 0.2);
@@ -13,6 +13,18 @@ assert.ok(ninetyDegreeTurnCost > fortyFiveDegreeTurnCost);
 assert.ok(reversalTurnCost > ninetyDegreeTurnCost);
 assert.throws(() => calculateWorldRouteTurnPenalty(-1, 1, 100, 0.2), /direction indices/);
 assert.throws(() => calculateWorldRouteTurnPenalty(1, 1, 100, -1), /distance and weight/);
+
+const northPortalTangent = Object.freeze({ x: 0, z: 1 });
+assert.equal(isWorldRoutePortalHeadingCompatible(0, 1, northPortalTangent), true);
+assert.equal(isWorldRoutePortalHeadingCompatible(1, 1, northPortalTangent), true,
+  'an exact 45-degree right diagonal remains inside the inclusive portal-heading limit');
+assert.equal(isWorldRoutePortalHeadingCompatible(-1, 1, northPortalTangent), true,
+  'an exact 45-degree left diagonal remains inside the inclusive portal-heading limit');
+assert.equal(isWorldRoutePortalHeadingCompatible(1, 0, northPortalTangent), false,
+  'a 90-degree mismatch remains outside the portal-heading limit');
+assert.equal(isWorldRoutePortalHeadingCompatible(0, -1, northPortalTangent), false,
+  'a 180-degree reversal remains outside the portal-heading limit');
+assert.throws(() => isWorldRoutePortalHeadingCompatible(0, 0, northPortalTangent), /non-zero horizontal length/);
 
 const bounds = Object.freeze({ minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 });
 const world = generateWorldDescriptor({ seed: 87231, bounds });

@@ -515,6 +515,24 @@ function normalizeHorizontalTangent(tangent, label) {
   return Object.freeze({ x: tangent.x / magnitude, z: tangent.z / magnitude });
 }
 
+const PORTAL_HEADING_DOT_TOLERANCE = 1e-12;
+
+// Keep the inclusive 45-degree portal limit inclusive despite floating-point
+// rounding (e.g. 1/sqrt(2) is one ULP below Math.SQRT1_2).
+export function isWorldRoutePortalHeadingCompatible(directionX, directionZ, tangent) {
+  if (!Number.isFinite(directionX) || !Number.isFinite(directionZ)) {
+    throw new TypeError('Portal direction must contain finite horizontal components.');
+  }
+  const directionLength = Math.hypot(directionX, directionZ);
+  if (directionLength < 1e-8) throw new RangeError('Portal direction must have non-zero horizontal length.');
+  const normalizedTangent = normalizeHorizontalTangent(tangent, 'Portal tangent');
+  if (!normalizedTangent) throw new TypeError('Portal tangent is required.');
+  const alignment = (
+    directionX * normalizedTangent.x + directionZ * normalizedTangent.z
+  ) / directionLength;
+  return alignment >= MINIMUM_PORTAL_HEADING_DOT - PORTAL_HEADING_DOT_TOLERANCE;
+}
+
 function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent, viaContext, avoidanceIndex, allowedNodeMask = null) {
   const start = nearestValidNode(data, startPoint, coreIndex);
   const goal = nearestValidNode(data, endPoint, coreIndex);
@@ -667,12 +685,12 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       const moveZ = nextZ - currentZ;
       const moveLength = Math.hypot(moveX, moveZ);
       if (currentState === startState && startTangent &&
-          (moveX * startTangent.x + moveZ * startTangent.z) / moveLength < MINIMUM_PORTAL_HEADING_DOT) {
+          !isWorldRoutePortalHeadingCompatible(moveX, moveZ, startTangent)) {
         firstExpansionDiagnostics.startHeadingMismatches++;
         continue;
       }
       if (next === goal && endTangent &&
-          (moveX * endTangent.x + moveZ * endTangent.z) / moveLength < MINIMUM_PORTAL_HEADING_DOT) {
+          !isWorldRoutePortalHeadingCompatible(moveX, moveZ, endTangent)) {
         continue;
       }
       const edgeOffset = current * DIRECTIONS.length + directionIndex;
