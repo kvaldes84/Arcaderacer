@@ -559,7 +559,15 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   }
   throw new WorldRoutePlanningError('NO_FEASIBLE_CORRIDOR',
     'No traversable geographic corridor connects the requested portals.',
-    { start: startPoint, end: endPoint, regionId: coreIndex < 0 ? null : WORLD_REGION_IDS[coreIndex], expandedNodes });
+    {
+      start: startPoint,
+      end: endPoint,
+      regionId: coreIndex < 0 ? null : WORLD_REGION_IDS[coreIndex],
+      expandedNodes,
+      expandedHeadingStates: expandedNodes,
+      expandedGridNodes,
+      maximumSearchExpansions: data.config.maximumSearchExpansions
+    });
 }
 
 function samplePoint(data, x, z, coreIndex) {
@@ -975,6 +983,7 @@ export class WorldRouteSearch {
         startTangent: normalizedStartTangent,
         endTangent: normalizedEndTangent,
         viaIntentAffinity: measureViaIntentPathAffinity(data, search.indices, viaContext),
+        turnCostWeight: data.config.turnCostWeight,
         gridNodeCount: data.count,
         traversableNodeCount: data.validNodeCount
       })
