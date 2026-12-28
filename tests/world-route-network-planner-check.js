@@ -57,6 +57,12 @@ for (const [pairId, corridor] of Object.entries(network.connectorsByPair)) {
   assert.equal(corridor.from, from);
   assert.equal(corridor.to, to);
   assert.ok(corridor.lengthMeters > 0);
+  assert.ok(corridor.search.viaIntentAffinity,
+    pairId + ' connector must evaluate its ordered geographic via intent');
+  assert.ok(corridor.search.viaIntentAffinity.sampleCount > 0);
+  assert.ok(Number.isFinite(corridor.search.viaIntentAffinity.averageAffinity));
+  assert.ok(corridor.search.viaIntentAffinity.averageAffinity >= 0 &&
+    corridor.search.viaIntentAffinity.averageAffinity <= 1);
   const sourceExit = network.coreCorridors[from].exitPortal;
   const destinationEntry = network.coreCorridors[to].entryPortal;
   assert.deepEqual(
