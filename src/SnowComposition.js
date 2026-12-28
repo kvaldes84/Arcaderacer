@@ -228,8 +228,8 @@ function makePlowBankGeometry() {
       const localVariation = 1 + .06 * Math.sin(row * 2.37 + section * 1.91);
       const y = edge ? 0 : heightProfile[section] * longitudinalVariation * localVariation * endTaper;
       positions.push(x, y, z);
-      const base = THREE.MathUtils.clamp(1 - y * 1.6, 0, 1);
-      colors.push(.86 + base * .08, .91 + base * .06, .93 + base * .05);
+      const snowTop = THREE.MathUtils.clamp(y * 1.35, 0, 1);
+      colors.push(.75 + snowTop * .20, .77 + snowTop * .20, .78 + snowTop * .21);
     }
   }
   const stride = crossSection.length;
