@@ -24,12 +24,14 @@ const config = createWorldRoutePlannerConfig({
   routeSampleSpacingMeters: 100,
   heatRequirement: heat,
   minimumWaterClearanceMeters: 80,
+  minimumLandMask: 0.5,
   minimumRoadSuitability: 0.25,
   minimumRegionWeight: 0.5,
   maximumTerrainSlope: 0.18,
   maximumSustainedGrade: 0.08,
   maximumExceptionalGrade: 0.12,
   maximumExceptionalGradeDistanceMeters: 120,
+  maximumSearchExpansions: 100000,
   allowBridges: false
 });
 assert.equal(config.plannerVersion, 1);
@@ -43,6 +45,7 @@ assert.throws(() => createWorldRoutePlannerConfig({
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
   minimumWaterClearanceMeters: 10,
+  minimumLandMask: .5,
   minimumRoadSuitability: 1.1
 }), /between zero and one/);
 assert.throws(() => createWorldRoutePlannerConfig({
@@ -51,12 +54,14 @@ assert.throws(() => createWorldRoutePlannerConfig({
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
   minimumWaterClearanceMeters: 10,
+  minimumLandMask: .5,
   minimumRoadSuitability: .2,
   minimumRegionWeight: .5,
   maximumTerrainSlope: .18,
   maximumSustainedGrade: .08,
   maximumExceptionalGrade: .12,
   maximumExceptionalGradeDistanceMeters: 100,
+  maximumSearchExpansions: 10000,
   allowBridges: false,
   heatRequirement: { ...heat, markerProgressionMeters: NaN }
 }), /totals do not match/);
