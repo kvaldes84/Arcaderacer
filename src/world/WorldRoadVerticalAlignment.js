@@ -542,6 +542,7 @@ export function validateWorldRoadVerticalAlignment(points, {
       maximumAbsoluteGrade,
       maximumExceptionalGradeRunMeters,
       maximumVerticalDeviationMeters: maximumVerticalDeviationMetersObserved,
+      earthworkMeasurementToleranceMeters: EARTHWORK_MEASUREMENT_TOLERANCE_METERS,
       maximumCutMeters,
       maximumFillMeters,
       maximumGradeChangePer100m,
