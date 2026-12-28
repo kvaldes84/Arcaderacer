@@ -866,7 +866,12 @@ function checkRacerContactIsPhysical() {
   };
 
   const rearEnd = makePair(100, 101);
+  let contactEvent = null;
+  rearEnd.sim.events.on('racerContact', event => { contactEvent = event; });
   rearEnd.sim.resolveRacerContacts();
+  assert.ok(contactEvent, 'racer contact emits a presentation event');
+  approx(contactEvent.lateral, (rearEnd.a.lateral + rearEnd.b.lateral) * 0.5,
+    1e-8);
   assert.ok(rearEnd.a.physics.speed < 62, 'rear car receives the rear-end impact penalty');
   assert.equal(rearEnd.b.physics.speed, 60, 'leading car keeps its speed when hit from behind');
   assert.notEqual(rearEnd.a.physics.spin, 0);
@@ -1409,6 +1414,36 @@ function checkTrafficFleetModelsAndDimensions() {
     'a passenger car does not inherit the semi-truck collision length');
 }
 
+function checkRoadRelativeEffects() {
+  const scene = { add() {} };
+  const effects = new Effects(scene);
+  const frame = {
+    lateralX: 0, lateralY: 1, lateralZ: 0,
+    upX: 0, upY: 0, upZ: 1,
+    tangentX: 1, tangentY: 0, tangentZ: 0
+  };
+
+  effects.emit(1, 2, 3, frame);
+  const dust = effects.items[0];
+  assert.equal(dust.x, 1);
+  assert.equal(dust.y, 2);
+  assert.equal(dust.z, 3);
+  assert.ok(dust.vx < 0, 'dust trails along the negative road tangent');
+  assert.equal(dust.vz, 2, 'dust lift follows road-up, not world-Y');
+
+  effects.spark(4, 5, 6, frame);
+  const spark = effects.sparkItems[0];
+  assert.ok(spark.vx > -2.5 && spark.vx < 2.5,
+    'spark forward impulse remains road-local');
+  assert.ok(spark.vz >= 1 && spark.vz <= 6,
+    'spark lift follows road-up');
+
+  effects.emitWisp(7, 8, 9, 0.5, frame);
+  const wisp = effects.wispItems[0];
+  assert.equal(wisp.vz, 0.275, 'Locked In wisp lift follows road-up');
+  assert.equal(wisp.vx, -7.5, 'Locked In wisp trails along the road tangent');
+}
+
 function checkVehicleAndSceneryGroundContact() {
   const wheelBottom = CONFIG.CAR.ROOT_GROUND_OFFSET +
     CONFIG.CAR.WHEEL_CENTER_Y - CONFIG.CAR.WHEEL_RADIUS;
@@ -1470,6 +1505,12 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /segment\.barrierPosts\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.dashes\.computeBoundingSphere\(\)/);
   assert.match(game, /const frame = sampleRoadSurfaceFrame\(racer\.distance, racer\.lateral, this\.roadFrameScratch\);[\s\S]*?setObjectOnRoadFrame\(\s*model, frame, 0, CONFIG\.CAR\.ROOT_GROUND_OFFSET/,
+  assert.match(game, /const point = sampleRoadSurfacePoint\(event\.z, event\.lateral, 0\.8, this\.roadPointScratch\);/,
+    'racer contact effects use route-local lateral coordinates');
+  assert.doesNotMatch(game, /event\.x - roadX\(event\.z\)/,
+    'Cup contact presentation does not derive lateral offset from world X');
+  assert.match(game, /this\.effects\.emitWisp\(wispPoint\.x, wispPoint\.y, wispPoint\.z, intensity, wispPoint\)/,
+    'Locked In particles are positioned and emitted in the active road frame');
     'Cup racers use the sampled road-surface frame, including lateral cross-section height and orientation');
   assert.match(traffic, /setObjectOnRoadFrame\(\s*car\.model, frame, car\.lane, car\.model\.userData\.rootGroundOffset/,
     'traffic vehicles are placed and oriented from the shared road frame');
@@ -3218,6 +3259,7 @@ checkSpeedDisplayCalibration();
 checkPersistentNpcIdentityAndSkill();
 checkCupPointsValidationAndEvents();
 checkTrafficFleetModelsAndDimensions();
+checkRoadRelativeEffects();
 checkVehicleAndSceneryGroundContact();
 checkBumpJumpEnemyField();
 checkBumpJumpOffscreenCleanup();
