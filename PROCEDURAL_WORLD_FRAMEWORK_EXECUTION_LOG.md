@@ -433,3 +433,49 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - That same 120 km × 120 km, 250 m-grid profile produced a 395.9 km loop, 1.27 million expanded nodes, approximately 280.1 seconds of route-planning time and about 358 MB additional RSS. This is not acceptable as a browser runtime default. The profile also showed individual core lengths from about 8.1 km to 38.9 km and connector lengths up to about 109.5 km; world scale, portal placement and transfer pacing therefore require further profiling before production settings are selected.
 - A three-seed profile previously showed only one of three seeds producing a complete route under its initial portal configuration. Four deterministic portal orientations are now attempted per core; the updated multi-seed profile includes per-axis rejection diagnostics. Acceptance rate and generation cost still need remeasurement.
 - Latest code changes are under automated Source and App/game validation. No PR merge, GitHub Pages deployment or production change has been made. Bump & Jump and Cloudflare/leaderboard systems remain untouched.
+
+
+## Stage 4D baseline profiling checkpoint — 2026-12-28
+
+### Validation
+- Current standard source checks passed.
+- Full game/application regression suite passed.
+- Chromium browser smoke passed: renderer initialized and Cup, Endless and Bump & Jump launched without uncaught runtime errors.
+- Stage 4D strict route-quality profile and three-case multi-seed profile completed in CI run `52341177519`.
+- The profiling commands exited successfully, but their current assertions are diagnostic/permissive: the multi-seed script only requires at least one accepted case. The profile result is **not** Stage 4 acceptance.
+
+### Strict profile — seed 87231, 120 km × 120 km bounds, 250 m planning grid
+- A complete closed loop was assembled: 395,918 m circumference.
+- Five core lengths: Coast 38,934 m; City 8,092 m; Forest 25,411 m; Snow 9,482 m; Desert 16,004 m.
+- City has only 45.5 m of Cup-capacity margin above the 8,046.70 m heat requirement.
+- Selected Endless connectors total 292,258 m; individual selected connector lengths range from 21,762 m to 109,488 m.
+- Maximum Cup transfer path is 162,706 m; median is 68,212 m.
+- The selected loop has zero detected crossings, touches, overlaps or road-separation conflicts. Portal heading mismatch is approximately 2.1e-8 radians; position, tangent and lateral-frame seam errors are zero.
+- Water clearance and road suitability pass the configured thresholds. Maximum water clearance minimum is 93.83 m; minimum road suitability is 0.589.
+- Maximum sustained road grade is 8%; maximum vertical deviation/cut is 14.34 m; maximum fill is 9.53 m; no exceptional-grade run was required.
+- The route is **not drivable-quality yet**: maximum selected-loop frame curvature is 0.05634 m⁻¹ (minimum radius 17.75 m); maximum raw connector curvature is 0.24544 m⁻¹. Frame curvature P99 is 0.00570 m⁻¹. The worst frame-curvature location is in the Snow-to-Desert section.
+- Maximum grade change is 0.258 per 100 m. This is currently measured but not constrained by the vertical-alignment configuration; its hotspot and a suitable limit still require investigation.
+- Planning took 313.3 s; loop assembly took 2.95 s; total generation took 316.3 s. Memory delta was approximately 153 MB heap, 19 MB external/array buffers and 385 MB RSS.
+
+### Multi-seed profile
+- 1 of 3 cases produced a complete route; 2 were rejected with `CORE_NETWORK_REJECTED`.
+- Seed 87231 (120 km bounds, 250 m grid) was accepted.
+- Seed 87232 (140 km bounds, 500 m grid) failed to produce a feasible Forest core portal pair.
+- Seed 87233 (160 km bounds, 750 m grid) failed Coast and Forest core portal planning.
+- The current three cases vary seed, world bounds and grid resolution simultaneously, so they do not isolate the effect of any one variable. The matrix needs to be expanded and structured.
+- A 1/3 pass rate is not acceptable for a production world generator. Do not weaken terrain, Cup capacity, grade, water-clearance or topology constraints to improve this rate.
+
+### Code-review findings
+1. The A* path search stores one best state per grid node and does not include incoming direction/turn cost. Path simplification uses straight line-of-sight shortcuts, then `samplePolyline` linearly interpolates those segments. This preserves feasibility but can leave tangent discontinuities at grid corners, explaining the extreme curvature spikes.
+2. `WorldRouteSearch` currently stores connector-avoidance edge caches in a strong `Map` keyed by temporary `WorldRouteAvoidanceIndex` objects. Those keys retain each index and its spatial buckets for the life of the search object. Replace object-keyed retention with a `WeakMap` while keeping the small numeric core cache in a normal `Map`; verify memory reduction against this baseline.
+3. `fitWorldRoadVerticalAlignment` enforces grade magnitude and exceptional-grade run distance, but does not enforce a vertical-curve/grade-change-rate limit. The reported 0.258 per 100 m needs station-level diagnosis and a deliberate constraint.
+4. The 120 km test world produces a 395.9 km loop and connectors as long as 109.5 km. This is a route-scale/pacing concern, not a production map-size decision. No production bounds or planning resolution are approved.
+5. The City core capacity margin of 45.5 m is fragile. Establish a defensible capacity safety margin before treating the core catalog as robust.
+
+### Repository changes
+- Corrected `tests/world-route-search-check.js`: the restrictive search-budget fixture had omitted the required `minimumRoadSeparationMeters` setting. It now supplies 35 m; the production configuration contract was not weakened.
+- Added a Stage 4D CI profile step. It is now gated behind the `run-route-profiles` label on PR #205 so ordinary documentation updates do not repeat the multi-minute profiling run.
+- Updated PR #205's description to distinguish attempted direct connectors from reachable multi-hop transfers, and to state that the first feasible Endless cycle is not claimed to be globally shortest.
+
+### Status and next work
+Stage 4D remains **IN PROGRESS** and is not ready for gameplay integration. Next: correct temporary avoidance-index retention; diagnose and smooth horizontal curvature with field/topology revalidation; add a measured vertical-curve constraint; improve core portal/seed robustness; reduce route scale and generation cost; then expand the seed/resolution matrix and require robust acceptance. Cup and Endless active route providers remain unchanged. Bump & Jump remains unchanged. No production merge or deployment occurred.
