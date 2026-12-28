@@ -117,10 +117,13 @@ for (const prop of scenery.props) {
   archetype.mesh.getMatrixAt(prop.slot, matrix);
   const point = scenery.getRoadPoint(prop.z);
   const dx = matrix.elements[12] - point.x;
-  const dy = matrix.elements[13] - point.y;
   const dz = matrix.elements[14] - point.z;
-  const signedOffset = dx * point.lateralX + dy * point.lateralY + dz * point.lateralZ;
-  const alongRoadOffset = dx * point.tangentX + dy * point.tangentY + dz * point.tangentZ;
+  const horizontalLateralLength = Math.hypot(point.lateralX, point.lateralZ);
+  const horizontalTangentLength = Math.hypot(point.tangentX, point.tangentZ);
+  const signedOffset = dx * point.lateralX / horizontalLateralLength +
+    dz * point.lateralZ / horizontalLateralLength;
+  const alongRoadOffset = dx * point.tangentX / horizontalTangentLength +
+    dz * point.tangentZ / horizontalTangentLength;
   assert.ok(Math.abs(signedOffset) > 0, 'coast prop is offset from the road');
   assert.ok(Math.abs(signedOffset * prop.side - prop.offset) < 1e-3,
     'coast prop follows the same perpendicular shoreline alignment as beach and ocean');
