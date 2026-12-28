@@ -438,10 +438,10 @@ export class SnowWeatherSystem {
     this.flakeMesh.count = nextFlakeCount;
 
     const hasCameraPose = this.resolveCameraPose(distance, motion);
-    if (hasCameraPose && !this.hasRealCameraPose) {
-      // The first real chase-camera pose may follow a reset/refresh that used
-      // the road-frame fallback. Re-anchor without interpreting that offset as
-      // vehicle velocity, which would otherwise create a one-frame wind spike.
+    if (hasCameraPose !== this.hasRealCameraPose) {
+      // A reset/refresh can use the road-frame fallback before a real chase
+      // camera is available (or vice versa). Re-anchor either source change
+      // instead of interpreting the pose offset as vehicle velocity.
       this.previousCameraPosition.copy(this.cameraPosition);
       this.previousCameraQuaternion.copy(this.cameraQuaternion);
     }
