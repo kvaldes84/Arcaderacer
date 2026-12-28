@@ -535,3 +535,26 @@ Stage 4D remains **IN PROGRESS / BLOCKED**. No live user test is appropriate yet
 3. Decide whether the budget is defined in expanded heading states or unique grid nodes, document the contract, and set limits from measured generation cost rather than silently multiplying it.
 4. Add a path-level regression that proves the turn-aware search reduces avoidable heading reversals while remaining deterministic and preserving portal heading constraints.
 5. Re-run strict route profile and independent seed diagnostics. Stage 4D remains blocked until a valid closed route is assembled and all geometric, vertical, topology, capacity, robustness and performance checks pass.
+
+
+## Stage 4D follow-up audit — turn-cost contract and geographic intent — 2026-12-28
+
+### Turn-aware search correction
+- The hard-coded 0.65 turn-cost weight was moved into the versioned route-planner configuration as `turnCostWeight`, with a provisional default of 0.2 and validation range [0, 2]. The lower value is a controlled tuning change intended to reduce search detours while retaining a measurable heading preference; it is not an approved final tuning value.
+- Added a pure, exported turn-penalty calculation and tests proving straight movement has zero penalty and 45°, 90° and 180° turns receive increasing costs.
+- Search diagnostics now report heading-state expansions separately from unique grid nodes, and budget failures include both counts and the configured state-expansion limit.
+- A first standard test run on the intermediate commit failed because a stale out-of-scope `turnCostWeight` reference remained in corridor diagnostics. The reference was corrected to read the validated config; a second stale duplicate reference was removed. Latest correction commits: `567e0caa7a3ef60deb7af315d58ea9becb5543c5` and `32e0ba43e505b8d78ee278795e5cc0c02ae31fbb`.
+- The failing run `52350112343` tested the intermediate commit before the final scope fix; its failure must not be attributed to the corrected current head. Current-head standard validation is being triggered by this documentation update; results are pending.
+
+### Geographic-transition representation gap
+- The directed geography graph lists intermediate via-regions such as inland coastal hills, dry foothills, alpine transition and mountain descent. However, the current field sampler only emits spatial weights for the five macro environment regions. Intermediate via-region affinity is derived from those five macro weights plus elevation-band fit and contributes a soft A* cost; it is not backed by persistent spatial subregion fields or a hard minimum path-coverage requirement.
+- Consequently, a connector can be labelled with a plausible via sequence without the route being proven to traverse each intended subregion in a meaningful spatial way. This is a material gap against the project's real-world geographic continuity and immersion goals.
+- Stage 4D acceptance must include explicit subregion realization and route-coverage checks. The architecture should add deterministic spatial fields/footprints or corridor bands for the intermediate geographic regions, then validate ordered coverage and minimum traversal length. Do not solve this by simply increasing the soft affinity penalty.
+
+### Search-budget and network-planning implications
+- `maximumSearchExpansions` currently bounds heading-state expansions for each individual A* corridor attempt, not total work across the entire route network. The eight-state-per-node representation makes this materially different from the earlier node-only search budget.
+- A separate network-wide expansion/time budget and accounting across core, directed-connector and Endless-cycle searches are still needed. The current network planner also recomputes connector paths for multiple cycle candidates; investigate reuse of validated connector alternatives and actual-route-length ranking before increasing search budgets.
+- The profile workflow now runs strict and multi-seed diagnostics as separate steps. Run `52348872842` passed syntax, regression and browser smoke; strict route quality failed, and its independent multi-seed diagnostic was still running at the time of this entry. Its profile uses the older 0.65 turn cost and must not be used to judge the new 0.2 setting.
+
+### Status
+Stage 4D remains **IN PROGRESS / BLOCKED**. The turn-cost configuration fix is not accepted until current-head standard tests pass and a new strict profile demonstrates a feasible route. Curvature-controlled geometry, vertical-curve constraints, persistent geographic subregion fields, robust seed coverage, route pacing and browser-appropriate generation performance remain required before Stage 5.
