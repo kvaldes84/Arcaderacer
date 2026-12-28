@@ -1448,7 +1448,11 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /new THREE\.InstancedMesh\(this\.roadDetailGeometries\.post/);
   assert.match(track, /new THREE\.InstancedMesh\(this\.roadDetailGeometries\.dash/);
   assert.match(track, /detailGroup\.add\(shoulder, edge, barrier, strips, barrierPosts, dashes\)/);
-  assert.match(track, /const roadMeshes = \[roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes\]/);
+  assert.match(track, /function createSnowRoadGeometry\\(startZ\\)/);
+  assert.match(track, /snowOverlay: new THREE\\.MeshStandardMaterial/);
+  assert.match(track, /const snowOverlay = new THREE\\.Mesh\\(createSnowRoadGeometry\\(startZ\\)/);
+  assert.match(track, /segment\\.snowOverlay\\.geometry = createSnowRoadGeometry\\(segment\\.start\\)/);
+  assert.match(track, /const roadMeshes = \\[roadMesh, snowOverlay, shoulder, edge, barrier, strips, barrierPosts, dashes\\]/);
   assert.match(track, /createPairedRoadsideGeometry\(segment\.start, offsetX, width, height, offsetY\)/);
   assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.strips/);
   assert.match(track, /setRoadAlignedInstance\.call\(this, segment\.barrierPosts/);
