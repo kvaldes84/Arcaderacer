@@ -1,6 +1,6 @@
 # Stage 1 — Route and World Consumer Inventory
 
-**Status:** primary and secondary source-level inventory substantially completed; final repository-wide sweep and runtime/browser verification remain. This document records verified source dependencies; it does not claim runtime or visual acceptance.
+**Status:** source-level consumer inventory complete. Runtime, browser, performance and visual acceptance remain later implementation-stage gates. This document records verified source dependencies; it does not claim runtime or visual acceptance.
 
 ## 1. Coordinate model today
 
