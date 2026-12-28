@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
+import { LegacyRoadFrameSampler } from '../src/world/LegacyRoadFrameSampler.js';
 
 function approx(actual, expected, epsilon = 1e-8, message = '') {
   assert.ok(Math.abs(actual - expected) <= epsilon,
@@ -114,6 +115,24 @@ for (const key of ['x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ']) {
   approx(repeatedLoop[key], firstTraversal[key], 1e-7,
     'world route position repeats while simulation station remains monotonic');
 }
+
+const configurableLoop = new RoadFrameSampler((distance, out) => {
+  out.x = 0; out.y = 0; out.z = distance; return out;
+});
+configurableLoop.setLoopLength(100);
+assert.equal(configurableLoop.loopLength, 100);
+assert.throws(() => configurableLoop.setLoopLength(0), /loopLength/);
+
+const legacy = new LegacyRoadFrameSampler((distance, out) => {
+  out.x = 0; out.y = distance * 0.1; out.z = distance; return out;
+});
+const legacyFrame = legacy.sample(20);
+assert.equal(legacyFrame.tangentY, 0, 'legacy Bump & Jump frame remains planar');
+assert.equal(legacyFrame.upY, 1, 'legacy Bump & Jump vertical axis remains world-up');
+const legacyPoint = legacy.pointAt(20, 5, 1.5);
+approx(legacyPoint.x, 5);
+approx(legacyPoint.y, 3.5);
+approx(legacyPoint.z, 20);
 
 const origin = straight.sample(-50);
 assert.equal(origin.distance, 0);
