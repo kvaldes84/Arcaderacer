@@ -118,8 +118,8 @@ assert.equal(preservedProfile.metrics.maximumAbsoluteGrade, 0.05);
 assert.equal(preservedProfile.metrics.roadLengthMeters, Math.hypot(0, 5, 100) * 3);
 assert.throws(() => validateWorldRoadVerticalAlignment([
   { x: 0, y: 0, z: 0, station: 0, terrainElevationMeters: 0, cutFillMeters: 0 },
-  { x: 0, y: 5, z: 100, station: 100, terrainElevationMeters: 0, cutFillMeters: 5 },
-  { x: 0, y: 10, z: 200, station: 200, terrainElevationMeters: 0, cutFillMeters: 10 },
+  { x: 0, y: 10, z: 100, station: 100, terrainElevationMeters: 0, cutFillMeters: 10 },
+  { x: 0, y: 20, z: 200, station: 200, terrainElevationMeters: 0, cutFillMeters: 20 },
   { x: 0, y: 25, z: 300, station: 300, terrainElevationMeters: 0, cutFillMeters: 25 }
 ], {
   maximumSustainedGrade: 0.08,
