@@ -231,8 +231,6 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
   for (let index = 0; index < secondPoints.length - 1; index++) {
     const stationStart = secondStations[index];
     const stationEnd = secondStations[index + 1];
-    if (stationEnd <= secondIgnoreStartDistanceMeters ||
-        stationStart >= secondLength - secondIgnoreEndDistanceMeters) continue;
     const a = secondPoints[index], b = secondPoints[index + 1];
     const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
     const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
@@ -256,8 +254,6 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
   for (let index = 0; index < firstPoints.length - 1; index++) {
     const stationStart = firstStations[index];
     const stationEnd = firstStations[index + 1];
-    if (stationEnd <= firstIgnoreStartDistanceMeters ||
-        stationStart >= firstLength - firstIgnoreEndDistanceMeters) continue;
     const a = firstPoints[index], b = firstPoints[index + 1];
     const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
     const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
@@ -274,6 +270,17 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
       const c = secondPoints[other], d = secondPoints[other + 1];
       const intersection = classifySegmentIntersection(a, b, c, d);
       if (!intersection) continue;
+      const firstNearStart = firstIgnoreStartDistanceMeters > 0 &&
+        firstStations[index + 1] <= firstIgnoreStartDistanceMeters;
+      const firstNearEnd = firstIgnoreEndDistanceMeters > 0 &&
+        firstStations[index] >= firstLength - firstIgnoreEndDistanceMeters;
+      const secondNearStart = secondIgnoreStartDistanceMeters > 0 &&
+        secondStations[other + 1] <= secondIgnoreStartDistanceMeters;
+      const secondNearEnd = secondIgnoreEndDistanceMeters > 0 &&
+        secondStations[other] >= secondLength - secondIgnoreEndDistanceMeters;
+      const isPermittedEndpointJoin =
+        (firstNearStart && secondNearEnd) || (firstNearEnd && secondNearStart);
+      if (isPermittedEndpointJoin) continue;
       if (intersection.type === 'crossing') uniqueCrossings.add(locationKey(intersection.position));
       else if (intersection.type === 'touch') uniqueTouches.add(locationKey(intersection.position));
       else {
