@@ -11,7 +11,7 @@ export class ChaseCamera {
     this.normalTarget = new THREE.Vector3();
     this.desiredPosition = new THREE.Vector3();
     this.frameScratch = {};
-    this.cameraFrameScratch = {};
+    this.cameraPoseScratch = {};
     this.targetFrameScratch = {};
     this.normalFov = camera.fov;
   }
@@ -50,8 +50,6 @@ export class ChaseCamera {
       this.camera.up.set(0, 1, 0);
     } else {
       const frame = sampleRoadFrame(distance, this.frameScratch);
-      const cameraStation = Math.max(0, distance - c.DISTANCE);
-      const cameraFrame = sampleRoadFrame(cameraStation, this.cameraFrameScratch);
       const targetFrame = sampleRoadFrame(distance + c.LOOK_AHEAD, this.targetFrameScratch);
       const forestMountainActive = this.isForestMountainExperienceActive(distance);
       const targetLead = forestMountainActive
@@ -61,19 +59,28 @@ export class ChaseCamera {
       const verticalDamping = 4 + Math.min(2, Math.abs(grade) * 10);
       const cameraLateral = lateral * 0.24 - steer * c.SWAY * swayScale;
       const cameraHeight = c.HEIGHT + ratio * 0.5;
-      const behindRemainder = Math.max(0, c.DISTANCE - distance);
+      const horizontalTangentLength = Math.hypot(frame.tangentX, frame.tangentZ);
+      const horizontalTangentX = horizontalTangentLength > 1e-9
+        ? frame.tangentX / horizontalTangentLength : 0;
+      const horizontalTangentZ = horizontalTangentLength > 1e-9
+        ? frame.tangentZ / horizontalTangentLength : 1;
+      // Preserve the original chase-camera framing: height and follow distance
+      // are anchored to the player's current road elevation, not a second road
+      // sample behind the car. Only the horizontal backward vector follows
+      // route heading, so hills cannot silently lift/drop the camera relative
+      // to the vehicle and make the game appear zoomed out.
       this.desiredPosition.set(
-        cameraFrame.x + cameraFrame.lateralX * cameraLateral + cameraFrame.upX * cameraHeight - cameraFrame.tangentX * behindRemainder,
-        cameraFrame.y + cameraFrame.lateralY * cameraLateral + cameraFrame.upY * cameraHeight - cameraFrame.tangentY * behindRemainder,
-        cameraFrame.z + cameraFrame.lateralZ * cameraLateral + cameraFrame.upZ * cameraHeight - cameraFrame.tangentZ * behindRemainder
+        frame.x + frame.lateralX * cameraLateral - horizontalTangentX * c.DISTANCE,
+        frame.y + cameraHeight + frame.lateralY * cameraLateral,
+        frame.z + frame.lateralZ * cameraLateral - horizontalTangentZ * c.DISTANCE
       );
       this.normalPosition.x = THREE.MathUtils.damp(this.normalPosition.x, this.desiredPosition.x, 3.5, dt);
       this.normalPosition.y = THREE.MathUtils.damp(this.normalPosition.y, this.desiredPosition.y, verticalDamping, dt);
       this.normalPosition.z = THREE.MathUtils.damp(this.normalPosition.z, this.desiredPosition.z, 3.5, dt);
       this.normalTarget.set(
-        targetFrame.x + targetFrame.lateralX * lateral * 0.1 + targetFrame.upX * (2 + targetLead),
-        targetFrame.y + targetFrame.lateralY * lateral * 0.1 + targetFrame.upY * (2 + targetLead),
-        targetFrame.z + targetFrame.lateralZ * lateral * 0.1 + targetFrame.upZ * (2 + targetLead)
+        targetFrame.x + targetFrame.lateralX * lateral * 0.1,
+        frame.y + 2 + targetLead + targetFrame.lateralY * lateral * 0.1,
+        targetFrame.z + targetFrame.lateralZ * lateral * 0.1
       );
       this.camera.up.set(frame.upX, frame.upY, frame.upZ);
     }
