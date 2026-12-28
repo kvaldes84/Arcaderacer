@@ -370,4 +370,15 @@ Key decisions:
 - Map extent is derived from the spatial route/network footprint plus the union of camera-visible off-road geography, LOD and prefetch margins. No fixed map-width/circumference ratio is used.
 - Initial loop seam tolerances and tile profiling methodology are specified. Tile size, content budgets, map width, loop circumference and road curvature radius remain unapproved pending generator feasibility and actual renderer/device measurements.
 
-Stage 1 remains IN PROGRESS for final consistency review and confirmation of a safe non-production preview path. The source consumer sweep, test dependency audit, route-network/Cup decisions, capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are now documented. Tile dimensions, content budgets, map width, loop circumference and curvature radius remain deliberately unapproved until generator feasibility and actual renderer/device measurements. No gameplay implementation has started.
+Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route-network/Cup decisions, capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are recorded in the Stage 1 decision/specification documents. Stage 2 is also COMPLETE: deterministic geographic data foundation and invariant tests are implemented. Stage 3 is IN PROGRESS on `architecture/procedural-world-framework` in draft PR #204.
+
+### Current Stage 3 implementation state (2026-12-28)
+- Implemented the immutable sampled 3D rotation-minimizing/parallel-transport route-frame table, including cubic Hermite centerline interpolation whose returned tangent is the derivative of that same interpolated centerline, closed-loop residual-twist correction and seam validation.
+- Implemented the data-driven road cross-section profile and frame-relative road geometry.
+- Migrated the sampler, track road/roadside geometry, camera, player/pickup/traffic presentation, road-relative effects, environment prop/city frontage anchors, city sidewalks, plow snowbanks and snow-weather ground drift to the shared frame where specified.
+- Kept Bump & Jump on its dedicated legacy frame and retained the current Z=station RoadPatternEngine for active Cup/Endless gameplay. No arbitrary non-Z geographic route is enabled.
+- RaceSim/Physics collision and NPC AI still use station plus scalar lateral coordinates. The large ground plane, ForestTerrain, coastline/environment terrain surfaces and geographic streaming remain later-stage work.
+- The complete Source validation/self-check workflow passed on code revision `643b62ae48a4cfae7ec0aa6b0366b512739744d0`. The separate App/game regression and real-browser workflow is still running for the current branch revision. Browser and live visual acceptance are not yet claimed.
+- Stage 3 is not complete until source and App/browser checks pass, remaining consumer audits are closed, a safe non-production preview is available, and the user accepts the live visual gate.
+
+Tile dimensions, content budgets, map width, loop circumference and curvature radius remain deliberately unapproved until generator feasibility and actual renderer/device measurements.
