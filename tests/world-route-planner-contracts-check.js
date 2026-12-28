@@ -41,6 +41,11 @@ const config = createWorldRoutePlannerConfig({
 });
 assert.equal(config.plannerVersion, 1);
 assert.deepEqual(config.heatRequirement, heat);
+const { minimumRoadSeparationMeters: _ignoredSeparation, ...configWithoutRoadSeparation } = config;
+assert.throws(
+  () => createWorldRoutePlannerConfig(configWithoutRoadSeparation),
+  /Minimum road separation/
+);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 0, routeSampleSpacingMeters: 10
 }), /planning cell size/);
@@ -80,6 +85,7 @@ assert.throws(() => createWorldRoutePlannerConfig({
   maximumExceptionalGrade: .12,
   maximumExceptionalGradeDistanceMeters: 100,
   maximumSearchExpansions: 10000,
+  minimumRoadSeparationMeters: 35,
   allowBridges: false,
   heatRequirement: { ...heat, markerProgressionMeters: NaN }
 }), /totals do not match/);
