@@ -48,10 +48,13 @@ export function getMacroCellAddress(x, z, bounds, cellSizeMeters) {
     throw new RangeError('Macro-cell size must be positive and finite.');
   }
   const b = validateWorldBounds(bounds);
-  return Object.freeze({
-    column: Math.floor((x - b.minX) / cellSizeMeters),
-    row: Math.floor((z - b.minZ) / cellSizeMeters)
-  });
+  const column = x === b.maxX
+    ? Math.ceil(b.width / cellSizeMeters) - 1
+    : Math.floor((x - b.minX) / cellSizeMeters);
+  const row = z === b.maxZ
+    ? Math.ceil(b.height / cellSizeMeters) - 1
+    : Math.floor((z - b.minZ) / cellSizeMeters);
+  return Object.freeze({ column, row });
 }
 
 export function getMacroCellKey(address) {
