@@ -388,6 +388,14 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const connectorLengthsByPair = Object.fromEntries(Object.entries(connectorsByPair).map(([id, corridor]) => [
     id, corridor.roadLengthMeters
   ]));
+  const cupTransferLengths = Object.values(routePathsByPair)
+    .map(path => path.routeLengthMeters)
+    .sort((a, b) => a - b);
+  const maximumCupTransferLengthMeters = cupTransferLengths[cupTransferLengths.length - 1] || 0;
+  const medianCupTransferLengthMeters = cupTransferLengths.length
+    ? (cupTransferLengths[Math.floor((cupTransferLengths.length - 1) * 0.5)] +
+       cupTransferLengths[Math.ceil((cupTransferLengths.length - 1) * 0.5)]) * 0.5
+    : 0;
   const capacityReport = createPreBlendCapacityReport(validatedConfig, coreLengthsByRegion, connectorLengthsByPair);
   if (!capacityReport.accepted) {
     throw new WorldRoutePlanningError('CUP_CORE_CAPACITY_REJECTED',
@@ -442,6 +450,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       directedConnectorCount: Object.keys(connectorsByPair).length,
       logicalDirectedPairCount: Object.keys(routePathsByPair).length,
       failedDirectedConnectorCount: connectorFailures.length,
+      maximumCupTransferLengthMeters,
+      medianCupTransferLengthMeters,
       totalCoreLengthMeters,
       totalDirectedConnectorLengthMeters: totalConnectorLengthMeters,
       requiredCupCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
