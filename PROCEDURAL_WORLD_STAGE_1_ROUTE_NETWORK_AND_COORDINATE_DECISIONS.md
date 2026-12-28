@@ -406,3 +406,26 @@ These remain useful baseline regression tests until the old path is removed. At 
 - Tests for front/rear vehicle part identity use vehicle-local Z and must not be converted to world-route coordinates.
 
 The migration must preserve route-local tests and add new presentation tests; it must not weaken gameplay coverage merely because the renderer coordinate model changes.
+
+
+## 16. CI, browser smoke and live-preview workflow
+
+Current tracked automation was inspected:
+
+- app-validation.yml runs on pull requests and pushes to main. It checks JavaScript syntax, runs npm test, installs Playwright Chromium and runs tests/browser-smoke.js.
+- validate.yml runs syntax, local-import validation and npm test on pull requests to main. It does not run the browser smoke.
+- The browser smoke starts a local HTTP server and launches headless Chromium with SwiftShader. It is automated browser regression coverage, not a public preview build and not a physical-device test.
+- The tracked workflow directory contains no GitHub Pages deployment workflow and no pull-request preview deployment workflow.
+- README documents the GitHub Pages production game, but the repository connection does not expose the Pages source setting. Therefore the current production Pages deployment mechanism and a safe branch-preview URL are not verified by this audit.
+
+Operational consequence:
+- PR CI can provide syntax, test-suite and automated browser smoke evidence.
+- A user live visual gate still requires a non-production preview path. Before the first geographic vertical-slice live test, define and verify a safe preview deployment that cannot replace the production game.
+- Do not repurpose or overwrite the production Pages site for preview testing. Do not use Cloudflare for game hosting or preview.
+- This is a later delivery-workflow prerequisite, not a reason to weaken the live visual gate.
+
+## 17. Branch freshness and code-scope verification
+
+The architecture branch was behind main by two commits, both adding audio assets. The branch was updated with a merge commit that preserves the seven architecture documents and includes the current main tree. No source-code changes were introduced by that merge.
+
+The branch remains a documentation-only architecture effort. The comparison against the common baseline lists only the architecture documents; no gameplay source, assets, tests or workflows were changed by the Stage 1 documentation work.
