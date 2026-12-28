@@ -8,6 +8,7 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,3 +25,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run real-browser Cup smoke test
         run: npm run test:browser
+      - name: Run geographic route quality profiles (Stage 4D)
+        if: github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner'
+        run: |
+          npm run profile:route-quality
+          npm run profile:route-multiseed
