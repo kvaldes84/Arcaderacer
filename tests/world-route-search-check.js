@@ -53,6 +53,7 @@ assert.ok(Number.isFinite(corridor.metrics.minimumTemperatureC));
 assert.ok(Number.isFinite(corridor.metrics.maximumMoisture));
 assert.equal(corridor.points.length, corridor.search.outputSampleCount);
 assert.ok(corridor.points.length > 2);
+assert.ok(corridor.roadLengthMeters >= corridor.lengthMeters);
 assert.ok(corridor.lengthMeters > Math.hypot(
   city.core.x - coast.core.x, city.core.z - coast.core.z
 ) - 1);
@@ -79,6 +80,7 @@ const coastCore = search.planCorridor({
   routeSeed: 123
 });
 assert.ok(coastCore.lengthMeters > 8000);
+assert.ok(coastCore.roadLengthMeters >= coastCore.lengthMeters);
 assert.ok(coastCore.points.every(point => point.regionWeight >= config.minimumRegionWeight),
   'region-core corridors must remain inside their required region influence');
 
