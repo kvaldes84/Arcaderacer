@@ -26,6 +26,11 @@ export function validateWorldDescriptor(world) {
       WORLD_REGION_IDS.some((id, index) => world.topology.requiredRegionIds[index] !== id)) {
     errors.push('World topology must declare all required region IDs in canonical order.');
   }
+  if (world.topology && (world.topology.southernRegionId !== 'desert' ||
+      world.topology.coastalRegionId !== 'coast' || world.topology.cityRegionId !== 'city' ||
+      world.topology.mountainForestRegionId !== 'forest' || world.topology.alpineRegionId !== 'snow')) {
+    errors.push('World topology region roles do not match the required geographic layout.');
+  }
   if (Number.isInteger(world.seed) && world.worldId !== 'world-v' + world.generatorVersion + '-' + world.seed.toString(16).padStart(8, '0')) {
     errors.push('World identity does not match its generator version and seed.');
   }
@@ -104,8 +109,13 @@ export function validateWorldDescriptor(world) {
   }
   const desertV = normalizedWorldPoint(regionMap.desert.core.x, regionMap.desert.core.z, bounds).v;
   const cityV = normalizedWorldPoint(regionMap.city.core.x, regionMap.city.core.z, bounds).v;
+  const forestV = normalizedWorldPoint(regionMap.forest.core.x, regionMap.forest.core.z, bounds).v;
+  const snowV = normalizedWorldPoint(regionMap.snow.core.x, regionMap.snow.core.z, bounds).v;
   if (desertV >= 0.35) errors.push('Desert core must occupy the southern map region.');
   if (cityV <= 0.5) errors.push('City core must occupy a northern/coastal lowland.');
+  if (snowV <= forestV) errors.push('Alpine snow core must be north of the lower forest core in the generated mountain layout.');
+  const ridgeMeanU = world.mountainRange.ridge.reduce((sum, point) => sum + normalizedWorldPoint(point.x, point.z, bounds).u, 0) / world.mountainRange.ridge.length;
+  if (ridgeMeanU <= 0.55) errors.push('Mountain range must occupy the eastern interior of the map.');
   if (world.landmass?.oceanSide !== 'west') errors.push('Current world layout requires the primary ocean on the west side.');
 
   let sampler;
@@ -137,6 +147,8 @@ export function validateWorldDescriptor(world) {
       }
     }
     if (samples.coast.landMask < 0.5) errors.push('Coast core must be on the land side of the coastline.');
+    if (samples.coast.coastDistanceMeters > bounds.width * 0.08) errors.push('Coast core must remain near the generated shoreline.');
+    if (samples.city.coastDistanceMeters > bounds.width * 0.35) errors.push('City core must remain in the coastal lowland system.');
     if (samples.city.elevationMeters > 500) errors.push('City core is not in a plausible lowland.');
     if (samples.snow.elevationMeters <= samples.forest.elevationMeters + 250) errors.push('Alpine core must be materially higher than the forest core.');
     if (samples.desert.aridity <= samples.forest.aridity) errors.push('Desert core must be drier than the forest core.');
