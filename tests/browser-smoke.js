@@ -190,7 +190,7 @@ try {
       terrainVertexCount: track.ground.geometry.attributes.position.count,
       terrainHasSpatialColors: !!track.ground.geometry.attributes.color
     };
-    track.update(endDistance + 601);
+    track.update(endDistance + 1201);
     const afterCoastRecession = {
       fieldReleased: track.geographicField === null,
       planRetained: track.worldPlan === plan,
