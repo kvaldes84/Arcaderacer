@@ -67,7 +67,12 @@ for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   }
 }
 scenery.reset(0, 4);
-scenery.setTransition(4, 0, 0.5, 100);
+const transitionCamera = new THREE.PerspectiveCamera();
+transitionCamera.position.set(17, 9, 1260);
+transitionCamera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.18);
+scenery.setTransition(4, 0, 0.5, 100, { camera: transitionCamera });
+assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(transitionCamera.position) < 1e-6,
+  'outgoing Snow weather reanchors to the live camera before resuming after inactivity');
 assert.ok(Math.abs(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value - 0.5) < 1e-6,
   'airborne snow shader fades with the Snow environment');
 assert.ok(Math.abs(scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value - 0.09) < 1e-6,
