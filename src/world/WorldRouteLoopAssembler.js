@@ -100,8 +100,35 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
   const t1 = tangentAtDistance(next.points, nextStation, blendDistance, config.frameSampleSpacingMeters);
   const chord = distance2D(p0, p1);
   if (chord < 1e-4) {
+    const tangentDot = t0.x * t1.x + t0.z * t1.z;
+    const elevationDifference = Math.abs((p0.y ?? 0) - (p1.y ?? 0));
+    if (tangentDot >= 0.9961946980917455 && elevationDifference <= 0.01) {
+      return Object.freeze({
+        points: Object.freeze([Object.freeze({ ...p0 })]),
+        lengthMeters: 0,
+        metrics: Object.freeze({
+          minimumWaterClearanceMeters: Math.min(
+            previous.metrics?.minimumWaterClearanceMeters ?? Infinity,
+            next.metrics?.minimumWaterClearanceMeters ?? Infinity
+          ),
+          maximumCurvature: 0,
+          maximumVerticalDeviationMeters: Math.max(
+            Math.abs(p0.cutFillMeters ?? 0),
+            Math.abs(p1.cutFillMeters ?? 0)
+          ),
+          maximumGradeChangePer100m: 0
+        })
+      });
+    }
     throw new WorldRoutePlanningError('DEGENERATE_JOIN',
-      'Adjacent route corridors collapse to the same trimmed point.');
+      'Adjacent route corridors share a trimmed position but do not share a compatible tangent and road elevation.',
+      {
+        p0: { x: p0.x, y: p0.y, z: p0.z },
+        p1: { x: p1.x, y: p1.y, z: p1.z },
+        chordMeters: chord,
+        tangentDot,
+        elevationDifferenceMeters: elevationDifference
+      });
   }
   const tangentScaleBase = Math.max(chord, blendDistance);
   const tangentScaleFactors = [0.45, 0.6, 0.75, 0.9];
