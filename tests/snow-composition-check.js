@@ -5,16 +5,15 @@ import { SnowComposition, SNOW_COMPOSITION_PROFILES } from '../src/SnowCompositi
 import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
 
 let roadOffset = 0;
-const road = (z, lateral = 0) => {
+const road = (z, lateral = 0, target = null) => {
   const roadX = roadOffset + Math.sin(z * .001) * 12;
   const yaw = Math.atan2(
     Math.sin((z + 3) * .001) * 12 - Math.sin((z - 3) * .001) * 12, 6
   );
-  return {
-    x: roadX + Math.cos(yaw) * lateral,
-    y: Math.sin(z * .002) * 2,
-    z: z - Math.sin(yaw) * lateral
-  };
+  const x = roadX + Math.cos(yaw) * lateral;
+  const y = Math.sin(z * .002) * 2;
+  const pointZ = z - Math.sin(yaw) * lateral;
+  return target ? target.set(x, y, pointZ) : { x, y, z: pointZ };
 };
 
 assert.deepEqual(SNOW_COMPOSITION_PROFILES.map(profile => profile.id), [
@@ -48,6 +47,14 @@ assert.equal(composition.getCompositionProfile(2240).fromId, 'wind-scoured-ridge
 assert.equal(composition.getCompositionProfile(0).lakeDensity, 0);
 assert.equal(composition.getCompositionProfile(1680).lakeDensity, 1,
   'the frozen-lake basin has an explicit lake-surface feature');
+for (const distance of [0, 280, 560 * .78, 560, 1120, 1680, 2240, 2800]) {
+  assert.ok(Math.abs(composition.getWindExposure(distance) -
+    composition.getCompositionProfile(distance).windExposure) < 1e-8,
+    'lightweight wind exposure sampling matches the full regional profile');
+}
+const roadSampleTarget = new THREE.Vector3();
+assert.equal(composition.weather.sampleRoadPoint(120, 4, roadSampleTarget), roadSampleTarget,
+  'weather updates reuse caller-owned road sample vectors');
 const transition = composition.getCompositionProfile(560 * .78);
 assert.ok(transition.blend > 0 && transition.blend < 1,
   'regional identities blend gradually instead of switching abruptly');
