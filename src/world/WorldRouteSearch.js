@@ -382,6 +382,30 @@ function lineOfSight(data, a, b, coreIndex) {
   }
   return true;
 }
+function verticalAlignmentShortcutFeasible(data, a, b, coreIndex) {
+  const horizontalDistance = Math.hypot(b.x - a.x, b.z - a.z);
+  if (!(horizontalDistance > 0)) return false;
+  try {
+    const sampled = samplePolyline(
+      data,
+      [a, b],
+      coreIndex,
+      data.config.routeSampleSpacingMeters
+    );
+    fitWorldRoadVerticalAlignment(sampled.points, {
+      maximumSustainedGrade: data.config.maximumSustainedGrade,
+      maximumExceptionalGrade: data.config.maximumExceptionalGrade,
+      maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
+      maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError ||
+        error instanceof WorldRoutePlanningError) return false;
+    throw error;
+  }
+}
+
 function simplifyPath(data, indices, coreIndex) {
   if (indices.length <= 2) {
     return indices.map(index => ({
@@ -397,7 +421,10 @@ function simplifyPath(data, indices, coreIndex) {
   let anchor = 0;
   while (anchor < raw.length - 1) {
     let candidate = raw.length - 1;
-    while (candidate > anchor + 1 && !lineOfSight(data, raw[anchor], raw[candidate], coreIndex)) candidate--;
+    while (candidate > anchor + 1 && (
+      !lineOfSight(data, raw[anchor], raw[candidate], coreIndex) ||
+      !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
+    )) candidate--;
     simplified.push(raw[candidate]);
     anchor = candidate;
   }
