@@ -722,10 +722,11 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     ...Object.values(connectorsByPair),
     ...Object.values(endlessConnectorsByPair)
   ];
-  // Reused directed corridors appear in both maps but represent one actual
-  // search operation. Count unique corridor objects to avoid double accounting.
-  const totalSearchExpandedNodes = [...new Set(allCorridors)].reduce(
-    (sum, corridor) => sum + corridor.search.totalExpandedNodes, 0
+  // Reused directed corridors are wrapped for cycle metadata, but retain the
+  // original search result. Count unique search objects to avoid double accounting.
+  const uniqueSearchResults = new Set(allCorridors.map(corridor => corridor.search));
+  const totalSearchExpandedNodes = [...uniqueSearchResults].reduce(
+    (sum, searchResult) => sum + searchResult.totalExpandedNodes, 0
   );
   const rejectedCycleSearchExpandedNodes = rejectedCycleCandidates.reduce(
     (sum, candidate) => sum + candidate.expandedNodes, 0
