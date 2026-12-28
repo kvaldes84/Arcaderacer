@@ -106,6 +106,7 @@ export function createWorldRoutePlannerConfig({
   maximumExceptionalGrade,
   maximumExceptionalGradeDistanceMeters,
   maximumSearchExpansions,
+  minimumRoadSeparationMeters = 35,
   allowBridges
 } = {}) {
   requirePositive(planningCellSizeMeters, 'Route planning cell size');
@@ -151,6 +152,7 @@ export function createWorldRoutePlannerConfig({
   if (!Number.isInteger(maximumSearchExpansions) || maximumSearchExpansions < 1) {
     throw new RangeError('Maximum search expansions must be a positive integer.');
   }
+  requirePositive(minimumRoadSeparationMeters, 'Minimum road separation');
   if (typeof allowBridges !== 'boolean') throw new TypeError('allowBridges must be explicitly configured as boolean.');
   return Object.freeze({
     plannerVersion: WORLD_ROUTE_PLANNER_VERSION,
@@ -170,6 +172,7 @@ export function createWorldRoutePlannerConfig({
     maximumExceptionalGrade,
     maximumExceptionalGradeDistanceMeters,
     maximumSearchExpansions,
+    minimumRoadSeparationMeters,
     allowBridges
   });
 }
