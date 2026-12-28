@@ -198,7 +198,7 @@ try {
       desertStillActive: track.environmentScenery.desertComposition.group.visible,
       landmarksStillVisible: track.environmentScenery.geographicLandmarks.root.visible
     };
-    track.update(endDistance + 2201);
+    track.update(endDistance + 2501);
     const afterLandmarkPass = !track.environmentScenery.geographicLandmarks.root.visible;
     track.environmentScenery.dispose();
     return {
