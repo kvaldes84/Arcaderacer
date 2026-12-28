@@ -29,17 +29,26 @@ const portalExempt = createWorldRouteAvoidanceIndex([{
   id: 'core:portal',
   points: [
     { x: 0, z: 0, station: 0 },
+    { x: 90, z: 0, station: 90 },
     { x: 100, z: 0, station: 100 }
   ],
-  ignoreEndDistanceMeters: 100
+  allowEndJoin: {
+    candidatePoint: { x: 100, z: 0 },
+    pathDistanceMeters: 20,
+    candidateRadiusMeters: 20
+  }
 }], {
   cellSizeMeters: 25,
   minimumSeparationMeters: 10
 });
-assert.equal(portalExempt.segmentCount, 0);
+assert.equal(portalExempt.segmentCount, 2);
+assert.equal(portalExempt.conflictsSegment(
+  { x: 95, z: -30 },
+  { x: 95, z: 30 }
+), false);
 assert.equal(portalExempt.conflictsSegment(
   { x: 50, z: -30 },
   { x: 50, z: 30 }
-), false);
+), true);
 
 console.log('world route avoidance index checks passed.');
