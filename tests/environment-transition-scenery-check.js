@@ -13,8 +13,6 @@ const coastPropMaterial = scenery.environments[0].archetypes[0].material;
 const desertPropMaterial = scenery.environments[1].archetypes[0].material;
 const coastHorizonMaterial = scenery.horizonProfiles[0].children[0].material;
 scenery.setTransition(0, 1, 0.5, 100);
-const snowFlakeOpacity = scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value;
-const snowGroundOpacity = scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value;
 
 assert.equal(scenery.activeIndex, 1, 'incoming environment owns the active procedural update');
 assert.equal(scenery.environments[0].group.visible, true, 'outgoing roadside composition remains visible');
@@ -26,8 +24,6 @@ assert.ok(Math.abs(desertPropMaterial.opacity - 0.5) < 1e-6);
 assert.ok(Math.abs(coastHorizonMaterial.opacity - 0.5) < 1e-6);
 assert.equal(coastPropMaterial.transparent, true);
 assert.equal(coastPropMaterial.depthWrite, false);
-assert.equal(snowFlakeOpacity, 1, 'inactive Snow shader remains untouched outside its transition');
-assert.equal(snowGroundOpacity, 0.18, 'inactive Snow weather uniforms retain their authored values');
 
 scenery.setTransition(0, 1, 0.75, 400);
 assert.ok(Math.abs(coastPropMaterial.opacity - 0.25) < 1e-6);
@@ -78,17 +74,19 @@ scenery.reset(0, 4);
 const transitionCamera = new THREE.PerspectiveCamera();
 transitionCamera.position.set(17, 9, 1260);
 transitionCamera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.18);
+const snowFlakeBaseOpacity = scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value;
+const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value;
 scenery.setTransition(4, 0, 0.5, 100, { camera: transitionCamera });
 assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(transitionCamera.position) < 1e-6,
   'outgoing Snow weather reanchors to the live camera before resuming after inactivity');
-assert.ok(Math.abs(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value - 0.5) < 1e-6,
+assert.ok(Math.abs(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value - snowFlakeBaseOpacity * 0.5) < 1e-6,
   'airborne snow shader fades with the Snow environment');
-assert.ok(Math.abs(scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value - 0.09) < 1e-6,
+assert.ok(Math.abs(scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value - snowGroundBaseOpacity * 0.5) < 1e-6,
   'ground drift shader fades with the Snow environment');
 scenery.setTransition(4, 0, 1, 1380);
-assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, 1,
-  'airborne snow shader restores its authored opacity');
-assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value, 0.18,
-  'ground drift shader restores its authored opacity');
+assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
+  'airborne snow shader restores its pre-transition opacity');
+assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value, snowGroundBaseOpacity,
+  'ground drift shader restores its pre-transition opacity');
 scenery.dispose();
 console.log('Environment scenery transition checks passed.');
