@@ -182,9 +182,21 @@ export function fitWorldRoadVerticalAlignment(points, {
     throw error;
   }
 
+  let roadLengthMeters = 0;
+  for (let i = 1; i < aligned.length; i++) {
+    roadLengthMeters += Math.hypot(
+      aligned[i].x - aligned[i - 1].x,
+      aligned[i].y - aligned[i - 1].y,
+      aligned[i].z - aligned[i - 1].z
+    );
+  }
+  const horizontalLengthMeters = points[points.length - 1].station - points[0].station;
+
   return Object.freeze({
     points: Object.freeze(aligned),
     metrics: Object.freeze({
+      roadLengthMeters,
+      horizontalLengthMeters,
       maximumAbsoluteGrade,
       maximumCutMeters,
       maximumFillMeters,
