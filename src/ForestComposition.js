@@ -251,16 +251,26 @@ export class ForestComposition {
     const definition = layer;
     const profile = this.getCompositionProfile(slot.z);
     const road = this.getRoadPoint(slot.z);
-    const previous = this.getRoadPoint(slot.z - 3);
-    const next = this.getRoadPoint(slot.z + 3);
-    const yaw = Math.atan2(next.x - previous.x, 6);
-    const yawBefore = Math.atan2(road.x - previous.x, 3);
-    const yawAfter = Math.atan2(next.x - road.x, 3);
-    const curvature = Math.atan2(Math.sin(yawAfter - yawBefore), Math.cos(yawAfter - yawBefore));
+    const needsNeighborSamples = !Number.isFinite(road.heading) ||
+      !Number.isFinite(road.curvature) || !Number.isFinite(road.grade) ||
+      !Number.isFinite(road.lateralX) || !Number.isFinite(road.lateralZ);
+    const previous = needsNeighborSamples ? this.getRoadPoint(slot.z - 3) : null;
+    const next = needsNeighborSamples ? this.getRoadPoint(slot.z + 3) : null;
+    const yaw = Number.isFinite(road.heading)
+      ? road.heading
+      : Math.atan2(next.x - previous.x, next.z - previous.z);
+    const curvature = Number.isFinite(road.curvature)
+      ? road.curvature
+      : Math.atan2(
+        Math.sin(Math.atan2(next.x - road.x, next.z - road.z) -
+          Math.atan2(road.x - previous.x, road.z - previous.z)),
+        Math.cos(Math.atan2(next.x - road.x, next.z - road.z) -
+          Math.atan2(road.x - previous.x, road.z - previous.z))
+      ) / 3;
     const turnStrength = THREE.MathUtils.clamp(Math.abs(curvature) * 24, 0, 1);
     const outsideTurnSide = curvature > 0 ? -1 : 1;
-    const normalX = Math.cos(yaw);
-    const normalZ = -Math.sin(yaw);
+    const normalX = Number.isFinite(road.lateralX) ? road.lateralX : Math.cos(yaw);
+    const normalZ = Number.isFinite(road.lateralZ) ? road.lateralZ : -Math.sin(yaw);
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex === 0 ? -1 : 1;
       const seed = slot.slot * 977 + slot.generation * 7919 +
@@ -270,7 +280,7 @@ export class ForestComposition {
       const clearingProgress = THREE.MathUtils.clamp((clearingWave - 0.22) / 0.56, 0, 1);
       const clearingCluster = clearingProgress * clearingProgress * (3 - 2 * clearingProgress);
       const roadElevation = THREE.MathUtils.clamp((road.y + 2) / 4, 0, 1);
-      const grade = Math.abs(next.y - previous.y) / 6;
+      const grade = Math.abs(Number.isFinite(road.grade) ? road.grade : (next.y - previous.y) / 6);
       // Local noise breaks up each authored profile while broad profile zones
       // establish recognizable old-growth, ravine, clearing, slope and regrowth.
       const moistureZone = Math.floor(slot.z / 280);
@@ -323,7 +333,7 @@ export class ForestComposition {
       const worldX = Number.isFinite(terrainPoint.x)
         ? terrainPoint.x : road.x + side * normalX * offset;
       const worldZ = Number.isFinite(terrainPoint.z)
-        ? terrainPoint.z : slot.z + side * normalZ * offset;
+        ? terrainPoint.z : road.z + side * normalZ * offset;
       const groundY = (Number.isFinite(terrainPoint.y) ? terrainPoint.y : road.y) +
         (definition.name === 'trees' ? 0 : 0.025);
       const instanceIndex = slot.slot * 2 + sideIndex;
@@ -389,24 +399,29 @@ export class ForestComposition {
 
   updateMistSlot(slot) {
     const road = this.getRoadPoint(slot.z);
-    const previous = this.getRoadPoint(slot.z - 3);
-    const next = this.getRoadPoint(slot.z + 3);
-    const yaw = Math.atan2(next.x - previous.x, 6);
     const side = slot.slot % 2 ? 1 : -1;
     const seed = slot.slot * 811 + slot.generation * 3571 + 0x6f19;
     const profile = this.getCompositionProfile(slot.z);
     const offset = 48 + hash01(seed + 1) * 38;
+    const mistPoint = this.getRoadPoint(slot.z, side * offset);
+    let yaw = Number.isFinite(mistPoint.heading) ? mistPoint.heading : road.heading;
+    if (!Number.isFinite(yaw)) {
+      const previous = this.getRoadPoint(slot.z - 3);
+      const next = this.getRoadPoint(slot.z + 3);
+      yaw = Math.atan2(next.x - previous.x, next.z - previous.z);
+    }
     this.dummy.position.set(
-      road.x + Math.cos(yaw) * side * offset,
-      road.y + 2.2 + hash01(seed + 2) * 1.5,
-      slot.z - Math.sin(yaw) * side * offset
+      mistPoint.x,
+      mistPoint.y + 2.2 + hash01(seed + 2) * 1.5,
+      mistPoint.z
     );
     this.dummy.rotation.set(0, yaw, 0);
     this.dummy.scale.set((24 + hash01(seed + 3) * 18) * profile.mistScale, 1.8, (7 + hash01(seed + 4) * 5) * profile.mistScale);
     this.dummy.updateMatrix();
     this.mist.setMatrixAt(slot.slot * 2, this.dummy.matrix);
-    this.dummy.position.x += Math.cos(yaw) * side * 18;
-    this.dummy.position.z -= Math.sin(yaw) * side * 18;
+    this.dummy.position.x += mistPoint.lateralX * side * 18;
+    this.dummy.position.y += mistPoint.lateralY * side * 18;
+    this.dummy.position.z += mistPoint.lateralZ * side * 18;
     this.dummy.scale.set((18 + hash01(seed + 5) * 13) * profile.mistScale, 1.4, (6 + hash01(seed + 6) * 4) * profile.mistScale);
     this.dummy.updateMatrix();
     this.mist.setMatrixAt(slot.slot * 2 + 1, this.dummy.matrix);
