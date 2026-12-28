@@ -22,8 +22,9 @@ export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
       elevationChangeMeters: 30, lateralShiftMeters: 180,
       climateTrend: 'warmer-and-drier',
       shorelineCurveAmplitude: 8,
-      shorelineRecessionMeters: 520,
-      shorelineRecessionTailMeters: 900
+      shorelineRecessionMeters: 1200,
+      shorelineRecessionTailMeters: 1200,
+      coastVisibilityTailMeters: 1200
     },
     regions: [
       { id: 'coast-core', start: 0, end: 0.28, blendIn: 0.08, blendOut: 0.12 },
@@ -120,7 +121,7 @@ export function validateGeographicTransitionProfile(profile) {
       !Number.isFinite(intent.elevationChangeMeters)) {
     throw new TypeError('Geographic transition ' + profile.id + ' requires finite route intent values.');
   }
-  for (const key of ['shorelineCurveAmplitude', 'shorelineRecessionMeters', 'shorelineRecessionTailMeters']) {
+  for (const key of ['shorelineCurveAmplitude', 'shorelineRecessionMeters', 'shorelineRecessionTailMeters', 'coastVisibilityTailMeters']) {
     if (intent[key] !== undefined && (!Number.isFinite(intent[key]) || intent[key] < 0)) {
       throw new RangeError('Invalid geographic route-intent value ' + key + ' in transition ' + profile.id + '.');
     }
