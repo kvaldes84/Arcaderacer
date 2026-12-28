@@ -3,6 +3,7 @@ import { fitWorldRoadVerticalAlignment } from './WorldRoadVerticalAlignment.js';
 import { calculateClothoidTangentSetback, fitCurvatureBoundedPolyline } from './WorldRouteGeometry.js';
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { createWorldRouteAvoidanceIndex } from './WorldRouteAvoidanceIndex.js';
+import { measureWorldRouteSelfIntersections } from './WorldRouteQualityAudit.js';
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
 import { validateWorldRoutePlannerConfig } from './WorldRoutePlannerContracts.js';
 import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from './WorldSchema.js';
@@ -1402,6 +1403,7 @@ export class WorldRouteSearch {
             selected = {
               search,
               rawPath,
+              simplifiedPath,
               simplifiedPointCount: simplifiedPath.length,
               maximumSimplificationSpanMeters: shortcutNodeSpan * data.config.planningCellSizeMeters,
               geometry,
@@ -1452,7 +1454,14 @@ export class WorldRouteSearch {
           attemptDiagnostics: JSON.stringify(attemptDiagnostics)
         });
     }
-    const { search, rawPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent, turnCostWeight } = selected;
+    const { search, rawPath, simplifiedPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent, turnCostWeight } = selected;
+    // Diagnostic-only stage audits identify whether a self-crossing originates
+    // in the grid path, shortcut simplification, or curvature fitting.
+    const pathStageSelfIntersections = Object.freeze({
+      raw: measureWorldRouteSelfIntersections(rawPath, { cellSizeMeters: 250, maximumExamples: 3 }),
+      simplified: measureWorldRouteSelfIntersections(simplifiedPath, { cellSizeMeters: 250, maximumExamples: 3 }),
+      fitted: measureWorldRouteSelfIntersections(geometry.points, { cellSizeMeters: 250, maximumExamples: 3 })
+    });
     return Object.freeze({
       schemaVersion: 1,
       plannerVersion: data.config.plannerVersion,
@@ -1492,6 +1501,7 @@ export class WorldRouteSearch {
         endTangent: normalizedEndTangent,
         viaIntentAffinity: fittedViaAffinity,
         searchedViaIntentAffinity: searchedViaAffinity,
+        pathStageSelfIntersections,
         turnCostWeight,
         configuredTurnCostWeight,
         usedTurnCostFallback: turnCostWeight !== configuredTurnCostWeight,
