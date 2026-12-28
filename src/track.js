@@ -341,8 +341,8 @@ function createRoadGeometry(startZ) {
   const centerFrame = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
   const centerX = centerFrame.x, centerY = centerFrame.y, centerWorldZ = centerFrame.z;
   const legacyGeometry = isBumpJumpRoadFrameActive();
-  const halfWidth = C.WIDTH / 2;
-  const halfThickness = C.SURFACE_HALF_THICKNESS;
+  const halfWidth = roadCrossSectionProfile.roadWidth / 2;
+  const halfThickness = roadCrossSectionProfile.surfaceThickness / 2;
   const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
     ...(zone.openRoadRanges || []),
     ...(zone.replaceSurfaceRanges || [])
@@ -980,7 +980,7 @@ export class Track {
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
-    const gateFrame = sampleRoadSurfaceFrame(this.nextMarkerZ, 0, ROAD_FRAME_SCRATCH);
+    const gateFrame = sampleRoadFrame(this.nextMarkerZ, ROAD_FRAME_SCRATCH);
     if (isBumpJumpRoadFrameActive()) {
       const angle = Math.atan2(roadX(this.nextMarkerZ + 1) - roadX(this.nextMarkerZ - 1), 2);
       const pitch = -Math.atan2(roadY(this.nextMarkerZ + 1) - roadY(this.nextMarkerZ - 1), 2);
