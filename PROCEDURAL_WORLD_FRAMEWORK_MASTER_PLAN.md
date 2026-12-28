@@ -208,7 +208,7 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 **Gate:** architecture review and testable specification complete before implementation.
 
 ### Stage 2 — Geographic world foundation
-**Status: IN PROGRESS — deterministic data layer implemented; automated validation in progress.**
+**Status: COMPLETE — deterministic geographic data foundation and invariant tests pass.**
 - Implement deterministic world descriptors and macro-cell coordinates.
 - Generate required coastline, city, southern desert, forested mountain and alpine snow identities in every valid seed.
 - Implement continuous terrain/elevation, coastline/water, climate and region fields.
