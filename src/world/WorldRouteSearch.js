@@ -362,7 +362,7 @@ function simplifyPath(data, indices, coreIndex) {
   return simplified;
 }
 
-function samplePolyline(data, polyline, coreIndex) {
+function samplePolyline(data, polyline, coreIndex, sampleSpacingMeters = data.config.routeSampleSpacingMeters) {
   const cumulative = [0];
   for (let i = 1; i < polyline.length; i++) {
     cumulative.push(cumulative[i - 1] + Math.hypot(
@@ -374,7 +374,10 @@ function samplePolyline(data, polyline, coreIndex) {
   if (!Number.isFinite(lengthMeters) || lengthMeters <= 0) {
     throw new WorldRoutePlanningError('DEGENERATE_CORRIDOR', 'The planned corridor has no measurable length.');
   }
-  const sampleCount = Math.max(2, Math.ceil(lengthMeters / data.config.routeSampleSpacingMeters) + 1);
+  if (!Number.isFinite(sampleSpacingMeters) || sampleSpacingMeters <= 0) {
+    throw new RangeError('Route polyline sample spacing must be positive and finite.');
+  }
+  const sampleCount = Math.max(2, Math.ceil(lengthMeters / sampleSpacingMeters) + 1);
   const points = [];
   let segment = 1;
   for (let i = 0; i < sampleCount; i++) {
@@ -507,7 +510,8 @@ export class WorldRouteSearch {
     }
     for (const point of points) finitePoint(point, 'Route polyline point');
     const coreIndex = regionIndex(regionId);
-    const result = samplePolyline(data, points, coreIndex);
+    const sampleSpacing = arguments[1]?.sampleSpacingMeters ?? data.config.routeSampleSpacingMeters;
+    const result = samplePolyline(data, points, coreIndex, sampleSpacing);
     return Object.freeze({
       points: result.points,
       lengthMeters: result.lengthMeters,
