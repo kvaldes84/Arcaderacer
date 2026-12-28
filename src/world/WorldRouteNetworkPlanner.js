@@ -254,6 +254,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
               details: Object.freeze({ ...(error.details || {}) }),
               expandedNodes: failedExpansions
             }));
+            if (error.code === 'NO_FEASIBLE_CORRIDOR' || error.code === 'NO_VALID_PORTAL_NODE') break;
           }
         }
         if (!corridor) {
