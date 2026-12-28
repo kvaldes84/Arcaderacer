@@ -1,5 +1,5 @@
 import { deriveWorldSeed } from './WorldSeed.js';
-import { normalizedWorldPoint, validateWorldBounds } from './WorldCoordinates.js';
+import { validateWorldBounds } from './WorldCoordinates.js';
 import { WORLD_REGION_IDS } from './ProceduralWorldGenerator.js';
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
@@ -73,15 +73,6 @@ function coastUAtV(points, v) {
   return points[points.length - 1].u;
 }
 
-function getRegionMap(world) {
-  if (!world._regionMap) {
-    const map = Object.create(null);
-    for (const region of world.regions) map[region.id] = region;
-    Object.defineProperty(world, '_regionMap', { value: map, enumerable: false });
-  }
-  return world._regionMap;
-}
-
 export class WorldFieldSampler {
   constructor(world) {
     if (!world || !Number.isInteger(world.schemaVersion) || !Array.isArray(world.regions)) {
@@ -100,8 +91,8 @@ export class WorldFieldSampler {
   }
 
   sampleElevation(x, z) {
-    const normalized = normalizedWorldPoint(x, z, this.bounds);
-    const u = normalized.u, v = normalized.v;
+    const u = (x - this.bounds.minX) / this.bounds.width;
+    const v = (z - this.bounds.minZ) / this.bounds.height;
     const coastU = coastUAtV(this.world.coastline.points, v);
     const coastX = this.bounds.minX + coastU * this.bounds.width;
     const land = smoothstep((x - coastX) / (this.bounds.width * 0.014) + 0.5);
@@ -113,7 +104,8 @@ export class WorldFieldSampler {
     const detail = fractalNoise(u * 18, v * 18, this.noiseSeeds.detail, 3);
     const lowland = 12 + broad * 72 + (detail - 0.5) * 18;
     const aridRelief = desertInfluence * (24 + broad * 55);
-    const mountainRelief = mountainInfluence * (1650 + broad * 340 + (detail - 0.5) * 95);
+    const snowPeakInfluence = ellipseWeight(x, z, this.regionMap.snow.footprint);
+    const mountainRelief = mountainInfluence * (1650 + broad * 340 + (detail - 0.5) * 95) + snowPeakInfluence * 420;
     const urbanPlain = cityInfluence * 22;
     const landElevation = Math.max(0, lowland + aridRelief + mountainRelief - urbanPlain);
     return land < 0.5 ? -18 - (0.5 - land) * 35 : landElevation;
@@ -121,8 +113,8 @@ export class WorldFieldSampler {
 
   sample(x, z, out = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('World field coordinates must be finite.');
-    const normalized = normalizedWorldPoint(x, z, this.bounds);
-    const u = normalized.u, v = normalized.v;
+    const u = (x - this.bounds.minX) / this.bounds.width;
+    const v = (z - this.bounds.minZ) / this.bounds.height;
     const coastU = coastUAtV(this.world.coastline.points, v);
     const coastX = this.bounds.minX + coastU * this.bounds.width;
     const signedCoastDistance = x - coastX;
@@ -223,14 +215,13 @@ export class WorldFieldSampler {
   }
 }
 
+const samplerCache = new WeakMap();
+
 export function sampleWorldFields(world, x, z, out = {}) {
-  if (!out._worldFieldSampler || out._worldFieldSampler.world !== world) {
-    Object.defineProperty(out, '_worldFieldSampler', {
-      value: new WorldFieldSampler(world),
-      writable: true,
-      configurable: true,
-      enumerable: false
-    });
+  let sampler = samplerCache.get(world);
+  if (!sampler) {
+    sampler = new WorldFieldSampler(world);
+    samplerCache.set(world, sampler);
   }
-  return out._worldFieldSampler.sample(x, z, out);
+  return sampler.sample(x, z, out);
 }
