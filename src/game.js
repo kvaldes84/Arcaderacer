@@ -212,6 +212,7 @@ export class Game {
 
   setSelectedEnvironment(index) {
     clearRoadPatternPath();
+    this.track.clearGeographicJourney();
     const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
       ? index : 0;
     this.selectedEnvironmentIndex = next;
@@ -311,6 +312,7 @@ export class Game {
   }
 
   beginHeat(heat) {
+    this.track.clearGeographicJourney();
     this.heatNumber = heat;
     const environmentIndex = this.cupEnvironmentIndices?.[heat - 1];
     if (!Number.isInteger(environmentIndex)) {
@@ -720,6 +722,7 @@ export class Game {
     // Bump & Jump keeps its dedicated road and hazard systems; Forest may activate
     // its separate mountain elevation provider without using Cup/Endless patterns.
     clearRoadPatternPath();
+    this.track.clearGeographicJourney();
     this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
