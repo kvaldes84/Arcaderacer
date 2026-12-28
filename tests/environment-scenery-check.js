@@ -267,9 +267,23 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     (sidewalkMatrix.elements[13] - cityRoadPoint.y) * cityLateral[1] +
     (sidewalkMatrix.elements[14] - cityRoadPoint.z) * cityLateral[2]
   );
+  const side = sideIndex === 0 ? -1 : 1;
+  const expectedSidewalkOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.6;
+  const sidewalkPoint = scenery.getRoadPoint(firstCityBlockZ, side * expectedSidewalkOffset);
+  const sidewalkUp = new THREE.Vector3(
+    sidewalkMatrix.elements[4], sidewalkMatrix.elements[5], sidewalkMatrix.elements[6]
+  ).normalize();
   assert.ok(Math.abs(sidewalkWidth - 3.2) < 1e-3 &&
-    Math.abs(sidewalkOffset - (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.6)) < 1e-3,
+    Math.abs(sidewalkOffset - expectedSidewalkOffset) < 1e-3,
     'sidewalk strips fill the planned road-to-building frontage setback');
+  assert.ok(sidewalkUp.dot(new THREE.Vector3(
+    sidewalkPoint.upX, sidewalkPoint.upY, sidewalkPoint.upZ
+  )) > .9999,
+    'city sidewalks inherit the full banked road-surface orientation');
+  assert.ok(Math.abs(sidewalkMatrix.elements[12] - (sidewalkPoint.x + sidewalkPoint.upX * .09)) < 1e-3 &&
+    Math.abs(sidewalkMatrix.elements[13] - (sidewalkPoint.y + sidewalkPoint.upY * .09)) < 1e-3 &&
+    Math.abs(sidewalkMatrix.elements[14] - (sidewalkPoint.z + sidewalkPoint.upZ * .09)) < 1e-3,
+    'city sidewalks are lifted along the local road-up axis');
 }
 const nextBlock = city.cityBlocks.props[1];
 const nextFamily = city.cityBlocks.familyMeshes[nextBlock.familyIndices[0]];
