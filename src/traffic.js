@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth } from './config.js';
 import { createTrafficVehicle, animateCar } from './vehicles.js';
-import { roadX, sampleRoadFrame, sampleRoadPoint } from './track.js';
+import { roadX, sampleRoadFrame } from './track.js';
+import { createRoadFrameTransformScratch, setObjectOnRoadFrame } from './world/RoadFrameTransform.js';
 import { Physics } from './physics.js';
 import { NpcDriver } from './ai/NpcDriver.js';
 
@@ -32,7 +33,7 @@ export class Traffic {
     };
     this.contactAt = new Map();
     this.roadFrameScratch = {};
-    this.roadPointScratch = {};
+    this.roadTransformScratch = createRoadFrameTransformScratch();
 
     for (let i = 0; i < CONFIG.TRAFFIC.COUNT; i++) {
       const vehicleSpec = getTrafficVehicleSpec(i);
@@ -228,13 +229,10 @@ export class Traffic {
       }
 
       const frame = sampleRoadFrame(car.z, this.roadFrameScratch);
-      const point = sampleRoadPoint(car.z, car.lane, car.model.userData.rootGroundOffset, this.roadPointScratch);
-      car.model.position.set(point.x, point.y, point.z);
-      car.model.rotation.set(
-        -Math.atan(frame.grade),
-        frame.heading + car.physics.steer * 0.07 + car.physics.spin * 0.08,
-        frame.bankRadians,
-        'YXZ'
+      setObjectOnRoadFrame(
+        car.model, frame, car.lane, car.model.userData.rootGroundOffset,
+        car.physics.steer * 0.07 + car.physics.spin * 0.08, 0,
+        this.roadTransformScratch
       );
       animateCar(car.model, car.speed, car.physics.steer, dt);
     }
@@ -250,13 +248,11 @@ export class Traffic {
       }
       model.visible = true;
       const frame = sampleRoadFrame(record.z, this.roadFrameScratch);
-      const point = sampleRoadPoint(record.z, record.lane, model.userData.rootGroundOffset, this.roadPointScratch);
-      model.position.set(point.x, point.y, point.z);
-      model.rotation.set(
-        -Math.atan(frame.grade),
-        frame.heading + (record.physics?.steer || 0) * 0.07 + (record.physics?.spin || 0) * 0.08,
-        frame.bankRadians,
-        'YXZ'
+      setObjectOnRoadFrame(
+        model, frame, record.lane, model.userData.rootGroundOffset,
+        (record.physics?.steer || 0) * 0.07 + (record.physics?.spin || 0) * 0.08,
+        0,
+        this.roadTransformScratch
       );
       animateCar(model, record.speed, record.physics?.steer || 0, dt);
     }
