@@ -69,6 +69,7 @@ export class LegacyRoadFrameSampler {
     const curvature = headingDelta / Math.max(this.sampleStep, stationSpan * 0.5);
 
     out.distance = station;
+    out.pathDistance = station;
     out.x = this.center.x;
     out.y = this.center.y;
     out.z = this.center.z;
