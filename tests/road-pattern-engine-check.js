@@ -19,7 +19,7 @@ import {
   ROAD_EXPERIENCE_PROFILES
 } from '../src/road/RoadExperienceCatalog.js';
 import { activateRoadPatternPath, clearRoadPatternPath } from '../src/road/RoadPatternPath.js';
-import { roadX, roadXBase, roadY, roadYBase, setBumpJumpRoadPathZones } from '../src/track.js';
+import { roadX, roadXBase, roadY, roadYBase, sampleRoadFrame, sampleRoadPoint, setBumpJumpRoadPathZones } from '../src/track.js';
 
 function sampleSequence(seed, environmentIndex, end = 18000, experienceProfiles = {}) {
   const engine = new RoadPatternEngine({ seed, environmentIndex, experienceProfiles });
@@ -235,6 +235,15 @@ const forestCameraPath = activateRoadPatternPath({
 });
 assert.notEqual(roadX(700), baseX, 'active pattern path supplies horizontal coordinates');
 assert.notEqual(roadY(700), baseY, 'active pattern path supplies elevation coordinates');
+const adaptedFrame = sampleRoadFrame(700);
+assert.equal(adaptedFrame.distance, 700);
+assert.ok([adaptedFrame.tangentX, adaptedFrame.tangentY, adaptedFrame.tangentZ,
+  adaptedFrame.lateralX, adaptedFrame.lateralY, adaptedFrame.lateralZ,
+  adaptedFrame.upX, adaptedFrame.upY, adaptedFrame.upZ].every(Number.isFinite),
+  'RoadPatternEngine coordinates adapt into a finite 3D road frame');
+const adaptedPoint = sampleRoadPoint(700, 4, 1.2);
+assert.ok(Number.isFinite(adaptedPoint.x + adaptedPoint.y + adaptedPoint.z),
+  'the legacy pattern provider supports frame-relative road points');
 
 let steepCameraDistance = null;
 for (let distance = 520; distance < 4300; distance += ROAD_PATTERN_STEP) {
@@ -255,17 +264,18 @@ const cameraSpeed = CONFIG.CAR.MAX_SPEED;
 const currentRoadY = roadY(steepCameraDistance);
 const aheadRoadY = roadY(steepCameraDistance + CONFIG.CAMERA.LOOK_AHEAD);
 const expectedLead = THREE.MathUtils.clamp(aheadRoadY - currentRoadY, -8, 8) * 0.35;
-const localGrade = (roadY(steepCameraDistance + 8) -
-  roadY(steepCameraDistance - 8)) / 16;
-const expectedDamping = 4 + Math.min(2, Math.abs(localGrade) * 10);
+const currentFrame = sampleRoadFrame(steepCameraDistance);
+const cameraFrame = sampleRoadFrame(Math.max(0, steepCameraDistance - CONFIG.CAMERA.DISTANCE));
+const targetFrame = sampleRoadFrame(steepCameraDistance + CONFIG.CAMERA.LOOK_AHEAD);
+const expectedDamping = 4 + Math.min(2, Math.abs(currentFrame.grade) * 10);
 const expectedCameraY = THREE.MathUtils.damp(
   chase.normalPosition.y,
-  currentRoadY + CONFIG.CAMERA.HEIGHT + 0.5,
+  cameraFrame.y + cameraFrame.upY * (CONFIG.CAMERA.HEIGHT + 0.5),
   expectedDamping,
   cameraDt
 );
 chase.update(cameraDt, steepCameraDistance, 0, 0, cameraSpeed);
-assert.ok(Math.abs(chase.normalTarget.y - (currentRoadY + 2 + expectedLead)) < 1e-6,
+assert.ok(Math.abs(chase.normalTarget.y - (targetFrame.y + targetFrame.upY * (2 + expectedLead))) < 1e-6,
   'Forest mountain camera anticipates the actual elevation at its look-ahead point');
 assert.ok(Math.abs(chase.normalPosition.y - expectedCameraY) < 1e-6,
   'Forest mountain camera increases vertical damping in proportion to road grade');
@@ -274,7 +284,8 @@ assert.ok(chase.isForestMountainExperienceActive(steepCameraDistance),
 
 clearRoadPatternPath();
 chase.update(cameraDt, steepCameraDistance, 0, 0, cameraSpeed);
-assert.equal(chase.normalTarget.y, roadYBase(steepCameraDistance) + 2,
+const legacyTargetFrame = sampleRoadFrame(steepCameraDistance + CONFIG.CAMERA.LOOK_AHEAD);
+assert.equal(chase.normalTarget.y, legacyTargetFrame.y + legacyTargetFrame.upY * 2,
   'legacy camera look target is retained when the mountain experience is inactive');
 assert.equal(chase.isForestMountainExperienceActive(steepCameraDistance), false,
   'Bump & Jump and non-profile sessions do not activate mountain camera behavior');
