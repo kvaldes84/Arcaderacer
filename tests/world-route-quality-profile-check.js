@@ -29,7 +29,25 @@ const config = createWorldRoutePlannerConfig({
 });
 
 const network = planWorldRouteNetwork({ world, config, routeSeed: 87231 });
-const loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: 87231 });
+let loop;
+try {
+  loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: 87231 });
+} catch (error) {
+  const failures = (error.details?.failures || []).map(failure => ({
+    order: failure.order ?? failure.details?.regionOrder ?? null,
+    code: failure.code,
+    message: failure.message,
+    intersectionAudit: failure.details?.intersectionAudit ?? null,
+    coreSections: failure.details?.coreSections ?? null,
+    connectorSections: failure.details?.connectorSections ?? null
+  }));
+  console.log('world route strict profile rejected: ' + JSON.stringify({
+    code: error.code,
+    message: error.message,
+    failures
+  }));
+  throw error;
+}
 const corridorSearches = [
   ...Object.values(network.coreCorridors).map(entry => entry.corridor.search),
   ...Object.values(network.connectorsByPair).map(corridor => corridor.search)
