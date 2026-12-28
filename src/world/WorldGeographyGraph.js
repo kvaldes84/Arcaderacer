@@ -3,7 +3,7 @@ import { WORLD_REGION_IDS } from './WorldSchema.js';
 
 export const WORLD_GEOGRAPHY_GRAPH_VERSION = 1;
 
-const connection = (id, from, to, forwardVia, forwardIntent, reverseIntent) => Object.freeze({
+const connection = (id, from, to, forwardVia, forwardIntent, reverseIntent, reverseVia = [...forwardVia].reverse()) => Object.freeze({
   id,
   from,
   to,
@@ -13,7 +13,7 @@ const connection = (id, from, to, forwardVia, forwardIntent, reverseIntent) => O
       ...forwardIntent
     }),
     reverse: Object.freeze({
-      via: Object.freeze([...forwardVia].reverse()),
+      via: Object.freeze([...reverseVia]),
       ...reverseIntent
     })
   })
@@ -35,7 +35,8 @@ export const WORLD_GEOGRAPHIC_CONNECTIONS = Object.freeze([
   connection('coast-snow', 'coast', 'snow',
     ['warm-lowlands', 'rural-uplands', 'mountain-forest', 'alpine-transition', 'alpine-pass'],
     { landformIntent: 'coastal-plain-to-alpine-pass', elevationTrend: 'sustained-ascent', climateTrend: 'colder-and-snowier' },
-    { landformIntent: 'alpine-pass-to-coastal-plain', elevationTrend: 'long-descent', climateTrend: 'warmer-and-wetter' }),
+    { landformIntent: 'alpine-pass-to-coastal-plain', elevationTrend: 'long-descent', climateTrend: 'warmer-and-wetter' },
+    ['alpine-pass', 'alpine-transition', 'mountain-descent', 'rural-uplands', 'warm-lowlands']),
   connection('city-desert', 'city', 'desert',
     ['industrial-outskirts', 'rural-countryside', 'dry-grassland', 'arid-upland'],
     { landformIntent: 'urban-fringe-to-southern-desert', elevationTrend: 'lowland-to-open-upland', climateTrend: 'warmer-and-drier' },
@@ -47,19 +48,22 @@ export const WORLD_GEOGRAPHIC_CONNECTIONS = Object.freeze([
   connection('city-snow', 'city', 'snow',
     ['industrial-outskirts', 'rural-uplands', 'mountain-forest', 'alpine-transition'],
     { landformIntent: 'urban-basin-to-alpine-ascent', elevationTrend: 'sustained-ascent', climateTrend: 'colder-and-snowier' },
-    { landformIntent: 'alpine-descent-to-urban-basin', elevationTrend: 'sustained-descent', climateTrend: 'warmer-and-managed' }),
+    { landformIntent: 'alpine-descent-to-urban-basin', elevationTrend: 'sustained-descent', climateTrend: 'warmer-and-managed' },
+    ['alpine-transition', 'mountain-descent', 'rural-uplands', 'industrial-outskirts']),
   connection('desert-forest', 'desert', 'forest',
     ['arid-upland', 'dry-grassland', 'open-upland', 'dry-foothills', 'wooded-foothills'],
     { landformIntent: 'southern-arid-upland-to-wooded-foothills', elevationTrend: 'rolling-ascent', climateTrend: 'cooler-and-wetter' },
     { landformIntent: 'wooded-foothills-to-southern-arid-upland', elevationTrend: 'rolling-descent', climateTrend: 'warmer-and-drier' }),
   connection('desert-snow', 'desert', 'snow',
-    ['arid-upland', 'dry-foothills', 'mountain-descent', 'mountain-forest', 'alpine-transition'],
+    ['arid-upland', 'dry-foothills', 'mountain-forest', 'alpine-transition'],
     { landformIntent: 'southern-desert-to-alpine-highland', elevationTrend: 'long-ascent', climateTrend: 'colder-and-snowier' },
-    { landformIntent: 'alpine-highland-to-southern-desert', elevationTrend: 'long-descent', climateTrend: 'warmer-and-drier' }),
+    { landformIntent: 'alpine-highland-to-southern-desert', elevationTrend: 'long-descent', climateTrend: 'warmer-and-drier' },
+    ['alpine-transition', 'mountain-descent', 'mountain-forest', 'dry-foothills', 'arid-upland']),
   connection('forest-snow', 'forest', 'snow',
     ['forest-mountain-edge', 'mountain-forest', 'alpine-transition', 'alpine-pass'],
     { landformIntent: 'forested-mountain-ascent-to-alpine-pass', elevationTrend: 'mountain-ascent', climateTrend: 'colder-and-snowier' },
-    { landformIntent: 'alpine-pass-descent-through-montane-forest', elevationTrend: 'mountain-descent', climateTrend: 'warmer-and-wetter' })
+    { landformIntent: 'alpine-pass-descent-through-montane-forest', elevationTrend: 'mountain-descent', climateTrend: 'warmer-and-wetter' },
+    ['alpine-pass', 'alpine-transition', 'mountain-descent', 'mountain-forest', 'forest-mountain-edge'])
 ]);
 
 export function getWorldGeographicConnection(from, to) {
