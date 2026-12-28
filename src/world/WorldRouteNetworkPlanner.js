@@ -453,7 +453,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           id: 'connector:' + id,
           points: selected.points
         })));
-        const avoidanceIndex = createWorldRouteAvoidanceIndex(existingRoutePaths, {
+        let avoidancePaths = existingRoutePaths;
+        let avoidanceIndex = createWorldRouteAvoidanceIndex(avoidancePaths, {
           cellSizeMeters: auditCellSizeMeters,
           minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
         });
@@ -526,6 +527,31 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             break;
           }
           topologyRejectedExpandedNodes += candidate.search.totalExpandedNodes;
+          // A retry must explore different geography, not repeat the same
+          // deterministic A* optimum with only a different neighbor-order seed.
+          // Treat each rejected candidate as a temporary road corridor so the
+          // next attempt must find a spatially distinct alternative.
+          avoidancePaths = [
+            ...avoidancePaths,
+            {
+              id: 'rejected-endless-connector:' + pairId + ':' + attempt,
+              points: candidate.points,
+              allowStartJoin: {
+                candidatePoint: end,
+                pathDistanceMeters: joinExclusionMeters,
+                candidateRadiusMeters: joinExclusionMeters
+              },
+              allowEndJoin: {
+                candidatePoint: start,
+                pathDistanceMeters: joinExclusionMeters,
+                candidateRadiusMeters: joinExclusionMeters
+              }
+            }
+          ];
+          avoidanceIndex = createWorldRouteAvoidanceIndex(avoidancePaths, {
+            cellSizeMeters: auditCellSizeMeters,
+            minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
+          });
           topologyAttempts.push(Object.freeze({
             attempt,
             routeSeed,
