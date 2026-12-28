@@ -37,7 +37,7 @@ All modes must consume the shared world-generation foundation. They retain separ
 5. **Determinism.** A world seed and stable content IDs reproduce the same world and routes. Separate deterministic sub-seeds allow controlled variation without changing unrelated systems.
 6. **Shared foundations, isolated mode behavior.** Cup, Endless and Bump & Jump use the same world and route contracts but retain their own rules, hazard systems, scoring and pacing.
 7. **No unnecessary open-world rendering.** The macro world is lightweight data. Detailed geometry and instances are streamed only around and ahead of the player.
-8. **No conventional fixed-track conversion.** Preserve the established procedural racing identity. Do not introduce player-choice forks, laps or fixed handcrafted courses as a side effect.
+8. **No conventional fixed-track conversion.** Preserve the procedural racing identity. Endless specifically uses a generated closed-loop route through the persistent world, with monotonically increasing simulation distance and no finish, forced stop, teleport, lap reset or mandatory lap presentation. Do not introduce player-choice forks or fixed handcrafted courses.
 9. **No handling redesign.** Vehicle physics and collision behavior remain unchanged unless a separately approved requirement makes a narrow adaptation unavoidable.
 10. **Evidence-based completion.** Code, automated tests, browser checks and live visual acceptance are distinct gates. Never claim visual acceptance from automated checks.
 
@@ -135,19 +135,17 @@ It considers:
 
 Macro route decisions determine where the road travels geographically. Local road-pattern building blocks determine the driving rhythm within those constraints. Local road patterns must not override geography or create impossible terrain intersections.
 
-### 4.3 Endless continuity
+### 4.3 Endless closed-loop continuity
 
-Endless must remain continuous and procedural. The route cannot become a finite conventional circuit merely because the world has a map.
-
-The architecture must support deterministic route continuation and geographic expansion at world boundaries. The implementation design must choose and justify the most efficient strategy after examining the actual coordinate and streaming systems: for example, an expanding sequence of connected macro-world cells with a persistent world descriptor, or another approach that preserves the sense of a coherent world. Do not fake continuity by teleporting the player, resetting the scenery, or swapping a complete environment package.
+Endless uses a generated, continuous closed-loop road route through the persistent geographic world. This supersedes the earlier no-loop constraint for Endless. The world route must visit all required geographic identities through valid connectors and close seamlessly at its origin. Simulation route station remains monotonically increasing; only world-space sampling is periodic over the generated loop length. The loop has no finish, forced stop, teleport, route-station reset, lap reset or mandatory lap presentation. The route must be sufficiently long and varied to avoid a short repetitive circuit. Its circumference is selected from gameplay variety, environmental visibility, camera range, performance and repetition tolerance—not guessed in advance. Stable landmarks remain anchored to the world; deterministic route/traffic encounter variation may use the loop index without moving the geography. Repeated traversal must not accumulate coordinate drift, leak pooled objects or reset scoring/difficulty progression.
 
 ### 4.4 Route generation modes
 
 The shared route provider supports constraints, not duplicated road engines:
 
-- Cup: deterministic event/heat seeds and current Cup selection/progression rules retained. A heat route is generated through the shared world with an authored region/route intent appropriate to the selected heat.
-- Endless: continuously extendable route through the generated world and valid region graph; no fixed laps or player-choice forks.
-- Bump & Jump: uses the shared world and route coordinate foundations while retaining its specialized road pieces, hazards, enemy logic, jump rules and collision behavior. Its route may be constrained to the selected environment/region where needed.
+- Cup: deterministic event/heat seeds and the current three-heat, five-racer elimination and cumulative-scoring rules are retained. Three distinct environment/region intents remain selected for the Cup provisionally, one per heat. The heat remains in its selected region while elimination is active; the heat-winner/heatEnd lifecycle governs advancement toward the next heat's geographic route intent. The transition must use the shared spatial world system, not a fixed-environment package swap. Exact transition presentation timing is pending user confirmation.
+- Endless: one generated closed-loop route through the persistent world and valid region graph; simulation distance continues monotonically over repeated circuits, with no finish or lap reset.
+- Bump & Jump: uses the shared world and route coordinate foundations while retaining its specialized road pieces, hazards, enemy logic, jump rules and collision behavior. Its route may be constrained to a selected environment/region where needed.
 
 A shared world does not require all modes to use identical route lengths, pattern weights, road pieces or pacing.
 
@@ -175,8 +173,8 @@ Environmental appearance is derived from geography, altitude, climate and local 
 
 The world generator and route frame are shared services. Game modes are consumers through explicit adapters.
 
-- Preserve Cup scoring, elimination, heat flow, selected-environment rules and deterministic restart behavior unless the user separately approves a gameplay change.
-- Preserve Endless distance progression and uninterrupted forward play.
+- Preserve Cup scoring, elimination, heat flow, three distinct environment selections across its three heats (provisional), and deterministic restart behavior. Use the shared world transition capability at the heat-winner lifecycle boundary; do not change marker timing or winner logic.
+- Preserve Endless distance progression and uninterrupted forward play on a generated closed-loop world route. Route station never resets when the world-space path closes.
 - Preserve Bump & Jump hazards, enemies, semi behavior, jump, destruction, scoring and its specialized road-piece behavior.
 - Preserve vehicle physics, collision envelopes and input behavior.
 - Keep mode-specific reset/start/return paths deterministic and clear world/route state correctly.
@@ -251,8 +249,8 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 **Gate:** coherent visual journey without crossfade shortcuts, visible seams, floating objects or unbounded allocation.
 
 ### Stage 6 — Shared game-mode adapters
-- Integrate Cup with deterministic world and route seeds while preserving its approved heat flow and gameplay.
-- Integrate Endless with persistent world identity and continuous route extension.
+- Integrate Cup with deterministic world and route seeds, preserving the three-heat elimination lifecycle and adding shared spatial heat-to-heat geographic progression.
+- Integrate Endless with a generated closed-loop route, persistent world identity and seamless repeated traversal.
 - Integrate Bump & Jump with the shared world and route frame while preserving its specialized road and gameplay systems.
 - Audit start, restart, heat advance, pause, return-to-menu and mode switching.
 - Add explicit mode-isolation and deterministic reset tests.
@@ -333,7 +331,11 @@ The framework is not complete until all are true:
 - PR #203 is open, draft and unmerged. Its Coast → Desert implementation failed the user's live visual acceptance and is not approved for reuse as the solution.
 - The existing world foundation and its tests are useful candidates for retention after review, not a reason to preserve a distance-based architecture.
 
-## 10. Scope and change control
+## 10. Stage 1 mode architecture addendum
+
+The detailed verified Cup lifecycle, Endless closed-loop route contract, shared-vs-mode-specific transition responsibilities, source inventory and Cup transition timing question are recorded in `PROCEDURAL_WORLD_STAGE_1_MODE_ARCHITECTURE.md`. That addendum is part of this master specification. The exact player-facing timing of the Cup heat-to-heat geographic connector remains a required Stage 1 product decision and must not be silently assumed during implementation.
+
+## 11. Scope and change control
 
 This is a substantial architecture evolution, but it is not authorization to redesign unrelated gameplay. Preserve current vehicles, physics, race scoring, controls, UI, audio, leaderboards and progression unless a narrow integration change is essential and documented.
 
