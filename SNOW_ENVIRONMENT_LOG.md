@@ -60,3 +60,14 @@ No road generation, road geometry, road patterns, terrain elevation, physics, ve
 - No traction, braking, vehicle physics, scoring, traffic, hazard behavior, game-mode rules, road generation, leaderboard, or Cloudflare behavior is changed.
 - Automated checks cover bounded pools, finite weather state, regional exposure, snowbank ground contact and barrier clearance, deterministic reset, recycling, road realignment, and Bump & Jump road-surface visibility around hazards.
 - Live visual acceptance remains required for particle appearance, road readability, plow-bank shape, and real-device performance.
+
+
+### Snow weather and road treatment release
+- Pull request #199 merged by squash.
+- Merge commit: b841f6d6c3eaf06fd133b18f55ed74fa5fbd8f1d.
+- Final implementation uses 88 reusable ground-level snow streaks and 180 fine airborne particles. Per-frame road samples reuse caller-owned vectors, and regional wind exposure is sampled without allocating full scenery profiles.
+- Roadside plow banks use a 320-instance two-sided pool, tapered irregular profiles, darker compressed bases, bright upper snow, deterministic placement, and a 0.38 m clearance beyond the barrier.
+- Snow road treatment uses the existing 12-segment road lifecycle, four lane-aligned cleared tire paths, stronger edge accumulation, and exact road-opening/replacement cutout handling.
+- Source validation run 52195751263 passed.
+- Full app/game regression and real-browser smoke run 52195751276 passed. Browser smoke confirmed renderer initialization and Cup, Endless, and Bump & Jump launch without uncaught runtime errors.
+- Live visual acceptance remains required for the actual Snow weather appearance, road readability, and target-device performance.
