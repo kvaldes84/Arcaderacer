@@ -4,6 +4,7 @@ import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.j
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
 import { planWorldRouteNetwork } from '../src/world/WorldRouteNetworkPlanner.js';
 import { assembleWorldEndlessLoop } from '../src/world/WorldRouteLoopAssembler.js';
+import { measureWorldRouteSelfIntersections } from '../src/world/WorldRouteQualityAudit.js';
 
 const world = generateWorldDescriptor({
   seed: 87231,
@@ -41,10 +42,22 @@ try {
     coreSections: failure.details?.coreSections ?? null,
     connectorSections: failure.details?.connectorSections ?? null
   }));
+  const corridorAudits = {
+    cores: Object.fromEntries(Object.entries(network.coreCorridors).map(([id, value]) => [
+      id, measureWorldRouteSelfIntersections(value.corridor.points, { closedLoop: false })
+    ])),
+    connectors: Object.fromEntries(Object.entries(network.connectorsByPair).map(([id, value]) => [
+      id, {
+        audit: measureWorldRouteSelfIntersections(value.points, { closedLoop: false }),
+        viaIntentAffinity: value.search.viaIntentAffinity
+      }
+    ]))
+  };
   console.log('world route strict profile rejected: ' + JSON.stringify({
     code: error.code,
     message: error.message,
-    failures
+    failures,
+    corridorAudits
   }));
   throw error;
 }
