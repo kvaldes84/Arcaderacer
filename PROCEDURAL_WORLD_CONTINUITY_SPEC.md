@@ -1,5 +1,7 @@
 # Procedural World & Geographic Continuity
-## Architecture specification — Endless first
+## Historical architecture specification — Endless first
+
+> **Status and scope notice (December 2026):** This is a historical specification for the earlier Endless-first geographic-transition vertical slice. Its X/Z-only frame, distance-cycle WorldPlan and Endless-only integration scope are not the target architecture for the current global procedural-world initiative. The current authority is PROCEDURAL_WORLD_FRAMEWORK_MASTER_PLAN.md and its Stage 1 specifications, especially PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md. Retain this document as historical implementation context and a record of reusable work; do not treat conflicting mode scope or coordinate details here as current requirements.
 
 ## Product objective
 
