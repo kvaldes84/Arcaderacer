@@ -7,7 +7,7 @@ const world = generateWorldDescriptor({
   seed: 87231,
   bounds: { minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 }
 });
-const portalInsetCandidates = [0.6, 0.7, 0.8, 0.9];
+const portalInsetCandidates = [0.6, 0.7, 0.8, 0.85];
 const outcomes = [];
 for (const corePortalInsetFraction of portalInsetCandidates) {
   const config = createWorldRoutePlannerConfig({
