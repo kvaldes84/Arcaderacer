@@ -11,26 +11,6 @@ function withinSegmentBounds(a, b, point) {
     point.z <= Math.max(a.z, b.z) + EPSILON;
 }
 
-function sharedEndpoint(a, b, c, d) {
-  for (const point of [a, b]) {
-    if (withinSegmentBounds(c, d, point) &&
-        Math.hypot(point.x - c.x, point.z - c.z) <= EPSILON ||
-        withinSegmentBounds(c, d, point) &&
-        Math.hypot(point.x - d.x, point.z - d.z) <= EPSILON) {
-      return Object.freeze({ x: point.x, z: point.z });
-    }
-  }
-  for (const point of [c, d]) {
-    if (withinSegmentBounds(a, b, point) &&
-        Math.hypot(point.x - a.x, point.z - a.z) <= EPSILON ||
-        withinSegmentBounds(a, b, point) &&
-        Math.hypot(point.x - b.x, point.z - b.z) <= EPSILON) {
-      return Object.freeze({ x: point.x, z: point.z });
-    }
-  }
-  return null;
-}
-
 function classifySegmentIntersection(a, b, c, d) {
   const o1 = orientation(a, b, c);
   const o2 = orientation(a, b, d);
