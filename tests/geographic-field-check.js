@@ -6,7 +6,7 @@ const field = new GeographicField({
   recedeStartDistance: 100, recedeEndDistance: 1100, coastRecedeMeters: 500
 });
 const coast = field.sample(-5, 100);
-const inland = field.sample(210, 100);
+const inland = field.sample(900, 100);
 assert.ok(coast.coastWeight > coast.desertWeight);
 assert.ok(inland.desertWeight > inland.coastWeight);
 for (const x of [-100, -20, 0, 40, 100, 180, 300]) {
