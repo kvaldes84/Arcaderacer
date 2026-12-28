@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { fitWorldRoadVerticalAlignment } from '../src/world/WorldRoadVerticalAlignment.js';
+
+const openTerrain = [
+  { x: 0, y: 0, z: 0, station: 0 },
+  { x: 0, y: 10, z: 100, station: 100 },
+  { x: 0, y: 30, z: 200, station: 200 },
+  { x: 0, y: 40, z: 300, station: 300 },
+  { x: 0, y: 20, z: 400, station: 400 }
+];
+const open = fitWorldRoadVerticalAlignment(openTerrain, {
+  maximumSustainedGrade: 0.08,
+  maximumVerticalDeviationMeters: 12
+});
+assert.equal(open.points[0].y, openTerrain[0].y);
+assert.equal(open.points.at(-1).y, openTerrain.at(-1).y);
+assert.ok(open.metrics.maximumAbsoluteGrade <= 0.080001);
+assert.ok(open.metrics.maximumVerticalDeviationMeters <= 12);
+assert.ok(open.points.every(point =>
+  Number.isFinite(point.terrainElevationMeters) &&
+  Number.isFinite(point.cutFillMeters)
+));
+assert.equal(open.metrics.verticalAlignmentMethod, 'terrain-smoothed-grade-limited-v1');
+
+const closedTerrain = [
+  { x: 0, y: 0, z: 0, station: 0 },
+  { x: 100, y: 20, z: 0, station: 100 },
+  { x: 100, y: 0, z: 100, station: 200 },
+  { x: 0, y: -20, z: 100, station: 300 },
+  { x: 0, y: 0, z: 0, station: 400 }
+];
+const closed = fitWorldRoadVerticalAlignment(closedTerrain, {
+  maximumSustainedGrade: 0.08,
+  maximumVerticalDeviationMeters: 15,
+  closedLoop: true
+});
+assert.equal(closed.points[0].y, closed.points.at(-1).y);
+assert.ok(closed.metrics.maximumAbsoluteGrade <= 0.080001);
+assert.ok(closed.metrics.maximumVerticalDeviationMeters <= 15);
+assert.ok(closed.points.at(-1).station === 400);
+
+assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
+  maximumSustainedGrade: 0.02,
+  maximumVerticalDeviationMeters: 12
+}), /fixed portal elevations/);
+assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
+  maximumSustainedGrade: 0.08,
+  maximumVerticalDeviationMeters: 1
+}), /cut\/fill envelope/);
+assert.throws(() => fitWorldRoadVerticalAlignment([
+  { x: 0, y: 0, z: 0, station: 0 },
+  { x: 0, y: 1, z: 0, station: 0 }
+], {
+  maximumSustainedGrade: 0.08,
+  maximumVerticalDeviationMeters: 12
+}), /increasing stations/);
+
+const repeated = fitWorldRoadVerticalAlignment(openTerrain, {
+  maximumSustainedGrade: 0.08,
+  maximumVerticalDeviationMeters: 12
+});
+assert.deepEqual(repeated.points, open.points);
+assert.deepEqual(repeated.metrics, open.metrics);
+
+console.log('world road vertical alignment checks passed.');
