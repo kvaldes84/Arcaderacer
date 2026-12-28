@@ -253,4 +253,4 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Stage 2 remains renderer-independent. No game mode, road, camera, vehicle, traffic, collision, scoring, HUD or audio behavior changed.
 - No production deployment, Cloudflare operation or merge.
 - Draft PR #204 remains open for staged integration; the live visual gate is still mandatory before the first rendered geographic slice is accepted.
-- Stage 3 — spatial macro road network and route planning — is now authorized and has not yet started.
+- Stage 3 — authoritative route-coordinate and terrain foundation — is authorized and now in progress. Macro geographic route planning remains Stage 4.
