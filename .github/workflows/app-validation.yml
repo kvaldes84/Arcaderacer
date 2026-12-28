@@ -17,7 +17,7 @@ jobs:
           node-version: 22
       - run: npm install
       - name: Check JavaScript syntax
-        run: find src tests electron -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
+        run: find src tests electron -type f \\( -name '*.js' -o -name '*.cjs' \\) -print0 | xargs -0 -n1 node --check
       - name: Run game and app-shell regression checks
         id: game_regression
         run: npm test
@@ -30,7 +30,17 @@ jobs:
         run: npm run test:browser
       - name: Run geographic route strict quality profile (Stage 4D)
         if: github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles')
-        run: npm run profile:route-quality
+        run: |
+          set -o pipefail
+          npm run profile:route-quality 2>&1 | tee route-quality-profile.log
+      - name: Preserve geographic route quality diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: route-quality-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: route-quality-profile.log
+          if-no-files-found: ignore
+          retention-days: 14
 
   route-multiseed:
     if: ${{ github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles') }}
@@ -44,4 +54,14 @@ jobs:
           node-version: 22
       - run: npm install
       - name: Run geographic route multi-seed diagnostics (Stage 4D)
-        run: npm run profile:route-multiseed
+        run: |
+          set -o pipefail
+          npm run profile:route-multiseed 2>&1 | tee route-multiseed-profile.log
+      - name: Preserve geographic route multi-seed diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: route-multiseed-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: route-multiseed-profile.log
+          if-no-files-found: ignore
+          retention-days: 14
