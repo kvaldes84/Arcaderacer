@@ -93,6 +93,12 @@ assert.throws(() => search.planCorridor({
 assert.throws(() => new WorldRouteSearch(world, {
   ...config, allowBridges: true
 }), /Bridge corridors are not enabled/);
+assert.throws(() => new WorldRouteSearch(world, {
+  ...config, minimumLandMask: undefined
+}), /Minimum land mask/);
+assert.throws(() => new WorldRouteSearch(world, {
+  ...config, plannerVersion: 999
+}), /Unsupported or missing world route planner version/);
 
 const restrictive = createWorldRoutePlannerConfig({
   planningCellSizeMeters: 500,
