@@ -198,9 +198,9 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 ### Stage 1 — Target architecture and acceptance specification
 **Status: IN PROGRESS.**
 
-- Complete dependency/consumer inventory for road geometry, player, camera, NPCs, traffic, pickups, effects, scenery, terrain, weather, collision and mode lifecycle.
-- Define world descriptor, geographic fields, region graph, persistent anchors, route-frame API, route planner, streaming, LOD and mode adapters.
-- Decide how Endless extends the world without a finite circuit or discontinuity.
+- Complete dependency/consumer inventory for road geometry, player, camera, NPCs, traffic, pickups, effects, scenery, terrain, weather, collision and mode lifecycle (see `PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md`).
+- Define world descriptor, geographic fields, region graph, persistent anchors, route-frame API, geographic route planner, closed-loop Endless route model, streaming, LOD and mode adapters.
+- Define the generated closed-loop Endless route, including world-space seam closure, monotonic route station, region coverage and repeated-traversal streaming.
 - Define world-seed and route-seed lifecycle, determinism/versioning and save/replay implications.
 - Define migration sequence, rollback strategy, performance budgets and automated/live acceptance criteria.
 - Explicitly identify systems retained, adapted and replaced.
@@ -232,7 +232,7 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 - Implement valid region-graph traversal and macro route intent.
 - Generate drivable routes through the world using terrain, elevation, curvature, sight-distance and gameplay constraints.
 - Integrate local road-pattern building blocks without allowing them to violate macro geography.
-- Implement deterministic route generation and continuous Endless route extension.
+- Implement deterministic route generation and the seamless closed-loop Endless route through the generated world.
 - Add route quality tests over many deterministic seeds.
 - Ensure routes visibly climb and descend the forest mountain and connect to the alpine region where the chosen route intends to do so.
 
@@ -294,7 +294,7 @@ The framework is not complete until all are true:
 - Road, markings, shoulders, barriers, scenery, vehicles, traffic, pickups, effects and camera share one authoritative route frame.
 - Road curvature, grade, width, normals and segment joins remain continuous.
 - Routes are deterministic for a fixed seed and meaningfully varied across seeds.
-- Endless has no finite track, lap, teleport, hard reset or abrupt world swap.
+- Endless uses a finite spatial loop through the generated world but has no finish, lap reset/UI, teleport or hard reset; simulation route station remains monotonic and world-space closure is seamless.
 
 ### Mode integrity
 - Cup, Endless and Bump & Jump all use the shared world-generation foundation.
