@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
 import {
+  calculateClothoidTangentSetback,
   fitCurvatureBoundedPolyline,
   WorldRouteGeometryError
 } from '../src/world/WorldRouteGeometry.js';
 
 const limit = 0.002;
+const fortyFiveDegreeSetback = calculateClothoidTangentSetback(Math.PI / 4, limit, 25);
+const ninetyDegreeSetback = calculateClothoidTangentSetback(Math.PI / 2, limit, 25);
+const oneHundredThirtyFiveDegreeSetback = calculateClothoidTangentSetback(3 * Math.PI / 4, limit, 25);
+assert.ok(fortyFiveDegreeSetback > 0);
+assert.ok(ninetyDegreeSetback > fortyFiveDegreeSetback);
+assert.ok(oneHundredThirtyFiveDegreeSetback > ninetyDegreeSetback);
+assert.equal(calculateClothoidTangentSetback(0, limit, 25), 0);
+assert.equal(calculateClothoidTangentSetback(Math.PI, limit, 25), Infinity);
 const straightInput = [
   { x: 0, z: 0 }, { x: 1000, z: 0 }, { x: 2000, z: 0 }
 ];
