@@ -596,6 +596,7 @@ export class WorldRouteSearch {
       intermediateRegions: Object.freeze([...intendedRegions]),
       points: aligned.points,
       lengthMeters: sampled.lengthMeters,
+      horizontalLengthMeters: sampled.lengthMeters,
       roadLengthMeters: aligned.metrics.roadLengthMeters,
       metrics: Object.freeze({ ...sampled.metrics, ...aligned.metrics }),
       search: Object.freeze({
