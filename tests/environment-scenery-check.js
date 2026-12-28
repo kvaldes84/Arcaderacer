@@ -249,7 +249,10 @@ for (const block of city.cityBlocks.props) {
       Math.abs(family.geometry.boundingBox.min.x),
       Math.abs(family.geometry.boundingBox.max.x)
     ) * scaleX;
-    const buildingOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + lateralExtent + 0.75;
+    const centerPoint = scenery.getRoadPoint(block.z);
+    const horizontalLateralLength = Math.hypot(centerPoint.lateralX, centerPoint.lateralZ);
+    const frontageBase = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2;
+    const buildingOffset = frontageBase + (lateralExtent + 0.75) / horizontalLateralLength;
     const buildingPoint = scenery.getRoadPoint(block.z, (sideIndex === 0 ? -1 : 1) * buildingOffset);
     const groundAtBlock = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
     const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
