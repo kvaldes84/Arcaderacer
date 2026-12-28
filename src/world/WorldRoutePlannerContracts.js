@@ -3,7 +3,7 @@ import { getWorldGeographicConnection } from './WorldGeographyGraph.js';
 import { WORLD_REGION_IDS } from './WorldSchema.js';
 import { validateWorldBounds } from './WorldCoordinates.js';
 
-export const WORLD_ROUTE_PLANNER_VERSION = 1;
+export const WORLD_ROUTE_PLANNER_VERSION = 2;
 export const CUP_MARKER_COUNT = 5;
 export const CUP_MARKER_INTERVAL_METERS = 1609.34;
 
