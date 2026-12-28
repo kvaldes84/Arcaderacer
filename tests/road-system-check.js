@@ -36,6 +36,14 @@ import {
 const approx = (actual, expected, tolerance = 1e-7) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, actual + ' != ' + expected);
 
+const sharedFrame = sampleRoadFrame(1200);
+const sharedPoint = sampleRoadPoint(1200, 4, 1.2);
+approx(sharedPoint.x, sharedFrame.x + sharedFrame.lateralX * 4 + sharedFrame.upX * 1.2);
+approx(sharedPoint.y, sharedFrame.y + sharedFrame.lateralY * 4 + sharedFrame.upY * 1.2);
+approx(sharedPoint.z, sharedFrame.z + sharedFrame.lateralZ * 4 + sharedFrame.upZ * 1.2);
+assert.equal(isBumpJumpRoadFrameActive(), false,
+  'Cup and Endless use the shared 3D road frame outside Bump & Jump');
+
 function assertNoMarkerInRanges(warningZ, ranges) {
   const mile = CONFIG.GAME.GAME_UNITS_PER_MILE;
   for (const range of ranges) {
