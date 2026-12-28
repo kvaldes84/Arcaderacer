@@ -2,6 +2,7 @@ const EPSILON = 1e-10;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const positiveModulo = (value, modulus) => ((value % modulus) + modulus) % modulus;
 const wrapAngle = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+const lerp = (a, b, t) => a + (b - a) * t;
 
 function dot3(ax, ay, az, bx, by, bz) {
   return ax * bx + ay * by + az * bz;
@@ -129,27 +130,30 @@ export class RoadFrameTable {
     const a3 = index * 3, b3 = (index + 1) * 3;
     const lerp = (a, b) => a + (b - a) * blend;
 
-    const x = lerp(this.positions[a3], this.positions[b3]);
-    const y = lerp(this.positions[a3 + 1], this.positions[b3 + 1]);
-    const z = lerp(this.positions[a3 + 2], this.positions[b3 + 2]);
-    const tangentLength = normalize3(
-      lerp(this.tangents[a3], this.tangents[b3]),
-      lerp(this.tangents[a3 + 1], this.tangents[b3 + 1]),
-      lerp(this.tangents[a3 + 2], this.tangents[b3 + 2]),
+    const x = lerp(this.positions[a3], this.positions[b3], blend);
+    const y = lerp(this.positions[a3 + 1], this.positions[b3 + 1], blend);
+    const z = lerp(this.positions[a3 + 2], this.positions[b3 + 2], blend);
+    normalize3(
+      lerp(this.tangents[a3], this.tangents[b3], blend),
+      lerp(this.tangents[a3 + 1], this.tangents[b3 + 1], blend),
+      lerp(this.tangents[a3 + 2], this.tangents[b3 + 2], blend),
       out
     );
     const tangentX = out.x, tangentY = out.y, tangentZ = out.z;
-    let lateralX = lerp(this.laterals[a3], this.laterals[b3]);
-    let lateralY = lerp(this.laterals[a3 + 1], this.laterals[b3 + 1]);
-    let lateralZ = lerp(this.laterals[a3 + 2], this.laterals[b3 + 2]);
+    let lateralX = lerp(this.laterals[a3], this.laterals[b3], blend);
+    let lateralY = lerp(this.laterals[a3 + 1], this.laterals[b3 + 1], blend);
+    let lateralZ = lerp(this.laterals[a3 + 2], this.laterals[b3 + 2], blend);
     const lateralProjection = dot3(lateralX, lateralY, lateralZ, tangentX, tangentY, tangentZ);
     lateralX -= tangentX * lateralProjection;
     lateralY -= tangentY * lateralProjection;
     lateralZ -= tangentZ * lateralProjection;
     const lateralLength = Math.hypot(lateralX, lateralY, lateralZ) || 1;
     lateralX /= lateralLength; lateralY /= lateralLength; lateralZ /= lateralLength;
-    const up = cross3(tangentX, tangentY, tangentZ, lateralX, lateralY, lateralZ, {});
-    normalize3(up.x, up.y, up.z, up, 0, 1, 0);
+    let upX = tangentY * lateralZ - tangentZ * lateralY;
+    let upY = tangentZ * lateralX - tangentX * lateralZ;
+    let upZ = tangentX * lateralY - tangentY * lateralX;
+    const upLength = Math.hypot(upX, upY, upZ) || 1;
+    upX /= upLength; upY /= upLength; upZ /= upLength;
 
     const horizontalLength = Math.hypot(tangentX, tangentZ);
     out.distance = station;
@@ -158,15 +162,17 @@ export class RoadFrameTable {
     out.tangentX = tangentX; out.tangentY = tangentY; out.tangentZ = tangentZ;
     out.lateralX = lateralX; out.lateralY = lateralY; out.lateralZ = lateralZ;
     out.normalX = lateralX; out.normalY = lateralY; out.normalZ = lateralZ;
-    out.upX = up.x; out.upY = up.y; out.upZ = up.z;
+    out.upX = upX; out.upY = upY; out.upZ = upZ;
     out.heading = horizontalLength > EPSILON ? Math.atan2(tangentX, tangentZ) : 0;
     out.grade = horizontalLength > EPSILON ? tangentY / horizontalLength : 0;
-    out.curvature = lerp(this.curvatures[index], this.curvatures[index + 1]);
+    out.curvature = lerp(this.curvatures[index], this.curvatures[index + 1], blend);
     out.horizontalCurvature = out.curvature;
-    out.verticalCurvature = lerp(this.verticalCurvatures[index], this.verticalCurvatures[index + 1]);
-    out.spatialCurvature = lerp(this.spatialCurvatures[index], this.spatialCurvatures[index + 1]);
+    out.verticalCurvature = lerp(this.verticalCurvatures[index], this.verticalCurvatures[index + 1], blend);
+    out.spatialCurvature = lerp(this.spatialCurvatures[index], this.spatialCurvatures[index + 1], blend);
     out.curvatureDerivative = lerp(this.curvatureDerivatives[index], this.curvatureDerivatives[index + 1]);
-    out.bankRadians = lerp(this.bankRadians[index], this.bankRadians[index + 1]);
+    out.bankRadians = lerp(this.bankRadians[index], this.bankRadians[index + 1], blend);
+    out.curvatureDerivative = lerp(this.curvatureDerivatives[index], this.curvatureDerivatives[index + 1], blend);
+    out.frameMode = this.frameMode;
     return out;
   }
 }
