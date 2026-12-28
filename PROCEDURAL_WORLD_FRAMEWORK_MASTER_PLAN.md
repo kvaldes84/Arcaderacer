@@ -1,7 +1,7 @@
 # Procedural World Framework
 ## Master architecture and staged execution plan
 
-**Status:** Stage 0 baseline audit complete; Stage 1 target architecture and acceptance specification complete; Stage 2 not started.  
+**Status:** Stages 0–2 complete; Stage 3 authoritative route-coordinate foundation in progress.  
 **Target:** All game modes use one deterministic procedural geographic-world foundation and mode-specific route adapters.  
 **Production baseline:** `4b654543a98bfcc1c5d8dfa38ef856d49c1bb6f2`  
 **Working branch:** `architecture/procedural-world-framework`
@@ -220,6 +220,8 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 **Gate:** repeatable world data; required regions present; geographic and climate relationships valid; no rendering dependency in core generation.
 
 ### Stage 3 — Authoritative route-coordinate and terrain foundation
+**Status: IN PROGRESS — implementation and automated validation underway.**
+- Current detailed specification: `PROCEDURAL_WORLD_STAGE_3_ROUTE_FRAME_AND_ROAD_GEOMETRY_SPEC.md`.
 - Implement the authoritative route-frame/provider contract.
 - Separate route station from world-space position throughout the new route API.
 - Implement route sampling, tangent/normal, heading, grade and curvature with numerical continuity.
