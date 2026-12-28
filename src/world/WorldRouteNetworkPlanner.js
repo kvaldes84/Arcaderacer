@@ -9,6 +9,7 @@ import {
 } from './WorldRoutePlannerContracts.js';
 import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
 import { measureWorldRoutePolylineIntersections, measureWorldRouteSelfIntersections } from './WorldRouteQualityAudit.js';
+import { createWorldRouteAvoidanceIndex } from './WorldRouteAvoidanceIndex.js';
 
 function createCorePortals(region, insetFraction) {
   const footprint = region.footprint;
@@ -167,6 +168,28 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
         let corridor = null;
         const joinExclusionMeters = validatedConfig.coreJoinBlendLengthMeters * 2;
         const auditCellSizeMeters = Math.max(100, Math.min(250, validatedConfig.planningCellSizeMeters));
+        const avoidPaths = Object.entries(coreCorridors).map(([coreId, core]) => ({
+          id: 'core:' + coreId,
+          points: core.corridor.points,
+          ...(coreId === from ? {
+            allowEndJoin: {
+              candidatePoint: start,
+              pathDistanceMeters: joinExclusionMeters,
+              candidateRadiusMeters: joinExclusionMeters
+            }
+          } : {}),
+          ...(coreId === to ? {
+            allowStartJoin: {
+              candidatePoint: end,
+              pathDistanceMeters: joinExclusionMeters,
+              candidateRadiusMeters: joinExclusionMeters
+            }
+          } : {})
+        }));
+        const avoidanceIndex = createWorldRouteAvoidanceIndex(avoidPaths, {
+          cellSizeMeters: auditCellSizeMeters,
+          minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
+        });
         for (let attempt = 0; attempt < 8; attempt++) {
           const routeSeed = (connectorBaseSeed + attempt) >>> 0;
           try {
@@ -180,6 +203,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
               endTangent: corridorEndpointTangent(coreCorridors[to].corridor, false),
               routeIntent: connection,
               intermediateRegions: connection.via,
+              avoidanceIndex,
               routeSeed
             });
             const selfAudit = measureWorldRouteSelfIntersections(candidate.points, {
