@@ -623,9 +623,24 @@ export class WorldRouteSearch {
     }
 
     if (!selected) {
+      const attemptDiagnostics = rejectedAlignmentAttempts.map(attempt => ({
+        gradePenaltyExponent: attempt.gradePenaltyExponent,
+        reason: attempt.message,
+        maximumExceptionalGradeRunMeters: attempt.details.maximumExceptionalGradeRunMeters ?? null,
+        maximumExceptionalGradeDistanceMeters: attempt.details.maximumExceptionalGradeDistanceMeters ?? null,
+        maximumVerticalDeviationMeters: attempt.details.maximumVerticalDeviationMeters ?? null,
+        maximumVerticalDeviationLimitMeters: attempt.details.maximumVerticalDeviationLimitMeters ?? null,
+        maximumCutMeters: attempt.details.maximumCutMeters ?? null,
+        maximumFillMeters: attempt.details.maximumFillMeters ?? null,
+        maximumAbsoluteGrade: attempt.details.maximumAbsoluteGrade ?? null
+      }));
       throw new WorldRoutePlanningError('NO_FEASIBLE_VERTICAL_ALIGNMENT',
         'No deterministic contour-cost pass produced a road profile within the configured grade and cut/fill limits.',
-        { rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts), gradePenaltyExponents });
+        {
+          rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts),
+          gradePenaltyExponents,
+          attemptDiagnostics: JSON.stringify(attemptDiagnostics)
+        });
     }
     const { search, rawPath, sampled, aligned, gradePenaltyExponent } = selected;
     return Object.freeze({
