@@ -15,6 +15,8 @@ const open = fitWorldRoadVerticalAlignment(openTerrain, {
 assert.equal(open.points[0].y, openTerrain[0].y);
 assert.equal(open.points.at(-1).y, openTerrain.at(-1).y);
 assert.ok(open.metrics.maximumAbsoluteGrade <= 0.080001);
+assert.equal(open.metrics.horizontalLengthMeters, 400);
+assert.ok(open.metrics.roadLengthMeters >= open.metrics.horizontalLengthMeters);
 assert.ok(open.metrics.maximumVerticalDeviationMeters <= 20);
 assert.ok(open.points.every(point =>
   Number.isFinite(point.terrainElevationMeters) &&
@@ -36,6 +38,8 @@ const closed = fitWorldRoadVerticalAlignment(closedTerrain, {
 });
 assert.equal(closed.points[0].y, closed.points.at(-1).y);
 assert.ok(closed.metrics.maximumAbsoluteGrade <= 0.080001);
+assert.equal(closed.metrics.horizontalLengthMeters, 400);
+assert.ok(closed.metrics.roadLengthMeters >= closed.metrics.horizontalLengthMeters);
 assert.ok(closed.metrics.maximumVerticalDeviationMeters <= 20);
 assert.ok(closed.points.at(-1).station === 400);
 
