@@ -589,6 +589,8 @@ export class WorldRouteSearch {
     const sampled = samplePolyline(data, rawPath, coreIndex);
     const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
       maximumSustainedGrade: data.config.maximumSustainedGrade,
+      maximumExceptionalGrade: data.config.maximumExceptionalGrade,
+      maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
       maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
     });
     return Object.freeze({
