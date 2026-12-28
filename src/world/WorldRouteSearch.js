@@ -963,7 +963,7 @@ export class WorldRouteSearch {
           maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
           maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
         });
-        selected = { search, rawPath, simplifiedPointCount, geometry, sampled, aligned, gradePenaltyExponent };
+        selected = { search, rawPath, simplifiedPointCount: simplifiedPath.length, geometry, sampled, aligned, gradePenaltyExponent };
         break;
       } catch (error) {
         if (!(error instanceof RangeError) && !(error instanceof WorldRoutePlanningError)) throw error;
