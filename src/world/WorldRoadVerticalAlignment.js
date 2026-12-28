@@ -348,3 +348,179 @@ export function fitWorldRoadVerticalAlignment(points, {
     })
   });
 }
+
+
+export function validateWorldRoadVerticalAlignment(points, {
+  maximumSustainedGrade,
+  maximumExceptionalGrade,
+  maximumExceptionalGradeDistanceMeters,
+  maximumVerticalDeviationMeters,
+  closedLoop = false
+} = {}) {
+  if (!Array.isArray(points) || points.length < 2) {
+    throw new TypeError('Road profile validation requires at least two sampled points.');
+  }
+  if (!Number.isFinite(maximumSustainedGrade) || maximumSustainedGrade <= 0 ||
+      !Number.isFinite(maximumExceptionalGrade) || maximumExceptionalGrade < maximumSustainedGrade ||
+      !Number.isFinite(maximumExceptionalGradeDistanceMeters) || maximumExceptionalGradeDistanceMeters <= 0 ||
+      !Number.isFinite(maximumVerticalDeviationMeters) || maximumVerticalDeviationMeters <= 0) {
+    throw new RangeError('Road profile validation requires valid grade and cut/fill limits.');
+  }
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+        !Number.isFinite(point.z) || !Number.isFinite(point.station) ||
+        !Number.isFinite(point.terrainElevationMeters ?? point.y)) {
+      throw new TypeError('Road profile validation received a non-finite point.');
+    }
+    if (i > 0 && point.station <= points[i - 1].station) {
+      throw new RangeError('Road profile stations must be strictly increasing.');
+    }
+  }
+  if (closedLoop) {
+    const first = points[0], last = points[points.length - 1];
+    if (Math.hypot(last.x - first.x, last.y - first.y, last.z - first.z) > 0.01) {
+      throw new RangeError('Closed road profile must close position and elevation at the seam.');
+    }
+  }
+
+  let maximumAbsoluteGrade = 0;
+  let maximumExceptionalGradeRunMeters = 0;
+  let exceptionalRunMeters = 0;
+  let maximumGradeChangePer100m = 0;
+  let previousGrade = null;
+  let previousDistance = null;
+  let firstGrade = null, firstDistance = null;
+  let lastGrade = null, lastDistance = null;
+  let maximumVerticalDeviationMeters = 0;
+  let maximumCutMeters = 0, maximumFillMeters = 0;
+  let maximumDeviationStationMeters = 0;
+  let maximumCutStationMeters = 0, maximumFillStationMeters = 0;
+  let roadLengthMeters = 0;
+
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const terrain = point.terrainElevationMeters ?? point.y;
+    const cutFill = Number.isFinite(point.cutFillMeters) ? point.cutFillMeters : point.y - terrain;
+    const deviation = Math.abs(cutFill);
+    if (deviation > maximumVerticalDeviationMeters + 1e-6) {
+      const error = new RangeError('Road vertical alignment exceeds the configured cut/fill envelope.');
+      error.details = Object.freeze({
+        maximumVerticalDeviationMeters: deviation,
+        maximumVerticalDeviationLimitMeters: maximumVerticalDeviationMeters,
+        maximumDeviationStationMeters: point.station
+      });
+      throw error;
+    }
+    if (deviation > maximumVerticalDeviationMeters) {
+      maximumVerticalDeviationMeters = deviation;
+      maximumDeviationStationMeters = point.station;
+    }
+    if (-cutFill > maximumCutMeters) {
+      maximumCutMeters = -cutFill;
+      maximumCutStationMeters = point.station;
+    }
+    if (cutFill > maximumFillMeters) {
+      maximumFillMeters = cutFill;
+      maximumFillStationMeters = point.station;
+    }
+    if (i === points.length - 1) continue;
+
+    const next = points[i + 1];
+    const horizontalDistance = next.station - point.station;
+    const grade = Math.abs(next.y - point.y) / Math.max(1e-9, horizontalDistance);
+    maximumAbsoluteGrade = Math.max(maximumAbsoluteGrade, grade);
+    if (grade > maximumExceptionalGrade + 1e-6) {
+      throw new RangeError('Road vertical alignment exceeds the configured exceptional-grade limit.');
+    }
+    if (grade > maximumSustainedGrade + 1e-8) {
+      exceptionalRunMeters += horizontalDistance;
+      maximumExceptionalGradeRunMeters = Math.max(
+        maximumExceptionalGradeRunMeters, exceptionalRunMeters
+      );
+    } else {
+      exceptionalRunMeters = 0;
+    }
+    if (firstGrade === null) {
+      firstGrade = grade;
+      firstDistance = horizontalDistance;
+    }
+    lastGrade = grade;
+    lastDistance = horizontalDistance;
+    if (previousGrade !== null) {
+      const interval = (previousDistance + horizontalDistance) * 0.5;
+      maximumGradeChangePer100m = Math.max(
+        maximumGradeChangePer100m,
+        Math.abs(grade - previousGrade) * 100 / Math.max(1e-9, interval)
+      );
+    }
+    previousGrade = grade;
+    previousDistance = horizontalDistance;
+    roadLengthMeters += Math.hypot(
+      next.x - point.x,
+      next.y - point.y,
+      next.z - point.z
+    );
+  }
+
+  if (closedLoop && firstGrade !== null && lastGrade !== null) {
+    const seamInterval = (firstDistance + lastDistance) * 0.5;
+    maximumGradeChangePer100m = Math.max(
+      maximumGradeChangePer100m,
+      Math.abs(firstGrade - lastGrade) * 100 / Math.max(1e-9, seamInterval)
+    );
+    if (points.length > 2 && exceptionalRunMeters > 0) {
+      let run = 0;
+      let foundNormal = false;
+      for (let i = 0; i < points.length - 1; i++) {
+        const grade = Math.abs(points[i + 1].y - points[i].y) /
+          Math.max(1e-9, points[i + 1].station - points[i].station);
+        if (grade <= maximumSustainedGrade + 1e-8) {
+          foundNormal = true;
+          break;
+        }
+      }
+      if (!foundNormal) {
+        maximumExceptionalGradeRunMeters = points[points.length - 1].station - points[0].station;
+      } else {
+        for (let offset = 0; offset < (points.length - 1) * 2; offset++) {
+          const i = offset % (points.length - 1);
+          const grade = Math.abs(points[i + 1].y - points[i].y) /
+            Math.max(1e-9, points[i + 1].station - points[i].station);
+          if (grade > maximumSustainedGrade + 1e-8) {
+            run += points[i + 1].station - points[i].station;
+            maximumExceptionalGradeRunMeters = Math.max(maximumExceptionalGradeRunMeters, run);
+          } else {
+            run = 0;
+          }
+          if (offset >= points.length - 1 && run === 0) break;
+        }
+      }
+    }
+  }
+
+  if (maximumExceptionalGradeRunMeters > maximumExceptionalGradeDistanceMeters + 1e-6) {
+    const error = new RangeError('Road vertical alignment exceeds the configured exceptional-grade run distance.');
+    error.details = Object.freeze({
+      maximumExceptionalGradeRunMeters,
+      maximumExceptionalGradeDistanceMeters,
+      maximumAbsoluteGrade
+    });
+    throw error;
+  }
+
+  return Object.freeze({
+    points: Object.freeze(points.map(point => Object.freeze({ ...point }))),
+    metrics: Object.freeze({
+      maximumAbsoluteGrade,
+      maximumExceptionalGradeRunMeters,
+      maximumVerticalDeviationMeters,
+      maximumCutMeters,
+      maximumFillMeters,
+      maximumGradeChangePer100m,
+      roadLengthMeters,
+      horizontalLengthMeters: points[points.length - 1].station - points[0].station,
+      verticalAlignmentMethod: 'preserved-profile-validated-v1'
+    })
+  });
+}
