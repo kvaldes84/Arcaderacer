@@ -166,6 +166,8 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
   }
   accepted.sort((a, b) =>
     b.minimumWaterClearanceMeters - a.minimumWaterClearanceMeters ||
+    a.result.metrics.maximumVerticalDeviationMeters - b.result.metrics.maximumVerticalDeviationMeters ||
+    a.result.metrics.maximumGradeChangePer100m - b.result.metrics.maximumGradeChangePer100m ||
     a.maximumCurvature - b.maximumCurvature ||
     a.result.lengthMeters - b.result.lengthMeters ||
     a.tangentScaleFactor - b.tangentScaleFactor
