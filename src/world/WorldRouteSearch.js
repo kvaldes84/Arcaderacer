@@ -25,38 +25,55 @@ export class WorldRoutePlanningError extends Error {
 }
 
 class MinHeap {
-  constructor() { this.items = []; }
-  get size() { return this.items.length; }
-  push(item) {
-    const items = this.items;
-    items.push(item);
-    let index = items.length - 1;
+  constructor(initialCapacity = 1024) {
+    this.indices = new Int32Array(initialCapacity);
+    this.priorities = new Float64Array(initialCapacity);
+    this.count = 0;
+  }
+  get size() { return this.count; }
+  grow() {
+    const capacity = this.indices.length * 2;
+    const indices = new Int32Array(capacity);
+    const priorities = new Float64Array(capacity);
+    indices.set(this.indices);
+    priorities.set(this.priorities);
+    this.indices = indices;
+    this.priorities = priorities;
+  }
+  push(nodeIndex, priority) {
+    if (this.count === this.indices.length) this.grow();
+    let index = this.count++;
     while (index > 0) {
       const parent = (index - 1) >> 1;
-      if (items[parent].priority <= item.priority) break;
-      items[index] = items[parent];
+      if (this.priorities[parent] <= priority) break;
+      this.indices[index] = this.indices[parent];
+      this.priorities[index] = this.priorities[parent];
       index = parent;
     }
-    items[index] = item;
+    this.indices[index] = nodeIndex;
+    this.priorities[index] = priority;
   }
   pop() {
-    const items = this.items;
-    if (!items.length) return null;
-    const first = items[0];
-    const last = items.pop();
-    if (items.length) {
+    if (this.count === 0) return -1;
+    const first = this.indices[0];
+    const lastIndex = --this.count;
+    if (lastIndex > 0) {
+      const lastNode = this.indices[lastIndex];
+      const lastPriority = this.priorities[lastIndex];
       let index = 0;
       while (true) {
         const left = index * 2 + 1;
         const right = left + 1;
-        if (left >= items.length) break;
+        if (left >= lastIndex) break;
         let child = left;
-        if (right < items.length && items[right].priority < items[left].priority) child = right;
-        if (items[child].priority >= last.priority) break;
-        items[index] = items[child];
+        if (right < lastIndex && this.priorities[right] < this.priorities[left]) child = right;
+        if (this.priorities[child] >= lastPriority) break;
+        this.indices[index] = this.indices[child];
+        this.priorities[index] = this.priorities[child];
         index = child;
       }
-      items[index] = last;
+      this.indices[index] = lastNode;
+      this.priorities[index] = lastPriority;
     }
     return first;
   }
@@ -299,16 +316,15 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const goalX = nodeX(data, goalColumn);
   const goalZ = nodeZ(data, goalRow);
   gScore[start] = 0;
-  heap.push({ index: start, priority: Math.hypot(
+  heap.push(start, Math.hypot(
     nodeX(data, nodeColumn(data, start)) - goalX,
     nodeZ(data, nodeRow(data, start)) - goalZ
-  ) });
+  ));
   let expandedNodes = 0;
   const directionOffset = routeSeed % DIRECTIONS.length;
 
   while (heap.size) {
-    const currentEntry = heap.pop();
-    const current = currentEntry.index;
+    const current = heap.pop();
     if (closed[current]) continue;
     closed[current] = 1;
     expandedNodes++;
@@ -369,7 +385,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       parent[next] = current;
       gScore[next] = tentative;
       const heuristic = Math.hypot(goalX - nextX, goalZ - nextZ);
-      heap.push({ index: next, priority: tentative + heuristic });
+      heap.push(next, tentative + heuristic);
     }
   }
   throw new WorldRoutePlanningError('NO_FEASIBLE_CORRIDOR',
