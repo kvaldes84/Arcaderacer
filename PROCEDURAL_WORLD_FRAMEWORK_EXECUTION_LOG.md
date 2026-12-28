@@ -308,3 +308,20 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Added self-check coverage for contact-event lateral coordinates, route-local effect origins and road-relative dust/spark/wisp velocity vectors.
 - Implementation commits: 715088f039fef6af710f2daff05f4433b2fec46f (Effects), 7d750ea4d25c6dc4671d5caf3658e1963613ea1c (Game), 5c83b68bb28accb9f3d6a97d4f2c61b60b6b5677 (RaceSim event payload), cd37891ddd6a77f28cf4ed47e1bcaa64990a8614 (regression checks).
 - Full CI for this revision is pending. This remains a presentation-coordinate migration only; gameplay collision rules and Bump & Jump behavior are unchanged.
+
+
+### Stage 3 consumer audit — traffic, roadside scenery and snow presentation (2026-12-28)
+
+- Traffic used the shared centerline frame but then applied lane offset separately, bypassing the cross-section profile. Both Endless traffic updates and Cup traffic synchronization now sample `sampleRoadSurfaceFrame(distance, lane)` and place at zero additional lateral offset. Simulation lane/collision logic is unchanged.
+- Generic environment props, city building frontages and city streetlights now resolve their actual lateral world positions through the road-point resolver rather than rebuilding a planar world-X/Z normal. City sidewalks additionally inherit the sampled lateral/up/tangent basis and are lifted along road-up; buildings remain upright while their frontage follows local heading.
+- Plow-created snowbanks now inherit the full road frame and are lifted along road-up. Snow ground-drift ribbons use the road lateral, negative tangent and road-up axes; their lift is road-relative. The weather system's fallback camera now follows the route tangent and road-up and validates that its resolver supplies a finite 3D frame. The normal runtime path continues to use the actual chase-camera pose.
+- Cup/Endless contact and off-road effects were migrated in the prior audit section; Bump & Jump effects without a supplied frame preserve their legacy world-axis behavior.
+- Added/updated regression coverage using a banked, curved road resolver for scenery, a graded road resolver for snow weather, and source checks for traffic's surface-frame path. The frame-table constructor test now also verifies defensive copies of caller-owned typed arrays.
+- Relevant implementation/test commits: traffic `25f13639e7a1e400f2d35fbd04d05eae94eec560`; EnvironmentScenery `a75c449b2562803b54e5164af3cb52c4af6bc59e`, `eebc08b4ea71c478b88a3da3ae22d74f9cf6d609`; SnowWeatherSystem `219e52f01e964ca0bdebc7a99e4c2e34125410b9`, `1ce6448800bb0cd3f5a18d1dedd91d25055cb701`, `f03887f4db1c66928e5d353037196d143ac3235c`; SnowComposition `330d1e3c761c05d3b0e284f8ffd0da56dd229225`; tests include `6d8f54a99b2640fc4288446bc88c23433fcec598`, `d0a58f8d19aa3d2d212900fa4bf1c5b22f917ba9`, `762cb03d41b216d5b2030be271084e7e1413639c`, `bba357b3e82d937f4e9f328a815b6a49f74bd20a`, `07e2fd80c0aa05be054ab1720b0651df912c1a14`, `46c33b0be3926d951100aff6fb816bcd04bfc12a`.
+- CI is being rerun after correcting two test-source syntax errors found during this audit. No passing result is claimed for these latest changes yet.
+
+### Remaining Stage 3 compatibility boundary
+
+- The active Cup/Endless route provider remains the legacy Z=station RoadPatternEngine. No arbitrary non-Z route is enabled.
+- The large ground plane, ForestTerrain, coastline/environment-specific terrain surfaces, and their geographic composition remain legacy terrain consumers for a later terrain/world-rendering stage.
+- RaceSim/Physics collision and NPC AI still use station plus scalar lateral coordinates and current roadX compatibility helpers. Bump & Jump remains isolated on its dedicated legacy road frame. These are explicit blockers to activating a generated geographic route, not regressions in the current route.
