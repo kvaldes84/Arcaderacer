@@ -54,13 +54,17 @@ Repository source confirms:
 - The environment progression is tied to the Cup heat lifecycle, not to an unrelated distance timer. The critical event is the heat being resolved to its sole winner by the elimination system.
 - Cup's deterministic event seed must govern environment selection, heat route intent and route generation so replaying/restarting the same Cup reproduces the same geography and sequence.
 
-### Cup transition timing — one product detail to confirm
+### Cup transition timing — decision recorded
 
-Current interpretation of the user's instruction: a Cup heat remains in its selected environment while elimination is active; once the elimination sequence resolves the field to one winner and emits `heatEnd`, the shared world transition system advances the event toward the next heat's selected environment. This is a heat-boundary transition, not a biome change after every individual elimination marker.
+The selected design is a controllable, unscored transfer leg after the existing heat-ranking screen and before the next heat countdown.
 
-The exact presentation window remains unconfirmed: whether the player should experience a short drivable geographic connector after the winner is decided and before the next heat's ranking/countdown flow, or whether the connector is presented as part of the next heat's opening route. Do not implement either timing until this is settled.
+1. RaceDirector resolves the sole winner and emits the existing heatEnd event.
+2. Game records the result and presents the existing heat-ranking screen unchanged.
+3. When the player continues, the Cup route adapter advances along a deterministic connector through the shared world network. The player remains in control; this leg does not run a race simulation, award points, advance markers or count toward heat distance.
+4. At the next selected environment's core entry, the normal countdown begins.
+5. Heat-local distance starts at zero at the core entry; the event/world route station continues through the connector.
 
-Cup acceptance tests must verify the transition trigger is the heat-winner/heatEnd lifecycle event; it must not trigger early at markers that leave multiple racers. It must preserve all current results, points, rankings and restart determinism.
+This preserves the current elimination and ranking lifecycle while ensuring the geographic transition is experienced as movement through the world. It avoids changing marker timing, hiding a teleport, or placing a long transfer underneath the ranking UI. This is the technical design decision for Stage 1; it does not require a separate product clarification.
 
 ## 4. Bump & Jump — shared foundation without gameplay homogenization
 
@@ -84,7 +88,7 @@ Stage 1 is not complete until the architecture specification includes:
 2. A defined loop-closure algorithm and numerical tolerances for position, heading, frame, grade, curvature, road width and terrain continuity.
 3. A world-region traversal plan proving the loop can pass through all five required geographic identities with plausible connectors.
 4. A Cup event lifecycle diagram from heat start through marker elimination, sole-winner resolution, heat result, transition and next heat start.
-5. An explicit Cup transition timing decision from the user.
+5. A documented Cup transfer timing decision and acceptance criteria.
 6. Deterministic seed ownership for world generation, Cup environment selection, heat routes, Endless loop generation and repeat traversal variation.
 7. Mode-specific acceptance tests proving that shared geography is global while mode rules remain isolated.
 8. Updated migration and rollback plan for the existing fixed-environment Cup path and distance-rotating Endless path.
