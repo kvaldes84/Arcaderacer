@@ -708,17 +708,8 @@ export class Game {
     for (const car of this.traffic.cars) car.model.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.mode = 'start';
-    const coastDesert = this.worldPlan.getTransitionAt(
-      environmentSpan - 2012.3 / 2
-    ).profile;
-    const coastStart = environmentSpan - coastDesert.lengthMeters / 2;
-    const coastEnd = environmentSpan + coastDesert.lengthMeters / 2;
-    const shorelineX = roadX(coastStart) -
-      (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
-    this.track.setGeographicJourney({
-      worldPlan: this.worldPlan, shorelineX,
-      startDistance: coastStart, endDistance: coastEnd, seed
-    });
+    this.worldPlan = null;
+    this.track.clearGeographicJourney();
     this.track.setFixedEnvironment(null);
     this.activeMode = CONFIG.MODE;
     this.hud.setMode('DEFAULT');
@@ -1224,6 +1215,16 @@ export class Game {
       experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES,
       routeOffsetAt: distance => this.worldPlan.getRouteOffsetAt(distance),
       elevationOffsetAt: distance => this.worldPlan.getElevationOffsetAt(distance)
+    });
+    this.track.clearGeographicJourney();
+    const coastDesert = this.worldPlan.getTransitionAt(environmentSpan).profile;
+    const coastStart = environmentSpan - coastDesert.lengthMeters / 2;
+    const coastEnd = environmentSpan + coastDesert.lengthMeters / 2;
+    const shorelineX = roadX(coastStart) -
+      (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+    this.track.setGeographicJourney({
+      worldPlan: this.worldPlan, shorelineX,
+      startDistance: coastStart, endDistance: coastEnd, seed
     });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
