@@ -112,13 +112,14 @@ const FLAKE_VERTEX_SHADER = [
 const FLAKE_FRAGMENT_SHADER = [
   'uniform sampler2D uFlakeAtlas;',
   'uniform vec3 uTint;',
+  'uniform float uTransitionOpacity;',
   'varying vec2 vUv;',
   'varying float vVariant;',
   'varying float vOpacity;',
   'void main() {',
   '  vec2 atlasUv = vec2((vUv.x + vVariant) * 0.25, vUv.y);',
   '  float shape = texture2D(uFlakeAtlas, atlasUv).a;',
-  '  float alpha = shape * vOpacity;',
+  '  float alpha = shape * vOpacity * uTransitionOpacity;'
   '  if (alpha < 0.012) discard;',
   '  gl_FragColor = vec4(uTint, alpha);',
   '  #include <tonemapping_fragment>',
@@ -248,7 +249,8 @@ export class SnowWeatherSystem {
     this.flakeMaterial = new THREE.ShaderMaterial({
       uniforms: {
         uFlakeAtlas: { value: this.flakeAtlas },
-        uTint: { value: new THREE.Color(0xe6f1fa) }
+        uTint: { value: new THREE.Color(0xe6f1fa) },
+        uTransitionOpacity: { value: 1 }
       },
       vertexShader: FLAKE_VERTEX_SHADER,
       fragmentShader: FLAKE_FRAGMENT_SHADER,
