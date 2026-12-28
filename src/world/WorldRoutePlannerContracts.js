@@ -290,3 +290,10 @@ export function createRouteCapacityReport({
     rejectedRegions: Object.freeze(coreCapacity.filter(entry => !entry.sufficient).map(entry => entry.regionId))
   });
 }
+
+export function validateWorldRoutePlannerConfig(config) {
+  if (!config || config.plannerVersion !== WORLD_ROUTE_PLANNER_VERSION) {
+    throw new TypeError('Unsupported or missing world route planner version.');
+  }
+  return createWorldRoutePlannerConfig(config);
+}
