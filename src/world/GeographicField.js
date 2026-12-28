@@ -44,11 +44,13 @@ export class GeographicField {
     }
     const shoreline = this.getShorelineX(worldZ);
     const inland = worldX - shoreline;
+    // Region bands span the full inland journey. The previous narrow bands
+    // reached desert-core weighting before the route had crossed the foothills.
     const raw = [
-      Math.max(0, 1 - smoothstep((inland - 12) / 92)),
-      smoothstep((inland - 18) / 72) * (1 - smoothstep((inland - 112) / 78)),
-      smoothstep((inland - 88) / 82) * (1 - smoothstep((inland - 168) / 82)),
-      smoothstep((inland - 100) / 90)
+      Math.max(0, 1 - smoothstep((inland - 12) / 180)),
+      smoothstep((inland - 20) / 120) * (1 - smoothstep((inland - 230) / 170)),
+      smoothstep((inland - 160) / 150) * (1 - smoothstep((inland - 470) / 170)),
+      smoothstep((inland - 350) / 220)
     ];
     const total = raw.reduce((sum, value) => sum + value, 0) || 1;
     out.shorelineX = shoreline;
