@@ -120,7 +120,7 @@ export function sampleRoadPosition(distance, out = {}) {
     return patternPath.samplePosition(station, out);
   }
   out.x = roadX(station);
-  out.y = groundY(station);
+  out.y = roadY(station);
   out.z = station;
   return out;
 }
@@ -415,6 +415,7 @@ export class Track {
       scene,
       (z, lateral = 0, target = null) => {
         const point = sharedRoadFrameSampler.pointAt(z, lateral, 0, target || {});
+        point.y -= C.SURFACE_HALF_THICKNESS;
         const terrainBlend = this.forestTerrainBlend || 0;
         point.y += sampleForestTerrainOffset(lateral, z) * terrainBlend;
         return point;
