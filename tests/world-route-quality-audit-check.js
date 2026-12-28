@@ -26,7 +26,23 @@ const crossingAudit = measureWorldRouteSelfIntersections(crossingLoop, {
   closedLoop: true
 });
 assert.equal(crossingAudit.crossingCount, 1);
+assert.equal(crossingAudit.conflictCount, 1);
 assert.deepEqual(crossingAudit.examples[0].position, { x: 5, z: 5 });
+
+const overlappingRoute = [
+  { x: 0, z: 0, station: 0 },
+  { x: 10, z: 0, station: 10 },
+  { x: 10, z: 10, station: 20 },
+  { x: 2, z: 0, station: 32 },
+  { x: 8, z: 0, station: 38 }
+];
+const overlapAudit = measureWorldRouteSelfIntersections(overlappingRoute, {
+  cellSizeMeters: 5,
+  closedLoop: false
+});
+assert.ok(overlapAudit.overlapPairCount >= 1);
+assert.ok(overlapAudit.overlapLengthMeters > 0);
+assert.ok(overlapAudit.conflictCount > 0);
 
 assert.throws(() => measureWorldRouteSelfIntersections([]), /at least three points/);
 assert.throws(() => measureWorldRouteSelfIntersections(simpleLoop, { cellSizeMeters: 0 }), /settings are invalid/);
