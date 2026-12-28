@@ -1,6 +1,6 @@
 # Stage 4 — Geographic Macro Route Planner Specification
 
-**Status:** IN PROGRESS on `architecture/geographic-route-planner`, based on Stage 3 integration commit `dc8371c4718f78f3ae16e4d5d55c3495c6816025`.  
+**Status:** IN PROGRESS — Stage 4A route contracts and capacity primitives implemented on `architecture/geographic-route-planner`, based on Stage 3 integration commit `dc8371c4718f78f3ae16e4d5d55c3495c6816025`. Stage 4B spatial corridor search has not started.  
 **Scope:** Convert the deterministic Stage 2 geographic descriptor into a validated, deterministic road-corridor network and a canonical Endless loop. This stage produces route data only; it does not activate a new route in Cup or Endless gameplay.
 
 ## 1. Verified starting architecture
@@ -128,8 +128,13 @@ Road-free visible geography, tile counts, LOD, active object counts, GPU cost an
 ## 9. Staged implementation and self-audit
 
 ### Stage 4A — Feasibility model and route contracts
-- Define versioned planner configuration, route request, route section, connector, network and capacity report contracts.
-- Add a core-capacity estimator and deterministic topology selection.
+- [x] Define versioned planner configuration, Cup route request and capacity report contracts in `src/world/WorldRoutePlannerContracts.js`.
+- [x] Add Cup heat requirement derivation from marker count/interval plus explicit lead-in/runout.
+- [x] Add deterministic enumeration of the 12 unique five-region Hamiltonian cycle orders (rotation/reverse duplicates removed); geometric distance is only a lower-bound ranking, not a feasibility claim.
+- [x] Add validation of all 60 ordered Cup triples against the directed geographic connector graph.
+- [x] Add core-capacity report with per-region deficits and explicit rejection.
+- [ ] Complete CI validation for the Stage 4A contract tests.
+- [ ] Extend contracts to route section, connector geometry, network identity and structured rejection diagnostics.
 - Test explicit bounds, five-core capacity, ordered Cup triples and rejection of undersized worlds.
 - Do not yet activate generated routes.
 
