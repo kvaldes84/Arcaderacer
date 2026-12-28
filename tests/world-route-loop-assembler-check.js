@@ -35,6 +35,10 @@ assert.equal(new Set(loop.regionOrder).size, 5);
 assert.equal(loop.capacityReport.accepted, true);
 assert.equal(loop.acceptedCandidateCount + loop.rejectedCandidates.length, 12);
 assert.ok(loop.lengthMeters > 50000);
+assert.ok(loop.metrics.roadLengthMeters >= loop.metrics.horizontalLengthMeters);
+assert.equal(loop.points[0].station, 0);
+assert.equal(loop.points.at(-1).station, loop.lengthMeters);
+assert.ok(loop.points.every((point, index) => index === 0 || point.station > loop.points[index - 1].station));
 assert.ok(loop.points.length > 100);
 assert.deepEqual(
   [loop.points[0].x, loop.points[0].y, loop.points[0].z],
