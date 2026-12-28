@@ -73,7 +73,8 @@ const corridorRequest = {
   },
   routeSeed: 991
 };
-const corridor = search.planCorridor(corridorRequest);
+const diagnosticCorridorRequest = { ...corridorRequest, diagnoseSelfIntersections: true };
+const corridor = search.planCorridor(diagnosticCorridorRequest);
 assert.equal(corridor.worldId, world.worldId);
 assert.equal(corridor.id, corridorRequest.id);
 assert.deepEqual(corridor.intermediateRegions, corridorRequest.routeIntent.via);
@@ -98,6 +99,13 @@ assert.ok(corridor.search.viaIntentAffinity.averageAffinity >=
 assert.ok(corridor.search.maximumSimplificationSpanMeters > 0);
 assert.ok(corridor.search.maximumSimplificationSpanMeters <= config.planningCellSizeMeters * 48);
 assert.ok(corridor.points.length > 2);
+assert.ok(corridor.search.pathStageSelfIntersections);
+assert.equal(corridor.search.pathStageSelfIntersections.raw.conflictCount, 0,
+  'diagnostic mode reports whether the raw grid path self-intersects');
+assert.equal(corridor.search.pathStageSelfIntersections.simplified.conflictCount, 0,
+  'diagnostic mode reports whether simplification introduces self-intersections');
+assert.equal(corridor.search.pathStageSelfIntersections.fitted.conflictCount, 0,
+  'diagnostic mode reports whether curve fitting introduces self-intersections');
 assert.ok(corridor.metrics.maximumCurvature <= config.maximumHorizontalCurvaturePerMeter * 1.05);
 const sampledHorizontalLengthMeters = corridor.points.slice(1).reduce((sum, point, index) => {
   const previous = corridor.points[index];
@@ -127,7 +135,7 @@ for (let i = 1; i < corridor.points.length; i++) {
 assert.ok(corridor.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade);
 assert.ok(corridor.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(corridor.metrics.minimumRoadSuitability >= config.minimumRoadSuitability);
-assert.deepEqual(corridor, search.planCorridor(corridorRequest),
+assert.deepEqual(corridor, search.planCorridor(diagnosticCorridorRequest),
   'same world, config, request and seed reproduce the same sampled corridor');
 
 const coastStart = { x: coast.core.x, z: coast.core.z - coast.footprint.radiusZ * 0.1 };
