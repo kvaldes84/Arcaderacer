@@ -542,6 +542,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
               maximumAbsoluteGrade: candidate.metrics.maximumAbsoluteGrade,
               maximumGradeChangePer100m: candidate.metrics.maximumGradeChangePer100m,
               viaIntentAffinity: candidate.search.viaIntentAffinity,
+              pathStageSelfIntersections: candidate.search.pathStageSelfIntersections,
               start: candidate.points[0],
               end: candidate.points[candidate.points.length - 1],
               selfIntersectionWindows: Object.freeze(selfAudit.examples.map(example => {
