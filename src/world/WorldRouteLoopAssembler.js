@@ -259,14 +259,16 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
         { regionId, pairId, coreLength, connectorLength, blendLength: blend });
     }
 
-    const coreInterior = search.validatePolyline(
-      slicePolyline(core.points, blend, coreLength - blend),
-      { regionId, sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5 }
-    );
-    const connectorInterior = search.validatePolyline(
-      slicePolyline(connector.points, blend, connectorLength - blend),
-      { sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5 }
-    );
+    const coreSlice = slicePolyline(core.points, blend, coreLength - blend);
+    const coreValidation = search.validatePolyline(coreSlice, {
+      regionId, sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
+    });
+    const coreInterior = preserveRoadProfile(coreSlice, coreValidation.points);
+    const connectorSlice = slicePolyline(connector.points, blend, connectorLength - blend);
+    const connectorValidation = search.validatePolyline(connectorSlice, {
+      sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
+    });
+    const connectorInterior = preserveRoadProfile(connectorSlice, connectorValidation.points);
     const outgoingJoinKey = 'core-exit:' + pairId;
     let outgoingBlend = joinCache.get(outgoingJoinKey);
     if (!outgoingBlend) {
@@ -284,11 +286,11 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
       joinCache.set(incomingJoinKey, incomingBlend);
     }
 
-    const coreAppend = appendPoints(rawPoints, coreInterior.points, i > 0);
+    const coreAppend = appendPoints(rawPoints, coreInterior, i > 0);
     coreRanges[regionId] = { startIndex: coreAppend.startIndex, endIndex: coreAppend.endIndex };
 
     appendPoints(rawPoints, outgoingBlend.points, true);
-    const connectorAppend = appendPoints(rawPoints, connectorInterior.points, true);
+    const connectorAppend = appendPoints(rawPoints, connectorInterior, true);
     appendPoints(rawPoints, incomingBlend.points, true);
     connectorRanges[pairId] = {
       startIndex: coreAppend.endIndex,
@@ -304,10 +306,15 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   }
 
   const rawStations = cumulativeStations(rawPoints);
+  const profileSourcePoints = rawPoints.map((point, index) => ({
+    ...point,
+    station: rawStations[index]
+  }));
   const validatedLoop = search.validatePolyline(rawPoints, {
     sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
   });
-  const alignedLoop = fitWorldRoadVerticalAlignment(validatedLoop.points, {
+  const preservedLoopPoints = preserveRoadProfile(profileSourcePoints, validatedLoop.points);
+  const alignedLoop = validateWorldRoadVerticalAlignment(preservedLoopPoints, {
     maximumSustainedGrade: config.maximumSustainedGrade,
     maximumExceptionalGrade: config.maximumExceptionalGrade,
     maximumExceptionalGradeDistanceMeters: config.maximumExceptionalGradeDistanceMeters,
