@@ -327,7 +327,7 @@ export class SnowComposition {
     this.distance = 0;
     this.origin = 0;
     this.weather = new SnowWeatherSystem(this.group, this.getRoadPoint,
-      distance => this.getCompositionProfile(distance));
+      distance => this.getWindExposure(distance));
 
     for (const [name, definition] of Object.entries(LAYERS)) {
       const meshes = definition.variants.map(id => {
@@ -350,6 +350,17 @@ export class SnowComposition {
 
   getCompositionProfile(distance) {
     return sampleProfile(Math.max(0, distance - this.origin));
+  }
+
+  getWindExposure(distance) {
+    const position = Math.max(0, distance - this.origin) / PROFILE_LENGTH;
+    const zone = Math.floor(position);
+    const from = SNOW_COMPOSITION_PROFILES[zone % SNOW_COMPOSITION_PROFILES.length];
+    const to = SNOW_COMPOSITION_PROFILES[(zone + 1) % SNOW_COMPOSITION_PROFILES.length];
+    const progress = position - zone;
+    const t = THREE.MathUtils.clamp((progress - .64) / .28, 0, 1);
+    const blend = t * t * (3 - 2 * t);
+    return THREE.MathUtils.lerp(from.windExposure, to.windExposure, blend);
   }
 
   choose(weights, value) {
