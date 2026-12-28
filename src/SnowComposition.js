@@ -293,6 +293,10 @@ export class SnowComposition {
     this.group.visible = false;
     scene.add(this.group);
     this.dummy = new THREE.Object3D();
+    this.frameLateral = new THREE.Vector3();
+    this.frameUp = new THREE.Vector3();
+    this.frameTangent = new THREE.Vector3();
+    this.frameMatrix = new THREE.Matrix4();
     this.layers = {};
     this.lakeGeometry = new THREE.BoxGeometry(1, .025, 1);
     this.lakeMaterial = new THREE.MeshStandardMaterial({
@@ -562,12 +566,19 @@ export class SnowComposition {
         (1.02 + hash(seed + sideIndex * 107 + 23) * .13);
       const offset = ROAD_EDGE + .38 + width / 2;
       const point = this.getRoadPoint(slot.z, side * offset);
-      const previous = this.getRoadPoint(slot.z - 3);
-      const next = this.getRoadPoint(slot.z + 3);
-      const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
       const index = slot.slot * 2 + sideIndex;
-      this.dummy.position.set(active ? point.x : 0, active ? point.y + .012 : 0, active ? point.z : 0);
-      this.dummy.rotation.set(0, roadYaw + (hash(seed + sideIndex * 109 + 29) - .5) * .025, 0);
+      const lift = .012;
+      this.dummy.position.set(
+        active ? point.x + point.upX * lift : 0,
+        active ? point.y + point.upY * lift : 0,
+        active ? point.z + point.upZ * lift : 0
+      );
+      this.frameLateral.set(point.lateralX, point.lateralY, point.lateralZ);
+      this.frameUp.set(point.upX, point.upY, point.upZ);
+      this.frameTangent.set(point.tangentX, point.tangentY, point.tangentZ);
+      this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
+      this.dummy.quaternion.setFromRotationMatrix(this.frameMatrix);
+      this.dummy.rotateY((hash(seed + sideIndex * 109 + 29) - .5) * .025);
       this.dummy.scale.set(active ? width : HIDDEN_SCALE, active ? height : HIDDEN_SCALE,
         active ? length : HIDDEN_SCALE);
       this.dummy.updateMatrix();
