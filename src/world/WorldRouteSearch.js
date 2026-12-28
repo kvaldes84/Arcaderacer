@@ -616,6 +616,9 @@ export class WorldRouteSearch {
         }
         rejectedAlignmentAttempts.push(Object.freeze({
           gradePenaltyExponent,
+          pathLengthMeters: sampled.lengthMeters,
+          expandedNodes: search.expandedNodes,
+          maximumTerrainLongitudinalGradient: sampled.metrics.maximumTerrainLongitudinalGradient,
           message: error.message,
           details: Object.freeze({ ...(error.details || {}) })
         }));
@@ -625,6 +628,9 @@ export class WorldRouteSearch {
     if (!selected) {
       const attemptDiagnostics = rejectedAlignmentAttempts.map(attempt => ({
         gradePenaltyExponent: attempt.gradePenaltyExponent,
+        pathLengthMeters: attempt.pathLengthMeters,
+        expandedNodes: attempt.expandedNodes,
+        maximumTerrainLongitudinalGradient: attempt.maximumTerrainLongitudinalGradient,
         reason: attempt.message,
         maximumExceptionalGradeRunMeters: attempt.details.maximumExceptionalGradeRunMeters ?? null,
         maximumExceptionalGradeDistanceMeters: attempt.details.maximumExceptionalGradeDistanceMeters ?? null,
