@@ -102,7 +102,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   }
 
   const coreLengthsByRegion = Object.fromEntries(WORLD_REGION_IDS.map(id => [
-    id, coreCorridors[id].corridor.lengthMeters
+    id, coreCorridors[id].corridor.roadLengthMeters
   ]));
   const coreCapacityReport = createRouteCapacityReport({
     requiredCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
@@ -162,7 +162,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   }
 
   const connectorLengthsByPair = Object.fromEntries(Object.entries(connectorsByPair).map(([id, corridor]) => [
-    id, corridor.lengthMeters
+    id, corridor.roadLengthMeters
   ]));
   const capacityReport = createRouteCapacityReport({
     requiredCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
@@ -178,7 +178,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const endlessCycleCandidates = enumerateEndlessCycleCandidates({ world, routeSeed: seed });
   const totalCoreLengthMeters = WORLD_REGION_IDS.reduce((sum, id) => sum + coreLengthsByRegion[id], 0);
   const totalConnectorLengthMeters = Object.values(connectorsByPair)
-    .reduce((sum, corridor) => sum + corridor.lengthMeters, 0);
+    .reduce((sum, corridor) => sum + corridor.roadLengthMeters, 0);
   return Object.freeze({
     schemaVersion: 1,
     plannerVersion: validatedConfig.plannerVersion,
