@@ -207,6 +207,14 @@ for (const testCase of cases) {
       status: 'rejected',
       failureCode: code,
       failureMessage: error.message,
+      failureDetails: Object.freeze((error.details?.failures || []).map(failure => Object.freeze({
+        stage: failure.stage,
+        id: failure.id,
+        code: failure.code,
+        message: failure.message,
+        expandedNodes: failure.details?.expandedNodes ?? null,
+        maximumSearchExpansions: failure.details?.maximumSearchExpansions ?? null
+      }))),
       totalElapsedMs: performance.now() - startedAt,
       memoryDeltaBytes: Object.freeze({
         heapUsed: process.memoryUsage().heapUsed - memoryBefore.heapUsed,
