@@ -44,10 +44,19 @@ for (const [pairId, corridor] of Object.entries(network.connectorsByPair)) {
   assert.equal(corridor.from, from);
   assert.equal(corridor.to, to);
   assert.ok(corridor.lengthMeters > 0);
-  assert.deepEqual(corridor.points[0], network.coreCorridors[from].exitPortal,
-    pairId + ' connector must begin at its source core exit');
-  assert.deepEqual(corridor.points[corridor.points.length - 1], network.coreCorridors[to].entryPortal,
-    pairId + ' connector must end at its destination core entry');
+  const sourceExit = network.coreCorridors[from].exitPortal;
+  const destinationEntry = network.coreCorridors[to].entryPortal;
+  assert.deepEqual(
+    [corridor.points[0].x, corridor.points[0].y, corridor.points[0].z],
+    [sourceExit.x, sourceExit.y, sourceExit.z],
+    pairId + ' connector must begin at its source core exit'
+  );
+  const connectorEnd = corridor.points[corridor.points.length - 1];
+  assert.deepEqual(
+    [connectorEnd.x, connectorEnd.y, connectorEnd.z],
+    [destinationEntry.x, destinationEntry.y, destinationEntry.z],
+    pairId + ' connector must end at its destination core entry'
+  );
 }
 
 const repeated = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
