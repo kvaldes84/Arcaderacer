@@ -1171,14 +1171,19 @@ export class EnvironmentScenery {
     }
   }
 
-  setGeographicJourney({ worldPlan, field, shorelineX, startDistance, endDistance }) {
+  setGeographicJourney({
+    worldPlan, field, shorelineX, startDistance, endDistance,
+    coastVisibilityEndDistance = endDistance + 600
+  }) {
     if (!field || typeof field.getShorelineX !== 'function' ||
         typeof field.getDesertWeight !== 'function' ||
         ![shorelineX, startDistance, endDistance].every(Number.isFinite) ||
         endDistance <= startDistance) {
       throw new TypeError('Geographic journey requires a field and valid shoreline/distance bounds.');
     }
-    this.geographicJourney = { field, shorelineX, startDistance, endDistance };
+    this.geographicJourney = {
+      field, shorelineX, startDistance, endDistance, coastVisibilityEndDistance
+    };
     this.desertComposition.setGeographicField(field);
     this.geographicLandmarks.setJourney({ worldPlan, field, startDistance, endDistance });
     this.coastline.anchorX = shorelineX;
