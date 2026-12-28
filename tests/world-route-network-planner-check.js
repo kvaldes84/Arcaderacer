@@ -129,6 +129,15 @@ for (const a of Object.keys(network.coreCorridors)) {
 }
 assert.equal(orderedCupTriples, 60);
 
+assert.deepEqual(network.canonicalRegionOrder, network.endlessCycleCandidates[0].order);
+for (const [pairId, corridor] of Object.entries(network.endlessConnectorsByPair)) {
+  const [from, to] = pairId.split('>');
+  assert.equal(corridor.from, from);
+  assert.equal(corridor.to, to);
+  assert.ok(corridor.roadLengthMeters > 0);
+  assert.ok(corridor.points.length > 2);
+}
+
 for (const [pairId, corridor] of Object.entries(network.connectorsByPair)) {
   const [from, to] = pairId.split('>');
   assert.equal(corridor.from, from);
