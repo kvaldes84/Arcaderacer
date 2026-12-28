@@ -235,6 +235,7 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 ### Stage 4 — Geographic route planner (IN PROGRESS)
 - Stage 4 specification: `PROCEDURAL_WORLD_STAGE_4_GEOGRAPHIC_ROUTE_PLANNER_SPEC.md`.
 - Stage 4A defines deterministic route requests, explicit feasibility limits, Cup heat-capacity requirements, all 60 ordered Cup triple connectors, 12 unique Endless cycle candidates and per-region capacity reports.
+- Stage 4B now builds deterministic terrain-aware A* corridors, five region-core roads and all 20 directed connector roads; it rejects incomplete networks and undersized core capacity. Stage 4C loop assembly and RoadFrameTable seam validation remain.
 - Implement valid region-graph traversal and macro route intent.
 - Generate drivable routes through the world using terrain, elevation, curvature, sight-distance and gameplay constraints.
 - Integrate local road-pattern building blocks without allowing them to violate macro geography.
