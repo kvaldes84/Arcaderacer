@@ -1057,7 +1057,7 @@ export class EnvironmentScenery {
     this.setEnvironment(index, distance);
   }
 
-  update(distance, index) {
+  update(distance, index, deltaSeconds = 1 / 60) {
     const previousDistance = this.distance;
     const environmentChanged = index !== this.activeIndex;
     this.distance = distance;
@@ -1100,7 +1100,7 @@ export class EnvironmentScenery {
     if (this.activeIndex === 0) this.updateCoastline(distance);
     if (this.activeIndex === 1) this.desertComposition.update(distance);
     if (this.activeIndex === 2) this.forestComposition.update(distance);
-    if (this.activeIndex === 4) this.snowComposition.update(distance);
+    if (this.activeIndex === 4) this.snowComposition.update(distance, deltaSeconds);
     if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
   }
 
