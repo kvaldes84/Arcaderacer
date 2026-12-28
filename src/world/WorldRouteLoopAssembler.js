@@ -51,7 +51,6 @@ function tangentAtDistance(points, station, blendDistance, frameSpacing) {
 }
 
 function createHermiteBlend(previous, previousStation, next, nextStation, blendDistance, config, search) {
-  const previousLength = previous.points[previous.points.length - 1].station;
   const p0 = pointAtDistance(previous.points, previousStation);
   const p1 = pointAtDistance(next.points, nextStation);
   const t0 = tangentAtDistance(previous.points, previousStation, blendDistance, config.frameSampleSpacingMeters);
@@ -253,7 +252,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     plannerVersion: config.plannerVersion,
     worldId: world.worldId,
     routeSeed,
-    routeId: 'endless-loop:' + world.worldId + ':' + order.join('>'),
+    routeId: 'endless-loop:' + world.worldId + ':' + order.join('>') + ':s' + routeSeed.toString(16),
     regionOrder: Object.freeze([...order]),
     lengthMeters: loopLengthMeters,
     points: validatedLoop.points,
