@@ -639,6 +639,10 @@ export class Track {
   }
 
   updateHorizonAnchor(distance) {
+    if (isBumpJumpRoadFrameActive()) {
+      this.horizon.position.set(0, 0, distance);
+      return;
+    }
     const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
     this.horizon.position.set(frame.x, frame.y, frame.z);
   }
