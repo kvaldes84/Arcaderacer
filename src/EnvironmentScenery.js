@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { ForestComposition } from './ForestComposition.js';
 import { DesertComposition } from './DesertComposition.js';
 import { SnowComposition } from './SnowComposition.js';
+import { GeographicLandmarkSystem } from './world/GeographicLandmarkSystem.js';
 
 const PROP_COUNT = 180;
 const PROP_SPACING = 19;
@@ -600,6 +601,7 @@ export class EnvironmentScenery {
     this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.desertComposition = new DesertComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.snowComposition = new SnowComposition(this.scene, this.getRoadPoint, this.ringLength);
+    this.geographicLandmarks = new GeographicLandmarkSystem(this.scene, this.getRoadPoint);
   }
 
   createEnvironment(definition) {
@@ -1150,7 +1152,7 @@ export class EnvironmentScenery {
     }
   }
 
-  setGeographicJourney({ field, shorelineX, startDistance, endDistance }) {
+  setGeographicJourney({ worldPlan, field, shorelineX, startDistance, endDistance }) {
     if (!field || typeof field.getShorelineX !== 'function' ||
         typeof field.getDesertWeight !== 'function' ||
         ![shorelineX, startDistance, endDistance].every(Number.isFinite) ||
@@ -1159,6 +1161,7 @@ export class EnvironmentScenery {
     }
     this.geographicJourney = { field, shorelineX, startDistance, endDistance };
     this.desertComposition.setGeographicField(field);
+    this.geographicLandmarks.setJourney({ worldPlan, field, startDistance, endDistance });
     this.coastline.anchorX = shorelineX;
     this.coastline.anchorZ = startDistance;
     this.coastline.endDistance = endDistance;
@@ -1167,6 +1170,7 @@ export class EnvironmentScenery {
 
   clearGeographicJourney() {
     this.geographicJourney = null;
+    this.geographicLandmarks.clear();
     this.desertComposition.setGeographicField(null);
     this.coastline.anchorX = null;
     this.coastline.anchorZ = 0;
@@ -1290,6 +1294,7 @@ export class EnvironmentScenery {
       }
     }
     if (this.activeIndex === 0 || this.geographicJourney) this.updateCoastline(distance);
+    this.geographicLandmarks.update(distance);
     if (this.geographicJourney) {
       const tail = COAST_SEGMENT_LENGTH * 10;
       const coastVisible = distance <= this.geographicJourney.endDistance + tail;
@@ -1344,6 +1349,7 @@ export class EnvironmentScenery {
     this.forestComposition.dispose();
     this.desertComposition.dispose();
     this.snowComposition.dispose();
+    this.geographicLandmarks.dispose();
     this.scene.remove(this.coastline.group);
     this.coastline.beach.geometry.dispose();
     this.coastline.cliff.geometry.dispose();
