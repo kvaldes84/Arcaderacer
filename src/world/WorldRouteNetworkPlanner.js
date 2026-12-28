@@ -8,6 +8,7 @@ import {
   validateWorldRoutePlannerConfig
 } from './WorldRoutePlannerContracts.js';
 import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
+import { measureWorldRoutePolylineIntersections, measureWorldRouteSelfIntersections } from './WorldRouteQualityAudit.js';
 
 function createCorePortals(region, insetFraction) {
   const footprint = region.footprint;
@@ -160,17 +161,100 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       const end = coreCorridors[to].entryPortal;
       const pairId = from + '>' + to;
       try {
-        connectorsByPair[pairId] = search.planCorridor({
-          id: 'connector:' + pairId,
+        const connectorBaseSeed = deriveWorldSeed(seed, 'route.connector-corridor', from, to);
+        const topologyAttempts = [];
+        let topologyRejectedExpandedNodes = 0;
+        let corridor = null;
+        const joinExclusionMeters = validatedConfig.coreJoinBlendLengthMeters * 2;
+        const auditCellSizeMeters = Math.max(100, Math.min(250, validatedConfig.planningCellSizeMeters));
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const routeSeed = (connectorBaseSeed + attempt) >>> 0;
+          try {
+            const candidate = search.planCorridor({
+              id: 'connector:' + pairId,
+              from,
+              to,
+              start,
+              end,
+              startTangent: corridorEndpointTangent(coreCorridors[from].corridor, true),
+              endTangent: corridorEndpointTangent(coreCorridors[to].corridor, false),
+              routeIntent: connection,
+              intermediateRegions: connection.via,
+              routeSeed
+            });
+            const selfAudit = measureWorldRouteSelfIntersections(candidate.points, {
+              cellSizeMeters: auditCellSizeMeters,
+              closedLoop: false,
+              maximumExamples: 5
+            });
+            const coreConflicts = [];
+            for (const [coreId, core] of Object.entries(coreCorridors)) {
+              const audit = measureWorldRoutePolylineIntersections(
+                candidate.points,
+                core.corridor.points,
+                {
+                  cellSizeMeters: auditCellSizeMeters,
+                  firstIgnoreStartDistanceMeters: coreId === from ? joinExclusionMeters : 0,
+                  firstIgnoreEndDistanceMeters: coreId === to ? joinExclusionMeters : 0,
+                  secondIgnoreStartDistanceMeters: coreId === to ? joinExclusionMeters : 0,
+                  secondIgnoreEndDistanceMeters: coreId === from ? joinExclusionMeters : 0,
+                  maximumExamples: 5
+                }
+              );
+              if (audit.conflictCount > 0) coreConflicts.push(Object.freeze({ coreId, audit }));
+            }
+            if (selfAudit.conflictCount === 0 && coreConflicts.length === 0) {
+              corridor = Object.freeze({
+                ...candidate,
+                search: Object.freeze({
+                  ...candidate.search,
+                  topologyAttemptCount: attempt + 1,
+                  topologyRejectedExpandedNodes,
+                  totalExpandedNodes: candidate.search.totalExpandedNodes + topologyRejectedExpandedNodes,
+                  rejectedTopologyAttempts: Object.freeze(topologyAttempts)
+                })
+              });
+              break;
+            }
+            topologyRejectedExpandedNodes += candidate.search.totalExpandedNodes;
+            topologyAttempts.push(Object.freeze({
+              attempt,
+              routeSeed,
+              code: selfAudit.conflictCount > 0
+                ? 'CONNECTOR_SELF_INTERSECTION'
+                : 'CONNECTOR_CROSSES_CORE',
+              selfAudit,
+              coreConflicts: Object.freeze(coreConflicts),
+              expandedNodes: candidate.search.totalExpandedNodes
+            }));
+          } catch (error) {
+            const failedExpansions = (error.details?.rejectedAlignmentAttempts || [])
+              .reduce((sum, item) => sum + (item.expandedNodes || 0), 0);
+            topologyRejectedExpandedNodes += failedExpansions;
+            topologyAttempts.push(Object.freeze({
+              attempt,
+              routeSeed,
+              code: error.code || 'CONNECTOR_ROUTE_FAILED',
+              message: error.message,
+              details: Object.freeze({ ...(error.details || {}) }),
+              expandedNodes: failedExpansions
+            }));
+          }
+        }
+        if (!corridor) {
+          throw new WorldRoutePlanningError('CONNECTOR_CORE_INTERSECTION_REJECTED',
+            'No deterministic connector alternative avoided self-intersection and all environment core roads.',
+            {
+              pairId,
+              attempts: Object.freeze(topologyAttempts),
+              topologyRejectedExpandedNodes
+            });
+        }
+        connectorsByPair[pairId] = Object.freeze({
+          ...corridor,
           from,
           to,
-          start,
-          end,
-          startTangent: corridorEndpointTangent(coreCorridors[from].corridor, true),
-          endTangent: corridorEndpointTangent(coreCorridors[to].corridor, false),
-          routeIntent: connection,
-          intermediateRegions: connection.via,
-          routeSeed: deriveWorldSeed(seed, 'route.connector-corridor', from, to)
+          routeIntent: connection
         });
       } catch (error) {
         failures.push({
