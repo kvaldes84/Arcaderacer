@@ -120,6 +120,7 @@ Automated checks must cover:
 - horizontal, vertical and spatial curvature;
 - invalid samples and invalid configuration;
 - closed-loop position/frame seam continuity;
+- rejection of malformed table arrays, non-finite samples, duplicate stations and invalid tangent/lateral axes;
 - centerline/tangent derivative consistency between samples and at sample boundaries;
 - monotonic simulation station across repeated loop traversals;
 - road geometry cross-sections following the sampled frame;
@@ -132,7 +133,7 @@ A live user test is required for the rendered road, shoulders, barriers, marking
 
 ## 9. Implementation modules
 - `RoadFrameSampler.js`: runtime 3D route-frame query facade, bank, curvature and loop-aware station sampling; delegates to the installed table when present and retains the legacy provider compatibility path.
-- `RoadFrameTable.js`: implemented immutable sampled rotation-minimizing/parallel-transport frame table with defensive typed-array copies, cubic Hermite centerline interpolation, derivative-consistent tangents, loop residual-twist correction and seam validation.
+- `RoadFrameTable.js`: implemented immutable sampled rotation-minimizing/parallel-transport frame table with defensive typed-array copies, constructor validation of array shape/finiteness/station order/axis orthogonality, cubic Hermite centerline interpolation, derivative-consistent tangents, loop residual-twist correction and seam validation.
 - `RoadCrossSectionProfile.js`: implemented data-driven road width, shoulder, crown and crossfall profile with private sample storage and surface-height/slope queries.
 - `LegacyRoadFrameSampler.js`: Bump & Jump planar compatibility frame.
 - `RoadFrameTransform.js`: reusable Three.js Object3D position/quaternion adapter with caller-owned scratch.
