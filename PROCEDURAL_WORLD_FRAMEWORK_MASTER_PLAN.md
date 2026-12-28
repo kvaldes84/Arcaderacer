@@ -375,10 +375,11 @@ Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route
 ### Current Stage 3 implementation state (2026-12-28)
 - Implemented the immutable sampled 3D rotation-minimizing/parallel-transport route-frame table, including cubic Hermite centerline interpolation whose returned tangent is the derivative of that same interpolated centerline, closed-loop residual-twist correction and seam validation.
 - Implemented the data-driven road cross-section profile and frame-relative road geometry.
-- Migrated the sampler, track road/roadside geometry, camera, player/pickup/traffic presentation, road-relative effects, environment prop/city frontage anchors, city sidewalks, plow snowbanks and snow-weather ground drift to the shared frame where specified.
+- Migrated the sampler, track road/roadside geometry, camera, player/pickup/traffic presentation, road-relative effects, environment prop/city frontage anchors, city sidewalks, Forest/Desert/Snow road-aligned composition, plow snowbanks and snow-weather ground drift to the shared frame where specified.
+- City building offsets preserve horizontal frontage clearance under banking; snow drift ribbons clear the actual road/snow surface; snow weather re-anchors on fallback/live camera source changes.
 - Kept Bump & Jump on its dedicated legacy frame and retained the current Z=station RoadPatternEngine for active Cup/Endless gameplay. No arbitrary non-Z geographic route is enabled.
 - RaceSim/Physics collision and NPC AI still use station plus scalar lateral coordinates. The large ground plane, ForestTerrain, coastline/environment terrain surfaces and geographic streaming remain later-stage work.
-- The complete Source validation/self-check workflow passed on code revision `643b62ae48a4cfae7ec0aa6b0366b512739744d0`. The separate App/game regression and real-browser workflow is still running for the current branch revision. Browser and live visual acceptance are not yet claimed.
+- The complete Source validation/self-check workflow and App/game regression checks passed on code revision `52034f422a2565d90fc852fc1571b986e195550f`. The real-browser Cup smoke test is running on that revision. A preceding code revision also passed the Chromium Cup smoke test; current-revision browser acceptance and live visual acceptance are not yet claimed.
 - Stage 3 is not complete until source and App/browser checks pass, remaining consumer audits are closed, a safe non-production preview is available, and the user accepts the live visual gate.
 
 Tile dimensions, content budgets, map width, loop circumference and curvature radius remain deliberately unapproved until generator feasibility and actual renderer/device measurements.
