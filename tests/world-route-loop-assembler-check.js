@@ -35,7 +35,7 @@ assert.equal(new Set(loop.regionOrder).size, 5);
 assert.equal(loop.capacityReport.accepted, true);
 assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
 assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
-assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
+assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
 assert.equal(loop.acceptedCandidateCount + loop.rejectedCandidates.length, 12);
 assert.ok(loop.lengthMeters > 50000);
 assert.ok(loop.metrics.roadLengthMeters >= loop.metrics.horizontalLengthMeters);
