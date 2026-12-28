@@ -11,7 +11,6 @@ export class ChaseCamera {
     this.normalTarget = new THREE.Vector3();
     this.desiredPosition = new THREE.Vector3();
     this.frameScratch = {};
-    this.cameraPoseScratch = {};
     this.targetFrameScratch = {};
     this.normalFov = camera.fov;
   }
