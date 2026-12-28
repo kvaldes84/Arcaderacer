@@ -1,6 +1,6 @@
 # Stage 2 — Geographic World Foundation
 
-**Status:** Implementation in progress on architecture/procedural-world-framework.  
+**Status:** COMPLETE on architecture/procedural-world-framework; draft PR #204, not merged.  
 **Scope:** Deterministic, renderer-independent geographic data. No gameplay integration.
 
 ## 1. Stage 2 boundary
