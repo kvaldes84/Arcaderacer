@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
-import { roadX, roadY, getBumpJumpMountainPath } from './track.js';
+import { roadX, roadY, getBumpJumpMountainPath, isBumpJumpRoadFrameActive, sampleRoadFrame } from './track.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
+import { computeChaseCameraFraming } from './world/ChaseCameraFraming.js';
 
 export class ChaseCamera {
   constructor(camera) {
@@ -9,6 +10,10 @@ export class ChaseCamera {
     camera.position.set(0, 8, -15);
     this.normalPosition = camera.position.clone();
     this.normalTarget = new THREE.Vector3();
+    this.desiredPosition = new THREE.Vector3();
+    this.frameScratch = {};
+    this.targetFrameScratch = {};
+    this.cameraPoseScratch = {};
     this.normalFov = camera.fov;
   }
 
@@ -26,38 +31,57 @@ export class ChaseCamera {
     const c = CONFIG.CAMERA;
     const ratio = speed / CONFIG.CAR.MAX_SPEED;
     const swayScale = lockedInActive ? 0.55 : 1;
-    const forestMountainActive = this.isForestMountainExperienceActive(distance);
-    const currentRoadY = roadY(distance);
-    const aheadRoadY = forestMountainActive
-      ? roadY(distance + c.LOOK_AHEAD)
-      : currentRoadY;
-    const grade = forestMountainActive
-      ? (roadY(distance + 8) - roadY(distance - 8)) / 16
-      : 0;
-    const targetLead = forestMountainActive
-      ? THREE.MathUtils.clamp(aheadRoadY - currentRoadY, -8, 8) * 0.35
-      : 0;
-    const verticalDamping = forestMountainActive
-      ? 4 + Math.min(2, Math.abs(grade) * 10)
-      : 4;
-    const x = roadX(distance) + lateral * 0.24 - steer * c.SWAY * swayScale;
-    const y = currentRoadY + c.HEIGHT + ratio * 0.5;
 
-    // Active Forest mountain-pass profiles receive elevation-aware camera
-    // anticipation. Other environments retain their legacy camera response.
-    this.normalPosition.x = THREE.MathUtils.damp(this.normalPosition.x, x, 3.5, dt);
-    this.normalPosition.y = THREE.MathUtils.damp(this.normalPosition.y, y, verticalDamping, dt);
-    this.normalPosition.z = distance - c.DISTANCE;
+    if (isBumpJumpRoadFrameActive()) {
+      const currentRoadY = roadY(distance);
+      const aheadRoadY = roadY(distance + c.LOOK_AHEAD);
+      const grade = (roadY(distance + 8) - roadY(distance - 8)) / 16;
+      const targetLead = THREE.MathUtils.clamp(aheadRoadY - currentRoadY, -8, 8) * 0.35;
+      const verticalDamping = 4 + Math.min(2, Math.abs(grade) * 10);
+      const x = roadX(distance) + lateral * 0.24 - steer * c.SWAY * swayScale;
+      const y = currentRoadY + c.HEIGHT + ratio * 0.5;
+      this.normalPosition.x = THREE.MathUtils.damp(this.normalPosition.x, x, 3.5, dt);
+      this.normalPosition.y = THREE.MathUtils.damp(this.normalPosition.y, y, verticalDamping, dt);
+      this.normalPosition.z = distance - c.DISTANCE;
+      this.normalTarget.set(
+        roadX(distance) + lateral * 0.1,
+        currentRoadY + 2 + targetLead,
+        distance + c.LOOK_AHEAD
+      );
+      this.camera.up.set(0, 1, 0);
+    } else {
+      const frame = sampleRoadFrame(distance, this.frameScratch);
+      const targetFrame = sampleRoadFrame(distance + c.LOOK_AHEAD, this.targetFrameScratch);
+      const forestMountainActive = this.isForestMountainExperienceActive(distance);
+      const targetLead = forestMountainActive
+        ? THREE.MathUtils.clamp(targetFrame.y - frame.y, -8, 8) * 0.35
+        : 0;
+      const grade = forestMountainActive ? frame.grade : 0;
+      const verticalDamping = 4 + Math.min(2, Math.abs(grade) * 10);
+      const cameraLateral = lateral * 0.24 - steer * c.SWAY * swayScale;
+      const cameraHeight = c.HEIGHT + ratio * 0.5;
+      // Keep the original chase-camera distance/height relative to the
+      // player while allowing the horizontal backward vector to follow bends.
+      const cameraPose = computeChaseCameraFraming(frame, targetFrame, {
+        cameraLateral,
+        cameraHeight,
+        cameraDistance: c.DISTANCE,
+        targetLateral: lateral * 0.1,
+        targetHeight: 2 + targetLead
+      }, this.cameraPoseScratch);
+      this.desiredPosition.set(cameraPose.positionX, cameraPose.positionY, cameraPose.positionZ);
+      this.normalPosition.x = THREE.MathUtils.damp(this.normalPosition.x, this.desiredPosition.x, 3.5, dt);
+      this.normalPosition.y = THREE.MathUtils.damp(this.normalPosition.y, this.desiredPosition.y, verticalDamping, dt);
+      // Preserve the original instant longitudinal follow; smoothing Z makes
+      // the camera trail farther behind at speed and reads as an unwanted zoom-out.
+      this.normalPosition.z = this.desiredPosition.z;
+      this.normalTarget.set(cameraPose.targetX, cameraPose.targetY, cameraPose.targetZ);
+      this.camera.up.set(frame.upX, frame.upY, frame.upZ);
+    }
+
     this.normalFov = THREE.MathUtils.damp(
       this.normalFov, c.FOV + ratio * c.MAX_FOV_PUSH, 3, dt
     );
-    this.normalTarget.set(
-      roadX(distance) + lateral * 0.1,
-      currentRoadY + 2 + targetLead,
-      distance + c.LOOK_AHEAD
-    );
-
-    this.camera.up.set(0, 1, 0);
     this.camera.position.copy(this.normalPosition);
     this.camera.fov = this.normalFov;
     this.camera.updateProjectionMatrix();

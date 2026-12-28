@@ -619,13 +619,14 @@ export class RaceSim {
         }
         const aZ = aPreviousDistance + (a.distance - aPreviousDistance) * contactFraction;
         const bZ = bPreviousDistance + (b.distance - bPreviousDistance) * contactFraction;
-        const aX = this.roadXAt(aZ) + aPreviousLateral +
-          (a.lateral - aPreviousLateral) * contactFraction;
-        const bX = this.roadXAt(bZ) + bPreviousLateral +
-          (b.lateral - bPreviousLateral) * contactFraction;
+        const aLateral = aPreviousLateral + (a.lateral - aPreviousLateral) * contactFraction;
+        const bLateral = bPreviousLateral + (b.lateral - bPreviousLateral) * contactFraction;
+        const aX = this.roadXAt(aZ) + aLateral;
+        const bX = this.roadXAt(bZ) + bLateral;
         this.events.emit('racerContact', {
           racerA: a.id, racerB: b.id, x: (aX + bX) * 0.5,
-          z: (aZ + bZ) * 0.5, nudge: CONFIG.NPC.racerContactNudge,
+          z: (aZ + bZ) * 0.5, lateral: (aLateral + bLateral) * 0.5,
+          nudge: CONFIG.NPC.racerContactNudge,
           rearRacerId: rearRacer?.id ?? null,
           impactA, impactB
         });

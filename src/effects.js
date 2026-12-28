@@ -1,6 +1,12 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 
+function setFrameVelocity(particle, frame, lateralSpeed, upSpeed, forwardSpeed) {
+  particle.vx = frame.lateralX * lateralSpeed + frame.upX * upSpeed + frame.tangentX * forwardSpeed;
+  particle.vy = frame.lateralY * lateralSpeed + frame.upY * upSpeed + frame.tangentY * forwardSpeed;
+  particle.vz = frame.lateralZ * lateralSpeed + frame.upZ * upSpeed + frame.tangentZ * forwardSpeed;
+}
+
 export class Effects {
   constructor(scene) {
     const count = CONFIG.EFFECTS.DUST_COUNT;
@@ -36,17 +42,22 @@ export class Effects {
     scene.add(this.wisps);
   }
 
-  emit(x, y, z) {
+  emit(x, y, z, frame = null) {
     const particle = this.items[this.cursor];
     this.cursor = (this.cursor + 1) % this.items.length;
     particle.life = CONFIG.EFFECTS.DUST_LIFETIME;
     particle.x = x;
     particle.y = y;
     particle.z = z;
-    particle.vx = (Math.random() - 0.5) * 8;
-    particle.vy = 2;
+    const lateralSpeed = (Math.random() - 0.5) * 8;
+    const forwardSpeed = -2 - Math.random() * 6;
+    if (frame) setFrameVelocity(particle, frame, lateralSpeed, 2, forwardSpeed);
+    else {
+      particle.vx = lateralSpeed;
+      particle.vy = 2;
+      particle.vz = forwardSpeed;
+    }
     particle.gravity = 0;
-    particle.vz = -2 - Math.random() * 6;
   }
 
   emitJumpBurst(x, y, z, count = 16, spread = 1) {
@@ -68,28 +79,40 @@ export class Effects {
     }
   }
 
-  spark(x, y, z) {
+  spark(x, y, z, frame = null) {
     const particle = this.sparkItems[this.sparkCursor];
     this.sparkCursor = (this.sparkCursor + 1) % this.sparkItems.length;
     particle.life = 0.28;
     particle.x = x;
     particle.y = y;
     particle.z = z;
-    particle.vx = (Math.random() - 0.5) * 7;
-    particle.vy = 1 + Math.random() * 5;
-    particle.vz = (Math.random() - 0.5) * 5;
+    const lateralSpeed = (Math.random() - 0.5) * 7;
+    const upSpeed = 1 + Math.random() * 5;
+    const forwardSpeed = (Math.random() - 0.5) * 5;
+    if (frame) setFrameVelocity(particle, frame, lateralSpeed, upSpeed, forwardSpeed);
+    else {
+      particle.vx = lateralSpeed;
+      particle.vy = upSpeed;
+      particle.vz = forwardSpeed;
+    }
   }
 
-  emitWisp(x, y, z, strength = 0.5) {
+  emitWisp(x, y, z, strength = 0.5, frame = null) {
     const particle = this.wispItems[this.wispCursor];
     this.wispCursor = (this.wispCursor + 1) % this.wispItems.length;
     particle.life = 0.38;
     particle.x = x;
     particle.y = y;
     particle.z = z;
-    particle.vx = (this.wispCursor % 2 ? 1 : -1) * (0.8 + strength * 1.4);
-    particle.vy = 0.15 + strength * 0.25;
-    particle.vz = -5 - strength * 5;
+    const lateralSpeed = (this.wispCursor % 2 ? 1 : -1) * (0.8 + strength * 1.4);
+    const upSpeed = 0.15 + strength * 0.25;
+    const forwardSpeed = -5 - strength * 5;
+    if (frame) setFrameVelocity(particle, frame, lateralSpeed, upSpeed, forwardSpeed);
+    else {
+      particle.vx = lateralSpeed;
+      particle.vy = upSpeed;
+      particle.vz = forwardSpeed;
+    }
     particle.strength = strength;
   }
 

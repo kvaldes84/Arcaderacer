@@ -5,7 +5,19 @@ import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
 const scene = new THREE.Scene();
 const horizon = new THREE.Group();
 scene.add(horizon);
-const road = z => ({ x: Math.sin(z * .001) * 12, y: Math.sin(z * .002) * 2, z });
+const road = (z, lateral = 0, target = null) => {
+  const heading = Math.atan2(.012 * Math.cos(z * .001), 1);
+  const lateralX = Math.cos(heading), lateralZ = -Math.sin(heading);
+  const point = target || {};
+  point.x = Math.sin(z * .001) * 12 + lateralX * lateral;
+  point.y = Math.sin(z * .002) * 2;
+  point.z = z + lateralZ * lateral;
+  point.heading = heading;
+  point.lateralX = lateralX; point.lateralY = 0; point.lateralZ = lateralZ;
+  point.tangentX = Math.sin(heading); point.tangentY = 0; point.tangentZ = Math.cos(heading);
+  point.upX = 0; point.upY = 1; point.upZ = 0;
+  return point;
+};
 const scenery = new EnvironmentScenery(scene, road, horizon);
 scenery.setEnvironment(0, 0);
 

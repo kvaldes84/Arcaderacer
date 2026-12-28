@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, RULESET, DIFFICULTY } from './config.js';
-import { Track, roadX, roadY } from './track.js';
+import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint } from './track.js';
+import { createRoadFrameTransformScratch, setObjectOnRoadFrame } from './world/RoadFrameTransform.js';
 import { animateCar } from './vehicles.js';
 import {
   createVehicleModel, createOpponentVehicleModel,
@@ -37,6 +38,9 @@ export class Game {
     this.scene = renderer.scene;
     this.camera = renderer.camera;
     this.track = new Track(this.scene);
+    this.roadFrameScratch = {};
+    this.roadPointScratch = {};
+    this.roadTransformScratch = createRoadFrameTransformScratch();
     this.bumpJumpRoad = new BumpJumpRoadSystem(this.scene);
     this.playerVehicleId = getSelectedVehicleId();
     this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
@@ -292,11 +296,13 @@ export class Game {
     sim.events.on('trafficCollision', event => {
       if (this.headlessRunning || event.racerId !== 'player') return;
       this.audio.crash();
-      this.effects.emit(roadX(event.distance) + event.lateral, roadY(event.distance) + 0.8, event.distance);
+      const point = sampleRoadSurfacePoint(event.distance, event.lateral, 0.8, this.roadPointScratch);
+      this.effects.emit(point.x, point.y, point.z, point);
     });
     sim.events.on('racerContact', event => {
       if (this.headlessRunning) return;
-      this.effects.spark(event.x, roadY(event.z) + 0.8, event.z);
+      const point = sampleRoadSurfacePoint(event.z, event.lateral, 0.8, this.roadPointScratch);
+      this.effects.spark(point.x, point.y, point.z, point);
       if (event.racerA === 'player' || event.racerB === 'player') this.audio.racerThud();
     });
     sim.events.on('elimination', event => {
@@ -407,7 +413,8 @@ export class Game {
     this.syncRacerModels(dt);
     this.updatePickupView(dt);
     if (player.alive && player.physics.result.offroad && Math.random() < 0.65) {
-      this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
+      const offroadPoint = sampleRoadSurfacePoint(this.distance - 2, this.physics.lateral, CONFIG.CAR.ROOT_GROUND_OFFSET + 0.5, this.roadPointScratch);
+      this.effects.emit(offroadPoint.x, offroadPoint.y, offroadPoint.z, offroadPoint);
     }
     this.effects.update(dt);
     const lockedInMode = player.lockedIn?.mode;
@@ -431,10 +438,12 @@ export class Game {
       const model = racer.isPlayer ? this.player : this.npcModels.get(racer.id);
       if (!model) continue;
       model.visible = racer.alive || racer.eliminationCause === 'WIN';
-      model.position.set(roadX(racer.distance) + racer.lateral, roadY(racer.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, racer.distance);
-      model.rotation.y = (roadX(racer.distance + 2) - roadX(racer.distance - 2)) / 4 +
-        racer.physics.steer * 0.07 + racer.physics.spin * 0.08;
-      model.rotation.x = -(roadY(racer.distance + 1) - roadY(racer.distance - 1)) / 2;
+      const frame = sampleRoadSurfaceFrame(racer.distance, racer.lateral, this.roadFrameScratch);
+      setObjectOnRoadFrame(
+        model, frame, 0, CONFIG.CAR.ROOT_GROUND_OFFSET,
+        racer.physics.steer * 0.07 + racer.physics.spin * 0.08, 0,
+        this.roadTransformScratch
+      );
       animateCar(model, racer.physics.speed, racer.physics.steer, dt);
     }
   }
@@ -446,14 +455,14 @@ export class Game {
       return;
     }
     this.pickupView.visible = true;
-    this.pickupView.position.set(
-      roadX(pickup.z) + pickup.lane,
-      roadY(pickup.z) + 1.65,
-      pickup.z
+    const pickupFrame = sampleRoadSurfaceFrame(pickup.z, pickup.lane, this.roadFrameScratch);
+    // Face the clock toward the chase camera and spin it around its road-local forward axis.
+    setObjectOnRoadFrame(
+      this.pickupView, pickupFrame, 0, 1.65,
+      Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12,
+      this.raceSim.clock * 0.8,
+      this.roadTransformScratch
     );
-    this.pickupView.rotation.z += dt * 0.8;
-    // The camera is behind the pickup (negative Z), so face the clock toward it.
-    this.pickupView.rotation.y = Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12;
   }
 
   updateCupHud(dt = 0) {
@@ -490,7 +499,9 @@ export class Game {
       this.wispTimer = (this.wispTimer || 0) - dt;
       if (this.wispTimer <= 0) {
         const intensity = Math.max(0, Math.min(1, state.lockedInBonusPP / CONFIG.LOCKED_IN.playerCapPP));
-        this.effects.emitWisp(this.player.position.x, this.player.position.y + 0.55, this.distance - 2, intensity);
+        const wispPoint = sampleRoadSurfacePoint(player.distance - 2, player.lateral,
+          CONFIG.CAR.ROOT_GROUND_OFFSET + 0.55, this.roadPointScratch);
+        this.effects.emitWisp(wispPoint.x, wispPoint.y, wispPoint.z, intensity, wispPoint);
         this.wispTimer = 0.12 - intensity * 0.07;
       }
     } else {
@@ -1233,9 +1244,9 @@ export class Game {
     this.track.reset(0);
     this.traffic.reset(0);
     this.effects.reset();
-    this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);
+    const startFrame = sampleRoadSurfaceFrame(0, 0, this.roadFrameScratch);
+    setObjectOnRoadFrame(this.player, startFrame, 0, CONFIG.CAR.ROOT_GROUND_OFFSET, 0, 0, this.roadTransformScratch);
     this.player.visible = true;
-    this.player.rotation.set(0, 0, 0);
     this.chase.update(1 / 60, 0, 0, 0, 0);
     this.hud.setPlacement(0, 0);
     this.updateHud();
@@ -1270,13 +1281,17 @@ export class Game {
       this.physics, previous, previousLateral
     );
     if (result.offroad && Math.random() < 0.65) {
-      this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
+      const offroadPoint = sampleRoadSurfacePoint(this.distance - 2, this.physics.lateral,
+        CONFIG.CAR.ROOT_GROUND_OFFSET + 0.5, this.roadPointScratch);
+      this.effects.emit(offroadPoint.x, offroadPoint.y, offroadPoint.z, offroadPoint);
     }
     this.effects.update(dt);
-    this.player.position.set(roadX(this.distance) + this.physics.lateral, roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, this.distance);
-    this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
-      this.physics.steer * 0.07 + this.physics.spin * 0.08;
-    this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
+    const playerFrame = sampleRoadSurfaceFrame(this.distance, this.physics.lateral, this.roadFrameScratch);
+    setObjectOnRoadFrame(
+      this.player, playerFrame, 0, CONFIG.CAR.ROOT_GROUND_OFFSET,
+      this.physics.steer * 0.07 + this.physics.spin * 0.08, 0,
+      this.roadTransformScratch
+    );
     animateCar(this.player, this.physics.speed, this.physics.steer, dt);
     this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
     this.track.update(this.distance, {

@@ -8,11 +8,25 @@ const scene = new THREE.Scene();
 const horizon = new THREE.Group();
 scene.add(horizon);
 let roadOffset = 0;
-const scenery = new EnvironmentScenery(
-  scene,
-  z => ({ x: roadOffset + Math.sin(z * 0.001) * 12, y: Math.sin(z * 0.002) * 2 }),
-  horizon
-);
+const getRoadPoint = (z, lateral = 0) => {
+  const heading = Math.atan2(0.012 * Math.cos(z * 0.001), 1);
+  const bank = 0.08;
+  const cosBank = Math.cos(bank), sinBank = Math.sin(bank);
+  const cosHeading = Math.cos(heading), sinHeading = Math.sin(heading);
+  const lateralX = cosHeading * cosBank;
+  const lateralY = sinBank;
+  const lateralZ = -sinHeading * cosBank;
+  return {
+    x: roadOffset + Math.sin(z * 0.001) * 12 + lateralX * lateral,
+    y: Math.sin(z * 0.002) * 2 + lateralY * lateral,
+    z: z + lateralZ * lateral,
+    heading,
+    lateralX, lateralY, lateralZ,
+    tangentX: sinHeading, tangentY: 0, tangentZ: cosHeading,
+    upX: -cosHeading * sinBank, upY: cosBank, upZ: sinHeading * sinBank
+  };
+};
+const scenery = new EnvironmentScenery(scene, getRoadPoint, horizon);
 
 assert.equal(ENVIRONMENT_DEFINITIONS.length, 5, 'all five named environments have dedicated definitions');
 assert.deepEqual(ENVIRONMENT_DEFINITIONS.map(environment => environment.id),
@@ -102,18 +116,17 @@ for (const prop of scenery.props) {
   const matrix = new THREE.Matrix4();
   archetype.mesh.getMatrixAt(prop.slot, matrix);
   const point = scenery.getRoadPoint(prop.z);
-  const previous = scenery.getRoadPoint(prop.z - 3);
-  const next = scenery.getRoadPoint(prop.z + 3);
-  const yaw = Math.atan2(next.x - previous.x, 6);
-  const normalX = Math.cos(yaw);
-  const normalZ = -Math.sin(yaw);
   const dx = matrix.elements[12] - point.x;
-  const dz = matrix.elements[14] - prop.z;
-  const signedOffset = dx * normalX + dz * normalZ;
-  const alongRoadOffset = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  const dz = matrix.elements[14] - point.z;
+  const horizontalLateralLength = Math.hypot(point.lateralX, point.lateralZ);
+  const horizontalTangentLength = Math.hypot(point.tangentX, point.tangentZ);
+  const signedOffset = dx * point.lateralX / horizontalLateralLength +
+    dz * point.lateralZ / horizontalLateralLength;
+  const alongRoadOffset = dx * point.tangentX / horizontalTangentLength +
+    dz * point.tangentZ / horizontalTangentLength;
   assert.ok(Math.abs(signedOffset) > 0, 'coast prop is offset from the road');
-  assert.ok(Math.abs(signedOffset * prop.side - prop.offset) < 1e-3,
-    'coast prop follows the same perpendicular shoreline alignment as beach and ocean');
+  assert.ok(Math.abs(signedOffset * prop.side - prop.offset * horizontalLateralLength) < 1e-3,
+    'coast prop follows the horizontal projection of the banked road lateral axis');
   assert.ok(Math.abs(alongRoadOffset) < 1e-3,
     'coast prop does not drift along the road tangent on curves');
   if (prop.side < 0) {
@@ -128,8 +141,9 @@ for (const prop of scenery.props) {
       'shoreline prop footprint stays beyond the land-side beach boundary');
     assert.ok(Math.abs(signedOffset) + footprint < beachMinimum + 48,
       'shoreline prop footprint stays fully inside the beach and clear of the ocean');
-    const beachT = (Math.abs(signedOffset) - beachMinimum) / 48;
-    const expectedBeachY = point.y > 1.5 ? 0.015 : point.y + (0 - point.y) * beachT + 0.015;
+    const beachT = (prop.offset - CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - 0.12) / 48;
+    const offsetPoint = scenery.getRoadPoint(prop.z, prop.side * prop.offset);
+    const expectedBeachY = offsetPoint.y > 1.5 ? 0.015 : offsetPoint.y + (0 - offsetPoint.y) * beachT + 0.015;
     assert.ok(Math.abs(matrix.elements[13] - expectedBeachY) < 1e-3,
       'shoreline props rest on the sloped beach surface rather than the road elevation');
   }
@@ -160,7 +174,7 @@ for (const prop of scenery.props) {
   archetype.mesh.getMatrixAt(prop.slot, matrix);
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
   const worldBottom = matrix.elements[13] + archetype.geometry.boundingBox.min.y * scaleY;
-  const expectedGround = Math.sin(prop.z * 0.002) * 2;
+  const expectedGround = scenery.getRoadPoint(prop.z, prop.side * prop.offset).y;
   assert.ok(Math.abs(worldBottom - expectedGround) < 1e-3,
     'forest roadside props contact the actual ground mesh instead of floating');
 }
@@ -187,11 +201,7 @@ const firstCityBlock = city.cityBlocks.props[0];
 const firstCityBlockZ = firstCityBlock.z;
 const citySpacing = scenery.ringLength / city.cityBlocks.props.length;
 const cityRoadPoint = scenery.getRoadPoint(firstCityBlockZ);
-const cityPrevious = scenery.getRoadPoint(firstCityBlockZ - 3);
-const cityNext = scenery.getRoadPoint(firstCityBlockZ + 3);
-const cityYaw = Math.atan2(cityNext.x - cityPrevious.x, 6);
-const cityNormalX = Math.cos(cityYaw);
-const cityNormalZ = -Math.sin(cityYaw);
+const cityLateral = [cityRoadPoint.lateralX, cityRoadPoint.lateralY, cityRoadPoint.lateralZ];
 for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   const familyIndex = firstCityBlock.familyIndices[sideIndex];
   const family = city.cityBlocks.familyMeshes[familyIndex];
@@ -199,19 +209,26 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
   family.mesh.getMatrixAt(firstCityBlock.instances[sideIndex].instanceIndex, matrix);
   const scaleX = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
   const dx = matrix.elements[12] - cityRoadPoint.x;
-  const dz = matrix.elements[14] - firstCityBlockZ;
-  const signedOffset = dx * cityNormalX + dz * cityNormalZ;
+  const dy = matrix.elements[13] - cityRoadPoint.y;
+  const dz = matrix.elements[14] - cityRoadPoint.z;
+  const signedOffset = dx * cityLateral[0] + dy * cityLateral[1] + dz * cityLateral[2];
   assert.ok(Math.sign(signedOffset) === (sideIndex === 0 ? -1 : 1),
     'each frontage slot places one building on each side of the road');
   const lateralExtent = Math.max(
     Math.abs(family.geometry.boundingBox.min.x),
     Math.abs(family.geometry.boundingBox.max.x)
   ) * scaleX;
-  assert.ok(Math.abs(signedOffset) - lateralExtent >=
-    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + 0.74,
-    'the complete building footprint clears the sidewalk with its designed service gap');
+  const horizontalLateralLength = Math.hypot(cityRoadPoint.lateralX, cityRoadPoint.lateralZ);
+  const horizontalSignedOffset = dx * cityRoadPoint.lateralX / horizontalLateralLength +
+    dz * cityRoadPoint.lateralZ / horizontalLateralLength;
+  const frontageBase = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2;
+  assert.ok(Math.abs(horizontalSignedOffset) - lateralExtent >=
+    frontageBase * horizontalLateralLength + 0.74,
+    'the complete upright building footprint clears the banked sidewalk with its designed service gap');
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  const cityGroundY = cityRoadPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+  const buildingOffset = frontageBase + (lateralExtent + 0.75) / horizontalLateralLength;
+  const buildingPoint = scenery.getRoadPoint(firstCityBlockZ, (sideIndex === 0 ? -1 : 1) * buildingOffset);
+  const cityGroundY = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
   const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
   assert.ok(Math.abs(family.geometry.boundingBox.min.y) < 1e-6,
     'every architectural family has an exact zero-height ground-contact plane');
@@ -223,15 +240,26 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
 // Audit every live building instance against the actual ground-plane height
 // at its own longitudinal position, not only the first frontage pair.
 for (const block of city.cityBlocks.props) {
-  const groundAtBlock = scenery.getRoadPoint(block.z).y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
   for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     const family = city.cityBlocks.familyMeshes[block.familyIndices[sideIndex]];
     const matrix = new THREE.Matrix4();
     family.mesh.getMatrixAt(block.instances[sideIndex].instanceIndex, matrix);
+    const scaleX = Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]);
+    const lateralExtent = Math.max(
+      Math.abs(family.geometry.boundingBox.min.x),
+      Math.abs(family.geometry.boundingBox.max.x)
+    ) * scaleX;
+    const centerPoint = scenery.getRoadPoint(block.z);
+    const horizontalLateralLength = Math.hypot(centerPoint.lateralX, centerPoint.lateralZ);
+    const frontageBase = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2;
+    const buildingOffset = frontageBase + (lateralExtent + 0.75) / horizontalLateralLength;
+    const buildingPoint = scenery.getRoadPoint(block.z, (sideIndex === 0 ? -1 : 1) * buildingOffset);
+    const groundAtBlock = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
     const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
     const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
-    assert.ok(Math.abs(worldBottom - groundAtBlock) < 1e-3,
-      'every recycled building instance contacts the ground plane at its own road distance');
+    const groundError = worldBottom - groundAtBlock;
+    assert.ok(Math.abs(groundError) < 1e-3,
+      `every recycled building instance contacts the ground plane at its own road distance (error=${groundError}, block=${block.z}, side=${sideIndex}, offset=${buildingOffset})`);
     assert.ok(Math.abs(family.geometry.boundingBox.max.y - 1) < 1e-5,
       'building instance height scale represents its complete normalized silhouette height');
   }
@@ -244,12 +272,27 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     sidewalkMatrix.elements[0], sidewalkMatrix.elements[1], sidewalkMatrix.elements[2]
   );
   const sidewalkOffset = Math.abs(
-    (sidewalkMatrix.elements[12] - cityRoadPoint.x) * cityNormalX +
-    (sidewalkMatrix.elements[14] - firstCityBlockZ) * cityNormalZ
+    (sidewalkMatrix.elements[12] - cityRoadPoint.x) * cityLateral[0] +
+    (sidewalkMatrix.elements[13] - cityRoadPoint.y) * cityLateral[1] +
+    (sidewalkMatrix.elements[14] - cityRoadPoint.z) * cityLateral[2]
   );
+  const side = sideIndex === 0 ? -1 : 1;
+  const expectedSidewalkOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.6;
+  const sidewalkPoint = scenery.getRoadPoint(firstCityBlockZ, side * expectedSidewalkOffset);
+  const sidewalkUp = new THREE.Vector3(
+    sidewalkMatrix.elements[4], sidewalkMatrix.elements[5], sidewalkMatrix.elements[6]
+  ).normalize();
   assert.ok(Math.abs(sidewalkWidth - 3.2) < 1e-3 &&
-    Math.abs(sidewalkOffset - (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 1.6)) < 1e-3,
+    Math.abs(sidewalkOffset - expectedSidewalkOffset) < 1e-3,
     'sidewalk strips fill the planned road-to-building frontage setback');
+  assert.ok(sidewalkUp.dot(new THREE.Vector3(
+    sidewalkPoint.upX, sidewalkPoint.upY, sidewalkPoint.upZ
+  )) > .9999,
+    'city sidewalks inherit the full banked road-surface orientation');
+  assert.ok(Math.abs(sidewalkMatrix.elements[12] - (sidewalkPoint.x + sidewalkPoint.upX * .09)) < 1e-3 &&
+    Math.abs(sidewalkMatrix.elements[13] - (sidewalkPoint.y + sidewalkPoint.upY * .09)) < 1e-3 &&
+    Math.abs(sidewalkMatrix.elements[14] - (sidewalkPoint.z + sidewalkPoint.upZ * .09)) < 1e-3,
+    'city sidewalks are lifted along the local road-up axis');
 }
 const nextBlock = city.cityBlocks.props[1];
 const nextFamily = city.cityBlocks.familyMeshes[nextBlock.familyIndices[0]];
@@ -301,15 +344,12 @@ const cityStreetlights = city.archetypes[0];
 for (const prop of scenery.props) {
   const matrix = new THREE.Matrix4();
   cityStreetlights.mesh.getMatrixAt(prop.slot, matrix);
-  const point = scenery.getRoadPoint(prop.z);
-  const previous = scenery.getRoadPoint(prop.z - 3);
-  const next = scenery.getRoadPoint(prop.z + 3);
-  const yaw = Math.atan2(next.x - previous.x, 6);
-  const normalX = Math.cos(yaw);
-  const normalZ = -Math.sin(yaw);
-  const expectedX = point.x + prop.side * normalX * prop.offset;
-  const expectedZ = prop.z + prop.side * normalZ * prop.offset;
+  const expectedPoint = scenery.getRoadPoint(prop.z, prop.side * prop.offset);
+  const expectedX = expectedPoint.x;
+  const expectedY = expectedPoint.y;
+  const expectedZ = expectedPoint.z;
   assert.ok(Math.abs(matrix.elements[12] - expectedX) < 1e-3 &&
+    Math.abs(matrix.elements[13] - expectedY) < 1e-3 &&
     Math.abs(matrix.elements[14] - expectedZ) < 1e-3,
     'city streetlights follow the curved road normal rather than world X');
   assert.ok(prop.offset >= CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 &&

@@ -271,10 +271,9 @@ export class DesertComposition {
 
   place(layer,slot) {
     const profile=this.getCompositionProfile(slot.z);
-    const previous=this.getRoadPoint(slot.z-3);
-    const next=this.getRoadPoint(slot.z+3);
-    const roadYaw=Math.atan2(next.x-previous.x,next.z-previous.z);
     const seed=slot.slot*977+slot.generation*7919+layer.seed;
+    let fallbackYaw=0;
+    let fallbackYawResolved=false;
     const weights=profile[layer.key];
     const density=profile[layer.key+'Density'];
 
@@ -305,6 +304,16 @@ export class DesertComposition {
         const entry=layer.meshes[meshIndex];
         const visible=active&&meshIndex===variantIndex;
         this.dummy.position.set(visible?x:0,visible?y:0,visible?z:0);
+        let roadYaw=point.heading;
+        if(!Number.isFinite(roadYaw)) {
+          if(!fallbackYawResolved) {
+            const previous=this.getRoadPoint(slot.z-3);
+            const next=this.getRoadPoint(slot.z+3);
+            fallbackYaw=Math.atan2(next.x-previous.x,next.z-previous.z);
+            fallbackYawResolved=true;
+          }
+          roadYaw=fallbackYaw;
+        }
         this.dummy.rotation.set(0,roadYaw+yawJitter,0);
         if(!visible) this.dummy.scale.setScalar(HIDDEN_SCALE);
         else this.dummy.scale.set(...scale);

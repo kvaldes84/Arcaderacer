@@ -26,11 +26,23 @@ import {
   roadXBase,
   roadY,
   roadYBase,
+  isBumpJumpRoadFrameActive,
+  sampleRoadFrame,
+  sampleRoadPoint,
+  clearBumpJumpMountainPath,
   setBumpJumpRoadPathZones
 } from '../src/track.js';
 
 const approx = (actual, expected, tolerance = 1e-7) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, actual + ' != ' + expected);
+
+const sharedFrame = sampleRoadFrame(1200);
+const sharedPoint = sampleRoadPoint(1200, 4, 1.2);
+approx(sharedPoint.x, sharedFrame.x + sharedFrame.lateralX * 4 + sharedFrame.upX * 1.2);
+approx(sharedPoint.y, sharedFrame.y + sharedFrame.lateralY * 4 + sharedFrame.upY * 1.2);
+approx(sharedPoint.z, sharedFrame.z + sharedFrame.lateralZ * 4 + sharedFrame.upZ * 1.2);
+assert.equal(isBumpJumpRoadFrameActive(), false,
+  'Cup and Endless use the shared 3D road frame outside Bump & Jump');
 
 function assertNoMarkerInRanges(warningZ, ranges) {
   const mile = CONFIG.GAME.GAME_UNITS_PER_MILE;
@@ -198,6 +210,13 @@ const firstPiece = road.pieces[0];
 const originalX = roadXBase(firstPiece.warningZ);
 const originalY = roadYBase(firstPiece.warningZ);
 setBumpJumpRoadPathZones(zones);
+assert.equal(isBumpJumpRoadFrameActive(), true,
+  'Bump & Jump activates its isolated legacy road frame');
+const legacyRoadFrame = sampleRoadFrame(firstPiece.warningZ + 30);
+assert.equal(legacyRoadFrame.tangentY, 0);
+assert.equal(legacyRoadFrame.upY, 1);
+const legacyRoadPoint = sampleRoadPoint(firstPiece.warningZ + 30, 2, 1.5);
+approx(legacyRoadPoint.y, roadY(firstPiece.warningZ + 30) + 1.5);
 const centerSampleZ = firstPiece.warningZ +
   (firstPiece.zoneEndZ - firstPiece.warningZ) / 2;
 approx(roadX(centerSampleZ), originalX);
@@ -209,6 +228,9 @@ const afterTransition = firstPiece.zoneEndZ + zones[0].transitionLength;
 approx(roadX(afterTransition), roadXBase(afterTransition));
 approx(roadY(afterTransition), roadYBase(afterTransition));
 setBumpJumpRoadPathZones([]);
+clearBumpJumpMountainPath();
+assert.equal(isBumpJumpRoadFrameActive(), false,
+  'clearing Bump & Jump zones restores the shared 3D route frame');
 approx(roadX(centerSampleZ), roadXBase(centerSampleZ));
 approx(roadY(centerSampleZ), roadYBase(centerSampleZ));
 

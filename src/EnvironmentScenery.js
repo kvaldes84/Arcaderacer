@@ -577,6 +577,10 @@ export class EnvironmentScenery {
       PROP_COUNT * PROP_SPACING
     );
     this.dummy = new THREE.Object3D();
+    this.frameLateral = new THREE.Vector3();
+    this.frameUp = new THREE.Vector3();
+    this.frameTangent = new THREE.Vector3();
+    this.frameMatrix = new THREE.Matrix4();
     this.distance = 0;
     this.activeIndex = -1;
     this.transitionState = null;
@@ -833,9 +837,9 @@ export class EnvironmentScenery {
     const point = this.getRoadPoint(block.z);
     const previous = this.getRoadPoint(block.z - 3);
     const next = this.getRoadPoint(block.z + 3);
-    const yaw = Math.atan2(next.x - previous.x, 6);
-    const normalX = Math.cos(yaw);
-    const normalZ = -Math.sin(yaw);
+    const yaw = Number.isFinite(point.heading)
+      ? point.heading
+      : Math.atan2(next.x - previous.x, next.z - previous.z);
     const seed = block.slot * 977 + block.generation * 7919 + 0x51f15e;
     const districtSlot = Math.floor(block.z / CITY_DISTRICT_LENGTH) % CITY_DISTRICT_SEQUENCE.length;
     const districtIndex = CITY_DISTRICT_SEQUENCE[
@@ -871,14 +875,21 @@ export class EnvironmentScenery {
         Math.abs(familyGeometry.boundingBox.min.x),
         Math.abs(familyGeometry.boundingBox.max.x)
       );
-      const offset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
-        CITY_SIDEWALK_WIDTH + width * lateralHalfExtent + 0.75;
+      const horizontalLateralLength = Math.hypot(point.lateralX, point.lateralZ);
+      const frontageBase = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 +
+        CITY_SIDEWALK_WIDTH;
+      // Buildings stay upright in world space while the sidewalk follows road
+      // banking. Compensate the lateral offset so the horizontal service gap
+      // remains stable instead of shrinking with the bank projection.
+      const offset = frontageBase +
+        (width * lateralHalfExtent + 0.75) / Math.max(horizontalLateralLength, 0.1);
 
       block.familyIndices ||= [];
       block.familyIndices[sideIndex] = familyIndex;
-      const buildingX = point.x + side * normalX * offset;
-      const buildingZ = block.z + side * normalZ * offset;
-      const buildingGroundY = point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+      const buildingPoint = this.getRoadPoint(block.z, side * offset);
+      const buildingX = buildingPoint.x;
+      const buildingZ = buildingPoint.z;
+      const buildingGroundY = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
       const color = new THREE.Color(
         district.palette[Math.floor(hash01(instanceSeed + 5) * district.palette.length)]
       );
@@ -900,12 +911,17 @@ export class EnvironmentScenery {
 
       const sidewalkOffset = CONFIG.ROAD.BARRIER_CENTER +
         CONFIG.ROAD.BARRIER_THICKNESS / 2 + CITY_SIDEWALK_WIDTH / 2;
+      const sidewalkPoint = this.getRoadPoint(block.z, side * sidewalkOffset);
       this.dummy.position.set(
-        point.x + side * normalX * sidewalkOffset,
-        point.y + 0.09,
-        block.z + side * normalZ * sidewalkOffset
+        sidewalkPoint.x + sidewalkPoint.upX * 0.09,
+        sidewalkPoint.y + sidewalkPoint.upY * 0.09,
+        sidewalkPoint.z + sidewalkPoint.upZ * 0.09
       );
-      this.dummy.rotation.set(0, yaw, 0);
+      this.frameLateral.set(sidewalkPoint.lateralX, sidewalkPoint.lateralY, sidewalkPoint.lateralZ);
+      this.frameUp.set(sidewalkPoint.upX, sidewalkPoint.upY, sidewalkPoint.upZ);
+      this.frameTangent.set(sidewalkPoint.tangentX, sidewalkPoint.tangentY, sidewalkPoint.tangentZ);
+      this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
+      this.dummy.quaternion.setFromRotationMatrix(this.frameMatrix);
       this.dummy.scale.set(CITY_SIDEWALK_WIDTH, 0.18, this.ringLength / CITY_BLOCK_COUNT);
       this.dummy.updateMatrix();
       city.sidewalks.setMatrixAt(block.slot * 2 + sideIndex, this.dummy.matrix);
@@ -984,7 +1000,6 @@ export class EnvironmentScenery {
   }
 
   updateProp(prop, environment) {
-    const point = this.getRoadPoint(prop.z);
     const seed = prop.slot * 977 + prop.generation * 7919 + this.activeIndex * 104729;
     const archetypeIndex = this.selectArchetype(environment, hash01(seed));
     const archetype = environment.archetypes[archetypeIndex];
@@ -1012,24 +1027,15 @@ export class EnvironmentScenery {
     prop.size = size;
     prop.rotation = (hash01(seed + 61) - 0.5) * 0.28;
 
-    const previous = this.getRoadPoint(prop.z - 3);
-    const next = this.getRoadPoint(prop.z + 3);
-    const yaw = Math.atan2(next.x - previous.x, 6);
-    const normalX = Math.cos(yaw);
-    const normalZ = -Math.sin(yaw);
-    const followsRoadNormal = this.activeIndex === 0 || this.activeIndex === 3;
-    const worldX = followsRoadNormal
-      ? point.x + prop.side * normalX * prop.offset
-      : point.x + prop.side * prop.offset;
-    const worldZ = followsRoadNormal
-      ? prop.z + prop.side * normalZ * prop.offset
-      : prop.z;
-    let groundY = point.y;
+    const offsetPoint = this.getRoadPoint(prop.z, prop.side * prop.offset);
+    const worldX = offsetPoint.x;
+    const worldZ = offsetPoint.z;
+    let groundY = offsetPoint.y;
     if (this.activeIndex === 0 && prop.side < 0) {
       const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
-      groundY = point.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
+      groundY = offsetPoint.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
         ? COAST_SEA_LEVEL + 0.015
-        : point.y + (COAST_SEA_LEVEL - point.y) * beachT + 0.015;
+        : offsetPoint.y + (COAST_SEA_LEVEL - offsetPoint.y) * beachT + 0.015;
     }
 
     for (let i = 0; i < environment.archetypes.length; i++) {
