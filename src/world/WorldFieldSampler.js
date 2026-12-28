@@ -196,9 +196,9 @@ export class WorldFieldSampler {
     }
     if (maxWeight < transitionWeight) dominantRegion = 'transition';
 
-    const geology = out.geologyWeights instanceof Float32Array && out.geologyWeights.length >= 5
+    const geology = out.geologyWeights instanceof Float32Array && out.geologyWeights.length >= WORLD_GEOLOGY_IDS.length
       ? out.geologyWeights
-      : new Float32Array(5);
+      : new Float32Array(WORLD_GEOLOGY_IDS.length);
     geology[0] = clamp(coastFootprint * 0.7 + desertInfluence * 0.45);
     geology[1] = clamp(cityInfluence * 0.65 + riverInfluence * 0.45);
     geology[2] = clamp(mountainInfluence * 0.78);
