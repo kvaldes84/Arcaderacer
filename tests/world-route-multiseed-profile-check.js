@@ -30,6 +30,20 @@ function segmentsIntersect(a, b, c, d) {
     (o3 > epsilon && o4 < -epsilon || o3 < -epsilon && o4 > epsilon);
 }
 
+function sectionAtStation(loop, stationMeters) {
+  for (const [regionId, section] of Object.entries(loop.coreSections)) {
+    if (stationMeters >= section.startStation && stationMeters <= section.endStation) {
+      return 'core:' + regionId;
+    }
+  }
+  for (const [pairId, section] of Object.entries(loop.connectorSections)) {
+    if (stationMeters >= section.startStation && stationMeters <= section.endStation) {
+      return 'connector:' + pairId;
+    }
+  }
+  return 'join-or-boundary';
+}
+
 function normalizedDirection(a, b) {
   const x = b.x - a.x;
   const z = b.z - a.z;
@@ -148,7 +162,15 @@ for (const testCase of cases) {
     const assemblyStartedAt = performance.now();
     const loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: testCase.seed });
     const assemblyElapsedMs = performance.now() - assemblyStartedAt;
-    const intersectionAudit = measureSelfIntersections(loop.points);
+    const rawIntersectionAudit = measureSelfIntersections(loop.points);
+    const intersectionAudit = Object.freeze({
+      ...rawIntersectionAudit,
+      examples: Object.freeze(rawIntersectionAudit.examples.map(example => Object.freeze({
+        ...example,
+        firstSection: sectionAtStation(loop, example.firstStationMeters),
+        secondSection: sectionAtStation(loop, example.secondStationMeters)
+      })))
+    });
     const portalHeadingAudit = measurePortalHeadingMismatches(network);
     const coreMargins = Object.values(loop.coreSections).map(section =>
       section.lengthMeters - config.heatRequirement.requiredCoreLengthMeters
