@@ -28,7 +28,7 @@ const field = new GeographicField({
 
 scenery.setGeographicJourney({
   worldPlan: plan, field, shorelineX, startDistance, endDistance,
-  coastVisibilityEndDistance: endDistance + 1200
+  coastVisibilityEndDistance: endDistance + profile.routeIntent.coastVisibilityTailMeters
 });
 scenery.reset(0, 0);
 scenery.setEnvironment(1, startDistance);
