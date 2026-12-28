@@ -231,3 +231,26 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Playwright Chromium installation is still in progress; the real-browser Cup smoke test is pending in that run.
 - The schema constants have been moved into WorldSchema.js to keep generation, sampling, geography and validation decoupled from one another.
 - Geographic mountain connector profiles now distinguish ascent and descent sequences; the validator enforces required region roles and the generated mountain/shoreline relationships.
+
+
+## Stage 2 gate review — COMPLETE
+
+**Decision:** Stage 2 passes its renderer-independent geographic data gate. Stage 3 may begin.
+
+### Completion evidence
+- Versioned WorldSchema, WorldSeed and WorldCoordinates modules are in place.
+- Deterministic world descriptor generation includes the required five regions, coastline/ocean boundary, mountain ridge, alpine summit, river and stable landmark anchors.
+- Continuous field sampling covers terrain elevation, shoreline blend, slope, climate, moisture/aridity, snow suitability, wind exposure, geology, vegetation and preliminary road suitability.
+- Geographic adjacency includes compatible intermediate landscape sequences and direction-specific ascent/descent profiles.
+- Descriptor validation enforces seed/schema identity, canonical region roles, feature IDs, bounds, rotated footprints, region-core catalog elevation ranges, climate/topology and graph reachability.
+- Macro-cell indexing/bounds are parameterized; no tile size or map dimension is locked.
+- The deterministic test suite covers 32 seeds, scale-independent normalized geography, all 60 ordered Cup triples, field ranges, shoreline continuity, seed namespace separation, region/transition weights and macro-cell boundary behavior.
+- Latest Source validation for commit 9169dc15a8d4936c7dcd9fc34b1dc4fbf1724974 passed syntax, import resolution and headless self-check.
+- App/game validation for the same commit passed syntax and the full npm test suite.
+- A previous complete App/game validation run at commit f61d92a741f4b5ce6507f3a2c3509ad487ee0fd3 passed the real-browser Cup smoke test. The latest revision's repeated browser smoke is still running; it does not exercise the new data-only modules, which are covered by npm test. No runtime/gameplay files import these modules yet.
+
+### Scope and safety
+- Stage 2 remains renderer-independent. No game mode, road, camera, vehicle, traffic, collision, scoring, HUD or audio behavior changed.
+- No production deployment, Cloudflare operation or merge.
+- Draft PR #204 remains open for staged integration; the live visual gate is still mandatory before the first rendered geographic slice is accepted.
+- Stage 3 — spatial macro road network and route planning — is now authorized and has not yet started.
