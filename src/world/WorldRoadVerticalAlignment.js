@@ -31,7 +31,15 @@ function projectGradeConstraints(profile, points, maximumGrade) {
   const endpointGrade = Math.abs(profile[count - 1] - profile[0]) /
     Math.max(1e-9, totalLength);
   if (endpointGrade > maximumGrade + 1e-8) {
-    throw new RangeError('Road vertical alignment cannot connect its fixed portal elevations within the configured grade.');
+    const error = new RangeError('Road vertical alignment cannot connect its fixed portal elevations within the configured grade.');
+    error.details = Object.freeze({
+      endpointGrade,
+      maximumGrade,
+      startElevationMeters: profile[0],
+      endElevationMeters: profile[count - 1],
+      horizontalLengthMeters: totalLength
+    });
+    throw error;
   }
   if (count <= 2) return endpointGrade;
 
@@ -62,7 +70,9 @@ function projectGradeConstraints(profile, points, maximumGrade) {
       lower = Math.max(lower, profile[0] - firstAllowed);
       upper = Math.min(upper, profile[0] + firstAllowed);
       if (lower > upper + 1e-8) {
-        throw new RangeError('Road vertical alignment cannot satisfy both portal grades.');
+        const error = new RangeError('Road vertical alignment cannot satisfy both portal grades.');
+        error.details = Object.freeze({ stationMeters: points[i].station, lower, upper });
+        throw error;
       }
     }
     profile[i] = Math.max(lower, Math.min(profile[i], upper));
@@ -75,7 +85,9 @@ function projectGradeConstraints(profile, points, maximumGrade) {
     maximumAbsoluteGrade = Math.max(maximumAbsoluteGrade, grade);
   }
   if (maximumAbsoluteGrade > maximumGrade + 1e-6) {
-    throw new RangeError('Road vertical alignment could not satisfy the configured grade envelope.');
+    const error = new RangeError('Road vertical alignment could not satisfy the configured grade envelope.');
+    error.details = Object.freeze({ maximumAbsoluteGrade, maximumGrade });
+    throw error;
   }
   return maximumAbsoluteGrade;
 }
@@ -151,7 +163,9 @@ export function fitWorldRoadVerticalAlignment(points, {
       const failure = new RangeError('Road vertical alignment cannot satisfy even the configured exceptional grade envelope.');
       failure.details = Object.freeze({
         sustainedFailure: sustainedFailure?.message || null,
+        sustainedDetails: sustainedFailure?.details || null,
         exceptionalFailure: error.message,
+        exceptionalDetails: error.details || null,
         maximumExceptionalGrade,
         maximumExceptionalGradeDistanceMeters
       });
@@ -436,7 +450,14 @@ export function validateWorldRoadVerticalAlignment(points, {
     const grade = Math.abs(next.y - point.y) / Math.max(1e-9, horizontalDistance);
     maximumAbsoluteGrade = Math.max(maximumAbsoluteGrade, grade);
     if (grade > maximumExceptionalGrade + 1e-6) {
-      throw new RangeError('Road vertical alignment exceeds the configured exceptional-grade limit.');
+      const error = new RangeError('Road vertical alignment exceeds the configured exceptional-grade limit.');
+      error.details = Object.freeze({
+        grade,
+        maximumExceptionalGrade,
+        startStationMeters: point.station,
+        endStationMeters: next.station
+      });
+      throw error;
     }
     if (grade > maximumSustainedGrade + 1e-8) {
       exceptionalRunMeters += horizontalDistance;
