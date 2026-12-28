@@ -1119,7 +1119,7 @@ export class WorldRouteSearch {
       throw new RangeError('Bridge corridors are not enabled until their road structures are implemented and validated.');
     }
     const grid = createGrid(world, validatedConfig);
-    const coarseGrid = validatedConfig.planningCellSizeMeters <= 500
+    const coarseGrid = validatedConfig.planningCellSizeMeters <= 250
       ? createGrid(world, validateWorldRoutePlannerConfig({
           ...validatedConfig,
           planningCellSizeMeters: Math.max(500, validatedConfig.planningCellSizeMeters * 2)
