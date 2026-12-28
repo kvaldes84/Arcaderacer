@@ -221,10 +221,6 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + 0.74,
     'the complete building footprint clears the sidewalk with its designed service gap');
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  const lateralExtent = Math.max(
-    Math.abs(family.geometry.boundingBox.min.x),
-    Math.abs(family.geometry.boundingBox.max.x)
-  ) * scaleX;
   const buildingOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + lateralExtent + 0.75;
   const buildingPoint = scenery.getRoadPoint(firstCityBlockZ, (sideIndex === 0 ? -1 : 1) * buildingOffset);
   const cityGroundY = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
