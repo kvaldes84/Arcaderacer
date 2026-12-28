@@ -93,6 +93,7 @@ export function createWorldRoutePlannerConfig({
   planningCellSizeMeters,
   routeSampleSpacingMeters,
   corePortalInsetFraction,
+  coreJoinBlendLengthMeters,
   heatRequirement = createCupHeatRequirement(),
   minimumWaterClearanceMeters,
   minimumLandMask,
@@ -107,6 +108,7 @@ export function createWorldRoutePlannerConfig({
 } = {}) {
   requirePositive(planningCellSizeMeters, 'Route planning cell size');
   requirePositive(routeSampleSpacingMeters, 'Route sample spacing');
+  requirePositive(coreJoinBlendLengthMeters, 'Core/connector join blend length');
   if (!Number.isFinite(corePortalInsetFraction) || corePortalInsetFraction <= 0 || corePortalInsetFraction >= 0.9) {
     throw new RangeError('Core portal inset fraction must be greater than zero and less than 0.9.');
   }
@@ -145,6 +147,7 @@ export function createWorldRoutePlannerConfig({
     planningCellSizeMeters,
     routeSampleSpacingMeters,
     corePortalInsetFraction,
+    coreJoinBlendLengthMeters,
     heatRequirement: normalizedHeatRequirement,
     minimumWaterClearanceMeters,
     minimumLandMask,
