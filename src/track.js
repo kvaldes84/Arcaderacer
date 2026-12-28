@@ -129,14 +129,16 @@ function createSnowRoadTexture() {
   context.fillRect(0, 0, 25, canvas.height);
   context.fillRect(canvas.width - 25, 0, 25, canvas.height);
   context.globalCompositeOperation = 'destination-out';
-  for (const center of [91, 165]) {
-    const gradient = context.createLinearGradient(center - 18, 0, center + 18, 0);
+  for (const lane of CONFIG.TRAFFIC.LANES) {
+    const center = (lane + C.WIDTH / 2) / C.WIDTH * canvas.width;
+    const halfTrack = canvas.width * 1.05 / C.WIDTH;
+    const gradient = context.createLinearGradient(center - halfTrack, 0, center + halfTrack, 0);
     gradient.addColorStop(0, 'rgba(0,0,0,0)');
-    gradient.addColorStop(.24, 'rgba(0,0,0,0.72)');
-    gradient.addColorStop(.76, 'rgba(0,0,0,0.72)');
+    gradient.addColorStop(.24, 'rgba(0,0,0,0.82)');
+    gradient.addColorStop(.76, 'rgba(0,0,0,0.82)');
     gradient.addColorStop(1, 'rgba(0,0,0,0)');
     context.fillStyle = gradient;
-    context.fillRect(center - 18, 0, 36, canvas.height);
+    context.fillRect(center - halfTrack, 0, halfTrack * 2, canvas.height);
   }
   context.globalCompositeOperation = 'source-over';
   for (let i = 0; i < 90; i++) {
