@@ -32,7 +32,9 @@ try {
   console.log('world route network planner rejected: ' + JSON.stringify({
     code: error.code,
     message: error.message,
-    rejectedCycleCandidates: error.details?.rejectedCycleCandidates
+    rejectedCycleCandidates: error.details?.rejectedCycleCandidates,
+    failures: error.details?.failures,
+    missingTransfers: error.details?.missingTransfers
   }));
   throw error;
 }
