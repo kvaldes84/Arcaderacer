@@ -147,4 +147,7 @@ assert.equal(validateWorldDescriptor(clippedFootprint).valid, false, 'region foo
 const invalidTopology = structuredClone(world);
 invalidTopology.topology.requiredRegionIds = ['coast', 'city'];
 assert.equal(validateWorldDescriptor(invalidTopology).valid, false, 'required world topology cannot omit environments');
+const invalidSeedManifest = structuredClone(world);
+delete invalidSeedManifest.generationSeeds.riverPrimary;
+assert.equal(validateWorldDescriptor(invalidSeedManifest).valid, false, 'world generation seed manifest must remain complete');
 console.log('Procedural world generation checks passed.');
