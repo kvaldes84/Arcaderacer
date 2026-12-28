@@ -22,6 +22,7 @@ export class RoadFrameSampler {
     this.samplePosition = samplePosition;
     this.sampleStep = sampleStep;
     this.loopLength = loopLength;
+    this.version = 0;
     this.center = { x: 0, y: 0, z: 0, bankRadians: 0 };
     this.before = { x: 0, y: 0, z: 0, bankRadians: 0 };
     this.after = { x: 0, y: 0, z: 0, bankRadians: 0 };
@@ -41,7 +42,10 @@ export class RoadFrameSampler {
     if (loopLength !== null && (!Number.isFinite(loopLength) || loopLength <= 0)) {
       throw new RangeError('RoadFrameSampler loopLength must be positive and finite when supplied.');
     }
-    this.loopLength = loopLength;
+    if (this.loopLength !== loopLength) {
+      this.loopLength = loopLength;
+      this.version = (this.version + 1) >>> 0;
+    }
     return this;
   }
 
