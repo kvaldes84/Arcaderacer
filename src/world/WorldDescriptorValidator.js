@@ -1,11 +1,12 @@
-import { WORLD_REGION_IDS } from './ProceduralWorldGenerator.js';
+import { WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from './ProceduralWorldGenerator.js';
+import { WORLD_SEED_HASH_VERSION } from './WorldSeed.js';
 import { WorldFieldSampler } from './WorldFieldSampler.js';
 import { normalizedWorldPoint, validateWorldBounds } from './WorldCoordinates.js';
 
 export function validateWorldDescriptor(world) {
   const errors = [];
   const warnings = [];
-  if (!world || world.schemaVersion !== 1) {
+  if (!world || world.schemaVersion !== WORLD_SCHEMA_VERSION) {
     return Object.freeze({ valid: false, errors: Object.freeze(['Unsupported or missing world schema version.']), warnings: Object.freeze([]) });
   }
   let bounds;
@@ -15,6 +16,7 @@ export function validateWorldDescriptor(world) {
     return Object.freeze({ valid: false, errors: Object.freeze([error.message]), warnings: Object.freeze([]) });
   }
   if (!Number.isInteger(world.generatorVersion) || world.generatorVersion < 1) errors.push('Generator version must be a positive integer.');
+  if (world.seedHashVersion !== WORLD_SEED_HASH_VERSION) errors.push('Unsupported world seed hash version.');
   if (!Number.isInteger(world.seed) || world.seed < 0 || world.seed > 0xffffffff) errors.push('World seed must be an unsigned 32-bit integer.');
   if (Number.isInteger(world.seed) && world.worldId !== 'world-v' + world.generatorVersion + '-' + world.seed.toString(16).padStart(8, '0')) {
     errors.push('World identity does not match its generator version and seed.');
@@ -47,7 +49,6 @@ export function validateWorldDescriptor(world) {
   }
   if (errors.length) return Object.freeze({ valid: false, errors: Object.freeze(errors), warnings: Object.freeze(warnings) });
 
-  const positions = [];
   const addPoint = (point, label) => {
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) {
       errors.push(label + ' has an invalid coordinate.');
@@ -56,7 +57,6 @@ export function validateWorldDescriptor(world) {
     if (point.x < bounds.minX || point.x > bounds.maxX || point.z < bounds.minZ || point.z > bounds.maxZ) {
       errors.push(label + ' lies outside world bounds.');
     }
-    positions.push(point);
   };
   for (const point of world.coastline.points) addPoint(point, 'Coastline point');
   for (const point of world.mountainRange.ridge) addPoint(point, 'Mountain ridge point');
