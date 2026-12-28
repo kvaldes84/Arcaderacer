@@ -388,3 +388,17 @@ Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route
 - Stage 3 acceptance is complete: current-head Source validation, full App/game regression and Playwright Chromium Cup smoke passed; the user confirmed all environments ran smoothly and accepted the corrected camera framing. The consumer disposition and intentional deferrals are recorded in `PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md`.
 
 Tile dimensions, content budgets, map width, loop circumference and curvature radius remain deliberately unapproved until generator feasibility and actual renderer/device measurements.
+
+## Project-scope and integration guard (2026-12-28)
+
+The approved procedural-road feature brief and Stage 3 consumer audit impose these non-negotiable boundaries on all later geographic-world work:
+
+- The geographic planner is a **macro-geography planning substrate**, not a replacement for the existing environment-aware RoadPatternEngine or its procedural road recycling/pooling model.
+- No fixed handcrafted course, finite track-selection system, forks, alternate routes, lap system, finish line, or mode redesign may be introduced. A generated geographic route may be used only as a continuous spatial context; it must not become a conventional track experience.
+- Cup road generation remains procedural and deterministic per heat, with existing Cup lifecycle/scoring/elimination behavior preserved. The heat event distance remains its existing five-mile marker progression.
+- Endless keeps its existing distance progression, scoring and environment-rotation behavior. Any future route traversal/streaming must preserve an endless continuous experience without a lap/reset event and must continue to use reusable road-pattern building blocks.
+- Bump & Jump road generation, road pieces, hazards, enemy behavior and physics remain isolated and unchanged.
+- No non-Z geographic route may be activated in gameplay until every dependent consumer is proven compatible. Stage 3 intentionally retained the Z-station RoadPatternEngine for active Cup/Endless and left RaceSim/Physics and NPC AI on station plus scalar lateral coordinates. Future integration must explicitly migrate or adapt these consumers, including collision, traffic, roadside boundaries, scenery, effects, camera and recycling, with regression evidence.
+- The current route planner and its 120–160 km diagnostic worlds are not approved production map dimensions, route lengths, curvature targets or device budgets. No production provider switch is authorized by diagnostic success alone.
+
+This guard narrows future integration: geographic macro routing, spatial subregion identity, road-pattern composition and renderer streaming must remain separate, composable layers. The geographic planner may inform where a road travels; the existing road-pattern system remains responsible for how the road drives and is generated/recycled.
