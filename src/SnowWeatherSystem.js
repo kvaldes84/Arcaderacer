@@ -314,6 +314,15 @@ export class SnowWeatherSystem {
         'upX', 'upY', 'upZ'
       ]) target[key] = point[key];
     }
+    for (const key of [
+      'tangentX', 'tangentY', 'tangentZ',
+      'lateralX', 'lateralY', 'lateralZ',
+      'upX', 'upY', 'upZ'
+    ]) {
+      if (!Number.isFinite(target[key])) {
+        throw new TypeError('Snow weather road resolver must provide a finite 3D route frame.');
+      }
+    }
     return target;
   }
 
