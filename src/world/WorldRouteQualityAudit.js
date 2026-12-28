@@ -134,8 +134,6 @@ export function measureWorldRouteSelfIntersections(points, {
   const uniqueTouches = new Set();
   let overlapPairCount = 0;
   let overlapLengthMeters = 0;
-  let clearanceViolationCount = 0;
-  let minimumObservedSeparationMeters = Infinity;
   for (let index = 0; index < segmentCount; index++) {
     const a = points[index], b = points[index + 1];
     const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
@@ -279,6 +277,8 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
   const uniqueTouches = new Set();
   let overlapPairCount = 0;
   let overlapLengthMeters = 0;
+  let clearanceViolationCount = 0;
+  let minimumObservedSeparationMeters = Infinity;
   for (let index = 0; index < firstPoints.length - 1; index++) {
     const stationStart = firstStations[index];
     const stationEnd = firstStations[index + 1];
