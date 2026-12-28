@@ -598,7 +598,7 @@ export class Track {
     this.skyTexture.needsUpdate = true;
     this.ground.material.color.set(theme.ground);
     for (const segment of this.segments) segment.roadMesh.material.color.set(theme.road);
-    for (const segment of this.segments) segment.snowOverlay.visible = index === 4;
+    for (const segment of this.segments) segment.snowOverlay.visible = index === 4 && segment.roadMesh.visible;
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.horizon.position.z = this.distance;
     this.updateGround();
