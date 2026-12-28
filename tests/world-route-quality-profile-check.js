@@ -29,7 +29,35 @@ const config = createWorldRoutePlannerConfig({
   allowBridges: false
 });
 
-const network = planWorldRouteNetwork({ world, config, routeSeed: 87231 });
+let network;
+try {
+  network = planWorldRouteNetwork({ world, config, routeSeed: 87231 });
+} catch (error) {
+  const failures = (error.details?.failures || []).map(failure => ({
+    stage: failure.stage,
+    id: failure.id,
+    code: failure.code,
+    message: failure.message,
+    attempts: (failure.details?.attempts || []).map(attempt => ({
+      attempt: attempt.attempt,
+      routeSeed: attempt.routeSeed,
+      code: attempt.code,
+      selfConflictCount: attempt.selfAudit?.conflictCount ?? null,
+      coreConflicts: (attempt.coreConflicts || []).map(item => ({
+        coreId: item.coreId,
+        conflictCount: item.audit.conflictCount,
+        crossingCount: item.audit.crossingCount,
+        overlapPairCount: item.audit.overlapPairCount
+      }))
+    }))
+  }));
+  console.log('world route strict profile network rejected: ' + JSON.stringify({
+    code: error.code,
+    message: error.message,
+    failures
+  }));
+  throw error;
+}
 let loop;
 try {
   loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: 87231 });
