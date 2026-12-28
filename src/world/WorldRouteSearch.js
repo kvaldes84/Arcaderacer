@@ -15,7 +15,7 @@ const DIRECTIONS = Object.freeze([
 ]);
 const OPPOSITE_DIRECTION_INDEX = Object.freeze([7, 6, 5, 4, 3, 2, 1, 0]);
 const MAXIMUM_SHORTCUT_NODE_SPAN = 12;
-const SIMPLIFICATION_NODE_SPANS = Object.freeze([12, 16, 20, 24, 32, 48]);
+const SIMPLIFICATION_NODE_SPANS = Object.freeze([1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 32, 48]);
 const MINIMUM_PORTAL_HEADING_DOT = Math.SQRT1_2; // Maximum 45-degree portal mismatch before blending.
 
 export function calculateWorldRouteTurnPenalty(previousDirectionIndex, nextDirectionIndex, distanceMeters, weight) {
