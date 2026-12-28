@@ -27,7 +27,8 @@ function coastUAtV(points, v) {
     const a = points[i - 1], b = points[i];
     if (v > b.v) continue;
     const t = (v - a.v) / (b.v - a.v);
-    return a.u + (b.u - a.u) * t;
+    const eased = t * t * (3 - 2 * t);
+    return a.u + (b.u - a.u) * eased;
   }
   return last.u;
 }
