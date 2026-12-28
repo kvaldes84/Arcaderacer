@@ -116,11 +116,11 @@ try {
   }));
   throw error;
 }
-const corridorSearches = [
+const corridorSearches = [...new Set([
   ...Object.values(network.coreCorridors).map(entry => entry.corridor.search),
   ...Object.values(network.connectorsByPair).map(corridor => corridor.search),
   ...Object.values(network.endlessConnectorsByPair).map(corridor => corridor.search)
-];
+])];
 const designSpeedMetersPerSecond = CONFIG.CAR.MAX_SPEED;
 const curvatureHotspotStation = loop.metrics.maximumHorizontalCurvatureStationMeters;
 const curvatureHotspotIndex = loop.points.findIndex(point => point.station >= curvatureHotspotStation);
@@ -153,6 +153,8 @@ const report = {
   attemptedEndlessCycleCandidateCount: network.summary.attemptedEndlessCycleCandidateCount,
   rejectedEndlessCycleCandidateCount: network.summary.rejectedCycleCandidateCount,
   failedCupDirectConnectorCount: network.summary.failedDirectedConnectorCount,
+  reusedDirectedConnectorCount: network.summary.reusedDirectedConnectorCount,
+  reroutedEndlessConnectorCount: network.summary.reroutedEndlessConnectorCount,
   corePortalAxisIndices: Object.fromEntries(
     Object.entries(network.coreCorridors).map(([id, core]) => [id, core.portalAxisIndex])
   ),
