@@ -40,7 +40,10 @@ assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExcepti
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
 assert.equal(network.endlessCycleCandidates.length, 1);
 assert.equal(network.summary.endlessCycleCandidateCount, 12);
-assert.equal(loop.acceptedCandidateCount + loop.rejectedCandidates.length, network.endlessCycleCandidates.length);
+assert.equal(loop.candidateCount, 12);
+assert.equal(loop.attemptedCandidateCount, network.summary.attemptedEndlessCycleCandidateCount);
+assert.equal(loop.assemblyCandidateCount, 1);
+assert.equal(loop.acceptedCandidateCount + loop.rejectedCandidates.length, loop.assemblyCandidateCount);
 assert.ok(loop.lengthMeters > 50000);
 assert.ok(loop.metrics.roadLengthMeters >= loop.metrics.horizontalLengthMeters);
 assert.equal(loop.points[0].station, 0);
