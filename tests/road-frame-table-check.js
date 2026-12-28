@@ -81,6 +81,9 @@ const table = buildRoadFrameTable(samplePosition, {
 });
 assert.equal(table.frameMode, 'rotation-minimizing-parallel-transport');
 assert.equal(table.loopLength, loopLength);
+assert.equal(Object.isFrozen(table), true, 'published frame-table metadata is immutable');
+assert.equal('stations' in table, false, 'mutable station storage is not exposed publicly');
+assert.equal('positions' in table, false, 'mutable position storage is not exposed publicly');
 assert.ok(table.sampleCount > 100);
 for (const station of [0, 12.5, loopLength * 0.2, loopLength * 0.51, loopLength * 0.87, loopLength - 0.01]) {
   const frame = table.sample(station, {});
