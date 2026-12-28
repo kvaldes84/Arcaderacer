@@ -271,6 +271,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
     nodeZ(data, nodeRow(data, start)) - goalZ
   ) });
   let expandedNodes = 0;
+  const directionOffset = routeSeed % DIRECTIONS.length;
 
   while (heap.size) {
     const currentEntry = heap.pop();
@@ -290,7 +291,6 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
     const currentRow = nodeRow(data, current);
     const currentX = nodeX(data, currentColumn);
     const currentZ = nodeZ(data, currentRow);
-    const directionOffset = routeSeed % DIRECTIONS.length;
     for (let direction = 0; direction < DIRECTIONS.length; direction++) {
       const [dx, dz] = DIRECTIONS[(direction + directionOffset) % DIRECTIONS.length];
       const column = currentColumn + dx;
