@@ -355,3 +355,11 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Mode/heat resets and road-alignment refreshes can initialize snow weather before a live chase-camera pose is supplied. The weather system uses a road-frame fallback in that case. Previously, switching from that fallback to the real camera (or back) could be interpreted as extreme camera velocity for one frame, causing a wind/particle spike.
 - Added explicit camera-pose-source tracking. On either source transition, previous camera position/orientation are re-anchored before velocity calculation. Normal frame-to-frame camera motion remains measured and contributes to the relative wind model.
 - Added regression checks for fallback-to-live, real camera movement, and live-to-fallback transitions. This closes the weather reset/refresh lifecycle path without changing Bump & Jump camera behavior.
+
+
+### Stage 3 environment-composition frame audit (2026-12-28)
+
+- Forest roadside composition now consumes the authoritative sampled heading, signed curvature, grade and lateral axes instead of deriving turn/grade from neighboring world-X/Z points. Its mist placements use the road-point resolver at their lateral offset and shift secondary layers along the sampled lateral axis.
+- Desert and snow roadside props now use the sampled point heading for orientation, retaining neighbor-sample fallback only for legacy resolvers that omit heading. Snow lake orientation follows the sampled heading as well. This removes unnecessary neighboring route samples on the production frame path and avoids remaining world-Z assumptions in these road-aligned composition transforms.
+- Updated Forest, Desert and Snow composition test resolvers to supply the route-frame metrics exercised by production code.
+- Source validation passed on revision `52034f422a2565d90fc852fc1571b986e195550f`; App/game regression checks have passed on that revision and Playwright Chromium installation/browser smoke are still running.
