@@ -678,7 +678,7 @@ export class Track {
     this.update(distance);
   }
 
-  update(distance) {
+  update(distance, weatherMotion = null) {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     const roadPathChanged = this.roadPathVersion !== getBumpJumpRoadPathVersion();
@@ -765,7 +765,7 @@ export class Track {
     const environmentIndex = this.fixedEnvironmentIndex ??
       (Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
     this.applyTheme(environmentIndex);
-    this.environmentScenery.update(distance, environmentIndex);
+    this.environmentScenery.update(distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion);
     this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
   }
 }

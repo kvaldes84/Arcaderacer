@@ -71,3 +71,15 @@ No road generation, road geometry, road patterns, terrain elevation, physics, ve
 - Source validation run 52195751263 passed.
 - Full app/game regression and real-browser smoke run 52195751276 passed. Browser smoke confirmed renderer initialization and Cup, Endless, and Bump & Jump launch without uncaught runtime errors.
 - Live visual acceptance remains required for the actual Snow weather appearance, road readability, and target-device performance.
+
+
+## Snow weather visual-production rework
+- Replaced generic point sprites with 180 camera-facing instanced flake quads using a procedural four-variant alpha atlas: dendritic six-arm flakes, irregular radial flakes, asymmetric flakes, and soft snow clusters.
+- Airborne flakes now use depth-dependent opacity, varied size, flutter, tumble, and restrained velocity stretch. Their camera-relative volume follows camera position and orientation, so they pass the vehicle rather than floating in a fixed world-space field.
+- Added explicit read-only weather telemetry from the active vehicle: forward speed, lateral velocity, steering, and camera pose. Apparent snow motion is computed from environmental wind minus vehicle motion; no physics state is modified.
+- Replaced 88 translucent ground planes with 36 instanced road-following ribbons using a procedural shader for tapered edges, animated breakup, and irregular wisps. Ground drift responds to gusts, lateral vehicle movement, and steering while retaining road-relative placement.
+- Reduced ground-road sampling from 264 road-point lookups per weather update to 108; airborne particles no longer require road-point sampling. Both pools remain fixed-size and reuse matrices and typed attributes.
+- Retained the five regional exposure profiles, deterministic reset behavior, existing roadside plow banks, frozen lake, and road-surface treatment.
+- Added regression assertions for instanced flake geometry, shader-based silhouettes, procedural ground breakup, fixed pool bounds, and existing deterministic/lifecycle behavior.
+- Scope: visual-only; no vehicle physics, road generation, hazards, traffic, scoring, mode rules, or Cloudflare systems changed.
+- Automated validation and real-browser smoke are required before merge. Live visual and target-device performance acceptance remain user verification gates.
