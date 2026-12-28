@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
-import { roadX, roadY, getBumpJumpMountainPath, sampleRoadFrame } from './track.js';
+import { roadX, roadY, getBumpJumpMountainPath, isBumpJumpRoadFrameActive, sampleRoadFrame } from './track.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 
 export class ChaseCamera {
@@ -31,8 +31,7 @@ export class ChaseCamera {
     const ratio = speed / CONFIG.CAR.MAX_SPEED;
     const swayScale = lockedInActive ? 0.55 : 1;
 
-    if (getBumpJumpMountainPath()) {
-      const forestMountainActive = true;
+    if (isBumpJumpRoadFrameActive()) {
       const currentRoadY = roadY(distance);
       const aheadRoadY = roadY(distance + c.LOOK_AHEAD);
       const grade = (roadY(distance + 8) - roadY(distance - 8)) / 16;
