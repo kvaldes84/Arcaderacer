@@ -1,4 +1,5 @@
 import { buildRoadFrameTable } from './RoadFrameTable.js';
+import { fitWorldRoadVerticalAlignment } from './WorldRoadVerticalAlignment.js';
 import { normalizeWorldSeed, deriveWorldSeed } from './WorldSeed.js';
 import { createRouteCapacityReport } from './WorldRoutePlannerContracts.js';
 import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
@@ -183,6 +184,11 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   const validatedLoop = search.validatePolyline(rawPoints, {
     sampleSpacingMeters: config.frameSampleSpacingMeters
   });
+  const alignedLoop = fitWorldRoadVerticalAlignment(validatedLoop.points, {
+    maximumSustainedGrade: config.maximumSustainedGrade,
+    maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters,
+    closedLoop: true
+  });
   const coreLengthsByRegion = {};
   const coreSections = {};
   for (const regionId of order) {
@@ -218,7 +224,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
 
   const loopLengthMeters = validatedLoop.lengthMeters;
   const frameTable = buildRoadFrameTable(
-    (station, out) => sampleClosedRoute(validatedLoop.points, loopLengthMeters, station, out),
+    (station, out) => sampleClosedRoute(alignedLoop.points, loopLengthMeters, station, out),
     {
       loopLength: loopLengthMeters,
       sampleStep: config.frameSampleSpacingMeters,
@@ -259,7 +265,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     coreSections: Object.freeze(coreSections),
     connectorSections: Object.freeze(connectorSections),
     capacityReport,
-    metrics: validatedLoop.metrics,
+    metrics: Object.freeze({ ...validatedLoop.metrics, ...alignedLoop.metrics }),
     seam,
     frameTable,
     cycleTieBreakSeed: candidate.tieBreakSeed,
