@@ -278,6 +278,8 @@ assert.ok(Math.abs(chase.normalTarget.y - (currentFrame.y + 2 + expectedLead)) <
   'Forest mountain camera preserves baseline framing while anticipating the upcoming grade');
 assert.ok(Math.abs(chase.normalPosition.y - expectedCameraY) < 1e-6,
   'Forest mountain camera preserves player-relative height while increasing damping in proportion to road grade');
+assert.equal(chase.normalPosition.z, chase.desiredPosition.z,
+  'chase camera preserves immediate longitudinal tracking instead of accumulating high-speed follow lag');
 assert.ok(chase.isForestMountainExperienceActive(steepCameraDistance),
   'camera elevation adaptation is enabled for the Forest mountain-pass experience');
 
