@@ -202,6 +202,7 @@ export class SnowWeatherSystem {
     this.previousCameraPosition = new THREE.Vector3();
     this.cameraQuaternion = new THREE.Quaternion();
     this.previousCameraQuaternion = new THREE.Quaternion();
+    this.hasRealCameraPose = false;
     this.inverseCameraQuaternion = new THREE.Quaternion();
     this.localPosition = new THREE.Vector3();
     this.worldPosition = new THREE.Vector3();
@@ -296,6 +297,7 @@ export class SnowWeatherSystem {
     if (camera?.position && camera?.quaternion) {
       this.cameraPosition.copy(camera.position);
       this.cameraQuaternion.copy(camera.quaternion);
+      return true;
     } else {
       const roadFrame = this.sampleRoadPoint(distance, 0, this.pointScratch);
       this.cameraPosition.set(
@@ -308,6 +310,7 @@ export class SnowWeatherSystem {
       this.frameTangent.set(roadFrame.tangentX, roadFrame.tangentY, roadFrame.tangentZ);
       this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
       this.cameraQuaternion.setFromRotationMatrix(this.frameMatrix);
+      return false;
     }
   }
 
@@ -378,7 +381,7 @@ export class SnowWeatherSystem {
       this.flakeVariants[particle.index] = particle.variant;
     });
     this.flakeGeometry.attributes.instanceVariant.needsUpdate = true;
-    this.resolveCameraPose(distance, motion);
+    this.hasRealCameraPose = this.resolveCameraPose(distance, motion);
     this.previousCameraPosition.copy(this.cameraPosition);
     this.previousCameraQuaternion.copy(this.cameraQuaternion);
     this.update(distance, 0, motion);
@@ -434,7 +437,15 @@ export class SnowWeatherSystem {
     this.groundMesh.count = nextGroundCount;
     this.flakeMesh.count = nextFlakeCount;
 
-    this.resolveCameraPose(distance, motion);
+    const hasCameraPose = this.resolveCameraPose(distance, motion);
+    if (hasCameraPose && !this.hasRealCameraPose) {
+      // The first real chase-camera pose may follow a reset/refresh that used
+      // the road-frame fallback. Re-anchor without interpreting that offset as
+      // vehicle velocity, which would otherwise create a one-frame wind spike.
+      this.previousCameraPosition.copy(this.cameraPosition);
+      this.previousCameraQuaternion.copy(this.cameraQuaternion);
+    }
+    this.hasRealCameraPose = hasCameraPose;
     this.inverseCameraQuaternion.copy(this.cameraQuaternion).invert();
     this.cameraVelocityWorld.subVectors(this.cameraPosition, this.previousCameraPosition);
     if (delta > 1e-5) this.cameraVelocityWorld.multiplyScalar(1 / delta);
