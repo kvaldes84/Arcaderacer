@@ -162,7 +162,7 @@ export function fitCurvatureBoundedPolyline(points, {
     }
 
     const transition = makeClothoidTransition(turn, curvatureLimit, sampleSpacingMeters);
-    transitions[index] = { ...transition, signedTurn, incoming, outgoing };
+    transitions[index] = { ...transition, signedTurn, incoming, outgoing, cornerIndex: index };
     cornerCount++;
     generatedCurveSamples += transition.samples.length;
   }
@@ -181,7 +181,11 @@ export function fitCurvatureBoundedPolyline(points, {
           segmentLengthMeters: segmentLengths[segmentIndex],
           startTransitionSetbackMeters: startSetback,
           endTransitionSetbackMeters: endSetback,
-          requiredRunoutMeters: startSetback + endSetback
+          requiredRunoutMeters: startSetback + endSetback,
+          startTransitionCornerIndex: transitions[segmentIndex]?.cornerIndex ?? null,
+          startTransitionTurnRadians: transitions[segmentIndex]?.signedTurn ?? null,
+          endTransitionCornerIndex: transitions[segmentIndex + 1]?.cornerIndex ?? null,
+          endTransitionTurnRadians: transitions[segmentIndex + 1]?.signedTurn ?? null
         });
     }
   }
