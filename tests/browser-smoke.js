@@ -186,6 +186,8 @@ try {
       desertCompositionVisible: track.environmentScenery.desertComposition.group.visible,
       landmarkCount: track.environmentScenery.geographicLandmarks.landmarks.size,
       landmarkRootVisible: track.environmentScenery.geographicLandmarks.root.visible,
+      coastHorizonVisible: track.environmentScenery.horizonProfiles[0].visible,
+      desertHorizonVisible: track.environmentScenery.horizonProfiles[1].visible,
       shorelineEntryError: Math.abs(track.geographicField.getShorelineX(startDistance) - shorelineX),
       terrainVertexCount: track.ground.geometry.attributes.position.count,
       terrainHasSpatialColors: !!track.ground.geometry.attributes.color
@@ -221,6 +223,9 @@ try {
   assert.equal(geographicJourneySmoke.entry.landmarkCount, 3,
     'the transition should create its three catalog-driven world landmarks');
   assert.equal(geographicJourneySmoke.entry.landmarkRootVisible, true);
+  assert.equal(geographicJourneySmoke.entry.coastHorizonVisible, true);
+  assert.equal(geographicJourneySmoke.entry.desertHorizonVisible, true,
+    'the destination horizon should emerge behind the receding coastal horizon');
   assert.ok(geographicJourneySmoke.entry.shorelineEntryError < 1e-6,
     'the coastline should align exactly with the shared shoreline field at journey entry');
   assert.ok(geographicJourneySmoke.entry.terrainVertexCount > 8000 &&
