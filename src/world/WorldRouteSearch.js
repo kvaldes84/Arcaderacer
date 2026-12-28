@@ -222,13 +222,12 @@ function segmentCost(data, fromIndex, toIndex, distance, routeIntent) {
   // over the horizontal corridor. Favor contour-following paths even below
   // the hard sustained-grade limit; otherwise a short 2D route can demand
   // impossible cut/fill once its road profile is engineered.
-  const gradePenaltyScale = Number.isFinite(routeIntent?.gradePenaltyScale)
-    ? Math.max(1, routeIntent.gradePenaltyScale)
-    : 1;
-  const longitudinalGradePenalty = (
-    gradeRatio * gradeRatio * 5 +
-    gradeExcessRatio * gradeExcessRatio * 10
-  ) * gradePenaltyScale;
+  const gradePenaltyExponent = Number.isFinite(routeIntent?.gradePenaltyExponent)
+    ? Math.max(2, Math.min(6, routeIntent.gradePenaltyExponent))
+    : 2;
+  const longitudinalGradePenalty =
+    Math.pow(gradeRatio, gradePenaltyExponent) * 5 +
+    Math.pow(gradeExcessRatio, gradePenaltyExponent) * 10;
   let directionPenalty = 0;
   const elevationTrend = routeIntent?.elevationTrend || '';
   if (/ascent|rise/i.test(elevationTrend) && grade < -0.015) directionPenalty += Math.min(1.5, Math.abs(grade) * 2.5);
@@ -588,15 +587,15 @@ export class WorldRouteSearch {
         })
       : null;
     const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
-    const gradePenaltyScales = [1, 2, 4, 8, 16];
+    const gradePenaltyExponents = [2, 3, 4, 5, 6];
     const rejectedAlignmentAttempts = [];
     let selected = null;
     let totalExpandedNodes = 0;
 
-    for (const gradePenaltyScale of gradePenaltyScales) {
+    for (const gradePenaltyExponent of gradePenaltyExponents) {
       const attemptIntent = Object.freeze({
         ...(normalizedIntent || {}),
-        gradePenaltyScale
+        gradePenaltyExponent
       });
       const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed);
       totalExpandedNodes += search.expandedNodes;
@@ -609,7 +608,7 @@ export class WorldRouteSearch {
           maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
           maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
         });
-        selected = { search, rawPath, sampled, aligned, gradePenaltyScale };
+        selected = { search, rawPath, sampled, aligned, gradePenaltyExponent };
         break;
       } catch (error) {
         if (!(error instanceof RangeError) || !error.message.startsWith('Road vertical alignment')) {
@@ -626,9 +625,9 @@ export class WorldRouteSearch {
     if (!selected) {
       throw new WorldRoutePlanningError('NO_FEASIBLE_VERTICAL_ALIGNMENT',
         'No deterministic contour-cost pass produced a road profile within the configured grade and cut/fill limits.',
-        { rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts), gradePenaltyScales });
+        { rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts), gradePenaltyExponents });
     }
-    const { search, rawPath, sampled, aligned, gradePenaltyScale } = selected;
+    const { search, rawPath, sampled, aligned, gradePenaltyExponent } = selected;
     return Object.freeze({
       schemaVersion: 1,
       plannerVersion: data.config.plannerVersion,
@@ -648,7 +647,7 @@ export class WorldRouteSearch {
       search: Object.freeze({
         expandedNodes: search.expandedNodes,
         totalExpandedNodes,
-        gradePenaltyScale,
+        gradePenaltyExponent,
         rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts),
         rawPathNodeCount: search.indices.length,
         simplifiedPointCount: rawPath.length,
