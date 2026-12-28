@@ -281,7 +281,9 @@ function createGrid(world, config) {
     sampleScratch,
     edgeStartScratch: { x: 0, z: 0 },
     edgeEndScratch: { x: 0, z: 0 },
-    edgeValidityByCore: new Map()
+    edgeValidityByCore: new Map(),
+    // Connector avoidance indexes are short-lived; weak keys let each index and its edge cache be collected together.
+    edgeValidityByAvoidance: new WeakMap()
   };
 }
 
@@ -404,11 +406,12 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const parent = new Int32Array(data.count);
   parent.fill(-1);
   const closed = new Uint8Array(data.count);
+  const edgeValidityCache = avoidanceIndex ? data.edgeValidityByAvoidance : data.edgeValidityByCore;
   const edgeCacheKey = avoidanceIndex || coreIndex;
-  let edgeValidity = data.edgeValidityByCore.get(edgeCacheKey);
+  let edgeValidity = edgeValidityCache.get(edgeCacheKey);
   if (!edgeValidity) {
     edgeValidity = new Uint8Array(data.count * DIRECTIONS.length);
-    data.edgeValidityByCore.set(edgeCacheKey, edgeValidity);
+    edgeValidityCache.set(edgeCacheKey, edgeValidity);
   }
   const heap = new MinHeap();
   const goalColumn = nodeColumn(data, goal);
