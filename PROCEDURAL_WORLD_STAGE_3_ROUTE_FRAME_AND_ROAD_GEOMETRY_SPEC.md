@@ -32,6 +32,8 @@ The sampler derives:
 - vertical curvature;
 - spatial curvature.
 
+`bankRadians` is the uniform cross-section roll/superelevation of the road frame. A future road-class cross-section profile may additionally define crown and distinct left/right crossfall for drainage; those surface-profile values must not be conflated with the route frame's bank.
+
 The frame basis is right-handed and orthonormal:
 - local X = lateral;
 - local Y = road up;
