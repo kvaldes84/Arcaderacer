@@ -151,19 +151,21 @@ export function generateWorldDescriptor({ seed, bounds, generatorVersion = WORLD
     (desertRng() - 0.5) * 0.28,
     worldBounds
   );
+  const forestRidgePoint = ridge[7 + Math.floor(forestRng() * 4)];
   const forest = createRegion(
     'forest',
-    0.665 + (forestRng() - 0.5) * 0.045,
-    0.49 + (forestRng() - 0.5) * 0.08,
+    forestRidgePoint.u - 0.06,
+    forestRidgePoint.v,
     0.215,
     0.285,
     (forestRng() - 0.5) * 0.22,
     worldBounds
   );
+  const summitPoint = ridge[12 + Math.floor(snowRng() * 4)];
   const snow = createRegion(
     'snow',
-    0.76 + (snowRng() - 0.5) * 0.055,
-    0.72 + (snowRng() - 0.5) * 0.07,
+    summitPoint.u,
+    summitPoint.v,
     0.09,
     0.115,
     (snowRng() - 0.5) * 0.18,
