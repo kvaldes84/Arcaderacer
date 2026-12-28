@@ -676,11 +676,11 @@ export class Track {
         positions.needsUpdate = true;
         colors.needsUpdate = true;
         this.geographicGround.geometry.computeVertexNormals();
+        this.geographicGround.position.set(groundOriginX, 0, this.distance + 500);
         this.geographicGroundLastDistance = this.distance;
       }
       this.geographicGroundActive = true;
       this.geographicGround.material.color.set(0xffffff);
-      this.geographicGround.position.set(groundOriginX, 0, this.distance + 500);
       return;
     }
 
