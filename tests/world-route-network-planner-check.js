@@ -29,7 +29,7 @@ assert.equal(network.summary.coreCorridorCount, 5);
 assert.equal(network.summary.directedConnectorCount, 20);
 assert.equal(network.summary.endlessCycleCandidateCount, 12);
 assert.ok(network.summary.totalSearchExpandedNodes > 0);
-assert.ok(network.summary.maximumGradePenaltyExponent >= 1);
+assert.ok(network.summary.maximumGradePenaltyExponent >= 2 && network.summary.maximumGradePenaltyExponent <= 6);
 assert.ok(network.summary.maximumRoadGrade <= config.maximumExceptionalGrade + 1e-6);
 assert.ok(network.summary.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(network.summary.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
