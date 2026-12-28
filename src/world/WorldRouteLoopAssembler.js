@@ -21,27 +21,51 @@ function measureFrameCurvature(frameTable, loopLengthMeters, sampleSpacingMeters
   const derivatives = [];
   const scratch = {};
   const sampleCount = Math.max(1, Math.ceil(loopLengthMeters / sampleSpacingMeters));
+  let maximumHorizontalCurvaturePerMeter = 0;
+  let maximumSpatialCurvaturePerMeter = 0;
+  let maximumCurvatureDerivativePerMeterSquared = 0;
+  let maximumHorizontalCurvatureStationMeters = 0;
+  let maximumSpatialCurvatureStationMeters = 0;
+  let maximumCurvatureDerivativeStationMeters = 0;
   for (let i = 0; i < sampleCount; i++) {
-    const frame = frameTable.sample(i * loopLengthMeters / sampleCount, scratch);
-    horizontal.push(Math.abs(frame.curvature || 0));
-    spatial.push(Math.abs(frame.spatialCurvature || 0));
-    derivatives.push(Math.abs(frame.curvatureDerivative || 0));
+    const stationMeters = i * loopLengthMeters / sampleCount;
+    const frame = frameTable.sample(stationMeters, scratch);
+    const horizontalValue = Math.abs(frame.curvature || 0);
+    const spatialValue = Math.abs(frame.spatialCurvature || 0);
+    const derivativeValue = Math.abs(frame.curvatureDerivative || 0);
+    horizontal.push(horizontalValue);
+    spatial.push(spatialValue);
+    derivatives.push(derivativeValue);
+    if (horizontalValue > maximumHorizontalCurvaturePerMeter) {
+      maximumHorizontalCurvaturePerMeter = horizontalValue;
+      maximumHorizontalCurvatureStationMeters = stationMeters;
+    }
+    if (spatialValue > maximumSpatialCurvaturePerMeter) {
+      maximumSpatialCurvaturePerMeter = spatialValue;
+      maximumSpatialCurvatureStationMeters = stationMeters;
+    }
+    if (derivativeValue > maximumCurvatureDerivativePerMeterSquared) {
+      maximumCurvatureDerivativePerMeterSquared = derivativeValue;
+      maximumCurvatureDerivativeStationMeters = stationMeters;
+    }
   }
   horizontal.sort((a, b) => a - b);
   spatial.sort((a, b) => a - b);
   derivatives.sort((a, b) => a - b);
-  const maximumHorizontalCurvaturePerMeter = horizontal[horizontal.length - 1] || 0;
   return Object.freeze({
     frameCurvatureSampleCount: sampleCount,
     maximumCurvature: maximumHorizontalCurvaturePerMeter,
     maximumHorizontalCurvaturePerMeter,
+    maximumHorizontalCurvatureStationMeters,
     horizontalCurvatureP50PerMeter: percentile(horizontal, 0.50),
     horizontalCurvatureP90PerMeter: percentile(horizontal, 0.90),
     horizontalCurvatureP95PerMeter: percentile(horizontal, 0.95),
     horizontalCurvatureP99PerMeter: percentile(horizontal, 0.99),
-    maximumSpatialCurvaturePerMeter: spatial[spatial.length - 1] || 0,
+    maximumSpatialCurvaturePerMeter,
+    maximumSpatialCurvatureStationMeters,
     spatialCurvatureP95PerMeter: percentile(spatial, 0.95),
-    maximumCurvatureDerivativePerMeterSquared: derivatives[derivatives.length - 1] || 0
+    maximumCurvatureDerivativePerMeterSquared,
+    maximumCurvatureDerivativeStationMeters
   });
 }
 
