@@ -1,4 +1,4 @@
-import { WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from './ProceduralWorldGenerator.js';
+import { WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from './WorldSchema.js';
 import { WORLD_SEED_HASH_VERSION } from './WorldSeed.js';
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { validateWorldGeographyGraph, WORLD_GEOGRAPHY_GRAPH_VERSION } from './WorldGeographyGraph.js';
