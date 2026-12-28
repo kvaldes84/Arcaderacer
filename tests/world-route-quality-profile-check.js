@@ -115,13 +115,25 @@ try {
       attempts: summarizeAttempts(failure.details?.attempts)
     }))
   }));
-  console.log('world route strict profile network rejected: ' + JSON.stringify({
+  const networkDiagnosticJson = JSON.stringify({
     code: error.code,
     message: error.message,
     corePortalSelections: error.details?.corePortalSelections ?? null,
     failures,
     rejectedCycleCandidates
-  }));
+  });
+  // GitHub Actions truncates individual log lines near 64 KiB. Emit bounded
+  // chunks so large multi-candidate diagnostics remain complete and parseable.
+  const diagnosticChunkSize = 12000;
+  const diagnosticChunkCount = Math.ceil(networkDiagnosticJson.length / diagnosticChunkSize);
+  for (let index = 0; index < diagnosticChunkCount; index++) {
+    const chunk = networkDiagnosticJson.slice(
+      index * diagnosticChunkSize,
+      (index + 1) * diagnosticChunkSize
+    );
+    console.log('world route strict profile network rejected part ' +
+      (index + 1) + '/' + diagnosticChunkCount + ': ' + chunk);
+  }
   throw error;
 }
 let loop;
