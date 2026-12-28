@@ -69,7 +69,7 @@ for (const testCase of cases) {
     maximumExceptionalGrade: 0.12,
     maximumExceptionalGradeDistanceMeters: 120,
     maximumSearchExpansions: 200000,
-  minimumRoadSeparationMeters: 35,
+    minimumRoadSeparationMeters: 35,
     allowBridges: false
   });
   const startedAt = performance.now();
