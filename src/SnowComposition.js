@@ -378,10 +378,9 @@ export class SnowComposition {
 
   place(layer, slot) {
     const profile = this.getCompositionProfile(slot.z);
-    const previous = this.getRoadPoint(slot.z - 3);
-    const next = this.getRoadPoint(slot.z + 3);
-    const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
     const seed = slot.slot * 977 + slot.generation * 7919 + layer.seed;
+    let fallbackYaw = 0;
+    let fallbackYawResolved = false;
 
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex ? 1 : -1;
@@ -410,6 +409,16 @@ export class SnowComposition {
         const meshEntry = layer.meshes[meshIndex];
         const visible = active && meshIndex === variantIndex;
         this.dummy.position.set(visible ? x : 0, visible ? y : 0, visible ? z : 0);
+        let roadYaw = point.heading;
+        if (!Number.isFinite(roadYaw)) {
+          if (!fallbackYawResolved) {
+            const previous = this.getRoadPoint(slot.z - 3);
+            const next = this.getRoadPoint(slot.z + 3);
+            fallbackYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
+            fallbackYawResolved = true;
+          }
+          roadYaw = fallbackYaw;
+        }
         this.dummy.rotation.set(0, roadYaw + (hash(randomSeed + 71) - .5) * .34, 0);
         this.dummy.scale.setScalar(visible ? size : HIDDEN_SCALE);
         this.dummy.updateMatrix();
@@ -488,10 +497,13 @@ export class SnowComposition {
     const width = 118 + hash(seed + 17) * 58;
     const length = 124 + hash(seed + 29) * 24;
     const offset = ROAD_EDGE + ROAD_CLEARANCE + width / 2 + 7;
-    const previous = this.getRoadPoint(slot.z - 3);
-    const next = this.getRoadPoint(slot.z + 3);
-    const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
     const point = this.getRoadPoint(slot.z, side * offset);
+    let roadYaw = point.heading;
+    if (!Number.isFinite(roadYaw)) {
+      const previous = this.getRoadPoint(slot.z - 3);
+      const next = this.getRoadPoint(slot.z + 3);
+      roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
+    }
     const visibleWidth = width * density;
     const visible = density > .015;
     const surfaceIndex = slot.slot;
