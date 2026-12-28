@@ -1,5 +1,6 @@
 import { WORLD_REGION_IDS, WORLD_SCHEMA_VERSION } from './ProceduralWorldGenerator.js';
 import { WORLD_SEED_HASH_VERSION } from './WorldSeed.js';
+import { validateWorldGeographyGraph, WORLD_GEOGRAPHY_GRAPH_VERSION } from './WorldGeographyGraph.js';
 import { WorldFieldSampler } from './WorldFieldSampler.js';
 import { normalizedWorldPoint, validateWorldBounds } from './WorldCoordinates.js';
 
@@ -26,6 +27,11 @@ export function validateWorldDescriptor(world) {
   if (!Array.isArray(world.mountainRange?.ridge) || world.mountainRange.ridge.length < 4) errors.push('World mountain ridge requires at least four points.');
   if (!Array.isArray(world.rivers)) errors.push('World rivers must be an array.');
   if (!Array.isArray(world.landmarks)) errors.push('World landmarks must be an array.');
+  if (world.geographicAdjacency?.version !== WORLD_GEOGRAPHY_GRAPH_VERSION) errors.push('Unsupported geographic adjacency graph version.');
+  if (world.geographicAdjacency) {
+    const graphReport = validateWorldGeographyGraph(world.geographicAdjacency.connections, WORLD_REGION_IDS);
+    if (!graphReport.valid) errors.push(...graphReport.errors);
+  }
   if (errors.length) return Object.freeze({ valid: false, errors: Object.freeze(errors), warnings: Object.freeze(warnings) });
 
   if (world.regions.some(region => !region || typeof region.id !== 'string') ||
