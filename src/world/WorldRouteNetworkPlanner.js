@@ -368,7 +368,6 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       { capacityReport });
   }
 
-  const endlessCycleCandidates = enumerateEndlessCycleCandidates({ world, routeSeed: seed });
   const totalCoreLengthMeters = WORLD_REGION_IDS.reduce((sum, id) => sum + coreLengthsByRegion[id], 0);
   const totalConnectorLengthMeters = Object.values(connectorsByPair)
     .reduce((sum, corridor) => sum + corridor.roadLengthMeters, 0);
@@ -407,11 +406,16 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     routeSeed: seed,
     coreCorridors: Object.freeze(coreCorridors),
     connectorsByPair: Object.freeze(connectorsByPair),
-    endlessCycleCandidates,
+    canonicalRegionOrder: Object.freeze([...selectedCycle.order]),
+    routePathsByPair: Object.freeze(routePathsByPair),
+    endlessCycleCandidates: Object.freeze([selectedCycle]),
+    rejectedCycleCandidates: Object.freeze(rejectedCycleCandidates),
     capacityReport,
     summary: Object.freeze({
       coreCorridorCount: WORLD_REGION_IDS.length,
       directedConnectorCount: Object.keys(connectorsByPair).length,
+      logicalDirectedPairCount: Object.keys(routePathsByPair).length,
+      selectedCycleOrder: Object.freeze([...selectedCycle.order]),
       totalCoreLengthMeters,
       totalDirectedConnectorLengthMeters: totalConnectorLengthMeters,
       requiredCupCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
