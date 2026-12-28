@@ -76,6 +76,15 @@ for (const [pairId, transfer] of Object.entries(network.routePathsByPair)) {
   assert.equal(resolved.sections.length, transfer.sectionIds.length);
   assert.ok(resolved.routeLengthMeters > 0);
   assert.deepEqual(resolved.intermediateRegions, transfer.intermediateRegions);
+  for (let index = 1; index < resolved.sections.length; index++) {
+    const previousEnd = resolved.sections[index - 1].corridor.points.at(-1);
+    const nextStart = resolved.sections[index].corridor.points[0];
+    assert.ok(Math.hypot(
+      previousEnd.x - nextStart.x,
+      previousEnd.y - nextStart.y,
+      previousEnd.z - nextStart.z
+    ) < 1e-4, pairId + ' transfer sections must be spatially continuous');
+  }
 }
 let orderedCupTriples = 0;
 for (const a of Object.keys(network.coreCorridors)) {
