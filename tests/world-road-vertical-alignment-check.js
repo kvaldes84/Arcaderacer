@@ -33,6 +33,19 @@ const openValidated = validateWorldRoadVerticalAlignment(open.points, {
 });
 assert.deepEqual(openValidated.points, open.points);
 assert.equal(openValidated.metrics.maximumAbsoluteGrade, open.metrics.maximumAbsoluteGrade);
+const preservedTarget = fitWorldRoadVerticalAlignment([
+  { x: 0, y: 5, z: 0, station: 0, terrainElevationMeters: 0, cutFillMeters: 5 },
+  { x: 0, y: 5, z: 100, station: 100, terrainElevationMeters: 0, cutFillMeters: 5 }
+], {
+  maximumSustainedGrade: 0.08,
+  maximumExceptionalGrade: 0.12,
+  maximumExceptionalGradeDistanceMeters: 120,
+  maximumVerticalDeviationMeters: 20,
+  targetFromRoadProfile: true
+});
+assert.equal(preservedTarget.points[0].y, 5);
+assert.equal(preservedTarget.points[1].y, 5);
+assert.equal(preservedTarget.metrics.alignmentTargetSource, 'preserved-road-profile');
 
 const closedTerrain = [
   { x: 0, y: 0, z: 0, station: 0 },
