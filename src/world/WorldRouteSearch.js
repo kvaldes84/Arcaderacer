@@ -913,6 +913,11 @@ export class WorldRouteSearch {
           maximumCurvaturePerMeter: data.config.maximumHorizontalCurvaturePerMeter,
           sampleSpacingMeters: Math.min(25, profileSampleSpacingMeters)
         });
+        const geometryLengthMeters = geometry.points.slice(1).reduce((sum, point, index) =>
+          sum + Math.hypot(
+            point.x - geometry.points[index].x,
+            point.z - geometry.points[index].z
+          ), 0);
         let pathLengthMeters = 0;
         for (let index = 1; index < geometry.points.length; index++) {
           const previous = geometry.points[index - 1];
@@ -920,7 +925,7 @@ export class WorldRouteSearch {
           const segmentLength = Math.hypot(current.x - previous.x, current.z - previous.z);
           if (!lineOfSight(data, previous, current, coreIndex, avoidanceIndex, {
             distanceFromStartMeters: pathLengthMeters,
-            distanceToGoalMeters: 0
+            distanceToGoalMeters: Math.max(0, geometryLengthMeters - pathLengthMeters - segmentLength)
           })) {
             throw new WorldRoutePlanningError(
               'CURVATURE_SMOOTHING_LEFT_FEASIBLE_CORRIDOR',
