@@ -1512,8 +1512,10 @@ function checkVehicleAndSceneryGroundContact() {
     'Cup contact presentation does not derive lateral offset from world X');
   assert.match(game, /this\.effects\.emitWisp\(wispPoint\.x, wispPoint\.y, wispPoint\.z, intensity, wispPoint\)/,
     'Locked In particles are positioned and emitted in the active road frame');
-  assert.match(traffic, /setObjectOnRoadFrame\(\s*car\.model, frame, car\.lane, car\.model\.userData\.rootGroundOffset/,
-    'traffic vehicles are placed and oriented from the shared road frame');
+  assert.match(traffic, /sampleRoadSurfaceFrame\(car\.z, car\.lane, this\.roadFrameScratch\);[\s\S]*?setObjectOnRoadFrame\(\s*car\.model, frame, 0, car\.model\.userData\.rootGroundOffset/,
+    'Endless traffic uses the sampled cross-section surface frame without double lateral offset');
+  assert.match(traffic, /sampleRoadSurfaceFrame\(record\.z, record\.lane, this\.roadFrameScratch\);[\s\S]*?setObjectOnRoadFrame\(\s*model, frame, 0, model\.userData\.rootGroundOffset/,
+    'Cup traffic uses the sampled cross-section surface frame without double lateral offset');
   assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
   assert.match(vehicles, /pivot\.userData\.front/);
   assert.match(vehicles, /pivot\.userData\.tire\.rotation\.x/);
