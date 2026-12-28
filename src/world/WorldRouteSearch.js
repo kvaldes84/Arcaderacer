@@ -368,10 +368,7 @@ function lineOfSight(data, a, b, coreIndex) {
     data.config.routeSampleSpacingMeters * 0.5
   );
   const steps = Math.max(1, Math.ceil(distance / validationStep));
-  const stepDistance = distance / steps;
-  let previousElevation = data.sampler.sample(a.x, a.z, data.sampleScratch).elevationMeters;
-  let exceptionalGradeRunMeters = 0;
-  for (let i = 1; i <= steps; i++) {
+  for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const fields = data.sampler.sample(
       a.x + (b.x - a.x) * t,
@@ -379,20 +376,9 @@ function lineOfSight(data, a, b, coreIndex) {
       data.sampleScratch
     );
     if (!sampleFieldsValid(fields, data.config, coreIndex)) return false;
-    const grade = (fields.elevationMeters - previousElevation) / Math.max(1e-9, stepDistance);
-    const absoluteGrade = Math.abs(grade);
-    if (absoluteGrade > data.config.maximumExceptionalGrade) return false;
-    if (absoluteGrade > data.config.maximumSustainedGrade) {
-      exceptionalGradeRunMeters += stepDistance;
-      if (exceptionalGradeRunMeters > data.config.maximumExceptionalGradeDistanceMeters) return false;
-    } else {
-      exceptionalGradeRunMeters = 0;
-    }
-    previousElevation = fields.elevationMeters;
   }
   return true;
 }
-
 function simplifyPath(data, indices, coreIndex) {
   if (indices.length <= 2) {
     return indices.map(index => ({
