@@ -906,15 +906,19 @@ export class WorldRouteSearch {
       });
       const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex);
       totalExpandedNodes += search.expandedNodes;
-      // Preserve the complete heading-aware A* trace. Long line-of-sight shortcuts
-      // can create artificial reversals that no physically plausible curve can fit.
       const rawPath = search.indices.map(index => ({
         x: nodeX(data, nodeColumn(data, index)),
         z: nodeZ(data, nodeRow(data, index))
       }));
+      // Simplify only across validated line-of-sight spans. The curve fitter
+      // then applies explicit curvature-ramped transitions to this safe spine.
+      const simplifiedPath = simplifyPath(
+        data, search.indices, coreIndex,
+        normalizedStartTangent, normalizedEndTangent, avoidanceIndex
+      );
 
       try {
-        const geometry = fitCurvatureBoundedPolyline(rawPath, {
+        const geometry = fitCurvatureBoundedPolyline(simplifiedPath, {
           maximumCurvaturePerMeter: data.config.maximumHorizontalCurvaturePerMeter,
           sampleSpacingMeters: Math.min(25, profileSampleSpacingMeters)
         });
@@ -966,8 +970,8 @@ export class WorldRouteSearch {
         rejectedGeometryAttempts.push(Object.freeze({
           gradePenaltyExponent,
           expandedNodes: search.expandedNodes,
-          rawPathNodeCount: search.indices.length,
-          simplifiedPointCount: rawPath.length,
+          rawPathNodeCount: rawPath.length,
+          simplifiedPointCount: simplifiedPath.length,
           code: error.code || 'ROAD_GEOMETRY_REJECTED',
           message: error.message,
           details: Object.freeze({ ...(error.details || {}) })
@@ -1017,8 +1021,8 @@ export class WorldRouteSearch {
         totalExpandedNodes,
         gradePenaltyExponent,
         maximumSimplificationSpanMeters: MAXIMUM_SHORTCUT_NODE_SPAN * data.config.planningCellSizeMeters,
-        rawPathNodeCount: search.indices.length,
-        simplifiedPointCount: rawPath.length,
+        rawPathNodeCount: rawPath.length,
+        simplifiedPointCount: simplifiedPath.length,
         curvatureFitPointCount: geometry.points.length,
         smoothedCornerCount: geometry.smoothedCornerCount,
         generatedCurveSamples: geometry.generatedCurveSamples,

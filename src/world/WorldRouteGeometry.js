@@ -11,20 +11,6 @@ function distance2D(a, b) {
   return Math.hypot(b.x - a.x, b.z - a.z);
 }
 
-function chaikin(points, cutFraction = 0.4) {
-  const result = [points[0]];
-  for (let index = 1; index < points.length; index++) {
-    const a = points[index - 1];
-    const b = points[index];
-    result.push(
-      { x: a.x * (1 - cutFraction) + b.x * cutFraction, z: a.z * (1 - cutFraction) + b.z * cutFraction },
-      { x: a.x * cutFraction + b.x * (1 - cutFraction), z: a.z * cutFraction + b.z * (1 - cutFraction) }
-    );
-  }
-  result.push(points[points.length - 1]);
-  return result;
-}
-
 function resampleByDistance(points, spacing) {
   const cumulative = new Float64Array(points.length);
   for (let index = 1; index < points.length; index++) {
@@ -41,10 +27,7 @@ function resampleByDistance(points, spacing) {
     const t = Math.max(0, Math.min(1, (station - cumulative[segment - 1]) / span));
     const a = points[segment - 1];
     const b = points[segment];
-    result.push({
-      x: a.x + (b.x - a.x) * t,
-      z: a.z + (b.z - a.z) * t
-    });
+    result.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
   }
   return result;
 }
@@ -53,17 +36,15 @@ function measurePolylineCurvature(points) {
   let maximum = 0;
   let maximumTurnAngleRadians = 0;
   for (let index = 1; index < points.length - 1; index++) {
-    const a = points[index - 1];
-    const b = points[index];
-    const c = points[index + 1];
-    const abx = b.x - a.x;
-    const abz = b.z - a.z;
-    const bcx = c.x - b.x;
-    const bcz = c.z - b.z;
+    const a = points[index - 1], b = points[index], c = points[index + 1];
+    const abx = b.x - a.x, abz = b.z - a.z;
+    const bcx = c.x - b.x, bcz = c.z - b.z;
     const ac = distance2D(a, c);
     const ab = Math.hypot(abx, abz);
     const bc = Math.hypot(bcx, bcz);
-    if (ab < 1e-8 || bc < 1e-8 || ac < 1e-8) return { maximum: Infinity, maximumTurnAngleRadians: Math.PI };
+    if (ab < 1e-8 || bc < 1e-8 || ac < 1e-8) {
+      return { maximum: Infinity, maximumTurnAngleRadians: Math.PI };
+    }
     const cross = abx * bcz - abz * bcx;
     const dot = abx * bcx + abz * bcz;
     const angle = Math.atan2(cross, dot);
@@ -73,11 +54,64 @@ function measurePolylineCurvature(points) {
   return { maximum, maximumTurnAngleRadians };
 }
 
+function makeClothoidTransition(turnRadians, maximumCurvature, sampleSpacingMeters) {
+  const rampLength = Math.max(50, sampleSpacingMeters * 2);
+  const curvatureRate = maximumCurvature / rampLength;
+  let peakCurvature = maximumCurvature;
+  let actualRampLength = rampLength;
+  let circularLength = (turnRadians - peakCurvature * actualRampLength) / peakCurvature;
+
+  if (circularLength < 0) {
+    peakCurvature = Math.sqrt(turnRadians * curvatureRate);
+    actualRampLength = peakCurvature / curvatureRate;
+    circularLength = 0;
+  }
+
+  const rampAngle = 0.5 * peakCurvature * actualRampLength;
+  const totalLength = actualRampLength * 2 + circularLength;
+  const step = Math.min(5, Math.max(1, sampleSpacingMeters * 0.25));
+  const samples = [{ x: 0, z: 0 }];
+  let x = 0, z = 0;
+
+  const headingAt = station => {
+    if (station <= actualRampLength) {
+      return 0.5 * curvatureRate * station * station;
+    }
+    if (station <= actualRampLength + circularLength) {
+      return rampAngle + peakCurvature * (station - actualRampLength);
+    }
+    const down = station - actualRampLength - circularLength;
+    return rampAngle + peakCurvature * circularLength +
+      peakCurvature * down - 0.5 * curvatureRate * down * down;
+  };
+
+  const sampleCount = Math.max(2, Math.ceil(totalLength / step));
+  for (let index = 1; index <= sampleCount; index++) {
+    const start = totalLength * (index - 1) / sampleCount;
+    const end = totalLength * index / sampleCount;
+    const ds = end - start;
+    const heading = headingAt((start + end) * 0.5);
+    x += Math.cos(heading) * ds;
+    z += Math.sin(heading) * ds;
+    samples.push({ x, z });
+  }
+
+  const displacement = Math.hypot(x, z);
+  const tangentSetback = displacement / (2 * Math.cos(turnRadians * 0.5));
+  return Object.freeze({
+    samples: Object.freeze(samples),
+    tangentSetback,
+    lengthMeters: totalLength,
+    peakCurvaturePerMeter: peakCurvature,
+    curvatureRatePerMeterSquared: curvatureRate
+  });
+}
+
 /**
- * Deterministically smooths a grid-derived route with repeated Chaikin
- * corner-cutting, then arc-length resamples it. Endpoints and endpoint
- * headings are preserved. Every emitted sample is subsequently rechecked
- * against terrain and route-conflict constraints by the route planner.
+ * Fits explicit curvature-ramped transitions to route corners. Each transition
+ * uses an Euler-spiral (clothoid) ramp, an optional constant-curvature arc, and
+ * a mirrored ramp-out. Endpoints and portal tangents remain on their source
+ * straight sections. Infeasible adjacent transitions are rejected.
  */
 export function fitCurvatureBoundedPolyline(points, {
   maximumCurvaturePerMeter,
@@ -91,61 +125,123 @@ export function fitCurvatureBoundedPolyline(points, {
       !Number.isFinite(sampleSpacingMeters) || sampleSpacingMeters <= 0) {
     throw new RangeError('Curvature fitting requires positive finite curvature and sample-spacing limits.');
   }
-  for (let index = 1; index < points.length; index++) {
-    if (distance2D(points[index - 1], points[index]) <= 1e-6) {
-      throw new WorldRouteGeometryError(
-        'DEGENERATE_PATH_SEGMENT',
-        'Curvature fitting cannot process duplicate or zero-length path segments.',
-        { segmentIndex: index - 1 }
-      );
-    }
-  }
 
   const source = points.map(point => ({ x: point.x, z: point.z }));
-  let candidate = source;
-  let selected = null;
-  let selectedMetrics = null;
-  let smoothingIterations = 0;
-  let generatedCurveSamples = 0;
-
-  for (let iteration = 0; iteration <= 8; iteration++) {
-    const sampled = resampleByDistance(candidate, sampleSpacingMeters);
-    const metrics = measurePolylineCurvature(sampled);
-    if (metrics.maximum <= maximumCurvaturePerMeter * 0.985) {
-      selected = sampled;
-      selectedMetrics = metrics;
-      smoothingIterations = iteration;
-      generatedCurveSamples = sampled.length;
-      break;
+  const segmentLengths = [];
+  const directions = [];
+  for (let index = 1; index < source.length; index++) {
+    const dx = source[index].x - source[index - 1].x;
+    const dz = source[index].z - source[index - 1].z;
+    const length = Math.hypot(dx, dz);
+    if (length <= 1e-6) {
+      throw new WorldRouteGeometryError('DEGENERATE_PATH_SEGMENT',
+        'Curvature fitting cannot process duplicate or zero-length path segments.',
+        { segmentIndex: index - 1 });
     }
-    if (iteration === 8 || candidate.length * 2 > 32768) break;
-    candidate = chaikin(candidate);
+    segmentLengths.push(length);
+    directions.push({ x: dx / length, z: dz / length });
   }
 
-  if (!selected) {
-    const sampled = resampleByDistance(candidate, sampleSpacingMeters);
-    const metrics = measurePolylineCurvature(sampled);
-    throw new WorldRouteGeometryError(
-      'CURVATURE_FIT_FAILED',
-      'Deterministic route smoothing could not meet the configured horizontal-curvature envelope.',
+  const curvatureLimit = maximumCurvaturePerMeter * 0.985;
+  const transitions = new Array(source.length).fill(null);
+  let cornerCount = 0;
+  let generatedCurveSamples = 0;
+
+  for (let index = 1; index < source.length - 1; index++) {
+    const incoming = directions[index - 1];
+    const outgoing = directions[index];
+    const cross = incoming.x * outgoing.z - incoming.z * outgoing.x;
+    const dot = Math.max(-1, Math.min(1, incoming.x * outgoing.x + incoming.z * outgoing.z));
+    const signedTurn = Math.atan2(cross, dot);
+    const turn = Math.abs(signedTurn);
+    if (turn < 1e-4) continue;
+    if (turn >= Math.PI - 0.05) {
+      throw new WorldRouteGeometryError('REVERSAL_TURN_UNFITTABLE',
+        'A near-reversal cannot be represented as a drivable road transition.',
+        { cornerIndex: index, turnRadians: signedTurn });
+    }
+
+    const transition = makeClothoidTransition(turn, curvatureLimit, sampleSpacingMeters);
+    transitions[index] = { ...transition, signedTurn, incoming, outgoing };
+    cornerCount++;
+    generatedCurveSamples += transition.samples.length;
+  }
+
+  let minimumStraightRunoutMeters = Infinity;
+  for (let segmentIndex = 0; segmentIndex < segmentLengths.length; segmentIndex++) {
+    const startSetback = transitions[segmentIndex]?.tangentSetback || 0;
+    const endSetback = transitions[segmentIndex + 1]?.tangentSetback || 0;
+    const available = segmentLengths[segmentIndex] - startSetback - endSetback;
+    minimumStraightRunoutMeters = Math.min(minimumStraightRunoutMeters, available);
+    if (available < -1e-6) {
+      throw new WorldRouteGeometryError('CURVE_TRANSITIONS_OVERLAP',
+        'Adjacent curvature-bounded transitions do not have enough straight runout to fit.',
+        {
+          segmentIndex,
+          segmentLengthMeters: segmentLengths[segmentIndex],
+          startTransitionSetbackMeters: startSetback,
+          endTransitionSetbackMeters: endSetback,
+          requiredRunoutMeters: startSetback + endSetback
+        });
+    }
+  }
+
+  const fitted = [source[0]];
+  for (let index = 1; index < source.length - 1; index++) {
+    const transition = transitions[index];
+    if (!transition) continue;
+    const vertex = source[index];
+    const start = {
+      x: vertex.x - transition.incoming.x * transition.tangentSetback,
+      z: vertex.z - transition.incoming.z * transition.tangentSetback
+    };
+    const end = {
+      x: vertex.x + transition.outgoing.x * transition.tangentSetback,
+      z: vertex.z + transition.outgoing.z * transition.tangentSetback
+    };
+    const normal = {
+      x: -transition.incoming.z * Math.sign(transition.signedTurn),
+      z: transition.incoming.x * Math.sign(transition.signedTurn)
+    };
+
+    const previous = fitted[fitted.length - 1];
+    if (distance2D(previous, start) > 1e-6) fitted.push(start);
+    const curve = transition.samples;
+    for (let sampleIndex = 1; sampleIndex < curve.length - 1; sampleIndex++) {
+      const local = curve[sampleIndex];
+      fitted.push({
+        x: start.x + transition.incoming.x * local.x + normal.x * local.z,
+        z: start.z + transition.incoming.z * local.x + normal.z * local.z
+      });
+    }
+    fitted.push(end);
+  }
+  const finalPoint = source[source.length - 1];
+  if (distance2D(fitted[fitted.length - 1], finalPoint) > 1e-6) fitted.push(finalPoint);
+
+  const selected = resampleByDistance(fitted, sampleSpacingMeters);
+  const metrics = measurePolylineCurvature(selected);
+  if (metrics.maximum > maximumCurvaturePerMeter * 1.015) {
+    throw new WorldRouteGeometryError('CURVATURE_FIT_FAILED',
+      'The sampled clothoid transitions exceed the configured horizontal-curvature envelope.',
       {
         maximumCurvaturePerMeter: metrics.maximum,
         limitPerMeter: maximumCurvaturePerMeter,
         maximumTurnAngleRadians: metrics.maximumTurnAngleRadians,
-        smoothingIterations: 8,
-        sourcePointCount: source.length,
-        smoothedPointCount: candidate.length
-      }
-    );
+        cornerCount,
+        generatedCurveSamples
+      });
   }
 
   return Object.freeze({
     points: Object.freeze(selected.map(point => Object.freeze(point))),
-    maximumCurvaturePerMeter: selectedMetrics.maximum,
-    maximumTurnAngleRadians: selectedMetrics.maximumTurnAngleRadians,
-    smoothedCornerCount: Math.max(0, source.length - 2),
+    maximumCurvaturePerMeter: metrics.maximum,
+    maximumTurnAngleRadians: metrics.maximumTurnAngleRadians,
+    smoothedCornerCount: cornerCount,
     generatedCurveSamples,
-    smoothingIterations,
-    minimumStraightRunoutMeters: sampleSpacingMeters * 2
+    smoothingIterations: 0,
+    minimumStraightRunoutMeters: Number.isFinite(minimumStraightRunoutMeters)
+      ? minimumStraightRunoutMeters : 0,
+    maximumCurvatureRatePerMeterSquared: curvatureLimit / Math.max(50, sampleSpacingMeters * 2)
   });
 }

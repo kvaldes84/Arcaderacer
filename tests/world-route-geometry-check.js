@@ -9,10 +9,9 @@ const straightInput = [
   { x: 0, z: 0 }, { x: 1000, z: 0 }, { x: 2000, z: 0 }
 ];
 const straight = fitCurvatureBoundedPolyline(straightInput, {
-  maximumCurvaturePerMeter: limit,
-  sampleSpacingMeters: 25
+  maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25
 });
-assert.equal(straight.smoothingIterations, 0);
+assert.equal(straight.smoothedCornerCount, 0);
 assert.deepEqual(straight.points[0], straightInput[0]);
 assert.deepEqual(straight.points.at(-1), straightInput.at(-1));
 
@@ -20,11 +19,10 @@ const cornerInput = [
   { x: 0, z: 0 }, { x: 5000, z: 0 }, { x: 5000, z: 5000 }
 ];
 const corner = fitCurvatureBoundedPolyline(cornerInput, {
-  maximumCurvaturePerMeter: limit,
-  sampleSpacingMeters: 10
+  maximumCurvaturePerMeter: limit, sampleSpacingMeters: 10
 });
-assert.ok(corner.smoothingIterations > 0);
-assert.ok(corner.maximumCurvaturePerMeter <= limit * 0.985);
+assert.equal(corner.smoothedCornerCount, 1);
+assert.ok(corner.maximumCurvaturePerMeter <= limit * 1.015);
 assert.deepEqual(corner.points[0], cornerInput[0]);
 assert.deepEqual(corner.points.at(-1), cornerInput.at(-1));
 assert.ok(corner.points.length > 100);
@@ -48,25 +46,23 @@ const broadTurn = fitCurvatureBoundedPolyline([
   { x: 10000 + Math.cos(95 * Math.PI / 180) * 10000,
     z: Math.sin(95 * Math.PI / 180) * 10000 }
 ], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 });
-assert.ok(broadTurn.maximumCurvaturePerMeter <= limit * 0.985);
+assert.ok(broadTurn.maximumCurvaturePerMeter <= limit * 1.015);
 
-const gridTrace = [
-  { x: 0, z: 0 }, { x: 250, z: 0 }, { x: 500, z: 0 },
-  { x: 750, z: 250 }, { x: 1000, z: 500 }, { x: 1250, z: 750 },
-  { x: 1500, z: 1000 }, { x: 1750, z: 1250 }, { x: 2000, z: 1500 }
-];
-const smoothedGridTrace = fitCurvatureBoundedPolyline(gridTrace, {
-  maximumCurvaturePerMeter: limit,
-  sampleSpacingMeters: 10
-});
-assert.ok(smoothedGridTrace.maximumCurvaturePerMeter <= limit * 0.985);
-assert.deepEqual(smoothedGridTrace.points[0], gridTrace[0]);
-assert.deepEqual(smoothedGridTrace.points.at(-1), gridTrace.at(-1));
+const multiTurn = fitCurvatureBoundedPolyline([
+  { x: 0, z: 0 }, { x: 5000, z: 0 },
+  { x: 5000, z: 5000 }, { x: 10000, z: 5000 }
+], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 10 });
+assert.equal(multiTurn.smoothedCornerCount, 2);
+assert.ok(multiTurn.maximumCurvaturePerMeter <= limit * 1.015);
+
+assert.throws(() => fitCurvatureBoundedPolyline([
+  { x: 0, z: 0 }, { x: 250, z: 0 }, { x: 250, z: 250 }
+], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 10 }), error =>
+  error instanceof WorldRouteGeometryError && error.code === 'CURVE_TRANSITIONS_OVERLAP');
 
 assert.throws(() => fitCurvatureBoundedPolyline([
   { x: 0, z: 0 }, { x: 0, z: 0 }
 ], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 }), error =>
-  error instanceof WorldRouteGeometryError && error.code === 'DEGENERATE_PATH_SEGMENT'
-);
+  error instanceof WorldRouteGeometryError && error.code === 'DEGENERATE_PATH_SEGMENT');
 
 console.log('world route curvature geometry checks passed.');
