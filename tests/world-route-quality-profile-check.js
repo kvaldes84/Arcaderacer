@@ -134,6 +134,9 @@ const report = {
   medianCupTransferLengthMeters: network.summary.medianCupTransferLengthMeters,
   totalEndlessCycleConnectorLengthMeters: network.summary.totalEndlessCycleConnectorLengthMeters,
   selectedCycleOrder: network.canonicalRegionOrder,
+  attemptedEndlessCycleCandidateCount: network.summary.attemptedEndlessCycleCandidateCount,
+  rejectedEndlessCycleCandidateCount: network.summary.rejectedCycleCandidateCount,
+  failedCupDirectConnectorCount: network.summary.failedDirectedConnectorCount,
   corePortalAxisIndices: Object.fromEntries(
     Object.entries(network.coreCorridors).map(([id, core]) => [id, core.portalAxisIndex])
   ),
