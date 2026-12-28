@@ -5,13 +5,18 @@ import { DesertComposition, DESERT_COMPOSITION_PROFILES } from '../src/DesertCom
 import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
 
 const scene = new THREE.Scene();
-const road = (z, lateral = 0) => {
+const road = (z, lateral = 0, target = null) => {
   const yaw = Math.atan2(Math.sin((z + 3) * .001) * 12 - Math.sin((z - 3) * .001) * 12, 6);
-  return {
-    x: Math.sin(z * .001) * 12 + Math.cos(yaw) * lateral,
-    y: Math.sin(z * .002) * 2,
-    z: z - Math.sin(yaw) * lateral
-  };
+  const sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw);
+  const point = target || {};
+  point.x = Math.sin(z * .001) * 12 + cosYaw * lateral;
+  point.y = Math.sin(z * .002) * 2;
+  point.z = z - sinYaw * lateral;
+  point.heading = yaw;
+  point.lateralX = cosYaw; point.lateralY = 0; point.lateralZ = -sinYaw;
+  point.tangentX = sinYaw; point.tangentY = 0; point.tangentZ = cosYaw;
+  point.upX = 0; point.upY = 1; point.upZ = 0;
+  return point;
 };
 const composition = new DesertComposition(scene, road, 3420);
 assert.deepEqual(DESERT_COMPOSITION_PROFILES.map(profile => profile.id), [
