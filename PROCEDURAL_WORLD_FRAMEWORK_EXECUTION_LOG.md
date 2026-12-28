@@ -264,3 +264,10 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Fix commit: 1ed27428e7095e4834813998057aca35e7ab51bc.
 - New GitHub Actions runs for Source validation and App/game validation were created for the fix commit. At the time of this log update both were queued; no passing result is claimed yet.
 - Browser smoke and live visual verification remain pending. No merge or production deployment.
+
+### Stage 3 regression follow-up — stale source assertion
+
+- The frame-table delegation correction passed the dedicated `road-frame-table-check.js`, `road-frame-transform-check.js`, and `road-frame-sampler-check.js` in the next Source validation run.
+- The full headless self-check then exposed a second outdated source-text assertion: it expected the old flat road-height expression, while the new road writer correctly applies the cross-section profile's `adjustedVertical` offset along the frame up axis.
+- Updated the assertion to verify the profiled 3D frame expression rather than the retired flat-offset expression. No runtime behavior changed in this test-only correction.
+- Follow-up commit: 69bde25f3fe6b758a3e2f9d298ebb45aa58f2a2a. Validation for this commit is pending.
