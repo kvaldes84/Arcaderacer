@@ -866,12 +866,12 @@ function checkRacerContactIsPhysical() {
   };
 
   const rearEnd = makePair(100, 101);
+  const expectedContactLateral = (rearEnd.a.lateral + rearEnd.b.lateral) * 0.5;
   let contactEvent = null;
   rearEnd.sim.events.on('racerContact', event => { contactEvent = event; });
   rearEnd.sim.resolveRacerContacts();
   assert.ok(contactEvent, 'racer contact emits a presentation event');
-  approx(contactEvent.lateral, (rearEnd.a.lateral + rearEnd.b.lateral) * 0.5,
-    1e-8);
+  approx(contactEvent.lateral, expectedContactLateral, 1e-8);
   assert.ok(rearEnd.a.physics.speed < 62, 'rear car receives the rear-end impact penalty');
   assert.equal(rearEnd.b.physics.speed, 60, 'leading car keeps its speed when hit from behind');
   assert.notEqual(rearEnd.a.physics.spin, 0);
