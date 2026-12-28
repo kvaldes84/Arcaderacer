@@ -393,6 +393,9 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const totalSearchExpandedNodes = allCorridors.reduce(
     (sum, corridor) => sum + corridor.search.totalExpandedNodes, 0
   );
+  const rejectedCycleSearchExpandedNodes = rejectedCycleCandidates.reduce(
+    (sum, candidate) => sum + candidate.expandedNodes, 0
+  );
   const maximumGradePenaltyExponent = Math.max(
     ...allCorridors.map(corridor => corridor.search.gradePenaltyExponent)
   );
@@ -440,7 +443,10 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       coreJoinBlendAllowanceMeters: validatedConfig.coreJoinBlendLengthMeters * 2 *
         Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
       endlessCycleCandidateCount: endlessCycleCandidates.length,
-      totalSearchExpandedNodes,
+      rejectedCycleCandidateCount: rejectedCycleCandidates.length,
+      selectedRouteSearchExpandedNodes: totalSearchExpandedNodes,
+      rejectedCycleSearchExpandedNodes,
+      totalRoutePlanningExpandedNodes: totalSearchExpandedNodes + rejectedCycleSearchExpandedNodes,
       maximumGradePenaltyExponent,
       maximumRoadGrade,
       maximumExceptionalGradeRunMeters,
