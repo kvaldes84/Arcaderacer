@@ -113,27 +113,29 @@ function setTransitionOpacity(root, opacity) {
       material.userData ||= {};
       let base = material.userData.environmentTransitionBase;
       if (!base) {
+        const uniformName = material.uniforms?.uTransitionOpacity
+          ? 'uTransitionOpacity' : material.uniforms?.uOpacity ? 'uOpacity' : null;
         base = material.userData.environmentTransitionBase = {
           opacity: material.opacity,
           transparent: material.transparent,
           depthWrite: material.depthWrite,
-          uniformOpacity: Number.isFinite(material.uniforms?.uOpacity?.value)
-            ? material.uniforms.uOpacity.value : null
+          uniformName,
+          uniformOpacity: uniformName ? material.uniforms[uniformName].value : null
         };
       }
       if (amount >= 0.999) {
         material.opacity = base.opacity;
         material.transparent = base.transparent;
         material.depthWrite = base.depthWrite;
-        if (base.uniformOpacity !== null && material.uniforms?.uOpacity) {
-          material.uniforms.uOpacity.value = base.uniformOpacity;
+        if (base.uniformName && material.uniforms?.[base.uniformName]) {
+          material.uniforms[base.uniformName].value = base.uniformOpacity;
         }
         material.needsUpdate = true;
         delete material.userData.environmentTransitionBase;
         continue;
       }
-      if (base.uniformOpacity !== null && material.uniforms?.uOpacity) {
-        material.uniforms.uOpacity.value = base.uniformOpacity * amount;
+      if (base.uniformName && material.uniforms?.[base.uniformName]) {
+        material.uniforms[base.uniformName].value = base.uniformOpacity * amount;
       }
       if ('opacity' in material) material.opacity = (base.opacity ?? 1) * amount;
       if (!material.transparent || material.depthWrite !== false) material.needsUpdate = true;
