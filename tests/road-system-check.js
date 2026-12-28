@@ -90,8 +90,6 @@ Track.prototype.updateBumpJumpRoadPieceVisibility.call({
 }, detailSegment);
 assert.equal(detailSegment.roadMesh.visible, true);
 assert.equal(detailSegment.snowOverlay.visible, true,
-  'Snow coating returns when the replacement hazard is cleared');
-assert.equal(detailSegment.snowOverlay.visible, true,
   'Snow road coating remains on intact road rows around a localized open-road cutout');
 for (const name of ['shoulder', 'strips', 'edge', 'dashes', 'barrier', 'barrierPosts']) {
   assert.equal(detailSegment[name].visible, false,
@@ -115,6 +113,8 @@ for (const name of ['roadMesh', 'shoulder', 'strips', 'edge', 'dashes', 'barrier
   assert.equal(detailSegment[name].visible, true,
     name + ' remains visible when no Bump & Jump hazard is active');
 }
+assert.equal(detailSegment.snowOverlay.visible, true,
+  'Snow coating returns when the replacement hazard is cleared');
 
 const stageFour = CONFIG.BUMP_JUMP.LEVELS.find(
   level => level.id === 'stage-4'
