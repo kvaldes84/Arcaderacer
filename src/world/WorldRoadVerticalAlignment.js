@@ -222,19 +222,14 @@ export function fitWorldRoadVerticalAlignment(points, {
     );
   }
 
-  let exceptionalGradeRunMeters = 0;
   let maximumExceptionalGradeRunMeters = 0;
   let maximumExceptionalGradeRunStartStationMeters = null;
   let maximumExceptionalGradeRunEndStationMeters = null;
   let maximumExceptionalGradeRunAverageGrade = 0;
   let maximumExceptionalGradeRunPeakGrade = 0;
-  let currentRunStartStation = null;
-  let currentRunGradeDistance = 0;
-  let currentRunDistance = 0;
-  let currentRunPeakGrade = 0;
   const edgeGrades = [];
   const edgeDistances = [];
-  const edgeTerrainGrades = [];
+  let maximumTerrainLongitudinalGradient = 0;
   for (let i = 0; i < count - 1; i++) {
     const distance = points[i + 1].station - points[i].station;
     const grade = Math.abs(profile[i + 1] - profile[i]) / Math.max(1e-9, distance);
@@ -244,11 +239,28 @@ export function fitWorldRoadVerticalAlignment(points, {
     ) / Math.max(1e-9, distance);
     edgeGrades.push(grade);
     edgeDistances.push(distance);
-    edgeTerrainGrades.push(terrainGrade);
+    maximumTerrainLongitudinalGradient = Math.max(maximumTerrainLongitudinalGradient, terrainGrade);
   }
-  const runCount = closedLoop ? edgeGrades.length * 2 : edgeGrades.length;
-  for (let offset = 0; offset < runCount; offset++) {
-    const i = offset % edgeGrades.length;
+
+  let firstNonExceptional = -1;
+  for (let i = 0; i < edgeGrades.length; i++) {
+    if (edgeGrades[i] <= maximumSustainedGrade + 1e-8) {
+      firstNonExceptional = i;
+      break;
+    }
+  }
+  const scanCount = closedLoop && firstNonExceptional >= 0
+    ? edgeGrades.length
+    : edgeGrades.length;
+  const scanStart = closedLoop && firstNonExceptional >= 0
+    ? (firstNonExceptional + 1) % edgeGrades.length
+    : 0;
+  let currentRunStartStation = null;
+  let currentRunDistance = 0;
+  let currentRunGradeDistance = 0;
+  let currentRunPeakGrade = 0;
+  for (let offset = 0; offset < scanCount; offset++) {
+    const i = (scanStart + offset) % edgeGrades.length;
     const exceptional = edgeGrades[i] > maximumSustainedGrade + 1e-8;
     if (exceptional) {
       if (currentRunStartStation === null) currentRunStartStation = points[i].station;
@@ -268,10 +280,16 @@ export function fitWorldRoadVerticalAlignment(points, {
       currentRunGradeDistance = 0;
       currentRunPeakGrade = 0;
     }
-    if (closedLoop && offset >= edgeGrades.length && !exceptional) break;
   }
-  exceptionalGradeRunMeters = maximumExceptionalGradeRunMeters;
-  const maximumTerrainLongitudinalGradient = Math.max(0, ...edgeTerrainGrades);
+  if (closedLoop && firstNonExceptional < 0) {
+    maximumExceptionalGradeRunMeters = edgeDistances.reduce((sum, distance) => sum + distance, 0);
+    maximumExceptionalGradeRunStartStationMeters = points[0].station;
+    maximumExceptionalGradeRunEndStationMeters = points[count - 1].station;
+    maximumExceptionalGradeRunAverageGrade = edgeDistances.reduce(
+      (sum, distance, i) => sum + edgeGrades[i] * distance, 0
+    ) / Math.max(1e-9, maximumExceptionalGradeRunMeters);
+    maximumExceptionalGradeRunPeakGrade = edgeGrades.reduce((maximum, grade) => Math.max(maximum, grade), 0);
+  }
   if (maximumExceptionalGradeRunMeters > maximumExceptionalGradeDistanceMeters + 1e-6) {
     const error = new RangeError('Road vertical alignment exceeds the configured exceptional-grade run distance.');
     error.details = Object.freeze({
