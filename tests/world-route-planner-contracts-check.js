@@ -23,6 +23,7 @@ const config = createWorldRoutePlannerConfig({
   planningCellSizeMeters: 200,
   routeSampleSpacingMeters: 100,
   corePortalInsetFraction: 0.55,
+  coreJoinBlendLengthMeters: 500,
   heatRequirement: heat,
   minimumWaterClearanceMeters: 80,
   minimumLandMask: 0.5,
@@ -47,6 +48,7 @@ assert.throws(() => createWorldRoutePlannerConfig({
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
   corePortalInsetFraction: 0.55,
+  coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 10,
   minimumLandMask: .5,
   minimumRoadSuitability: 1.1
