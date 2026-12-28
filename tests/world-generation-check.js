@@ -149,6 +149,9 @@ assert.equal(validateWorldDescriptor(clippedFootprint).valid, false, 'region foo
 const invalidTopology = structuredClone(world);
 invalidTopology.topology.requiredRegionIds = ['coast', 'city'];
 assert.equal(validateWorldDescriptor(invalidTopology).valid, false, 'required world topology cannot omit environments');
+const invalidRegionRoles = structuredClone(world);
+invalidRegionRoles.topology.southernRegionId = 'forest';
+assert.equal(validateWorldDescriptor(invalidRegionRoles).valid, false, 'required geographic region roles cannot be reassigned');
 const invalidSeedManifest = structuredClone(world);
 delete invalidSeedManifest.generationSeeds.riverPrimary;
 assert.equal(validateWorldDescriptor(invalidSeedManifest).valid, false, 'world generation seed manifest must remain complete');
