@@ -136,3 +136,40 @@ Corrective implementation direction:
 - Keep PR #203 unmerged; implement the correction on `fix/coast-desert-true-geographic-turn`, then request a new live visual verification before acceptance.
 
 No code or production deployment has been performed for this correction yet.
+
+
+## Prompter clarification — required Coast → Desert experience (2026-12-27)
+
+The prompter clarified the expected experience after the live rejection:
+- The road must genuinely turn away from the beach, not merely drift laterally. Target is a sustained 90-degree inland route-heading change.
+- Beach and ocean geometry must not fade out. They remain world-anchored and are left behind/occluded naturally as the road turns inland.
+- The player must drive through newly authored transition terrain tiles. These tiles contain a spatially coherent mixture of outgoing coastal features and incoming dryland/desert features.
+- Desert objects, geology, ground materials and distant formations become progressively more dominant from tile to tile. The destination is reached when the corridor itself is fully desert, not when a timer changes the active environment package.
+- The geographic corridor must be long enough to show a legible progression; the prompter suggested at least about one mile and explicitly allowed a longer distance if real-world landscape research supports it.
+
+Research review:
+- NPS descriptions of coastal dunes identify a natural sequence from exposed beach/foredune through more sheltered backdunes and increasingly established vegetation. Coastal dunes are a geomorphic system tied to beach sand supply, not disposable beach props.
+- NPS coastal dune scrub descriptions document salt-tolerant shrub communities in backdunes, with plant diversity and structure increasing away from the exposed beach.
+- U.S. Forest Service Southern California landscape descriptions identify broad mosaics: coastal scrub/chaparral, grasslands and woodland in foothills, then dry scrub, pinyon/juniper and exposed rock on the desert side. These are broad transition zones, not a universal sharp boundary.
+- Sources: NPS coastal dune systems (https://www.nps.gov/subjects/geology/aeolian-landforms.htm); NOAA Coastal Dunes (https://repository.library.noaa.gov/view/noaa/35524/noaa_35524_DS1.pdf); NPS coastal dune scrub (https://irma.nps.gov/DataStore/FileSource/Get/2232001?filename=SFAN_PCM_Protocol_Narrative_v1.0_20160926.pdf); USFS southern California landscape mosaics (https://www.fs.usda.gov/psw/publications/documents/gtr-172/gtr-172-ch2.pdf).
+- These references support the *sequence and intergradation* of landforms, not a universal transition distance. A fixed ecological mile measurement would be false precision.
+
+Design decision for the game:
+- Replace the current 2,012.3 m profile length with a **2,414 m (1.5 mile) initial corridor target**. This is a gameplay composition decision, not a claim about a universal real-world ecotone width. It provides room for a broad 90-degree road arc plus enough distance for several recognizable landscape tiles.
+- Divide the corridor into deterministic, world-anchored streamed tiles/biome bands, nominally 150–200 m each (final spacing tuned to object scale and camera visibility). Tile boundaries must not be visible seams.
+- Suggested progression: beach/backshore and foredune → secondary dunes and salt-tolerant scrub → coastal scrub/grassland → dry foothills with exposed rock and sparse shrubs → arid upland/desert scrub → fully established desert.
+- Each tile samples normalized regional influence fields. Both outgoing and incoming asset families can coexist spatially; their densities, scale distributions, ground palette, terrain forms and distant silhouette composition change gradually. This is spatial placement/composition, not material opacity.
+- Ocean/beach are world-space geography. Their geometry is not faded or retired on a distance timer. They naturally recede from view as the road's heading turns inland; where terrain blocks the view, normal depth/occlusion does the work.
+- Desert becomes dominant only when the route physically reaches the desert region. At corridor end, the route and all streamed composition are already desert; there is no handoff event.
+
+Critical architecture work before implementation:
+1. Replace Endless's scalar X-offset route intent with a parametric world-space centerline (X/Z) whose tangent rotates continuously through 90 degrees. Preserve route station as simulation distance and lane offset as the gameplay lateral coordinate.
+2. Make the same sampled route frame authoritative for road cross-sections, road markings, shoulders, barriers/posts, roadside scenery, player/NPC/traffic render transforms, pickups/effects, and chase-camera target/look direction. Audit every consumer currently assuming world Z equals route station. Do not alter physics/handling or Cup/B&J route providers.
+3. Ensure road segment recycling and geometry sampling work across a curved centerline without seams, width changes, inverted normals, or detached edge hardware.
+4. Replace Coast → Desert's generic opacity crossfade with a dedicated geographic composition path. It must not call `setTransitionOpacity`, must not hide the Coast package by timer, and must not swap the active scenery package midway through the corridor.
+5. Implement deterministic tile generation with stable seed/identity, bounded object pools, world anchoring and region-driven density/asset selection. Keep beach/ocean anchored to the original coast; do not move them with the road.
+6. Use terrain ridges/headlands, dune forms and distance/angle to naturally occlude the receding ocean. No transparency fade to simulate distance.
+7. Add deterministic unit tests for the 90-degree heading, centerline continuity, curvature bounds, frame orthogonality, road-width invariance, tile region progression, ocean immobility, and Cup/B&J isolation. Add browser assertions that the targeted corridor never invokes opacity crossfade.
+8. Run performance and recycling checks for repeated Endless cycles; avoid per-frame allocations and unbounded scene objects.
+
+Acceptance is based on the live driving view: the player visibly turns inland; the beach remains a coherent place behind/alongside the route; intermediate tiles visibly evolve from coastal to arid; the fully desert scene is reached by driving into it; no fade-out/fade-in or sudden scenery swap occurs. PR #203 remains unmerged and production remains unchanged.
