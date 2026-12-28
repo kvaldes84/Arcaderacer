@@ -1,6 +1,6 @@
 # Stage 3 — Authoritative 3D Route Frames and Road Geometry
 
-**Status:** In progress on architecture/procedural-world-framework.  
+**Status:** COMPLETE — automated validation, Chromium Cup smoke and required user visual acceptance passed on 2026-12-28. See PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md.  
 **Scope:** Establish one authoritative route-station-to-world-frame service and migrate road geometry/road-aligned presentation to it while preserving the existing gameplay simulation and Bump & Jump isolation. The geographic-route implementation must use a rotation-minimizing/parallel-transport frame table; the current gravity-aligned sampler is only a compatibility fallback for the shallow legacy road provider.
 
 ## 1. Source audit findings
