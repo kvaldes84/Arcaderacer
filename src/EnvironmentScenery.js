@@ -1177,8 +1177,8 @@ export class EnvironmentScenery {
   }) {
     if (!field || typeof field.getShorelineX !== 'function' ||
         typeof field.getDesertWeight !== 'function' ||
-        ![shorelineX, startDistance, endDistance].every(Number.isFinite) ||
-        endDistance <= startDistance) {
+        ![shorelineX, startDistance, endDistance, coastVisibilityEndDistance].every(Number.isFinite) ||
+        endDistance <= startDistance || coastVisibilityEndDistance < endDistance) {
       throw new TypeError('Geographic journey requires a field and valid shoreline/distance bounds.');
     }
     this.geographicJourney = {
