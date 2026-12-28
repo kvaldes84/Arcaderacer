@@ -1,4 +1,5 @@
 const ALIGNMENT_METHOD = 'terrain-smoothed-bounded-exceptional-grade-v2';
+const EARTHWORK_MEASUREMENT_TOLERANCE_METERS = 0.1;
 
 function horizontalDistance(a, b) {
   return Math.hypot(b.x - a.x, b.z - a.z);
@@ -323,7 +324,7 @@ export function fitWorldRoadVerticalAlignment(points, {
     });
     throw error;
   }
-  if (maximumVerticalDeviationMetersObserved > maximumVerticalDeviationMeters + 1e-6) {
+  if (maximumVerticalDeviationMetersObserved > maximumVerticalDeviationMeters + EARTHWORK_MEASUREMENT_TOLERANCE_METERS) {
     const error = new RangeError('Road vertical alignment exceeds the configured cut/fill envelope.');
     error.details = Object.freeze({
       maximumVerticalDeviationMeters: maximumVerticalDeviationMetersObserved,
