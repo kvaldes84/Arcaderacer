@@ -96,8 +96,8 @@ const loop = new RoadFrameSampler((distance, out) => {
   out.bankRadians = 0.06 * Math.sin(angle);
   return out;
 }, { sampleStep: 1, loopLength });
-const loopStart = loop.sample(0);
-const loopEnd = loop.sample(loopLength);
+const loopStart = loop.sample(0, {});
+const loopEnd = loop.sample(loopLength, {});
 for (const key of [
   'x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ',
   'lateralX', 'lateralY', 'lateralZ', 'upX', 'upY', 'upZ',
@@ -107,8 +107,8 @@ for (const key of [
 }
 assertOrthonormal(loopStart);
 assertOrthonormal(loopEnd);
-const repeatedLoop = loop.sample(loopLength * 2 + 5);
-const firstTraversal = loop.sample(5);
+const repeatedLoop = loop.sample(loopLength * 2 + 5, {});
+const firstTraversal = loop.sample(5, {});
 assert.equal(repeatedLoop.distance, loopLength * 2 + 5,
   'simulation route station remains monotonic across repeated loop traversals');
 for (const key of ['x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ']) {
