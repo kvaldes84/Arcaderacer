@@ -22,6 +22,7 @@ assert.equal(extendedHeat.requiredCoreLengthMeters, 8246.7);
 const config = createWorldRoutePlannerConfig({
   planningCellSizeMeters: 200,
   routeSampleSpacingMeters: 100,
+  corePortalInsetFraction: 0.55,
   heatRequirement: heat,
   minimumWaterClearanceMeters: 80,
   minimumLandMask: 0.5,
