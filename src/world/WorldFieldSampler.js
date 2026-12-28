@@ -96,6 +96,7 @@ export class WorldFieldSampler {
     const coastU = coastUAtV(this.world.coastline.points, v);
     const coastX = this.bounds.minX + coastU * this.bounds.width;
     const land = smoothstep((x - coastX) / (this.bounds.width * 0.014) + 0.5);
+    const coastInfluence = Math.exp(-Math.max(0, x - coastX) / (this.bounds.width * 0.105));
     const ridgeDistance = distanceToPolyline(x, z, this.world.mountainRange.ridge);
     const mountainInfluence = 1 - smoothstep(ridgeDistance / (this.bounds.width * 0.155));
     const cityInfluence = ellipseWeight(x, z, this.regionMap.city.footprint);
@@ -105,9 +106,9 @@ export class WorldFieldSampler {
     const lowland = 12 + broad * 72 + (detail - 0.5) * 18;
     const aridRelief = desertInfluence * (24 + broad * 55);
     const snowPeakInfluence = ellipseWeight(x, z, this.regionMap.snow.footprint);
-    const mountainRelief = mountainInfluence * (1650 + broad * 340 + (detail - 0.5) * 95) + snowPeakInfluence * 420;
+    const mountainRelief = mountainInfluence * (1450 + broad * 260 + (detail - 0.5) * 80) + snowPeakInfluence * 320;
     const urbanPlain = cityInfluence * 22;
-    const landElevation = Math.max(0, lowland + aridRelief + mountainRelief - urbanPlain);
+    const landElevation = Math.max(0, lowland + aridRelief + mountainRelief - urbanPlain - coastInfluence * 38);
     return land < 0.5 ? -18 - (0.5 - land) * 35 : landElevation;
   }
 
