@@ -11,25 +11,42 @@ import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js
 import { measureWorldRoutePolylineIntersections, measureWorldRouteSelfIntersections } from './WorldRouteQualityAudit.js';
 import { createWorldRouteAvoidanceIndex } from './WorldRouteAvoidanceIndex.js';
 
-function createCorePortals(region, insetFraction) {
+function createCorePortalCandidates(region, insetFraction) {
   const footprint = region.footprint;
   const rotation = footprint.rotationRadians || 0;
-  let axisX, axisZ, majorRadius;
-  if (footprint.radiusX >= footprint.radiusZ) {
-    axisX = Math.cos(rotation);
-    axisZ = -Math.sin(rotation);
-    majorRadius = footprint.radiusX;
-  } else {
-    axisX = Math.sin(rotation);
-    axisZ = Math.cos(rotation);
-    majorRadius = footprint.radiusZ;
-  }
-  const offset = majorRadius * insetFraction;
-  const center = region.core;
-  return Object.freeze({
-    entry: Object.freeze({ x: center.x - axisX * offset, z: center.z - axisZ * offset }),
-    exit: Object.freeze({ x: center.x + axisX * offset, z: center.z + axisZ * offset })
-  });
+  const baseAxisAngle = footprint.radiusX >= footprint.radiusZ ? 0 : Math.PI * 0.5;
+  const localAngles = [
+    baseAxisAngle,
+    baseAxisAngle + Math.PI * 0.5,
+    baseAxisAngle + Math.PI * 0.25,
+    baseAxisAngle + Math.PI * 0.75
+  ];
+  const cosRotation = Math.cos(rotation);
+  const sinRotation = Math.sin(rotation);
+  return Object.freeze(localAngles.map((localAngle, axisIndex) => {
+    const localX = Math.cos(localAngle);
+    const localZ = Math.sin(localAngle);
+    const axisX = localX * cosRotation + localZ * sinRotation;
+    const axisZ = -localX * sinRotation + localZ * cosRotation;
+    const inverseRadiusSquared =
+      (localX / footprint.radiusX) ** 2 +
+      (localZ / footprint.radiusZ) ** 2;
+    const directionalRadius = 1 / Math.sqrt(inverseRadiusSquared);
+    const offset = directionalRadius * insetFraction;
+    const center = region.core;
+    return Object.freeze({
+      axisIndex,
+      axisAngleRadians: Math.atan2(axisZ, axisX),
+      entry: Object.freeze({
+        x: center.x - axisX * offset,
+        z: center.z - axisZ * offset
+      }),
+      exit: Object.freeze({
+        x: center.x + axisX * offset,
+        z: center.z + axisZ * offset
+      })
+    });
+  }));
 }
 
 function coreIntent(regionId) {
@@ -96,33 +113,68 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const coreCorridors = {};
   const failures = [];
 
+  const requiredCoreLengthWithJoin = validatedConfig.heatRequirement.requiredCoreLengthMeters +
+    validatedConfig.coreJoinBlendLengthMeters * 2 *
+    Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade);
   for (const regionId of WORLD_REGION_IDS) {
     const region = world.regions.find(item => item.id === regionId);
-    const portals = createCorePortals(region, validatedConfig.corePortalInsetFraction);
-    try {
-      const corridor = search.planCorridor({
-        id: 'core:' + regionId,
-        from: regionId + ':entry',
-        to: regionId + ':exit',
-        start: portals.entry,
-        end: portals.exit,
-        regionId,
-        routeIntent: coreIntent(regionId),
-        routeSeed: deriveWorldSeed(seed, 'route.core-corridor', regionId)
-      });
-      coreCorridors[regionId] = Object.freeze({
-        regionId,
-        entryPortal: corridor.points[0],
-        exitPortal: corridor.points[corridor.points.length - 1],
-        corridor
-      });
-    } catch (error) {
+    const portalCandidates = createCorePortalCandidates(region, validatedConfig.corePortalInsetFraction);
+    const portalAttempts = [];
+    let selectedCore = null;
+    for (const portals of portalCandidates) {
+      try {
+        const corridor = search.planCorridor({
+          id: 'core:' + regionId,
+          from: regionId + ':entry',
+          to: regionId + ':exit',
+          start: portals.entry,
+          end: portals.exit,
+          regionId,
+          routeIntent: coreIntent(regionId),
+          routeSeed: deriveWorldSeed(
+            seed,
+            'route.core-corridor',
+            regionId,
+            portals.axisIndex
+          )
+        });
+        if (corridor.roadLengthMeters < requiredCoreLengthWithJoin) {
+          portalAttempts.push(Object.freeze({
+            axisIndex: portals.axisIndex,
+            axisAngleRadians: portals.axisAngleRadians,
+            code: 'CORE_CAPACITY_TOO_SHORT',
+            roadLengthMeters: corridor.roadLengthMeters,
+            requiredLengthMeters: requiredCoreLengthWithJoin
+          }));
+          continue;
+        }
+        selectedCore = Object.freeze({
+          regionId,
+          portalAxisIndex: portals.axisIndex,
+          portalAxisAngleRadians: portals.axisAngleRadians,
+          entryPortal: corridor.points[0],
+          exitPortal: corridor.points[corridor.points.length - 1],
+          corridor
+        });
+        break;
+      } catch (error) {
+        portalAttempts.push(Object.freeze({
+          axisIndex: portals.axisIndex,
+          axisAngleRadians: portals.axisAngleRadians,
+          code: error.code || 'CORE_ROUTE_FAILED',
+          message: error.message,
+          details: Object.freeze({ ...(error.details || {}) })
+        }));
+      }
+    }
+    if (selectedCore) coreCorridors[regionId] = selectedCore;
+    else {
       failures.push({
         stage: 'core',
         id: regionId,
-        code: error.code || 'CORE_ROUTE_FAILED',
-        message: error.message,
-        details: error.details || {}
+        code: 'NO_FEASIBLE_CORE_PORTAL_PAIR',
+        message: 'No deterministic core portal orientation produced a continuous corridor with sufficient Cup capacity.',
+        details: { portalAttempts: Object.freeze(portalAttempts) }
       });
     }
   }
