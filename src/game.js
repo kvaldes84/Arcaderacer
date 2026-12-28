@@ -297,13 +297,12 @@ export class Game {
       if (this.headlessRunning || event.racerId !== 'player') return;
       this.audio.crash();
       const point = sampleRoadSurfacePoint(event.distance, event.lateral, 0.8, this.roadPointScratch);
-      this.effects.emit(point.x, point.y, point.z);
+      this.effects.emit(point.x, point.y, point.z, point);
     });
     sim.events.on('racerContact', event => {
       if (this.headlessRunning) return;
-      const lateral = event.x - roadX(event.z);
-      const point = sampleRoadSurfacePoint(event.z, lateral, 0.8, this.roadPointScratch);
-      this.effects.spark(point.x, point.y, point.z);
+      const point = sampleRoadSurfacePoint(event.z, event.lateral, 0.8, this.roadPointScratch);
+      this.effects.spark(point.x, point.y, point.z, point);
       if (event.racerA === 'player' || event.racerB === 'player') this.audio.racerThud();
     });
     sim.events.on('elimination', event => {
@@ -415,7 +414,7 @@ export class Game {
     this.updatePickupView(dt);
     if (player.alive && player.physics.result.offroad && Math.random() < 0.65) {
       const offroadPoint = sampleRoadSurfacePoint(this.distance - 2, this.physics.lateral, CONFIG.CAR.ROOT_GROUND_OFFSET + 0.5, this.roadPointScratch);
-      this.effects.emit(offroadPoint.x, offroadPoint.y, offroadPoint.z);
+      this.effects.emit(offroadPoint.x, offroadPoint.y, offroadPoint.z, offroadPoint);
     }
     this.effects.update(dt);
     const lockedInMode = player.lockedIn?.mode;
@@ -500,7 +499,9 @@ export class Game {
       this.wispTimer = (this.wispTimer || 0) - dt;
       if (this.wispTimer <= 0) {
         const intensity = Math.max(0, Math.min(1, state.lockedInBonusPP / CONFIG.LOCKED_IN.playerCapPP));
-        this.effects.emitWisp(this.player.position.x, this.player.position.y + 0.55, this.distance - 2, intensity);
+        const wispPoint = sampleRoadSurfacePoint(player.distance - 2, player.lateral,
+          CONFIG.CAR.ROOT_GROUND_OFFSET + 0.55, this.roadPointScratch);
+        this.effects.emitWisp(wispPoint.x, wispPoint.y, wispPoint.z, intensity, wispPoint);
         this.wispTimer = 0.12 - intensity * 0.07;
       }
     } else {
@@ -1280,7 +1281,9 @@ export class Game {
       this.physics, previous, previousLateral
     );
     if (result.offroad && Math.random() < 0.65) {
-      this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
+      const offroadPoint = sampleRoadSurfacePoint(this.distance - 2, this.physics.lateral,
+        CONFIG.CAR.ROOT_GROUND_OFFSET + 0.5, this.roadPointScratch);
+      this.effects.emit(offroadPoint.x, offroadPoint.y, offroadPoint.z, offroadPoint);
     }
     this.effects.update(dt);
     const playerFrame = sampleRoadSurfaceFrame(this.distance, this.physics.lateral, this.roadFrameScratch);
