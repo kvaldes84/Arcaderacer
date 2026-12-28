@@ -60,3 +60,23 @@ export function getMacroCellKey(address) {
   }
   return address.column + ':' + address.row;
 }
+
+export function getMacroCellBounds(address, bounds, cellSizeMeters) {
+  if (!address || !Number.isInteger(address.column) || !Number.isInteger(address.row)) {
+    throw new TypeError('Macro-cell address requires integer column and row values.');
+  }
+  if (!Number.isFinite(cellSizeMeters) || cellSizeMeters <= 0) {
+    throw new RangeError('Macro-cell size must be positive and finite.');
+  }
+  const b = validateWorldBounds(bounds);
+  const rawMinX = b.minX + address.column * cellSizeMeters;
+  const rawMaxX = rawMinX + cellSizeMeters;
+  const rawMinZ = b.minZ + address.row * cellSizeMeters;
+  const rawMaxZ = rawMinZ + cellSizeMeters;
+  const minX = Math.max(b.minX, rawMinX);
+  const maxX = Math.min(b.maxX, rawMaxX);
+  const minZ = Math.max(b.minZ, rawMinZ);
+  const maxZ = Math.min(b.maxZ, rawMaxZ);
+  if (maxX <= minX || maxZ <= minZ) return null;
+  return Object.freeze({ minX, maxX, minZ, maxZ, width: maxX - minX, height: maxZ - minZ });
+}
