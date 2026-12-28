@@ -1,7 +1,7 @@
 import { WorldFieldSampler } from './WorldFieldSampler.js';
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
-import { WORLD_REGION_IDS } from './WorldSchema.js';
+import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from './WorldSchema.js';
 
 const WORLD_ROUTE_SEARCH_DATA = new WeakMap();
 const DIRECTIONS = Object.freeze([
@@ -101,9 +101,15 @@ function createGrid(world, config) {
   const snowSuitabilities = new Float32Array(count);
   const regionWeights = new Float32Array(count * WORLD_REGION_IDS.length);
   const traversable = new Uint8Array(count);
-  const sampleOut = { regionWeights: new Float32Array(WORLD_REGION_IDS.length) };
+  const sampleOut = {
+    regionWeights: new Float32Array(WORLD_REGION_IDS.length),
+    geologyWeights: new Float32Array(WORLD_GEOLOGY_IDS.length)
+  };
   const sampler = new WorldFieldSampler(world);
-  const sampleScratch = { regionWeights: new Float32Array(WORLD_REGION_IDS.length) };
+  const sampleScratch = {
+    regionWeights: new Float32Array(WORLD_REGION_IDS.length),
+    geologyWeights: new Float32Array(WORLD_GEOLOGY_IDS.length)
+  };
   let validNodeCount = 0;
 
   for (let row = 0; row < rows; row++) {
