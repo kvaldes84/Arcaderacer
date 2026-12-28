@@ -1,5 +1,5 @@
 import { buildRoadFrameTable } from './RoadFrameTable.js';
-import { fitWorldRoadVerticalAlignment } from './WorldRoadVerticalAlignment.js';
+import { fitWorldRoadVerticalAlignment, validateWorldRoadVerticalAlignment } from './WorldRoadVerticalAlignment.js';
 import { normalizeWorldSeed, deriveWorldSeed } from './WorldSeed.js';
 import { createRouteCapacityReport } from './WorldRoutePlannerContracts.js';
 import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
@@ -18,7 +18,20 @@ function pointAtDistance(points, station) {
   const a = points[low], b = points[high];
   const span = Math.max(1e-9, b.station - a.station);
   const t = Math.max(0, Math.min(1, (target - a.station) / span));
-  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+  const lerp = (left, right) => left + (right - left) * t;
+  const point = {
+    x: lerp(a.x, b.x),
+    z: lerp(a.z, b.z),
+    station: target
+  };
+  if (Number.isFinite(a.y) && Number.isFinite(b.y)) point.y = lerp(a.y, b.y);
+  if (Number.isFinite(a.terrainElevationMeters) && Number.isFinite(b.terrainElevationMeters)) {
+    point.terrainElevationMeters = lerp(a.terrainElevationMeters, b.terrainElevationMeters);
+  }
+  if (Number.isFinite(a.cutFillMeters) && Number.isFinite(b.cutFillMeters)) {
+    point.cutFillMeters = lerp(a.cutFillMeters, b.cutFillMeters);
+  }
+  return point;
 }
 
 function slicePolyline(points, startStation, endStation) {
@@ -29,10 +42,39 @@ function slicePolyline(points, startStation, endStation) {
   const result = [pointAtDistance(points, startStation)];
   for (let i = 1; i < points.length - 1; i++) {
     if (points[i].station > startStation && points[i].station < endStation) {
-      result.push({ x: points[i].x, z: points[i].z });
+      result.push({ ...points[i] });
     }
   }
   result.push(pointAtDistance(points, endStation));
+  return result;
+}
+
+function preserveRoadProfile(sourcePoints, validatedPoints) {
+  const localSource = sourcePoints.map(point => ({
+    ...point,
+    station: point.station - sourcePoints[0].station
+  }));
+  const result = [];
+  let sourceIndex = 0;
+  for (const validated of validatedPoints) {
+    const target = validated.station;
+    while (sourceIndex + 1 < localSource.length - 1 &&
+        localSource[sourceIndex + 1].station < target) {
+      sourceIndex++;
+    }
+    const a = localSource[sourceIndex];
+    const b = localSource[Math.min(localSource.length - 1, sourceIndex + 1)];
+    const span = Math.max(1e-9, b.station - a.station);
+    const t = Math.max(0, Math.min(1, (target - a.station) / span));
+    const roadElevation = a.y + (b.y - a.y) * t;
+    const terrainElevation = validated.y;
+    result.push({
+      ...validated,
+      y: roadElevation,
+      terrainElevationMeters: terrainElevation,
+      cutFillMeters: roadElevation - terrainElevation
+    });
+  }
   return result;
 }
 
@@ -88,8 +130,19 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
       const result = search.validatePolyline(curve, {
         sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
       });
+      const aligned = fitWorldRoadVerticalAlignment(result.points, {
+        maximumSustainedGrade: config.maximumSustainedGrade,
+        maximumExceptionalGrade: config.maximumExceptionalGrade,
+        maximumExceptionalGradeDistanceMeters: config.maximumExceptionalGradeDistanceMeters,
+        maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters
+      });
+      const roadBlend = Object.freeze({
+        ...result,
+        points: aligned.points,
+        metrics: Object.freeze({ ...result.metrics, ...aligned.metrics })
+      });
       accepted.push({
-        result,
+        result: roadBlend,
         tangentScaleFactor: factor,
         minimumWaterClearanceMeters: result.metrics.minimumWaterClearanceMeters,
         maximumCurvature: result.metrics.maximumCurvature
@@ -120,7 +173,7 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
 function appendPoints(target, points, skipFirst) {
   const startIndex = target.length - (skipFirst ? 1 : 0);
   for (let i = skipFirst ? 1 : 0; i < points.length; i++) {
-    target.push({ x: points[i].x, z: points[i].z });
+    target.push({ ...points[i] });
   }
   return { startIndex: Math.max(0, startIndex), endIndex: target.length - 1 };
 }
