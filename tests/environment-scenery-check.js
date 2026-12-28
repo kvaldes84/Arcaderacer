@@ -125,8 +125,8 @@ for (const prop of scenery.props) {
   const alongRoadOffset = dx * point.tangentX / horizontalTangentLength +
     dz * point.tangentZ / horizontalTangentLength;
   assert.ok(Math.abs(signedOffset) > 0, 'coast prop is offset from the road');
-  assert.ok(Math.abs(signedOffset * prop.side - prop.offset) < 1e-3,
-    'coast prop follows the same perpendicular shoreline alignment as beach and ocean');
+  assert.ok(Math.abs(signedOffset * prop.side - prop.offset * horizontalLateralLength) < 1e-3,
+    'coast prop follows the horizontal projection of the banked road lateral axis');
   assert.ok(Math.abs(alongRoadOffset) < 1e-3,
     'coast prop does not drift along the road tangent on curves');
   if (prop.side < 0) {
@@ -141,7 +141,7 @@ for (const prop of scenery.props) {
       'shoreline prop footprint stays beyond the land-side beach boundary');
     assert.ok(Math.abs(signedOffset) + footprint < beachMinimum + 48,
       'shoreline prop footprint stays fully inside the beach and clear of the ocean');
-    const beachT = (Math.abs(signedOffset) - beachMinimum) / 48;
+    const beachT = (prop.offset - CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - 0.12) / 48;
     const offsetPoint = scenery.getRoadPoint(prop.z, prop.side * prop.offset);
     const expectedBeachY = offsetPoint.y > 1.5 ? 0.015 : offsetPoint.y + (0 - offsetPoint.y) * beachT + 0.015;
     assert.ok(Math.abs(matrix.elements[13] - expectedBeachY) < 1e-3,
