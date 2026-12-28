@@ -45,6 +45,10 @@ assert.equal(network.summary.endlessCycleConnectorCount, 5);
 assert.equal(network.endlessCycleCandidates.length, 1);
 assert.equal(network.canonicalRegionOrder.length, 5);
 assert.equal(Object.keys(network.endlessConnectorsByPair).length, 5);
+assert.ok(Math.abs(
+  network.summary.totalEndlessCycleConnectorLengthMeters -
+  Object.values(network.endlessConnectorsByPair).reduce((sum, corridor) => sum + corridor.roadLengthMeters, 0)
+) < 1e-4);
 assert.equal(network.connectorFailures.length, 0);
 assert.equal(Object.keys(network.routePathsByPair).length, 20);
 assert.equal(
