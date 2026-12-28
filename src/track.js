@@ -756,12 +756,19 @@ export class Track {
         endDistance <= startDistance) {
       throw new TypeError('Track geographic journey requires a world plan and valid bounds.');
     }
+    const transition = worldPlan.getTransitionAt((startDistance + endDistance) * 0.5);
+    if (!transition.active || !transition.profile?.regions) {
+      throw new RangeError('Track geographic journey bounds must match an active transition profile.');
+    }
+    const routeIntent = transition.profile.routeIntent;
     this.worldPlan = worldPlan;
     this.geographicField = new GeographicField({
-      shorelineX, seed, curveAmplitude: 8,
+      shorelineX, seed,
+      curveAmplitude: routeIntent.shorelineCurveAmplitude ?? 0,
       recedeStartDistance: startDistance,
-      recedeEndDistance: endDistance + 900,
-      coastRecedeMeters: 520
+      recedeEndDistance: endDistance + (routeIntent.shorelineRecessionTailMeters ?? 0),
+      coastRecedeMeters: routeIntent.shorelineRecessionMeters ?? 0,
+      regions: transition.profile.regions
     });
     this.geographicJourney = { startDistance, endDistance, shorelineX };
     this.environmentScenery?.setGeographicJourney({
