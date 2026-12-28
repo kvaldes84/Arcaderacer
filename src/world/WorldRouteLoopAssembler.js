@@ -189,7 +189,11 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
   if (!accepted.length) {
     throw new WorldRoutePlanningError('NO_FEASIBLE_HERMITE_JOIN',
       'No tested tangent scale produced a geographically feasible core/connector join.',
-      { failures: Object.freeze(failures), blendDistanceMeters: blendDistance });
+      {
+        failures: Object.freeze(failures),
+        failureDiagnostics: JSON.stringify(failures),
+        blendDistanceMeters: blendDistance
+      });
   }
   accepted.sort((a, b) =>
     b.minimumWaterClearanceMeters - a.minimumWaterClearanceMeters ||
