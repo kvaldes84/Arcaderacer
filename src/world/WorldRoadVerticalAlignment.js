@@ -7,7 +7,7 @@ function horizontalDistance(a, b) {
 function smoothTargets(points, closed) {
   const count = closed ? points.length - 1 : points.length;
   const weights = [1, 2, 3, 2, 1];
-  const result = new Float64Array(count);
+  const result = new Float64Array(closed ? count + 1 : count);
   for (let i = 0; i < count; i++) {
     let total = 0, weightTotal = 0;
     for (let offset = -2; offset <= 2; offset++) {
@@ -20,74 +20,65 @@ function smoothTargets(points, closed) {
     }
     result[i] = total / weightTotal;
   }
-  if (!closed) {
-    result[0] = points[0].terrainElevationMeters ?? points[0].y;
-    result[count - 1] = points[count - 1].terrainElevationMeters ?? points[count - 1].y;
-  }
+  result[0] = points[0].terrainElevationMeters ?? points[0].y;
+  result[closed ? count : count - 1] = points[closed ? 0 : count - 1].terrainElevationMeters ?? points[closed ? 0 : count - 1].y;
   return result;
 }
 
-function projectGradeConstraints(profile, points, maximumGrade, closed) {
+function projectGradeConstraints(profile, points, maximumGrade) {
   const count = profile.length;
-  const edgeCount = closed ? count : count - 1;
-  const fixedStart = closed ? -1 : 0;
-  const fixedEnd = closed ? -1 : count - 1;
-  const totalLength = points[points.length - 1].station;
-  if (!closed) {
-    const endpointGrade = Math.abs(profile[fixedEnd] - profile[fixedStart]) /
-      Math.max(1e-9, totalLength);
-    if (endpointGrade > maximumGrade + 1e-8) {
-      throw new RangeError('Road vertical alignment cannot connect its fixed portal elevations within the configured grade.');
-    }
+  const totalLength = points[count - 1].station;
+  const endpointGrade = Math.abs(profile[count - 1] - profile[0]) /
+    Math.max(1e-9, totalLength);
+  if (endpointGrade > maximumGrade + 1e-8) {
+    throw new RangeError('Road vertical alignment cannot connect its fixed portal elevations within the configured grade.');
+  }
+  if (count <= 2) return endpointGrade;
+
+  // Forward projection limits interior targets from the fixed start.
+  for (let i = 1; i < count - 1; i++) {
+    const distance = points[i].station - points[i - 1].station;
+    const allowed = maximumGrade * distance;
+    profile[i] = Math.max(profile[i - 1] - allowed,
+      Math.min(profile[i], profile[i - 1] + allowed));
   }
 
-  const maxIterations = Math.max(32, Math.min(512, count * 2));
-  for (let iteration = 0; iteration < maxIterations; iteration++) {
-    let maximumViolation = 0;
-    for (let edge = 0; edge < edgeCount; edge++) {
-      const next = (edge + 1) % count;
-      const distance = closed && next === 0
-        ? totalLength - points[edge].station
-        : points[next].station - points[edge].station;
-      if (!(distance > 0)) throw new RangeError('Road vertical alignment requires strictly increasing route stations.');
-      const allowed = maximumGrade * distance;
-      const difference = profile[next] - profile[edge];
-      const violation = Math.abs(difference) - allowed;
-      if (violation <= 1e-8) continue;
-      maximumViolation = Math.max(maximumViolation, violation);
-      const direction = Math.sign(difference);
-      if (closed) {
-        profile[edge] += direction * violation * 0.5;
-        profile[next] -= direction * violation * 0.5;
-      } else if (edge === fixedStart) {
-        profile[next] -= direction * violation;
-      } else if (next === fixedEnd) {
-        profile[edge] += direction * violation;
-      } else {
-        profile[edge] += direction * violation * 0.5;
-        profile[next] -= direction * violation * 0.5;
+  // Pull the profile back from the fixed end. Each point is adjusted only
+  // after its successor is final, so the resulting polyline satisfies every
+  // segment constraint without an unbounded iterative relaxation loop.
+  const finalEdgeDistance = points[count - 1].station - points[count - 2].station;
+  const finalAllowed = maximumGrade * finalEdgeDistance;
+  profile[count - 2] = Math.max(profile[count - 1] - finalAllowed,
+    Math.min(profile[count - 2], profile[count - 1] + finalAllowed));
+
+  for (let i = count - 3; i >= 1; i--) {
+    const nextDistance = points[i + 1].station - points[i].station;
+    const nextAllowed = maximumGrade * nextDistance;
+    let lower = profile[i + 1] - nextAllowed;
+    let upper = profile[i + 1] + nextAllowed;
+    if (i === 1) {
+      const firstDistance = points[1].station - points[0].station;
+      const firstAllowed = maximumGrade * firstDistance;
+      lower = Math.max(lower, profile[0] - firstAllowed);
+      upper = Math.min(upper, profile[0] + firstAllowed);
+      if (lower > upper + 1e-8) {
+        throw new RangeError('Road vertical alignment cannot satisfy both portal grades.');
       }
     }
-    if (maximumViolation <= 1e-7) break;
+    profile[i] = Math.max(lower, Math.min(profile[i], upper));
   }
 
   let maximumAbsoluteGrade = 0;
-  let maximumViolation = 0;
-  for (let edge = 0; edge < edgeCount; edge++) {
-    const next = (edge + 1) % count;
-    const distance = closed && next === 0
-      ? totalLength - points[edge].station
-      : points[next].station - points[edge].station;
-    const grade = Math.abs(profile[next] - profile[edge]) / Math.max(1e-9, distance);
+  for (let i = 0; i < count - 1; i++) {
+    const distance = points[i + 1].station - points[i].station;
+    const grade = Math.abs(profile[i + 1] - profile[i]) / Math.max(1e-9, distance);
     maximumAbsoluteGrade = Math.max(maximumAbsoluteGrade, grade);
-    maximumViolation = Math.max(maximumViolation, grade - maximumGrade);
   }
-  if (maximumViolation > 1e-6) {
+  if (maximumAbsoluteGrade > maximumGrade + 1e-6) {
     throw new RangeError('Road vertical alignment could not satisfy the configured grade envelope.');
   }
   return maximumAbsoluteGrade;
 }
-
 export function fitWorldRoadVerticalAlignment(points, {
   maximumSustainedGrade,
   maximumVerticalDeviationMeters,
@@ -117,11 +108,12 @@ export function fitWorldRoadVerticalAlignment(points, {
     }
   }
 
-  const count = closedLoop ? points.length - 1 : points.length;
+  const count = points.length;
+  const metricCount = closedLoop ? count - 1 : count;
   const targets = smoothTargets(points, closedLoop);
   const profile = new Float64Array(targets);
   const maximumAbsoluteGrade = projectGradeConstraints(
-    profile, points, maximumSustainedGrade, closedLoop
+    profile, points, maximumSustainedGrade
   );
   const aligned = [];
   let maximumCutMeters = 0;
@@ -137,7 +129,7 @@ export function fitWorldRoadVerticalAlignment(points, {
     maximumVerticalDeviationMetersObserved = Math.max(maximumVerticalDeviationMetersObserved, deviation);
     maximumCutMeters = Math.max(maximumCutMeters, Math.max(0, -cutFillMeters));
     maximumFillMeters = Math.max(maximumFillMeters, Math.max(0, cutFillMeters));
-    squaredDeviation += cutFillMeters * cutFillMeters;
+    if (i < metricCount) squaredDeviation += cutFillMeters * cutFillMeters;
     aligned.push(Object.freeze({
       ...points[i],
       y: profile[i],
@@ -146,14 +138,12 @@ export function fitWorldRoadVerticalAlignment(points, {
     }));
   }
 
-  const edgeCount = closedLoop ? count : count - 1;
+  const edgeCount = count - 1;
   let previousGrade = null;
   let previousDistance = null;
   for (let i = 0; i < edgeCount; i++) {
-    const next = (i + 1) % count;
-    const distance = closedLoop && next === 0
-      ? points[points.length - 1].station - points[i].station
-      : points[next].station - points[i].station;
+    const next = i + 1;
+    const distance = points[next].station - points[i].station;
     const grade = (profile[next] - profile[i]) / Math.max(1e-9, distance);
     if (previousGrade !== null) {
       const interval = (previousDistance + distance) * 0.5;
@@ -169,15 +159,6 @@ export function fitWorldRoadVerticalAlignment(points, {
   if (maximumVerticalDeviationMetersObserved > maximumVerticalDeviationMeters + 1e-6) {
     throw new RangeError('Road vertical alignment exceeds the configured cut/fill envelope.');
   }
-  if (closedLoop) {
-    const first = aligned[0];
-    aligned.push(Object.freeze({
-      ...points[points.length - 1],
-      y: first.y,
-      terrainElevationMeters: points[points.length - 1].terrainElevationMeters ?? points[points.length - 1].y,
-      cutFillMeters: first.y - (points[points.length - 1].terrainElevationMeters ?? points[points.length - 1].y)
-    }));
-  }
 
   return Object.freeze({
     points: Object.freeze(aligned),
@@ -186,7 +167,7 @@ export function fitWorldRoadVerticalAlignment(points, {
       maximumCutMeters,
       maximumFillMeters,
       maximumVerticalDeviationMeters: maximumVerticalDeviationMetersObserved,
-      rmsVerticalDeviationMeters: Math.sqrt(squaredDeviation / count),
+      rmsVerticalDeviationMeters: Math.sqrt(squaredDeviation / metricCount),
       maximumGradeChangePer100m,
       verticalAlignmentMethod: ALIGNMENT_METHOD
     })
