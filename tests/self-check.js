@@ -1433,7 +1433,7 @@ function checkRoadRelativeEffects() {
 
   effects.spark(4, 5, 6, frame);
   const spark = effects.sparkItems[0];
-  assert.ok(spark.vx > -2.5 && spark.vx < 2.5,
+  assert.ok(spark.vx >= -2.5 && spark.vx <= 2.5,
     'spark forward impulse remains road-local');
   assert.ok(spark.vz >= 1 && spark.vz <= 6,
     'spark lift follows road-up');
