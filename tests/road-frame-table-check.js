@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
+import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
+
+const TAU = Math.PI * 2;
+const R = 42, r = 9, p = 2, q = 3;
+const lookupCount = 24000;
+const lookupPositions = new Array(lookupCount + 1);
+const cumulative = new Float64Array(lookupCount + 1);
+function pointAtTheta(theta) {
+  const ring = R + r * Math.cos(q * theta);
+  return {
+    x: ring * Math.cos(p * theta),
+    y: r * Math.sin(q * theta),
+    z: ring * Math.sin(p * theta)
+  };
+}
+lookupPositions[0] = pointAtTheta(0);
+for (let i = 1; i <= lookupCount; i++) {
+  const theta = TAU * i / lookupCount;
+  lookupPositions[i] = pointAtTheta(theta);
+  const a = lookupPositions[i - 1], b = lookupPositions[i];
+  cumulative[i] = cumulative[i - 1] + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+}
+lookupPositions[lookupCount] = { ...lookupPositions[0] };
+const loopLength = cumulative[lookupCount];
+
+function samplePosition(station, out) {
+  let distance = station;
+  if (distance < 0 || distance > loopLength) distance = ((distance % loopLength) + loopLength) % loopLength;
+  if (distance === loopLength) {
+    const point = lookupPositions[lookupCount];
+    out.x = point.x; out.y = point.y; out.z = point.z;
+  } else {
+    let low = 0, high = lookupCount;
+    while (low + 1 < high) {
+      const middle = (low + high) >>> 1;
+      if (cumulative[middle] <= distance) low = middle;
+      else high = middle;
+    }
+    const span = cumulative[low + 1] - cumulative[low];
+    const blend = span > 0 ? (distance - cumulative[low]) / span : 0;
+    const a = lookupPositions[low], b = lookupPositions[low + 1];
+    out.x = a.x + (b.x - a.x) * blend;
+    out.y = a.y + (b.y - a.y) * blend;
+    out.z = a.z + (b.z - a.z) * blend;
+  }
+  out.bankRadians = 0.12 * Math.sin(TAU * distance / loopLength);
+  return out;
+}
+function approx(a, b, tolerance = 1e-6) {
+  assert.ok(Math.abs(a - b) <= tolerance, a + ' differs from ' + b);
+}
+function assertFrame(frame) {
+  const T = [frame.tangentX, frame.tangentY, frame.tangentZ];
+  const L = [frame.lateralX, frame.lateralY, frame.lateralZ];
+  const U = [frame.upX, frame.upY, frame.upZ];
+  const length = v => Math.hypot(...v);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  approx(length(T), 1, 1e-8);
+  approx(length(L), 1, 1e-8);
+  approx(length(U), 1, 1e-8);
+  approx(dot(T, L), 0, 1e-8);
+  approx(dot(T, U), 0, 1e-8);
+  approx(dot(L, U), 0, 1e-8);
+  const cross = [
+    T[1] * L[2] - T[2] * L[1],
+    T[2] * L[0] - T[0] * L[2],
+    T[0] * L[1] - T[1] * L[0]
+  ];
+  approx(cross[0], U[0], 1e-8);
+  approx(cross[1], U[1], 1e-8);
+  approx(cross[2], U[2], 1e-8);
+}
+
+const table = buildRoadFrameTable(samplePosition, {
+  loopLength,
+  sampleStep: 1.5,
+  tangentStep: 0.75
+});
+assert.equal(table.frameMode, 'rotation-minimizing-parallel-transport');
+assert.equal(table.loopLength, loopLength);
+assert.ok(table.sampleCount > 100);
+for (const station of [0, 12.5, loopLength * 0.2, loopLength * 0.51, loopLength * 0.87, loopLength - 0.01]) {
+  const frame = table.sample(station, {});
+  assertFrame(frame);
+  assert.ok(Number.isFinite(frame.curvatureDerivative));
+  assert.ok(Number.isFinite(frame.spatialCurvature));
+}
+
+const start = table.sample(0, {});
+const end = table.sample(loopLength, {});
+for (const key of [
+  'x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ',
+  'lateralX', 'lateralY', 'lateralZ', 'upX', 'upY', 'upZ',
+  'heading', 'grade', 'curvature', 'verticalCurvature',
+  'spatialCurvature', 'curvatureDerivative', 'bankRadians'
+]) approx(start[key], end[key], 1e-8);
+
+const beforeSeam = table.sample(loopLength - 0.01, {});
+const afterSeam = table.sample(0.01, {});
+assert.ok(Math.hypot(
+  beforeSeam.x - afterSeam.x,
+  beforeSeam.y - afterSeam.y,
+  beforeSeam.z - afterSeam.z
+) < 0.1, 'position remains continuous across the closed-loop seam');
+assert.ok(beforeSeam.lateralX * afterSeam.lateralX +
+  beforeSeam.lateralY * afterSeam.lateralY +
+  beforeSeam.lateralZ * afterSeam.lateralZ > 0.999,
+  'parallel-transport lateral axis remains continuous across the seam');
+
+const sampler = new RoadFrameSampler(samplePosition);
+sampler.setFrameTable(table);
+assert.equal(sampler.loopLength, loopLength);
+assert.equal(sampler.sample(loopLength + 17, {}).frameMode, table.frameMode);
+assert.throws(() => sampler.setLoopLength(loopLength), /owned by the active RoadFrameTable/);
+const wrappedA = sampler.sample(17, {});
+const wrappedB = sampler.sample(loopLength * 3 + 17, {});
+approx(wrappedA.x, wrappedB.x, 1e-8);
+approx(wrappedA.lateralY, wrappedB.lateralY, 1e-8);
+sampler.setFrameTable(null);
+assert.equal(sampler.loopLength, null);
+
+assert.throws(() => buildRoadFrameTable(samplePosition, {
+  loopLength,
+  sampleStep: 0
+}), /sampleStep/);
+assert.throws(() => buildRoadFrameTable((station, out) => {
+  out.x = station; out.y = 0; out.z = 0; return out;
+}, { loopLength: 100, sampleStep: 10 }), /endpoints do not meet/);
+
+console.log('rotation-minimizing road frame table checks passed.');
