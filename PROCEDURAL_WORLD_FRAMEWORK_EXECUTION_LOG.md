@@ -254,3 +254,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - No production deployment, Cloudflare operation or merge.
 - Draft PR #204 remains open for staged integration; the live visual gate is still mandatory before the first rendered geographic slice is accepted.
 - Stage 3 — authoritative route-coordinate and terrain foundation — is authorized and now in progress. Macro geographic route planning remains Stage 4.
+
+## Stage 3 — Frame-table integration correction (2026-12-28)
+
+- Repository re-open confirmed Stage 1 and Stage 2 are closed and Stage 3 is in progress; draft PR #204 remains open against main. The earlier chat status claiming Stage 1 was still open was stale.
+- Stage 3 implementation already present at the prior head included a 3D rotation-minimizing frame table, road cross-section profiles, frame-relative road geometry, Cup/Endless actor/effect alignment, and a dedicated Bump & Jump legacy frame path.
+- Latest pre-fix full validation failed because RoadFrameSampler.sample() continued using its compatibility calculation even after an immutable RoadFrameTable was installed. This contradicted the public setFrameTable() contract and caused Track sampling to report gravity-aligned-legacy-compatibility instead of rotation-minimizing-parallel-transport.
+- Fixed RoadFrameSampler.sample() to delegate to the installed frame table after validating finite route distance. The no-table compatibility path remains intact.
+- Fix commit: 1ed27428e7095e4834813998057aca35e7ab51bc.
+- New GitHub Actions runs for Source validation and App/game validation were created for the fix commit. At the time of this log update both were queued; no passing result is claimed yet.
+- Browser smoke and live visual verification remain pending. No merge or production deployment.
