@@ -70,11 +70,19 @@ try {
       }];
     }))
   };
-  console.log('world route strict profile rejected: ' + JSON.stringify({
-    code: error.code,
-    message: error.message,
-    failures,
-    corridorAudits
+  console.log('world route strict profile corridor audits: ' + JSON.stringify(corridorAudits));
+  console.log('world route strict profile candidate conflicts: ' + JSON.stringify(failures.map(failure => ({
+    order: failure.order,
+    code: failure.code,
+    crossingCount: failure.intersectionAudit?.crossingCount ?? 0,
+    touchCount: failure.intersectionAudit?.touchCount ?? 0,
+    overlapPairCount: failure.intersectionAudit?.overlapPairCount ?? 0,
+    conflictCount: failure.intersectionAudit?.conflictCount ?? 0,
+    examples: failure.intersectionAudit?.examples ?? []
+  }))));
+  console.log('world route strict profile first candidate section ranges: ' + JSON.stringify({
+    coreSections: failures[0]?.coreSections ?? null,
+    connectorSections: failures[0]?.connectorSections ?? null
   }));
   throw error;
 }
