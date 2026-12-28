@@ -51,7 +51,8 @@ assert.ok(beachScale.x > 0.01, 'shoreline props remain active at the start of th
 assert.ok(Math.abs(beachPosition.x -
   (field.getShorelineX(beachProp.z) - beachProp.offset)) < 1e-4,
   'shoreline props remain anchored to the world-space beach rather than following the road');
-assert.ok(Math.abs(beachPosition.z - beachProp.z) < 1e-4);
+assert.ok(Math.abs(beachPosition.z - beachProp.z) < 0.01,
+  'world-space instance coordinates retain precision within Float32 matrix storage tolerance');
 assert.ok(Math.abs(beachPosition.y -
   (0.6 * (1 - beachProp.offset / 48) + 0.015)) < 1e-4,
   'shoreline props rest on the anchored beach surface');
