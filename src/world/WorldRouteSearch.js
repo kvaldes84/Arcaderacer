@@ -1,6 +1,6 @@
 import { WorldFieldSampler } from './WorldFieldSampler.js';
 import { fitWorldRoadVerticalAlignment } from './WorldRoadVerticalAlignment.js';
-import { fitCurvatureBoundedPolyline } from './WorldRouteGeometry.js';
+import { calculateClothoidTangentSetback, fitCurvatureBoundedPolyline } from './WorldRouteGeometry.js';
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { createWorldRouteAvoidanceIndex } from './WorldRouteAvoidanceIndex.js';
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
@@ -553,6 +553,32 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const turnCostWeight = Number.isFinite(routeIntent?.turnCostWeight)
     ? routeIntent.turnCostWeight
     : data.config.turnCostWeight;
+  // Cache the exact clothoid tangent setbacks for the eight grid headings.
+  // A* can then reject a pair of bends when their transitions cannot fit on
+  // the shared segment, instead of discovering the overlap after pathfinding.
+  if (!data.curvatureTurnSetbackTable) {
+    const sampleSpacingMeters = Math.min(
+      25,
+      data.config.routeSampleSpacingMeters,
+      data.config.frameSampleSpacingMeters * 0.5
+    );
+    const table = Array.from({ length: DIRECTIONS.length }, () => new Float64Array(DIRECTIONS.length));
+    for (let incoming = 0; incoming < DIRECTIONS.length; incoming++) {
+      for (let outgoing = 0; outgoing < DIRECTIONS.length; outgoing++) {
+        const [ax, az] = DIRECTIONS[incoming];
+        const [bx, bz] = DIRECTIONS[outgoing];
+        const turn = Math.atan2(ax * bz - az * bx, ax * bx + az * bz);
+        table[incoming][outgoing] = calculateClothoidTangentSetback(
+          turn,
+          data.config.maximumHorizontalCurvaturePerMeter,
+          sampleSpacingMeters
+        );
+      }
+    }
+    data.curvatureTurnSetbackTable = table;
+  }
+  const turnSetbackTable = data.curvatureTurnSetbackTable;
+  let curvatureFeasibilityRejectedTransitions = 0;
 
   while (heap.size) {
     const currentState = heap.pop();
@@ -586,6 +612,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
         expandedNodes,
         expandedHeadingStates: expandedNodes,
         expandedGridNodes,
+        curvatureFeasibilityRejectedTransitions,
         startNode: start,
         endNode: goal
       };
@@ -644,6 +671,42 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       }
       if (edgeState !== 1) continue;
       const distance = moveLength;
+      let currentTurnSetback = 0;
+      if (incomingDirection >= 0) {
+        currentTurnSetback = turnSetbackTable[incomingDirection][directionIndex];
+        if (!Number.isFinite(currentTurnSetback)) {
+          curvatureFeasibilityRejectedTransitions++;
+          continue;
+        }
+        const previousState = parent[currentState];
+        if (previousState >= 0) {
+          const currentColumn = nodeColumn(data, current);
+          const currentRow = nodeRow(data, current);
+          const previousNode = previousState === startState
+            ? start
+            : Math.floor(previousState / DIRECTIONS.length);
+          const previousColumn = nodeColumn(data, previousNode);
+          const previousRow = nodeRow(data, previousNode);
+          const incomingSegmentLength = Math.hypot(
+            nodeX(data, currentColumn) - nodeX(data, previousColumn),
+            nodeZ(data, currentRow) - nodeZ(data, previousRow)
+          );
+          const previousTurnSetback = previousState === startState
+            ? 0
+            : turnSetbackTable[previousState % DIRECTIONS.length][incomingDirection];
+          if (!Number.isFinite(previousTurnSetback) ||
+              previousTurnSetback + currentTurnSetback > incomingSegmentLength + 1e-6) {
+            curvatureFeasibilityRejectedTransitions++;
+            continue;
+          }
+        }
+        // The goal has no outgoing corner of its own, so its final approach
+        // segment only needs enough runout for the bend at the current node.
+        if (next === goal && currentTurnSetback > moveLength + 1e-6) {
+          curvatureFeasibilityRejectedTransitions++;
+          continue;
+        }
+      }
       const turnPenalty = incomingDirection < 0
         ? 0
         : calculateWorldRouteTurnPenalty(incomingDirection, directionIndex, distance, turnCostWeight);
@@ -997,7 +1060,7 @@ export class WorldRouteSearch {
     const configuredTurnCostWeight = data.config.turnCostWeight;
     // First preserve the configured route preference. Only if every geometry
     // fit fails do we pay for a second A* pass that favors longer, gentler arcs.
-    const fallbackTurnCostWeight = 2;
+    const fallbackTurnCostWeight = Math.min(2, Math.max(configuredTurnCostWeight * 4, configuredTurnCostWeight + 0.25));
     const turnCostWeights = [...new Set([configuredTurnCostWeight, fallbackTurnCostWeight])];
     const profileSampleSpacingMeters = Math.min(
       data.config.routeSampleSpacingMeters,
