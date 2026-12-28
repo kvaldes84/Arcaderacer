@@ -243,6 +243,7 @@ export class DesertComposition {
     this.distance=0;
     this.origin=0;
     this.geographicField=null;
+    this.geographicScratch={};
     for(const [name,definition] of Object.entries(LAYERS)) {
       const meshes=definition.variants.map(id=>{
         const entry=make(id);
@@ -278,8 +279,28 @@ export class DesertComposition {
     const next=this.getRoadPoint(slot.z+3);
     const roadYaw=Math.atan2(next.x-previous.x,next.z-previous.z);
     const seed=slot.slot*977+slot.generation*7919+layer.seed;
-    const weights=profile[layer.key];
+    const routePoint=this.getRoadPoint(slot.z);
+    const routeGeography=this.geographicField
+      ? this.geographicField.sample(routePoint.x,routePoint.z,this.geographicScratch) : null;
+    let weights=profile[layer.key];
     const density=profile[layer.key+'Density'];
+    let regionalWeight=1;
+    if(routeGeography && layer.key==='geology') {
+      const foothillWeights=[.03,.06,.04,.36,.47,.04];
+      weights=foothillWeights.map((value,index)=>THREE.MathUtils.lerp(
+        value,profile.geology[index],routeGeography.desertWeight
+      ));
+      regionalWeight=routeGeography.dryFoothillWeight*.88+routeGeography.desertWeight;
+    } else if(routeGeography && layer.key==='vegetation') {
+      const foothillWeights=[.02,.16,.82];
+      weights=foothillWeights.map((value,index)=>THREE.MathUtils.lerp(
+        value,profile.vegetation[index],routeGeography.desertWeight
+      ));
+      regionalWeight=routeGeography.inlandHillWeight*.34+
+        routeGeography.dryFoothillWeight*.86+routeGeography.desertWeight;
+    } else if(routeGeography && layer.key==='human') {
+      regionalWeight=routeGeography.desertWeight;
+    }
 
     for(let sideIndex=0;sideIndex<2;sideIndex++) {
       const side=sideIndex?1:-1;
@@ -301,8 +322,22 @@ export class DesertComposition {
       const x=Number.isFinite(point.x)?point.x:0;
       const z=Number.isFinite(point.z)?point.z:slot.z;
       const y=(Number.isFinite(point.y)?point.y:0)+.025;
-      const regionWeight=this.geographicField ? this.geographicField.getDesertWeight(x,z) : 1;
-      const active=hash(randomSeed+11)<density*cluster*regionWeight;
+      const geography=this.geographicField
+        ? this.geographicField.sample(x,z,this.geographicScratch) : null;
+      let spatialWeight=regionalWeight;
+      if(geography && layer.key==='geology') {
+        spatialWeight=THREE.MathUtils.clamp(
+          geography.dryFoothillWeight*.88+geography.desertWeight,0,1
+        );
+      } else if(geography && layer.key==='vegetation') {
+        spatialWeight=THREE.MathUtils.clamp(
+          geography.inlandHillWeight*.34+geography.dryFoothillWeight*.86+
+          geography.desertWeight,0,1
+        );
+      } else if(geography && layer.key==='human') {
+        spatialWeight=geography.desertWeight;
+      }
+      const active=hash(randomSeed+11)<density*cluster*spatialWeight;
       const index=slot.slot*2+sideIndex;
 
       for(let meshIndex=0;meshIndex<layer.meshes.length;meshIndex++) {
