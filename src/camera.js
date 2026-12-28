@@ -72,7 +72,9 @@ export class ChaseCamera {
       this.desiredPosition.set(cameraPose.positionX, cameraPose.positionY, cameraPose.positionZ);
       this.normalPosition.x = THREE.MathUtils.damp(this.normalPosition.x, this.desiredPosition.x, 3.5, dt);
       this.normalPosition.y = THREE.MathUtils.damp(this.normalPosition.y, this.desiredPosition.y, verticalDamping, dt);
-      this.normalPosition.z = THREE.MathUtils.damp(this.normalPosition.z, this.desiredPosition.z, 3.5, dt);
+      // Preserve the original instant longitudinal follow; smoothing Z makes
+      // the camera trail farther behind at speed and reads as an unwanted zoom-out.
+      this.normalPosition.z = this.desiredPosition.z;
       this.normalTarget.set(cameraPose.targetX, cameraPose.targetY, cameraPose.targetZ);
       this.camera.up.set(frame.upX, frame.upY, frame.upZ);
     }
