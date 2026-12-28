@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, getTrafficVehicleSpec, vehicleHalfLength, vehicleHalfWidth } from './config.js';
 import { createTrafficVehicle, animateCar } from './vehicles.js';
-import { roadX, sampleRoadFrame } from './track.js';
+import { roadX, sampleRoadSurfaceFrame } from './track.js';
 import { createRoadFrameTransformScratch, setObjectOnRoadFrame } from './world/RoadFrameTransform.js';
 import { Physics } from './physics.js';
 import { NpcDriver } from './ai/NpcDriver.js';
@@ -228,9 +228,9 @@ export class Traffic {
         }
       }
 
-      const frame = sampleRoadFrame(car.z, this.roadFrameScratch);
+      const frame = sampleRoadSurfaceFrame(car.z, car.lane, this.roadFrameScratch);
       setObjectOnRoadFrame(
-        car.model, frame, car.lane, car.model.userData.rootGroundOffset,
+        car.model, frame, 0, car.model.userData.rootGroundOffset,
         car.physics.steer * 0.07 + car.physics.spin * 0.08, 0,
         this.roadTransformScratch
       );
@@ -247,9 +247,9 @@ export class Traffic {
         continue;
       }
       model.visible = true;
-      const frame = sampleRoadFrame(record.z, this.roadFrameScratch);
+      const frame = sampleRoadSurfaceFrame(record.z, record.lane, this.roadFrameScratch);
       setObjectOnRoadFrame(
-        model, frame, record.lane, model.userData.rootGroundOffset,
+        model, frame, 0, model.userData.rootGroundOffset,
         (record.physics?.steer || 0) * 0.07 + (record.physics?.spin || 0) * 0.08,
         0,
         this.roadTransformScratch
