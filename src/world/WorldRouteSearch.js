@@ -438,7 +438,7 @@ function verticalAlignmentShortcutFeasible(data, a, b, coreIndex) {
   }
 }
 
-function simplifyPath(data, indices, coreIndex) {
+function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent = null) {
   if (indices.length <= 2) {
     return indices.map(index => ({
       x: nodeX(data, nodeColumn(data, index)),
@@ -455,6 +455,12 @@ function simplifyPath(data, indices, coreIndex) {
   // Keep simplification local; vertical feasibility is evaluated within this span.
   while (anchor < raw.length - 1) {
     let candidate = Math.min(raw.length - 1, anchor + MAXIMUM_SHORTCUT_NODE_SPAN);
+    // Keep the first and final A* edges so simplification cannot erase the
+    // direction constraints that make the connector meet each core portal.
+    if (anchor === 0 && startTangent) candidate = 1;
+    else if (endTangent && candidate === raw.length - 1 && anchor < raw.length - 2) {
+      candidate = raw.length - 2;
+    }
     while (candidate > anchor + 1 && (
       !lineOfSight(data, raw[anchor], raw[candidate], coreIndex) ||
       !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
@@ -668,7 +674,7 @@ export class WorldRouteSearch {
       });
       const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent);
       totalExpandedNodes += search.expandedNodes;
-      const rawPath = simplifyPath(data, search.indices, coreIndex);
+      const rawPath = simplifyPath(data, search.indices, coreIndex, normalizedStartTangent, normalizedEndTangent);
       // Engineer the vertical road profile at the same density used by the final
       // route-frame validation so cut/fill limits cannot be exceeded between
       // coarse corridor samples during loop assembly.
