@@ -119,7 +119,14 @@ Automated checks must cover:
 
 A live user test is required for the rendered road, shoulders, barriers, markings, scenery alignment, hills and camera continuity before this stage is merged or deployed.
 
-## 8. Deferred
+## 8. Implementation modules
+- `RoadFrameSampler.js`: authoritative 3D route frame, bank, curvature and loop-aware station sampling.
+- `LegacyRoadFrameSampler.js`: Bump & Jump planar compatibility frame.
+- `RoadFrameTransform.js`: reusable Three.js Object3D position/quaternion adapter with caller-owned scratch.
+- `Track.js`: frame-sampled road/snow/roadside geometry, instance alignment, segment center, gate and horizon anchors.
+- `camera.js`, `game.js`, `traffic.js`: Cup/Endless chase camera and visible actor transforms use the same frame; simulation/collision station-lateral model remains unchanged.
+
+## 9. Deferred
 
 - Generated macro route network and road feasibility.
 - Endless canonical world loop selection/closure.
