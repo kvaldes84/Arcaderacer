@@ -134,7 +134,9 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
         maximumSustainedGrade: config.maximumSustainedGrade,
         maximumExceptionalGrade: config.maximumExceptionalGrade,
         maximumExceptionalGradeDistanceMeters: config.maximumExceptionalGradeDistanceMeters,
-        maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters
+        maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters,
+        startElevationMeters: p0.y,
+        endElevationMeters: p1.y
       });
       const roadBlend = Object.freeze({
         ...result,
