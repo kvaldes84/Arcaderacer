@@ -40,7 +40,10 @@ const config = createWorldRoutePlannerConfig({
   allowBridges: false
 });
 assert.equal(config.plannerVersion, 1);
+assert.equal(config.turnCostWeight, 0.2);
 assert.deepEqual(config.heatRequirement, heat);
+assert.throws(() => createWorldRoutePlannerConfig({ ...config, turnCostWeight: -0.01 }), /Turn cost weight/);
+assert.throws(() => createWorldRoutePlannerConfig({ ...config, turnCostWeight: 2.01 }), /Turn cost weight/);
 const { minimumRoadSeparationMeters: _ignoredSeparation, ...configWithoutRoadSeparation } = config;
 assert.throws(
   () => createWorldRoutePlannerConfig(configWithoutRoadSeparation),
