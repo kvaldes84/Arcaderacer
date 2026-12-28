@@ -83,11 +83,13 @@ export function createWorldRouteAvoidanceIndex(paths, {
     }
     const stations = stationTable(path.points);
     const lengthMeters = stations[stations.length - 1];
-    const ignoreStart = path.ignoreStartDistanceMeters || 0;
-    const ignoreEnd = path.ignoreEndDistanceMeters || 0;
-    if (!Number.isFinite(ignoreStart) || ignoreStart < 0 ||
-        !Number.isFinite(ignoreEnd) || ignoreEnd < 0) {
-      throw new RangeError('Route avoidance endpoint exclusions are invalid.');
+    for (const join of [path.allowStartJoin, path.allowEndJoin]) {
+      if (join && (!join.candidatePoint ||
+          !Number.isFinite(join.candidatePoint.x) || !Number.isFinite(join.candidatePoint.z) ||
+          !Number.isFinite(join.pathDistanceMeters) || join.pathDistanceMeters < 0 ||
+          !Number.isFinite(join.candidateRadiusMeters) || join.candidateRadiusMeters < 0)) {
+        throw new RangeError('Route avoidance endpoint join settings are invalid.');
+      }
     }
     for (let index = 0; index < path.points.length - 1; index++) {
       const stationStart = stations[index];
@@ -95,8 +97,25 @@ export function createWorldRouteAvoidanceIndex(paths, {
       if (stationEnd <= ignoreStart || stationStart >= lengthMeters - ignoreEnd) continue;
       const a = path.points[index];
       const b = path.points[index + 1];
+      const startJoin = path.allowStartJoin;
+      const endJoin = path.allowEndJoin;
+      const allowedJoin = startJoin && stationEnd <= startJoin.pathDistanceMeters
+        ? startJoin
+        : endJoin && stationStart >= lengthMeters - endJoin.pathDistanceMeters
+          ? endJoin
+          : null;
       const segmentIndex = segments.length;
-      segments.push(Object.freeze({ a, b, pathId: path.id || null, stationStart, stationEnd }));
+      segments.push(Object.freeze({
+        a,
+        b,
+        pathId: path.id || null,
+        stationStart,
+        stationEnd,
+        allowedCandidatePoint: allowedJoin?.candidatePoint || null,
+        allowedCandidateRadiusSquared: allowedJoin
+          ? allowedJoin.candidateRadiusMeters * allowedJoin.candidateRadiusMeters
+          : 0
+      }));
       const minCellX = Math.floor((Math.min(a.x, b.x) - minimumSeparationMeters) / cellSizeMeters);
       const maxCellX = Math.floor((Math.max(a.x, b.x) + minimumSeparationMeters) / cellSizeMeters);
       const minCellZ = Math.floor((Math.min(a.z, b.z) - minimumSeparationMeters) / cellSizeMeters);
@@ -139,7 +158,14 @@ export function createWorldRouteAvoidanceIndex(paths, {
             if (visited[index] === stamp) continue;
             visited[index] = stamp;
             const segment = segments[index];
-            if (segmentDistanceSquared(a, b, segment.a, segment.b) < minimumSeparationSquared) return true;
+            if (segmentDistanceSquared(a, b, segment.a, segment.b) >= minimumSeparationSquared) continue;
+            if (segment.allowedCandidatePoint &&
+                pointSegmentDistanceSquared(
+                  segment.allowedCandidatePoint,
+                  a,
+                  b
+                ) <= segment.allowedCandidateRadiusSquared) continue;
+            return true;
           }
         }
       }
