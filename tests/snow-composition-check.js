@@ -10,10 +10,26 @@ const road = (z, lateral = 0, target = null) => {
   const yaw = Math.atan2(
     Math.sin((z + 3) * .001) * 12 - Math.sin((z - 3) * .001) * 12, 6
   );
-  const x = roadX + Math.cos(yaw) * lateral;
-  const y = Math.sin(z * .002) * 2;
-  const pointZ = z - Math.sin(yaw) * lateral;
-  return target ? target.set(x, y, pointZ) : { x, y, z: pointZ };
+  const pitch = Math.atan2(.004 * Math.cos(z * .002), 1);
+  const sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw);
+  const sinPitch = Math.sin(pitch), cosPitch = Math.cos(pitch);
+  const lateralX = cosYaw;
+  const lateralY = 0;
+  const lateralZ = -sinYaw;
+  const tangentX = sinYaw * cosPitch;
+  const tangentY = sinPitch;
+  const tangentZ = cosYaw * cosPitch;
+  const upX = -sinYaw * sinPitch;
+  const upY = cosPitch;
+  const upZ = -cosYaw * sinPitch;
+  const point = target || {};
+  point.x = roadX + lateralX * lateral;
+  point.y = Math.sin(z * .002) * 2 + lateralY * lateral;
+  point.z = z + lateralZ * lateral;
+  point.lateralX = lateralX; point.lateralY = lateralY; point.lateralZ = lateralZ;
+  point.tangentX = tangentX; point.tangentY = tangentY; point.tangentZ = tangentZ;
+  point.upX = upX; point.upY = upY; point.upZ = upZ;
+  return point;
 };
 
 assert.deepEqual(SNOW_COMPOSITION_PROFILES.map(profile => profile.id), [
@@ -172,6 +188,29 @@ assert.ok(composition.getCompositionProfile(2240).windExposure >
   composition.getCompositionProfile(0).windExposure,
   'exposed ridge weather is stronger than sheltered conifer forest weather');
 composition.weather.update(0, 1 / 60);
+const firstGroundParticle = composition.weather.groundStates[0];
+const firstGroundStation = composition.weather.distance + firstGroundParticle.zOffset;
+const firstGroundPoint = road(firstGroundStation, firstGroundParticle.lateral);
+const firstGroundMatrix = new THREE.Matrix4();
+composition.weather.groundMesh.getMatrixAt(firstGroundParticle.index, firstGroundMatrix);
+const expectedGroundLift = .055 + composition.weather.strength * .16;
+assert.ok(Math.abs(firstGroundMatrix.elements[12] -
+  (firstGroundPoint.x + firstGroundPoint.upX * expectedGroundLift)) < 1e-4 &&
+  Math.abs(firstGroundMatrix.elements[13] -
+  (firstGroundPoint.y + firstGroundPoint.upY * expectedGroundLift)) < 1e-4 &&
+  Math.abs(firstGroundMatrix.elements[14] -
+  (firstGroundPoint.z + firstGroundPoint.upZ * expectedGroundLift)) < 1e-4,
+  'snow drift ribbons are offset along road-up rather than world-Y');
+assert.ok(firstGroundMatrix.elements[8] * firstGroundPoint.upX +
+  firstGroundMatrix.elements[9] * firstGroundPoint.upY +
+  firstGroundMatrix.elements[10] * firstGroundPoint.upZ > .9999,
+  'snow drift ribbon plane follows the full 3D road surface frame');
+assert.ok(Math.abs(composition.weather.cameraPosition.x -
+  (road(0).x - road(0).tangentX * 15 + road(0).upX * 7)) < 1e-4,
+  'fallback weather camera position follows the route tangent and road-up axes');
+const fallbackForward = new THREE.Vector3(0, 0, 1).applyQuaternion(composition.weather.cameraQuaternion);
+assert.ok(fallbackForward.dot(new THREE.Vector3(road(0).tangentX, road(0).tangentY, road(0).tangentZ)) > .9999,
+  'fallback weather camera orientation follows the route tangent');
 assert.ok(Number.isFinite(composition.weather.gust) && composition.weather.gust >= .16 &&
   composition.weather.gust <= 1, 'gust intensity remains finite and bounded');
 assert.ok([...composition.weather.flakePositions].every(Number.isFinite),
