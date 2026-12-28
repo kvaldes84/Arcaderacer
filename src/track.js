@@ -143,7 +143,7 @@ export function sampleRoadFrame(distance, out) {
   return getActiveRoadFrameSampler().sample(distance, out);
 }
 
-export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out = {}) {
+export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out = ROAD_POINT_SCRATCH) {
   return getActiveRoadFrameSampler().pointAt(distance, lateral, vertical, out);
 }
 
@@ -154,22 +154,20 @@ export function setRoadLoopLength(loopLength = null) {
 
 // Bump & Jump road meshes retain their original world-X/world-Y cross-section.
 // Cup and Endless road meshes use the full 3D route frame.
-function sampleRoadGeometryPoint(distance, lateral, vertical, out = ROAD_POINT_SCRATCH) {
-  if (isBumpJumpRoadFrameActive()) {
-    out.x = roadX(distance) + lateral;
-    out.y = roadY(distance) + vertical;
-    out.z = distance;
-    return out;
-  }
-  return sharedRoadFrameSampler.pointAt(distance, lateral, vertical, out);
-}
-
-function writeRoadVertex(positions, vertexIndex, station, lateral, vertical, center) {
-  const point = sampleRoadGeometryPoint(station, lateral, vertical, ROAD_POINT_SCRATCH);
+function writeRoadVertex(positions, vertexIndex, frame, station, lateral, vertical, centerX, centerY, centerZ, legacyGeometry) {
+  const worldX = legacyGeometry
+    ? roadX(station) + lateral
+    : frame.x + frame.lateralX * lateral + frame.upX * vertical;
+  const worldY = legacyGeometry
+    ? roadY(station) + vertical
+    : frame.y + frame.lateralY * lateral + frame.upY * vertical;
+  const worldZ = legacyGeometry
+    ? station
+    : frame.z + frame.lateralZ * lateral + frame.upZ * vertical;
   const offset = vertexIndex * 3;
-  positions[offset] = point.x - center.x;
-  positions[offset + 1] = point.y - center.y;
-  positions[offset + 2] = point.z - center.z;
+  positions[offset] = worldX - centerX;
+  positions[offset + 1] = worldY - centerY;
+  positions[offset + 2] = worldZ - centerZ;
 }
 
 const ROAD_CURVE_STEP = 4;
@@ -229,7 +227,9 @@ function createSnowRoadTexture() {
 function createSnowRoadGeometry(startZ) {
   const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
   const centerZ = startZ + C.SEGMENT_LENGTH / 2;
-  const center = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
+  const centerFrame = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
+  const centerX = centerFrame.x, centerY = centerFrame.y, centerWorldZ = centerFrame.z;
+  const legacyGeometry = isBumpJumpRoadFrameActive();
   const halfWidth = C.WIDTH / 2;
   const halfThickness = C.SURFACE_HALF_THICKNESS;
   const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
@@ -244,8 +244,9 @@ function createSnowRoadGeometry(startZ) {
   const indices = [];
   for (let row = 0; row <= rows; row++) {
     const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
-    writeRoadVertex(positions, row * 2, worldZ, -halfWidth, halfThickness + .018, center);
-    writeRoadVertex(positions, row * 2 + 1, worldZ, halfWidth, halfThickness + .018, center);
+    const frame = legacyGeometry ? null : sampleRoadFrame(worldZ, ROAD_FRAME_SCRATCH);
+    writeRoadVertex(positions, row * 2, frame, worldZ, -halfWidth, halfThickness + .018, centerX, centerY, centerWorldZ, legacyGeometry);
+    writeRoadVertex(positions, row * 2 + 1, frame, worldZ, halfWidth, halfThickness + .018, centerX, centerY, centerWorldZ, legacyGeometry);
     const v = (worldZ - startZ) / 20;
     uvs.set([0, v, 1, v], row * 4);
     if (row === rows) continue;
@@ -286,10 +287,11 @@ function createRoadGeometry(startZ) {
   for (let row = 0; row <= rows; row++) {
     const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
     const baseVertex = row * 4;
-    writeRoadVertex(positions, baseVertex, worldZ, -halfWidth, halfThickness, center);
-    writeRoadVertex(positions, baseVertex + 1, worldZ, halfWidth, halfThickness, center);
-    writeRoadVertex(positions, baseVertex + 2, worldZ, -halfWidth, -halfThickness, center);
-    writeRoadVertex(positions, baseVertex + 3, worldZ, halfWidth, -halfThickness, center);
+    const frame = legacyGeometry ? null : sampleRoadFrame(worldZ, ROAD_FRAME_SCRATCH);
+    writeRoadVertex(positions, baseVertex, frame, worldZ, -halfWidth, halfThickness, centerX, centerY, centerWorldZ, legacyGeometry);
+    writeRoadVertex(positions, baseVertex + 1, frame, worldZ, halfWidth, halfThickness, centerX, centerY, centerWorldZ, legacyGeometry);
+    writeRoadVertex(positions, baseVertex + 2, frame, worldZ, -halfWidth, -halfThickness, centerX, centerY, centerWorldZ, legacyGeometry);
+    writeRoadVertex(positions, baseVertex + 3, frame, worldZ, halfWidth, -halfThickness, centerX, centerY, centerWorldZ, legacyGeometry);
     const v = (worldZ - startZ) / 20;
     uvs.set([0, v, 1, v, 0, v, 1, v], row * 8);
 
@@ -318,17 +320,20 @@ function createRoadGeometry(startZ) {
 function createRoadsideGeometry(startZ, offsetX, width, height, offsetY) {
   const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
   const centerZ = startZ + C.SEGMENT_LENGTH / 2;
-  const center = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
+  const centerFrame = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
+  const centerX = centerFrame.x, centerY = centerFrame.y, centerWorldZ = centerFrame.z;
+  const legacyGeometry = isBumpJumpRoadFrameActive();
   const positions = new Float32Array((rows + 1) * 4 * 3);
   const indices = [];
 
   for (let row = 0; row <= rows; row++) {
     const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
     const baseVertex = row * 4;
-    writeRoadVertex(positions, baseVertex, worldZ, offsetX - width / 2, offsetY + height / 2, center);
-    writeRoadVertex(positions, baseVertex + 1, worldZ, offsetX + width / 2, offsetY + height / 2, center);
-    writeRoadVertex(positions, baseVertex + 2, worldZ, offsetX - width / 2, offsetY - height / 2, center);
-    writeRoadVertex(positions, baseVertex + 3, worldZ, offsetX + width / 2, offsetY - height / 2, center);
+    const frame = legacyGeometry ? null : sampleRoadFrame(worldZ, ROAD_FRAME_SCRATCH);
+    writeRoadVertex(positions, baseVertex, frame, worldZ, offsetX - width / 2, offsetY + height / 2, centerX, centerY, centerWorldZ, legacyGeometry);
+    writeRoadVertex(positions, baseVertex + 1, frame, worldZ, offsetX + width / 2, offsetY + height / 2, centerX, centerY, centerWorldZ, legacyGeometry);
+    writeRoadVertex(positions, baseVertex + 2, frame, worldZ, offsetX - width / 2, offsetY - height / 2, centerX, centerY, centerWorldZ, legacyGeometry);
+    writeRoadVertex(positions, baseVertex + 3, frame, worldZ, offsetX + width / 2, offsetY - height / 2, centerX, centerY, centerWorldZ, legacyGeometry);
     if (row === rows) continue;
     const a = row * 4, b = (row + 1) * 4;
     indices.push(a, b, a + 1, a + 1, b, b + 1);
