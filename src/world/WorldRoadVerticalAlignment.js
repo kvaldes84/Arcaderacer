@@ -84,6 +84,8 @@ export function fitWorldRoadVerticalAlignment(points, {
   maximumExceptionalGrade,
   maximumExceptionalGradeDistanceMeters,
   maximumVerticalDeviationMeters,
+  startElevationMeters = null,
+  endElevationMeters = null,
   closedLoop = false
 } = {}) {
   if (!Array.isArray(points) || points.length < (closedLoop ? 4 : 2)) {
@@ -115,6 +117,8 @@ export function fitWorldRoadVerticalAlignment(points, {
   const count = points.length;
   const metricCount = closedLoop ? count - 1 : count;
   const targets = smoothTargets(points, closedLoop);
+  if (Number.isFinite(startElevationMeters)) targets[0] = startElevationMeters;
+  if (Number.isFinite(endElevationMeters)) targets[count - 1] = endElevationMeters;
   let profile = new Float64Array(targets);
   let maximumAbsoluteGrade = 0;
   let alignmentGradeLimit = maximumSustainedGrade;
