@@ -20,6 +20,12 @@ export function validateWorldDescriptor(world) {
   if (!Number.isInteger(world.generatorVersion) || world.generatorVersion < 1) errors.push('Generator version must be a positive integer.');
   if (world.seedHashVersion !== WORLD_SEED_HASH_VERSION) errors.push('Unsupported world seed hash version.');
   if (!Number.isInteger(world.seed) || world.seed < 0 || world.seed > 0xffffffff) errors.push('World seed must be an unsigned 32-bit integer.');
+  if (world.coordinateSystem !== 'right-handed-y-up-x-east-z-north-meters') errors.push('World coordinate system is unsupported.');
+  if (!world.topology || !Array.isArray(world.topology.requiredRegionIds) ||
+      world.topology.requiredRegionIds.length !== WORLD_REGION_IDS.length ||
+      WORLD_REGION_IDS.some((id, index) => world.topology.requiredRegionIds[index] !== id)) {
+    errors.push('World topology must declare all required region IDs in canonical order.');
+  }
   if (Number.isInteger(world.seed) && world.worldId !== 'world-v' + world.generatorVersion + '-' + world.seed.toString(16).padStart(8, '0')) {
     errors.push('World identity does not match its generator version and seed.');
   }
