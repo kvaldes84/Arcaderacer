@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 import { EnvironmentScenery } from './EnvironmentScenery.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
+import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 const C = CONFIG.ROAD;
@@ -606,6 +607,36 @@ export class Track {
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
   }
 
+  applyThemeTransition(fromIndex, toIndex, progress) {
+    const from = CONFIG.ENVIRONMENTS[fromIndex];
+    const to = CONFIG.ENVIRONMENTS[toIndex];
+    const blendColor = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), progress);
+    const sky = blendColor(from.sky, to.sky);
+    const horizon = blendColor(from.horizon, to.horizon);
+    const gradient = this.skyCtx.createLinearGradient(0, 0, 0, 256);
+    gradient.addColorStop(0, sky.getStyle());
+    gradient.addColorStop(0.62, horizon.getStyle());
+    gradient.addColorStop(1, horizon.getStyle());
+    this.skyCtx.fillStyle = gradient;
+    this.skyCtx.fillRect(0, 0, 2, 256);
+    this.skyTexture.needsUpdate = true;
+    this.scene.fog.color.copy(blendColor(from.fog, to.fog));
+    this.ground.material.color.copy(blendColor(from.ground, to.ground));
+    const roadColor = blendColor(from.road, to.road);
+    for (const segment of this.segments) {
+      segment.roadMesh.material.color.copy(roadColor);
+      const snowWeight = fromIndex === 4 ? 1 - progress : 0;
+      const incomingSnowWeight = toIndex === 4 ? progress : 0;
+      const snowWeightTotal = Math.max(snowWeight, incomingSnowWeight);
+      segment.snowOverlay.visible = snowWeightTotal > 0.001 && segment.roadMesh.visible;
+      segment.snowOverlay.material.opacity = 0.86 * snowWeightTotal;
+    }
+    this.theme = toIndex;
+    this.environmentScenery?.setTransition(fromIndex, toIndex, progress, this.distance);
+    this.horizon.position.z = this.distance;
+    this.updateGround();
+  }
+
   setNextMarker(mile) {
     this.nextMarkerZ = mile * CONFIG.GAME.MARKER_INTERVAL * CONFIG.GAME.GAME_UNITS_PER_MILE;
   }
@@ -761,11 +792,21 @@ export class Track {
     }
     this.updateGround();
     this.horizon.position.z = distance;
-    const mile = Math.floor(distance / CONFIG.GAME.GAME_UNITS_PER_MILE);
-    const environmentIndex = this.fixedEnvironmentIndex ??
-      (Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
-    this.applyTheme(environmentIndex);
-    this.environmentScenery.update(distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion);
+    const transition = getEnvironmentTransition(
+      distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
+    );
+    const environmentIndex = transition.active ? transition.toIndex : transition.environmentIndex;
+    if (transition.active) {
+      this.applyThemeTransition(transition.fromIndex, transition.toIndex, transition.progress);
+    } else {
+      this.applyTheme(environmentIndex);
+      for (const segment of this.segments) {
+        segment.snowOverlay.material.opacity = 0.86;
+      }
+    }
+    this.environmentScenery.update(
+      distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
+    );
     this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
   }
 }
