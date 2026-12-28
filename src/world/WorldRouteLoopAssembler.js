@@ -427,6 +427,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     search: Object.freeze({
       routePointCount: validatedLoop.points.length,
       frameSampleSpacingMeters: config.frameSampleSpacingMeters,
+      geometryValidationSampleSpacingMeters: config.frameSampleSpacingMeters * 0.5,
       joinBlendLengthMeters: blend
     })
   });
