@@ -9,6 +9,7 @@ import {
 } from './WorldRoutePlannerContracts.js';
 import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
 import { measureWorldRoutePolylineIntersections, measureWorldRouteSelfIntersections } from './WorldRouteQualityAudit.js';
+import { createWorldRouteAvoidanceIndex } from './WorldRouteAvoidanceIndex.js';
 
 function createCorePortals(region, insetFraction) {
   const footprint = region.footprint;
@@ -182,6 +183,16 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       const topologyAttempts = [];
       let corridor = null;
       let topologyRejectedExpandedNodes = 0;
+      const selectedConnectorPaths = Object.entries(candidateConnectors).map(([id, selected]) => ({
+        id: 'connector:' + id,
+        points: selected.points
+      }));
+      const connectorAvoidanceIndex = selectedConnectorPaths.length
+        ? createWorldRouteAvoidanceIndex(selectedConnectorPaths, {
+            cellSizeMeters: auditCellSizeMeters,
+            minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
+          })
+        : null;
       for (let attempt = 0; attempt < 8; attempt++) {
         const routeSeed = (connectorBaseSeed + attempt) >>> 0;
         try {
@@ -195,6 +206,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             endTangent: corridorEndpointTangent(coreCorridors[to].corridor, false),
             routeIntent: connection,
             intermediateRegions: connection.via,
+            avoidanceIndex: connectorAvoidanceIndex,
             routeSeed
           });
           const selfAudit = measureWorldRouteSelfIntersections(candidate.points, {
