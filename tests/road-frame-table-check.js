@@ -109,6 +109,21 @@ sourceArrays.tangents[2] = 0;
 const defensiveSample = defensiveTable.sample(0, {});
 assert.equal(defensiveSample.x, 0, 'constructor copies caller-owned position arrays');
 assert.equal(defensiveSample.tangentZ, 1, 'constructor copies caller-owned tangent arrays');
+assert.throws(() => new RoadFrameTable({
+  ...sourceArrays,
+  sampleCount: 3,
+  endStation: 1,
+  loopLength: null,
+  frameMode: 'rotation-minimizing-parallel-transport'
+}), /invalid length/, 'constructor rejects inconsistent sample-array lengths');
+assert.throws(() => new RoadFrameTable({
+  ...sourceArrays,
+  stations: new Float64Array([0, 0]),
+  sampleCount: 2,
+  endStation: 1,
+  loopLength: null,
+  frameMode: 'rotation-minimizing-parallel-transport'
+}), /strictly increasing/, 'constructor rejects duplicate route stations');
 for (const station of [0, 12.5, loopLength * 0.2, loopLength * 0.51, loopLength * 0.87, loopLength - 0.01]) {
   const frame = table.sample(station, {});
   assertFrame(frame);
