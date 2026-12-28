@@ -42,7 +42,8 @@ function coreIntent(regionId) {
 }
 
 function createPreBlendCapacityReport(config, coreLengthsByRegion, connectorLengthsByPair = undefined) {
-  const joinBlendAllowanceMeters = config.coreJoinBlendLengthMeters * 2;
+  const joinBlendAllowanceMeters = config.coreJoinBlendLengthMeters * 2 *
+    Math.sqrt(1 + config.maximumExceptionalGrade * config.maximumExceptionalGrade);
   const report = createRouteCapacityReport({
     requiredCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters + joinBlendAllowanceMeters,
     coreLengthsByRegion,
@@ -229,8 +230,11 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       totalCoreLengthMeters,
       totalDirectedConnectorLengthMeters: totalConnectorLengthMeters,
       requiredCupCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
-      requiredPreBlendCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters + validatedConfig.coreJoinBlendLengthMeters * 2,
-      coreJoinBlendAllowanceMeters: validatedConfig.coreJoinBlendLengthMeters * 2,
+      requiredPreBlendCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters +
+        validatedConfig.coreJoinBlendLengthMeters * 2 *
+        Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
+      coreJoinBlendAllowanceMeters: validatedConfig.coreJoinBlendLengthMeters * 2 *
+        Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
       endlessCycleCandidateCount: endlessCycleCandidates.length,
       totalSearchExpandedNodes,
       maximumGradePenaltyExponent,
