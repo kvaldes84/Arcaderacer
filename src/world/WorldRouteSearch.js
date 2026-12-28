@@ -92,6 +92,98 @@ function regionIndex(regionId) {
   return index;
 }
 
+function createViaRegionProfile(regionId) {
+  const macroIndex = WORLD_REGION_IDS.indexOf(regionId);
+  if (macroIndex >= 0) {
+    return Object.freeze({
+      id: regionId,
+      affinities: Object.freeze([{ index: macroIndex, weight: 1 }]),
+      minimumElevationMeters: -Infinity,
+      maximumElevationMeters: Infinity
+    });
+  }
+  const geographicRegion = getGeographicRegion(regionId);
+  if (!geographicRegion) throw new RangeError('Unknown geographic via region: ' + regionId + '.');
+  const affinities = Object.entries(geographicRegion.environmentAffinity).map(([id, weight]) =>
+    Object.freeze({ index: regionIndex(id), weight })
+  );
+  return Object.freeze({
+    id: regionId,
+    affinities: Object.freeze(affinities),
+    minimumElevationMeters: geographicRegion.elevationMeters[0],
+    maximumElevationMeters: geographicRegion.elevationMeters[1]
+  });
+}
+
+function createViaContext(start, end, fromRegionId, toRegionId, intermediateRegions) {
+  if (!intermediateRegions.length) return null;
+  const profiles = [fromRegionId, ...intermediateRegions, toRegionId].map(createViaRegionProfile);
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const lengthSquared = dx * dx + dz * dz;
+  if (lengthSquared < 1e-8) throw new RangeError('Via-constrained corridor portals must be distinct.');
+  return Object.freeze({
+    startX: start.x,
+    startZ: start.z,
+    deltaX: dx,
+    deltaZ: dz,
+    lengthSquared,
+    profiles: Object.freeze(profiles)
+  });
+}
+
+function viaRegionAffinityAtNode(data, nodeIndex, profile) {
+  const offset = nodeIndex * WORLD_REGION_IDS.length;
+  let affinity = 0;
+  for (const item of profile.affinities) {
+    affinity += data.regionWeights[offset + item.index] * item.weight;
+  }
+  const elevation = data.elevations[nodeIndex];
+  const elevationDistance = elevation < profile.minimumElevationMeters
+    ? profile.minimumElevationMeters - elevation
+    : elevation > profile.maximumElevationMeters
+      ? elevation - profile.maximumElevationMeters
+      : 0;
+  const elevationFit = Number.isFinite(elevationDistance)
+    ? Math.max(0, 1 - elevationDistance / 800)
+    : 1;
+  return affinity * elevationFit;
+}
+
+function viaAffinityAtNode(data, nodeIndex, context) {
+  if (!context) return 1;
+  const column = nodeColumn(data, nodeIndex);
+  const row = nodeRow(data, nodeIndex);
+  const x = nodeX(data, column);
+  const z = nodeZ(data, row);
+  const progress = Math.max(0, Math.min(1,
+    ((x - context.startX) * context.deltaX + (z - context.startZ) * context.deltaZ) /
+    context.lengthSquared
+  )) * (context.profiles.length - 1);
+  const firstIndex = Math.min(context.profiles.length - 1, Math.floor(progress));
+  const secondIndex = Math.min(context.profiles.length - 1, firstIndex + 1);
+  const blend = progress - firstIndex;
+  const firstAffinity = viaRegionAffinityAtNode(data, nodeIndex, context.profiles[firstIndex]);
+  const secondAffinity = viaRegionAffinityAtNode(data, nodeIndex, context.profiles[secondIndex]);
+  return firstAffinity + (secondAffinity - firstAffinity) * blend;
+}
+
+function measureViaIntentPathAffinity(data, indices, context) {
+  if (!context) return null;
+  let total = 0;
+  let minimum = Infinity;
+  for (const index of indices) {
+    const affinity = viaAffinityAtNode(data, index, context);
+    total += affinity;
+    minimum = Math.min(minimum, affinity);
+  }
+  return Object.freeze({
+    sampleCount: indices.length,
+    averageAffinity: indices.length ? total / indices.length : 0,
+    minimumAffinity: Number.isFinite(minimum) ? minimum : 0
+  });
+}
+
 function isNodeValid(data, index, coreIndex = -1) {
   if (index < 0 || index >= data.count || data.traversable[index] === 0) return false;
   return coreIndex < 0 ||
@@ -232,7 +324,7 @@ function nearestValidNode(data, point, coreIndex) {
   return bestIndex;
 }
 
-function segmentCost(data, fromIndex, toIndex, distance, routeIntent) {
+function segmentCost(data, fromIndex, toIndex, distance, routeIntent, viaContext) {
   const grade = (data.elevations[toIndex] - data.elevations[fromIndex]) / Math.max(1e-6, distance);
   const slopeRatio = data.slopes[toIndex] / data.config.maximumTerrainSlope;
   const suitabilityPenalty = 1 - data.roadSuitability[toIndex];
@@ -268,13 +360,16 @@ function segmentCost(data, fromIndex, toIndex, distance, routeIntent) {
   if (/drier/i.test(climateTrend) && aridityDelta < 0) directionPenalty += Math.min(0.5, -aridityDelta * 1.5);
   if (/snowier/i.test(climateTrend) && snowDelta < 0) directionPenalty += Math.min(0.5, -snowDelta * 1.5);
 
+  const viaAffinity = viaAffinityAtNode(data, toIndex, viaContext);
+  const viaPenalty = viaContext ? (1 - viaAffinity) * 1.5 : 0;
   return distance * (
     1 +
     slopeRatio * slopeRatio * 1.25 +
     roughnessPenalty * 0.35 +
     suitabilityPenalty * 0.8 +
     longitudinalGradePenalty +
-    directionPenalty
+    directionPenalty +
+    viaPenalty
   );
 }
 
@@ -299,7 +394,7 @@ function normalizeHorizontalTangent(tangent, label) {
   return Object.freeze({ x: tangent.x / magnitude, z: tangent.z / magnitude });
 }
 
-function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent) {
+function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent, viaContext) {
   const start = nearestValidNode(data, startPoint, coreIndex);
   const goal = nearestValidNode(data, endPoint, coreIndex);
   const gScore = new Float64Array(data.count);
@@ -387,7 +482,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       }
       if (edgeState !== 1) continue;
       const distance = Math.hypot(nextX - currentX, nextZ - currentZ);
-      const tentative = gScore[current] + segmentCost(data, current, next, distance, routeIntent);
+      const tentative = gScore[current] + segmentCost(data, current, next, distance, routeIntent, viaContext);
       if (tentative >= gScore[next]) continue;
       parent[next] = current;
       gScore[next] = tentative;
@@ -681,6 +776,9 @@ export class WorldRouteSearch {
         })
       : null;
     const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
+    const fromRegionId = from.split(':')[0];
+    const toRegionId = to.split(':')[0];
+    const viaContext = createViaContext(start, end, fromRegionId, toRegionId, intendedRegions);
     const gradePenaltyExponents = [2, 3, 4, 5, 6];
     const profileSampleSpacingMeters = Math.min(
       data.config.routeSampleSpacingMeters,
@@ -695,7 +793,7 @@ export class WorldRouteSearch {
         ...(normalizedIntent || {}),
         gradePenaltyExponent
       });
-      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent);
+      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext);
       totalExpandedNodes += search.expandedNodes;
       const rawPath = simplifyPath(data, search.indices, coreIndex, normalizedStartTangent, normalizedEndTangent);
       // Engineer the vertical road profile at the same density used by the final
@@ -782,6 +880,7 @@ export class WorldRouteSearch {
         profileSampleSpacingMeters,
         startTangent: normalizedStartTangent,
         endTangent: normalizedEndTangent,
+        viaIntentAffinity: measureViaIntentPathAffinity(data, search.indices, viaContext),
         gridNodeCount: data.count,
         traversableNodeCount: data.validNodeCount
       })
