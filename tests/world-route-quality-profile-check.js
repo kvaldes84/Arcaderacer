@@ -34,29 +34,55 @@ let network;
 try {
   network = planWorldRouteNetwork({ world, config, routeSeed: 87231 });
 } catch (error) {
+  const summarizeAttempts = attempts => (attempts || []).map(attempt => ({
+    attempt: attempt.attempt,
+    routeSeed: attempt.routeSeed,
+    code: attempt.code,
+    message: attempt.message,
+    expandedNodes: attempt.expandedNodes ?? attempt.details?.expandedNodes ?? null,
+    maximumSearchExpansions: attempt.details?.maximumSearchExpansions ?? null,
+    selfConflictCount: attempt.selfAudit?.conflictCount ?? null,
+    coreConflicts: (attempt.coreConflicts || []).map(item => ({
+      coreId: item.coreId,
+      conflictCount: item.audit.conflictCount,
+      crossingCount: item.audit.crossingCount,
+      overlapPairCount: item.audit.overlapPairCount,
+      examples: item.audit.examples
+    })),
+    connectorConflicts: (attempt.connectorConflicts || []).map(item => ({
+      pairId: item.pairId,
+      conflictCount: item.audit.conflictCount,
+      crossingCount: item.audit.crossingCount,
+      overlapPairCount: item.audit.overlapPairCount,
+      examples: item.audit.examples
+    }))
+  }));
   const failures = (error.details?.failures || []).map(failure => ({
     stage: failure.stage,
     id: failure.id,
     code: failure.code,
     message: failure.message,
-    attempts: (failure.details?.attempts || []).map(attempt => ({
-      attempt: attempt.attempt,
-      routeSeed: attempt.routeSeed,
-      code: attempt.code,
-      selfConflictCount: attempt.selfAudit?.conflictCount ?? null,
-      coreConflicts: (attempt.coreConflicts || []).map(item => ({
-        coreId: item.coreId,
-        conflictCount: item.audit.conflictCount,
-        crossingCount: item.audit.crossingCount,
-        overlapPairCount: item.audit.overlapPairCount,
-        examples: item.audit.examples
-      }))
+    attempts: summarizeAttempts(failure.details?.attempts)
+  }));
+  const rejectedCycleCandidates = (error.details?.rejectedCycleCandidates || []).map(candidate => ({
+    order: candidate.order,
+    expandedNodes: candidate.expandedNodes,
+    rejectedTopologyAttempts: candidate.rejectedTopologyAttempts,
+    reusedDirectedConnectorCount: candidate.reusedDirectedConnectorCount,
+    reroutedConnectorCount: candidate.reroutedConnectorCount,
+    failures: (candidate.failures || []).map(failure => ({
+      id: failure.id,
+      code: failure.code,
+      message: failure.message,
+      topologyRejectedExpandedNodes: failure.details?.topologyRejectedExpandedNodes ?? null,
+      attempts: summarizeAttempts(failure.details?.attempts)
     }))
   }));
   console.log('world route strict profile network rejected: ' + JSON.stringify({
     code: error.code,
     message: error.message,
-    failures
+    failures,
+    rejectedCycleCandidates
   }));
   throw error;
 }
