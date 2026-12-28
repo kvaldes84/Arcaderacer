@@ -2,7 +2,7 @@
 
 ## Current status
 
-Stage 1 complete. Stage 2 foundation implementation is on branch feature/procedural-world-geographic-continuity. No production code from this work has been merged.
+Stage 1 complete. Stage 2 foundation merged to main in commit 4b654543a98bfcc1c5d8dfa38ef856d49c1bb6f2. Stage 3 is being developed on feature/coast-desert-geographic-journey. No Stage 3 code has been merged or deployed.
 
 ## Approved product direction
 
@@ -54,6 +54,43 @@ Execution audit:
 - No visual changes are intended in this stage.
 
 ## Stage 3 — First complete geographic journey
+
+Implementation audit established the initial route model: route station remains the simulation coordinate, while the route-frame API exposes world position and orientation. The first Coast → Desert route intent uses a smooth 180 m inland sweep and 30 m elevation rise, with an equal return offset reserved for Snow → Coast so the five-environment cycle closes without unbounded lateral drift. Other transitions remain neutral until their geographic journeys are implemented.
+
+### Stage 3 implementation audit and corrections
+
+The initial branch was not a working geographic journey. A repository-level audit found that the call to `Track.setGeographicJourney()` had been inserted inside `Game.returnToTitle()`, where it referenced local variables that do not exist in that method. `Game.startEndless()` never configured the journey, so the new world field was not active during the race. This was corrected: Endless now creates the world plan and road path, derives the first Coast → Desert window and shoreline from the active road path, then configures the track before the run resets.
+
+Additional corrections and implementation:
+- Added an explicit geographic-journey clear lifecycle. Cup heat startup, location preview, Bump & Jump startup and return-to-title clear the Endless-only field so it cannot affect other modes.
+- The coastline and spatial region field now use one shared seeded shoreline curve. The curve is anchored exactly at the journey entry and then recedes behind a broad inland headland over the following 900 m.
+- Corrected the coastline beach/ocean offset contract. The previous anchored geometry subtracted the road-to-shore offset twice, displacing the beach and water from the intended shoreline.
+- Coast roadside props remain streamed during the journey and their density is weighted by coast and inland-hill regions instead of disappearing as a complete environment package.
+- Desert geology, transitional scrub and human structures now use separate regional weights. Human structures remain restricted to the destination desert; inland hills and dry foothills introduce geology and scrub progressively.
+- The existing ground plane now samples spatial region weights in world coordinates and adds low-amplitude inland relief. Its larger mesh is updated at an 8 m distance interval rather than every render frame.
+- Added a reusable, world-space GeographicLandmarkSystem. The coastal headland, inland ridge and desert mesa field are positioned from the transition catalog's landmark beats and remain fixed in world space while the player approaches and passes them.
+- The geographic theme override is restricted to the first Coast → Desert transition. Later cycle repeats must receive their own geographic window rather than reusing the first shoreline anchor; full-cycle expansion remains future work.
+
+New tests added:
+- `tests/geographic-field-check.js`: shared shoreline curve, deterministic region weights and natural coast recession.
+- `tests/geographic-landmark-check.js`: catalog-driven landmark placement, visibility lifecycle and cleanup.
+
+### Self-audit follow-up
+
+The first subdivided ground-plane implementation exposed a compatibility issue: the previous coast-ground remap assumed a single X segment. Applying that remap to a subdivided mesh collapsed the seaward half of the terrain. The remap was corrected to transform the complete grid from the coastline edge toward the inland extent, preserving the mesh topology in both the geographic and legacy coast paths.
+
+Coastal beach vegetation was also moved from road-relative placement to the same world-space shoreline curve as the beach mesh. This ensures the outgoing beach props recede with the coast rather than following the road inland. The geographic journey test checks this alignment and the shoreline surface height.
+
+### Validation results
+
+- Source validation run `52210767510`: passed syntax checks, local module-import verification and headless self-check.
+- App/game validation run `52210767481`: passed installation, syntax checks, the complete `npm test` regression suite, Chromium installation and real-browser smoke test.
+- The browser smoke test exercises the Coast → Desert geographic field in a real browser context, including destination scenery activation, overlapping horizons, exact shoreline alignment, the isolated high-resolution terrain mesh, unchanged legacy ground mesh, three world-space landmarks, route-offset progression, the full 1,200 m coastline release and landmark retirement.
+- The first run of the new journey test exposed only a test-tolerance issue caused by Float32 instance-matrix storage at large world coordinates. The tolerance was corrected to 0.01 m; the complete suite then passed.
+- A further isolation audit found that the high-resolution terrain mesh must not replace the shared base ground in other modes. The implementation now uses a dedicated Endless-only mesh and restores the original ground path immediately on release; the browser test verifies the original ground remains at its baseline vertex count and visibility outside the geographic journey.
+
+Stage 3 implementation is ready for the required live visual verification. PR #203 remains draft and unmerged. No production deployment has been performed. The prompter must verify the actual driving experience before this stage can be accepted.
+
 
 Coast → Desert vertical slice. Must include a world-anchored coastline, route intent that moves inland, continuous terrain/ground/vegetation/geology fields, persistent distant landmarks and bounded streaming. Stop for live visual verification after the complete journey is playable.
 

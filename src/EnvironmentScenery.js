@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { ForestComposition } from './ForestComposition.js';
 import { DesertComposition } from './DesertComposition.js';
 import { SnowComposition } from './SnowComposition.js';
+import { GeographicLandmarkSystem } from './world/GeographicLandmarkSystem.js';
 
 const PROP_COUNT = 180;
 const PROP_SPACING = 19;
@@ -580,6 +581,8 @@ export class EnvironmentScenery {
     this.distance = 0;
     this.activeIndex = -1;
     this.transitionState = null;
+    this.geographicJourney = null;
+    this.geographicScratch = {};
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
@@ -598,6 +601,7 @@ export class EnvironmentScenery {
     this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.desertComposition = new DesertComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.snowComposition = new SnowComposition(this.scene, this.getRoadPoint, this.ringLength);
+    this.geographicLandmarks = new GeographicLandmarkSystem(this.scene, this.getRoadPoint);
   }
 
   createEnvironment(definition) {
@@ -701,7 +705,8 @@ export class EnvironmentScenery {
     group.visible = false;
     return {
       group, beach, beachMaterial, cliff, cliffMaterial,
-      ocean, waterMaterial, segmentIndex: Number.NaN, time: 0
+      ocean, waterMaterial, segmentIndex: Number.NaN, time: 0,
+      anchorX: null, anchorZ: 0, endDistance: null
     };
   }
 
@@ -725,17 +730,25 @@ export class EnvironmentScenery {
       for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
         const worldZ = centerZ + templatePositions.getZ(vertex);
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
-        const yaw = Math.atan2(next.x - previous.x, 6);
-        const normalX = Math.cos(yaw);
-        const normalZ = -Math.sin(yaw);
-        const offset = startOffset + lateralT * width;
         const index = (segment * verticesPerSegment + vertex) * 3;
-        positions[index] = point.x - normalX * offset;
-        positions[index + 1] = heightAt(point.y, lateralT, worldZ);
-        positions[index + 2] = worldZ - normalZ * offset;
+        const offset = startOffset + lateralT * width;
+        if (Number.isFinite(this.coastline.anchorX)) {
+          const shoreline = this.geographicJourney?.field.getShorelineX(worldZ) ??
+            this.coastline.anchorX;
+          positions[index] = shoreline - (offset - COAST_SHORE_OFFSET);
+          positions[index + 1] = heightAt(COAST_SEA_LEVEL + 0.6, lateralT, worldZ);
+          positions[index + 2] = worldZ;
+        } else {
+          const point = this.getRoadPoint(worldZ);
+          const previous = this.getRoadPoint(worldZ - 3);
+          const next = this.getRoadPoint(worldZ + 3);
+          const yaw = Math.atan2(next.x - previous.x, 6);
+          const normalX = Math.cos(yaw);
+          const normalZ = -Math.sin(yaw);
+          positions[index] = point.x - normalX * offset;
+          positions[index + 1] = heightAt(point.y, lateralT, worldZ);
+          positions[index + 2] = worldZ - normalZ * offset;
+        }
       }
       for (let i = 0; i < templateIndices.length; i += 3) {
         indices[indexOffset++] = templateIndices[i] + vertexOffset;
@@ -766,16 +779,23 @@ export class EnvironmentScenery {
       const rows = 12;
       for (let row = 0; row <= rows; row++) {
         const worldZ = centerZ - COAST_SEGMENT_LENGTH / 2 + COAST_SEGMENT_LENGTH * row / rows;
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
-        const yaw = Math.atan2(next.x - previous.x, 6);
-        const normalX = Math.cos(yaw);
-        const normalZ = -Math.sin(yaw);
-        const landY = point.y;
-        const cliffTop = landY > seaLevel + cliffThreshold ? landY : seaLevel;
-        const x = point.x - normalX * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
-        const z = worldZ - normalZ * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        let x, z, cliffTop;
+        if (Number.isFinite(this.coastline.anchorX)) {
+          x = this.geographicJourney?.field.getShorelineX(worldZ) ?? this.coastline.anchorX;
+          z = worldZ;
+          cliffTop = seaLevel + 8 + Math.sin(worldZ * 0.0011) * 2.2;
+        } else {
+          const point = this.getRoadPoint(worldZ);
+          const previous = this.getRoadPoint(worldZ - 3);
+          const next = this.getRoadPoint(worldZ + 3);
+          const yaw = Math.atan2(next.x - previous.x, 6);
+          const normalX = Math.cos(yaw);
+          const normalZ = -Math.sin(yaw);
+          const landY = point.y;
+          cliffTop = landY > seaLevel + cliffThreshold ? landY : seaLevel;
+          x = point.x - normalX * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+          z = worldZ - normalZ * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        }
         positions.push(x, cliffTop, z, x, seaLevel + 0.015, z);
         if (row === 0) continue;
         const a = (segment * (rows + 1) + row - 1) * 2;
@@ -983,16 +1003,15 @@ export class EnvironmentScenery {
     return environment.props.length - 1;
   }
 
-  updateProp(prop, environment) {
+  updateProp(prop, environment, environmentIndex = this.activeIndex) {
     const point = this.getRoadPoint(prop.z);
-    const seed = prop.slot * 977 + prop.generation * 7919 + this.activeIndex * 104729;
+    const seed = prop.slot * 977 + prop.generation * 7919 + environmentIndex * 104729;
     const archetypeIndex = this.selectArchetype(environment, hash01(seed));
     const archetype = environment.archetypes[archetypeIndex];
     const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
-    // Coast scenery frames both sides of the road. The negative side is the
-    // shoreline side, so keep those props entirely inside the beach band.
-    // Alternating coast slots guarantees the opposite side is never barren.
-    prop.side = this.activeIndex === 0
+    // Coast props occupy the shoreline side; their density follows the spatial
+    // region field as the route moves inland.
+    prop.side = environmentIndex === 0
       ? (prop.slot % 2 === 0 ? -1 : 1)
       : (hash01(seed + 31) < 0.5 ? -1 : 1);
     prop.offset = archetype.offset[0] +
@@ -1003,7 +1022,7 @@ export class EnvironmentScenery {
       Math.abs(archetype.geometry.boundingBox.min.z),
       Math.abs(archetype.geometry.boundingBox.max.z)
     ) * size;
-    if (this.activeIndex === 0 && prop.side < 0) {
+    if (environmentIndex === 0 && prop.side < 0 && !this.geographicJourney) {
       const beachMinimum = COAST_SHORE_OFFSET + horizontalFootprint + 1.5;
       const beachMaximum = COAST_SHORE_OFFSET + COAST_BEACH_WIDTH - horizontalFootprint - 1.5;
       prop.offset = THREE.MathUtils.clamp(prop.offset, beachMinimum, beachMaximum);
@@ -1017,27 +1036,58 @@ export class EnvironmentScenery {
     const yaw = Math.atan2(next.x - previous.x, 6);
     const normalX = Math.cos(yaw);
     const normalZ = -Math.sin(yaw);
-    const followsRoadNormal = this.activeIndex === 0 || this.activeIndex === 3;
-    const worldX = followsRoadNormal
-      ? point.x + prop.side * normalX * prop.offset
-      : point.x + prop.side * prop.offset;
-    const worldZ = followsRoadNormal
-      ? prop.z + prop.side * normalZ * prop.offset
-      : prop.z;
+    const followsRoadNormal = environmentIndex === 0 || environmentIndex === 3;
+    let worldX;
+    let worldZ;
     let groundY = point.y;
-    if (this.activeIndex === 0 && prop.side < 0) {
-      const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
-      groundY = point.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
-        ? COAST_SEA_LEVEL + 0.015
-        : point.y + (COAST_SEA_LEVEL - point.y) * beachT + 0.015;
+    if (this.geographicJourney && environmentIndex === 0 && prop.side < 0) {
+      // The beach is a world-space feature, not a roadside attachment. Keep its
+      // props on the anchored shoreline as the road pulls inland and away.
+      const beachMinimum = horizontalFootprint + 1.5;
+      const beachMaximum = Math.max(beachMinimum, COAST_BEACH_WIDTH - horizontalFootprint - 1.5);
+      prop.offset = THREE.MathUtils.clamp(
+        4 + hash01(seed + 47) * (COAST_BEACH_WIDTH - 8),
+        beachMinimum, beachMaximum
+      );
+      worldX = this.geographicJourney.field.getShorelineX(prop.z) - prop.offset;
+      worldZ = prop.z;
+      const beachT = THREE.MathUtils.clamp(prop.offset / COAST_BEACH_WIDTH, 0, 1);
+      groundY = COAST_SEA_LEVEL + 0.6 * (1 - beachT) + 0.015;
+    } else {
+      worldX = followsRoadNormal
+        ? point.x + prop.side * normalX * prop.offset
+        : point.x + prop.side * prop.offset;
+      worldZ = followsRoadNormal
+        ? prop.z + prop.side * normalZ * prop.offset
+        : prop.z;
+      if (environmentIndex === 0 && prop.side < 0 && !this.geographicJourney) {
+        const beachT = THREE.MathUtils.clamp(
+          (prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1
+        );
+        groundY = point.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
+          ? COAST_SEA_LEVEL + 0.015
+          : point.y + (COAST_SEA_LEVEL - point.y) * beachT + 0.015;
+      }
     }
 
+    let regionalWeight = 1;
+    if (this.geographicJourney && environmentIndex === 0) {
+      const geography = this.geographicJourney.field.sample(worldX, worldZ, this.geographicScratch);
+      regionalWeight = THREE.MathUtils.clamp(
+        geography.coastWeight + geography.inlandHillWeight * 0.82 +
+        geography.dryFoothillWeight * 0.12, 0, 1
+      );
+    }
+    const appears = regionalWeight > 0.055 && hash01(seed + 89) < regionalWeight;
     for (let i = 0; i < environment.archetypes.length; i++) {
       const entry = environment.archetypes[i];
-      const active = i === archetypeIndex;
+      const active = i === archetypeIndex && appears;
       this.dummy.position.set(worldX, groundY, worldZ);
       this.dummy.rotation.set(0, prop.rotation, 0);
-      const scale = active ? size : HIDDEN_SCALE;
+      const scale = active
+        ? size * (this.geographicJourney && environmentIndex === 0
+          ? 0.76 + 0.24 * regionalWeight : 1)
+        : HIDDEN_SCALE;
       this.dummy.scale.setScalar(scale);
       this.dummy.updateMatrix();
       entry.mesh.setMatrixAt(prop.slot, this.dummy.matrix);
@@ -1048,7 +1098,6 @@ export class EnvironmentScenery {
       }
     }
   }
-
   getLandscapeRoot(index) {
     if (index === 0) return this.coastline.group;
     if (index === 1) return this.desertComposition.group;
@@ -1122,6 +1171,44 @@ export class EnvironmentScenery {
     }
   }
 
+  setGeographicJourney({
+    worldPlan, field, shorelineX, startDistance, endDistance,
+    coastVisibilityEndDistance = endDistance + 600
+  }) {
+    if (!field || typeof field.getShorelineX !== 'function' ||
+        typeof field.getDesertWeight !== 'function' ||
+        ![shorelineX, startDistance, endDistance, coastVisibilityEndDistance].every(Number.isFinite) ||
+        endDistance <= startDistance || coastVisibilityEndDistance < endDistance) {
+      throw new TypeError('Geographic journey requires a field and valid shoreline/distance bounds.');
+    }
+    this.geographicJourney = {
+      field, shorelineX, startDistance, endDistance, coastVisibilityEndDistance
+    };
+    this.desertComposition.setGeographicField(field);
+    this.geographicLandmarks.setJourney({ worldPlan, field, startDistance, endDistance });
+    this.coastline.anchorX = shorelineX;
+    this.coastline.anchorZ = startDistance;
+    this.coastline.endDistance = endDistance;
+    this.updateCoastline(startDistance, true);
+  }
+
+  clearGeographicJourney({ keepLandmarks = false } = {}) {
+    this.geographicJourney = null;
+    if (!keepLandmarks) this.geographicLandmarks.clear();
+    this.desertComposition.setGeographicField(null);
+    this.coastline.anchorX = null;
+    this.coastline.anchorZ = 0;
+    this.coastline.endDistance = null;
+    this.coastline.group.visible = this.activeIndex === 0;
+    this.environments[0].group.visible = this.activeIndex === 0;
+    this.environments[1].group.visible = this.activeIndex === 1;
+    this.desertComposition.group.visible = this.activeIndex === 1;
+    for (let i = 0; i < this.horizonProfiles.length; i++) {
+      this.horizonProfiles[i].visible = i === this.activeIndex;
+    }
+    this.updateCoastline(this.distance, true);
+  }
+
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
     if (nextIndex === this.activeIndex) return;
@@ -1150,6 +1237,11 @@ export class EnvironmentScenery {
       entry.mesh.instanceMatrix.needsUpdate = true;
       if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
     }
+    if (this.geographicJourney && nextIndex === 1) {
+      const coast = this.environments[0];
+      for (const prop of this.props) this.updateProp(prop, coast, 0);
+      for (const entry of coast.archetypes) entry.mesh.instanceMatrix.needsUpdate = true;
+    }
     if (nextIndex === 0) this.updateCoastline(distance, true);
     if (nextIndex === 1) this.desertComposition.reset(distance);
     if (nextIndex === 2) this.forestComposition.reset(distance);
@@ -1177,6 +1269,7 @@ export class EnvironmentScenery {
     this.distance = distance;
     this.activeIndex = -1;
     this.setEnvironment(index, distance);
+    if (this.geographicJourney) this.desertComposition.reset(distance);
   }
 
   update(distance, index, deltaSeconds = 1 / 60, weatherMotion = null) {
@@ -1194,6 +1287,9 @@ export class EnvironmentScenery {
         prop.z = distance + 50 + prop.slot * PROP_SPACING;
         prop.generation = Math.floor(distance / this.ringLength);
         this.updateProp(prop, environment);
+        if (this.geographicJourney && this.activeIndex === 1) {
+          this.updateProp(prop, this.environments[0], 0);
+        }
       }
       this.nextPropIndex = 0;
       changed = true;
@@ -1207,6 +1303,9 @@ export class EnvironmentScenery {
           prop.generation++;
         } while (prop.z < distance - 100);
         this.updateProp(prop, environment);
+        if (this.geographicJourney && this.activeIndex === 1) {
+          this.updateProp(prop, this.environments[0], 0);
+        }
         this.nextPropIndex = (this.nextPropIndex + 1) % this.props.length;
         processed++;
         changed = true;
@@ -1218,8 +1317,26 @@ export class EnvironmentScenery {
         entry.mesh.instanceMatrix.needsUpdate = true;
         if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
       }
+      if (this.geographicJourney && this.activeIndex === 1) {
+        for (const entry of this.environments[0].archetypes) {
+          entry.mesh.instanceMatrix.needsUpdate = true;
+          if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+        }
+      }
     }
-    if (this.activeIndex === 0) this.updateCoastline(distance);
+    if (this.activeIndex === 0 || this.geographicJourney) this.updateCoastline(distance);
+    this.geographicLandmarks.update(distance);
+    if (this.geographicJourney) {
+      const coastVisible = distance <= this.geographicJourney.coastVisibilityEndDistance;
+      this.coastline.group.visible = coastVisible;
+      this.environments[0].group.visible = coastVisible;
+      this.environments[1].group.visible = false;
+      this.desertComposition.group.visible = distance >= this.geographicJourney.startDistance - 600;
+      const horizonHandoff = this.geographicJourney.endDistance +
+        (this.geographicJourney.coastVisibilityEndDistance - this.geographicJourney.endDistance) * 0.75;
+      this.horizonProfiles[0].visible = distance < horizonHandoff;
+      this.horizonProfiles[1].visible = distance >= this.geographicJourney.startDistance - 300;
+    }
     if (this.activeIndex === 1) this.desertComposition.update(distance);
     if (this.activeIndex === 2) this.forestComposition.update(distance);
     if (this.activeIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
@@ -1263,6 +1380,7 @@ export class EnvironmentScenery {
     this.forestComposition.dispose();
     this.desertComposition.dispose();
     this.snowComposition.dispose();
+    this.geographicLandmarks.dispose();
     this.scene.remove(this.coastline.group);
     this.coastline.beach.geometry.dispose();
     this.coastline.cliff.geometry.dispose();

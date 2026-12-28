@@ -26,6 +26,7 @@ import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
 import { activateRoadPatternPath, clearRoadPatternPath } from './road/RoadPatternPath.js';
+import { WorldPlan } from './world/WorldPlan.js';
 import { ROAD_ENVIRONMENT_EXPERIENCES } from './road/RoadExperienceCatalog.js';
 import { consumeModeIntro, FirstMileTutorial } from './ui/GameplayGuidance.js';
 
@@ -211,6 +212,7 @@ export class Game {
 
   setSelectedEnvironment(index) {
     clearRoadPatternPath();
+    this.track.clearGeographicJourney();
     const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
       ? index : 0;
     this.selectedEnvironmentIndex = next;
@@ -310,6 +312,7 @@ export class Game {
   }
 
   beginHeat(heat) {
+    this.track.clearGeographicJourney();
     this.heatNumber = heat;
     const environmentIndex = this.cupEnvironmentIndices?.[heat - 1];
     if (!Number.isInteger(environmentIndex)) {
@@ -707,6 +710,8 @@ export class Game {
     for (const car of this.traffic.cars) car.model.visible = false;
     for (const model of this.npcModels.values()) model.visible = false;
     this.mode = 'start';
+    this.worldPlan = null;
+    this.track.clearGeographicJourney();
     this.track.setFixedEnvironment(null);
     this.activeMode = CONFIG.MODE;
     this.hud.setMode('DEFAULT');
@@ -717,6 +722,7 @@ export class Game {
     // Bump & Jump keeps its dedicated road and hazard systems; Forest may activate
     // its separate mountain elevation provider without using Cup/Endless patterns.
     clearRoadPatternPath();
+    this.track.clearGeographicJourney();
     this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
@@ -1198,13 +1204,30 @@ export class Game {
     // engine blends the adjacent environment profiles across each boundary.
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.worldPlan = new WorldPlan({
+      seed,
+      environmentOrder: CONFIG.ENVIRONMENTS.map(environment => environment.prop),
+      environmentSpan
+    });
     activateRoadPatternPath({
       seed,
       environmentSpan,
       transitionDistance: 640,
       environmentAt: distance => Math.floor(Math.max(0, distance) / environmentSpan) %
         CONFIG.ENVIRONMENTS.length,
-      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES
+      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES,
+      routeOffsetAt: distance => this.worldPlan.getRouteOffsetAt(distance),
+      elevationOffsetAt: distance => this.worldPlan.getElevationOffsetAt(distance)
+    });
+    this.track.clearGeographicJourney();
+    const coastDesert = this.worldPlan.getTransitionAt(environmentSpan).profile;
+    const coastStart = environmentSpan - coastDesert.lengthMeters / 2;
+    const coastEnd = environmentSpan + coastDesert.lengthMeters / 2;
+    const shorelineX = roadX(coastStart) -
+      (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+    this.track.setGeographicJourney({
+      worldPlan: this.worldPlan, shorelineX,
+      startDistance: coastStart, endDistance: coastEnd, seed
     });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();

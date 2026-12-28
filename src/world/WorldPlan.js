@@ -95,6 +95,31 @@ export class WorldPlan {
     return Object.freeze(raw.map(entry => Object.freeze({ id: entry.id, weight: entry.weight / total })));
   }
 
+  getAccumulatedRouteIntent(distance, key) {
+    if (!Number.isFinite(distance)) throw new TypeError('WorldPlan distance must be finite.');
+    const station = Math.max(0, distance);
+    const transition = this.getTransitionAt(station);
+    const completedBoundaries = transition.active
+      ? transition.boundaryIndex - 1
+      : Math.floor(station / this.environmentSpan);
+    const cycleCount = Math.floor(completedBoundaries / this.transitionProfiles.length);
+    const remainder = completedBoundaries % this.transitionProfiles.length;
+    let cycleTotal = 0;
+    for (const profile of this.transitionProfiles) cycleTotal += profile.routeIntent[key] || 0;
+    let total = cycleCount * cycleTotal;
+    for (let i = 0; i < remainder; i++) total += this.transitionProfiles[i].routeIntent[key] || 0;
+    if (transition.active) total += (transition.profile.routeIntent[key] || 0) * transition.progress;
+    return total;
+  }
+
+  getRouteOffsetAt(distance) {
+    return this.getAccumulatedRouteIntent(distance, 'lateralShiftMeters');
+  }
+
+  getElevationOffsetAt(distance) {
+    return this.getAccumulatedRouteIntent(distance, 'elevationChangeMeters');
+  }
+
   getDeterministicSeed(domain, index = 0) {
     if (typeof domain !== 'string' || !domain) throw new TypeError('WorldPlan seed domain must be a non-empty string.');
     if (!Number.isInteger(index)) throw new TypeError('WorldPlan seed index must be an integer.');

@@ -6,6 +6,7 @@ import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 import { RoadFrameSampler } from './world/RoadFrameSampler.js';
+import { GeographicField } from './world/GeographicField.js';
 const C = CONFIG.ROAD;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
@@ -457,6 +458,7 @@ export class Track {
   }
 
   buildRoad() {
+    // Keep the original low-cost ground surface unchanged for Cup and Bump & Jump.
     const groundGeometry = new THREE.PlaneGeometry(5000, 5000, 1, 128);
     groundGeometry.rotateX(-Math.PI / 2);
     this.ground = new THREE.Mesh(groundGeometry, material(0x419d80));
@@ -466,6 +468,46 @@ export class Track {
         groundGeometry.attributes.position.getX(i))
     );
     this.scene.add(this.ground);
+
+    // Endless geographic transitions use a separate spatial terrain mesh.
+    // It is hidden outside that feature, so other modes retain their original
+    // vertex count, material and ground-update cost.
+    const geographicGroundGeometry = new THREE.PlaneGeometry(5000, 5000, 64, 128);
+    geographicGroundGeometry.rotateX(-Math.PI / 2);
+    const geographicGroundColors = new Float32Array(
+      geographicGroundGeometry.attributes.position.count * 3
+    );
+    geographicGroundColors.fill(1);
+    geographicGroundGeometry.setAttribute(
+      'color', new THREE.BufferAttribute(geographicGroundColors, 3)
+    );
+    this.geographicGround = new THREE.Mesh(geographicGroundGeometry,
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff, vertexColors: true, roughness: 1,
+        flatShading: true, side: THREE.DoubleSide
+      })
+    );
+    this.geographicGround.name = 'endless-geographic-terrain';
+    this.geographicGround.frustumCulled = false;
+    this.geographicGround.visible = false;
+    this.geographicGroundBaseX = Float32Array.from(
+      Array.from({ length: geographicGroundGeometry.attributes.position.count }, (_, i) =>
+        geographicGroundGeometry.attributes.position.getX(i))
+    );
+    this.geographicGroundBaseZ = Float32Array.from(
+      Array.from({ length: geographicGroundGeometry.attributes.position.count }, (_, i) =>
+        geographicGroundGeometry.attributes.position.getZ(i))
+    );
+    this.geographicGroundLastDistance = -Infinity;
+    this.geographicGroundActive = false;
+    this.geographicGroundScratch = {};
+    this.geographicGroundPalette = {
+      coast: new THREE.Color(CONFIG.ENVIRONMENTS[0].ground),
+      inland: new THREE.Color(0x89966f),
+      foothills: new THREE.Color(0xb39a6c),
+      desert: new THREE.Color(CONFIG.ENVIRONMENTS[1].ground)
+    };
+    this.scene.add(this.geographicGround);
     this.updateGround();
 
     // Reuse immutable materials and instanced base geometries across segments.
@@ -558,7 +600,12 @@ export class Track {
   updateGround() {
     const terrainBlend = THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
     const terrainActive = this.isForestMountainTerrainActive();
-    this.ground.visible = terrainBlend < 0.999;
+    const geographicActive = !!this.geographicField && !!this.geographicJourney &&
+      this.distance >= this.geographicJourney.startDistance - 900 &&
+      this.distance <= this.geographicJourney.terrainReleaseDistance;
+
+    this.ground.visible = !geographicActive && terrainBlend < 0.999;
+    this.geographicGround.visible = geographicActive && terrainBlend < 0.999;
     const terrainMaterial = this.roadMaterials?.terrain;
     if (terrainMaterial) {
       const transparent = terrainBlend < 0.999;
@@ -578,9 +625,76 @@ export class Track {
     } else {
       for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
     }
+
+    if (geographicActive) {
+      const positions = this.geographicGround.geometry.attributes.position;
+      const colors = this.geographicGround.geometry.attributes.color;
+      const groundOriginX = roadX(this.distance);
+      const refresh = !this.geographicGroundActive ||
+        this.distance < this.geographicGroundLastDistance ||
+        this.distance - this.geographicGroundLastDistance >= 8;
+      if (refresh) {
+        const palette = this.geographicGroundPalette;
+        const color = new THREE.Color();
+        for (let i = 0; i < positions.count; i++) {
+          const worldZ = this.distance + 500 + this.geographicGroundBaseZ[i];
+          const shorelineLocalX = this.geographicField.getShorelineX(worldZ) - groundOriginX;
+          const across = (this.geographicGroundBaseX[i] + 2500) / 5000;
+          const localX = shorelineLocalX + across * (2500 - shorelineLocalX);
+          const worldX = groundOriginX + localX;
+          const geography = this.geographicField.sample(
+            worldX, worldZ, this.geographicGroundScratch
+          );
+          const lateral = worldX - roadX(worldZ);
+          const hillEnvelope = smoothstep01((Math.abs(lateral) - 18) / 140);
+          const noise = THREE.MathUtils.clamp(
+            0.56 + Math.sin(worldX * 0.0021 + worldZ * 0.0014) * 0.22 +
+            Math.sin(worldX * 0.0012 - worldZ * 0.0023) * 0.22, 0.12, 1
+          );
+          const relief = (
+            geography.inlandHillWeight * 8 +
+            geography.dryFoothillWeight * 17 +
+            geography.desertWeight * 10
+          ) * hillEnvelope * noise;
+          positions.setX(i, localX);
+          positions.setY(i, groundY(worldZ) + relief);
+          const coastWeight = geography.coastWeight;
+          const inlandWeight = geography.inlandHillWeight;
+          const foothillWeight = geography.dryFoothillWeight;
+          const desertWeight = geography.desertWeight;
+          const total = coastWeight + inlandWeight + foothillWeight + desertWeight || 1;
+          color.setRGB(
+            (palette.coast.r * coastWeight + palette.inland.r * inlandWeight +
+              palette.foothills.r * foothillWeight + palette.desert.r * desertWeight) / total,
+            (palette.coast.g * coastWeight + palette.inland.g * inlandWeight +
+              palette.foothills.g * foothillWeight + palette.desert.g * desertWeight) / total,
+            (palette.coast.b * coastWeight + palette.inland.b * inlandWeight +
+              palette.foothills.b * foothillWeight + palette.desert.b * desertWeight) / total
+          );
+          colors.setXYZ(i, color.r, color.g, color.b);
+        }
+        positions.needsUpdate = true;
+        colors.needsUpdate = true;
+        this.geographicGround.geometry.computeVertexNormals();
+        this.geographicGround.position.set(groundOriginX, 0, this.distance + 500);
+        this.geographicGroundLastDistance = this.distance;
+      }
+      this.geographicGroundActive = true;
+      this.geographicGround.material.color.set(0xffffff);
+      return;
+    }
+
+    if (this.geographicGroundActive) {
+      this.geographicGroundActive = false;
+      this.geographicGroundLastDistance = -Infinity;
+      this.geographicGround.visible = false;
+    }
+
+    // Original ground update retained for all non-geographic modes.
+    this.ground.visible = terrainBlend < 0.999;
     const positions = this.ground.geometry.attributes.position;
-    const coastBlend = THREE.MathUtils.clamp(this.coastGroundBlend || 0, 0, 1);
     const groundOriginX = roadX(this.distance);
+    const coastBlend = THREE.MathUtils.clamp(this.coastGroundBlend || 0, 0, 1);
     const shoreOffset = C.BARRIER_CENTER + C.BARRIER_THICKNESS / 2 + 0.12;
     for (let i = 0; i < positions.count; i++) {
       const worldZ = this.distance + 500 + positions.getZ(i);
@@ -599,7 +713,6 @@ export class Track {
     this.ground.geometry.computeVertexNormals();
     this.ground.position.set(groundOriginX, 0, this.distance + 500);
   }
-
   buildGate() {
     this.gate = new THREE.Group();
     const glow = new THREE.MeshStandardMaterial({ color: 0x51f2e7, emissive: 0x25d9ca, emissiveIntensity: 2 });
@@ -649,6 +762,76 @@ export class Track {
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.horizon.position.z = this.distance;
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
+  }
+
+  setGeographicJourney({ worldPlan, shorelineX, startDistance, endDistance, seed }) {
+    if (!worldPlan || ![shorelineX, startDistance, endDistance, seed].every(Number.isFinite) ||
+        endDistance <= startDistance) {
+      throw new TypeError('Track geographic journey requires a world plan and valid bounds.');
+    }
+    const transition = worldPlan.getTransitionAt((startDistance + endDistance) * 0.5);
+    if (!transition.active || !transition.profile?.regions) {
+      throw new RangeError('Track geographic journey bounds must match an active transition profile.');
+    }
+    const routeIntent = transition.profile.routeIntent;
+    this.worldPlan = worldPlan;
+    this.geographicField = new GeographicField({
+      shorelineX, seed,
+      curveAmplitude: routeIntent.shorelineCurveAmplitude ?? 0,
+      recedeStartDistance: startDistance,
+      recedeEndDistance: endDistance + (routeIntent.shorelineRecessionTailMeters ?? 0),
+      coastRecedeMeters: routeIntent.shorelineRecessionMeters ?? 0,
+      regions: transition.profile.regions
+    });
+    const shorelineTail = routeIntent.shorelineRecessionTailMeters ?? 0;
+    const coastVisibilityTail = routeIntent.coastVisibilityTailMeters ?? shorelineTail;
+    this.geographicJourney = {
+      startDistance, endDistance, shorelineX,
+      terrainReleaseDistance: endDistance + shorelineTail,
+      coastVisibilityEndDistance: endDistance + coastVisibilityTail,
+      releaseDistance: endDistance + Math.max(shorelineTail, coastVisibilityTail)
+    };
+    this.environmentScenery?.setGeographicJourney({
+      worldPlan, field: this.geographicField, shorelineX, startDistance, endDistance,
+      coastVisibilityEndDistance: this.geographicJourney.coastVisibilityEndDistance
+    });
+  }
+
+  clearGeographicJourney({ keepWorldPlan = false, keepLandmarks = false } = {}) {
+    if (!keepWorldPlan) this.worldPlan = null;
+    this.geographicField = null;
+    this.geographicJourney = null;
+    if (this.geographicGround) this.geographicGround.visible = false;
+    this.geographicGroundActive = false;
+    this.geographicGroundLastDistance = -Infinity;
+    if (this.ground) {
+      this.ground.visible = THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1) < 0.999;
+    }
+    this.environmentScenery?.clearGeographicJourney({ keepLandmarks });
+  }
+
+  applyGeographicThemeTransition(distance) {
+    const sample = this.geographicField.sample(roadX(distance), distance);
+    const blend = sample.desertWeight;
+    const from = CONFIG.ENVIRONMENTS[0];
+    const to = CONFIG.ENVIRONMENTS[1];
+    const blendColor = (a,b) => this.transitionColorA.set(a).lerp(this.transitionColorB.set(b), blend);
+    const sky = blendColor(from.sky, to.sky);
+    const horizon = blendColor(from.horizon, to.horizon);
+    const gradient = this.skyCtx.createLinearGradient(0,0,0,256);
+    gradient.addColorStop(0,sky.getStyle());
+    gradient.addColorStop(0.62,horizon.getStyle());
+    gradient.addColorStop(1,horizon.getStyle());
+    this.skyCtx.fillStyle=gradient;
+    this.skyCtx.fillRect(0,0,2,256);
+    this.skyTexture.needsUpdate=true;
+    this.scene.fog.color.copy(blendColor(from.fog,to.fog));
+    this.geographicGround.material.color.set(0xffffff);
+    const roadColor=blendColor(from.road,to.road);
+    for(const segment of this.segments) segment.roadMesh.material.color.copy(roadColor);
+    this.coastGroundBlend=0;
+    this.forestTerrainBlend=0;
+    this.theme=0;
   }
 
   applyThemeTransition(fromIndex, toIndex, progress, weatherMotion = null) {
@@ -764,6 +947,8 @@ export class Track {
         segment.terrainGeometryStart = Number.NaN;
       }
       this.roadPathVersion = getBumpJumpRoadPathVersion();
+      this.groundLastDistance = -Infinity;
+      this.geographicGroundLastDistance = -Infinity;
       this.environmentScenery?.refreshRoadAlignment();
     }
     for (const segment of this.segments) {
@@ -839,19 +1024,31 @@ export class Track {
     const transition = getEnvironmentTransition(
       distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
     );
-    const environmentIndex = transition.active ? transition.toIndex : transition.environmentIndex;
-    if (transition.active) {
+    const worldTransition = this.worldPlan?.getTransitionAt(distance);
+    // Stage 3 owns the first Coast → Desert journey only. Later cycle repeats
+    // must not reuse this first journey's fixed shoreline anchor.
+    const coastDesertJourney = worldTransition?.active &&
+      worldTransition.boundaryIndex === 1 &&
+      worldTransition.profile?.id === 'coast-to-desert' && this.geographicField;
+    const environmentIndex = coastDesertJourney ? 1 :
+      (transition.active ? transition.toIndex : transition.environmentIndex);
+    if (coastDesertJourney) {
+      this.applyGeographicThemeTransition(distance);
+    } else if (transition.active) {
       this.applyThemeTransition(transition.fromIndex, transition.toIndex, transition.progress, weatherMotion);
     } else {
       this.applyTheme(environmentIndex);
-      for (const segment of this.segments) {
-        segment.snowOverlay.material.opacity = 0.86;
-      }
+      for (const segment of this.segments) segment.snowOverlay.material.opacity = 0.86;
     }
     this.updateGround();
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
+    if (this.geographicJourney && distance > this.geographicJourney.releaseDistance) {
+      // The coastline and transition landmarks have naturally receded. Retain
+      // WorldPlan for subsequent directed transitions, but release this window.
+      this.clearGeographicJourney({ keepWorldPlan: true, keepLandmarks: true });
+    }
     this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
   }
 }
