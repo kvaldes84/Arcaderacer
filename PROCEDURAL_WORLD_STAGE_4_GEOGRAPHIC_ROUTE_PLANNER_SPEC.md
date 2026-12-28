@@ -90,6 +90,7 @@ The current Cup ruleset requires 8,046.70 m of continuous marker-to-marker race 
 Planner configuration must expose versioned, explicit limits for:
 - sustained and exceptional longitudinal grade;
 - minimum water/river clearance;
+- minimum centerline separation from unrelated road corridors, with join exemptions permitted only when both candidate and existing-road segments are inside the matching endpoint blend envelope;
 - minimum road suitability;
 - maximum terrain slope/roughness penalty;
 - maximum path curvature and curvature-change policy once supported by measured game-speed/camera constraints;
@@ -99,6 +100,8 @@ Planner configuration must expose versioned, explicit limits for:
 Current design targets of roughly 6–8% sustained grade and 10–12% short exceptional grade remain provisional. The planner must report actual values and reject violations according to the active configuration. Do not silently promote provisional targets into universal engineering facts.
 
 Curvature speed/radius limits remain provisional until current speed profiles, camera framing and steering response have been profiled. Stage 4 may measure and report curvature distributions, but must not lock an arbitrary minimum radius. The current corridor search reports curvature but does not yet reject by a minimum-radius rule.
+
+Road separation is an explicit planner configuration input, not a universal hardcoded production value. Test fixtures may supply a provisional value to exercise topology checks, but production configuration must be selected from road cross-section width, shoulders, roadside envelopes and measured geography. Connector-to-core endpoint joins are treated as paired spatial/station envelopes; a route must not be allowed to cross a core simply because the core segment is near one endpoint while the candidate segment is far from its corresponding portal.
 
 ## 7. Determinism and failure policy
 
