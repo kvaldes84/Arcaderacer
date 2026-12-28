@@ -503,7 +503,9 @@ export class Track {
   }
 
   isForestMountainTerrainActive() {
-    return this.forestTerrainBlend > 0.001 && (Boolean(getActiveRoadPatternPath()) || Boolean(getBumpJumpMountainPath()));
+    const terrainBlend = Number.isFinite(this.forestTerrainBlend)
+      ? this.forestTerrainBlend : this.theme === 2 ? 1 : 0;
+    return terrainBlend > 0.001 && (Boolean(getActiveRoadPatternPath()) || Boolean(getBumpJumpMountainPath()));
   }
 
   updateForestTerrainSegment(segment) {
