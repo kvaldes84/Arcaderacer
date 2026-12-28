@@ -152,3 +152,15 @@ The sweep covered the repository's source tree, including:
 - Test dependency audit: complete at source level.
 - Stage 1: IN PROGRESS. Remaining work is browser preview/profiling protocol confirmation, measured desktop/mobile baseline methodology, and final acceptance/migration consistency review.
 - No runtime tests were run in this documentation-only milestone. No code, tests, Cloudflare resources or deployment workflows were changed.
+
+
+## Stage 1 — CI and preview-path audit; branch freshness
+
+- Inspected app-validation.yml: pull requests run syntax checks, npm test, Playwright Chromium installation and browser-smoke.js.
+- Inspected validate.yml: pull requests run syntax checks, local-import validation and npm test.
+- Confirmed the tracked workflow directory contains no GitHub Pages deployment workflow and no pull-request preview deployment workflow. README documents the production Pages game, but the connected repository read does not expose the Pages source setting.
+- Therefore automated PR browser smoke is available, but a safe non-production live-preview URL is not yet verified. A preview mechanism must be established before the first geographic vertical-slice live test; it must not overwrite production Pages or use Cloudflare.
+- The architecture branch was two commits behind main, both adding audio assets. Merged the current main tree into the architecture branch while retaining all architecture documents. No gameplay source was changed by this merge.
+- Updated the master plan to reflect that the source consumer sweep, test dependency audit, Cup route/timing decision, route capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are documented.
+- Earlier log entries that listed the Cup route/timing choice or source/test sweep as unresolved are historical snapshots and are superseded by the later decision/audit sections.
+- Stage 1 remains IN PROGRESS pending final cross-document consistency review and a safe preview-path plan. No gameplay code or runtime tests have been changed/run in this documentation milestone.
