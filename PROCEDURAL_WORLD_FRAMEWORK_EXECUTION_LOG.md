@@ -620,3 +620,13 @@ The Stage 4 route geometry can still support the approved geographic-transition 
 - Run `52372631741` strict quality step completed with **failure** on source SHA `9fb862e7995ea3616f409fa2f8e418a151b00f83`. Standard syntax, full regression, Chromium installation and real-browser Cup smoke passed.
 - The old workflow definition then started its multi-seed step despite strict failure. That diagnostic is still running; exact strict failure diagnostics remain unavailable until the job completes and logs can be retrieved.
 - The current branch workflow correction is already committed and separates multi-seed into a dependent job, so future runs will not repeat this wasteful behavior.
+
+
+## Stage 4D acceptance hardening — 2026-12-28
+
+- Seed-robustness gate strengthened in commit `4a68057893dd1e9e23ef1e9e4aa3bec39b603db9`: the controlled three-seed matrix now requires all 3 cases to produce valid routes. A 1/3 success can no longer pass the job. The matrix still isolates seed variation by holding map bounds and planning resolution constant.
+- Strict single-seed profile instrumentation added in commit `a14d6c4c90f90d2c5fc422f7a498bbb58aeb4e71`: reports total elapsed time and process memory deltas (heap, external, array buffers and RSS) alongside cumulative route-search expansions. These are measurements only; no arbitrary performance threshold has been introduced before obtaining a clean baseline.
+- The targeted strict run `52405510232` on the earlier source head `d09ff5ed4d4724777f7a9afe3e7fbb4010917251` had passed syntax, full game/app regression and real-browser Cup smoke and was still executing the strict route profile at last inspection. Its completion and diagnostic logs remain unconfirmed.
+- The current branch head includes the two acceptance/profile changes above. No test result is claimed for these commits yet. The route profile run on the earlier head does not validate the newer commits.
+- Vertical grade-change remains a measured-only metric. A vertical-curve/grade-rate acceptance limit and bounded smoothing implementation remain open; a defensible threshold must be derived from design speed and a stated vertical-acceleration envelope, then validated against route samples without relaxing terrain or earthwork constraints.
+- No gameplay route provider has been switched. No production merge or deployment has occurred. Stage 4D remains IN PROGRESS / BLOCKED.
