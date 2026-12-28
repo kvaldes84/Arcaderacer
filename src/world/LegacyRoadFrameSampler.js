@@ -22,7 +22,7 @@ export class LegacyRoadFrameSampler {
       upX: 0, upY: 1, upZ: 0,
       heading: 0, grade: 0, curvature: 0,
       horizontalCurvature: 0, verticalCurvature: 0, spatialCurvature: 0,
-      bankRadians: 0
+      bankRadians: 0, curvatureDerivative: 0, frameMode: 'legacy-planar-bump-jump'
     };
   }
 
@@ -90,7 +90,9 @@ export class LegacyRoadFrameSampler {
     out.horizontalCurvature = curvature;
     out.verticalCurvature = 0;
     out.spatialCurvature = curvature;
+    out.curvatureDerivative = 0;
     out.bankRadians = 0;
+    out.frameMode = 'legacy-planar-bump-jump';
     return out;
   }
 
