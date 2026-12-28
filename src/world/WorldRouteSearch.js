@@ -16,6 +16,24 @@ const OPPOSITE_DIRECTION_INDEX = Object.freeze([7, 6, 5, 4, 3, 2, 1, 0]);
 const MAXIMUM_SHORTCUT_NODE_SPAN = 12;
 const MINIMUM_PORTAL_HEADING_DOT = Math.SQRT1_2; // Maximum 45-degree portal mismatch before blending.
 
+export function calculateWorldRouteTurnPenalty(previousDirectionIndex, nextDirectionIndex, distanceMeters, weight) {
+  if (!Number.isInteger(previousDirectionIndex) || previousDirectionIndex < 0 || previousDirectionIndex >= DIRECTIONS.length ||
+      !Number.isInteger(nextDirectionIndex) || nextDirectionIndex < 0 || nextDirectionIndex >= DIRECTIONS.length) {
+    throw new RangeError('Turn penalty direction indices must reference valid grid directions.');
+  }
+  if (!Number.isFinite(distanceMeters) || distanceMeters < 0 ||
+      !Number.isFinite(weight) || weight < 0 || weight > 2) {
+    throw new RangeError('Turn penalty distance and weight must be finite and non-negative, with weight no greater than two.');
+  }
+  const [previousDx, previousDz] = DIRECTIONS[previousDirectionIndex];
+  const [nextDx, nextDz] = DIRECTIONS[nextDirectionIndex];
+  const directionDot = Math.max(-1, Math.min(1,
+    (previousDx * nextDx + previousDz * nextDz) /
+    (Math.hypot(previousDx, previousDz) * Math.hypot(nextDx, nextDz))
+  ));
+  return distanceMeters * weight * (1 - directionDot);
+}
+
 export class WorldRoutePlanningError extends Error {
   constructor(code, message, details = {}) {
     super(message);
@@ -430,22 +448,34 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
     nodeZ(data, nodeRow(data, start)) - goalZ
   ));
   let expandedNodes = 0;
+  let expandedGridNodes = 0;
+  const expandedGridNodeFlags = new Uint8Array(data.count);
   const directionOffset = routeSeed % DIRECTIONS.length;
-  const turnCostWeight = 0.65;
+  const turnCostWeight = data.config.turnCostWeight;
 
   while (heap.size) {
     const currentState = heap.pop();
     if (closed[currentState]) continue;
     closed[currentState] = 1;
     expandedNodes++;
-    if (expandedNodes > data.config.maximumSearchExpansions) {
-      throw new WorldRoutePlanningError('SEARCH_BUDGET_EXCEEDED',
-        'Geographic corridor search exceeded its configured expansion budget.',
-        { expandedNodes, maximumSearchExpansions: data.config.maximumSearchExpansions });
-    }
     const current = currentState === startState
       ? start
       : Math.floor(currentState / DIRECTIONS.length);
+    if (expandedGridNodeFlags[current] === 0) {
+      expandedGridNodeFlags[current] = 1;
+      expandedGridNodes++;
+    }
+    if (expandedNodes > data.config.maximumSearchExpansions) {
+      throw new WorldRoutePlanningError('SEARCH_BUDGET_EXCEEDED',
+        'Geographic corridor search exceeded its configured heading-state expansion budget.',
+        {
+          expandedNodes,
+          expandedHeadingStates: expandedNodes,
+          expandedGridNodes,
+          maximumSearchExpansions: data.config.maximumSearchExpansions,
+          stateCount
+        });
+    }
     const incomingDirection = currentState === startState
       ? -1
       : currentState % DIRECTIONS.length;
@@ -453,6 +483,8 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       return {
         indices: reconstructPath(parent, currentState, startState, start),
         expandedNodes,
+        expandedHeadingStates: expandedNodes,
+        expandedGridNodes,
         startNode: start,
         endNode: goal
       };
@@ -511,15 +543,9 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       }
       if (edgeState !== 1) continue;
       const distance = moveLength;
-      let turnPenalty = 0;
-      if (incomingDirection >= 0) {
-        const [previousDx, previousDz] = DIRECTIONS[incomingDirection];
-        const previousLength = Math.hypot(previousDx, previousDz);
-        const directionDot = Math.max(-1, Math.min(1,
-          (previousDx * dx + previousDz * dz) / (previousLength * Math.hypot(dx, dz))
-        ));
-        turnPenalty = distance * turnCostWeight * (1 - directionDot);
-      }
+      const turnPenalty = incomingDirection < 0
+        ? 0
+        : calculateWorldRouteTurnPenalty(incomingDirection, directionIndex, distance, turnCostWeight);
       const tentative = gScore[currentState] +
         segmentCost(data, current, next, distance, routeIntent, viaContext) +
         turnPenalty;
@@ -935,7 +961,10 @@ export class WorldRouteSearch {
       metrics: Object.freeze({ ...sampled.metrics, ...aligned.metrics }),
       search: Object.freeze({
         expandedNodes: search.expandedNodes,
+        expandedHeadingStates: search.expandedHeadingStates,
+        expandedGridNodes: search.expandedGridNodes,
         totalExpandedNodes,
+        turnCostWeight,
         gradePenaltyExponent,
         maximumSimplificationSpanMeters: MAXIMUM_SHORTCUT_NODE_SPAN * data.config.planningCellSizeMeters,
         rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts),
