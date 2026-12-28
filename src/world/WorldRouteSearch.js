@@ -972,7 +972,6 @@ export class WorldRouteSearch {
         expandedHeadingStates: search.expandedHeadingStates,
         expandedGridNodes: search.expandedGridNodes,
         totalExpandedNodes,
-        turnCostWeight,
         gradePenaltyExponent,
         maximumSimplificationSpanMeters: MAXIMUM_SHORTCUT_NODE_SPAN * data.config.planningCellSizeMeters,
         rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts),
