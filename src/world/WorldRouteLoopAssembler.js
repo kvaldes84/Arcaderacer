@@ -586,14 +586,30 @@ export function assembleWorldEndlessLoop({ world, config, network, routeSeed } =
   const seed = normalizeWorldSeed(routeSeed ?? network.routeSeed);
   const search = new WorldRouteSearch(world, config);
   const failures = [];
-  const accepted = [];
+  const acceptedCandidateSummaries = [];
+  let selected = null;
   const joinCache = new Map();
+  const compareCandidates = (a, b) =>
+    a.lengthMeters - b.lengthMeters ||
+    a.cycleTieBreakSeed - b.cycleTieBreakSeed;
+
   for (const candidate of network.endlessCycleCandidates) {
     try {
-      accepted.push(assembleCandidate({
+      const assembled = assembleCandidate({
         world, config, network, search, candidate, joinCache,
         routeSeed: deriveWorldSeed(seed, 'route.endless-loop', candidate.order.join('>'))
+      });
+      acceptedCandidateSummaries.push(Object.freeze({
+        regionOrder: assembled.regionOrder,
+        lengthMeters: assembled.lengthMeters,
+        maximumGradeChangePer100m: assembled.metrics.maximumGradeChangePer100m,
+        maximumHorizontalCurvaturePerMeter: assembled.metrics.maximumHorizontalCurvaturePerMeter,
+        selfIntersectionCount: assembled.intersectionAudit.crossingCount
       }));
+      if (!selected || compareCandidates(assembled, selected) < 0) selected = assembled;
+      // Do not retain every fully sampled loop/frame table. The route candidate
+      // summaries are enough for diagnostics; only the best complete candidate
+      // remains live, keeping generation memory bounded.
     } catch (error) {
       failures.push(Object.freeze({
         order: candidate.order,
@@ -603,21 +619,18 @@ export function assembleWorldEndlessLoop({ world, config, network, routeSeed } =
       }));
     }
   }
-  if (!accepted.length) {
+  if (!selected) {
     throw new WorldRoutePlanningError('NO_VALID_ENDLESS_LOOP',
-      'No candidate region order could be assembled into a closed, capacity-valid route-frame loop.',
+      'No candidate region order could be assembled into a closed, capacity-valid, non-intersecting route-frame loop.',
       { failures: Object.freeze(failures) });
   }
-  accepted.sort((a, b) =>
-    a.lengthMeters - b.lengthMeters ||
-    a.cycleTieBreakSeed - b.cycleTieBreakSeed
-  );
-  const selected = accepted[0];
   return Object.freeze({
     ...selected,
     routeSeed: seed,
     candidateCount: network.endlessCycleCandidates.length,
-    acceptedCandidateCount: accepted.length,
+    acceptedCandidateCount: acceptedCandidateSummaries.length,
+    acceptedCandidateSummaries: Object.freeze(acceptedCandidateSummaries),
     rejectedCandidates: Object.freeze(failures)
   });
 }
+
