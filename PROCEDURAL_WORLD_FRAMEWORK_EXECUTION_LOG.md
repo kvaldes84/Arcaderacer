@@ -489,3 +489,32 @@ Stage 4D remains **IN PROGRESS** and is not ready for gameplay integration. Next
 - Standard CI on this commit passed source validation and app/game validation, including syntax checks, regression suite and browser Cup smoke. The route-profile step was skipped in that run because the PR label was not present when that workflow execution evaluated its condition; the profile comparison remains outstanding.
 - No memory improvement is claimed until a repeat profile reports heap, external/array-buffer and RSS measurements against the 385 MB baseline.
 - Curvature investigation confirms that A* has no incoming-heading state or turn cost, simplification uses straight-line shortcuts, and corridor sampling linearly interpolates those vertices. This is a geometry-quality defect, not a terrain-clearance defect. The next correction must address path heading continuity and sampled-curve feasibility together, while preserving portal tangents and all existing terrain, water, earthwork, road-separation and self-intersection constraints.
+
+
+## Stage 4D implementation and standards audit — 2026-12-28
+
+### Scope and architecture review
+- Rechecked the project instruction, design observations, procedural road feature specification, master plan, consumer map, current source and CI profile workflow.
+- The active geographic-world work remains consistent with the accepted long-term direction: geography is authoritative; routes are planned through it; presentation is streamed from stable world coordinates; Cup, Endless and Bump & Jump retain distinct gameplay ownership. No fixed tracks, forks, lap resets or conventional track-selection system are being introduced.
+- The procedural road-pattern catalog remains the local driving-rhythm layer beneath macro geographic routing. Initial gameplay activation remains Cup and Endless only. Bump & Jump road generation, hazards, enemy logic, jump and collision behavior remain excluded and untouched.
+- Stage 4 remains diagnostic and isolated. No Cup/Endless route provider has been switched, and no production deployment or merge is authorized until Stage 4 quality gates and subsequent visual/integration gates are met.
+
+### Verified implementation corrections
+- The avoidance-index cache lifetime correction is present in current source: numeric core caches use a Map; temporary connector-avoidance indexes are WeakMap keys. Memory improvement is not yet established until the current-head profile completes.
+- The current WorldRouteSearch source now uses eight incoming-heading states per grid node plus a dedicated start state. A nonnegative turn penalty is applied during A* expansion. This supersedes the earlier node-only search described in the initial Stage 4D audit. The turn penalty is currently hard-coded at 0.65 and is not yet part of the versioned planner configuration.
+- The heading-aware search does not itself produce a continuous curvature-controlled road. The current pipeline still simplifies via straight line-of-sight shortcuts and emits a piecewise-linear sampled polyline. Terrain and avoidance checks are applied, but curvature continuity and a drivable curvature envelope are not enforced. This remains a blocking defect.
+- The vertical alignment code measures maximumGradeChangePer100m but does not constrain it. No defensible vertical-curve limit has yet been selected or enforced. This remains a blocking quality gap.
+
+### Validation audit
+- Run 52345797330 completed successfully on its then-current source revision. Standard syntax, regression and Chromium Cup smoke steps passed. The Stage 4D profile commands also exited successfully, but their assertions were permissive and did not represent Stage 4 acceptance.
+- Its measured accepted case remained poor quality: 395.9 km loop; selected connectors 21.8–109.5 km; minimum Cup core margin 45.5 m; maximum selected-loop curvature 0.05634 m^-1; maximum raw connector curvature 0.24544 m^-1; grade-change metric 0.258 per 100 m; planning 322.3 s; additional RSS about 291 MB. This run predates the current incoming-heading A* patch and must not be used to claim that patch's performance.
+- The same multi-seed script accepted only 1 of 3 cases. It varied seed, world bounds and planning resolution simultaneously and only asserted acceptedCount >= 1. Its successful exit is diagnostic only and is not a robustness pass.
+- Run 52347547404 targets the current heading-aware source revision. At the time of this entry, syntax, full game/application regression and Chromium Cup smoke steps had passed; its Stage 4D profile step was still running. Its results must be recorded separately when complete.
+
+### Process corrections
+- The master plan's working-branch reference is corrected to architecture/geographic-route-planner.
+- Stage 4D must not be considered passed merely because a profile process exits zero. Diagnostic success, route-quality acceptance, seed robustness and runtime performance are separate results and must be reported separately.
+- Next technical work: complete the current-head profile; implement curvature-aware route fitting with continuous terrain/avoidance/topology revalidation; enforce a justified vertical-curve constraint; establish Cup core safety margin and route-scale/pacing criteria; then run a controlled seed/bounds/resolution matrix. Do not relax geographic, terrain, water, grade, earthwork, capacity or topology constraints to inflate acceptance.
+
+### Status
+Stage 4D remains **IN PROGRESS / BLOCKED**. No live user test is appropriate yet because these routes are not connected to gameplay. No production integration, merge or deployment has occurred.
