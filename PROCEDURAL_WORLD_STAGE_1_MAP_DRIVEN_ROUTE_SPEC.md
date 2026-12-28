@@ -196,7 +196,7 @@ All modes use the same generated map, region data, world-coordinate model, route
 - A heat remains in its selected environment while elimination is active.
 - When RaceDirector resolves the sole winner and emits the authoritative heat-end event, the Cup adapter advances the event to the next heat's selected region through the shared geographic connector.
 - The next heat must not simply load another fixed environment package. The connector is an actual portion of the same map and continuous route.
-- Cup may use selected route sections / entry and exit stations on the shared loop, or a deterministic event-specific continuous route through the same map if required by race pacing. Stage 1 must decide and justify which approach best preserves heat lengths, race balance and seamless travel.
+- Cup uses deterministic event-specific continuous paths assembled from the shared road network. This preserves all 60 possible ordered triples of three distinct selected environments without forcing the event to follow the canonical Endless loop order. The alternate connectors are planner options, not player-choice forks. Each selected region supplies its own continuous heat core; connector travel is excluded from heat marker distance.
 - Preserve the three-heat event, five-racer roster, elimination, rankings, points, tie-breaks, standings and deterministic restart behavior.
 
 ### Bump & Jump
@@ -204,17 +204,15 @@ All modes use the same generated map, region data, world-coordinate model, route
 - Its special road geometry, hazards, enemies, jump and collision rules remain mode-owned.
 - It may select a suitable route section or constrained region; no Cup elimination flow or Endless pacing is imposed.
 
-## 7. Critical Cup design issue to resolve in Stage 1
+## 7. Cup route strategy — decision recorded
 
-The user has highlighted a real conflict: a Cup heat currently stays inside one environment, but the global world must contain connected environments and the shared foundation must support actual geographic travel between them.
+The selected design is a deterministic event-specific route assembled from the same generated world and connected road network used by Endless.
 
-The correct architecture is not to make every mode automatically rotate environments at the same distance or time. It is to make every mode use the same geographic connector and world transition services, while Cup invokes those services from the heat lifecycle.
+A single fixed loop order is not sufficient because Cup selects three distinct environments from five without replacement and the selected order may not match the Endless loop order. Restricting the selection to cyclic order would change the established selection behavior. Instead, the generated region/connector graph must provide a feasible path for every ordered triple of distinct environments (5P3 = 60).
 
-Before implementation, Stage 1 must settle:
-1. Whether each heat is a region-specific section of the same global loop, with connector travel between heat sections after a winner is decided.
-2. Or whether each Cup event receives a deterministic continuous route through the same generated map, with the selected environment as the heat's dominant/core region and the transition stretch at its boundary.
+The planner may route through compatible intermediate regions where no direct connector exists. Those alternatives are internal route-planning choices, not player-choice forks. The active event receives one continuous route with stable segment IDs and no discontinuous handoff.
 
-Compare both against actual Cup race length, marker/elimination timing, results-screen pacing, and the requirement that the winner is already determined before the next geographic transition. Do not change elimination timing to make the map work.
+The player completes each selected environment's qualifying heat core. After the heat ranking screen, the player drives the unscored connector leg to the next core. Heat-local distance and elimination markers begin only at the next core entry. Do not change elimination timing to make the map work.
 
 ## 8. Map and route visualization for development
 
@@ -241,7 +239,7 @@ Stage 1 is not complete until the design specification and test plan include:
 6. Macro route planner and micro road-shape planner responsibilities.
 7. One closed loop traversing all five regions, with explicit connector stretches.
 8. Numeric geometry and terrain closure tolerances.
-9. Cup route strategy decision and event lifecycle diagram.
+9. Recorded Cup route strategy and transfer lifecycle, with route-feasibility tests for all 60 ordered selections.
 10. Endless repeated traversal tests with monotonic station and no seam, teleport or cumulative drift.
 11. Bump & Jump shared-foundation integration boundaries.
 12. Developer top-down map inspection visualization tied to real generated data.
