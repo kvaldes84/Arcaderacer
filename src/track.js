@@ -146,6 +146,11 @@ export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out = {}) {
   return getActiveRoadFrameSampler().pointAt(distance, lateral, vertical, out);
 }
 
+export function setRoadFrameTable(frameTable = null) {
+  sharedRoadFrameSampler.setFrameTable(frameTable);
+  return frameTable;
+}
+
 export function setRoadLoopLength(loopLength = null) {
   sharedRoadFrameSampler.setLoopLength(loopLength);
   return loopLength;
