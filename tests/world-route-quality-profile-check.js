@@ -55,7 +55,7 @@ const report = {
   seam: loop.seam,
   acceptedCycleCount: loop.acceptedCandidateCount,
   rejectedCycleCount: loop.rejectedCandidates.length,
-  maximumGradePenaltyScale: Math.max(...corridorSearches.map(search => search.gradePenaltyScale)),
+  maximumGradePenaltyExponent: Math.max(...corridorSearches.map(search => search.gradePenaltyExponent)),
   totalExpandedNodes: corridorSearches.reduce((sum, search) => sum + search.totalExpandedNodes, 0)
 };
 console.log('world route strict profile: ' + JSON.stringify(report));
