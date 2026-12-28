@@ -653,12 +653,28 @@ export class Track {
   }
 
   setGeographicJourney({ worldPlan, shorelineX, startDistance, endDistance, seed }) {
+    if (!worldPlan || ![shorelineX, startDistance, endDistance, seed].every(Number.isFinite) ||
+        endDistance <= startDistance) {
+      throw new TypeError('Track geographic journey requires a world plan and valid bounds.');
+    }
     this.worldPlan = worldPlan;
-    this.geographicField = new GeographicField({ shorelineX, seed });
+    this.geographicField = new GeographicField({
+      shorelineX, seed, curveAmplitude: 8,
+      recedeStartDistance: startDistance,
+      recedeEndDistance: endDistance + 900,
+      coastRecedeMeters: 520
+    });
     this.geographicJourney = { startDistance, endDistance, shorelineX };
     this.environmentScenery?.setGeographicJourney({
       field: this.geographicField, shorelineX, startDistance, endDistance
     });
+  }
+
+  clearGeographicJourney() {
+    this.worldPlan = null;
+    this.geographicField = null;
+    this.geographicJourney = null;
+    this.environmentScenery?.clearGeographicJourney();
   }
 
   applyGeographicThemeTransition(distance) {
