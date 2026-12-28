@@ -615,7 +615,7 @@ export class WorldRouteSearch {
           throw error;
         }
         rejectedAlignmentAttempts.push(Object.freeze({
-          gradePenaltyScale,
+          gradePenaltyExponent,
           message: error.message,
           details: Object.freeze({ ...(error.details || {}) })
         }));
