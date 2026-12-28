@@ -24,7 +24,7 @@ assert.ok(open.points.every(point =>
   Number.isFinite(point.terrainElevationMeters) &&
   Number.isFinite(point.cutFillMeters)
 ));
-assert.equal(open.metrics.verticalAlignmentMethod, 'terrain-smoothed-grade-limited-v1');
+assert.equal(open.metrics.verticalAlignmentMethod, 'terrain-smoothed-bounded-exceptional-grade-v2');
 
 const closedTerrain = [
   { x: 0, y: 0, z: 0, station: 0 },
