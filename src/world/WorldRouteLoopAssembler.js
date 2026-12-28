@@ -3,6 +3,7 @@ import { fitWorldRoadVerticalAlignment, validateWorldRoadVerticalAlignment } fro
 import { normalizeWorldSeed, deriveWorldSeed } from './WorldSeed.js';
 import { createRouteCapacityReport } from './WorldRoutePlannerContracts.js';
 import { WorldRoutePlanningError, WorldRouteSearch } from './WorldRouteSearch.js';
+import { measureWorldRouteSelfIntersections } from './WorldRouteQualityAudit.js';
 
 function distance2D(a, b) { return Math.hypot(b.x - a.x, b.z - a.z); }
 
@@ -455,6 +456,15 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   const routePoints = Object.freeze(alignedLoop.points.map((point, index) =>
     Object.freeze({ ...point, horizontalStationMeters: point.station, station: spatialStations[index] })
   ));
+  const intersectionAudit = measureWorldRouteSelfIntersections(routePoints, {
+    cellSizeMeters: Math.max(100, Math.min(250, config.planningCellSizeMeters)),
+    closedLoop: true
+  });
+  if (intersectionAudit.crossingCount > 0) {
+    throw new WorldRoutePlanningError('ENDLESS_LOOP_SELF_INTERSECTION',
+      'The candidate Endless route crosses itself in the horizontal world plane; the current world has no grade-separated road structures.',
+      { intersectionAudit });
+  }
   const coreLengthsByRegion = {};
   const coreSections = {};
   for (const regionId of order) {
@@ -554,6 +564,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
       roadLengthMeters: loopLengthMeters
     }),
     seam,
+    intersectionAudit,
     frameTable,
     cycleTieBreakSeed: candidate.tieBreakSeed,
     search: Object.freeze({
