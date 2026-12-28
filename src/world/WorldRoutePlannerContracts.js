@@ -18,6 +18,7 @@ function requirePositive(value, label) {
 
 function validateWorld(world) {
   if (!world || typeof world.worldId !== 'string' || !world.worldId ||
+      !Number.isInteger(world.generatorVersion) || world.generatorVersion < 1 ||
       !Number.isInteger(world.seed) || !Array.isArray(world.regions)) {
     throw new TypeError('Route planning requires a generated world descriptor.');
   }
@@ -25,6 +26,9 @@ function validateWorld(world) {
     throw new TypeError('Route planning requires a normalized unsigned world seed.');
   }
   validateWorldBounds(world.bounds);
+  if (world.worldId !== 'world-v' + world.generatorVersion + '-' + world.seed.toString(16).padStart(8, '0')) {
+    throw new TypeError('Route planning requires a world ID matching its generator version and seed.');
+  }
   const byId = new Map(world.regions.map(region => [region.id, region]));
   if (byId.size !== world.regions.length) throw new TypeError('World region IDs must be unique.');
   for (const id of WORLD_REGION_IDS) {
@@ -71,7 +75,9 @@ function validateHeatRequirement(requirement) {
   }
   const markerProgressionMeters = requirement.markerCount * requirement.markerIntervalMeters;
   const requiredCoreLengthMeters = markerProgressionMeters + requirement.leadInMeters + requirement.runoutMeters;
-  if (Math.abs(requirement.markerProgressionMeters - markerProgressionMeters) > EPSILON ||
+  if (!Number.isFinite(requirement.markerProgressionMeters) ||
+      !Number.isFinite(requirement.requiredCoreLengthMeters) ||
+      Math.abs(requirement.markerProgressionMeters - markerProgressionMeters) > EPSILON ||
       Math.abs(requirement.requiredCoreLengthMeters - requiredCoreLengthMeters) > EPSILON) {
     throw new RangeError('Route planner heat requirement totals do not match its marker and buffer values.');
   }
