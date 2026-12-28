@@ -41,7 +41,8 @@ assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 0, routeSampleSpacingMeters: 10
 }), /planning cell size/);
 assert.throws(() => createWorldRoutePlannerConfig({
-  planningCellSizeMeters: 100, routeSampleSpacingMeters: 250
+  planningCellSizeMeters: 100, routeSampleSpacingMeters: 250,
+  corePortalInsetFraction: 0.55
 }), /cannot exceed the planning cell size/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
