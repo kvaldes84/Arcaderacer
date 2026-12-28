@@ -101,7 +101,7 @@ const loopEnd = loop.sample(loopLength);
 for (const key of [
   'x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ',
   'lateralX', 'lateralY', 'lateralZ', 'upX', 'upY', 'upZ',
-  'heading', 'grade', 'curvature', 'verticalCurvature', 'bankRadians'
+  'heading', 'grade', 'curvature', 'verticalCurvature', 'spatialCurvature', 'bankRadians'
 ]) {
   approx(loopStart[key], loopEnd[key], 1e-7, 'closed-loop seam is continuous for ' + key);
 }
