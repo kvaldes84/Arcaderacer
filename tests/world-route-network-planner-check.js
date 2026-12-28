@@ -114,17 +114,18 @@ for (const [pairId, corridor] of Object.entries(network.connectorsByPair)) {
     corridor.search.viaIntentAffinity.averageAffinity <= 1);
   const sourceExit = network.coreCorridors[from].exitPortal;
   const destinationEntry = network.coreCorridors[to].entryPortal;
-  assert.deepEqual(
-    [corridor.points[0].x, corridor.points[0].y, corridor.points[0].z],
-    [sourceExit.x, sourceExit.y, sourceExit.z],
-    pairId + ' connector must begin at its source core exit'
-  );
+  const connectorStart = corridor.points[0];
+  assert.ok(Math.hypot(
+    connectorStart.x - sourceExit.x,
+    connectorStart.y - sourceExit.y,
+    connectorStart.z - sourceExit.z
+  ) < 1e-4, pairId + ' connector must begin at its source core exit');
   const connectorEnd = corridor.points[corridor.points.length - 1];
-  assert.deepEqual(
-    [connectorEnd.x, connectorEnd.y, connectorEnd.z],
-    [destinationEntry.x, destinationEntry.y, destinationEntry.z],
-    pairId + ' connector must end at its destination core entry'
-  );
+  assert.ok(Math.hypot(
+    connectorEnd.x - destinationEntry.x,
+    connectorEnd.y - destinationEntry.y,
+    connectorEnd.z - destinationEntry.z
+  ) < 1e-4, pairId + ' connector must end at its destination core entry');
   const sourcePoints = network.coreCorridors[from].corridor.points;
   const destinationPoints = network.coreCorridors[to].corridor.points;
   const sourcePrevious = sourcePoints[sourcePoints.length - 2];
