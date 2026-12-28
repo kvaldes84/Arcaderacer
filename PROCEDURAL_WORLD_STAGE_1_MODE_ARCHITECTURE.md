@@ -1,0 +1,103 @@
+# Stage 1 — Mode Architecture Decisions and Acceptance Addendum
+
+**Status:** IN PROGRESS — architecture decisions updated from the user's Endless and Cup requirements.  
+**Applies to:** `PROCEDURAL_WORLD_FRAMEWORK_MASTER_PLAN.md`  
+**No gameplay code is authorized or changed by this document.**
+
+## 1. Global foundation: shared world, shared capabilities, mode-specific route policies
+
+"Global" means that every mode consumes the same generated geographic world, region graph, world-coordinate contract, route-frame provider, terrain/region samplers, and world-streaming/presentation services. There must not be separate environment-transition engines for Cup and Endless.
+
+It does **not** mean every mode must follow the same route, visit regions in the same order, use the same route length, or trigger transitions under the same gameplay conditions. Those are mode policies applied to shared services. This is necessary to preserve Cup elimination and Bump & Jump gameplay while ensuring they are not excluded from the world foundation.
+
+The world model owns what exists and where it exists. A mode adapter owns the route intent and the event/lifecycle rules governing when its route advances.
+
+## 2. Endless — generated closed-loop world route
+
+The user's revised Endless direction supersedes the earlier prohibition on loops as applied to Endless. Endless is to use a generated, continuous **closed-loop road route** through the persistent geographic world, allowing the player to travel indefinitely around the generated world.
+
+Required architecture:
+
+- The generated world contains all required geographic anchors: coastline, city, southern desert, forested mountain and alpine snow region.
+- The Endless route is a single continuous loop through the world and its valid region connections. It must not be a short repeated road segment with scenery swaps.
+- Route station remains monotonically increasing for scoring, distance, traffic, difficulty and gameplay timing. It must never reset at the loop seam.
+- World-space route sampling is periodic over a generated loop length: the end of the route joins the beginning geometrically and geographically, while the simulation's route station continues increasing.
+- Loop closure must be seamless in centerline position, tangent/heading, lateral frame, grade, curvature, road width, surface, roadside infrastructure, terrain and scenery streaming.
+- The loop must have no finish, forced stop, teleport, lap reset or mandatory lap presentation. No lap HUD/scoring mechanic is implied by the word "loop".
+- The loop length and route composition must be selected from gameplay variety, environmental visibility, camera range, browser performance and repetition tolerance; do not choose an arbitrary short circumference.
+- Stable geographic landmarks remain world-anchored. Repeated visits should feel like returning to the same place, not like the map has shifted. Road-pattern, traffic and suitable encounter variation may use a deterministic loop index without moving persistent geography.
+- The system must recover/reconstruct streamed tiles when the player completes repeated circuits without unbounded memory, object growth or cumulative coordinate drift.
+
+Endless acceptance tests must run across multiple complete loop traversals and verify station monotonicity, seam continuity, deterministic reconstruction, scenery identity, no teleport/reset, bounded pools/memory and stable performance.
+
+## 3. Cup — shared world with elimination-gated heat progression
+
+### Verified current Cup behavior
+
+Repository source confirms:
+
+- Cup consists of three heats and five racers (player plus four NPCs).
+- Three distinct environments are selected for a Cup; one fixed environment is assigned to each heat.
+- `Game.beginHeat()` calls `Track.setFixedEnvironment(environmentIndex)` and activates a road-pattern path for that one environment.
+- `RaceDirector` resolves marker eliminations and ends the heat when the elimination rules leave one winner (or the configured final marker resolves).
+- `Game.handleHeatEnd()` records the result; the heat ranking screen is shown; `afterHeatResult()` starts the next heat.
+- The next heat currently changes the fixed environment at heat start. It does not drive through a geographic transition corridor. This is a hard environment change, not a world-space journey.
+- Cup points, full heat rankings and cumulative standings are separate from the heat winner/elimination result and must remain intact.
+
+### Target Cup architecture
+
+- Cup must use the exact same generated world descriptor, geographic region graph, route-frame/coordinate services, terrain samplers, region fields and streaming system as Endless.
+- Cup must not retain a separate fixed-environment rendering or transition implementation as its long-term world architecture.
+- The three-heat structure, five-racer roster, marker-based elimination, sole heat winner, heat ranking screen, points, tie-breaks, cumulative standings and deterministic heat restart behavior remain unchanged unless separately approved.
+- Each heat retains its selected geographic route intent; the existing rule of three distinct environment selections per Cup is retained provisionally.
+- The shared world and region graph provide real geographic continuity between the selected heat regions. A heat-to-heat environment change must be represented by the shared spatial route/world-transition system, not by swapping environment roots or materials.
+- The environment progression is tied to the Cup heat lifecycle, not to an unrelated distance timer. The critical event is the heat being resolved to its sole winner by the elimination system.
+- Cup's deterministic event seed must govern environment selection, heat route intent and route generation so replaying/restarting the same Cup reproduces the same geography and sequence.
+
+### Cup transition timing — one product detail to confirm
+
+Current interpretation of the user's instruction: a Cup heat remains in its selected environment while elimination is active; once the elimination sequence resolves the field to one winner and emits `heatEnd`, the shared world transition system advances the event toward the next heat's selected environment. This is a heat-boundary transition, not a biome change after every individual elimination marker.
+
+The exact presentation window remains unconfirmed: whether the player should experience a short drivable geographic connector after the winner is decided and before the next heat's ranking/countdown flow, or whether the connector is presented as part of the next heat's opening route. Do not implement either timing until this is settled.
+
+Cup acceptance tests must verify the transition trigger is the heat-winner/heatEnd lifecycle event; it must not trigger early at markers that leave multiple racers. It must preserve all current results, points, rankings and restart determinism.
+
+## 4. Bump & Jump — shared foundation without gameplay homogenization
+
+Bump & Jump is also a consumer of the shared world and route-coordinate foundation. Its dedicated road pieces, hazards, enemy field, debris, jump, collision and destruction behavior remain mode-owned. It may use a selected geographic region/route constraint where appropriate. The common foundation must not force Bump & Jump into Cup elimination flow or Endless closed-loop pacing.
+
+## 5. Shared transition contract
+
+A single global geographic transition capability must support different mode triggers and intents:
+
+- Endless: route position along the closed-loop world route determines geographic progression.
+- Cup: heat lifecycle determines when the event advances to the next selected geographic route intent; the actual connector and presentation must remain spatially continuous.
+- Bump & Jump: mode route policy determines its selected geographic scope; no new automatic biome rotation is assumed.
+
+All transitions use the same world fields, region graph, route frame, persistent anchors and streaming services. No mode may implement a parallel environment opacity crossfade as a substitute.
+
+## 6. Stage 1 acceptance additions
+
+Stage 1 is not complete until the architecture specification includes:
+
+1. A formal closed-loop route model for Endless, including periodic world sampling with monotonically increasing route station.
+2. A defined loop-closure algorithm and numerical tolerances for position, heading, frame, grade, curvature, road width and terrain continuity.
+3. A world-region traversal plan proving the loop can pass through all five required geographic identities with plausible connectors.
+4. A Cup event lifecycle diagram from heat start through marker elimination, sole-winner resolution, heat result, transition and next heat start.
+5. An explicit Cup transition timing decision from the user.
+6. Deterministic seed ownership for world generation, Cup environment selection, heat routes, Endless loop generation and repeat traversal variation.
+7. Mode-specific acceptance tests proving that shared geography is global while mode rules remain isolated.
+8. Updated migration and rollback plan for the existing fixed-environment Cup path and distance-rotating Endless path.
+
+## 7. Current source references inspected
+
+- `src/game.js`: Cup environment selection, `beginHeat`, `handleHeatEnd`, `afterHeatResult`, `startEndless`.
+- `src/scoring/CupState.js`: three-heat result aggregation, points and standings.
+- `src/scoring/CupEnvironmentRotation.js`: three distinct environments selected without replacement.
+- `src/race/RaceDirector.js`: marker eliminations, sole-winner resolution and `heatEnd` event.
+- `src/race/RaceSim.js`: racer/traffic simulation state and distance-based simulation.
+- `src/EnvironmentTransitionController.js`: current distance-based environment rotation with fixed-environment bypass.
+- `src/world/WorldPlan.js`: current distance/environment-sequence model; not a global map.
+- `src/track.js`: road geometry, segment recycling and environment theme/transition presentation.
+- `src/camera.js`: camera position/look direction derived from roadX/roadY and station Z.
+
