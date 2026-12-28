@@ -612,7 +612,6 @@ export class Track {
     for (const segment of this.segments) segment.snowOverlay.visible = index === 4 && segment.roadMesh.visible;
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.horizon.position.z = this.distance;
-    this.updateGround();
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
   }
 
@@ -645,7 +644,6 @@ export class Track {
     this.theme = toIndex;
     this.environmentScenery?.setTransition(fromIndex, toIndex, progress, this.distance);
     this.horizon.position.z = this.distance;
-    this.updateGround();
   }
 
   setNextMarker(mile) {
@@ -801,7 +799,6 @@ export class Track {
         segment.detailsInitialized = true;
       }
     }
-    this.updateGround();
     this.horizon.position.z = distance;
     const transition = getEnvironmentTransition(
       distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
@@ -815,6 +812,7 @@ export class Track {
         segment.snowOverlay.material.opacity = 0.86;
       }
     }
+    this.updateGround();
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
