@@ -66,6 +66,14 @@ for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
     assert.equal(root.visible, true, 'incoming environment layer remains after completion');
   }
 }
+scenery.reset(0, 3);
+const incomingSnowCamera = new THREE.PerspectiveCamera();
+incomingSnowCamera.position.set(-11, 8, 920);
+scenery.setTransition(3, 4, 0.5, 100, { camera: incomingSnowCamera });
+assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingSnowCamera.position) < 1e-6,
+  'incoming Snow weather initializes against the live camera');
+scenery.setTransition(3, 4, 1, 1380);
+
 scenery.reset(0, 4);
 const transitionCamera = new THREE.PerspectiveCamera();
 transitionCamera.position.set(17, 9, 1260);
