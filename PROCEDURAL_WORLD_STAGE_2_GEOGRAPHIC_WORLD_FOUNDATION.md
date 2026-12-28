@@ -66,7 +66,7 @@ WorldFieldSampler returns continuous values at any world X/Z coordinate:
 | dominantRegion | Strongest region identity or transition |
 | geologyWeights | Stable order: coastal-sedimentary, alluvial, mountain-igneous, alpine-rock, urban-substrate |
 
-The sampler accepts a caller-owned output object and reuses typed arrays where supplied. It does not allocate Three.js objects or depend on the renderer.
+The sampler accepts a caller-owned output object and reuses typed arrays where supplied. Geology weights use the stable order coastal-sedimentary, alluvial, mountain-igneous, alpine-rock, urban-substrate. It does not allocate Three.js objects or depend on the renderer.
 
 The present fields are first-generation macro geography. Road-specific slope limits, drainage feasibility, cut/fill, visibility and curvature are validated by later route-planning stages, not inferred from roadSuitability alone.
 
@@ -97,9 +97,10 @@ Automated tests cover:
 - Different seeds produce different geographic variation.
 - Domain-separated seed streams remain independent.
 - All five required region identities and stable landmarks exist.
-- Coastline, river and ridge points remain inside the supplied map bounds.
+- Coastline, river and ridge points remain inside the supplied map bounds; the shoreline elevation blends continuously through sea level.
 - Desert is south of the city; city is a lowland; forest belongs to the mountain system; alpine core is higher and colder/snowier.
 - Core elevation ranges agree with GeographicRegionCatalog.
+- Rotated region footprints remain entirely inside world bounds; persistent landmark/river IDs and the domain-separated generation seed manifest are complete and unique.
 - Moisture/aridity, snow, wind, water proximity, slope and road-suitability values remain finite and bounded.
 - Region and transition influences normalize.
 - Geographic adjacency is connected and all 60 ordered Cup triples have a topological path.
