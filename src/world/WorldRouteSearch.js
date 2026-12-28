@@ -487,7 +487,6 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
         );
         edgeState = edgeValid ? 1 : 2;
         edgeValidity[edgeOffset] = edgeState;
-        edgeValidity[next * DIRECTIONS.length + OPPOSITE_DIRECTION_INDEX[directionIndex]] = edgeState;
       }
       if (edgeState !== 1) continue;
       const distance = Math.hypot(nextX - currentX, nextZ - currentZ);
