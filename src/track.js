@@ -458,34 +458,56 @@ export class Track {
   }
 
   buildRoad() {
-    const groundGeometry = new THREE.PlaneGeometry(5000, 5000, 64, 128);
+    // Keep the original low-cost ground surface unchanged for Cup and Bump & Jump.
+    const groundGeometry = new THREE.PlaneGeometry(5000, 5000, 1, 128);
     groundGeometry.rotateX(-Math.PI / 2);
-    const groundColors = new Float32Array(groundGeometry.attributes.position.count * 3);
-    groundColors.fill(1);
-    groundGeometry.setAttribute('color', new THREE.BufferAttribute(groundColors, 3));
-    this.ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({
-      color: 0x419d80, vertexColors: true, roughness: 1, flatShading: true,
-      side: THREE.DoubleSide
-    }));
+    this.ground = new THREE.Mesh(groundGeometry, material(0x419d80));
     this.ground.frustumCulled = false;
     this.groundBaseX = Float32Array.from(
       Array.from({ length: groundGeometry.attributes.position.count }, (_, i) =>
         groundGeometry.attributes.position.getX(i))
     );
-    this.groundBaseZ = Float32Array.from(
-      Array.from({ length: groundGeometry.attributes.position.count }, (_, i) =>
-        groundGeometry.attributes.position.getZ(i))
+    this.scene.add(this.ground);
+
+    // Endless geographic transitions use a separate spatial terrain mesh.
+    // It is hidden outside that feature, so other modes retain their original
+    // vertex count, material and ground-update cost.
+    const geographicGroundGeometry = new THREE.PlaneGeometry(5000, 5000, 64, 128);
+    geographicGroundGeometry.rotateX(-Math.PI / 2);
+    const geographicGroundColors = new Float32Array(
+      geographicGroundGeometry.attributes.position.count * 3
+    );
+    geographicGroundColors.fill(1);
+    geographicGroundGeometry.setAttribute(
+      'color', new THREE.BufferAttribute(geographicGroundColors, 3)
+    );
+    this.geographicGround = new THREE.Mesh(geographicGroundGeometry,
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff, vertexColors: true, roughness: 1,
+        flatShading: true, side: THREE.DoubleSide
+      })
+    );
+    this.geographicGround.name = 'endless-geographic-terrain';
+    this.geographicGround.frustumCulled = false;
+    this.geographicGround.visible = false;
+    this.geographicGroundBaseX = Float32Array.from(
+      Array.from({ length: geographicGroundGeometry.attributes.position.count }, (_, i) =>
+        geographicGroundGeometry.attributes.position.getX(i))
+    );
+    this.geographicGroundBaseZ = Float32Array.from(
+      Array.from({ length: geographicGroundGeometry.attributes.position.count }, (_, i) =>
+        geographicGroundGeometry.attributes.position.getZ(i))
     );
     this.geographicGroundLastDistance = -Infinity;
     this.geographicGroundActive = false;
     this.geographicGroundScratch = {};
     this.geographicGroundPalette = {
-      coast: new THREE.Color(0xb8a57e),
+      coast: new THREE.Color(CONFIG.ENVIRONMENTS[0].ground),
       inland: new THREE.Color(0x89966f),
       foothills: new THREE.Color(0xb39a6c),
       desert: new THREE.Color(CONFIG.ENVIRONMENTS[1].ground)
     };
-    this.scene.add(this.ground);
+    this.scene.add(this.geographicGround);
     this.updateGround();
 
     // Reuse immutable materials and instanced base geometries across segments.
@@ -578,7 +600,12 @@ export class Track {
   updateGround() {
     const terrainBlend = THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
     const terrainActive = this.isForestMountainTerrainActive();
-    this.ground.visible = terrainBlend < 0.999;
+    const geographicActive = !!this.geographicField && !!this.geographicJourney &&
+      this.distance >= this.geographicJourney.startDistance - 900 &&
+      this.distance <= this.geographicJourney.terrainReleaseDistance;
+
+    this.ground.visible = !geographicActive && terrainBlend < 0.999;
+    this.geographicGround.visible = geographicActive && terrainBlend < 0.999;
     const terrainMaterial = this.roadMaterials?.terrain;
     if (terrainMaterial) {
       const transparent = terrainBlend < 0.999;
@@ -599,16 +626,10 @@ export class Track {
       for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
     }
 
-    const positions = this.ground.geometry.attributes.position;
-    const colors = this.ground.geometry.attributes.color;
-    const groundOriginX = roadX(this.distance);
-    const geographicActive = !!this.geographicField && !!this.geographicJourney &&
-      this.distance >= this.geographicJourney.startDistance - 900 &&
-      this.distance <= this.geographicJourney.terrainReleaseDistance;
     if (geographicActive) {
-      // The ground mesh follows the camera, but its terrain is sampled in world
-      // coordinates. Refresh every 8 m: this keeps large landforms stable while
-      // avoiding a full vertex-field evaluation every rendered frame.
+      const positions = this.geographicGround.geometry.attributes.position;
+      const colors = this.geographicGround.geometry.attributes.color;
+      const groundOriginX = roadX(this.distance);
       const refresh = !this.geographicGroundActive ||
         this.distance < this.geographicGroundLastDistance ||
         this.distance - this.geographicGroundLastDistance >= 8;
@@ -616,16 +637,15 @@ export class Track {
         const palette = this.geographicGroundPalette;
         const color = new THREE.Color();
         for (let i = 0; i < positions.count; i++) {
-          const worldZ = this.distance + 500 + this.groundBaseZ[i];
+          const worldZ = this.distance + 500 + this.geographicGroundBaseZ[i];
           const shorelineLocalX = this.geographicField.getShorelineX(worldZ) - groundOriginX;
-          const across = (this.groundBaseX[i] + 2500) / 5000;
+          const across = (this.geographicGroundBaseX[i] + 2500) / 5000;
           const localX = shorelineLocalX + across * (2500 - shorelineLocalX);
           const worldX = groundOriginX + localX;
           const geography = this.geographicField.sample(
             worldX, worldZ, this.geographicGroundScratch
           );
-          const roadCenterX = roadX(worldZ);
-          const lateral = worldX - roadCenterX;
+          const lateral = worldX - roadX(worldZ);
           const hillEnvelope = smoothstep01((Math.abs(lateral) - 18) / 140);
           const noise = THREE.MathUtils.clamp(
             0.56 + Math.sin(worldX * 0.0021 + worldZ * 0.0014) * 0.22 +
@@ -655,44 +675,35 @@ export class Track {
         }
         positions.needsUpdate = true;
         colors.needsUpdate = true;
-        this.ground.geometry.computeVertexNormals();
+        this.geographicGround.geometry.computeVertexNormals();
         this.geographicGroundLastDistance = this.distance;
       }
       this.geographicGroundActive = true;
-      this.ground.material.color.set(0xffffff);
-      this.ground.position.set(groundOriginX, 0, this.distance + 500);
+      this.geographicGround.material.color.set(0xffffff);
+      this.geographicGround.position.set(groundOriginX, 0, this.distance + 500);
       return;
     }
 
     if (this.geographicGroundActive) {
-      for (let i = 0; i < positions.count; i++) {
-        positions.setX(i, this.groundBaseX[i]);
-        colors.setXYZ(i, 1, 1, 1);
-      }
-      positions.needsUpdate = true;
-      colors.needsUpdate = true;
-      this.ground.geometry.computeVertexNormals();
       this.geographicGroundActive = false;
       this.geographicGroundLastDistance = -Infinity;
-      const activeTheme = CONFIG.ENVIRONMENTS[this.theme ?? 0];
-      if (activeTheme?.ground) this.ground.material.color.set(activeTheme.ground);
-      this.groundLastDistance = -Infinity;
-      this.groundLastCoastBlend = Number.NaN;
+      this.geographicGround.visible = false;
     }
 
+    // Original ground update retained for all non-geographic modes.
+    this.ground.visible = terrainBlend < 0.999;
+    const positions = this.ground.geometry.attributes.position;
+    const groundOriginX = roadX(this.distance);
     const coastBlend = THREE.MathUtils.clamp(this.coastGroundBlend || 0, 0, 1);
     const shoreOffset = C.BARRIER_CENTER + C.BARRIER_THICKNESS / 2 + 0.12;
     for (let i = 0; i < positions.count; i++) {
-      const worldZ = this.distance + 500 + this.groundBaseZ[i];
+      const worldZ = this.distance + 500 + positions.getZ(i);
       positions.setY(i, groundY(worldZ));
-      if (coastBlend > 0.001) {
+      if (this.groundBaseX[i] < 0 && coastBlend > 0.001) {
         const yaw = Math.atan2(roadX(worldZ + 3) - roadX(worldZ - 3), 6);
         const coastEdgeX = roadX(worldZ) - Math.cos(yaw) * shoreOffset;
-        const coastEdgeLocalX = coastEdgeX - groundOriginX;
-        const across = (this.groundBaseX[i] + 2500) / 5000;
-        const coastLocalX = coastEdgeLocalX + across * (2500 - coastEdgeLocalX);
         positions.setX(i, THREE.MathUtils.lerp(
-          this.groundBaseX[i], coastLocalX, coastBlend
+          this.groundBaseX[i], coastEdgeX - groundOriginX, coastBlend
         ));
       } else {
         positions.setX(i, this.groundBaseX[i]);
@@ -809,7 +820,7 @@ export class Track {
     this.skyCtx.fillRect(0,0,2,256);
     this.skyTexture.needsUpdate=true;
     this.scene.fog.color.copy(blendColor(from.fog,to.fog));
-    this.ground.material.color.set(0xffffff);
+    this.geographicGround.material.color.set(0xffffff);
     const roadColor=blendColor(from.road,to.road);
     for(const segment of this.segments) segment.roadMesh.material.color.copy(roadColor);
     this.coastGroundBlend=0;
