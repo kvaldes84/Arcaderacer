@@ -151,6 +151,10 @@ for (const testCase of cases) {
         expandedNodes: failure.details?.expandedNodes ?? null,
         maximumSearchExpansions: failure.details?.maximumSearchExpansions ?? null,
         intersectionCount: failure.details?.intersectionAudit?.crossingCount ?? null,
+        intersectionTouchCount: failure.details?.intersectionAudit?.touchCount ?? null,
+        overlapPairCount: failure.details?.intersectionAudit?.overlapPairCount ?? null,
+        overlapLengthMeters: failure.details?.intersectionAudit?.overlapLengthMeters ?? null,
+        conflictCount: failure.details?.intersectionAudit?.conflictCount ?? null,
         intersectionExamples: failure.details?.intersectionAudit?.examples?.slice(0, 5) ?? []
       }))),
       totalElapsedMs: performance.now() - startedAt,
