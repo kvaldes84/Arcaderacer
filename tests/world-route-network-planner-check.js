@@ -52,6 +52,13 @@ assert.equal(
   5,
   'each selected Endless connector must be accounted for as reused or rerouted'
 );
+assert.equal(
+  network.summary.reusedDirectedConnectorCount,
+  Object.entries(network.endlessConnectorsByPair).filter(([pairId, corridor]) =>
+    corridor === network.connectorsByPair[pairId]
+  ).length,
+  'reuse diagnostics must match actual directed connector object reuse'
+);
 assert.equal(network.endlessCycleCandidates.length, 1);
 assert.equal(network.canonicalRegionOrder.length, 5);
 assert.equal(Object.keys(network.endlessConnectorsByPair).length, 5);
