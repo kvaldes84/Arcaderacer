@@ -77,6 +77,7 @@ for (const testCase of cases) {
     maximumExceptionalGrade: 0.12,
     maximumExceptionalGradeDistanceMeters: 120,
     maximumSearchExpansions: 200000,
+    maximumHorizontalCurvaturePerMeter: 0.002,
     minimumRoadSeparationMeters: 35,
     allowBridges: false
   });

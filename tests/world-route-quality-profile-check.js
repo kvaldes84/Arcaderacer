@@ -26,6 +26,7 @@ const config = createWorldRoutePlannerConfig({
   maximumExceptionalGrade: 0.12,
   maximumExceptionalGradeDistanceMeters: 120,
   maximumSearchExpansions: 200000,
+  maximumHorizontalCurvaturePerMeter: 0.002,
   minimumRoadSeparationMeters: 35,
   allowBridges: false
 });
@@ -170,6 +171,7 @@ const report = {
   planningCellSizeMeters: config.planningCellSizeMeters,
   routeSampleSpacingMeters: config.routeSampleSpacingMeters,
   frameSampleSpacingMeters: config.frameSampleSpacingMeters,
+  maximumHorizontalCurvaturePerMeter: config.maximumHorizontalCurvaturePerMeter,
   loopLengthMeters: loop.lengthMeters,
   regionOrder: loop.regionOrder,
   maximumCupTransferLengthMeters: network.summary.maximumCupTransferLengthMeters,

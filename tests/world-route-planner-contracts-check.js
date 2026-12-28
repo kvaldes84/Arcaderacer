@@ -41,7 +41,7 @@ const config = createWorldRoutePlannerConfig({
   allowBridges: false
 });
 assert.equal(config.plannerVersion, 3);
-assert.equal(config.maximumHorizontalCurvaturePerMeter, 0.00068);
+assert.equal(config.maximumHorizontalCurvaturePerMeter, 0.002);
 assert.equal(config.turnCostWeight, 0.2);
 assert.deepEqual(config.heatRequirement, heat);
 assert.throws(() => createWorldRoutePlannerConfig({ ...config, maximumHorizontalCurvaturePerMeter: 0 }), /Maximum horizontal curvature/);

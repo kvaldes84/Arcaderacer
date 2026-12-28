@@ -106,7 +106,7 @@ export function createWorldRoutePlannerConfig({
   maximumExceptionalGrade,
   maximumExceptionalGradeDistanceMeters,
   maximumSearchExpansions,
-  maximumHorizontalCurvaturePerMeter = 0.00068,
+  maximumHorizontalCurvaturePerMeter = 0.002,
   turnCostWeight = 0.2,
   minimumRoadSeparationMeters,
   allowBridges
