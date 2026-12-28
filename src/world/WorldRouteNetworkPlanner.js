@@ -183,16 +183,32 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       const topologyAttempts = [];
       let corridor = null;
       let topologyRejectedExpandedNodes = 0;
-      const selectedConnectorPaths = Object.entries(candidateConnectors).map(([id, selected]) => ({
+      const existingRoutePaths = Object.entries(coreCorridors).map(([regionId, core]) => ({
+        id: 'core:' + regionId,
+        points: core.corridor.points,
+        ...(regionId === to ? {
+          allowStartJoin: {
+            candidatePoint: end,
+            pathDistanceMeters: joinExclusionMeters,
+            candidateRadiusMeters: joinExclusionMeters
+          }
+        } : {}),
+        ...(regionId === from ? {
+          allowEndJoin: {
+            candidatePoint: start,
+            pathDistanceMeters: joinExclusionMeters,
+            candidateRadiusMeters: joinExclusionMeters
+          }
+        } : {})
+      }));
+      existingRoutePaths.push(...Object.entries(candidateConnectors).map(([id, selected]) => ({
         id: 'connector:' + id,
         points: selected.points
-      }));
-      const connectorAvoidanceIndex = selectedConnectorPaths.length
-        ? createWorldRouteAvoidanceIndex(selectedConnectorPaths, {
-            cellSizeMeters: auditCellSizeMeters,
-            minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
-          })
-        : null;
+      })));
+      const connectorAvoidanceIndex = createWorldRouteAvoidanceIndex(existingRoutePaths, {
+        cellSizeMeters: auditCellSizeMeters,
+        minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
+      });
       for (let attempt = 0; attempt < 8; attempt++) {
         const routeSeed = (connectorBaseSeed + attempt) >>> 0;
         try {
