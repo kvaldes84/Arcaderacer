@@ -6,12 +6,6 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const positiveModulo = (value, modulus) => ((value % modulus) + modulus) % modulus;
 
-function normalize3(x, y, z, fallback = [0, 0, 1]) {
-  const length = Math.hypot(x, y, z);
-  if (length <= 1e-12) return fallback;
-  return [x / length, y / length, z / length];
-}
-
 export class RoadFrameSampler {
   constructor(samplePosition, { sampleStep = 2, loopLength = null } = {}) {
     if (typeof samplePosition !== 'function') throw new TypeError('RoadFrameSampler requires a position sampling function.');
@@ -55,7 +49,7 @@ export class RoadFrameSampler {
       ? Math.max(0, distance)
       : positiveModulo(distance, this.loopLength);
     this.samplePosition(providerStation, out);
-    if (![out.x, out.y, out.z].every(Number.isFinite)) {
+    if (!Number.isFinite(out.x) || !Number.isFinite(out.y) || !Number.isFinite(out.z)) {
       throw new TypeError('Route position samples must provide finite world x, y and z coordinates.');
     }
     if (!Number.isFinite(out.bankRadians)) {
@@ -78,8 +72,10 @@ export class RoadFrameSampler {
     const dx = this.after.x - this.before.x;
     const dy = this.after.y - this.before.y;
     const dz = this.after.z - this.before.z;
-    const tangent = normalize3(dx, dy, dz);
-    const tangentX = tangent[0], tangentY = tangent[1], tangentZ = tangent[2];
+    const tangentLength = Math.hypot(dx, dy, dz);
+    const tangentX = tangentLength > 1e-12 ? dx / tangentLength : 0;
+    const tangentY = tangentLength > 1e-12 ? dy / tangentLength : 0;
+    const tangentZ = tangentLength > 1e-12 ? dz / tangentLength : 1;
     const horizontalTangentLength = Math.hypot(tangentX, tangentZ);
     const heading = horizontalTangentLength > 1e-12
       ? Math.atan2(tangentX, tangentZ)
@@ -113,12 +109,18 @@ export class RoadFrameSampler {
     const horizontalCurvature = headingDelta / tangentSpan;
     const verticalCurvature = (gradeAfter - gradeBefore) / tangentSpan;
 
-    const tangentBefore = normalize3(beforeDx, beforeDy, beforeDz, tangent);
-    const tangentAfter = normalize3(afterDx, afterDy, afterDz, tangent);
+    const beforeLength = Math.hypot(beforeDx, beforeDy, beforeDz);
+    const afterLength = Math.hypot(afterDx, afterDy, afterDz);
+    const tangentBeforeX = beforeLength > 1e-12 ? beforeDx / beforeLength : tangentX;
+    const tangentBeforeY = beforeLength > 1e-12 ? beforeDy / beforeLength : tangentY;
+    const tangentBeforeZ = beforeLength > 1e-12 ? beforeDz / beforeLength : tangentZ;
+    const tangentAfterX = afterLength > 1e-12 ? afterDx / afterLength : tangentX;
+    const tangentAfterY = afterLength > 1e-12 ? afterDy / afterLength : tangentY;
+    const tangentAfterZ = afterLength > 1e-12 ? afterDz / afterLength : tangentZ;
     const tangentDot = clamp(
-      tangentBefore[0] * tangentAfter[0] +
-      tangentBefore[1] * tangentAfter[1] +
-      tangentBefore[2] * tangentAfter[2],
+      tangentBeforeX * tangentAfterX +
+      tangentBeforeY * tangentAfterY +
+      tangentBeforeZ * tangentAfterZ,
       -1,
       1
     );
@@ -132,8 +134,12 @@ export class RoadFrameSampler {
     let upX = tangentY * lateralZ - tangentZ * lateralY;
     let upY = tangentZ * lateralX - tangentX * lateralZ;
     let upZ = tangentX * lateralY - tangentY * lateralX;
-    const up = normalize3(upX, upY, upZ, [0, 1, 0]);
-    upX = up[0]; upY = up[1]; upZ = up[2];
+    const upLength = Math.hypot(upX, upY, upZ);
+    if (upLength > 1e-12) {
+      upX /= upLength; upY /= upLength; upZ /= upLength;
+    } else {
+      upX = 0; upY = 1; upZ = 0;
+    }
 
     const bankRadians = this.center.bankRadians;
     const bankCos = Math.cos(bankRadians);
