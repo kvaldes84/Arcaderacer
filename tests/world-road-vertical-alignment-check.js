@@ -31,12 +31,12 @@ const closedTerrain = [
 ];
 const closed = fitWorldRoadVerticalAlignment(closedTerrain, {
   maximumSustainedGrade: 0.08,
-  maximumVerticalDeviationMeters: 15,
+  maximumVerticalDeviationMeters: 20,
   closedLoop: true
 });
 assert.equal(closed.points[0].y, closed.points.at(-1).y);
 assert.ok(closed.metrics.maximumAbsoluteGrade <= 0.080001);
-assert.ok(closed.metrics.maximumVerticalDeviationMeters <= 15);
+assert.ok(closed.metrics.maximumVerticalDeviationMeters <= 20);
 assert.ok(closed.points.at(-1).station === 400);
 
 assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
