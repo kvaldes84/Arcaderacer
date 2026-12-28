@@ -139,6 +139,7 @@ const GROUND_VERTEX_SHADER = [
 const GROUND_FRAGMENT_SHADER = [
   'uniform float uTime;',
   'uniform float uOpacity;',
+  'uniform float uTransitionOpacity;',
   'uniform float uGust;',
   'varying vec2 vUv;',
   'float hash21(vec2 p) {',
@@ -161,7 +162,7 @@ const GROUND_FRAGMENT_SHADER = [
   '  float along = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));',
   '  float breakup = smoothstep(0.24, 0.68, broad * 0.72 + fine * 0.28);',
   '  float wisps = smoothstep(0.38, 0.78, noise2(flowUv * vec2(0.65, 1.9) + 4.1));',
-  '  float alpha = across * along * breakup * (0.42 + wisps * 0.58) * uOpacity;',
+  '  float alpha = across * along * breakup * (0.42 + wisps * 0.58) * uOpacity * uTransitionOpacity;',
   '  if (alpha < 0.008) discard;',
   '  gl_FragColor = vec4(vec3(0.84, 0.91, 0.96), alpha);',
   '  #include <tonemapping_fragment>',
@@ -216,6 +217,7 @@ export class SnowWeatherSystem {
       uniforms: {
         uTime: { value: 0 },
         uOpacity: { value: .18 },
+        uTransitionOpacity: { value: 1 },
         uGust: { value: .25 }
       },
       vertexShader: GROUND_VERTEX_SHADER,
