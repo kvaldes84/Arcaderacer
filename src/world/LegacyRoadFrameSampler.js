@@ -28,7 +28,7 @@ export class LegacyRoadFrameSampler {
 
   readPosition(distance, out) {
     this.samplePosition(Math.max(0, distance), out);
-    if (![out.x, out.y, out.z].every(Number.isFinite)) {
+    if (!Number.isFinite(out.x) || !Number.isFinite(out.y) || !Number.isFinite(out.z)) {
       throw new TypeError('Legacy route samples must provide finite world x, y and z coordinates.');
     }
     return out;
