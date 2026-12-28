@@ -370,6 +370,8 @@ export class Track {
     // A selected environment overrides distance-based rotation for fixed-location modes.
     this.fixedEnvironmentIndex = null;
     this.theme = -1;
+    this.forestTerrainBlend = 0;
+    this.coastGroundBlend = 0;
     this.nextMarkerZ = CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.segments = [];
     this.bumpJumpRoadZones = [];
@@ -383,9 +385,9 @@ export class Track {
         const yaw = Math.atan2(roadX(z + 2) - roadX(z - 2), 4);
         const normalX = Math.cos(yaw);
         const normalZ = -Math.sin(yaw);
-        const terrainActive = this.isForestMountainTerrainActive();
+        const terrainBlend = this.forestTerrainBlend || 0;
         const x = roadX(z) + normalX * lateral;
-        const y = groundY(z) + (terrainActive ? sampleForestTerrainOffset(lateral, z) : 0);
+        const y = groundY(z) + sampleForestTerrainOffset(lateral, z) * terrainBlend;
         const pointZ = z + normalZ * lateral;
         return target ? target.set(x, y, pointZ) : { x, y, z: pointZ };
       },
@@ -499,7 +501,7 @@ export class Track {
   }
 
   isForestMountainTerrainActive() {
-    return this.theme === 2 && (Boolean(getActiveRoadPatternPath()) || Boolean(getBumpJumpMountainPath()));
+    return this.forestTerrainBlend > 0.001 && (Boolean(getActiveRoadPatternPath()) || Boolean(getBumpJumpMountainPath()));
   }
 
   updateForestTerrainSegment(segment) {
@@ -523,31 +525,36 @@ export class Track {
   }
 
   updateGround() {
+    const terrainBlend = THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
     const terrainActive = this.isForestMountainTerrainActive();
-    this.ground.visible = !terrainActive;
+    this.ground.visible = terrainBlend < 0.999;
+    const terrainMaterial = this.roadMaterials?.terrain;
+    if (terrainMaterial) {
+      terrainMaterial.opacity = terrainBlend;
+      terrainMaterial.transparent = terrainBlend < 0.999;
+      terrainMaterial.depthWrite = terrainBlend >= 0.999;
+    }
     if (terrainActive) {
       for (const segment of this.segments) {
         if (segment.terrainGeometryStart !== segment.start) this.updateForestTerrainSegment(segment);
         else segment.terrain.visible = true;
       }
-      return;
+    } else {
+      for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
     }
-    for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
     const positions = this.ground.geometry.attributes.position;
-    const coastActive = this.theme === 0;
+    const coastBlend = THREE.MathUtils.clamp(this.coastGroundBlend || 0, 0, 1);
     const groundOriginX = roadX(this.distance);
     const shoreOffset = C.BARRIER_CENTER + C.BARRIER_THICKNESS / 2 + 0.12;
     for (let i = 0; i < positions.count; i++) {
       const worldZ = this.distance + 500 + positions.getZ(i);
       positions.setY(i, groundY(worldZ));
-      if (this.groundBaseX[i] < 0) {
-        if (coastActive) {
-          const yaw = Math.atan2(roadX(worldZ + 3) - roadX(worldZ - 3), 6);
-          const coastEdgeX = roadX(worldZ) - Math.cos(yaw) * shoreOffset;
-          positions.setX(i, coastEdgeX - groundOriginX);
-        } else {
-          positions.setX(i, this.groundBaseX[i]);
-        }
+      if (this.groundBaseX[i] < 0 && coastBlend > 0.001) {
+        const yaw = Math.atan2(roadX(worldZ + 3) - roadX(worldZ - 3), 6);
+        const coastEdgeX = roadX(worldZ) - Math.cos(yaw) * shoreOffset;
+        positions.setX(i, THREE.MathUtils.lerp(
+          this.groundBaseX[i], coastEdgeX - groundOriginX, coastBlend
+        ));
       } else {
         positions.setX(i, this.groundBaseX[i]);
       }
@@ -590,6 +597,8 @@ export class Track {
     if (index === this.theme) return;
     this.theme = index;
     const theme = CONFIG.ENVIRONMENTS[index];
+    this.forestTerrainBlend = index === 2 ? 1 : 0;
+    this.coastGroundBlend = index === 0 ? 1 : 0;
     this.scene.fog.color.set(theme.fog);
     const gradient = this.skyCtx.createLinearGradient(0, 0, 0, 256);
     gradient.addColorStop(0, theme.sky);
@@ -610,6 +619,8 @@ export class Track {
   applyThemeTransition(fromIndex, toIndex, progress) {
     const from = CONFIG.ENVIRONMENTS[fromIndex];
     const to = CONFIG.ENVIRONMENTS[toIndex];
+    this.forestTerrainBlend = fromIndex === 2 ? 1 - progress : toIndex === 2 ? progress : 0;
+    this.coastGroundBlend = fromIndex === 0 ? 1 - progress : toIndex === 0 ? progress : 0;
     const blendColor = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), progress);
     const sky = blendColor(from.sky, to.sky);
     const horizon = blendColor(from.horizon, to.horizon);
