@@ -201,7 +201,6 @@ const firstCityBlock = city.cityBlocks.props[0];
 const firstCityBlockZ = firstCityBlock.z;
 const citySpacing = scenery.ringLength / city.cityBlocks.props.length;
 const cityRoadPoint = scenery.getRoadPoint(firstCityBlockZ);
-const cityYaw = Math.atan2(cityNext.x - cityPrevious.x, 6);
 const cityNormalX = Math.cos(cityYaw);
 const cityNormalZ = -Math.sin(cityYaw);
 for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
