@@ -131,7 +131,7 @@ const bumpJumpLegacyFrameSampler = new LegacyRoadFrameSampler(sampleRoadPosition
 const ROAD_FRAME_SCRATCH = {};
 const ROAD_POINT_SCRATCH = {};
 
-function isBumpJumpRoadFrameActive() {
+export function isBumpJumpRoadFrameActive() {
   return Boolean(bumpJumpMountainPath.current) || bumpJumpRoadPath.zones.length > 0;
 }
 
