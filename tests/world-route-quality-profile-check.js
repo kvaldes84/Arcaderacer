@@ -80,7 +80,8 @@ try {
       viaIntentAffinity: attempt.candidateGeometry.viaIntentAffinity ?? null,
       start: attempt.candidateGeometry.start ?? null,
       end: attempt.candidateGeometry.end ?? null,
-      selfIntersectionWindows: attempt.candidateGeometry.selfIntersectionWindows ?? []
+      selfIntersectionWindows: attempt.candidateGeometry.selfIntersectionWindows ?? [],
+      pathStageSelfIntersections: attempt.candidateGeometry.pathStageSelfIntersections ?? null
     } : null,
     coreConflicts: (attempt.coreConflicts || []).map(item => ({
       coreId: item.coreId,
