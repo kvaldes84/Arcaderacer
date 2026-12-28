@@ -181,6 +181,10 @@ const initialLakeMatrix = new THREE.Matrix4();
 composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, initialLakeMatrix);
 const initialLakeElements = initialLakeMatrix.elements.slice();
 const initialLakeSlots = composition.lakeSlots.map(slot => [slot.z, slot.generation]);
+const initialBankMatrix = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, initialBankMatrix);
+const initialBankElements = initialBankMatrix.elements.slice();
+const initialBankSlots = composition.bankSlots.map(slot => [slot.z, slot.generation]);
 const initialSlots = Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation]));
 composition.update(250);
@@ -191,6 +195,8 @@ for (const layer of Object.values(composition.layers)) {
 }
 assert.ok(composition.lakeSlots.every(slot => slot.z >= composition.distance - 100),
   'frozen lake panels recycle ahead of the player with a bounded cursor');
+assert.ok(composition.bankSlots.every(slot => slot.z >= composition.distance - 100),
+  'plow-bank segments recycle ahead of the player with a bounded cursor');
 composition.reset(0);
 const repeated = new THREE.Matrix4();
 composition.layers.trees.meshes[0].mesh.getMatrixAt(0, repeated);
@@ -200,6 +206,11 @@ composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, repeatedLake);
 assert.deepEqual(repeatedLake.elements, initialLakeElements,
   'same-distance reset reproduces deterministic frozen lake placement');
 assert.deepEqual(composition.lakeSlots.map(slot => [slot.z, slot.generation]), initialLakeSlots);
+const repeatedBank = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, repeatedBank);
+assert.deepEqual(repeatedBank.elements, initialBankElements,
+  'same-distance reset reproduces deterministic snowbank placement');
+assert.deepEqual(composition.bankSlots.map(slot => [slot.z, slot.generation]), initialBankSlots);
 assert.deepEqual(Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
 
@@ -222,6 +233,8 @@ const beforeAlignment = new THREE.Matrix4();
 alignmentMesh.getMatrixAt(alignmentIndex, beforeAlignment);
 const beforeLakeAlignment = new THREE.Matrix4();
 composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, beforeLakeAlignment);
+const beforeBankAlignment = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, beforeBankAlignment);
 roadOffset += 25;
 composition.refreshRoadAlignment();
 const afterAlignment = new THREE.Matrix4();
@@ -232,6 +245,10 @@ const afterLakeAlignment = new THREE.Matrix4();
 composition.lakeMesh.getMatrixAt(lakeAlignmentIndex, afterLakeAlignment);
 assert.ok(Math.abs(afterLakeAlignment.elements[12] - beforeLakeAlignment.elements[12] - 25) < 1e-4,
   'frozen lake surfaces realign with the changed road path');
+const afterBankAlignment = new THREE.Matrix4();
+composition.bankMesh.getMatrixAt(bankAlignmentIndex, afterBankAlignment);
+assert.ok(Math.abs(afterBankAlignment.elements[12] - beforeBankAlignment.elements[12] - 25) < 1e-4,
+  'plow-created snowbanks realign with the changed road path');
 composition.dispose();
 assert.equal(composition.group.parent, null, 'composition removes its group on disposal');
 
@@ -266,4 +283,4 @@ assert.equal(scenery.desertComposition.group.visible, false);
 scenery.update(180, 4);
 scenery.refreshRoadAlignment();
 scenery.dispose();
-console.log('Snow composition checks passed: five regional profiles, layered instancing, road clearance, grounding, determinism, recycling, horizon depth and lifecycle.');
+console.log('Snow composition checks passed: five regional profiles, scenery and plow-bank instancing, weather pools, road clearance, grounding, determinism, recycling, horizon depth and lifecycle.');
