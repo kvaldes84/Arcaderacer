@@ -265,6 +265,43 @@ function measureViaIntentPolylineAffinity(data, points, context, sampleSpacingMe
   });
 }
 
+function viaIntentShortcutFeasible(data, indices, anchor, candidate, context, start, end) {
+  if (!context) return true;
+  let sourceTotal = 0;
+  let sourceMinimum = Infinity;
+  let sourceCount = 0;
+  for (let index = anchor; index <= candidate; index++) {
+    const affinity = viaAffinityAtNode(data, indices[index], context);
+    sourceTotal += affinity;
+    sourceMinimum = Math.min(sourceMinimum, affinity);
+    sourceCount++;
+  }
+
+  const distance = Math.hypot(end.x - start.x, end.z - start.z);
+  const sampleStep = Math.min(
+    data.config.planningCellSizeMeters * 0.25,
+    data.config.routeSampleSpacingMeters * 0.5
+  );
+  const steps = Math.max(1, Math.ceil(distance / sampleStep));
+  let candidateTotal = 0;
+  let candidateMinimum = Infinity;
+  for (let step = 0; step <= steps; step++) {
+    const t = step / steps;
+    const affinity = viaAffinityAtPoint(
+      data,
+      start.x + (end.x - start.x) * t,
+      start.z + (end.z - start.z) * t,
+      context
+    );
+    candidateTotal += affinity;
+    candidateMinimum = Math.min(candidateMinimum, affinity);
+  }
+  const candidateAverage = candidateTotal / (steps + 1);
+  const sourceAverage = sourceCount ? sourceTotal / sourceCount : 0;
+  return candidateAverage >= sourceAverage - 0.08 &&
+    candidateMinimum >= sourceMinimum - 0.15;
+}
+
 function isNodeValid(data, index, coreIndex = -1) {
   if (index < 0 || index >= data.count || data.traversable[index] === 0) return false;
   return coreIndex < 0 ||
@@ -694,7 +731,7 @@ function verticalAlignmentShortcutFeasible(data, a, b, coreIndex) {
   }
 }
 
-function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent = null, avoidanceIndex = null, maximumShortcutNodeSpan = MAXIMUM_SHORTCUT_NODE_SPAN) {
+function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent = null, avoidanceIndex = null, maximumShortcutNodeSpan = MAXIMUM_SHORTCUT_NODE_SPAN, viaContext = null) {
   if (indices.length <= 2) {
     return indices.map(index => ({
       x: nodeX(data, nodeColumn(data, index)),
@@ -730,7 +767,10 @@ function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent 
         distanceFromStartMeters: rawStations[anchor],
         distanceToGoalMeters: totalRawLength - rawStations[candidate]
       }) ||
-      !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
+      !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex) ||
+      !viaIntentShortcutFeasible(
+        data, indices, anchor, candidate, viaContext, raw[anchor], raw[candidate]
+      )
     )) candidate--;
     simplified.push(raw[candidate]);
     anchor = candidate;
@@ -977,7 +1017,7 @@ export class WorldRouteSearch {
         // curvature transitions. LOS, vertical grade and via-intent checks remain active.
         const simplifiedPath = simplifyPath(
           data, search.indices, coreIndex,
-          normalizedStartTangent, normalizedEndTangent, avoidanceIndex, shortcutNodeSpan
+          normalizedStartTangent, normalizedEndTangent, avoidanceIndex, shortcutNodeSpan, viaContext
         );
 
         try {
