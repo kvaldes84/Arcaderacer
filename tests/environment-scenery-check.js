@@ -218,11 +218,15 @@ for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     Math.abs(family.geometry.boundingBox.min.x),
     Math.abs(family.geometry.boundingBox.max.x)
   ) * scaleX;
-  assert.ok(Math.abs(signedOffset) - lateralExtent >=
-    CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + 0.74,
-    'the complete building footprint clears the sidewalk with its designed service gap');
+  const horizontalLateralLength = Math.hypot(cityRoadPoint.lateralX, cityRoadPoint.lateralZ);
+  const horizontalSignedOffset = dx * cityRoadPoint.lateralX / horizontalLateralLength +
+    dz * cityRoadPoint.lateralZ / horizontalLateralLength;
+  const frontageBase = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2;
+  assert.ok(Math.abs(horizontalSignedOffset) - lateralExtent >=
+    frontageBase * horizontalLateralLength + 0.74,
+    'the complete upright building footprint clears the banked sidewalk with its designed service gap');
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  const buildingOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 3.2 + lateralExtent + 0.75;
+  const buildingOffset = frontageBase + (lateralExtent + 0.75) / horizontalLateralLength;
   const buildingPoint = scenery.getRoadPoint(firstCityBlockZ, (sideIndex === 0 ? -1 : 1) * buildingOffset);
   const cityGroundY = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
   const worldBottom = matrix.elements[13] + family.geometry.boundingBox.min.y * scaleY;
