@@ -19,15 +19,18 @@ jobs:
       - name: Check JavaScript syntax
         run: find src tests electron -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
       - name: Run game and app-shell regression checks
+        id: game_regression
         run: npm test
       - name: Install Playwright Chromium for real-browser smoke testing
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Run real-browser Cup smoke test
+        id: browser_smoke
         run: npm run test:browser
-      - name: Run geographic route quality profiles (Stage 4D)
+      - name: Run geographic route strict quality profile (Stage 4D)
         if: github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles')
-        run: |
-          npm run profile:route-quality
-          npm run profile:route-multiseed
+        run: npm run profile:route-quality
+      - name: Run geographic route multi-seed diagnostics (Stage 4D)
+        if: ${{ always() && github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles') && steps.game_regression.outcome == 'success' && steps.browser_smoke.outcome == 'success' }}
+        run: npm run profile:route-multiseed
