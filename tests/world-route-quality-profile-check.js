@@ -55,7 +55,8 @@ assert.equal(loop.regionOrder.length, 5);
 for (const regionId of ['coast', 'city', 'desert', 'forest', 'snow']) {
   assert.ok(loop.coreSections[regionId].lengthMeters >= config.heatRequirement.requiredCoreLengthMeters);
 }
-assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumSustainedGrade + 1e-6);
+assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
+assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
 assert.ok(Number.isFinite(loop.metrics.maximumGradeChangePer100m));
 for (const entry of Object.values(network.coreCorridors)) {
