@@ -94,74 +94,91 @@ function tangentAtDistance(points, station, blendDistance, frameSpacing) {
 }
 
 function createHermiteBlend(previous, previousStation, next, nextStation, blendDistance, config, search) {
+  const previousLength = previous.points[previous.points.length - 1].station;
   const p0 = pointAtDistance(previous.points, previousStation);
   const p1 = pointAtDistance(next.points, nextStation);
-  const t0 = tangentAtDistance(previous.points, previousStation, blendDistance, config.frameSampleSpacingMeters);
-  const t1 = tangentAtDistance(next.points, nextStation, blendDistance, config.frameSampleSpacingMeters);
-  const chord = distance2D(p0, p1);
-  if (chord < 1e-4) {
-    const tangentDot = t0.x * t1.x + t0.z * t1.z;
-    const elevationDifference = Math.abs((p0.y ?? 0) - (p1.y ?? 0));
-    if (tangentDot >= 0.9961946980917455 && elevationDifference <= 0.01) {
-      return Object.freeze({
-        points: Object.freeze([Object.freeze({ ...p0 })]),
-        lengthMeters: 0,
-        metrics: Object.freeze({
-          minimumWaterClearanceMeters: Math.min(
-            previous.metrics?.minimumWaterClearanceMeters ?? Infinity,
-            next.metrics?.minimumWaterClearanceMeters ?? Infinity
-          ),
-          maximumCurvature: 0,
-          maximumVerticalDeviationMeters: Math.max(
-            Math.abs(p0.cutFillMeters ?? 0),
-            Math.abs(p1.cutFillMeters ?? 0)
-          ),
-          maximumGradeChangePer100m: 0
-        })
-      });
-    }
-    throw new WorldRoutePlanningError('DEGENERATE_JOIN',
-      'Adjacent route corridors share a trimmed position but do not share a compatible tangent and road elevation.',
+  const previousPortal = pointAtDistance(previous.points, previousLength);
+  const nextPortal = pointAtDistance(next.points, 0);
+  if (distance2D(previousPortal, nextPortal) > 0.01 ||
+      Math.abs((previousPortal.y ?? 0) - (nextPortal.y ?? 0)) > 0.01) {
+    throw new WorldRoutePlanningError('PORTAL_PROFILE_DISCONTINUITY',
+      'Core and connector road profiles do not meet at a common portal.',
       {
-        p0: { x: p0.x, y: p0.y, z: p0.z },
-        p1: { x: p1.x, y: p1.y, z: p1.z },
-        chordMeters: chord,
-        tangentDot,
-        elevationDifferenceMeters: elevationDifference
+        previousPortal: { x: previousPortal.x, y: previousPortal.y, z: previousPortal.z },
+        nextPortal: { x: nextPortal.x, y: nextPortal.y, z: nextPortal.z }
       });
   }
-  const tangentScaleBase = Math.max(chord, blendDistance);
+  const portal = {
+    x: (previousPortal.x + nextPortal.x) * 0.5,
+    z: (previousPortal.z + nextPortal.z) * 0.5,
+    y: ((previousPortal.y ?? 0) + (nextPortal.y ?? 0)) * 0.5
+  };
+  const t0 = tangentAtDistance(previous.points, previousStation, blendDistance, config.frameSampleSpacingMeters);
+  const tPreviousPortal = tangentAtDistance(previous.points, previousLength, blendDistance, config.frameSampleSpacingMeters);
+  const tNextPortal = tangentAtDistance(next.points, 0, blendDistance, config.frameSampleSpacingMeters);
+  const t1 = tangentAtDistance(next.points, nextStation, blendDistance, config.frameSampleSpacingMeters);
+  const portalTangentX = tPreviousPortal.x + tNextPortal.x;
+  const portalTangentZ = tPreviousPortal.z + tNextPortal.z;
+  const portalTangentLength = Math.hypot(portalTangentX, portalTangentZ);
+  if (portalTangentLength < 1e-6) {
+    throw new WorldRoutePlanningError('INCOMPATIBLE_PORTAL_HEADINGS',
+      'Adjacent core and connector headings cannot form a forward continuous transition.',
+      { tangentDot: tPreviousPortal.x * tNextPortal.x + tPreviousPortal.z * tNextPortal.z });
+  }
+  const portalTangent = {
+    x: portalTangentX / portalTangentLength,
+    z: portalTangentZ / portalTangentLength
+  };
+  const halfSampleCount = Math.max(3,
+    Math.ceil(blendDistance / config.frameSampleSpacingMeters) + 1);
   const tangentScaleFactors = [0.45, 0.6, 0.75, 0.9];
-  const sampleCount = Math.max(3, Math.ceil((blendDistance * 2) / config.frameSampleSpacingMeters) + 1);
   const accepted = [];
   const failures = [];
 
-  for (const factor of tangentScaleFactors) {
-    const tangentScale = tangentScaleBase * factor;
-    const m0 = { x: t0.x * tangentScale, z: t0.z * tangentScale };
-    const m1 = { x: t1.x * tangentScale, z: t1.z * tangentScale };
-    const curve = [];
+  const appendHermiteSegment = (target, a, b, tangentA, tangentB, factor, sampleCount, profileAt) => {
+    const scale = blendDistance * factor;
+    const m0 = { x: tangentA.x * scale, z: tangentA.z * scale };
+    const m1 = { x: tangentB.x * scale, z: tangentB.z * scale };
     for (let i = 0; i < sampleCount; i++) {
+      if (target.length && i === 0) continue;
       const t = i / (sampleCount - 1);
       const t2 = t * t, t3 = t2 * t;
       const h00 = 2 * t3 - 3 * t2 + 1;
       const h10 = t3 - 2 * t2 + t;
       const h01 = -2 * t3 + 3 * t2;
       const h11 = t3 - t2;
-      curve.push({
-        x: h00 * p0.x + h10 * m0.x + h01 * p1.x + h11 * m1.x,
-        z: h00 * p0.z + h10 * m0.z + h01 * p1.z + h11 * m1.z
+      target.push({
+        x: h00 * a.x + h10 * m0.x + h01 * b.x + h11 * m1.x,
+        z: h00 * a.z + h10 * m0.z + h01 * b.z + h11 * m1.z,
+        y: profileAt(t)
       });
     }
+  };
+
+  for (const factor of tangentScaleFactors) {
+    const curve = [];
+    appendHermiteSegment(curve, p0, portal, t0, portalTangent, factor,
+      halfSampleCount, t => pointAtDistance(previous.points,
+        previousStation + (previousLength - previousStation) * t).y);
+    appendHermiteSegment(curve, portal, p1, portalTangent, t1, factor,
+      halfSampleCount, t => pointAtDistance(next.points, nextStation * t).y);
+
+    let station = 0;
+    const profileCurve = curve.map((point, index) => {
+      if (index > 0) station += distance2D(curve[index - 1], point);
+      return { ...point, station };
+    });
     try {
       const result = search.validatePolyline(curve, {
         sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
       });
-      const aligned = fitWorldRoadVerticalAlignment(result.points, {
+      const preserved = preserveRoadProfile(profileCurve, result.points);
+      const aligned = fitWorldRoadVerticalAlignment(preserved, {
         maximumSustainedGrade: config.maximumSustainedGrade,
         maximumExceptionalGrade: config.maximumExceptionalGrade,
         maximumExceptionalGradeDistanceMeters: config.maximumExceptionalGradeDistanceMeters,
         maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters,
+        targetFromRoadProfile: true,
         startElevationMeters: p0.y,
         endElevationMeters: p1.y
       });
@@ -173,8 +190,10 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
       accepted.push({
         result: roadBlend,
         tangentScaleFactor: factor,
-        minimumWaterClearanceMeters: result.metrics.minimumWaterClearanceMeters,
-        maximumCurvature: result.metrics.maximumCurvature
+        minimumWaterClearanceMeters: roadBlend.metrics.minimumWaterClearanceMeters,
+        maximumVerticalDeviationMeters: roadBlend.metrics.maximumVerticalDeviationMeters,
+        maximumGradeChangePer100m: roadBlend.metrics.maximumGradeChangePer100m,
+        maximumCurvature: roadBlend.metrics.maximumCurvature
       });
     } catch (error) {
       failures.push(Object.freeze({
@@ -188,7 +207,7 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
 
   if (!accepted.length) {
     throw new WorldRoutePlanningError('NO_FEASIBLE_HERMITE_JOIN',
-      'No tested tangent scale produced a geographically feasible core/connector join.',
+      'No tested portal-following spline produced a geographically feasible core/connector join.',
       {
         failures: Object.freeze(failures),
         failureDiagnostics: JSON.stringify(failures),
@@ -196,9 +215,9 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
       });
   }
   accepted.sort((a, b) =>
+    a.maximumGradeChangePer100m - b.maximumGradeChangePer100m ||
+    a.maximumVerticalDeviationMeters - b.maximumVerticalDeviationMeters ||
     b.minimumWaterClearanceMeters - a.minimumWaterClearanceMeters ||
-    a.result.metrics.maximumVerticalDeviationMeters - b.result.metrics.maximumVerticalDeviationMeters ||
-    a.result.metrics.maximumGradeChangePer100m - b.result.metrics.maximumGradeChangePer100m ||
     a.maximumCurvature - b.maximumCurvature ||
     a.result.lengthMeters - b.result.lengthMeters ||
     a.tangentScaleFactor - b.tangentScaleFactor
