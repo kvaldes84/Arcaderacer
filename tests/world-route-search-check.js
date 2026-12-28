@@ -106,6 +106,7 @@ const restrictive = createWorldRoutePlannerConfig({
   planningCellSizeMeters: 500,
   routeSampleSpacingMeters: 250,
   corePortalInsetFraction: 0.55,
+  coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 0,
   minimumLandMask: 0.4,
   minimumRoadSuitability: 0.01,
