@@ -1,4 +1,4 @@
-const ALIGNMENT_METHOD = 'terrain-smoothed-grade-limited-v1';
+const ALIGNMENT_METHOD = 'terrain-smoothed-bounded-exceptional-grade-v2';
 
 function horizontalDistance(a, b) {
   return Math.hypot(b.x - a.x, b.z - a.z);
