@@ -242,6 +242,7 @@ export class DesertComposition {
     this.layers={};
     this.distance=0;
     this.origin=0;
+    this.geographicField=null;
     for(const [name,definition] of Object.entries(LAYERS)) {
       const meshes=definition.variants.map(id=>{
         const entry=make(id);
@@ -263,6 +264,8 @@ export class DesertComposition {
 
   getCompositionProfile(distance) { return sample(Math.max(0,distance-this.origin)); }
 
+  setGeographicField(field) { this.geographicField = field || null; }
+
   choose(weights,value) {
     let pick=value*weights.reduce((sum,weight)=>sum+weight,0);
     for(let i=0;i<weights.length;i++) { pick-=weights[i]; if(pick<=0) return i; }
@@ -282,7 +285,6 @@ export class DesertComposition {
       const side=sideIndex?1:-1;
       const randomSeed=seed+sideIndex*104729;
       const cluster=.62+.52*(Math.sin((slot.z+side*83)*.008+layer.seed*.0001)+1)*.5;
-      const active=hash(randomSeed+11)<density*cluster;
       const variantIndex=this.choose(weights,hash(randomSeed+23));
       const variant=layer.variants[variantIndex];
       const size=variantSize(layer,variant,randomSeed,profile.scale);
@@ -299,6 +301,8 @@ export class DesertComposition {
       const x=Number.isFinite(point.x)?point.x:0;
       const z=Number.isFinite(point.z)?point.z:slot.z;
       const y=(Number.isFinite(point.y)?point.y:0)+.025;
+      const regionWeight=this.geographicField ? this.geographicField.getDesertWeight(x,z) : 1;
+      const active=hash(randomSeed+11)<density*cluster*regionWeight;
       const index=slot.slot*2+sideIndex;
 
       for(let meshIndex=0;meshIndex<layer.meshes.length;meshIndex++) {

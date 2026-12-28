@@ -580,6 +580,7 @@ export class EnvironmentScenery {
     this.distance = 0;
     this.activeIndex = -1;
     this.transitionState = null;
+    this.geographicJourney = null;
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
@@ -1122,6 +1123,20 @@ export class EnvironmentScenery {
     }
   }
 
+  setGeographicJourney({ field, shorelineX, startDistance, endDistance }) {
+    if (!field || typeof field.getDesertWeight !== 'function' ||
+        ![shorelineX, startDistance, endDistance].every(Number.isFinite) ||
+        endDistance <= startDistance) {
+      throw new TypeError('Geographic journey requires a field and valid shoreline/distance bounds.');
+    }
+    this.geographicJourney = { field, shorelineX, startDistance, endDistance };
+    this.desertComposition.setGeographicField(field);
+    this.coastline.anchorX = shorelineX;
+    this.coastline.anchorZ = startDistance;
+    this.coastline.endDistance = endDistance;
+    this.updateCoastline(startDistance, true);
+  }
+
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
     if (nextIndex === this.activeIndex) return;
@@ -1219,7 +1234,14 @@ export class EnvironmentScenery {
         if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
       }
     }
-    if (this.activeIndex === 0) this.updateCoastline(distance);
+    if (this.activeIndex === 0 || this.geographicJourney) this.updateCoastline(distance);
+    if (this.geographicJourney) {
+      const tail = COAST_SEGMENT_LENGTH * 10;
+      const coastVisible = distance <= this.geographicJourney.endDistance + tail;
+      this.coastline.group.visible = coastVisible;
+      this.environments[0].group.visible = coastVisible;
+      this.desertComposition.group.visible = distance >= this.geographicJourney.startDistance - tail;
+    }
     if (this.activeIndex === 1) this.desertComposition.update(distance);
     if (this.activeIndex === 2) this.forestComposition.update(distance);
     if (this.activeIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);

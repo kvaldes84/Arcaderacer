@@ -6,6 +6,7 @@ import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 import { RoadFrameSampler } from './world/RoadFrameSampler.js';
+import { GeographicField } from './world/GeographicField.js';
 const C = CONFIG.ROAD;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
@@ -651,6 +652,39 @@ export class Track {
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
   }
 
+  setGeographicJourney({ worldPlan, shorelineX, startDistance, endDistance, seed }) {
+    this.worldPlan = worldPlan;
+    this.geographicField = new GeographicField({ shorelineX, seed });
+    this.geographicJourney = { startDistance, endDistance, shorelineX };
+    this.environmentScenery?.setGeographicJourney({
+      field: this.geographicField, shorelineX, startDistance, endDistance
+    });
+  }
+
+  applyGeographicThemeTransition(distance) {
+    const sample = this.geographicField.sample(roadX(distance), distance);
+    const blend = sample.desertWeight;
+    const from = CONFIG.ENVIRONMENTS[0];
+    const to = CONFIG.ENVIRONMENTS[1];
+    const blendColor = (a,b) => this.transitionColorA.set(a).lerp(this.transitionColorB.set(b), blend);
+    const sky = blendColor(from.sky, to.sky);
+    const horizon = blendColor(from.horizon, to.horizon);
+    const gradient = this.skyCtx.createLinearGradient(0,0,0,256);
+    gradient.addColorStop(0,sky.getStyle());
+    gradient.addColorStop(0.62,horizon.getStyle());
+    gradient.addColorStop(1,horizon.getStyle());
+    this.skyCtx.fillStyle=gradient;
+    this.skyCtx.fillRect(0,0,2,256);
+    this.skyTexture.needsUpdate=true;
+    this.scene.fog.color.copy(blendColor(from.fog,to.fog));
+    this.ground.material.color.copy(blendColor(from.ground,to.ground));
+    const roadColor=blendColor(from.road,to.road);
+    for(const segment of this.segments) segment.roadMesh.material.color.copy(roadColor);
+    this.coastGroundBlend=0;
+    this.forestTerrainBlend=0;
+    this.theme=0;
+  }
+
   applyThemeTransition(fromIndex, toIndex, progress, weatherMotion = null) {
     const from = CONFIG.ENVIRONMENTS[fromIndex];
     const to = CONFIG.ENVIRONMENTS[toIndex];
@@ -840,13 +874,16 @@ export class Track {
       distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
     );
     const environmentIndex = transition.active ? transition.toIndex : transition.environmentIndex;
-    if (transition.active) {
+    const worldTransition = this.worldPlan?.getTransitionAt(distance);
+    const coastDesertJourney = worldTransition?.active &&
+      worldTransition.profile?.id === 'coast-to-desert' && this.geographicField;
+    if (coastDesertJourney) {
+      this.applyGeographicThemeTransition(distance);
+    } else if (transition.active) {
       this.applyThemeTransition(transition.fromIndex, transition.toIndex, transition.progress, weatherMotion);
     } else {
       this.applyTheme(environmentIndex);
-      for (const segment of this.segments) {
-        segment.snowOverlay.material.opacity = 0.86;
-      }
+      for (const segment of this.segments) segment.snowOverlay.material.opacity = 0.86;
     }
     this.updateGround();
     this.environmentScenery.update(
