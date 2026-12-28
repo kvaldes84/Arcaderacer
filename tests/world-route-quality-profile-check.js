@@ -56,6 +56,7 @@ const report = {
   acceptedCycleCount: loop.acceptedCandidateCount,
   rejectedCycleCount: loop.rejectedCandidates.length,
   maximumGradePenaltyExponent: Math.max(...corridorSearches.map(search => search.gradePenaltyExponent)),
+  maximumSimplificationSpanMeters: Math.max(...corridorSearches.map(search => search.maximumSimplificationSpanMeters)),
   totalExpandedNodes: corridorSearches.reduce((sum, search) => sum + search.totalExpandedNodes, 0)
 };
 console.log('world route strict profile: ' + JSON.stringify(report));
