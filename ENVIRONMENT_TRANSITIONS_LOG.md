@@ -48,3 +48,10 @@ Replace the abrupt three-mile Endless environment switch with a continuous, dist
 - GitHub Pages build and deployment completed successfully for the main commit.
 - Production URL: https://kvaldes84.github.io/ArcadeRacer/
 - Remaining acceptance gate: live visual verification at normal racing speed, especially staged skyline/landscape/roadside timing and the Forest, Coast and Snow transition-specific behavior. Automated tests do not establish visual acceptance.
+
+
+## Visual acceptance status
+
+The original PR #201 implementation was subsequently rejected during live gameplay review. Its staged opacity crossfades still read as separate environment packages being switched, rather than a player traveling through connected geography. The release record above documents the automated release history only; it must not be interpreted as visual acceptance.
+
+This implementation is superseded by the Procedural World & Geographic Continuity work. The replacement is Endless-only initially and will establish persistent geographic coordinates, route/geography coordination, deterministic region profiles, and bounded world streaming. The PR #201 fade-based approach is not the design foundation for the replacement.
