@@ -82,10 +82,10 @@ export class WorldFieldSampler {
     this.bounds = validateWorldBounds(world.bounds);
     this.regionMap = Object.fromEntries(world.regions.map(region => [region.id, region]));
     this.noiseSeeds = Object.freeze({
-      elevation: deriveWorldSeed(world.seed, 'noise.elevation'),
-      detail: deriveWorldSeed(world.seed, 'noise.detail'),
-      climate: deriveWorldSeed(world.seed, 'noise.climate'),
-      geology: deriveWorldSeed(world.seed, 'noise.geology')
+      elevation: world.generationSeeds?.elevation ?? deriveWorldSeed(world.seed, 'noise.elevation'),
+      detail: world.generationSeeds?.detail ?? deriveWorldSeed(world.seed, 'noise.detail'),
+      climate: world.generationSeeds?.climate ?? deriveWorldSeed(world.seed, 'noise.climate'),
+      geology: world.generationSeeds?.geology ?? deriveWorldSeed(world.seed, 'noise.geology')
     });
     this.slopeSampleStep = Math.max(1, Math.min(this.bounds.width, this.bounds.height) / 4096);
   }
