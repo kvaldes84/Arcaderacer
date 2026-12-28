@@ -1194,6 +1194,16 @@ export class EnvironmentScenery {
     if (this.activeIndex === 2) this.forestComposition.update(distance);
     if (this.activeIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
     if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
+
+    // Keep the outgoing dedicated composition alive while it crossfades away.
+    const outgoingIndex = this.transitionState?.fromIndex;
+    if (outgoingIndex !== undefined && outgoingIndex !== this.activeIndex) {
+      if (outgoingIndex === 0) this.updateCoastline(distance);
+      if (outgoingIndex === 1) this.desertComposition.update(distance);
+      if (outgoingIndex === 2) this.forestComposition.update(distance);
+      if (outgoingIndex === 3) this.updateCityBlocks(this.environments[3], distance);
+      if (outgoingIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
+    }
   }
 
   dispose() {
