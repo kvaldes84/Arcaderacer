@@ -105,12 +105,18 @@ export class SnowWeatherSystem {
     this.previousDistance = distance;
     this.origin = distance;
     this.time = 0;
+    const cycle = Math.floor(Math.max(0, distance - this.origin) / PROFILE_CYCLE);
+    this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
     this.streaks.forEach(particle => {
-      particle.zOffset = 24 + hash(particle.index * 17 + Math.floor(distance) + 3) * 520;
+      const seed = particle.index * 17 + Math.floor(distance) + 3;
+      particle.zOffset = 24 + hash(seed) * 520;
+      particle.lateral = -this.direction * (14 + hash(seed + 5) * 10);
       particle.generation = 0;
     });
     this.flakeStates.forEach(particle => {
-      particle.zOffset = 28 + hash(particle.index * 41 + Math.floor(distance) + 13) * 610;
+      const seed = particle.index * 41 + Math.floor(distance) + 13;
+      particle.zOffset = 28 + hash(seed) * 610;
+      particle.lateral = -this.direction * (18 + hash(seed + 5) * 34);
       particle.generation = 0;
     });
     this.update(distance, 0);
