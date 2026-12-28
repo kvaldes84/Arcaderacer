@@ -1,0 +1,253 @@
+import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
+import { getWorldGeographicConnection } from './WorldGeographyGraph.js';
+import { WORLD_REGION_IDS } from './WorldSchema.js';
+
+export const WORLD_ROUTE_PLANNER_VERSION = 1;
+export const CUP_MARKER_COUNT = 5;
+export const CUP_MARKER_INTERVAL_METERS = 1609.34;
+
+const EPSILON = 1e-8;
+
+function requirePositive(value, label) {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new RangeError(label + ' must be positive and finite.');
+  }
+  return value;
+}
+
+function validateWorld(world) {
+  if (!world || typeof world.worldId !== 'string' || !world.worldId ||
+      !Number.isInteger(world.seed) || !Array.isArray(world.regions)) {
+    throw new TypeError('Route planning requires a generated world descriptor.');
+  }
+  const byId = new Map(world.regions.map(region => [region.id, region]));
+  for (const id of WORLD_REGION_IDS) {
+    const region = byId.get(id);
+    if (!region || !Number.isFinite(region.core?.x) || !Number.isFinite(region.core?.z) ||
+        !Number.isFinite(region.footprint?.radiusX) || !Number.isFinite(region.footprint?.radiusZ)) {
+      throw new TypeError('World route planning requires a valid core and footprint for ' + id + '.');
+    }
+  }
+  return byId;
+}
+
+export function createCupHeatRequirement({
+  markerCount = CUP_MARKER_COUNT,
+  markerIntervalMeters = CUP_MARKER_INTERVAL_METERS,
+  leadInMeters = 0,
+  runoutMeters = 0
+} = {}) {
+  if (!Number.isInteger(markerCount) || markerCount < 1) {
+    throw new RangeError('Cup marker count must be a positive integer.');
+  }
+  requirePositive(markerIntervalMeters, 'Cup marker interval');
+  if (!Number.isFinite(leadInMeters) || leadInMeters < 0 ||
+      !Number.isFinite(runoutMeters) || runoutMeters < 0) {
+    throw new RangeError('Cup lead-in and runout must be finite non-negative distances.');
+  }
+  const markerProgressionMeters = markerCount * markerIntervalMeters;
+  return Object.freeze({
+    markerCount,
+    markerIntervalMeters,
+    markerProgressionMeters,
+    leadInMeters,
+    runoutMeters,
+    requiredCoreLengthMeters: markerProgressionMeters + leadInMeters + runoutMeters
+  });
+}
+
+export function createWorldRoutePlannerConfig({
+  planningCellSizeMeters,
+  routeSampleSpacingMeters,
+  heatRequirement = createCupHeatRequirement(),
+  minimumWaterClearanceMeters = 0,
+  minimumRoadSuitability = 0,
+  minimumRegionWeight = 0.5,
+  maximumTerrainSlope = 0.12,
+  maximumSustainedGrade = 0.08,
+  maximumExceptionalGrade = 0.12,
+  maximumExceptionalGradeDistanceMeters = 0,
+  allowBridges = false
+} = {}) {
+  requirePositive(planningCellSizeMeters, 'Route planning cell size');
+  requirePositive(routeSampleSpacingMeters, 'Route sample spacing');
+  if (routeSampleSpacingMeters > planningCellSizeMeters * 2 + EPSILON) {
+    throw new RangeError('Route sample spacing cannot exceed twice the planning cell size.');
+  }
+  if (!heatRequirement || !Number.isFinite(heatRequirement.requiredCoreLengthMeters) ||
+      heatRequirement.requiredCoreLengthMeters <= 0) {
+    throw new TypeError('Route planner requires a valid Cup heat-capacity requirement.');
+  }
+  if (!Number.isFinite(minimumWaterClearanceMeters) || minimumWaterClearanceMeters < 0) {
+    throw new RangeError('Minimum water clearance must be finite and non-negative.');
+  }
+  for (const [value, label] of [
+    [minimumRoadSuitability, 'Minimum road suitability'],
+    [minimumRegionWeight, 'Minimum region weight']
+  ]) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new RangeError(label + ' must be between zero and one.');
+    }
+  }
+  requirePositive(maximumTerrainSlope, 'Maximum terrain slope');
+  requirePositive(maximumSustainedGrade, 'Maximum sustained grade');
+  if (!Number.isFinite(maximumExceptionalGrade) ||
+      maximumExceptionalGrade < maximumSustainedGrade || maximumExceptionalGrade > 1) {
+    throw new RangeError('Maximum exceptional grade must be at least the sustained grade and no greater than one.');
+  }
+  if (!Number.isFinite(maximumExceptionalGradeDistanceMeters) ||
+      maximumExceptionalGradeDistanceMeters < 0) {
+    throw new RangeError('Exceptional-grade distance must be finite and non-negative.');
+  }
+  if (typeof allowBridges !== 'boolean') throw new TypeError('allowBridges must be boolean.');
+  return Object.freeze({
+    plannerVersion: WORLD_ROUTE_PLANNER_VERSION,
+    planningCellSizeMeters,
+    routeSampleSpacingMeters,
+    heatRequirement,
+    minimumWaterClearanceMeters,
+    minimumRoadSuitability,
+    minimumRegionWeight,
+    maximumTerrainSlope,
+    maximumSustainedGrade,
+    maximumExceptionalGrade,
+    maximumExceptionalGradeDistanceMeters,
+    allowBridges
+  });
+}
+
+export function createCupRouteRequest({ world, selectedRegions, eventSeed, heatRequirement } = {}) {
+  validateWorld(world);
+  if (!Array.isArray(selectedRegions) || selectedRegions.length !== 3 ||
+      new Set(selectedRegions).size !== 3 ||
+      selectedRegions.some(id => !WORLD_REGION_IDS.includes(id))) {
+    throw new TypeError('Cup route requests require three distinct registered environment IDs.');
+  }
+  const normalizedSeed = normalizeWorldSeed(eventSeed);
+  const connectors = [];
+  for (let index = 0; index < selectedRegions.length - 1; index++) {
+    const from = selectedRegions[index];
+    const to = selectedRegions[index + 1];
+    const connection = getWorldGeographicConnection(from, to);
+    if (!connection) throw new RangeError('No geographic connector is registered for ' + from + ' to ' + to + '.');
+    connectors.push(Object.freeze({
+      from,
+      to,
+      connectionId: connection.connection.id,
+      direction: connection.direction,
+      intermediateRegions: connection.via
+    }));
+  }
+  return Object.freeze({
+    schemaVersion: 1,
+    plannerVersion: WORLD_ROUTE_PLANNER_VERSION,
+    mode: 'cup',
+    worldId: world.worldId,
+    worldSeed: world.seed >>> 0,
+    eventSeed: normalizedSeed,
+    regionOrder: Object.freeze([...selectedRegions]),
+    connectors: Object.freeze(connectors),
+    heatRequirement: heatRequirement || createCupHeatRequirement()
+  });
+}
+
+function permutations(items) {
+  if (items.length <= 1) return [items];
+  const output = [];
+  for (let i = 0; i < items.length; i++) {
+    const head = items[i];
+    const tail = items.slice(0, i).concat(items.slice(i + 1));
+    for (const rest of permutations(tail)) output.push([head, ...rest]);
+  }
+  return output;
+}
+
+function cycleLength(order, regions) {
+  let total = 0;
+  for (let i = 0; i < order.length; i++) {
+    const a = regions.get(order[i]).core;
+    const b = regions.get(order[(i + 1) % order.length]).core;
+    total += Math.hypot(b.x - a.x, b.z - a.z);
+  }
+  return total;
+}
+
+export function enumerateEndlessCycleCandidates({ world, routeSeed } = {}) {
+  const regions = validateWorld(world);
+  const seed = normalizeWorldSeed(routeSeed ?? world.seed);
+  const anchor = 'coast';
+  const remaining = WORLD_REGION_IDS.filter(id => id !== anchor);
+  const candidates = [];
+  for (const permutation of permutations(remaining)) {
+    // Fixing the coast anchor removes rotational duplicates. Keeping one
+    // orientation removes the equivalent reverse traversal.
+    if (permutation[0] > permutation[permutation.length - 1]) continue;
+    const order = [anchor, ...permutation];
+    const connectors = [];
+    let valid = true;
+    for (let i = 0; i < order.length; i++) {
+      const from = order[i];
+      const to = order[(i + 1) % order.length];
+      const connection = getWorldGeographicConnection(from, to);
+      if (!connection) { valid = false; break; }
+      connectors.push(Object.freeze({
+        from, to,
+        connectionId: connection.connection.id,
+        direction: connection.direction,
+        intermediateRegions: connection.via
+      }));
+    }
+    if (!valid) continue;
+    const geometricLowerBoundMeters = cycleLength(order, regions);
+    const tieBreakSeed = deriveWorldSeed(seed, 'route.endless-cycle-order', order.join('>'));
+    candidates.push(Object.freeze({
+      order: Object.freeze(order),
+      connectors: Object.freeze(connectors),
+      geometricLowerBoundMeters,
+      tieBreakSeed
+    }));
+  }
+  candidates.sort((a, b) =>
+    a.geometricLowerBoundMeters - b.geometricLowerBoundMeters ||
+    a.tieBreakSeed - b.tieBreakSeed
+  );
+  return Object.freeze(candidates);
+}
+
+export function createRouteCapacityReport({
+  requiredCoreLengthMeters,
+  coreLengthsByRegion,
+  connectorLengthsByPair = {}
+} = {}) {
+  requirePositive(requiredCoreLengthMeters, 'Required environment-core length');
+  if (!coreLengthsByRegion || typeof coreLengthsByRegion !== 'object' || Array.isArray(coreLengthsByRegion)) {
+    throw new TypeError('Core route lengths must be supplied by environment ID.');
+  }
+  const coreCapacity = WORLD_REGION_IDS.map(regionId => {
+    const available = coreLengthsByRegion[regionId];
+    if (!Number.isFinite(available) || available < 0) {
+      throw new TypeError('A finite non-negative core route length is required for ' + regionId + '.');
+    }
+    const deficit = Math.max(0, requiredCoreLengthMeters - available);
+    return Object.freeze({
+      regionId,
+      availableLengthMeters: available,
+      requiredLengthMeters: requiredCoreLengthMeters,
+      deficitMeters: deficit,
+      sufficient: deficit <= EPSILON
+    });
+  });
+  const connectorLengths = Object.entries(connectorLengthsByPair).map(([pairId, lengthMeters]) => {
+    if (!Number.isFinite(lengthMeters) || lengthMeters <= 0) {
+      throw new TypeError('Connector length must be positive and finite: ' + pairId + '.');
+    }
+    return Object.freeze({ pairId, lengthMeters });
+  });
+  return Object.freeze({
+    requiredCoreLengthMeters,
+    coreCapacity: Object.freeze(coreCapacity),
+    connectorLengths: Object.freeze(connectorLengths),
+    accepted: coreCapacity.every(entry => entry.sufficient),
+    rejectedRegions: Object.freeze(coreCapacity.filter(entry => !entry.sufficient).map(entry => entry.regionId))
+  });
+}
