@@ -38,20 +38,37 @@ try {
     order: failure.order ?? failure.details?.regionOrder ?? null,
     code: failure.code,
     message: failure.message,
-    intersectionAudit: failure.details?.intersectionAudit ?? null,
+    intersectionAudit: failure.details?.intersectionAudit ? {
+      crossingCount: failure.details.intersectionAudit.crossingCount,
+      touchCount: failure.details.intersectionAudit.touchCount,
+      overlapPairCount: failure.details.intersectionAudit.overlapPairCount,
+      overlapLengthMeters: failure.details.intersectionAudit.overlapLengthMeters,
+      conflictCount: failure.details.intersectionAudit.conflictCount,
+      examples: failure.details.intersectionAudit.examples.slice(0, 5)
+    } : null,
     coreSections: failure.details?.coreSections ?? null,
     connectorSections: failure.details?.connectorSections ?? null
   }));
   const corridorAudits = {
-    cores: Object.fromEntries(Object.entries(network.coreCorridors).map(([id, value]) => [
-      id, measureWorldRouteSelfIntersections(value.corridor.points, { closedLoop: false })
-    ])),
-    connectors: Object.fromEntries(Object.entries(network.connectorsByPair).map(([id, value]) => [
-      id, {
-        audit: measureWorldRouteSelfIntersections(value.points, { closedLoop: false }),
+    cores: Object.fromEntries(Object.entries(network.coreCorridors).map(([id, value]) => {
+      const audit = measureWorldRouteSelfIntersections(value.corridor.points, { closedLoop: false });
+      return [id, {
+        crossingCount: audit.crossingCount,
+        touchCount: audit.touchCount,
+        overlapPairCount: audit.overlapPairCount,
+        conflictCount: audit.conflictCount
+      }];
+    })),
+    connectors: Object.fromEntries(Object.entries(network.connectorsByPair).map(([id, value]) => {
+      const audit = measureWorldRouteSelfIntersections(value.points, { closedLoop: false });
+      return [id, {
+        crossingCount: audit.crossingCount,
+        touchCount: audit.touchCount,
+        overlapPairCount: audit.overlapPairCount,
+        conflictCount: audit.conflictCount,
         viaIntentAffinity: value.search.viaIntentAffinity
-      }
-    ]))
+      }];
+    }))
   };
   console.log('world route strict profile rejected: ' + JSON.stringify({
     code: error.code,
