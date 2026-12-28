@@ -44,6 +44,10 @@ assert.equal(network.summary.endlessCycleCandidateCount, 12);
 assert.equal(network.endlessCycleCandidates.length, 12);
 assert.equal(network.connectorFailures.length, 0);
 assert.equal(Object.keys(network.routePathsByPair).length, 20);
+assert.equal(
+  network.summary.maximumCupTransferLengthMeters,
+  Math.max(...Object.values(network.routePathsByPair).map(path => path.routeLengthMeters))
+);
 assert.ok(network.summary.totalSearchExpandedNodes > 0);
 assert.ok(network.summary.maximumGradePenaltyExponent >= 2 && network.summary.maximumGradePenaltyExponent <= 6);
 assert.ok(network.summary.maximumRoadGrade <= config.maximumExceptionalGrade + 1e-6);
