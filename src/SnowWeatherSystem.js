@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from './config.js';
 
 const GROUND_DRIFT_COUNT = 36;
 const SNOW_DRIFT_SURFACE_TOP_OFFSET = CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 + .018;
