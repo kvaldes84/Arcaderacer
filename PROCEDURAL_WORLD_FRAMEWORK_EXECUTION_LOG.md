@@ -228,6 +228,6 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 
 - Latest source-validation run for commit 9169dc15a8d4936c7dcd9fc34b1dc4fbf1724974 passed JavaScript syntax, local import resolution and headless self-check.
 - The App and game validation workflow for the same commit completed npm install, syntax checks and the full npm test suite successfully, including the expanded world descriptor, region-role, directional connector, seed-manifest, footprint and macro-cell tests.
-- Playwright Chromium installation has completed; the real-browser Cup smoke test is the remaining step in that run.
+- Playwright Chromium installation is still in progress; the real-browser Cup smoke test is pending in that run.
 - The schema constants have been moved into WorldSchema.js to keep generation, sampling, geography and validation decoupled from one another.
 - Geographic mountain connector profiles now distinguish ascent and descent sequences; the validator enforces required region roles and the generated mountain/shoreline relationships.
