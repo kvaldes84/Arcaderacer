@@ -1022,7 +1022,7 @@ export class WorldRouteSearch {
         gradePenaltyExponent,
         maximumSimplificationSpanMeters: MAXIMUM_SHORTCUT_NODE_SPAN * data.config.planningCellSizeMeters,
         rawPathNodeCount: rawPath.length,
-        simplifiedPointCount: simplifiedPath.length,
+        simplifiedPointCount,
         curvatureFitPointCount: geometry.points.length,
         smoothedCornerCount: geometry.smoothedCornerCount,
         generatedCurveSamples: geometry.generatedCurveSamples,
