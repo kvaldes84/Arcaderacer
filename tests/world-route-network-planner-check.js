@@ -70,6 +70,24 @@ for (const [pairId, corridor] of Object.entries(network.connectorsByPair)) {
     [destinationEntry.x, destinationEntry.y, destinationEntry.z],
     pairId + ' connector must end at its destination core entry'
   );
+  const sourcePoints = network.coreCorridors[from].corridor.points;
+  const destinationPoints = network.coreCorridors[to].corridor.points;
+  const sourcePrevious = sourcePoints[sourcePoints.length - 2];
+  const sourceLast = sourcePoints[sourcePoints.length - 1];
+  const destinationFirst = destinationPoints[0];
+  const destinationNext = destinationPoints[1];
+  const connectorFirst = corridor.points[0];
+  const connectorSecond = corridor.points[1];
+  const connectorPrevious = corridor.points[corridor.points.length - 2];
+  const connectorLast = corridor.points[corridor.points.length - 1];
+  const startDot =
+    (connectorSecond.x - connectorFirst.x) * (sourceLast.x - sourcePrevious.x) +
+    (connectorSecond.z - connectorFirst.z) * (sourceLast.z - sourcePrevious.z);
+  const endDot =
+    (connectorLast.x - connectorPrevious.x) * (destinationNext.x - destinationFirst.x) +
+    (connectorLast.z - connectorPrevious.z) * (destinationNext.z - destinationFirst.z);
+  assert.ok(startDot >= -1e-6, pairId + ' connector must not reverse at its source portal');
+  assert.ok(endDot >= -1e-6, pairId + ' connector must approach in the destination core travel direction');
 }
 
 const repeated = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
