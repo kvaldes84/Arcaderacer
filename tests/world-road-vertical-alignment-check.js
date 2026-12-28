@@ -69,6 +69,30 @@ assert.throws(() => fitWorldRoadVerticalAlignment([
   maximumVerticalDeviationMeters: 20
 }), /increasing stations/);
 
+const shortExceptional = fitWorldRoadVerticalAlignment([
+  { x: 0, y: 0, z: 0, station: 0 },
+  { x: 0, y: 10, z: 100, station: 100 }
+], {
+  maximumSustainedGrade: 0.08,
+  maximumExceptionalGrade: 0.12,
+  maximumExceptionalGradeDistanceMeters: 120,
+  maximumVerticalDeviationMeters: 5
+});
+assert.ok(shortExceptional.metrics.maximumAbsoluteGrade <= 0.12 + 1e-6);
+assert.ok(shortExceptional.metrics.maximumAbsoluteGrade > 0.08);
+assert.equal(shortExceptional.metrics.maximumExceptionalGradeRunMeters, 100);
+
+assert.throws(() => fitWorldRoadVerticalAlignment([
+  { x: 0, y: 0, z: 0, station: 0 },
+  { x: 0, y: 10, z: 100, station: 100 },
+  { x: 0, y: 20, z: 200, station: 200 }
+], {
+  maximumSustainedGrade: 0.08,
+  maximumExceptionalGrade: 0.12,
+  maximumExceptionalGradeDistanceMeters: 120,
+  maximumVerticalDeviationMeters: 5
+}), /exceptional-grade run distance/);
+
 const repeated = fitWorldRoadVerticalAlignment(openTerrain, {
   maximumSustainedGrade: 0.08,
   maximumExceptionalGrade: 0.12,
