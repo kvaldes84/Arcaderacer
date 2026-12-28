@@ -117,12 +117,17 @@ export class SnowWeatherSystem {
       const seed = particle.index * 17 + Math.floor(distance) + 3;
       particle.zOffset = 24 + hash(seed) * 520;
       particle.lateral = -this.direction * (14 + hash(seed + 5) * 10);
+      particle.length = 3.5 + hash(particle.index * 23 + 7) * 6;
+      particle.thickness = .48 + hash(particle.index * 31 + 11) * .92;
       particle.generation = 0;
     });
     this.flakeStates.forEach(particle => {
       const seed = particle.index * 41 + Math.floor(distance) + 13;
       particle.zOffset = 28 + hash(seed) * 610;
       particle.lateral = -this.direction * (18 + hash(seed + 5) * 34);
+      particle.baseHeight = .45 + hash(particle.index * 47 + 19) * 9.5;
+      particle.height = particle.baseHeight;
+      particle.drift = .65 + hash(particle.index * 53 + 29) * .9;
       particle.generation = 0;
     });
     this.update(distance, 0);
