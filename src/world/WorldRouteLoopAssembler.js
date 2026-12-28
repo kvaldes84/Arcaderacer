@@ -460,9 +460,9 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     cellSizeMeters: Math.max(100, Math.min(250, config.planningCellSizeMeters)),
     closedLoop: true
   });
-  if (intersectionAudit.crossingCount > 0) {
+  if (intersectionAudit.conflictCount > 0) {
     throw new WorldRoutePlanningError('ENDLESS_LOOP_SELF_INTERSECTION',
-      'The candidate Endless route crosses itself in the horizontal world plane; the current world has no grade-separated road structures.',
+      'The candidate Endless route crosses or overlaps itself in the horizontal world plane; the current world has no grade-separated road structures.',
       { intersectionAudit });
   }
   const coreLengthsByRegion = {};
