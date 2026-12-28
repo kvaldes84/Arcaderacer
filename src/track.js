@@ -129,7 +129,6 @@ export function sampleRoadPosition(distance, out = {}) {
 const sharedRoadFrameSampler = new RoadFrameSampler(sampleRoadPosition);
 const bumpJumpLegacyFrameSampler = new LegacyRoadFrameSampler(sampleRoadPosition);
 const ROAD_FRAME_SCRATCH = {};
-const ROAD_POINT_SCRATCH = {};
 
 export function isBumpJumpRoadFrameActive() {
   return Boolean(bumpJumpMountainPath.current) || bumpJumpRoadPath.zones.length > 0;
@@ -143,7 +142,7 @@ export function sampleRoadFrame(distance, out) {
   return getActiveRoadFrameSampler().sample(distance, out);
 }
 
-export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out = ROAD_POINT_SCRATCH) {
+export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out = {}) {
   return getActiveRoadFrameSampler().pointAt(distance, lateral, vertical, out);
 }
 
