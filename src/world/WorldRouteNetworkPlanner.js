@@ -555,6 +555,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           if (error.code === 'NO_FEASIBLE_CORRIDOR' || error.code === 'SEARCH_BUDGET_EXCEEDED') break;
         }
       }
+      }
       if (!corridorReused) {
         cycleExpandedNodes += corridor?.search.totalExpandedNodes || topologyRejectedExpandedNodes;
       }
