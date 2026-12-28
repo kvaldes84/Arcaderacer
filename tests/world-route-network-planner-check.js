@@ -86,8 +86,18 @@ for (const [pairId, corridor] of Object.entries(network.connectorsByPair)) {
   const endDot =
     (connectorLast.x - connectorPrevious.x) * (destinationNext.x - destinationFirst.x) +
     (connectorLast.z - connectorPrevious.z) * (destinationNext.z - destinationFirst.z);
-  assert.ok(startDot >= -1e-6, pairId + ' connector must not reverse at its source portal');
-  assert.ok(endDot >= -1e-6, pairId + ' connector must approach in the destination core travel direction');
+  const startHeadingDot = startDot / (
+    Math.hypot(connectorSecond.x - connectorFirst.x, connectorSecond.z - connectorFirst.z) *
+    Math.hypot(sourceLast.x - sourcePrevious.x, sourceLast.z - sourcePrevious.z)
+  );
+  const endHeadingDot = endDot / (
+    Math.hypot(connectorLast.x - connectorPrevious.x, connectorLast.z - connectorPrevious.z) *
+    Math.hypot(destinationNext.x - destinationFirst.x, destinationNext.z - destinationFirst.z)
+  );
+  assert.ok(startHeadingDot >= Math.SQRT1_2 - 1e-6,
+    pairId + ' connector source heading mismatch must not exceed 45 degrees');
+  assert.ok(endHeadingDot >= Math.SQRT1_2 - 1e-6,
+    pairId + ' connector destination heading mismatch must not exceed 45 degrees');
 }
 
 const repeated = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
