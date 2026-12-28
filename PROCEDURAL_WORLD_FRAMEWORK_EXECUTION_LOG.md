@@ -46,10 +46,24 @@ The approved direction is a geography-first procedural world framework shared by
 - Reconcile the prior road-pattern specification's mode-exclusion language with the new approved requirement that all modes use the shared world framework, while preserving Bump & Jump gameplay isolation.
 
 ## Stage 1 — Target architecture and acceptance specification
-### Deliverables
-- PROCEDURAL_WORLD_FRAMEWORK_MASTER_PLAN.md (target architecture, principles, staged plan and global acceptance criteria).
-- This execution ledger.
-- Next: complete consumer inventory, architecture dependency map, migration/rollback plan, performance budget and test matrix before any new world-generation implementation.
+### Verified mode findings (repository source)
+- Cup has three heats and five racers. Three distinct environments are selected for a Cup; each heat sets one fixed environment and activates a road-pattern path for that environment.
+- `RaceDirector` resolves marker eliminations and emits `heatEnd` when the elimination sequence leaves one winner (or the configured final marker resolves). `Game.handleHeatEnd()` records the result, then the heat-ranking flow leads to `afterHeatResult()` and the next heat.
+- Cup currently changes its fixed environment at the next heat start; it does not drive a geographic connector between heat environments.
+- Cup points, full rankings, tie-breaks and cumulative standings are owned by `CupState` and must remain intact.
+- Endless currently rotates its five environments on a distance timer, with 640m transition distance, and is not a route around a generated map.
+- The user has now specified that Endless should use a generated road-track loop through the world that can be traveled indefinitely. This supersedes the earlier no-loop constraint for Endless. Route station must remain monotonic; the spatial route closes seamlessly; no lap reset or finish is implied.
+- The global foundation is shared world/geography/region/route-frame/streaming capability. Mode adapters provide route intent and lifecycle triggers; this is not a separate environment system per mode.
+
+### Stage 1 design documents updated
+- `PROCEDURAL_WORLD_FRAMEWORK_MASTER_PLAN.md` revised for the Endless closed-loop route and Cup heat-boundary geographic progression.
+- `PROCEDURAL_WORLD_STAGE_1_MODE_ARCHITECTURE.md` added with the verified Cup lifecycle, Endless loop contract, shared transition contract and acceptance additions.
+
+### Remaining Stage 1 work
+- Complete the full consumer inventory and coordinate dependency map across track, road geometry, player/NPC, traffic, camera, pickups/effects, collision, terrain/scenery/weather, and all mode lifecycle paths.
+- Define closed-loop geometry/terrain seam tolerances, minimum route variety requirements and performance budgets.
+- Define Cup transition presentation timing. Current interpretation is that the heat stays in one selected region during elimination and the shared geographic transition advances after `heatEnd` establishes the sole winner. The user must clarify whether the connector is driven after the winner is decided before the next heat flow, or presented as the next heat's opening route.
+- Complete seed ownership, migration/rollback plan, and automated/browser/live acceptance matrix before any new world-generation implementation.
 
 ## Mandatory stage gates
 See the master plan for all Stage 0–8 objectives and acceptance criteria. No stage may be skipped or marked complete without evidence. Live visual acceptance is a separate required gate; no merge/deploy before it.
