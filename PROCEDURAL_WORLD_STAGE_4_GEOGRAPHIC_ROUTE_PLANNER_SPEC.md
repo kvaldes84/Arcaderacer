@@ -1,6 +1,6 @@
 # Stage 4 — Geographic Macro Route Planner Specification
 
-**Status:** IN PROGRESS — Stage 4A route contracts and capacity primitives implemented on `architecture/geographic-route-planner`, based on Stage 3 integration commit `dc8371c4718f78f3ae16e4d5d55c3495c6816025`. Stage 4B spatial corridor search has not started.  
+**Status:** IN PROGRESS — Stage 4A contracts and Stage 4B spatial core/connector network implementation are in place on `architecture/geographic-route-planner`, based on Stage 3 integration commit `dc8371c4718f78f3ae16e4d5d55c3495c6816025`. Current-head automated validation is running; Stage 4C loop assembly remains.  
 **Scope:** Convert the deterministic Stage 2 geographic descriptor into a validated, deterministic road-corridor network and a canonical Endless loop. This stage produces route data only; it does not activate a new route in Cup or Endless gameplay.
 
 ## 1. Verified starting architecture
@@ -73,7 +73,7 @@ The path search must:
 
 Intermediate region catalog entries are ecological/landform intent. Until Stage 5 creates richer spatial region fields and terrain presentation, the route planner must not claim that a catalog name is a separately generated polygon. Instead it records both the intended intermediate sequence and the actual sampled continuous field profile along the corridor.
 
-Use an explicit planning resolution supplied by planner configuration. It is not a render-tile dimension and must not be treated as one. Profile alternative resolutions against route quality, generation time and memory before selecting any production default.
+Use an explicit planning resolution supplied by planner configuration. It is not a render-tile dimension and must not be treated as one. Stage 4B's network regression currently uses a 1,000 m planning cell and 500 m output sample on a 120 km × 120 km fixture only; these values are test inputs, not production defaults. Profile alternative resolutions against route quality, generation time and memory before selecting any production default.
 
 ## 5. Region-core road capacity
 
@@ -98,7 +98,7 @@ Planner configuration must expose versioned, explicit limits for:
 
 Current design targets of roughly 6–8% sustained grade and 10–12% short exceptional grade remain provisional. The planner must report actual values and reject violations according to the active configuration. Do not silently promote provisional targets into universal engineering facts.
 
-Curvature speed/radius limits remain provisional until current speed profiles, camera framing and steering response have been profiled. Stage 4 may measure and report curvature distributions, but must not lock an arbitrary minimum radius.
+Curvature speed/radius limits remain provisional until current speed profiles, camera framing and steering response have been profiled. Stage 4 may measure and report curvature distributions, but must not lock an arbitrary minimum radius. The current corridor search reports curvature but does not yet reject by a minimum-radius rule.
 
 ## 7. Determinism and failure policy
 
@@ -133,16 +133,21 @@ Road-free visible geography, tile counts, LOD, active object counts, GPU cost an
 - [x] Add deterministic enumeration of the 12 unique five-region Hamiltonian cycle orders (rotation/reverse duplicates removed); geometric distance is only a lower-bound ranking, not a feasibility claim.
 - [x] Add validation of all 60 ordered Cup triples against the directed geographic connector graph.
 - [x] Add core-capacity report with per-region deficits and explicit rejection.
-- [ ] Complete CI validation for the Stage 4A contract tests.
-- [ ] Extend contracts to route section, connector geometry, network identity and structured rejection diagnostics.
+- [x] Complete CI validation for route contract, all 60 Cup triple, cycle enumeration and capacity tests.
+- [x] Add structured route corridor errors and versioned network identity.
 - Test explicit bounds, five-core capacity, ordered Cup triples and rejection of undersized worlds.
 - Do not yet activate generated routes.
 
 ### Stage 4B — Spatial connector and core path search
-- Build deterministic traversability/cost field and spatial path search.
-- Generate core corridors and directed connectors.
-- Smooth paths without violating terrain/grade/water/region constraints.
-- Validate length, field profile, slope, grade, bounds, intersections and deterministic replay.
+- [x] Build deterministic traversability/cost grid from land mask, road suitability, slope, roughness, water clearance and region influence fields.
+- [x] Implement deterministic A* with seeded tie ordering, diagonal corner-cut prevention, elevation/climate intent preferences and a hard search-expansion budget.
+- [x] Simplify and resample paths only where continuous field revalidation confirms feasibility.
+- [x] Generate five continuous region-core corridors with deterministic entry/exit portals.
+- [x] Generate all 20 directed connectors and record their intermediate-region intent plus actual sampled elevation, climate, region and road-quality profiles.
+- [x] Reject insufficient Cup core capacity before connector generation; reject any missing/infeasible directed connector rather than returning a partial network.
+- [x] Test full network capacity on an explicit 120 km × 120 km fixture and verify a deliberately undersized fixture is rejected. These are test bounds/resolution only, not production selections.
+- [ ] Complete current-head Source and App/browser CI confirmation.
+- [ ] Add further multi-seed route-quality, intersection and generation-cost profiling.
 
 ### Stage 4C — Endless loop assembly and route-frame integration
 - Select a valid deterministic cycle through all five core corridors.
