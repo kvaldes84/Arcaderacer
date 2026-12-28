@@ -11,14 +11,14 @@ function distance2D(a, b) {
   return Math.hypot(b.x - a.x, b.z - a.z);
 }
 
-function chaikin(points) {
+function chaikin(points, cutFraction = 0.4) {
   const result = [points[0]];
   for (let index = 1; index < points.length; index++) {
     const a = points[index - 1];
     const b = points[index];
     result.push(
-      { x: a.x * 0.75 + b.x * 0.25, z: a.z * 0.75 + b.z * 0.25 },
-      { x: a.x * 0.25 + b.x * 0.75, z: a.z * 0.25 + b.z * 0.75 }
+      { x: a.x * (1 - cutFraction) + b.x * cutFraction, z: a.z * (1 - cutFraction) + b.z * cutFraction },
+      { x: a.x * cutFraction + b.x * (1 - cutFraction), z: a.z * cutFraction + b.z * (1 - cutFraction) }
     );
   }
   result.push(points[points.length - 1]);
@@ -108,7 +108,7 @@ export function fitCurvatureBoundedPolyline(points, {
   let smoothingIterations = 0;
   let generatedCurveSamples = 0;
 
-  for (let iteration = 0; iteration <= 7; iteration++) {
+  for (let iteration = 0; iteration <= 8; iteration++) {
     const sampled = resampleByDistance(candidate, sampleSpacingMeters);
     const metrics = measurePolylineCurvature(sampled);
     if (metrics.maximum <= maximumCurvaturePerMeter * 0.985) {
@@ -118,7 +118,7 @@ export function fitCurvatureBoundedPolyline(points, {
       generatedCurveSamples = sampled.length;
       break;
     }
-    if (iteration === 7 || candidate.length * 2 > 32768) break;
+    if (iteration === 8 || candidate.length * 2 > 32768) break;
     candidate = chaikin(candidate);
   }
 
@@ -132,7 +132,7 @@ export function fitCurvatureBoundedPolyline(points, {
         maximumCurvaturePerMeter: metrics.maximum,
         limitPerMeter: maximumCurvaturePerMeter,
         maximumTurnAngleRadians: metrics.maximumTurnAngleRadians,
-        smoothingIterations: 7,
+        smoothingIterations: 8,
         sourcePointCount: source.length,
         smoothedPointCount: candidate.length
       }
