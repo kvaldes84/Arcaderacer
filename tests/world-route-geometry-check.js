@@ -48,6 +48,12 @@ const broadTurn = fitCurvatureBoundedPolyline([
 ], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 });
 assert.ok(broadTurn.maximumCurvaturePerMeter <= limit * 1.015);
 
+const rightTurn = fitCurvatureBoundedPolyline([
+  { x: 0, z: 0 }, { x: 5000, z: 0 }, { x: 5000, z: -5000 }
+], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 10 });
+assert.ok(rightTurn.maximumCurvaturePerMeter <= limit * 1.015);
+assert.ok(rightTurn.points.at(-1).z < 0, 'right-hand turns retain their signed orientation');
+
 const multiTurn = fitCurvatureBoundedPolyline([
   { x: 0, z: 0 }, { x: 5000, z: 0 },
   { x: 5000, z: 5000 }, { x: 10000, z: 5000 }

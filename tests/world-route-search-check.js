@@ -68,6 +68,14 @@ assert.equal(corridor.points.length, corridor.search.outputSampleCount);
 assert.equal(corridor.search.turnCostWeight, config.turnCostWeight);
 assert.equal(corridor.search.expandedHeadingStates, corridor.search.expandedNodes);
 assert.ok(corridor.search.expandedGridNodes <= corridor.search.expandedHeadingStates);
+assert.ok(corridor.search.viaIntentAffinity);
+assert.ok(corridor.search.searchedViaIntentAffinity);
+assert.ok(Number.isFinite(corridor.search.viaIntentAffinity.averageAffinity));
+assert.ok(corridor.search.viaIntentAffinity.averageAffinity >=
+  corridor.search.searchedViaIntentAffinity.averageAffinity - 0.08,
+  'fitted geometry preserves the A* route’s geographic via-region affinity');
+assert.ok(corridor.search.maximumSimplificationSpanMeters > 0);
+assert.ok(corridor.search.maximumSimplificationSpanMeters <= config.planningCellSizeMeters * 48);
 assert.ok(corridor.points.length > 2);
 assert.ok(corridor.metrics.maximumCurvature <= config.maximumHorizontalCurvaturePerMeter * 1.05);
 const sampledHorizontalLengthMeters = corridor.points.slice(1).reduce((sum, point, index) => {
