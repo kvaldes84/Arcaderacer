@@ -1,0 +1,42 @@
+# Endless Environment Transitions
+
+## Product intent
+Replace the abrupt three-mile Endless environment switch with a continuous, distance-driven world transition. The player remains in control; no title cards, camera cuts, loading pauses, or gameplay interruptions are introduced.
+
+## Locked scope
+- Endless mode only.
+- Preserve the existing environment order: Coast, Desert, Forest, City, Snow.
+- Preserve the existing three-mile environment span.
+- Reuse the road-pattern engine's 640 m pre-boundary / 640 m post-boundary blend corridor (1,280 m total).
+- Cup retains one fixed environment per heat.
+- Bump & Jump retains its selected fixed environment and specialized road/hazard systems.
+- No changes to physics, traffic, scoring, road-pattern definitions, hazards, or mode rules.
+
+## Transition architecture
+- `src/EnvironmentTransitionController.js` computes a deterministic transition state from race distance, environment count and optional fixed-environment selection.
+- The controller handles wraparound (Snow to Coast), clamps negative distance to the start of the run, and validates invalid inputs.
+- `Track` blends sky, horizon, fog, ground and road colors. Snow road coating fades with Snow's transition weight.
+- Forest mountain terrain and Coast ground alignment use continuous blend weights rather than binary activation.
+- `EnvironmentScenery` keeps the outgoing and incoming environment roots visible together and applies reversible material opacity. The incoming environment owns procedural recycling. Dedicated outgoing compositions continue updating during the handoff; fixed pools cover the full corridor without unbounded allocation.
+- Custom Snow weather shaders expose transition opacity so airborne flakes and ground drift fade with the Snow composition.
+- On completion, outgoing roots are hidden and material transparency/depth-write settings are restored. Reset clears transition state.
+
+## Performance and safety constraints
+- No per-frame object creation for transition content.
+- No duplicated environment package allocation at transition start; existing environment pools are reused.
+- No changes to road geometry generation or vehicle simulation.
+- Existing composition pools remain bounded. The outgoing roadside prop transforms are retained for the 1,280 m corridor; dedicated recycling compositions and Coastline/City systems continue updating.
+- Standard material fades temporarily disable depth writing to allow both environments to blend. Material state is saved and restored after transition.
+- No external assets or paid dependencies.
+
+## Automated validation
+- `tests/environment-transition-controller-check.js`: transition boundaries, smoothstep endpoints/midpoint, wraparound, fixed-environment behavior and invalid inputs.
+- `tests/environment-transition-scenery-check.js`: outgoing/incoming layer visibility, opacity, depth-write restoration, cleanup, reset, all five directed environment handoffs, and Snow shader opacity.
+- Both checks are included in the main `npm test` script.
+- Browser smoke validation remains required to confirm the integrated Endless experience and shader stability.
+
+## Acceptance gates
+1. Source and full regression suites pass.
+2. Real-browser desktop and mobile smoke tests pass without shader errors or console exceptions.
+3. Live Endless visual verification confirms transitions read as changing geography rather than a graphics crossfade; verify Coast→Desert, Desert→Forest, Forest→City, City→Snow and Snow→Coast at normal racing speed.
+4. Confirm Cup and Bump & Jump remain visually and functionally unchanged.
