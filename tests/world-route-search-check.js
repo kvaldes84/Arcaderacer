@@ -41,6 +41,9 @@ const summary = search.getGridSummary();
 assert.ok(summary.nodeCount > 10000);
 assert.ok(summary.traversableNodeCount > 0);
 assert.equal(summary.planningCellSizeMeters, 500);
+assert.ok(summary.coarseGridNodeCount > 0);
+assert.ok(summary.coarseGridNodeCount < summary.nodeCount);
+assert.equal(summary.coarsePlanningCellSizeMeters, 1000);
 
 const coast = world.regions.find(region => region.id === 'coast');
 const city = world.regions.find(region => region.id === 'city');
@@ -67,6 +70,11 @@ assert.ok(Number.isFinite(corridor.metrics.maximumMoisture));
 assert.equal(corridor.points.length, corridor.search.outputSampleCount);
 assert.equal(corridor.search.turnCostWeight, config.turnCostWeight);
 assert.equal(corridor.search.expandedHeadingStates, corridor.search.expandedNodes);
+assert.equal(corridor.search.searchStrategy, 'hierarchical');
+assert.ok(corridor.search.coarseExpandedNodes > 0);
+assert.ok(corridor.search.corridorHalfWidthMeters > 0);
+assert.ok(corridor.search.totalExpandedNodes >=
+  corridor.search.coarseExpandedNodes + corridor.search.expandedNodes);
 assert.ok(corridor.search.expandedGridNodes <= corridor.search.expandedHeadingStates);
 assert.ok(Number.isInteger(corridor.search.curvatureFeasibilityRejectedTransitions));
 assert.ok(corridor.search.viaIntentAffinity);
