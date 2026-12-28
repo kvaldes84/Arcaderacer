@@ -118,6 +118,10 @@ assert.deepEqual(getMacroCellBounds(address, bounds, 256), {
   minX: -20000, maxX: -19744, minZ: -24744, maxZ: -24488, width: 256, height: 256
 });
 assert.equal(getMacroCellBounds({ column: 999, row: 999 }, bounds, 256), null);
+const edgeAddress = getMacroCellAddress(bounds.maxX, bounds.maxZ, bounds, 256);
+const edgeBounds = getMacroCellBounds(edgeAddress, bounds, 256);
+assert.equal(edgeBounds.maxX, bounds.maxX, 'maximum world boundary belongs to the final macro cell');
+assert.equal(edgeBounds.maxZ, bounds.maxZ, 'maximum world boundary belongs to the final macro cell');
 assert.deepEqual(getMacroCellAddress(-20001, -25001, bounds, 256), { column: -1, row: -1 });
 assert.throws(() => getMacroCellAddress(0, 0, bounds, 0), RangeError);
 assert.throws(() => validateWorldBounds({ minX: 1, maxX: 1, minZ: 0, maxZ: 1 }), RangeError);
