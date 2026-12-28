@@ -89,7 +89,7 @@ Coastal beach vegetation was also moved from road-relative placement to the same
 - The first run of the new journey test exposed only a test-tolerance issue caused by Float32 instance-matrix storage at large world coordinates. The tolerance was corrected to 0.01 m; the complete suite then passed.
 - A further isolation audit found that the high-resolution terrain mesh must not replace the shared base ground in other modes. The implementation now uses a dedicated Endless-only mesh and restores the original ground path immediately on release; the browser test verifies the original ground remains at its baseline vertex count and visibility outside the geographic journey.
 
-Stage 3 implementation is ready for the required live visual verification. PR #203 remains draft and unmerged. No production deployment has been performed. The prompter must verify the actual driving experience before this stage can be accepted.
+Stage 3 was rejected during live visual verification on 2026-12-27. PR #203 remains draft and unmerged. No production deployment has been performed. The live result did not meet the geographic-turn or transition-continuity acceptance criteria; see the corrective audit below.
 
 
 Coast → Desert vertical slice. Must include a world-anchored coastline, route intent that moves inland, continuous terrain/ground/vegetation/geology fields, persistent distant landmarks and bounded streaming. Stop for live visual verification after the complete journey is playable.
@@ -109,3 +109,30 @@ Test multiple cycles, deterministic replay, object recycling, stable identities,
 ## Stage 7 — Integration, regression and release
 
 Run full source and browser validation. Verify Cup and Bump & Jump isolation. Merge and deploy through GitHub Pages only after all automated gates pass. User live verification remains mandatory for visual acceptance.
+
+
+## Stage 3 live-test rejection and corrective architecture (2026-12-27)
+
+The prompter verified the preview and rejected the result for two visible defects:
+1. Fade-out/fade-in environment transitions remain visible; the handoff does not read as one continuously traversed world.
+2. The road shifts laterally away from the coast instead of making a true 90-degree turn inland.
+
+Repository inspection on the tested PR head confirmed the design mismatch:
+- `RoadPatternEngine.samplePosition()` still returns `z = route station`; `routeOffsetAt` only adds a scalar to X. It cannot rotate the route heading or produce a 90-degree turn.
+- The ordinary pattern engine caps its local heading at 0.18 radians. A geographic 90-degree turn cannot be represented as an ordinary road-pattern offset.
+- `Track` road and snow mesh generation, segment placement, roadside hardware, and multiple gameplay render positions still assume world Z equals route station.
+- `EnvironmentTransitionController` and `EnvironmentScenery.setTransition()` retain the legacy opacity crossfade path. Existing tests validate that generic crossfade, but do not assert the required Coast → Desert live journey is free from it.
+- `RoadFrameSampler` already derives a tangent and lateral normal from world-space positions, but only EnvironmentScenery's road-point resolver uses the frame. It is not yet the authoritative frame for the road mesh, player, camera and traffic rendering.
+
+Conclusion: the previous 180 m lateral shift is not a road turn. Stage 3 is not accepted and must not be merged or deployed.
+
+Corrective implementation direction:
+- Introduce an Endless-only parametric geographic centerline that returns world X/Z and heading from route station. Coast → Desert must execute a smooth, sustained 90-degree inland turn with bounded curvature and continuous tangent/position at entry and exit.
+- Preserve route station and lateral position as simulation coordinates. Convert them through one authoritative road-frame transform for rendering; do not alter vehicle handling or collision rules to create the visual turn.
+- Make the road surface, snow overlay, shoulders, edge markings, barriers, posts, scenery, player, traffic, NPCs, pickups, effects and chase camera consume the same world-space road frame. Add explicit tests for world position, tangent, normal, road width and alignment across the turn.
+- Keep the existing straight-Z provider as the default for Cup and Bump & Jump. The geographic provider must be enabled only in Endless and must be cleared on mode changes and resets.
+- Replace the targeted geographic transition's package opacity crossfade with spatially authored world composition. The coastline, terrain and destination formations must coexist in world space and pass naturally relative to the moving camera. Do not use material opacity to conceal the environment swap. Retain legacy transition behavior only where not yet replaced, but do not allow it to run during the Coast → Desert corridor.
+- Add a real-browser assertion or instrumentation test proving the Coast → Desert path does not invoke the generic crossfade and that the route heading changes by 90 degrees while all road-attached objects remain aligned.
+- Keep PR #203 unmerged; implement the correction on `fix/coast-desert-true-geographic-turn`, then request a new live visual verification before acceptance.
+
+No code or production deployment has been performed for this correction yet.
