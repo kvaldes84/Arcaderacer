@@ -29,8 +29,9 @@ export class RoadFrameSampler {
       upX: 0, upY: 1, upZ: 0,
       heading: 0, grade: 0, curvature: 0,
       horizontalCurvature: 0, verticalCurvature: 0, spatialCurvature: 0,
-      bankRadians: 0
+      bankRadians: 0, curvatureDerivative: 0, frameMode: 'gravity-aligned-legacy-compatibility'
     };
+    if (frameTable) this.setFrameTable(frameTable);
   }
 
   setFrameTable(frameTable = null) {
