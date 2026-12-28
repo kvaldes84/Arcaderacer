@@ -378,16 +378,15 @@ export class Track {
     this.buildRoad();
     this.environmentScenery = new EnvironmentScenery(
       scene,
-      (z, lateral = 0) => {
+      (z, lateral = 0, target = null) => {
         const yaw = Math.atan2(roadX(z + 2) - roadX(z - 2), 4);
         const normalX = Math.cos(yaw);
         const normalZ = -Math.sin(yaw);
         const terrainActive = this.isForestMountainTerrainActive();
-        return {
-          x: roadX(z) + normalX * lateral,
-          y: groundY(z) + (terrainActive ? sampleForestTerrainOffset(lateral, z) : 0),
-          z: z + normalZ * lateral
-        };
+        const x = roadX(z) + normalX * lateral;
+        const y = groundY(z) + (terrainActive ? sampleForestTerrainOffset(lateral, z) : 0);
+        const pointZ = z + normalZ * lateral;
+        return target ? target.set(x, y, pointZ) : { x, y, z: pointZ };
       },
       this.horizon
     );
