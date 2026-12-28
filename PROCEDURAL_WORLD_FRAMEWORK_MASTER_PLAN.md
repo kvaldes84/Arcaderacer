@@ -366,4 +366,4 @@ Key decisions:
 - Map extent is derived from the spatial route/network footprint plus the union of camera-visible off-road geography, LOD and prefetch margins. No fixed map-width/circumference ratio is used.
 - Initial loop seam tolerances and tile profiling methodology are specified. Tile size, content budgets, map width, loop circumference and road curvature radius remain unapproved pending generator feasibility and actual renderer/device measurements.
 
-Stage 1 remains IN PROGRESS. The additional consumer audit and final acceptance matrix still require completion; no gameplay implementation has started.
+Stage 1 remains IN PROGRESS for final consistency review and confirmation of a safe non-production preview path. The source consumer sweep, test dependency audit, route-network/Cup decisions, capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are now documented. Tile dimensions, content budgets, map width, loop circumference and curvature radius remain deliberately unapproved until generator feasibility and actual renderer/device measurements. No gameplay implementation has started.
