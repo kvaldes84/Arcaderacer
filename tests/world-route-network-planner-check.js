@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
 import { planWorldRouteNetwork } from '../src/world/WorldRouteNetworkPlanner.js';
+import { assembleWorldEndlessLoop } from '../src/world/WorldRouteLoopAssembler.js';
 import { resolveWorldCupRoutePath, resolveWorldRouteTransferPath } from '../src/world/WorldRoutePathResolver.js';
 
 const bounds = Object.freeze({ minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 });
@@ -136,6 +137,49 @@ for (const a of Object.keys(network.coreCorridors)) {
   }
 }
 assert.equal(orderedCupTriples, 60);
+
+const loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: 90210 });
+assert.equal(loop.worldId, world.worldId);
+assert.equal(loop.schemaVersion, 1);
+assert.equal(loop.regionOrder.length, 5);
+assert.equal(new Set(loop.regionOrder).size, 5);
+assert.equal(loop.capacityReport.accepted, true);
+assert.equal(loop.intersectionAudit.conflictCount, 0);
+assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
+assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
+assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
+assert.equal(loop.candidateCount, network.summary.endlessCycleCandidateCount);
+assert.equal(loop.attemptedCandidateCount, network.summary.attemptedEndlessCycleCandidateCount);
+assert.equal(loop.assemblyCandidateCount, network.endlessCycleCandidates.length);
+assert.equal(loop.acceptedCandidateCount + loop.rejectedCandidates.length, loop.assemblyCandidateCount);
+assert.ok(loop.lengthMeters > 50000);
+assert.ok(loop.metrics.roadLengthMeters >= loop.metrics.horizontalLengthMeters);
+assert.equal(loop.points[0].station, 0);
+assert.equal(loop.points.at(-1).station, loop.lengthMeters);
+assert.ok(Math.abs(loop.lengthMeters - loop.metrics.roadLengthMeters) <= 1e-6);
+assert.ok(loop.points.every((point, index) => index === 0 || point.station > loop.points[index - 1].station));
+assert.ok(loop.points.length > 100);
+assert.ok(loop.seam.positionErrorMeters <= 0.01);
+assert.ok(loop.seam.tangentAngleRadians <= 0.0008726646259971648);
+assert.ok(loop.seam.lateralAngleRadians <= 0.0008726646259971648);
+assert.equal(loop.frameTable.frameMode, 'rotation-minimizing-parallel-transport');
+for (const regionId of loop.regionOrder) {
+  assert.ok(loop.coreSections[regionId].lengthMeters >= config.heatRequirement.requiredCoreLengthMeters);
+}
+assert.ok(loop.points.every(point =>
+  point.slope <= config.maximumTerrainSlope &&
+  point.roadSuitability >= config.minimumRoadSuitability &&
+  Number.isFinite(point.terrainElevationMeters) &&
+  Number.isFinite(point.cutFillMeters)
+));
+const repeatedLoop = assembleWorldEndlessLoop({ world, config, network, routeSeed: 90210 });
+assert.equal(repeatedLoop.routeId, loop.routeId);
+assert.equal(repeatedLoop.lengthMeters, loop.lengthMeters);
+assert.deepEqual(repeatedLoop.regionOrder, loop.regionOrder);
+assert.deepEqual(repeatedLoop.seam, loop.seam);
+assert.throws(() => assembleWorldEndlessLoop({
+  world: { ...world, worldId: 'other-world' }, config, network
+}), /complete route network/);
 
 assert.deepEqual(network.canonicalRegionOrder, network.endlessCycleCandidates[0].order);
 for (const [pairId, corridor] of Object.entries(network.endlessConnectorsByPair)) {
