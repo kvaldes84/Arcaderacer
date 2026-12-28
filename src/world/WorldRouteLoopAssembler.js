@@ -61,28 +61,62 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
     throw new WorldRoutePlanningError('DEGENERATE_JOIN',
       'Adjacent route corridors collapse to the same trimmed point.');
   }
-  const tangentScale = Math.max(chord, blendDistance) * 0.75;
-  const m0 = { x: t0.x * tangentScale, z: t0.z * tangentScale };
-  const m1 = { x: t1.x * tangentScale, z: t1.z * tangentScale };
+  const tangentScaleBase = Math.max(chord, blendDistance);
+  const tangentScaleFactors = [0.45, 0.6, 0.75, 0.9];
   const sampleCount = Math.max(3, Math.ceil((blendDistance * 2) / config.frameSampleSpacingMeters) + 1);
-  const curve = [];
-  for (let i = 0; i < sampleCount; i++) {
-    const t = i / (sampleCount - 1);
-    const t2 = t * t, t3 = t2 * t;
-    const h00 = 2 * t3 - 3 * t2 + 1;
-    const h10 = t3 - 2 * t2 + t;
-    const h01 = -2 * t3 + 3 * t2;
-    const h11 = t3 - t2;
-    curve.push({
-      x: h00 * p0.x + h10 * m0.x + h01 * p1.x + h11 * m1.x,
-      z: h00 * p0.z + h10 * m0.z + h01 * p1.z + h11 * m1.z
-    });
-  }
-  return search.validatePolyline(curve, {
-    sampleSpacingMeters: config.frameSampleSpacingMeters
-  });
-}
+  const accepted = [];
+  const failures = [];
 
+  for (const factor of tangentScaleFactors) {
+    const tangentScale = tangentScaleBase * factor;
+    const m0 = { x: t0.x * tangentScale, z: t0.z * tangentScale };
+    const m1 = { x: t1.x * tangentScale, z: t1.z * tangentScale };
+    const curve = [];
+    for (let i = 0; i < sampleCount; i++) {
+      const t = i / (sampleCount - 1);
+      const t2 = t * t, t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1;
+      const h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2;
+      const h11 = t3 - t2;
+      curve.push({
+        x: h00 * p0.x + h10 * m0.x + h01 * p1.x + h11 * m1.x,
+        z: h00 * p0.z + h10 * m0.z + h01 * p1.z + h11 * m1.z
+      });
+    }
+    try {
+      const result = search.validatePolyline(curve, {
+        sampleSpacingMeters: config.frameSampleSpacingMeters
+      });
+      accepted.push({
+        result,
+        tangentScaleFactor: factor,
+        minimumWaterClearanceMeters: result.metrics.minimumWaterClearanceMeters,
+        maximumCurvature: result.metrics.maximumCurvature
+      });
+    } catch (error) {
+      failures.push(Object.freeze({
+        tangentScaleFactor: factor,
+        code: error.code || 'JOIN_GEOGRAPHY_REJECTED',
+        message: error.message,
+        details: Object.freeze({ ...(error.details || {}) })
+      }));
+    }
+  }
+
+  if (!accepted.length) {
+    throw new WorldRoutePlanningError('NO_FEASIBLE_HERMITE_JOIN',
+      'No tested tangent scale produced a geographically feasible core/connector join.',
+      { failures: Object.freeze(failures), blendDistanceMeters: blendDistance });
+  }
+  accepted.sort((a, b) =>
+    b.minimumWaterClearanceMeters - a.minimumWaterClearanceMeters ||
+    a.maximumCurvature - b.maximumCurvature ||
+    a.result.lengthMeters - b.result.lengthMeters ||
+    a.tangentScaleFactor - b.tangentScaleFactor
+  );
+  return accepted[0].result;
+}
 function appendPoints(target, points, skipFirst) {
   const startIndex = target.length - (skipFirst ? 1 : 0);
   for (let i = skipFirst ? 1 : 0; i < points.length; i++) {
