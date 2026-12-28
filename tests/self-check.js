@@ -1432,7 +1432,7 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /road: new THREE\.MeshStandardMaterial\(\{ color: 0x41475f, map: createAsphaltTexture\(\)/);
   assert.match(track, /ROAD_CURVE_STEP = 4/);
   assert.match(track, /function writeRoadVertex\(/);
-  assert.match(track, /frame\.lateralX \* lateral \+ frame\.upX \* vertical/,
+  assert.match(track, /frame\.lateralX \* lateral \+ frame\.upX \* adjustedVertical/,
     'Cup and Endless road cross-sections are generated from the 3D route frame');
   assert.match(track, /isBumpJumpRoadFrameActive\(\)/,
     'Bump & Jump retains its isolated legacy road geometry path');
