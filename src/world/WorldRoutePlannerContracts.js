@@ -3,7 +3,7 @@ import { getWorldGeographicConnection } from './WorldGeographyGraph.js';
 import { WORLD_REGION_IDS } from './WorldSchema.js';
 import { validateWorldBounds } from './WorldCoordinates.js';
 
-export const WORLD_ROUTE_PLANNER_VERSION = 2;
+export const WORLD_ROUTE_PLANNER_VERSION = 3;
 export const CUP_MARKER_COUNT = 5;
 export const CUP_MARKER_INTERVAL_METERS = 1609.34;
 
@@ -106,6 +106,7 @@ export function createWorldRoutePlannerConfig({
   maximumExceptionalGrade,
   maximumExceptionalGradeDistanceMeters,
   maximumSearchExpansions,
+  maximumHorizontalCurvaturePerMeter = 0.00068,
   turnCostWeight = 0.2,
   minimumRoadSeparationMeters,
   allowBridges
@@ -153,6 +154,7 @@ export function createWorldRoutePlannerConfig({
   if (!Number.isInteger(maximumSearchExpansions) || maximumSearchExpansions < 1) {
     throw new RangeError('Maximum search expansions must be a positive integer.');
   }
+  requirePositive(maximumHorizontalCurvaturePerMeter, 'Maximum horizontal curvature');
   if (!Number.isFinite(turnCostWeight) || turnCostWeight < 0 || turnCostWeight > 2) {
     throw new RangeError('Turn cost weight must be between zero and two.');
   }
@@ -176,6 +178,7 @@ export function createWorldRoutePlannerConfig({
     maximumExceptionalGrade,
     maximumExceptionalGradeDistanceMeters,
     maximumSearchExpansions,
+    maximumHorizontalCurvaturePerMeter,
     turnCostWeight,
     minimumRoadSeparationMeters,
     allowBridges

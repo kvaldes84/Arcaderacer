@@ -545,6 +545,18 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   const frameCurvatureMetrics = measureFrameCurvature(
     frameTable, loopLengthMeters, config.frameSampleSpacingMeters * 0.5
   );
+  if (frameCurvatureMetrics.maximumHorizontalCurvaturePerMeter >
+      config.maximumHorizontalCurvaturePerMeter * 1.1) {
+    throw new WorldRoutePlanningError(
+      'ENDLESS_LOOP_CURVATURE_LIMIT_EXCEEDED',
+      'The assembled Endless road-frame table exceeds the configured horizontal-curvature envelope.',
+      {
+        maximumHorizontalCurvaturePerMeter: frameCurvatureMetrics.maximumHorizontalCurvaturePerMeter,
+        configuredMaximumHorizontalCurvaturePerMeter: config.maximumHorizontalCurvaturePerMeter,
+        maximumHorizontalCurvatureStationMeters: frameCurvatureMetrics.maximumHorizontalCurvatureStationMeters
+      }
+    );
+  }
   const startFrame = frameTable.sample(0, {});
   const endFrame = frameTable.sample(loopLengthMeters, {});
   const seam = Object.freeze({

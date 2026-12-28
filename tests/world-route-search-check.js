@@ -32,6 +32,7 @@ const config = createWorldRoutePlannerConfig({
   maximumExceptionalGrade: 0.95,
   maximumExceptionalGradeDistanceMeters: 10000,
   maximumSearchExpansions: 100000,
+  maximumHorizontalCurvaturePerMeter: 0.01,
   minimumRoadSeparationMeters: 35,
   allowBridges: false
 });
@@ -68,6 +69,7 @@ assert.equal(corridor.search.turnCostWeight, config.turnCostWeight);
 assert.equal(corridor.search.expandedHeadingStates, corridor.search.expandedNodes);
 assert.ok(corridor.search.expandedGridNodes <= corridor.search.expandedHeadingStates);
 assert.ok(corridor.points.length > 2);
+assert.ok(corridor.metrics.maximumCurvature <= config.maximumHorizontalCurvaturePerMeter * 1.05);
 const sampledHorizontalLengthMeters = corridor.points.slice(1).reduce((sum, point, index) => {
   const previous = corridor.points[index];
   return sum + Math.hypot(point.x - previous.x, point.z - previous.z);

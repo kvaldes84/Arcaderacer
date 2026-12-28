@@ -40,9 +40,11 @@ const config = createWorldRoutePlannerConfig({
   minimumRoadSeparationMeters: 35,
   allowBridges: false
 });
-assert.equal(config.plannerVersion, 2);
+assert.equal(config.plannerVersion, 3);
+assert.equal(config.maximumHorizontalCurvaturePerMeter, 0.00068);
 assert.equal(config.turnCostWeight, 0.2);
 assert.deepEqual(config.heatRequirement, heat);
+assert.throws(() => createWorldRoutePlannerConfig({ ...config, maximumHorizontalCurvaturePerMeter: 0 }), /Maximum horizontal curvature/);
 assert.throws(() => createWorldRoutePlannerConfig({ ...config, turnCostWeight: -0.01 }), /Turn cost weight/);
 assert.throws(() => createWorldRoutePlannerConfig({ ...config, turnCostWeight: 2.01 }), /Turn cost weight/);
 assert.throws(() => validateWorldRoutePlannerConfig({ ...config, plannerVersion: 1 }), /Unsupported or missing world route planner version/);
