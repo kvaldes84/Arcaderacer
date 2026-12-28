@@ -649,7 +649,16 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
         continue;
       }
       const edgeOffset = current * DIRECTIONS.length + directionIndex;
-      let edgeState = edgeValidity[edgeOffset];
+      const candidateProgress = {
+        distanceFromStartMeters: routeDistance[currentState],
+        distanceToGoalMeters: Math.hypot(goalX - nextX, goalZ - nextZ)
+      };
+      // Endpoint-join exemptions depend on route station, not just edge
+      // coordinates. Avoid reusing a cached result while either endpoint
+      // exemption can still apply to this candidate path position.
+      const cacheableEdge = !avoidanceIndex ||
+        avoidanceIndex.isProgressIndependent(candidateProgress);
+      let edgeState = cacheableEdge ? edgeValidity[edgeOffset] : 0;
       if (edgeState === 0) {
         data.edgeStartScratch.x = currentX;
         data.edgeStartScratch.z = currentZ;
@@ -661,13 +670,10 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
           data.edgeEndScratch,
           coreIndex,
           avoidanceIndex,
-          {
-            distanceFromStartMeters: routeDistance[currentState],
-            distanceToGoalMeters: Math.hypot(goalX - nextX, goalZ - nextZ)
-          }
+          candidateProgress
         );
         edgeState = edgeValid ? 1 : 2;
-        edgeValidity[edgeOffset] = edgeState;
+        if (cacheableEdge) edgeValidity[edgeOffset] = edgeState;
       }
       if (edgeState !== 1) continue;
       const distance = moveLength;
