@@ -24,7 +24,11 @@ function segmentsIntersect(a, b, c, d) {
   const o3 = orientation(c, d, a);
   const o4 = orientation(c, d, b);
   const epsilon = 1e-7;
-  if (o1 * o2 < -epsilon && o3 * o4 < -epsilon) return true;
+  const crossesFirst =
+    o1 > epsilon && o2 < -epsilon || o1 < -epsilon && o2 > epsilon;
+  const crossesSecond =
+    o3 > epsilon && o4 < -epsilon || o3 < -epsilon && o4 > epsilon;
+  if (crossesFirst && crossesSecond) return true;
   const onSegment = (p, q, r) =>
     q.x >= Math.min(p.x, r.x) - epsilon &&
     q.x <= Math.max(p.x, r.x) + epsilon &&
