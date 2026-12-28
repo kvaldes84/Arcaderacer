@@ -122,6 +122,22 @@ const corridorSearches = [
   ...Object.values(network.endlessConnectorsByPair).map(corridor => corridor.search)
 ];
 const designSpeedMetersPerSecond = CONFIG.CAR.MAX_SPEED;
+const curvatureHotspotStation = loop.metrics.maximumHorizontalCurvatureStationMeters;
+const curvatureHotspotIndex = loop.points.findIndex(point => point.station >= curvatureHotspotStation);
+const curvatureHotspotSection = Object.entries(loop.coreSections).find(([, section]) =>
+  curvatureHotspotStation >= section.startStation && curvatureHotspotStation <= section.endStation
+)?.[0] || Object.entries(loop.connectorSections).find(([, section]) =>
+  curvatureHotspotStation >= section.startStation && curvatureHotspotStation <= section.endStation
+)?.[0] || 'join-or-boundary';
+const curvatureHotspotPoints = loop.points.slice(
+  Math.max(0, curvatureHotspotIndex - 2),
+  Math.min(loop.points.length, curvatureHotspotIndex + 3)
+).map(point => ({
+  station: point.station,
+  x: point.x,
+  y: point.y,
+  z: point.z
+}));
 const report = {
   worldSeed: world.seed,
   bounds: world.bounds,
@@ -154,6 +170,8 @@ const report = {
   maximumTerrainSlope: loop.metrics.maximumTerrainSlope,
   maximumFrameCurvaturePerMeter: loop.metrics.maximumHorizontalCurvaturePerMeter,
   maximumFrameCurvatureStationMeters: loop.metrics.maximumHorizontalCurvatureStationMeters,
+  maximumCurvatureHotspotSection: curvatureHotspotSection,
+  maximumCurvatureHotspotPoints: curvatureHotspotPoints,
   maximumPolylineCurvaturePerMeter: loop.metrics.maximumPolylineCurvaturePerMeter,
   frameCurvatureP50PerMeter: loop.metrics.horizontalCurvatureP50PerMeter,
   frameCurvatureP90PerMeter: loop.metrics.horizontalCurvatureP90PerMeter,
