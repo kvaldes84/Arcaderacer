@@ -14,7 +14,8 @@ const start = span - profile.lengthMeters / 2;
 const end = span + profile.lengthMeters / 2;
 const field = new GeographicField({
   shorelineX: -12, seed: 17, curveAmplitude: 0,
-  recedeStartDistance: start, recedeEndDistance: end + 900, coastRecedeMeters: 520
+  recedeStartDistance: start, recedeEndDistance: end + 900, coastRecedeMeters: 520,
+  regions: profile.regions
 });
 system.setJourney({ worldPlan: plan, field, startDistance: start, endDistance: end });
 assert.equal(system.landmarks.size, 3);
