@@ -17,9 +17,9 @@ assert.throws(() => calculateWorldRouteTurnPenalty(1, 1, 100, -1), /distance and
 const bounds = Object.freeze({ minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 });
 const world = generateWorldDescriptor({ seed: 87231, bounds });
 const config = createWorldRoutePlannerConfig({
-  planningCellSizeMeters: 500,
-  routeSampleSpacingMeters: 250,
-  frameSampleSpacingMeters: 125,
+  planningCellSizeMeters: 250,
+  routeSampleSpacingMeters: 125,
+  frameSampleSpacingMeters: 62.5,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 0,
@@ -40,10 +40,10 @@ const search = new WorldRouteSearch(world, config);
 const summary = search.getGridSummary();
 assert.ok(summary.nodeCount > 10000);
 assert.ok(summary.traversableNodeCount > 0);
-assert.equal(summary.planningCellSizeMeters, 500);
+assert.equal(summary.planningCellSizeMeters, 250);
 assert.ok(summary.coarseGridNodeCount > 0);
 assert.ok(summary.coarseGridNodeCount < summary.nodeCount);
-assert.equal(summary.coarsePlanningCellSizeMeters, 1000);
+assert.equal(summary.coarsePlanningCellSizeMeters, 500);
 
 const coast = world.regions.find(region => region.id === 'coast');
 const city = world.regions.find(region => region.id === 'city');
@@ -162,8 +162,8 @@ assert.throws(() => new WorldRouteSearch(world, {
 }), /Unsupported or missing world route planner version/);
 
 const restrictive = createWorldRoutePlannerConfig({
-  planningCellSizeMeters: 500,
-  routeSampleSpacingMeters: 250,
+  planningCellSizeMeters: 250,
+  routeSampleSpacingMeters: 125,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 0,
@@ -178,7 +178,7 @@ const restrictive = createWorldRoutePlannerConfig({
   maximumSearchExpansions: 1,
   minimumRoadSeparationMeters: 35,
   allowBridges: false,
-  frameSampleSpacingMeters: 125
+  frameSampleSpacingMeters: 62.5
 });
 const limited = new WorldRouteSearch(world, restrictive);
 assert.throws(() => limited.planCorridor(corridorRequest), error =>
