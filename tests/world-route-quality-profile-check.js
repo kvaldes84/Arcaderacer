@@ -1,3 +1,4 @@
+import { CONFIG } from '../src/config.js';
 import assert from 'node:assert/strict';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
@@ -33,6 +34,7 @@ const corridorSearches = [
   ...Object.values(network.coreCorridors).map(entry => entry.corridor.search),
   ...Object.values(network.connectorsByPair).map(corridor => corridor.search)
 ];
+const designSpeedMetersPerSecond = CONFIG.CAR.MAX_SPEED;
 const report = {
   worldSeed: world.seed,
   bounds: world.bounds,
@@ -49,7 +51,18 @@ const report = {
   maximumExceptionalGradeRunMeters: loop.metrics.maximumExceptionalGradeRunMeters,
   maximumGradeChangePer100m: loop.metrics.maximumGradeChangePer100m,
   maximumTerrainSlope: loop.metrics.maximumTerrainSlope,
-  maximumCurvature: loop.metrics.maximumCurvature,
+  maximumFrameCurvaturePerMeter: loop.metrics.maximumHorizontalCurvaturePerMeter,
+  maximumPolylineCurvaturePerMeter: loop.metrics.maximumPolylineCurvaturePerMeter,
+  frameCurvatureP50PerMeter: loop.metrics.horizontalCurvatureP50PerMeter,
+  frameCurvatureP90PerMeter: loop.metrics.horizontalCurvatureP90PerMeter,
+  frameCurvatureP95PerMeter: loop.metrics.horizontalCurvatureP95PerMeter,
+  frameCurvatureP99PerMeter: loop.metrics.horizontalCurvatureP99PerMeter,
+  maximumSpatialCurvaturePerMeter: loop.metrics.maximumSpatialCurvaturePerMeter,
+  maximumCurvatureDerivativePerMeterSquared: loop.metrics.maximumCurvatureDerivativePerMeterSquared,
+  minimumFrameRadiusMeters: loop.metrics.maximumHorizontalCurvaturePerMeter > 0 ? 1 / loop.metrics.maximumHorizontalCurvaturePerMeter : Infinity,
+  designSpeedMetersPerSecond,
+  maximumLateralAccelerationAtDesignSpeedMetersPerSecondSquared: loop.metrics.maximumHorizontalCurvaturePerMeter * designSpeedMetersPerSecond ** 2,
+  p95LateralAccelerationAtDesignSpeedMetersPerSecondSquared: loop.metrics.horizontalCurvatureP95PerMeter * designSpeedMetersPerSecond ** 2,
   minimumRoadSuitability: loop.metrics.minimumRoadSuitability,
   minimumWaterClearanceMeters: loop.metrics.minimumWaterClearanceMeters,
   seam: loop.seam,
@@ -71,6 +84,9 @@ assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 
 assert.ok(loop.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
 assert.ok(Number.isFinite(loop.metrics.maximumGradeChangePer100m));
+assert.ok(Number.isFinite(loop.metrics.maximumHorizontalCurvaturePerMeter));
+assert.ok(Number.isFinite(loop.metrics.maximumSpatialCurvaturePerMeter));
+assert.ok(loop.metrics.frameCurvatureSampleCount > 0);
 for (const entry of Object.values(network.coreCorridors)) {
   assert.ok(entry.corridor.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade + 1e-6);
   assert.ok(entry.corridor.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
