@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { GeographicField } from '../src/world/GeographicField.js';
 
-const field = new GeographicField({ shorelineX: -20, seed: 42, curveAmplitude: 0 });
+const field = new GeographicField({
+  shorelineX: -20, seed: 42, curveAmplitude: 0,
+  recedeStartDistance: 100, recedeEndDistance: 1100, coastRecedeMeters: 500
+});
 const coast = field.sample(-5, 100);
 const inland = field.sample(210, 100);
 assert.ok(coast.coastWeight > coast.desertWeight);
@@ -13,7 +16,13 @@ for (const x of [-100, -20, 0, 40, 100, 180, 300]) {
   assert.ok(Math.abs(total - 1) < 1e-9);
   assert.ok(sample.inlandDistance === x - sample.shorelineX);
 }
-const same = new GeographicField({ shorelineX: -20, seed: 42, curveAmplitude: 0 });
+const same = new GeographicField({
+  shorelineX: -20, seed: 42, curveAmplitude: 0,
+  recedeStartDistance: 100, recedeEndDistance: 1100, coastRecedeMeters: 500
+});
 assert.equal(field.getDesertWeight(210, 100), same.getDesertWeight(210, 100));
+assert.equal(field.getShorelineX(100), -20);
+assert.ok(field.getShorelineX(1100) < field.getShorelineX(100) - 499);
+assert.equal(field.sample(-20, 100).shorelineX, field.getShorelineX(100));
 assert.throws(() => field.sample(NaN, 0), /finite world coordinates/);
 console.log('Geographic field checks passed.');
