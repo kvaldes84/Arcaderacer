@@ -361,6 +361,7 @@ export function fitWorldRoadVerticalAlignment(points, {
       maximumCutMeters,
       maximumFillMeters,
       maximumVerticalDeviationMeters: maximumVerticalDeviationMetersObserved,
+      earthworkMeasurementToleranceMeters: EARTHWORK_MEASUREMENT_TOLERANCE_METERS,
       rmsVerticalDeviationMeters: Math.sqrt(squaredDeviation / metricCount),
       maximumGradeChangePer100m,
       verticalAlignmentMethod: ALIGNMENT_METHOD
