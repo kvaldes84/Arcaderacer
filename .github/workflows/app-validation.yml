@@ -2,6 +2,7 @@ name: App and game validation
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
 
@@ -26,7 +27,7 @@ jobs:
       - name: Run real-browser Cup smoke test
         run: npm run test:browser
       - name: Run geographic route quality profiles (Stage 4D)
-        if: github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner'
+        if: github.event_name == 'pull_request' && github.head_ref == 'architecture/geographic-route-planner' && contains(github.event.pull_request.labels.*.name, 'run-route-profiles')
         run: |
           npm run profile:route-quality
           npm run profile:route-multiseed
