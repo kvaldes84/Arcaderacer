@@ -59,11 +59,13 @@ assert.throws(() => createWorldRoutePlannerConfig({
 }), /between zero and one/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
+  frameSampleSpacingMeters: 25,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500
 }), /Minimum water clearance/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
+  frameSampleSpacingMeters: 25,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 10,
