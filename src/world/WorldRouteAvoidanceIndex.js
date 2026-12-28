@@ -113,26 +113,35 @@ export function createWorldRouteAvoidanceIndex(paths, {
   }
 
   const minimumSeparationSquared = minimumSeparationMeters * minimumSeparationMeters;
+  const visited = new Uint32Array(segments.length);
+  let queryStamp = 0;
   return Object.freeze({
     cellSizeMeters,
     minimumSeparationMeters,
     segmentCount: segments.length,
     conflictsSegment(a, b) {
       if (minimumSeparationMeters <= 0 || segments.length === 0) return false;
+      queryStamp = (queryStamp + 1) >>> 0;
+      if (queryStamp === 0) {
+        visited.fill(0);
+        queryStamp = 1;
+      }
+      const stamp = queryStamp;
       const minCellX = Math.floor((Math.min(a.x, b.x) - minimumSeparationMeters) / cellSizeMeters);
       const maxCellX = Math.floor((Math.max(a.x, b.x) + minimumSeparationMeters) / cellSizeMeters);
       const minCellZ = Math.floor((Math.min(a.z, b.z) - minimumSeparationMeters) / cellSizeMeters);
       const maxCellZ = Math.floor((Math.max(a.z, b.z) + minimumSeparationMeters) / cellSizeMeters);
-      const candidates = new Set();
       for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
         for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
           const bucket = buckets.get(cellX + ':' + cellZ);
-          if (bucket) for (const index of bucket) candidates.add(index);
+          if (!bucket) continue;
+          for (const index of bucket) {
+            if (visited[index] === stamp) continue;
+            visited[index] = stamp;
+            const segment = segments[index];
+            if (segmentDistanceSquared(a, b, segment.a, segment.b) < minimumSeparationSquared) return true;
+          }
         }
-      }
-      for (const index of candidates) {
-        const segment = segments[index];
-        if (segmentDistanceSquared(a, b, segment.a, segment.b) < minimumSeparationSquared) return true;
       }
       return false;
     }
