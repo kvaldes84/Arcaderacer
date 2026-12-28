@@ -535,6 +535,16 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
                 ? 'ENDLESS_CONNECTOR_CROSSES_CORE'
                 : 'ENDLESS_CONNECTOR_CROSSES_CONNECTOR',
             selfAudit,
+            candidateGeometry: Object.freeze({
+              pointCount: candidate.points.length,
+              roadLengthMeters: candidate.roadLengthMeters,
+              maximumCurvaturePerMeter: candidate.metrics.maximumCurvature,
+              maximumAbsoluteGrade: candidate.metrics.maximumAbsoluteGrade,
+              maximumGradeChangePer100m: candidate.metrics.maximumGradeChangePer100m,
+              viaIntentAffinity: candidate.search.viaIntentAffinity,
+              start: candidate.points[0],
+              end: candidate.points[candidate.points.length - 1]
+            }),
             coreConflicts: Object.freeze(coreConflicts),
             connectorConflicts: Object.freeze(connectorConflicts),
             expandedNodes: candidate.search.totalExpandedNodes
