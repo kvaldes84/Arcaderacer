@@ -98,6 +98,32 @@ function cumulativeStations(points) {
   }
   return stations;
 }
+function cumulativeSpatialStations(points) {
+  const stations = new Float64Array(points.length);
+  for (let i = 1; i < points.length; i++) {
+    stations[i] = stations[i - 1] + Math.hypot(
+      points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y,
+      points[i].z - points[i - 1].z
+    );
+  }
+  return stations;
+}
+
+function spatialStationAtHorizontalStation(points, spatialStations, horizontalStation) {
+  const target = Math.max(points[0].station,
+    Math.min(points[points.length - 1].station, horizontalStation));
+  let low = 0, high = points.length - 1;
+  while (low + 1 < high) {
+    const mid = (low + high) >> 1;
+    if (points[mid].station < target) low = mid;
+    else high = mid;
+  }
+  const a = points[low], b = points[high];
+  const span = Math.max(1e-9, b.station - a.station);
+  const t = Math.max(0, Math.min(1, (target - a.station) / span));
+  return spatialStations[low] + (spatialStations[high] - spatialStations[low]) * t;
+}
 
 function sampleClosedRoute(points, length, station, out) {
   let target = station % length;
@@ -189,12 +215,21 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters,
     closedLoop: true
   });
+  const spatialStations = cumulativeSpatialStations(alignedLoop.points);
+  const loopLengthMeters = spatialStations[spatialStations.length - 1];
+  const routePoints = Object.freeze(alignedLoop.points.map((point, index) =>
+    Object.freeze({ ...point, station: spatialStations[index] })
+  ));
   const coreLengthsByRegion = {};
   const coreSections = {};
   for (const regionId of order) {
     const range = coreRanges[regionId];
-    const startStation = rawStations[range.startIndex];
-    const endStation = rawStations[range.endIndex];
+    const startStation = spatialStationAtHorizontalStation(
+      alignedLoop.points, spatialStations, rawStations[range.startIndex]
+    );
+    const endStation = spatialStationAtHorizontalStation(
+      alignedLoop.points, spatialStations, rawStations[range.endIndex]
+    );
     const lengthMeters = endStation - startStation;
     coreLengthsByRegion[regionId] = lengthMeters;
     coreSections[regionId] = Object.freeze({ startStation, endStation, lengthMeters });
@@ -211,20 +246,27 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
 
   const connectorSections = {};
   for (const [pairId, range] of Object.entries(connectorRanges)) {
-    const startStation = rawStations[range.startIndex];
-    const endStation = rawStations[range.endIndex];
+    const startStation = spatialStationAtHorizontalStation(
+      alignedLoop.points, spatialStations, rawStations[range.startIndex]
+    );
+    const endStation = spatialStationAtHorizontalStation(
+      alignedLoop.points, spatialStations, rawStations[range.endIndex]
+    );
     connectorSections[pairId] = Object.freeze({
       startStation,
       endStation,
       lengthMeters: endStation - startStation,
-      connectorInteriorStartStation: rawStations[range.connectorInteriorStartIndex],
-      connectorInteriorEndStation: rawStations[range.connectorInteriorEndIndex]
+      connectorInteriorStartStation: spatialStationAtHorizontalStation(
+        alignedLoop.points, spatialStations, rawStations[range.connectorInteriorStartIndex]
+      ),
+      connectorInteriorEndStation: spatialStationAtHorizontalStation(
+        alignedLoop.points, spatialStations, rawStations[range.connectorInteriorEndIndex]
+      )
     });
   }
 
-  const loopLengthMeters = validatedLoop.lengthMeters;
   const frameTable = buildRoadFrameTable(
-    (station, out) => sampleClosedRoute(alignedLoop.points, loopLengthMeters, station, out),
+    (station, out) => sampleClosedRoute(routePoints, loopLengthMeters, station, out),
     {
       loopLength: loopLengthMeters,
       sampleStep: config.frameSampleSpacingMeters,
@@ -261,11 +303,16 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     routeId: 'endless-loop:' + world.worldId + ':' + order.join('>') + ':s' + routeSeed.toString(16),
     regionOrder: Object.freeze([...order]),
     lengthMeters: loopLengthMeters,
-    points: validatedLoop.points,
+    points: routePoints,
     coreSections: Object.freeze(coreSections),
     connectorSections: Object.freeze(connectorSections),
     capacityReport,
-    metrics: Object.freeze({ ...validatedLoop.metrics, ...alignedLoop.metrics }),
+    metrics: Object.freeze({
+      ...validatedLoop.metrics,
+      ...alignedLoop.metrics,
+      horizontalLengthMeters: validatedLoop.lengthMeters,
+      roadLengthMeters: loopLengthMeters
+    }),
     seam,
     frameTable,
     cycleTieBreakSeed: candidate.tieBreakSeed,
