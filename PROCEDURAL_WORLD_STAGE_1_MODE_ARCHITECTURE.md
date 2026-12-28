@@ -101,3 +101,28 @@ Stage 1 is not complete until the architecture specification includes:
 - `src/track.js`: road geometry, segment recycling and environment theme/transition presentation.
 - `src/camera.js`: camera position/look direction derived from roadX/roadY and station Z.
 
+
+## 8. Deterministic seed ownership and replay contract
+
+The world/route system uses hierarchical, domain-separated seeds so one subsystem's content changes do not reshuffle unrelated systems:
+
+- **World seed:** creates the persistent geographic descriptor, macro-region placement, coastline, terrain, climate and stable landmark IDs.
+- **Mode session seed:** identifies a Cup event, Endless run or Bump & Jump run. It derives mode-specific seeds without mutating the world generator's random stream.
+- **Cup event seed:** deterministically selects the three distinct heat-region intents and derives each heat route seed. Restarting the same heat reproduces its world, route and deterministic content; starting a genuinely new Cup may create a new seed.
+- **Endless loop seed:** creates the closed-loop route and persistent world. The monotonically increasing loop index derives deterministic variation for eligible traffic/road encounters without relocating geographic anchors.
+- **Bump & Jump seed:** derives its specialized hazard/enemy scheduling while using the shared world seed and route-frame provider.
+- **Generator/schema version:** stored with seed identity so future generator changes do not silently claim to reproduce an older world layout.
+
+The existing Cup code currently chooses three distinct environments before creating the CupState seed, using an independent random function. Stage 6 integration must move that selection under the Cup event seed so environment selection and route geometry are replayable together. This is a migration requirement, not a change to the three-heat design.
+
+## 9. Performance and validation baseline (what is and is not known)
+
+The current repository has an automated frame-rate architecture test that asserts a 12-segment road ring, sufficient road distance beyond fog, a 60 FPS adaptive-quality target, resolution reduction under a simulated 30 FPS sample, and reuse of traffic simulation objects. This is a structural/budget test; it is not a measured real-device performance benchmark.
+
+The existing `npm test` suite includes road-frame, distance-based WorldPlan, frame-rate, environment composition, road-pattern, vehicle, Cup-related and Bump & Jump checks. The Playwright browser smoke test uses Chromium with SwiftShader, enters Endless, and exercises current distance-timed environment transitions. These tests do not yet prove geographic map generation, a closed-loop seam, Cup geographic connectors or long-session world streaming.
+
+No defensible measured desktop/mobile frame-time, draw-call, GPU-memory or heap baseline has yet been recorded for the proposed geographic framework. Stage 1 will define the measurement procedure and budgets only after inspecting the actual target browser/device profile and current renderer instrumentation; Stage 7 will provide the acceptance measurements. Do not invent a performance baseline from the existing unit tests.
+
+## 10. Companion source inventory
+
+The detailed route/world consumer map and migration responsibilities are recorded in `PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md`. It is a companion to this mode architecture addendum and the master plan.
