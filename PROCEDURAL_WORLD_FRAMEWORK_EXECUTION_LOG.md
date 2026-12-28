@@ -411,3 +411,16 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The network regression uses an explicit 120 km × 120 km test world, 1,000 m planning grid and 500 m route samples. Those are test fixture values only; no production world extent, planning resolution or tile size has been selected.
 - Source validation/headless self-check passed on revision `3f780b71f520802f9e33b0b0e49c709cd63fe47c` (run `52296136953`). App/game regression also passed on that revision; its Chromium Cup smoke is in progress. The latest source check on `2bc4e23bece38565acd94352751dfabdbf624b30` passed (run `52296175166`); latest App/game + Chromium smoke is running (run `52296175178`).
 - Stage 4B implementation is complete pending the latest browser smoke confirmation. Stage 4C must still assemble the canonical closed loop, blend corridor joins, validate full-loop position/tangent/frame seam with `RoadFrameTable`, and rank cycles using actual route quality rather than straight-line lower bounds.
+
+
+### Stage 4C — Closed Endless loop assembly and frame seam (2026-12-28)
+
+- Added `src/world/WorldRouteLoopAssembler.js` and `tests/world-route-loop-assembler-check.js`.
+- Evaluates all 12 unique region-order candidates against actual directed connector lengths and join feasibility. Selects the shortest accepted loop with deterministic tie-breaking; it does not rank by straight-line lower bound alone.
+- Each core and connector is trimmed by the explicit `coreJoinBlendLengthMeters`; cubic-Hermite curves bridge every route junction using endpoint tangents sampled from the adjacent corridors. Each curve is continuously re-sampled and revalidated against land, road suitability, slope, water, grade and region-core constraints.
+- The active Cup core length is rechecked after removing both join blends from each region core. The loop is rejected if any remaining core cannot host the full configured heat distance.
+- Assembles a closed centerline with exact position closure and monotonic spatial station, then builds a `RoadFrameTable` using a separately configured frame-sample spacing.
+- Validates loop position, tangent and lateral-frame seam. The resulting frame table uses rotation-minimizing parallel transport and does not change the active Cup/Endless route provider.
+- Added separate `frameSampleSpacingMeters` and explicit `coreJoinBlendLengthMeters` configuration. Frame sampling may be finer than macro corridor samples but not coarser; join blend must span at least two frame samples.
+- Source validation passed with the full route loop test on revision `54befc4cb267fdae7edc78ee1244e260112aec14` (run `52297245004`). App/game regression and Chromium Cup smoke were running on that revision; a follow-up route-ID identity-only fix is being validated on the current head.
+- Stage 4D remains: multi-seed route quality, loop length distributions, route intersections, core capacity margin, generation time and memory profiling across multiple explicit bounds/resolutions. No production map size or planner resolution has been chosen.
