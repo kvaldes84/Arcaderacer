@@ -186,6 +186,8 @@ function createGrid(world, config) {
     regionWeights,
     traversable,
     sampleScratch,
+    edgeStartScratch: { x: 0, z: 0 },
+    edgeEndScratch: { x: 0, z: 0 },
     edgeValidityByCore: new Map()
   };
 }
@@ -369,9 +371,14 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       const edgeOffset = current * DIRECTIONS.length + directionIndex;
       let edgeState = edgeValidity[edgeOffset];
       if (edgeState === 0) {
-        const edgeValid = lineOfSight(data,
-          { x: currentX, z: currentZ },
-          { x: nextX, z: nextZ },
+        data.edgeStartScratch.x = currentX;
+        data.edgeStartScratch.z = currentZ;
+        data.edgeEndScratch.x = nextX;
+        data.edgeEndScratch.z = nextZ;
+        const edgeValid = lineOfSight(
+          data,
+          data.edgeStartScratch,
+          data.edgeEndScratch,
           coreIndex
         );
         edgeState = edgeValid ? 1 : 2;
