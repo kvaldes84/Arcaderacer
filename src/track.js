@@ -483,7 +483,7 @@ export class Track {
       coast: new THREE.Color(0xb8a57e),
       inland: new THREE.Color(0x89966f),
       foothills: new THREE.Color(0xb39a6c),
-      desert: new THREE.Color(0xc29a68)
+      desert: new THREE.Color(CONFIG.ENVIRONMENTS[1].ground)
     };
     this.scene.add(this.ground);
     this.updateGround();
@@ -674,6 +674,8 @@ export class Track {
       this.ground.geometry.computeVertexNormals();
       this.geographicGroundActive = false;
       this.geographicGroundLastDistance = -Infinity;
+      const activeTheme = CONFIG.ENVIRONMENTS[this.theme ?? 0];
+      if (activeTheme?.ground) this.ground.material.color.set(activeTheme.ground);
       this.groundLastDistance = -Infinity;
       this.groundLastCoastBlend = Number.NaN;
     }
