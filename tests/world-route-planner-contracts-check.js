@@ -32,7 +32,7 @@ const config = createWorldRoutePlannerConfig({
   maximumExceptionalGradeDistanceMeters: 120
 });
 assert.equal(config.plannerVersion, 1);
-assert.equal(config.heatRequirement, heat);
+assert.deepEqual(config.heatRequirement, heat);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 0, routeSampleSpacingMeters: 10
 }), /planning cell size/);
