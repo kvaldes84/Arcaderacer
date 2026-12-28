@@ -38,11 +38,11 @@ try {
 }
 assert.equal(network.worldId, world.worldId);
 assert.equal(network.summary.coreCorridorCount, 5);
-assert.equal(network.summary.directedConnectorCount, 5);
+assert.equal(network.summary.directedConnectorCount, 20);
 assert.equal(network.summary.logicalDirectedPairCount, 20);
 assert.equal(network.summary.endlessCycleCandidateCount, 12);
-assert.equal(network.endlessCycleCandidates.length, 1);
-assert.equal(network.canonicalRegionOrder.length, 5);
+assert.equal(network.endlessCycleCandidates.length, 12);
+assert.equal(network.connectorFailures.length, 0);
 assert.equal(Object.keys(network.routePathsByPair).length, 20);
 assert.ok(network.summary.totalSearchExpandedNodes > 0);
 assert.ok(network.summary.maximumGradePenaltyExponent >= 2 && network.summary.maximumGradePenaltyExponent <= 6);
