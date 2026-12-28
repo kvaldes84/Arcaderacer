@@ -105,6 +105,103 @@ export function groundY(z) {
 }
 const ROAD_CURVE_STEP = 4;
 
+function createSnowRoadTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = 'rgba(238,246,250,0.24)';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  let seed = 0x51a0f;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 920; i++) {
+    const x = random() * canvas.width;
+    const y = random() * canvas.height;
+    const alpha = .035 + random() * .16;
+    context.fillStyle = 'rgba(247,251,255,' + alpha.toFixed(3) + ')';
+    context.fillRect(x, y, 1 + random() * 5, 1 + random() * 3);
+  }
+  context.fillStyle = 'rgba(239,247,251,0.43)';
+  context.fillRect(0, 0, 25, canvas.height);
+  context.fillRect(canvas.width - 25, 0, 25, canvas.height);
+  context.globalCompositeOperation = 'destination-out';
+  for (const center of [91, 165]) {
+    const gradient = context.createLinearGradient(center - 18, 0, center + 18, 0);
+    gradient.addColorStop(0, 'rgba(0,0,0,0)');
+    gradient.addColorStop(.24, 'rgba(0,0,0,0.72)');
+    gradient.addColorStop(.76, 'rgba(0,0,0,0.72)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    context.fillStyle = gradient;
+    context.fillRect(center - 18, 0, 36, canvas.height);
+  }
+  context.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 90; i++) {
+    const x = random() * canvas.width;
+    const y = random() * canvas.height;
+    context.fillStyle = 'rgba(255,255,255,' + (.08 + random() * .18).toFixed(3) + ')';
+    context.fillRect(x, y, 8 + random() * 30, .5 + random() * 1.5);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
+function createSnowRoadGeometry(startZ) {
+  const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
+  const centerZ = startZ + C.SEGMENT_LENGTH / 2;
+  const centerX = roadX(centerZ);
+  const centerY = roadY(centerZ);
+  const halfWidth = C.WIDTH / 2;
+  const halfThickness = C.SURFACE_HALF_THICKNESS;
+  const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
+    ...(zone.openRoadRanges || []),
+    ...(zone.replaceSurfaceRanges || [])
+  ].map(range => ({
+    start: zone.warningZ + range.start,
+    end: zone.warningZ + range.end
+  })));
+  const positions = new Float32Array((rows + 1) * 2 * 3);
+  const uvs = new Float32Array((rows + 1) * 2 * 2);
+  const indices = [];
+  for (let row = 0; row <= rows; row++) {
+    const worldZ = startZ + C.SEGMENT_LENGTH * row / rows;
+    const localX = roadX(worldZ) - centerX;
+    const localY = roadY(worldZ) - centerY;
+    const localZ = worldZ - centerZ;
+    const base = row * 6;
+    positions.set([
+      localX - halfWidth, localY + halfThickness + .018, localZ,
+      localX + halfWidth, localY + halfThickness + .018, localZ
+    ], base);
+    const v = (worldZ - startZ) / 20;
+    uvs.set([0, v, 1, v], row * 4);
+    if (row === rows) continue;
+    const nextWorldZ = startZ + C.SEGMENT_LENGTH * (row + 1) / rows;
+    const isCutout = cutouts.some(range =>
+      worldZ >= range.start - 1e-6 && nextWorldZ <= range.end + 1e-6
+    );
+    if (isCutout) continue;
+    const a = row * 2;
+    const b = (row + 1) * 2;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function createRoadGeometry(startZ) {
   const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
   const centerZ = startZ + C.SEGMENT_LENGTH / 2;
@@ -342,6 +439,11 @@ export class Track {
     // Combine each left/right pair into one mesh per material.
     this.roadMaterials = {
       road: new THREE.MeshStandardMaterial({ color: 0x41475f, map: createAsphaltTexture(), roughness: 0.96, metalness: 0, flatShading: false }),
+      snowOverlay: new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: createSnowRoadTexture(), transparent: true, opacity: .86,
+        roughness: 1, metalness: 0, depthWrite: false, polygonOffset: true,
+        polygonOffsetFactor: -1, side: THREE.DoubleSide
+      }),
       shoulder: material(0xf1eee7, false),
       edge: material(0xffffff, false),
       barrier: material(0x9aa5ad, false),
@@ -369,6 +471,11 @@ export class Track {
       group.add(terrain);
       const roadMesh = new THREE.Mesh(createRoadGeometry(startZ), this.roadMaterials.road);
       group.add(roadMesh);
+      const snowOverlay = new THREE.Mesh(createSnowRoadGeometry(startZ), this.roadMaterials.snowOverlay);
+      snowOverlay.name = 'snow-road-surface-treatment';
+      snowOverlay.visible = false;
+      snowOverlay.frustumCulled = false;
+      group.add(snowOverlay);
       const detailGroup = new THREE.Group();
       group.add(detailGroup);
       const shoulder = new THREE.Mesh(createPairedRoadsideGeometry(startZ, 11.6, 1.5, 0.34, 0.02), this.roadMaterials.shoulder);
@@ -379,11 +486,11 @@ export class Track {
       const dashes = new THREE.InstancedMesh(this.roadDetailGeometries.dash, this.roadMaterials.dash, 24);
       detailGroup.add(shoulder, edge, barrier, strips, barrierPosts, dashes);
       // Keep culling disabled for recycled curved segments; see regression coverage.
-      const roadMeshes = [roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes];
+      const roadMeshes = [roadMesh, snowOverlay, shoulder, edge, barrier, strips, barrierPosts, dashes];
       for (const mesh of roadMeshes) mesh.frustumCulled = false;
       this.scene.add(group);
       this.segments.push({
-        group, detailGroup, terrain, roadMesh, shoulder, edge, barrier, strips, barrierPosts, dashes,
+        group, detailGroup, terrain, roadMesh, snowOverlay, shoulder, edge, barrier, strips, barrierPosts, dashes,
         start: startZ, geometryStart: startZ, terrainGeometryStart: Number.NaN, detailsInitialized: false
       });
     }
@@ -491,6 +598,7 @@ export class Track {
     this.skyTexture.needsUpdate = true;
     this.ground.material.color.set(theme.ground);
     for (const segment of this.segments) segment.roadMesh.material.color.set(theme.road);
+    for (const segment of this.segments) segment.snowOverlay.visible = index === 4;
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.horizon.position.z = this.distance;
     this.updateGround();
@@ -532,6 +640,7 @@ export class Track {
       intersectsRanges(zone, ['openEdgeRanges', 'replaceSurfaceRanges'])
     );
     segment.roadMesh.visible = !replaced;
+    if (segment.snowOverlay) segment.snowOverlay.visible = this.theme === 4 && !replaced;
     // The geometry itself contains precise 4-unit cutouts. Hide markings and
     // roadside hardware on affected recycled segments so they do not cross
     // bridge decks or open gaps.
@@ -589,6 +698,9 @@ export class Track {
         const previousGeometry = segment.roadMesh.geometry;
         segment.roadMesh.geometry = createRoadGeometry(segment.start);
         previousGeometry.dispose();
+        const previousSnowGeometry = segment.snowOverlay.geometry;
+        segment.snowOverlay.geometry = createSnowRoadGeometry(segment.start);
+        previousSnowGeometry.dispose();
         segment.geometryStart = segment.start;
       }
       const z = segment.start + C.SEGMENT_LENGTH / 2;
