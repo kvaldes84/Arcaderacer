@@ -371,3 +371,38 @@ All 60 ordered Cup environment triples are required because selection is three d
 - Profiling results must name the actual device/browser and distinguish measured values from estimates.
 - AI-generated driving simulations are not a substitute for user live gameplay verification.
 - No feature is visually accepted until the user has driven the required preview/live build and confirmed the intended experience.
+
+
+## 15. Existing test-suite dependency audit
+
+The existing tests encode both reusable gameplay invariants and legacy presentation assumptions. They must not all be deleted or blindly preserved.
+
+**Tests that currently encode the legacy environment-transition model**
+- environment-transition-controller-check validates distance-boundary transition windows.
+- environment-transition-scenery-check validates outgoing/incoming environment-root visibility and staged handoff.
+- browser-smoke explicitly drives the five distance-based environment boundaries and expects the old transition controller.
+- world-plan-check validates the five-entry distance/environment cycle and transition weights.
+
+These remain useful baseline regression tests until the old path is removed. At migration, replace their presentation assertions with spatial region-field, connector-route, persistent-landmark, climate-progression and camera-visible geography tests. Retain any independent deterministic validation that remains applicable.
+
+**Composition tests that encode road-distance placement**
+- desert-composition-check, forest-composition-check and snow-composition-check verify distance-ring slot counts, road-relative transforms and same-distance reset determinism.
+- Their geometry/profile and deterministic behavior assertions may be retained, but placement assertions must migrate to stable world tile/content IDs, spatial suitability, order-independent generation and pool-slot independence.
+
+**Route-frame and road-system tests**
+- road-frame-sampler-check currently verifies a straight route and a shallow X/Z curve; it does not exercise 3D tangent, vertical curvature, transported frame, banking, crossfall, closed-loop periodicity or seam tolerances.
+- road-pattern-engine-check validates local pattern curvature/grade/profile weighting and legacy camera behavior. Retain it as micro-pattern and compatibility coverage; add macro corridor feasibility and world-route integration tests separately.
+- road-system-check contains B&J station-Z road-zone and road-piece behavior. Preserve those gameplay invariants while testing the new geometry adapter independently.
+- frame-rate-budget-check checks a fixed 12-segment road ring, adaptive resolution and traffic-object reuse. It is not a tile benchmark and should not be expanded into a fake performance claim.
+
+**Bump & Jump regression tests**
+- bump-jump-destruction-check includes assumptions about debris movement in world Z and camera focus. Preserve destruction timing, impact behavior, cleanup and camera-focus choreography; adapt transient debris initial velocity/orientation to the route frame.
+- bump-jump-jump-check verifies jump camera phases and assumes the current straight-Z chase pose. Keep phase/FOV/blend assertions and add curved/graded route-frame camera cases.
+- bump-jump-mountain-road-check validates the current distance-sampled mountain elevation provider. Retain B&J gameplay elevation behavior while routing its presentation through the shared provider.
+- road-pieces-check and road-hazard-planner-check validate B&J gap/clear-line and hazard feasibility. Their station-local scheduling remains valid.
+
+**Simulation and product tests**
+- locked-in-simulation, race simulation/director, scoring, high-score, physics, input, vehicle geometry and selection tests mostly assert route-local gameplay or vehicle-local geometry. They should remain unchanged unless a narrowly scoped adapter contract requires a test addition.
+- Tests for front/rear vehicle part identity use vehicle-local Z and must not be converted to world-route coordinates.
+
+The migration must preserve route-local tests and add new presentation tests; it must not weaken gameplay coverage merely because the renderer coordinate model changes.
