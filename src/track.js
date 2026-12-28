@@ -270,7 +270,9 @@ function createSnowRoadGeometry(startZ) {
 function createRoadGeometry(startZ) {
   const rows = Math.max(8, Math.ceil(C.SEGMENT_LENGTH / ROAD_CURVE_STEP));
   const centerZ = startZ + C.SEGMENT_LENGTH / 2;
-  const center = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
+  const centerFrame = sampleRoadFrame(centerZ, ROAD_FRAME_SCRATCH);
+  const centerX = centerFrame.x, centerY = centerFrame.y, centerWorldZ = centerFrame.z;
+  const legacyGeometry = isBumpJumpRoadFrameActive();
   const halfWidth = C.WIDTH / 2;
   const halfThickness = C.SURFACE_HALF_THICKNESS;
   const cutouts = bumpJumpRoadPath.zones.flatMap(zone => [
