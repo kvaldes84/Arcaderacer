@@ -137,6 +137,50 @@ assert.ok(beforeSeam.lateralX * afterSeam.lateralX +
   beforeSeam.lateralZ * afterSeam.lateralZ > 0.999,
   'parallel-transport lateral axis remains continuous across the seam');
 
+const circleRadius = 18;
+const circleLength = TAU * circleRadius;
+const circleTable = buildRoadFrameTable((station, out) => {
+  const angle = station / circleRadius;
+  out.x = circleRadius * Math.cos(angle);
+  out.y = 0;
+  out.z = circleRadius * Math.sin(angle);
+  out.bankRadians = 0;
+  return out;
+}, { loopLength: circleLength, sampleStep: 2, tangentStep: 0.5 });
+const derivativeStation = 5.25;
+const derivativeFrame = circleTable.sample(derivativeStation, {});
+const derivativeBefore = circleTable.sample(derivativeStation - 1e-3, {});
+const derivativeAfter = circleTable.sample(derivativeStation + 1e-3, {});
+const derivative = [
+  derivativeAfter.x - derivativeBefore.x,
+  derivativeAfter.y - derivativeBefore.y,
+  derivativeAfter.z - derivativeBefore.z
+];
+const derivativeLength = Math.hypot(...derivative);
+const derivativeAlignment = (
+  derivative[0] * derivativeFrame.tangentX +
+  derivative[1] * derivativeFrame.tangentY +
+  derivative[2] * derivativeFrame.tangentZ
+) / derivativeLength;
+assert.ok(derivativeAlignment > 0.999999,
+  'sampled tangent is the derivative of the interpolated centerline between table stations');
+const knotFrame = circleTable.sample(6, {});
+const knotBefore = circleTable.sample(6 - 1e-3, {});
+const knotAfter = circleTable.sample(6 + 1e-3, {});
+const leftDerivative = [
+  knotFrame.x - knotBefore.x, knotFrame.y - knotBefore.y, knotFrame.z - knotBefore.z
+];
+const rightDerivative = [
+  knotAfter.x - knotFrame.x, knotAfter.y - knotFrame.y, knotAfter.z - knotFrame.z
+];
+const leftLength = Math.hypot(...leftDerivative), rightLength = Math.hypot(...rightDerivative);
+const leftAlignment = (leftDerivative[0] * knotFrame.tangentX +
+  leftDerivative[1] * knotFrame.tangentY + leftDerivative[2] * knotFrame.tangentZ) / leftLength;
+const rightAlignment = (rightDerivative[0] * knotFrame.tangentX +
+  rightDerivative[1] * knotFrame.tangentY + rightDerivative[2] * knotFrame.tangentZ) / rightLength;
+assert.ok(leftAlignment > 0.999999 && rightAlignment > 0.999999,
+  'centerline derivative remains continuous at frame-table sample boundaries');
+
 const sampler = new RoadFrameSampler(samplePosition);
 sampler.setFrameTable(table);
 assert.equal(sampler.loopLength, loopLength);
