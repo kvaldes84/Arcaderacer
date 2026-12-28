@@ -57,6 +57,7 @@ assert.throws(() => createWorldRoutePlannerConfig({
 }), /Minimum water clearance/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
+  corePortalInsetFraction: 0.55,
   minimumWaterClearanceMeters: 10,
   minimumLandMask: .5,
   minimumRoadSuitability: .2,
