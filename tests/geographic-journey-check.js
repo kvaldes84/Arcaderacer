@@ -22,7 +22,8 @@ const field = new GeographicField({
   shorelineX, seed: 73, curveAmplitude: 0,
   recedeStartDistance: startDistance,
   recedeEndDistance: endDistance + 900,
-  coastRecedeMeters: 520
+  coastRecedeMeters: 520,
+  regions: profile.regions
 });
 
 scenery.setGeographicJourney({
