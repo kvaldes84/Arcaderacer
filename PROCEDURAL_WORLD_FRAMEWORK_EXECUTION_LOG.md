@@ -604,7 +604,7 @@ The Stage 4 route geometry can still support the approved geographic-transition 
 - Vertical alignment smooths terrain targets with a five-sample weighted average and projects the profile to per-edge grade limits. It reports maximum grade change per 100 m but does not enforce a vertical-curve/grade-change-rate bound. The profile remains piecewise linear between samples; this is a distinct quality gap from horizontal curvature.
 - The multi-seed diagnostic currently fixes all three cases at 120 km × 120 km and 250 m planning resolution, varying only seeds 87231–87233. It asserts `acceptedCount >= 1`, not 3/3. Its purpose is diagnostic seed comparison; a 1/3 result is not robustness acceptance. Older entries describing confounded bounds/resolutions or claiming that the script requires all seeds to pass are historical/stale and must not be repeated as current behavior.
 - At the time of this audit, the workflow's multi-seed step used `always()` and was not gated on strict-profile success. This could spend a second expensive profile budget after strict failure and risk exhausting the 30-minute job timeout. The workflow has now been corrected: multi-seed profiling runs in a separate job with `needs: validate`, so it starts only after standard validation and the opt-in strict route profile both pass. The opt-in `run-route-profiles` label was removed after starting the current run so maintenance commits do not automatically trigger repeated geographic profiles. Re-add it only for deliberate profiling.
-- Current strict profile run `52372631741` is still in progress on source SHA `9fb862e7995ea3616f409fa2f8e418a151b00f83`. Syntax, full game/app regression, Chromium installation and real-browser Cup smoke passed; no Stage 4D route result is yet available.
+- Strict profile run `52372631741` on source SHA `9fb862e7995ea3616f409fa2f8e418a151b00f83` completed with failure. The exact failure code and corridor diagnostics are not yet available because the old workflow continues into its multi-seed step after strict failure. Syntax, full game/app regression, Chromium installation and real-browser Cup smoke passed. The current branch workflow has since been corrected to run multi-seed only in a separate job after strict validation succeeds.
 - No gameplay provider has been switched; Cup/Endless remain on RoadPatternEngine and Bump & Jump remains isolated. Stage 4D remains IN PROGRESS / BLOCKED.
 
 
@@ -613,3 +613,10 @@ The Stage 4 route geometry can still support the approved geographic-transition 
 - Workflow commit `3fdb902697fffea74cda2bc4452678ec12726c11` moved multi-seed diagnostics out of the 30-minute standard validation job into a separate `route-multiseed` job with `needs: validate` and its own 30-minute timeout.
 - This makes the dependency explicit: multi-seed diagnostics can run only after the strict profile and all standard/browser checks in `validate` pass. A strict-profile failure no longer triggers another costly route-generation workload.
 - The `run-route-profiles` label is currently absent. The active run `52372631741` retains its already-evaluated original conditions and is unaffected; new commits will run standard validation only until the label is deliberately re-added.
+
+
+## Stage 4D current profile transition — 2026-12-28
+
+- Run `52372631741` strict quality step completed with **failure** on source SHA `9fb862e7995ea3616f409fa2f8e418a151b00f83`. Standard syntax, full regression, Chromium installation and real-browser Cup smoke passed.
+- The old workflow definition then started its multi-seed step despite strict failure. That diagnostic is still running; exact strict failure diagnostics remain unavailable until the job completes and logs can be retrieved.
+- The current branch workflow correction is already committed and separates multi-seed into a dependent job, so future runs will not repeat this wasteful behavior.
