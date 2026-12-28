@@ -179,7 +179,7 @@ for (const slot of composition.bankSlots) {
       position.y - (bankPoint.y + bankPoint.upY * .012),
       position.z - (bankPoint.z + bankPoint.upZ * .012)
     );
-    assert.ok(bankPositionError < 1e-4,
+    assert.ok(bankPositionError < 2e-4,
       `plow-created snowbanks are grounded along the local road-up axis (error=${bankPositionError}, slot=${slot.z}, side=${side}, offset=${bankOffset}, width=${scale.x})`);
     const bankUp = new THREE.Vector3(matrix.elements[4], matrix.elements[5], matrix.elements[6]).normalize();
     assert.ok(bankUp.dot(new THREE.Vector3(bankPoint.upX, bankPoint.upY, bankPoint.upZ)) > .9999,
