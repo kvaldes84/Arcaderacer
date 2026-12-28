@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {
   WORLD_GENERATOR_VERSION,
-  WORLD_REGION_IDS,
   generateWorldDescriptor
 } from '../src/world/ProceduralWorldGenerator.js';
 import {
@@ -13,7 +12,8 @@ import {
   validateWorldBounds
 } from '../src/world/WorldCoordinates.js';
 import { deriveWorldSeed, createWorldRng, normalizeWorldSeed } from '../src/world/WorldSeed.js';
-import { WORLD_GEOLOGY_IDS, WorldFieldSampler, sampleWorldFields } from '../src/world/WorldFieldSampler.js';
+import { WorldFieldSampler, sampleWorldFields } from '../src/world/WorldFieldSampler.js';
+import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from '../src/world/WorldSchema.js';
 import { validateWorldDescriptor } from '../src/world/WorldDescriptorValidator.js';
 import { getWorldGeographicConnection, validateWorldGeographyGraph } from '../src/world/WorldGeographyGraph.js';
 
