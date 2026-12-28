@@ -997,8 +997,7 @@ export class WorldRouteSearch {
     const configuredTurnCostWeight = data.config.turnCostWeight;
     // First preserve the configured route preference. Only if every geometry
     // fit fails do we pay for a second A* pass that favors longer, gentler arcs.
-    const fallbackTurnCostWeight = Math.min(2,
-      Math.max(configuredTurnCostWeight * 4, configuredTurnCostWeight + 0.25));
+    const fallbackTurnCostWeight = 2;
     const turnCostWeights = [...new Set([configuredTurnCostWeight, fallbackTurnCostWeight])];
     const profileSampleSpacingMeters = Math.min(
       data.config.routeSampleSpacingMeters,
