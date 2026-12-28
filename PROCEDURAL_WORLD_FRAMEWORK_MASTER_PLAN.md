@@ -1,7 +1,7 @@
 # Procedural World Framework
 ## Master architecture and staged execution plan
 
-**Status:** Stage 0 baseline audit complete; Stage 1 target architecture and acceptance specification in progress.  
+**Status:** Stage 0 baseline audit complete; Stage 1 target architecture and acceptance specification complete; Stage 2 not started.  
 **Target:** All game modes use one deterministic procedural geographic-world foundation and mode-specific route adapters.  
 **Production baseline:** `4b654543a98bfcc1c5d8dfa38ef856d49c1bb6f2`  
 **Working branch:** `architecture/procedural-world-framework`
@@ -196,7 +196,7 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 **Completion evidence:** repository state recorded; source and test architecture inspected; current world scaffold distinguished from the proposed full map framework.
 
 ### Stage 1 — Target architecture and acceptance specification
-**Status: IN PROGRESS.**
+**Status: COMPLETE.**
 
 - Complete dependency/consumer inventory for road geometry, player, camera, NPCs, traffic, pickups, effects, scenery, terrain, weather, collision and mode lifecycle (see `PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md`).
 - Define world descriptor, geographic fields, region graph, persistent anchors, route-frame API, geographic route planner, closed-loop Endless route model, streaming, LOD and mode adapters.
