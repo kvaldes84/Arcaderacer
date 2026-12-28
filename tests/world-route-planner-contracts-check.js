@@ -22,6 +22,7 @@ assert.equal(extendedHeat.requiredCoreLengthMeters, 8246.7);
 const config = createWorldRoutePlannerConfig({
   planningCellSizeMeters: 200,
   routeSampleSpacingMeters: 100,
+  frameSampleSpacingMeters: 50,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500,
   heatRequirement: heat,
@@ -43,11 +44,13 @@ assert.throws(() => createWorldRoutePlannerConfig({
 }), /planning cell size/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 250,
+  frameSampleSpacingMeters: 50,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500
 }), /cannot exceed the planning cell size/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
+  frameSampleSpacingMeters: 25,
   corePortalInsetFraction: 0.55,
   coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 10,
