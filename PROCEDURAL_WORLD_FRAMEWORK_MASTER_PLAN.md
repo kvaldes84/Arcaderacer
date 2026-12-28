@@ -342,3 +342,10 @@ This is a substantial architecture evolution, but it is not authorization to red
 The architecture should be modular and data-driven, but avoid speculative abstractions that do not serve a concrete requirement. The design must be able to support future region types, world features, route intents, modes and presentation systems without a rewrite.
 
 Do not silently skip stages. Do not mark a stage complete without deliverables and test evidence. Update the execution log at every milestone. The user should only be asked to perform live gameplay/visual checks or answer genuinely necessary product questions.
+
+
+## 9. Route capacity, terrain constraints and tile visibility
+
+Stage 1 is additionally governed by PROCEDURAL_WORLD_STAGE_1_TERRAIN_TILE_AND_CAPACITY_SPEC.md. This supersedes the earlier provisional 10–12 km map-width and 24–30 km loop suggestion as a locked sizing recommendation. Current Cup rules require five one-mile marker intervals per heat (8,046.7 m marker progression); every selectable environment must accommodate that active heat section, with lead-in/runout and geographic connectors budgeted separately. Connector lengths are geography-specific, not one universal constant. Total route circumference and map extent must be calculated from all environment core lengths, validated connector lengths, closure/rhythm allowance and the visible road-free geographic field.
+
+Tile dimensions and content budgets must not be guessed or copied from road-segment dimensions. The specification requires composable geographic tile layers, a data-driven tile taxonomy, isolated and mixed-neighborhood profiling for representative tile families and LODs, and camera-field visibility for non-road tiles. The full map is generated as deterministic data; detailed geometry is streamed and rendered according to camera visibility, distance/LOD, conservative occlusion and prefetch. Road proximity is never a valid reason to omit visible terrain or scenery.
