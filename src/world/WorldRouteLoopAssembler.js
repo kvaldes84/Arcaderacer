@@ -218,7 +218,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   const spatialStations = cumulativeSpatialStations(alignedLoop.points);
   const loopLengthMeters = spatialStations[spatialStations.length - 1];
   const routePoints = Object.freeze(alignedLoop.points.map((point, index) =>
-    Object.freeze({ ...point, station: spatialStations[index] })
+    Object.freeze({ ...point, horizontalStationMeters: point.station, station: spatialStations[index] })
   ));
   const coreLengthsByRegion = {};
   const coreSections = {};
