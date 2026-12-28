@@ -222,3 +222,12 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Cup, Endless, Bump & Jump, physics, traffic, scoring, leaderboard and Cloudflare remain unchanged.
 - No production deployment or merge. PR #204 remains draft.
 - Stage 2 remains IN PROGRESS until the latest PR validation/browser smoke completes and the world-data API receives its final self-audit.
+
+
+### Stage 2 validation update — latest implementation revision
+
+- Latest source-validation run for commit 9169dc15a8d4936c7dcd9fc34b1dc4fbf1724974 passed JavaScript syntax, local import resolution and headless self-check.
+- The App and game validation workflow for the same commit completed npm install, syntax checks and the full npm test suite successfully, including the expanded world descriptor, region-role, directional connector, seed-manifest, footprint and macro-cell tests.
+- Playwright Chromium installation has completed; the real-browser Cup smoke test is the remaining step in that run.
+- The schema constants have been moved into WorldSchema.js to keep generation, sampling, geography and validation decoupled from one another.
+- Geographic mountain connector profiles now distinguish ascent and descent sequences; the validator enforces required region roles and the generated mountain/shoreline relationships.
