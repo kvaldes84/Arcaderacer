@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fitWorldRoadVerticalAlignment } from '../src/world/WorldRoadVerticalAlignment.js';
+import { fitWorldRoadVerticalAlignment, validateWorldRoadVerticalAlignment } from '../src/world/WorldRoadVerticalAlignment.js';
 
 const openTerrain = [
   { x: 0, y: 0, z: 0, station: 0 },
@@ -101,5 +101,31 @@ const repeated = fitWorldRoadVerticalAlignment(openTerrain, {
 });
 assert.deepEqual(repeated.points, open.points);
 assert.deepEqual(repeated.metrics, open.metrics);
+
+const preservedProfile = validateWorldRoadVerticalAlignment([
+  { x: 0, y: 0, z: 0, station: 0, terrainElevationMeters: 0, cutFillMeters: 0 },
+  { x: 0, y: 5, z: 100, station: 100, terrainElevationMeters: 0, cutFillMeters: 5 },
+  { x: 0, y: 10, z: 200, station: 200, terrainElevationMeters: 0, cutFillMeters: 10 },
+  { x: 0, y: 15, z: 300, station: 300, terrainElevationMeters: 0, cutFillMeters: 15 }
+], {
+  maximumSustainedGrade: 0.08,
+  maximumExceptionalGrade: 0.12,
+  maximumExceptionalGradeDistanceMeters: 120,
+  maximumVerticalDeviationMeters: 20
+});
+assert.equal(preservedProfile.metrics.maximumVerticalDeviationMeters, 15);
+assert.equal(preservedProfile.metrics.maximumAbsoluteGrade, 0.05);
+assert.equal(preservedProfile.metrics.roadLengthMeters, Math.hypot(0, 5, 100) * 3);
+assert.throws(() => validateWorldRoadVerticalAlignment([
+  { x: 0, y: 0, z: 0, station: 0, terrainElevationMeters: 0, cutFillMeters: 0 },
+  { x: 0, y: 5, z: 100, station: 100, terrainElevationMeters: 0, cutFillMeters: 5 },
+  { x: 0, y: 10, z: 200, station: 200, terrainElevationMeters: 0, cutFillMeters: 10 },
+  { x: 0, y: 25, z: 300, station: 300, terrainElevationMeters: 0, cutFillMeters: 25 }
+], {
+  maximumSustainedGrade: 0.08,
+  maximumExceptionalGrade: 0.12,
+  maximumExceptionalGradeDistanceMeters: 120,
+  maximumVerticalDeviationMeters: 20
+}), /cut\/fill envelope/);
 
 console.log('world road vertical alignment checks passed.');
