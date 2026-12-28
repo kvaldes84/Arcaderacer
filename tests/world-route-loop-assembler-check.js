@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
+import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
+import { planWorldRouteNetwork } from '../src/world/WorldRouteNetworkPlanner.js';
+import { assembleWorldEndlessLoop } from '../src/world/WorldRouteLoopAssembler.js';
+
+const world = generateWorldDescriptor({
+  seed: 87231,
+  bounds: { minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 }
+});
+const config = createWorldRoutePlannerConfig({
+  planningCellSizeMeters: 1000,
+  routeSampleSpacingMeters: 500,
+  frameSampleSpacingMeters: 100,
+  corePortalInsetFraction: 0.55,
+  coreJoinBlendLengthMeters: 500,
+  minimumWaterClearanceMeters: 0,
+  minimumLandMask: 0.3,
+  minimumRoadSuitability: 0.01,
+  minimumRegionWeight: 0.04,
+  maximumTerrainSlope: 0.95,
+  maximumSustainedGrade: 0.9,
+  maximumExceptionalGrade: 0.99,
+  maximumExceptionalGradeDistanceMeters: 100000,
+  maximumSearchExpansions: 30000,
+  allowBridges: false
+});
+const network = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
+const loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: 90210 });
+assert.equal(loop.worldId, world.worldId);
+assert.equal(loop.schemaVersion, 1);
+assert.equal(loop.regionOrder.length, 5);
+assert.equal(new Set(loop.regionOrder).size, 5);
+assert.equal(loop.capacityReport.accepted, true);
+assert.equal(loop.acceptedCandidateCount + loop.rejectedCandidates.length, 12);
+assert.ok(loop.lengthMeters > 50000);
+assert.ok(loop.points.length > 100);
+assert.deepEqual(
+  [loop.points[0].x, loop.points[0].y, loop.points[0].z],
+  [loop.points[loop.points.length - 1].x,
+   loop.points[loop.points.length - 1].y,
+   loop.points[loop.points.length - 1].z]
+);
+assert.ok(loop.seam.positionErrorMeters <= 0.01);
+assert.ok(loop.seam.tangentAngleRadians <= 0.0008726646259971648);
+assert.ok(loop.seam.lateralAngleRadians <= 0.0008726646259971648);
+assert.equal(loop.frameTable.frameMode, 'rotation-minimizing-parallel-transport');
+for (const regionId of loop.regionOrder) {
+  assert.ok(loop.coreSections[regionId].lengthMeters >= config.heatRequirement.requiredCoreLengthMeters);
+}
+assert.ok(loop.points.every(point =>
+  point.slope <= config.maximumTerrainSlope &&
+  point.roadSuitability >= config.minimumRoadSuitability
+));
+
+const repeated = assembleWorldEndlessLoop({ world, config, network, routeSeed: 90210 });
+assert.equal(repeated.routeId, loop.routeId);
+assert.equal(repeated.lengthMeters, loop.lengthMeters);
+assert.deepEqual(repeated.regionOrder, loop.regionOrder);
+assert.deepEqual(repeated.seam, loop.seam);
+
+assert.throws(() => assembleWorldEndlessLoop({
+  world: { ...world, worldId: 'other-world' }, config, network
+}), /complete route network/);
+
+console.log('world endless loop assembly checks passed.');
