@@ -156,7 +156,7 @@ export function generateWorldDescriptor({ seed, bounds, generatorVersion = WORLD
   const forestRidgePoint = ridge[7 + Math.floor(forestRng() * 4)];
   const forest = createRegion(
     'forest',
-    forestRidgePoint.u - 0.06,
+    forestRidgePoint.u - 0.10,
     forestRidgePoint.v,
     0.215,
     0.285,
