@@ -1245,6 +1245,7 @@ export class EnvironmentScenery {
     this.distance = distance;
     this.activeIndex = -1;
     this.setEnvironment(index, distance);
+    if (this.geographicJourney) this.desertComposition.reset(distance);
   }
 
   update(distance, index, deltaSeconds = 1 / 60, weatherMotion = null) {
