@@ -70,6 +70,8 @@ for (const [regionId, core] of Object.entries(network.coreCorridors)) {
   assert.equal(core.regionId, regionId);
   assert.ok(core.corridor.roadLengthMeters >= network.capacityReport.requiredCoreLengthMeters,
     regionId + ' core corridor must host a full Cup heat');
+  assert.ok(core.portalAxisIndex >= 0 && core.portalAxisIndex < 4);
+  assert.equal(core.portalCandidateCount, 4);
   assert.ok(core.corridor.points.every(point => point.regionWeight >= config.minimumRegionWeight));
   assert.deepEqual(core.entryPortal, core.corridor.points[0]);
   assert.deepEqual(core.exitPortal, core.corridor.points[core.corridor.points.length - 1]);
