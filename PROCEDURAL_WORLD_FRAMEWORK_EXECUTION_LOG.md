@@ -212,7 +212,7 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - app-validation.yml: retains PR validation and main push validation without duplicate feature-branch push runs.
 
 ### Automated evidence
-- Source validation on commit 5c3f2aac75b18c6e4ca8a768d3c3dc8be22d583b: passed syntax, local imports and headless self-check.
+- Source validation on commit c5a75e8df38a8297905946bb42b16fe30dedc30e: passed syntax, local imports and headless self-check.
 - Full npm test passed on commit c5a75e8df38a8297905946bb42b16fe30dedc30e, including the 32-seed world invariant sweep and all existing gameplay regressions.
 - Playwright browser smoke for the same code revision is still running at the time of this log update. Earlier revision f61d92a741f4b5ce6507f3a2c3509ad487ee0fd3 completed the full regression suite and real-browser Cup smoke successfully.
 - Intermediate test-only failures were caught and corrected: the synthetic test bounds did not carry derived width/height fields; a macro-cell row expectation was off by one; and the topology validator was added to match its negative test. The current npm test run passes.
