@@ -77,6 +77,30 @@ function classifySegmentIntersection(a, b, c, d) {
   return null;
 }
 
+function pointSegmentDistanceSquared(point, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const lengthSquared = dx * dx + dz * dz;
+  if (lengthSquared <= 1e-12) {
+    const px = point.x - a.x, pz = point.z - a.z;
+    return px * px + pz * pz;
+  }
+  const t = Math.max(0, Math.min(1,
+    ((point.x - a.x) * dx + (point.z - a.z) * dz) / lengthSquared
+  ));
+  const px = point.x - (a.x + t * dx);
+  const pz = point.z - (a.z + t * dz);
+  return px * px + pz * pz;
+}
+
+function segmentDistanceSquared(a, b, c, d) {
+  return Math.min(
+    pointSegmentDistanceSquared(a, c, d),
+    pointSegmentDistanceSquared(b, c, d),
+    pointSegmentDistanceSquared(c, a, b),
+    pointSegmentDistanceSquared(d, a, b)
+  );
+}
+
 function locationKey(position) {
   return Math.round(position.x) + ':' + Math.round(position.z);
 }
@@ -110,12 +134,14 @@ export function measureWorldRouteSelfIntersections(points, {
   const uniqueTouches = new Set();
   let overlapPairCount = 0;
   let overlapLengthMeters = 0;
+  let clearanceViolationCount = 0;
+  let minimumObservedSeparationMeters = Infinity;
   for (let index = 0; index < segmentCount; index++) {
     const a = points[index], b = points[index + 1];
-    const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
-    const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
-    const minCellZ = Math.floor(Math.min(a.z, b.z) / cellSizeMeters);
-    const maxCellZ = Math.floor(Math.max(a.z, b.z) / cellSizeMeters);
+    const minCellX = Math.floor((Math.min(a.x, b.x) - minimumSeparationMeters) / cellSizeMeters);
+    const maxCellX = Math.floor((Math.max(a.x, b.x) + minimumSeparationMeters) / cellSizeMeters);
+    const minCellZ = Math.floor((Math.min(a.z, b.z) - minimumSeparationMeters) / cellSizeMeters);
+    const maxCellZ = Math.floor((Math.max(a.z, b.z) + minimumSeparationMeters) / cellSizeMeters);
     const candidates = new Set();
     for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
       for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
@@ -196,6 +222,7 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
   firstIgnoreEndDistanceMeters = 0,
   secondIgnoreStartDistanceMeters = 0,
   secondIgnoreEndDistanceMeters = 0,
+  minimumSeparationMeters = 0,
   maximumExamples = 20
 } = {}) {
   for (const [points, label] of [[firstPoints, 'First'], [secondPoints, 'Second']]) {
@@ -213,7 +240,8 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
     [firstIgnoreStartDistanceMeters, 'First start exclusion'],
     [firstIgnoreEndDistanceMeters, 'First end exclusion'],
     [secondIgnoreStartDistanceMeters, 'Second start exclusion'],
-    [secondIgnoreEndDistanceMeters, 'Second end exclusion']
+    [secondIgnoreEndDistanceMeters, 'Second end exclusion'],
+    [minimumSeparationMeters, 'Minimum separation']
   ]) {
     if (!Number.isFinite(value) || (label === 'Cell size' ? value <= 0 : value < 0)) {
       throw new RangeError('Route pair intersection ' + label + ' is invalid.');
@@ -232,10 +260,10 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
     const stationStart = secondStations[index];
     const stationEnd = secondStations[index + 1];
     const a = secondPoints[index], b = secondPoints[index + 1];
-    const minCellX = Math.floor(Math.min(a.x, b.x) / cellSizeMeters);
-    const maxCellX = Math.floor(Math.max(a.x, b.x) / cellSizeMeters);
-    const minCellZ = Math.floor(Math.min(a.z, b.z) / cellSizeMeters);
-    const maxCellZ = Math.floor(Math.max(a.z, b.z) / cellSizeMeters);
+    const minCellX = Math.floor((Math.min(a.x, b.x) - minimumSeparationMeters) / cellSizeMeters);
+    const maxCellX = Math.floor((Math.max(a.x, b.x) + minimumSeparationMeters) / cellSizeMeters);
+    const minCellZ = Math.floor((Math.min(a.z, b.z) - minimumSeparationMeters) / cellSizeMeters);
+    const maxCellZ = Math.floor((Math.max(a.z, b.z) + minimumSeparationMeters) / cellSizeMeters);
     for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
       for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
         const key = cellX + ':' + cellZ;
@@ -269,7 +297,6 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
     for (const other of candidates) {
       const c = secondPoints[other], d = secondPoints[other + 1];
       const intersection = classifySegmentIntersection(a, b, c, d);
-      if (!intersection) continue;
       const firstNearStart = firstIgnoreStartDistanceMeters > 0 &&
         firstStations[index + 1] <= firstIgnoreStartDistanceMeters;
       const firstNearEnd = firstIgnoreEndDistanceMeters > 0 &&
@@ -281,22 +308,48 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
       const isPermittedEndpointJoin =
         (firstNearStart && secondNearEnd) || (firstNearEnd && secondNearStart);
       if (isPermittedEndpointJoin) continue;
-      if (intersection.type === 'crossing') uniqueCrossings.add(locationKey(intersection.position));
-      else if (intersection.type === 'touch') uniqueTouches.add(locationKey(intersection.position));
-      else {
-        overlapPairCount++;
-        overlapLengthMeters += intersection.overlapLengthMeters;
+      if (intersection) {
+        minimumObservedSeparationMeters = 0;
+        if (intersection.type === 'crossing') uniqueCrossings.add(locationKey(intersection.position));
+        else if (intersection.type === 'touch') uniqueTouches.add(locationKey(intersection.position));
+        else {
+          overlapPairCount++;
+          overlapLengthMeters += intersection.overlapLengthMeters;
+        }
+        if (examples.length < maximumExamples) {
+          examples.push(Object.freeze({
+            type: intersection.type,
+            firstSegmentIndex: index,
+            secondSegmentIndex: other,
+            firstStationMeters: firstStations[index],
+            secondStationMeters: secondStations[other],
+            position: intersection.position,
+            overlapLengthMeters: intersection.overlapLengthMeters,
+            separationMeters: 0
+          }));
+        }
+        continue;
       }
-      if (examples.length < maximumExamples) {
-        examples.push(Object.freeze({
-          type: intersection.type,
-          firstSegmentIndex: index,
-          secondSegmentIndex: other,
-          firstStationMeters: firstStations[index],
-          secondStationMeters: secondStations[other],
-          position: intersection.position,
-          overlapLengthMeters: intersection.overlapLengthMeters
-        }));
+      if (minimumSeparationMeters > 0) {
+        const separationMeters = Math.sqrt(segmentDistanceSquared(a, b, c, d));
+        minimumObservedSeparationMeters = Math.min(minimumObservedSeparationMeters, separationMeters);
+        if (separationMeters < minimumSeparationMeters) {
+          clearanceViolationCount++;
+          if (examples.length < maximumExamples) {
+            examples.push(Object.freeze({
+              type: 'clearance',
+              firstSegmentIndex: index,
+              secondSegmentIndex: other,
+              firstStationMeters: firstStations[index],
+              secondStationMeters: secondStations[other],
+              position: Object.freeze({
+                x: (a.x + b.x + c.x + d.x) * 0.25,
+                z: (a.z + b.z + c.z + d.z) * 0.25
+              }),
+              separationMeters
+            }));
+          }
+        }
       }
     }
   }
@@ -307,7 +360,11 @@ export function measureWorldRoutePolylineIntersections(firstPoints, secondPoints
     touchCount,
     overlapPairCount,
     overlapLengthMeters,
-    conflictCount: crossingCount + touchCount + overlapPairCount,
+    clearanceViolationCount,
+    minimumObservedSeparationMeters: Number.isFinite(minimumObservedSeparationMeters)
+      ? minimumObservedSeparationMeters
+      : null,
+    conflictCount: crossingCount + touchCount + overlapPairCount + clearanceViolationCount,
     examples: Object.freeze(examples),
     cellSizeMeters
   });
