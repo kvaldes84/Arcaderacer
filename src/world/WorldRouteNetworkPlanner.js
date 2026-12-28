@@ -152,6 +152,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           regionId,
           portalAxisIndex: portals.axisIndex,
           portalAxisAngleRadians: portals.axisAngleRadians,
+          portalCandidateCount: portalCandidates.length,
+          rejectedPortalAttempts: Object.freeze([...portalAttempts]),
           entryPortal: corridor.points[0],
           exitPortal: corridor.points[corridor.points.length - 1],
           corridor
