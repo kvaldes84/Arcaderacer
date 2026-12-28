@@ -429,3 +429,51 @@ Operational consequence:
 The architecture branch was behind main by two commits, both adding audio assets. The branch was updated with a merge commit that preserves the seven architecture documents and includes the current main tree. No source-code changes were introduced by that merge.
 
 The branch remains a documentation-only architecture effort. The comparison against the common baseline lists only the architecture documents; no gameplay source, assets, tests or workflows were changed by the Stage 1 documentation work.
+
+
+## 18. Region placement and connector-graph coverage contract
+
+### 18.1 Relative geographic placement
+
+The generator must produce a coherent coastal mountain region, not five disconnected scenery islands:
+
+- Coast: a persistent shoreline along a meaningful edge/arc of the landmass, with ocean, beach/backshore, dunes or cliffs, coastal scrub and inland coastal hills where geography supports them.
+- City: on a plausible lowland/coastal plain, estuary or sheltered basin with connected urban fringe and transport corridors. It must have a recognizable core, suburbs and outskirts rather than a roadside row of buildings.
+- Desert: in the southern portion of the generated map, with arid lowlands/uplands and suitable mesas, canyons or exposed rock. Its climate and geology must be supported by the world fields.
+- Forested mountain: an interior mountain arc/range with foothills, forested slopes, valleys, ridges and at least one drivable ascent/descent corridor.
+- Alpine snow: high-elevation terrain within that mountain system. Snowfield/alpine rock occupies the upper elevation/climate zone; subalpine and montane forest form the lower belt. Snow must not be an isolated white biome tile directly adjoining unrelated lowland.
+
+These are relative placement and ecological constraints, not fixed coordinates or a single hand-authored map orientation. Shape, coastline, ridge direction, city position, valleys and landmark placement may vary deterministically by seed.
+
+### 18.2 Connector corridor families
+
+Every generated connector is a spatial corridor with its own landscape sequence. Candidate families include:
+
+| Connection intent | Required intermediate landscape examples |
+|---|---|
+| Coast ↔ City | Backshore/coastal lowland, estuary or coastal plain, transport/industrial fringe, suburbs, urban approach |
+| Coast ↔ Desert | Coastal scrub, inland coastal hills, dry foothills, arid coastal plain/upland |
+| Coast ↔ Forest | Coastal lowland, countryside, wooded foothills, forest valley |
+| City ↔ Forest | Urban fringe, suburbs/countryside, rural upland, wooded foothills, forest valley |
+| City ↔ Desert | Urban/industrial fringe, southern lowland, dry grassland, arid scrub |
+| Forest ↔ Alpine Snow | Montane forest, upper forest, subalpine woodland, alpine transition, snow/rock core |
+| Alpine Snow ↔ Forest descent | Alpine pass/upper slope, subalpine forest, montane forest, forest valley |
+| Forest ↔ Desert | Forest valley, dry foothills, dry grassland, arid upland |
+| Alpine Snow ↔ Desert | Mountain descent, forested valley, dry foothills, arid upland, desert |
+| Desert ↔ Coast | Desert margin, arid lowland, coastal dryland, dunes/coastal scrub, shoreline approach |
+
+A generated graph need not create a unique direct road for every row or every region pair. It must provide a physically and geographically valid path between every ordered pair of required region cores. Reverse travel is represented by a validated directed edge/profile; do not assume a steep ascent is automatically a safe descent in reverse.
+
+### 18.3 Graph validation and route search
+
+For every accepted world seed:
+- All five required region cores are present and connected to the road network.
+- The directed core/connector graph is strongly connected for the five required region identities, or otherwise proves equivalent reachability for every ordered core pair.
+- Every one of the 60 ordered Cup triples (5P3) can be assembled into one continuous event route.
+- Every route uses valid connector sequences and respects terrain/grade/curvature/visibility constraints.
+- The selected heat core is explicitly identified; transit through another environment does not silently count as that environment's heat.
+- No route plan requires a teleport, a hard environment switch, a road through prohibited terrain or a visible player-choice fork.
+- Connector candidates have stable IDs and deterministic cost/quality scores. The planner can select alternatives without changing the world seed or moving persistent landmarks.
+- Endless has a validated canonical cycle through all five cores. It may use a different connector selection from Cup but uses the same generated map and road network.
+
+The route planner should use constrained graph search/multi-objective scoring rather than a hard-coded five-environment sequence. Candidate scoring should account for geographic plausibility, road feasibility, route length, transition readability, landmark composition, driving rhythm and connector reuse. The generator rejects a seed when the graph cannot satisfy both Endless closure and all Cup route-order requirements.
