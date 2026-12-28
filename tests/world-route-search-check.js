@@ -68,6 +68,7 @@ assert.equal(corridor.points.length, corridor.search.outputSampleCount);
 assert.equal(corridor.search.turnCostWeight, config.turnCostWeight);
 assert.equal(corridor.search.expandedHeadingStates, corridor.search.expandedNodes);
 assert.ok(corridor.search.expandedGridNodes <= corridor.search.expandedHeadingStates);
+assert.ok(Number.isInteger(corridor.search.curvatureFeasibilityRejectedTransitions));
 assert.ok(corridor.search.viaIntentAffinity);
 assert.ok(corridor.search.searchedViaIntentAffinity);
 assert.ok(Number.isFinite(corridor.search.viaIntentAffinity.averageAffinity));
