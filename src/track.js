@@ -532,9 +532,14 @@ export class Track {
     this.ground.visible = terrainBlend < 0.999;
     const terrainMaterial = this.roadMaterials?.terrain;
     if (terrainMaterial) {
+      const transparent = terrainBlend < 0.999;
+      const depthWrite = terrainBlend >= 0.999;
+      if (terrainMaterial.transparent !== transparent || terrainMaterial.depthWrite !== depthWrite) {
+        terrainMaterial.needsUpdate = true;
+      }
       terrainMaterial.opacity = terrainBlend;
-      terrainMaterial.transparent = terrainBlend < 0.999;
-      terrainMaterial.depthWrite = terrainBlend >= 0.999;
+      terrainMaterial.transparent = transparent;
+      terrainMaterial.depthWrite = depthWrite;
     }
     if (terrainActive) {
       for (const segment of this.segments) {
