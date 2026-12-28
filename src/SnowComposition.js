@@ -323,10 +323,10 @@ export class SnowComposition {
     this.group.add(this.bankMesh);
     this.bankSlots = Array.from({ length: 160 }, (_, slot) => ({ slot, z: 0, generation: 0 }));
     this.nextBankIndex = 0;
-    this.weather = new SnowWeatherSystem(this.group, this.getRoadPoint,
-      distance => this.getCompositionProfile(distance));
     this.distance = 0;
     this.origin = 0;
+    this.weather = new SnowWeatherSystem(this.group, this.getRoadPoint,
+      distance => this.getCompositionProfile(distance));
 
     for (const [name, definition] of Object.entries(LAYERS)) {
       const meshes = definition.variants.map(id => {
