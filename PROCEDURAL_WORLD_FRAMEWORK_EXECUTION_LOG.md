@@ -298,3 +298,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Moved the copied profile arrays into module-private WeakMap storage. The source point tuples are copied during construction, the public profile exposes only frozen metadata and sampling methods, and caller mutation of the original point list cannot alter the profile.
 - Added `road-cross-section-profile-check.js` for crown interpolation, slopes, out-of-range behavior, input validation and immutability; added it to the full `npm test` sequence.
 - Implementation commit: 58a2d996efa5362a530a1f9344bec44b89c52751. Test and package registration commits: 1ed47e8e8eb6ce44e60b2f6a26dd0559bf40359b and 056c99bd2dd66a233d03484b8564e178e7a38783. CI results are pending; do not treat this as validated until the workflows run.
+
+
+### Stage 3 presentation audit — route-local contact and particle motion (2026-12-28)
+
+- A source sweep found two remaining Cup/Endless presentation assumptions that would break when route station no longer equals world Z: racer-contact effects reconstructed lateral position from `event.x - roadX(event.z)`, and Locked In wisps used route distance as their world-Z coordinate. Dust/spark/wisp velocity was also authored directly in world XYZ, causing particles to trail world -Z instead of the route tangent on a curved geographic road.
+- RaceSim contact events now include the interpolated route-local lateral coordinate while retaining the existing world-X field for compatibility. This does not change collision detection, physics or scoring.
+- Cup contact effects, Cup/Endless off-road dust and Locked In wisps now obtain their spawn frame through `sampleRoadSurfacePoint`. Effects accept an optional road frame and transform lateral/up/forward velocity into world space at emission. Calls without a frame retain the previous world-axis behavior, preserving Bump & Jump's dedicated legacy presentation.
+- Added self-check coverage for contact-event lateral coordinates, route-local effect origins and road-relative dust/spark/wisp velocity vectors.
+- Implementation commits: 715088f039fef6af710f2daff05f4433b2fec46f (Effects), 7d750ea4d25c6dc4671d5caf3658e1963613ea1c (Game), 5c83b68bb28accb9f3d6a97d4f2c61b60b6b5677 (RaceSim event payload), cd37891ddd6a77f28cf4ed47e1bcaa64990a8614 (regression checks).
+- Full CI for this revision is pending. This remains a presentation-coordinate migration only; gameplay collision rules and Bump & Jump behavior are unchanged.
