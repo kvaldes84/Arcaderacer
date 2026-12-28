@@ -27,7 +27,8 @@ const field = new GeographicField({
 });
 
 scenery.setGeographicJourney({
-  worldPlan: plan, field, shorelineX, startDistance, endDistance
+  worldPlan: plan, field, shorelineX, startDistance, endDistance,
+  coastVisibilityEndDistance: endDistance + 1200
 });
 scenery.reset(0, 0);
 scenery.setEnvironment(1, startDistance);
