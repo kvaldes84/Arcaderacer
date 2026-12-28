@@ -47,6 +47,11 @@ assert.equal(network.summary.endlessCycleCandidateCount, 12);
 assert.equal(network.summary.attemptedEndlessCycleCandidateCount,
   network.summary.rejectedCycleCandidateCount + 1);
 assert.equal(network.summary.endlessCycleConnectorCount, 5);
+assert.equal(
+  network.summary.reusedDirectedConnectorCount + network.summary.reroutedEndlessConnectorCount,
+  5,
+  'each selected Endless connector must be accounted for as reused or rerouted'
+);
 assert.equal(network.endlessCycleCandidates.length, 1);
 assert.equal(network.canonicalRegionOrder.length, 5);
 assert.equal(Object.keys(network.endlessConnectorsByPair).length, 5);
