@@ -94,7 +94,6 @@ export function createWorldRouteAvoidanceIndex(paths, {
     for (let index = 0; index < path.points.length - 1; index++) {
       const stationStart = stations[index];
       const stationEnd = stations[index + 1];
-      if (stationEnd <= ignoreStart || stationStart >= lengthMeters - ignoreEnd) continue;
       const a = path.points[index];
       const b = path.points[index + 1];
       const startJoin = path.allowStartJoin;
