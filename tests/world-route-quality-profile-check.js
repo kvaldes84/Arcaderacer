@@ -9,7 +9,7 @@ const world = generateWorldDescriptor({
   bounds: { minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 }
 });
 const config = createWorldRoutePlannerConfig({
-  planningCellSizeMeters: 500,
+  planningCellSizeMeters: 250,
   routeSampleSpacingMeters: 100,
   frameSampleSpacingMeters: 25,
   corePortalInsetFraction: 0.35,
@@ -23,7 +23,7 @@ const config = createWorldRoutePlannerConfig({
   maximumSustainedGrade: 0.08,
   maximumExceptionalGrade: 0.12,
   maximumExceptionalGradeDistanceMeters: 120,
-  maximumSearchExpansions: 100000,
+  maximumSearchExpansions: 200000,
   allowBridges: false
 });
 
