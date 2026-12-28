@@ -364,6 +364,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     const candidateFailures = [];
     let cycleExpandedNodes = 0;
     let cycleRejectedTopologyAttempts = 0;
+    let reusedDirectedConnectorCount = 0;
+    let reroutedConnectorCount = 0;
     const cycleKey = cycleCandidate.order.join('>');
     for (let index = 0; index < cycleCandidate.order.length; index++) {
       const from = cycleCandidate.order[index];
@@ -387,36 +389,75 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
         from,
         to
       );
-      const existingRoutePaths = Object.entries(coreCorridors).map(([regionId, core]) => ({
-        id: 'core:' + regionId,
-        points: core.corridor.points,
-        ...(regionId === to ? {
-          allowStartJoin: {
-            candidatePoint: end,
-            pathDistanceMeters: joinExclusionMeters,
-            candidateRadiusMeters: joinExclusionMeters
-          }
-        } : {}),
-        ...(regionId === from ? {
-          allowEndJoin: {
-            candidatePoint: start,
-            pathDistanceMeters: joinExclusionMeters,
-            candidateRadiusMeters: joinExclusionMeters
-          }
-        } : {})
-      }));
-      existingRoutePaths.push(...Object.entries(candidateConnectors).map(([id, selected]) => ({
-        id: 'connector:' + id,
-        points: selected.points
-      })));
-      const avoidanceIndex = createWorldRouteAvoidanceIndex(existingRoutePaths, {
-        cellSizeMeters: auditCellSizeMeters,
-        minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
-      });
       const topologyAttempts = [];
       let corridor = null;
+      let corridorReused = false;
       let topologyRejectedExpandedNodes = 0;
-      for (let attempt = 0; attempt < 8; attempt++) {
+
+      // Directed connectors have already been validated against every core.
+      // Reuse them as the first Endless-cycle candidate and only search again
+      // when the selected cycle's connector set introduces a road conflict.
+      const directedCandidate = connectorsByPair[pairId];
+      if (directedCandidate) {
+        const connectorConflicts = [];
+        for (const [existingPairId, existing] of Object.entries(candidateConnectors)) {
+          const audit = measureWorldRoutePolylineIntersections(
+            directedCandidate.points,
+            existing.points,
+            {
+              cellSizeMeters: auditCellSizeMeters,
+              minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters,
+              maximumExamples: 5
+            }
+          );
+          if (audit.conflictCount > 0) {
+            connectorConflicts.push(Object.freeze({ pairId: existingPairId, audit }));
+          }
+        }
+        if (connectorConflicts.length === 0) {
+          corridor = directedCandidate;
+          corridorReused = true;
+          reusedDirectedConnectorCount++;
+        } else {
+          topologyAttempts.push(Object.freeze({
+            attempt: 'directed-reuse',
+            routeSeed: null,
+            code: 'DIRECTED_CONNECTOR_REUSE_CONFLICT',
+            connectorConflicts: Object.freeze(connectorConflicts),
+            expandedNodes: 0
+          }));
+        }
+      }
+
+      if (!corridor) {
+        reroutedConnectorCount++;
+        const existingRoutePaths = Object.entries(coreCorridors).map(([regionId, core]) => ({
+          id: 'core:' + regionId,
+          points: core.corridor.points,
+          ...(regionId === to ? {
+            allowStartJoin: {
+              candidatePoint: end,
+              pathDistanceMeters: joinExclusionMeters,
+              candidateRadiusMeters: joinExclusionMeters
+            }
+          } : {}),
+          ...(regionId === from ? {
+            allowEndJoin: {
+              candidatePoint: start,
+              pathDistanceMeters: joinExclusionMeters,
+              candidateRadiusMeters: joinExclusionMeters
+            }
+          } : {})
+        }));
+        existingRoutePaths.push(...Object.entries(candidateConnectors).map(([id, selected]) => ({
+          id: 'connector:' + id,
+          points: selected.points
+        })));
+        const avoidanceIndex = createWorldRouteAvoidanceIndex(existingRoutePaths, {
+          cellSizeMeters: auditCellSizeMeters,
+          minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
+        });
+        for (let attempt = 0; attempt < 8; attempt++) {
         const routeSeed = (connectorBaseSeed + attempt) >>> 0;
         try {
           const candidate = search.planCorridor({
@@ -514,7 +555,9 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           if (error.code === 'NO_FEASIBLE_CORRIDOR' || error.code === 'SEARCH_BUDGET_EXCEEDED') break;
         }
       }
-      cycleExpandedNodes += corridor?.search.totalExpandedNodes || topologyRejectedExpandedNodes;
+      if (!corridorReused) {
+        cycleExpandedNodes += corridor?.search.totalExpandedNodes || topologyRejectedExpandedNodes;
+      }
       cycleRejectedTopologyAttempts += topologyAttempts.length;
       if (!corridor) {
         candidateFailures.push({
@@ -539,14 +582,20 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     if (candidateFailures.length === 0 &&
         Object.keys(candidateConnectors).length === cycleCandidate.order.length) {
       endlessConnectorsByPair = candidateConnectors;
-      selectedCycle = cycleCandidate;
+      selectedCycle = Object.freeze({
+        ...cycleCandidate,
+        reusedDirectedConnectorCount,
+        reroutedConnectorCount
+      });
       break;
     }
     rejectedCycleCandidates.push(Object.freeze({
       order: cycleCandidate.order,
       failures: freezeFailures(candidateFailures),
       expandedNodes: cycleExpandedNodes,
-      rejectedTopologyAttempts: cycleRejectedTopologyAttempts
+      rejectedTopologyAttempts: cycleRejectedTopologyAttempts,
+      reusedDirectedConnectorCount,
+      reroutedConnectorCount
     }));
   }
   if (!endlessConnectorsByPair || !selectedCycle) {
@@ -672,7 +721,9 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     ...Object.values(connectorsByPair),
     ...Object.values(endlessConnectorsByPair)
   ];
-  const totalSearchExpandedNodes = allCorridors.reduce(
+  // Reused directed corridors appear in both maps but represent one actual
+  // search operation. Count unique corridor objects to avoid double accounting.
+  const totalSearchExpandedNodes = [...new Set(allCorridors)].reduce(
     (sum, corridor) => sum + corridor.search.totalExpandedNodes, 0
   );
   const rejectedCycleSearchExpandedNodes = rejectedCycleCandidates.reduce(
@@ -745,6 +796,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
         Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
       endlessCycleCandidateCount: endlessCycleCandidates.length,
       attemptedEndlessCycleCandidateCount: rejectedCycleCandidates.length + 1,
+      reusedDirectedConnectorCount: selectedCycle.reusedDirectedConnectorCount ?? 0,
+      reroutedEndlessConnectorCount: selectedCycle.reroutedConnectorCount ?? 0,
       totalSearchExpandedNodes,
       rejectedCycleSearchExpandedNodes,
       totalRoutePlanningExpandedNodes: totalSearchExpandedNodes + rejectedCycleSearchExpandedNodes,
