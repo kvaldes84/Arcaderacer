@@ -61,7 +61,21 @@ try {
       firstExpansionDiagnostics: attempt.details?.firstExpansionDiagnostics ?? null,
       regionId: attempt.details?.regionId ?? null
     },
-    selfConflictCount: attempt.selfAudit?.conflictCount ?? null,
+    selfAudit: attempt.selfAudit ? {
+      crossingCount: attempt.selfAudit.crossingCount,
+      touchCount: attempt.selfAudit.touchCount,
+      overlapPairCount: attempt.selfAudit.overlapPairCount,
+      conflictCount: attempt.selfAudit.conflictCount,
+      examples: attempt.selfAudit.examples
+    } : null,
+    candidateGeometry: attempt.candidate ? {
+      pointCount: attempt.candidate.points?.length ?? null,
+      roadLengthMeters: attempt.candidate.roadLengthMeters ?? null,
+      maximumCurvaturePerMeter: attempt.candidate.metrics?.maximumCurvature ?? null,
+      maximumAbsoluteGrade: attempt.candidate.metrics?.maximumAbsoluteGrade ?? null,
+      maximumGradeChangePer100m: attempt.candidate.metrics?.maximumGradeChangePer100m ?? null,
+      viaIntentAffinity: attempt.candidate.search?.viaIntentAffinity ?? null
+    } : null,
     coreConflicts: (attempt.coreConflicts || []).map(item => ({
       coreId: item.coreId,
       conflictCount: item.audit.conflictCount,
