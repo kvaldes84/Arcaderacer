@@ -14,6 +14,7 @@ import {
 import { deriveWorldSeed, createWorldRng, normalizeWorldSeed } from '../src/world/WorldSeed.js';
 import { WorldFieldSampler, sampleWorldFields } from '../src/world/WorldFieldSampler.js';
 import { validateWorldDescriptor } from '../src/world/WorldDescriptorValidator.js';
+import { getWorldGeographicConnection, validateWorldGeographyGraph } from '../src/world/WorldGeographyGraph.js';
 
 const bounds = Object.freeze({ minX: -20000, maxX: 20000, minZ: -25000, maxZ: 25000 });
 const world = generateWorldDescriptor({ seed: 1984, bounds });
@@ -22,6 +23,15 @@ assert.equal(report.valid, true, report.errors.join('; '));
 assert.equal(world.generatorVersion, WORLD_GENERATOR_VERSION);
 assert.equal(world.schemaVersion, 1);
 assert.deepEqual(world.topology.requiredRegionIds, WORLD_REGION_IDS);
+assert.equal(validateWorldGeographyGraph(world.geographicAdjacency.connections, WORLD_REGION_IDS).valid, true);
+let orderedTriples = 0;
+for (const a of WORLD_REGION_IDS) for (const b of WORLD_REGION_IDS) for (const cId of WORLD_REGION_IDS) {
+  if (a === b || a === cId || b === cId) continue;
+  assert.ok(getWorldGeographicConnection(a, b), 'every ordered Cup selection can connect first to second region');
+  assert.ok(getWorldGeographicConnection(b, cId), 'every ordered Cup selection can connect second to third region');
+  orderedTriples++;
+}
+assert.equal(orderedTriples, 60, 'all 5P3 ordered selections are represented by the geographic adjacency graph');
 assert.equal(Object.isFrozen(world), true);
 assert.equal(Object.isFrozen(world.regions), true);
 assert.equal(WORLD_COORDINATE_SYSTEM.upAxis, 'y');
