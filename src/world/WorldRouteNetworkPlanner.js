@@ -179,6 +179,34 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const totalCoreLengthMeters = WORLD_REGION_IDS.reduce((sum, id) => sum + coreLengthsByRegion[id], 0);
   const totalConnectorLengthMeters = Object.values(connectorsByPair)
     .reduce((sum, corridor) => sum + corridor.roadLengthMeters, 0);
+  const allCorridors = [
+    ...Object.values(coreCorridors).map(entry => entry.corridor),
+    ...Object.values(connectorsByPair)
+  ];
+  const totalSearchExpandedNodes = allCorridors.reduce(
+    (sum, corridor) => sum + corridor.search.totalExpandedNodes, 0
+  );
+  const maximumGradePenaltyScale = Math.max(
+    ...allCorridors.map(corridor => corridor.search.gradePenaltyScale)
+  );
+  const maximumRoadGrade = Math.max(
+    ...allCorridors.map(corridor => corridor.metrics.maximumAbsoluteGrade)
+  );
+  const maximumExceptionalGradeRunMeters = Math.max(
+    ...allCorridors.map(corridor => corridor.metrics.maximumExceptionalGradeRunMeters)
+  );
+  const maximumVerticalDeviationMeters = Math.max(
+    ...allCorridors.map(corridor => corridor.metrics.maximumVerticalDeviationMeters)
+  );
+  const maximumGradeChangePer100m = Math.max(
+    ...allCorridors.map(corridor => corridor.metrics.maximumGradeChangePer100m)
+  );
+  const minimumWaterClearanceMeters = Math.min(
+    ...allCorridors.map(corridor => corridor.metrics.minimumWaterClearanceMeters)
+  );
+  const maximumTerrainSlope = Math.max(
+    ...allCorridors.map(corridor => corridor.metrics.maximumTerrainSlope)
+  );
   return Object.freeze({
     schemaVersion: 1,
     plannerVersion: validatedConfig.plannerVersion,
@@ -194,7 +222,15 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       totalCoreLengthMeters,
       totalDirectedConnectorLengthMeters: totalConnectorLengthMeters,
       requiredCupCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters,
-      endlessCycleCandidateCount: endlessCycleCandidates.length
+      endlessCycleCandidateCount: endlessCycleCandidates.length,
+      totalSearchExpandedNodes,
+      maximumGradePenaltyScale,
+      maximumRoadGrade,
+      maximumExceptionalGradeRunMeters,
+      maximumVerticalDeviationMeters,
+      maximumGradeChangePer100m,
+      minimumWaterClearanceMeters,
+      maximumTerrainSlope
     })
   });
 }
