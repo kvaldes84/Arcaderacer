@@ -29,6 +29,10 @@ const config = createWorldRoutePlannerConfig({
 
 const network = planWorldRouteNetwork({ world, config, routeSeed: 87231 });
 const loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: 87231 });
+const corridorSearches = [
+  ...Object.values(network.coreCorridors).map(entry => entry.corridor.search),
+  ...Object.values(network.connectorsByPair).map(corridor => corridor.search)
+];
 const report = {
   worldSeed: world.seed,
   bounds: world.bounds,
@@ -50,7 +54,9 @@ const report = {
   minimumWaterClearanceMeters: loop.metrics.minimumWaterClearanceMeters,
   seam: loop.seam,
   acceptedCycleCount: loop.acceptedCandidateCount,
-  rejectedCycleCount: loop.rejectedCandidates.length
+  rejectedCycleCount: loop.rejectedCandidates.length,
+  maximumGradePenaltyScale: Math.max(...corridorSearches.map(search => search.gradePenaltyScale)),
+  totalExpandedNodes: corridorSearches.reduce((sum, search) => sum + search.totalExpandedNodes, 0)
 };
 console.log('world route strict profile: ' + JSON.stringify(report));
 assert.equal(loop.capacityReport.accepted, true);
