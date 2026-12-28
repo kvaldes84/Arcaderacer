@@ -26,6 +26,7 @@ const road = (z, lateral = 0, target = null) => {
   point.x = roadX + lateralX * lateral;
   point.y = Math.sin(z * .002) * 2 + lateralY * lateral;
   point.z = z + lateralZ * lateral;
+  point.heading = yaw;
   point.lateralX = lateralX; point.lateralY = lateralY; point.lateralZ = lateralZ;
   point.tangentX = tangentX; point.tangentY = tangentY; point.tangentZ = tangentZ;
   point.upX = upX; point.upY = upY; point.upZ = upZ;
