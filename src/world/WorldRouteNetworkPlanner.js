@@ -15,11 +15,17 @@ function createCorePortalCandidates(region, insetFraction) {
   const footprint = region.footprint;
   const rotation = footprint.rotationRadians || 0;
   const baseAxisAngle = footprint.radiusX >= footprint.radiusZ ? 0 : Math.PI * 0.5;
+  // Preserve the original four deterministic orientations and their seed indices,
+  // then add four interleaved headings to reduce portal-placement sensitivity.
   const localAngles = [
     baseAxisAngle,
     baseAxisAngle + Math.PI * 0.5,
     baseAxisAngle + Math.PI * 0.25,
-    baseAxisAngle + Math.PI * 0.75
+    baseAxisAngle + Math.PI * 0.75,
+    baseAxisAngle + Math.PI * 0.125,
+    baseAxisAngle + Math.PI * 0.625,
+    baseAxisAngle + Math.PI * 0.375,
+    baseAxisAngle + Math.PI * 0.875
   ];
   const cosRotation = Math.cos(rotation);
   const sinRotation = Math.sin(rotation);
