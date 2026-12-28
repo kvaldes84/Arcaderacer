@@ -74,6 +74,7 @@ for (let i = 1; i < corridor.points.length; i++) {
   assert.ok(roadGrade <= config.maximumSustainedGrade + 1e-6);
 }
 assert.ok(corridor.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade);
+assert.ok(corridor.metrics.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
 assert.ok(corridor.metrics.minimumRoadSuitability >= config.minimumRoadSuitability);
 assert.deepEqual(corridor, search.planCorridor(corridorRequest),
   'same world, config, request and seed reproduce the same sampled corridor');
