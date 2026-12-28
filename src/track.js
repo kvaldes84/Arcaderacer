@@ -372,6 +372,8 @@ export class Track {
     this.theme = -1;
     this.forestTerrainBlend = 0;
     this.coastGroundBlend = 0;
+    this.transitionColorA = new THREE.Color();
+    this.transitionColorB = new THREE.Color();
     this.nextMarkerZ = CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.segments = [];
     this.bumpJumpRoadZones = [];
@@ -620,7 +622,7 @@ export class Track {
     const to = CONFIG.ENVIRONMENTS[toIndex];
     this.forestTerrainBlend = fromIndex === 2 ? 1 - progress : toIndex === 2 ? progress : 0;
     this.coastGroundBlend = fromIndex === 0 ? 1 - progress : toIndex === 0 ? progress : 0;
-    const blendColor = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), progress);
+    const blendColor = (a, b) => this.transitionColorA.set(a).lerp(this.transitionColorB.set(b), progress);
     const sky = blendColor(from.sky, to.sky);
     const horizon = blendColor(from.horizon, to.horizon);
     const gradient = this.skyCtx.createLinearGradient(0, 0, 0, 256);
