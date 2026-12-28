@@ -667,6 +667,10 @@ export class WorldRouteSearch {
       : null;
     const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
     const gradePenaltyExponents = [2, 3, 4, 5, 6];
+    const profileSampleSpacingMeters = Math.min(
+      data.config.routeSampleSpacingMeters,
+      data.config.frameSampleSpacingMeters * 0.5
+    );
     const rejectedAlignmentAttempts = [];
     let selected = null;
     let totalExpandedNodes = 0;
@@ -682,10 +686,6 @@ export class WorldRouteSearch {
       // Engineer the vertical road profile at the same density used by the final
       // route-frame validation so cut/fill limits cannot be exceeded between
       // coarse corridor samples during loop assembly.
-      const profileSampleSpacingMeters = Math.min(
-        data.config.routeSampleSpacingMeters,
-        data.config.frameSampleSpacingMeters * 0.5
-      );
       const sampled = samplePolyline(data, rawPath, coreIndex, profileSampleSpacingMeters);
       try {
         const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
