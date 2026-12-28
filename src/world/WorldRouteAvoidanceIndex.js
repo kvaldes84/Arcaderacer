@@ -136,10 +136,42 @@ export function createWorldRouteAvoidanceIndex(paths, {
   const minimumSeparationSquared = minimumSeparationMeters * minimumSeparationMeters;
   const visited = new Uint32Array(segments.length);
   let queryStamp = 0;
+  let maximumCandidateStartJoinRadiusMeters = 0;
+  let maximumCandidateEndJoinRadiusMeters = 0;
+  let hasCandidateStartJoin = false;
+  let hasCandidateEndJoin = false;
+  for (const segment of segments) {
+    if (!segment.allowedCandidatePoint) continue;
+    if (segment.allowedCandidateEndpoint === 'start') {
+      hasCandidateStartJoin = true;
+      maximumCandidateStartJoinRadiusMeters = Math.max(
+        maximumCandidateStartJoinRadiusMeters,
+        segment.allowedCandidateRadiusMeters
+      );
+    } else if (segment.allowedCandidateEndpoint === 'end') {
+      hasCandidateEndJoin = true;
+      maximumCandidateEndJoinRadiusMeters = Math.max(
+        maximumCandidateEndJoinRadiusMeters,
+        segment.allowedCandidateRadiusMeters
+      );
+    }
+  }
   return Object.freeze({
     cellSizeMeters,
     minimumSeparationMeters,
     segmentCount: segments.length,
+    // Edge-conflict results are cacheable only outside every endpoint-join
+    // progress window. Inside one, the same geometric edge can be legal or
+    // illegal depending on the candidate route's station.
+    isProgressIndependent(candidateProgress = null) {
+      if (!candidateProgress) return true;
+      return (!hasCandidateStartJoin ||
+          !Number.isFinite(candidateProgress.distanceFromStartMeters) ||
+          candidateProgress.distanceFromStartMeters > maximumCandidateStartJoinRadiusMeters) &&
+        (!hasCandidateEndJoin ||
+          !Number.isFinite(candidateProgress.distanceToGoalMeters) ||
+          candidateProgress.distanceToGoalMeters > maximumCandidateEndJoinRadiusMeters);
+    },
     conflictsSegment(a, b, candidateProgress = null) {
       if (minimumSeparationMeters <= 0 || segments.length === 0) return false;
       queryStamp = (queryStamp + 1) >>> 0;
