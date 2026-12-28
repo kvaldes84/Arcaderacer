@@ -38,7 +38,7 @@ assert.throws(() => createWorldRoutePlannerConfig({
 }), /planning cell size/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 250
-}), /twice the planning cell size/);
+}), /cannot exceed the planning cell size/);
 assert.throws(() => createWorldRoutePlannerConfig({
   planningCellSizeMeters: 100, routeSampleSpacingMeters: 50,
   minimumRoadSuitability: 1.1
