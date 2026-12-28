@@ -54,6 +54,24 @@ function measurePolylineCurvature(points) {
   return { maximum, maximumTurnAngleRadians };
 }
 
+/**
+ * Returns the tangent setback required by the same curvature-ramped transition
+ * used by the geometry fitter. This lets A* reject consecutive bends that
+ * cannot physically fit on their shared grid segment before path reconstruction.
+ */
+export function calculateClothoidTangentSetback(turnRadians, maximumCurvaturePerMeter, sampleSpacingMeters = 25) {
+  if (!Number.isFinite(turnRadians) ||
+      !Number.isFinite(maximumCurvaturePerMeter) || maximumCurvaturePerMeter <= 0 ||
+      !Number.isFinite(sampleSpacingMeters) || sampleSpacingMeters <= 0) {
+    throw new RangeError('Clothoid setback requires finite turn, curvature and sample-spacing values.');
+  }
+  const turn = Math.abs(turnRadians);
+  if (turn < 1e-4) return 0;
+  if (turn >= Math.PI - 0.05) return Infinity;
+  const curvatureLimit = maximumCurvaturePerMeter * 0.985;
+  return makeClothoidTransition(turn, curvatureLimit, sampleSpacingMeters).tangentSetback;
+}
+
 function makeClothoidTransition(turnRadians, maximumCurvature, sampleSpacingMeters) {
   const rampLength = Math.max(50, sampleSpacingMeters * 2);
   const curvatureRate = maximumCurvature / rampLength;
