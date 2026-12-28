@@ -34,6 +34,11 @@ export function validateWorldDescriptor(world) {
   if (!Array.isArray(world.mountainRange?.ridge) || world.mountainRange.ridge.length < 4) errors.push('World mountain ridge requires at least four points.');
   if (!Array.isArray(world.rivers)) errors.push('World rivers must be an array.');
   if (!Array.isArray(world.landmarks)) errors.push('World landmarks must be an array.');
+  if (!world.landmass?.id || !world.coastline?.id || !world.mountainRange?.id) errors.push('Persistent landform identities are required.');
+  const requiredSeedKeys = ['coastline', 'mountainRidge', 'riverPrimary', 'elevation', 'detail', 'climate', 'geology'];
+  if (!world.generationSeeds || requiredSeedKeys.some(key => !Number.isInteger(world.generationSeeds[key]) || world.generationSeeds[key] < 0 || world.generationSeeds[key] > 0xffffffff)) {
+    errors.push('World generation seed manifest is incomplete or invalid.');
+  }
   if (world.geographicAdjacency?.version !== WORLD_GEOGRAPHY_GRAPH_VERSION) errors.push('Unsupported geographic adjacency graph version.');
   if (world.geographicAdjacency) {
     const graphReport = validateWorldGeographyGraph(world.geographicAdjacency.connections, WORLD_REGION_IDS);
@@ -41,6 +46,12 @@ export function validateWorldDescriptor(world) {
   }
   if (errors.length) return Object.freeze({ valid: false, errors: Object.freeze(errors), warnings: Object.freeze(warnings) });
 
+  if (world.landmarks.some(item => !item || typeof item.id !== 'string') || new Set(world.landmarks.map(item => item.id)).size !== world.landmarks.length) {
+    errors.push('Landmark IDs must be valid and unique.');
+  }
+  if (world.rivers.some(item => !item || typeof item.id !== 'string') || new Set(world.rivers.map(item => item.id)).size !== world.rivers.length) {
+    errors.push('River IDs must be valid and unique.');
+  }
   if (world.regions.some(region => !region || typeof region.id !== 'string') ||
       new Set(world.regions.map(region => region.id)).size !== world.regions.length) {
     errors.push('World region IDs must be valid and unique.');
