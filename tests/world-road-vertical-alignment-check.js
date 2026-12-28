@@ -25,6 +25,14 @@ assert.ok(open.points.every(point =>
   Number.isFinite(point.cutFillMeters)
 ));
 assert.equal(open.metrics.verticalAlignmentMethod, 'terrain-smoothed-bounded-exceptional-grade-v2');
+const openValidated = validateWorldRoadVerticalAlignment(open.points, {
+  maximumSustainedGrade: 0.08,
+  maximumExceptionalGrade: 0.12,
+  maximumExceptionalGradeDistanceMeters: 120,
+  maximumVerticalDeviationMeters: 20
+});
+assert.deepEqual(openValidated.points, open.points);
+assert.equal(openValidated.metrics.maximumAbsoluteGrade, open.metrics.maximumAbsoluteGrade);
 
 const closedTerrain = [
   { x: 0, y: 0, z: 0, station: 0 },
@@ -44,6 +52,14 @@ assert.equal(closed.points[0].y, closed.points.at(-1).y);
 assert.ok(closed.metrics.maximumAbsoluteGrade <= 0.080001);
 assert.equal(closed.metrics.horizontalLengthMeters, 400);
 assert.ok(closed.metrics.roadLengthMeters >= closed.metrics.horizontalLengthMeters);
+const closedValidated = validateWorldRoadVerticalAlignment(closed.points, {
+  maximumSustainedGrade: 0.08,
+  maximumExceptionalGrade: 0.12,
+  maximumExceptionalGradeDistanceMeters: 120,
+  maximumVerticalDeviationMeters: 20,
+  closedLoop: true
+});
+assert.deepEqual(closedValidated.points, closed.points);
 assert.ok(closed.metrics.maximumVerticalDeviationMeters <= 20);
 assert.ok(closed.points.at(-1).station === 400);
 
