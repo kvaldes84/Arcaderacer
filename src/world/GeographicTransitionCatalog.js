@@ -115,6 +115,16 @@ export function validateGeographicTransitionProfile(profile) {
       profile.lengthMeters <= 0 || !Array.isArray(profile.regions) || !profile.regions.length) {
     throw new TypeError('Geographic transition profile has an invalid identity, length or region sequence.');
   }
+  const intent = profile.routeIntent;
+  if (!intent || !Number.isFinite(intent.lateralShiftMeters) ||
+      !Number.isFinite(intent.elevationChangeMeters)) {
+    throw new TypeError('Geographic transition ' + profile.id + ' requires finite route intent values.');
+  }
+  for (const key of ['shorelineCurveAmplitude', 'shorelineRecessionMeters', 'shorelineRecessionTailMeters']) {
+    if (intent[key] !== undefined && (!Number.isFinite(intent[key]) || intent[key] < 0)) {
+      throw new RangeError('Invalid geographic route-intent value ' + key + ' in transition ' + profile.id + '.');
+    }
+  }
   if (profile.regions[0].start !== 0 || profile.regions[profile.regions.length - 1].end !== 1) {
     throw new RangeError('Geographic transition regions must cover the complete journey.');
   }
