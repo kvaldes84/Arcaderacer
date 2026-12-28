@@ -456,15 +456,6 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   const routePoints = Object.freeze(alignedLoop.points.map((point, index) =>
     Object.freeze({ ...point, horizontalStationMeters: point.station, station: spatialStations[index] })
   ));
-  const intersectionAudit = measureWorldRouteSelfIntersections(routePoints, {
-    cellSizeMeters: Math.max(100, Math.min(250, config.planningCellSizeMeters)),
-    closedLoop: true
-  });
-  if (intersectionAudit.conflictCount > 0) {
-    throw new WorldRoutePlanningError('ENDLESS_LOOP_SELF_INTERSECTION',
-      'The candidate Endless route crosses or overlaps itself in the horizontal world plane; the current world has no grade-separated road structures.',
-      { intersectionAudit });
-  }
   const coreLengthsByRegion = {};
   const coreSections = {};
   for (const regionId of order) {
@@ -508,6 +499,39 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
         alignedLoop.points, spatialStations, rawStations[range.connectorInteriorEndIndex]
       )
     });
+  }
+
+  const intersectionAudit = measureWorldRouteSelfIntersections(routePoints, {
+    cellSizeMeters: Math.max(100, Math.min(250, config.planningCellSizeMeters)),
+    closedLoop: true
+  });
+  if (intersectionAudit.conflictCount > 0) {
+    const sectionAtStation = stationMeters => {
+      for (const [regionId, section] of Object.entries(coreSections)) {
+        if (stationMeters >= section.startStation && stationMeters <= section.endStation) {
+          return 'core:' + regionId;
+        }
+      }
+      for (const [pairId, section] of Object.entries(connectorSections)) {
+        if (stationMeters >= section.startStation && stationMeters <= section.endStation) {
+          return 'connector:' + pairId;
+        }
+      }
+      return 'join-or-boundary';
+    };
+    const examples = intersectionAudit.examples.map(example => Object.freeze({
+      ...example,
+      firstSection: example.firstStationMeters === null ? null : sectionAtStation(example.firstStationMeters),
+      secondSection: example.secondStationMeters === null ? null : sectionAtStation(example.secondStationMeters)
+    }));
+    throw new WorldRoutePlanningError('ENDLESS_LOOP_SELF_INTERSECTION',
+      'The candidate Endless route crosses or overlaps itself in the horizontal world plane; the current world has no grade-separated road structures.',
+      {
+        regionOrder: Object.freeze([...order]),
+        intersectionAudit: Object.freeze({ ...intersectionAudit, examples: Object.freeze(examples) }),
+        coreSections: Object.freeze(coreSections),
+        connectorSections: Object.freeze(connectorSections)
+      });
   }
 
   const frameTable = buildRoadFrameTable(
