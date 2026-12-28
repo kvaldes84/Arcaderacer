@@ -103,6 +103,11 @@ function hash01(value) {
   return x / 4294967296;
 }
 
+function transitionWeight(progress, start, end) {
+  const t = THREE.MathUtils.clamp((progress - start) / Math.max(1e-6, end - start), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 function setTransitionOpacity(root, opacity) {
   if (!root) return;
   const amount = THREE.MathUtils.clamp(opacity, 0, 1);
@@ -1086,9 +1091,27 @@ export class EnvironmentScenery {
     }
     const fromRoots = this.getTransitionRoots(fromIndex);
     const toRoots = this.getTransitionRoots(toIndex);
-    for (const root of fromRoots) setTransitionOpacity(root, 1 - blend);
-    for (const root of toRoots) setTransitionOpacity(root, blend);
-    this.transitionState = { fromIndex, toIndex, progress: blend };
+    // Stage the handoff from far to near: skyline first, large landscape
+    // formations second, and roadside/building detail last.
+    const horizonWeight = transitionWeight(blend, 0, 0.72);
+    const landscapeWeight = transitionWeight(blend, 0.12, 0.88);
+    const roadsideWeight = transitionWeight(blend, 0.28, 1);
+    const applyEnvironmentLayers = (index, incoming) => {
+      const weight = value => incoming ? value : 1 - value;
+      setTransitionOpacity(this.horizonProfiles[index], weight(horizonWeight));
+      const landscape = index === 0 ? this.coastline.group
+        : index === 1 ? this.desertComposition.group
+        : index === 2 ? this.forestComposition.group
+        : index === 4 ? this.snowComposition.group : null;
+      if (landscape) setTransitionOpacity(landscape, weight(landscapeWeight));
+      setTransitionOpacity(this.environments[index].group, weight(roadsideWeight));
+    };
+    applyEnvironmentLayers(fromIndex, false);
+    applyEnvironmentLayers(toIndex, true);
+    this.transitionState = {
+      fromIndex, toIndex, progress: blend,
+      horizonWeight, landscapeWeight, roadsideWeight
+    };
     if (blend >= 0.999) {
       for (const root of fromRoots) {
         setTransitionOpacity(root, 1);
