@@ -262,7 +262,7 @@ export class SnowWeatherSystem {
     this.flakeStates = Array.from({ length: FLAKE_COUNT }, (_, index) => ({
       index,
       x: (hash(index * 41 + 13) - .5) * 82,
-      y: -10 + hash(index * 47 + 19) * 30,
+      y: -2 + hash(index * 47 + 19) * 16,
       z: -18 - hash(index * 43 + 17) * 82,
       size: .32 + hash(index * 53 + 29) * .78,
       variant: Math.floor(hash(index * 59 + 31) * 4),
@@ -294,7 +294,7 @@ export class SnowWeatherSystem {
     particle.generation++;
     const seed = particle.index * 104729 + particle.generation * 7919 + Math.floor(this.origin);
     particle.x = (hash(seed + 3) - .5) * 92;
-    particle.y = -8 + hash(seed + 7) * 30;
+    particle.y = -2 + hash(seed + 7) * 16;
     particle.z = -18 - hash(seed + 11) * 82;
     particle.size = .32 + hash(seed + 13) * .78;
     particle.variant = Math.floor(hash(seed + 17) * 4);
@@ -322,7 +322,7 @@ export class SnowWeatherSystem {
     });
     this.flakeStates.forEach(particle => {
       particle.x = (hash(particle.index * 41 + 13) - .5) * 82;
-      particle.y = -10 + hash(particle.index * 47 + 19) * 30;
+      particle.y = -2 + hash(particle.index * 47 + 19) * 16;
       particle.z = -18 - hash(particle.index * 43 + 17) * 82;
       particle.size = .32 + hash(particle.index * 53 + 29) * .78;
       particle.variant = Math.floor(hash(particle.index * 59 + 31) * 4);
@@ -412,7 +412,7 @@ export class SnowWeatherSystem {
       particle.y += (this.relativeVelocity.y - (1.8 + particle.size * .9) + flutterY) * delta;
       particle.z += this.relativeVelocity.z * delta;
       particle.rotation += particle.rotationSpeed * delta * (1 + strength * .45);
-      if (particle.x < -52 || particle.x > 52 || particle.y < -16 || particle.y > 23 ||
+      if (particle.x < -52 || particle.x > 52 || particle.y < -5 || particle.y > 20 ||
           particle.z > 16 || particle.z < -118) {
         this.respawnFlake(particle);
         variantsChanged = true;
