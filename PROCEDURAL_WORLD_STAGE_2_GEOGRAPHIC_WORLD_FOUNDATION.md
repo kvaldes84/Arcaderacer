@@ -16,7 +16,7 @@ The descriptor is data-only and immutable after generation. Rendering, route pla
 | Module | Responsibility |
 |---|---|
 | WorldSeed.js | Normalize world seeds, hash namespace inputs and derive independent deterministic random streams |
-| WorldCoordinates.js | Right-handed Y-up metre coordinate convention, normalized/map coordinate conversion and caller-sized macro-cell addressing |
+| WorldCoordinates.js | Right-handed Y-up metre coordinate convention, normalized/map coordinate conversion and caller-sized macro-cell addressing/bounds queries |
 | ProceduralWorldGenerator.js | Build the versioned descriptor, coastline, region cores/footprints, mountain ridge, river, landmarks and generation seed manifest |
 | WorldGeographyGraph.js | Compatible region-to-region transition profiles, intermediate landscape sequences and directed reachability |
 | WorldFieldSampler.js | Continuous terrain, climate, moisture, water proximity, snow, wind, geology, vegetation and road-suitability fields |
@@ -64,7 +64,7 @@ WorldFieldSampler returns continuous values at any world X/Z coordinate:
 | regionWeights | Stable order: Coast, City, Desert, Forest, Snow |
 | transitionWeight | Remaining influence not owned by a core region |
 | dominantRegion | Strongest region identity or transition |
-| geologyWeights | Stable preliminary geology-family influence values |
+| geologyWeights | Stable order: coastal-sedimentary, alluvial, mountain-igneous, alpine-rock, urban-substrate |
 
 The sampler accepts a caller-owned output object and reuses typed arrays where supplied. It does not allocate Three.js objects or depend on the renderer.
 
@@ -103,7 +103,7 @@ Automated tests cover:
 - Moisture/aridity, snow, wind, water proximity, slope and road-suitability values remain finite and bounded.
 - Region and transition influences normalize.
 - Geographic adjacency is connected and all 60 ordered Cup triples have a topological path.
-- Macro-cell indexing is deterministic and accepts an explicit cell size rather than imposing a tile size.
+- Macro-cell indexing and clipped bounds are deterministic and accept an explicit cell size rather than imposing a tile size.
 - Normalized region topology remains scale-independent across different supplied bounds.
 - Invalid descriptors and bounds are rejected.
 
