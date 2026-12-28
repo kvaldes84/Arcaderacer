@@ -144,6 +144,7 @@ for (const testCase of cases) {
       failureCode: code,
       failureMessage: error.message,
       failureDetails: Object.freeze((error.details?.failures || []).map(failure => Object.freeze({
+        order: failure.order ?? failure.details?.regionOrder ?? null,
         stage: failure.stage,
         id: failure.id,
         code: failure.code,
