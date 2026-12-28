@@ -83,3 +83,41 @@ See the master plan for all Stage 0–8 objectives and acceptance criteria. No s
 - Added composable tile taxonomy and mandatory profiling across isolated tile types, LODs and mixed camera-visible neighborhoods. Tile size, density, streaming radius and content budgets remain unapproved until actual renderer/device profiling.
 - Specified camera-frustum visibility, distance/LOD, conservative occlusion and route-aware prefetch. Visible non-road tiles must render; road adjacency is not a visibility criterion.
 - No gameplay code changed. No merge or deployment. Stage 1 remains in progress pending remaining consumer audit, profiling methodology completion, route/map sizing calculations and acceptance matrix.
+
+
+## Stage 1 — Route network, coordinate contract and Cup decisions
+
+**Reviewed branch head before this update:** a783fd9e85b18c6e4ca8a768d3c3dc8be22d583b.  
+**Decision record added:** PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md.
+
+### New verified source findings
+- The existing RoadFrameSampler derives tangent/normal in X/Z only and treats world Y as the vertical offset axis. It is not sufficient for arbitrary 3D geographic routes, banking or crossfall.
+- Track road/shoulder/barrier/detail meshes, the ground plane, forest terrain, horizon, environment sky/fog and coast geometry remain station-Z or road-relative.
+- ChaseCamera and Bump & Jump JumpCamera contain direct world-Z/roadX assumptions.
+- Game and Traffic independently reconstruct player, NPC, traffic, pickup and effect positions from roadX/roadY/station-Z.
+- SnowWeatherSystem derives ground-drift orientation from X/Z road deltas and currently resolves wind exposure by route distance.
+- Bump & Jump collision, enemy scheduling, debris timing and hazard triggers are predominantly route-local and should remain so. Presentation and special road geometry are the migration boundary.
+- HUD distance is mode progress, not world position.
+- Current camera far plane is 1,800 m and fog far distance is 1,050 m. These are existing renderer values, not approved world-streaming radii.
+- Existing frame-rate test is structural, not a measured desktop/mobile benchmark. Browser smoke uses Chromium/SwiftShader and does not certify complete race behavior or geographic visual quality.
+
+### Architecture decisions recorded
+- One persistent generated world and shared road network serve all modes.
+- Endless receives a canonical closed loop. Cup receives deterministic event-specific route assembly over the same network because three random distinct environments can occur in an order that does not match a fixed loop cycle. Alternate connectors are planner options, not player-choice forks.
+- Cup's connector occurs after the existing heat-ranking screen and before the next heat countdown as a controllable, unscored transfer leg. Heat-local marker/scoring distance starts at the next core; event/world route station continues through the connector.
+- Bump & Jump uses shared world/route-frame/terrain services while retaining its route-local hazard, enemy, collision, jump and destruction logic.
+- The route frame must become fully 3D, arc-length parameterized and rotation-minimizing, with explicit banking/crossfall.
+- Current Cup capacity is 8,046.70 m per eligible environment; all five environments require at least 40,233.50 m of continuous qualifying core road in aggregate, before connectors and closure allowances.
+- Map bounds derive from route/network footprint plus the camera-visible off-road field and safety/prefetch margins. Earlier speculative map width and loop circumference remain withdrawn.
+- Initial seam tolerances and tile profiling methodology are documented. No tile dimensions, content budgets, map width, loop circumference or road curvature radius are locked without actual generator feasibility and renderer/device measurements.
+
+### Repository changes
+- Added PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md.
+- Expanded PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md with secondary render, weather, lighting, effects, HUD and B&J dependencies.
+- Updated PROCEDURAL_WORLD_FRAMEWORK_MASTER_PLAN.md to remove the unresolved Cup timing item and reference the new decision record.
+
+### Verification and status
+- These are documentation-only changes on architecture/procedural-world-framework.
+- No gameplay code, tests, deployment workflows, Cloudflare resources or production configuration were changed.
+- No tests were executed by this documentation update. Prior CI results remain historical baseline evidence only.
+- Stage 1 remains IN PROGRESS. Remaining work: final repository-wide consumer sweep, complete RoadPieces/shadow/particle audit, route-local regression matrix, seed/version/tile-ID contract, browser/device profiling protocol and complete acceptance matrix.
