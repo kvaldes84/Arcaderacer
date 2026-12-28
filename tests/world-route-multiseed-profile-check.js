@@ -48,6 +48,12 @@ const results = [];
 const failureClasses = {};
 for (const testCase of cases) {
   const memoryBefore = process.memoryUsage();
+  const caseStartedAt = performance.now();
+  console.log('world route profile starting: ' + JSON.stringify({
+    seed: testCase.seed,
+    halfExtentMeters: testCase.halfExtentMeters,
+    planningCellSizeMeters: testCase.planningCellSizeMeters
+  }));
   const bounds = Object.freeze({
     minX: -testCase.halfExtentMeters,
     maxX: testCase.halfExtentMeters,
@@ -136,6 +142,12 @@ for (const testCase of cases) {
         rss: memoryAfter.rss - memoryBefore.rss
       })
     }));
+    console.log('world route profile case accepted: ' + JSON.stringify({
+      seed: testCase.seed,
+      elapsedMs: performance.now() - caseStartedAt,
+      reusedDirectedConnectorCount: network.summary.reusedDirectedConnectorCount,
+      reroutedEndlessConnectorCount: network.summary.reroutedEndlessConnectorCount
+    }));
   } catch (error) {
     const code = error.code || error.name || 'UNKNOWN_FAILURE';
     failureClasses[code] = (failureClasses[code] || 0) + 1;
@@ -180,6 +192,11 @@ for (const testCase of cases) {
         arrayBuffers: process.memoryUsage().arrayBuffers - memoryBefore.arrayBuffers,
         rss: process.memoryUsage().rss - memoryBefore.rss
       })
+    }));
+    console.log('world route profile case rejected: ' + JSON.stringify({
+      seed: testCase.seed,
+      elapsedMs: performance.now() - caseStartedAt,
+      failureCode: code
     }));
   }
 }
