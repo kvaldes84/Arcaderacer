@@ -139,7 +139,7 @@ A live user test is required for the rendered road, shoulders, barriers, marking
 - `RoadFrameTransform.js`: reusable Three.js Object3D position/quaternion adapter with caller-owned scratch.
 - `Track.js`: frame-sampled road/snow/roadside geometry, instance alignment, segment center, gate and horizon anchors.
 - `camera.js`, `game.js`, `traffic.js`: Cup/Endless chase camera and visible actor transforms use the same frame; simulation/collision station-lateral model remains unchanged.
-- `EnvironmentScenery.js`, `SnowComposition.js`, `SnowWeatherSystem.js`, `effects.js`: migrated road-aligned prop anchors, city sidewalks, snowbanks, snow-drift ribbons and road-relative particle emission. Environment terrain surfaces remain deferred.
+- `EnvironmentScenery.js`, `SnowComposition.js`, `SnowWeatherSystem.js`, `effects.js`: migrated road-aligned prop anchors, city sidewalks, snowbanks, snow-drift ribbons and road-relative particle emission, including camera-source re-anchoring across reset/refresh lifecycle changes. Environment terrain surfaces remain deferred.
 
 ## 10. Deferred
 
