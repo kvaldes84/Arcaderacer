@@ -188,14 +188,15 @@ export class SnowWeatherSystem {
 
     this.dummy = new THREE.Object3D();
     this.pointScratch = new THREE.Vector3();
-    this.previousScratch = new THREE.Vector3();
-    this.nextScratch = new THREE.Vector3();
+    this.frameLateral = new THREE.Vector3();
+    this.frameUp = new THREE.Vector3();
+    this.frameTangent = new THREE.Vector3();
+    this.frameMatrix = new THREE.Matrix4();
     this.cameraPosition = new THREE.Vector3();
     this.previousCameraPosition = new THREE.Vector3();
     this.cameraQuaternion = new THREE.Quaternion();
     this.previousCameraQuaternion = new THREE.Quaternion();
     this.inverseCameraQuaternion = new THREE.Quaternion();
-    this.fallbackCameraQuaternion = new THREE.Quaternion().setFromAxisAngle(WORLD_UP, Math.PI);
     this.localPosition = new THREE.Vector3();
     this.worldPosition = new THREE.Vector3();
     this.relativeVelocity = new THREE.Vector3();
@@ -290,15 +291,30 @@ export class SnowWeatherSystem {
       this.cameraPosition.copy(camera.position);
       this.cameraQuaternion.copy(camera.quaternion);
     } else {
-      const roadPoint = this.sampleRoadPoint(distance, 0, this.pointScratch);
-      this.cameraPosition.set(roadPoint.x, roadPoint.y + 7, roadPoint.z - 15);
-      this.cameraQuaternion.copy(this.fallbackCameraQuaternion);
+      const roadFrame = this.sampleRoadPoint(distance, 0, this.pointScratch);
+      this.cameraPosition.set(
+        roadFrame.x - roadFrame.tangentX * 15 + roadFrame.upX * 7,
+        roadFrame.y - roadFrame.tangentY * 15 + roadFrame.upY * 7,
+        roadFrame.z - roadFrame.tangentZ * 15 + roadFrame.upZ * 7
+      );
+      this.frameLateral.set(roadFrame.lateralX, roadFrame.lateralY, roadFrame.lateralZ);
+      this.frameUp.set(roadFrame.upX, roadFrame.upY, roadFrame.upZ);
+      this.frameTangent.set(roadFrame.tangentX, roadFrame.tangentY, roadFrame.tangentZ);
+      this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
+      this.cameraQuaternion.setFromRotationMatrix(this.frameMatrix);
     }
   }
 
   sampleRoadPoint(z, lateral, target) {
     const point = this.getRoadPoint(z, lateral, target);
-    if (point !== target) target.set(point.x, point.y, point.z);
+    if (point !== target) {
+      target.set(point.x, point.y, point.z);
+      for (const key of [
+        'tangentX', 'tangentY', 'tangentZ',
+        'lateralX', 'lateralY', 'lateralZ',
+        'upX', 'upY', 'upZ'
+      ]) target[key] = point[key];
+    }
     return target;
   }
 
@@ -434,11 +450,18 @@ export class SnowWeatherSystem {
       }
       const z = distance + particle.zOffset;
       const point = this.sampleRoadPoint(z, particle.lateral, this.pointScratch);
-      const previous = this.sampleRoadPoint(z - 3, 0, this.previousScratch);
-      const next = this.sampleRoadPoint(z + 3, 0, this.nextScratch);
-      const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
-      this.dummy.position.set(point.x, point.y + .055 + strength * .16, point.z);
-      this.dummy.rotation.set(-Math.PI / 2, roadYaw, this.direction * (.10 + strength * .24));
+      const lift = .055 + strength * .16;
+      this.dummy.position.set(
+        point.x + point.upX * lift,
+        point.y + point.upY * lift,
+        point.z + point.upZ * lift
+      );
+      this.frameLateral.set(point.lateralX, point.lateralY, point.lateralZ);
+      this.frameTangent.set(-point.tangentX, -point.tangentY, -point.tangentZ);
+      this.frameUp.set(point.upX, point.upY, point.upZ);
+      this.frameMatrix.makeBasis(this.frameLateral, this.frameTangent, this.frameUp);
+      this.dummy.quaternion.setFromRotationMatrix(this.frameMatrix);
+      this.dummy.rotateZ(this.direction * (.10 + strength * .24));
       this.dummy.scale.set(particle.length * (.52 + strength * .64), particle.width, 1);
       this.dummy.updateMatrix();
       this.groundMesh.setMatrixAt(particle.index, this.dummy.matrix);
