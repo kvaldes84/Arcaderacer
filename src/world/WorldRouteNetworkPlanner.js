@@ -738,6 +738,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       coreJoinBlendAllowanceMeters: validatedConfig.coreJoinBlendLengthMeters * 2 *
         Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
       endlessCycleCandidateCount: endlessCycleCandidates.length,
+      attemptedEndlessCycleCandidateCount: rejectedCycleCandidates.length + 1,
       totalSearchExpandedNodes,
       rejectedCycleSearchExpandedNodes,
       totalRoutePlanningExpandedNodes: totalSearchExpandedNodes + rejectedCycleSearchExpandedNodes,
