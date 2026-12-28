@@ -279,6 +279,23 @@ assert.ok(composition.weather.relativeVelocity.length() > 10,
   'camera translation and orientation contribute to apparent vehicle-relative snow motion');
 assert.ok(Number.isFinite(composition.weather.groundMaterial.uniforms.uGust.value),
   'ground-drift shader receives finite gust strength');
+
+composition.weather.update(0, 1 / 60, {
+  speed: 72, lateralVelocity: 0, steer: 0, camera: weatherCamera,
+  qualityMode: 'LOW', renderScale: .72
+});
+assert.equal(composition.weather.groundMesh.count, 24,
+  'LOW renderer quality reduces the active ground-drift instance count');
+assert.equal(composition.weather.flakeMesh.count, 122,
+  'LOW renderer quality reduces the active airborne-flake instance count');
+composition.weather.update(0, 1 / 60, {
+  speed: 72, lateralVelocity: 0, steer: 0, camera: weatherCamera,
+  qualityMode: 'HIGH', renderScale: 1
+});
+assert.equal(composition.weather.groundMesh.count, 36,
+  'restoring HIGH quality reactivates the complete ground-drift pool');
+assert.equal(composition.weather.flakeMesh.count, 180,
+  'restoring HIGH quality reactivates the complete airborne-flake pool');
 assert.deepEqual(Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
 

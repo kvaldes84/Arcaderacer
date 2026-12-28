@@ -80,6 +80,6 @@ No road generation, road geometry, road patterns, terrain elevation, physics, ve
 - Replaced 88 translucent ground planes with 36 instanced road-following ribbons using a procedural shader for tapered edges, animated breakup, and irregular wisps. Ground drift responds to gusts, lateral vehicle movement, and steering while retaining road-relative placement.
 - Reduced ground-road sampling from 264 road-point lookups per weather update to 108; airborne particles no longer require road-point sampling. Both pools remain fixed-size and reuse matrices and typed attributes.
 - Retained the five regional exposure profiles, deterministic reset behavior, existing roadside plow banks, frozen lake, and road-surface treatment.
-- Added regression assertions for instanced flake geometry, shader-based silhouettes, procedural ground breakup, fixed pool bounds, vehicle-speed stretch, lateral drift response, camera-relative flow, and existing deterministic/lifecycle behavior.
+- Added regression assertions for instanced flake geometry, shader-based silhouettes, procedural ground breakup, fixed pool bounds, vehicle-speed stretch, lateral drift response, camera-relative flow, adaptive density changes, and existing deterministic/lifecycle behavior.
 - Scope: visual-only; no vehicle physics, road generation, hazards, traffic, scoring, mode rules, or Cloudflare systems changed.
 - Automated validation and real-browser smoke are required before merge. Live visual and target-device performance acceptance remain user verification gates.

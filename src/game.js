@@ -416,7 +416,8 @@ export class Game {
     this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed, lockedInActive);
     this.track.update(Math.max(0, this.distance), {
       speed: player.physics.speed, lateralVelocity: player.physics.lateralVelocity,
-      steer: player.physics.steer, camera: this.camera, deltaSeconds: dt
+      steer: player.physics.steer, camera: this.camera, deltaSeconds: dt,
+      qualityMode: this.r.qualityMode, renderScale: this.r.scale
     });
     this.audio.engine(player.physics.speed, currentHeatLockedIn ? (this.raceSim.lockedIn.bonusFor(player) || 0) : 0);
     this.updateCupHud(dt);
@@ -941,7 +942,8 @@ export class Game {
     this.camera.updateMatrixWorld(true);
     this.track.update(this.distance, {
       speed: this.physics.speed, lateralVelocity: this.physics.lateralVelocity,
-      steer: this.physics.steer, camera: this.camera, deltaSeconds: dt
+      steer: this.physics.steer, camera: this.camera, deltaSeconds: dt,
+      qualityMode: this.r.qualityMode, renderScale: this.r.scale
     });
     this.updateBumpJumpRearWarning(enemies);
     this.updateBumpJumpTutorial(dt, enemies, jumpMotion);
@@ -1279,7 +1281,8 @@ export class Game {
     this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
     this.track.update(this.distance, {
       speed: this.physics.speed, lateralVelocity: this.physics.lateralVelocity,
-      steer: this.physics.steer, camera: this.camera, deltaSeconds: dt
+      steer: this.physics.steer, camera: this.camera, deltaSeconds: dt,
+      qualityMode: this.r.qualityMode, renderScale: this.r.scale
     });
     this.audio.engine(this.physics.speed);
     this.updateHud();

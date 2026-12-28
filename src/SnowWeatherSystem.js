@@ -213,6 +213,8 @@ export class SnowWeatherSystem {
     this.direction = 1;
     this.gust = 0;
     this.strength = 0;
+    this.activeGroundCount = GROUND_DRIFT_COUNT;
+    this.activeFlakeCount = FLAKE_COUNT;
 
     this.groundGeometry = new THREE.PlaneGeometry(1, 1);
     this.groundMaterial = new THREE.ShaderMaterial({
@@ -385,6 +387,31 @@ export class SnowWeatherSystem {
     const lateralVelocity = Number.isFinite(motion?.lateralVelocity) ? motion.lateralVelocity : 0;
     const steer = Number.isFinite(motion?.steer) ? motion.steer : 0;
 
+    // Renderer quality adapts weather density without allocating or disposing
+    // meshes. Newly reactivated slots are respawned around the current camera.
+    let variantsChanged = false;
+    const renderScale = Number.isFinite(motion?.renderScale) ? motion.renderScale : 1;
+    const qualityDensity = motion?.qualityMode === 'LOW' ? .68
+      : motion?.qualityMode === 'HIGH' ? 1
+      : clamp(.5 + renderScale * .5, .65, 1);
+    const nextGroundCount = Math.max(16, Math.round(GROUND_DRIFT_COUNT * qualityDensity));
+    const nextFlakeCount = Math.max(90, Math.round(FLAKE_COUNT * qualityDensity));
+    if (nextGroundCount > this.activeGroundCount) {
+      for (let i = this.activeGroundCount; i < nextGroundCount; i++) {
+        this.respawnGround(this.groundStates[i], distance);
+      }
+    }
+    if (nextFlakeCount > this.activeFlakeCount) {
+      for (let i = this.activeFlakeCount; i < nextFlakeCount; i++) {
+        this.respawnFlake(this.flakeStates[i]);
+        variantsChanged = true;
+      }
+    }
+    this.activeGroundCount = nextGroundCount;
+    this.activeFlakeCount = nextFlakeCount;
+    this.groundMesh.count = nextGroundCount;
+    this.flakeMesh.count = nextFlakeCount;
+
     this.resolveCameraPose(distance, motion);
     this.inverseCameraQuaternion.copy(this.cameraQuaternion).invert();
     this.cameraVelocityWorld.subVectors(this.cameraPosition, this.previousCameraPosition);
@@ -399,7 +426,8 @@ export class SnowWeatherSystem {
       0
     ).sub(this.cameraVelocityWorld).applyQuaternion(this.inverseCameraQuaternion);
 
-    for (const particle of this.groundStates) {
+    for (let groundIndex = 0; groundIndex < this.activeGroundCount; groundIndex++) {
+      const particle = this.groundStates[groundIndex];
       particle.zOffset -= distanceDelta;
       particle.lateral += (this.direction * windSpeed - lateralVelocity * .16 + steer * .22) * delta;
       if (particle.zOffset < -24 || this.direction * particle.lateral > 24) {
@@ -422,8 +450,8 @@ export class SnowWeatherSystem {
     this.groundMaterial.uniforms.uGust.value = strength;
 
     const relativeSpeed = Math.max(this.relativeVelocity.length(), forwardSpeed);
-    let variantsChanged = false;
-    for (const particle of this.flakeStates) {
+    for (let flakeIndex = 0; flakeIndex < this.activeFlakeCount; flakeIndex++) {
+      const particle = this.flakeStates[flakeIndex];
       particle.flutter += delta * (1.1 + strength * 1.8 + Math.abs(steer) * .35);
       const flutterX = Math.sin(particle.flutter) * (.18 + strength * .42);
       const flutterY = Math.cos(particle.flutter * .73) * .12;
