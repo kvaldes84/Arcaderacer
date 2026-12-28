@@ -41,6 +41,21 @@ function coreIntent(regionId) {
   return Object.freeze({ landformIntent: intents[regionId] });
 }
 
+function corridorEndpointTangent(corridor, atEnd) {
+  const points = corridor.points;
+  const a = atEnd ? points[points.length - 2] : points[0];
+  const b = atEnd ? points[points.length - 1] : points[1];
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const magnitude = Math.hypot(dx, dz);
+  if (magnitude < 1e-8) {
+    throw new WorldRoutePlanningError('DEGENERATE_CORE_PORTAL_TANGENT',
+      'A core corridor endpoint does not have a stable travel direction.',
+      { atEnd });
+  }
+  return Object.freeze({ x: dx / magnitude, z: dz / magnitude });
+}
+
 function createPreBlendCapacityReport(config, coreLengthsByRegion, connectorLengthsByPair = undefined) {
   const joinBlendAllowanceMeters = config.coreJoinBlendLengthMeters * 2 *
     Math.sqrt(1 + config.maximumExceptionalGrade * config.maximumExceptionalGrade);
@@ -151,6 +166,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           to,
           start,
           end,
+          startTangent: corridorEndpointTangent(coreCorridors[from].corridor, true),
+          endTangent: corridorEndpointTangent(coreCorridors[to].corridor, false),
           routeIntent: connection,
           intermediateRegions: connection.via,
           routeSeed: deriveWorldSeed(seed, 'route.connector-corridor', from, to)
