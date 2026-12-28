@@ -1,6 +1,7 @@
 import { WorldFieldSampler } from './WorldFieldSampler.js';
 import { fitWorldRoadVerticalAlignment } from './WorldRoadVerticalAlignment.js';
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
+import { createWorldRouteAvoidanceIndex } from './WorldRouteAvoidanceIndex.js';
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
 import { validateWorldRoutePlannerConfig } from './WorldRoutePlannerContracts.js';
 import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from './WorldSchema.js';
@@ -394,7 +395,7 @@ function normalizeHorizontalTangent(tangent, label) {
   return Object.freeze({ x: tangent.x / magnitude, z: tangent.z / magnitude });
 }
 
-function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent, viaContext) {
+function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeSeed, startTangent, endTangent, viaContext, avoidanceIndex) {
   const start = nearestValidNode(data, startPoint, coreIndex);
   const goal = nearestValidNode(data, endPoint, coreIndex);
   const gScore = new Float64Array(data.count);
@@ -402,10 +403,11 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const parent = new Int32Array(data.count);
   parent.fill(-1);
   const closed = new Uint8Array(data.count);
-  let edgeValidity = data.edgeValidityByCore.get(coreIndex);
+  const edgeCacheKey = avoidanceIndex || coreIndex;
+  let edgeValidity = data.edgeValidityByCore.get(edgeCacheKey);
   if (!edgeValidity) {
     edgeValidity = new Uint8Array(data.count * DIRECTIONS.length);
-    data.edgeValidityByCore.set(coreIndex, edgeValidity);
+    data.edgeValidityByCore.set(edgeCacheKey, edgeValidity);
   }
   const heap = new MinHeap();
   const goalColumn = nodeColumn(data, goal);
@@ -474,7 +476,8 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
           data,
           data.edgeStartScratch,
           data.edgeEndScratch,
-          coreIndex
+          coreIndex,
+          avoidanceIndex
         );
         edgeState = edgeValid ? 1 : 2;
         edgeValidity[edgeOffset] = edgeState;
@@ -505,7 +508,8 @@ function samplePoint(data, x, z, coreIndex) {
   return fields;
 }
 
-function lineOfSight(data, a, b, coreIndex) {
+function lineOfSight(data, a, b, coreIndex, avoidanceIndex) {
+  if (avoidanceIndex?.conflictsSegment(a, b)) return false;
   const distance = Math.hypot(b.x - a.x, b.z - a.z);
   const validationStep = Math.min(
     data.config.planningCellSizeMeters * 0.25,
@@ -556,7 +560,7 @@ function verticalAlignmentShortcutFeasible(data, a, b, coreIndex) {
   }
 }
 
-function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent = null) {
+function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent = null, avoidanceIndex = null) {
   if (indices.length <= 2) {
     return indices.map(index => ({
       x: nodeX(data, nodeColumn(data, index)),
@@ -580,7 +584,7 @@ function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent 
       candidate = raw.length - 2;
     }
     while (candidate > anchor + 1 && (
-      !lineOfSight(data, raw[anchor], raw[candidate], coreIndex) ||
+      !lineOfSight(data, raw[anchor], raw[candidate], coreIndex, avoidanceIndex) ||
       !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
     )) candidate--;
     simplified.push(raw[candidate]);
@@ -743,6 +747,7 @@ export class WorldRouteSearch {
     intermediateRegions = null,
     startTangent = null,
     endTangent = null,
+    avoidPaths = [],
     routeSeed
   } = {}) {
     const data = WORLD_ROUTE_SEARCH_DATA.get(this);
@@ -779,6 +784,13 @@ export class WorldRouteSearch {
     const fromRegionId = from.split(':')[0];
     const toRegionId = to.split(':')[0];
     const viaContext = createViaContext(start, end, fromRegionId, toRegionId, intendedRegions);
+    if (!Array.isArray(avoidPaths)) throw new TypeError('Corridor avoidPaths must be an array.');
+    const avoidanceIndex = avoidPaths.length
+      ? createWorldRouteAvoidanceIndex(avoidPaths, {
+          cellSizeMeters: Math.max(100, Math.min(250, data.config.planningCellSizeMeters)),
+          minimumSeparationMeters: data.config.minimumRoadSeparationMeters
+        })
+      : null;
     const gradePenaltyExponents = [2, 3, 4, 5, 6];
     const profileSampleSpacingMeters = Math.min(
       data.config.routeSampleSpacingMeters,
@@ -793,9 +805,9 @@ export class WorldRouteSearch {
         ...(normalizedIntent || {}),
         gradePenaltyExponent
       });
-      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext);
+      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex);
       totalExpandedNodes += search.expandedNodes;
-      const rawPath = simplifyPath(data, search.indices, coreIndex, normalizedStartTangent, normalizedEndTangent);
+      const rawPath = simplifyPath(data, search.indices, coreIndex, normalizedStartTangent, normalizedEndTangent, avoidanceIndex);
       // Engineer the vertical road profile at the same density used by the final
       // route-frame validation so cut/fill limits cannot be exceeded between
       // coarse corridor samples during loop assembly.
