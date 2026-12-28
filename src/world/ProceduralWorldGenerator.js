@@ -1,7 +1,8 @@
-import { createWorldRng, deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
+import { createWorldRng, deriveWorldSeed, normalizeWorldSeed, WORLD_SEED_HASH_VERSION } from './WorldSeed.js';
 import { validateWorldBounds, worldPointFromNormalized } from './WorldCoordinates.js';
 
 export const WORLD_GENERATOR_VERSION = 1;
+export const WORLD_SCHEMA_VERSION = 1;
 export const WORLD_REGION_IDS = Object.freeze(['coast', 'city', 'desert', 'forest', 'snow']);
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -176,11 +177,11 @@ export function generateWorldDescriptor({ seed, bounds, generatorVersion = WORLD
   const landmarks = createLandmarks(regions, coastline, ridge, worldBounds);
   const worldId = 'world-v' + generatorVersion + '-' + normalizedSeed.toString(16).padStart(8, '0');
   const descriptor = {
-    schemaVersion: 1,
+    schemaVersion: WORLD_SCHEMA_VERSION,
     generatorVersion,
     worldId,
     seed: normalizedSeed,
-    seedHashVersion: 1,
+    seedHashVersion: WORLD_SEED_HASH_VERSION,
     coordinateSystem: 'right-handed-y-up-x-east-z-north-meters',
     bounds: worldBounds,
     landmass: { id: 'mainland', oceanSide: 'west', coastlineId: 'primary-coast' },
@@ -199,10 +200,13 @@ export function generateWorldDescriptor({ seed, bounds, generatorVersion = WORLD
     },
     generationSeeds: {
       world: normalizedSeed,
-      terrain: deriveWorldSeed(normalizedSeed, 'field.terrain'),
-      climate: deriveWorldSeed(normalizedSeed, 'field.climate'),
-      geology: deriveWorldSeed(normalizedSeed, 'field.geology'),
-      hydrology: deriveWorldSeed(normalizedSeed, 'field.hydrology')
+      coastline: deriveWorldSeed(normalizedSeed, 'geography.coastline'),
+      mountainRidge: deriveWorldSeed(normalizedSeed, 'geography.mountain-ridge'),
+      riverPrimary: deriveWorldSeed(normalizedSeed, 'geography.river.primary'),
+      elevation: deriveWorldSeed(normalizedSeed, 'noise.elevation'),
+      detail: deriveWorldSeed(normalizedSeed, 'noise.detail'),
+      climate: deriveWorldSeed(normalizedSeed, 'noise.climate'),
+      geology: deriveWorldSeed(normalizedSeed, 'noise.geology')
     }
   };
   return deepFreeze(descriptor);
