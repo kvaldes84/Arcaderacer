@@ -193,3 +193,32 @@ The repository's pull-request CI includes Playwright Chromium/SwiftShader browse
 Begin with deterministic, renderer-independent geographic world data only: coordinate system, world descriptor, seed/version contract, required region footprints, coastline/water, elevation, climate/moisture/exposure and region influence fields. Do not create Three.js meshes, switch gameplay modes, alter road rendering, or change gameplay/physics in Stage 2.
 
 No tests were executed as part of this documentation-only gate close. Stage 2 must add and run deterministic multi-seed invariant tests.
+
+
+## Stage 2 — Deterministic geographic world data foundation
+
+**Draft PR:** https://github.com/kvaldes84/Arcaderacer/pull/204  
+**Current implementation spec:** PROCEDURAL_WORLD_STAGE_2_GEOGRAPHIC_WORLD_FOUNDATION.md
+
+### Implemented on the architecture branch
+- WorldSeed.js: normalized seeds, versioned hashing and domain-separated deterministic RNG streams.
+- WorldCoordinates.js: Y-up metre coordinate contract, normalized/map conversion and configurable macro-cell address/bounds queries. No tile size is fixed.
+- ProceduralWorldGenerator.js: immutable versioned world descriptor, persistent west coastline, southern desert, coastal city, forested mountain flank, alpine summit, primary river and stable landmark anchors.
+- WorldGeographyGraph.js: compatible landscape transition sequences and bidirectional topological reachability between all five region identities.
+- WorldFieldSampler.js: continuous elevation/sea-level coastline blend, slope, coast/river distance, temperature, moisture/aridity, snow suitability, wind exposure, roughness, geology, vegetation and preliminary road-suitability fields.
+- WorldDescriptorValidator.js: schema/seed/identity checks, coordinate/topology checks, complete seed manifest, unique feature IDs, bounds/footprint checks, geographic adjacency and region-core climate/elevation invariants.
+- world-generation-check.js: deterministic seed tests, all 60 ordered Cup region triples, scale-independent normalized topology, 32-seed validation sweep, field bounds and macro-cell edge coverage.
+- package.json: added the world-generation checks to npm test and a focused test:world script.
+- app-validation.yml: retains PR validation and main push validation without duplicate feature-branch push runs.
+
+### Automated evidence
+- Source validation on commit 5c3f2aac75b18c6e4ca8a768d3c3dc8be22d583b: passed syntax, local imports and headless self-check.
+- Full npm test passed on commit c5a75e8df38a8297905946bb42b16fe30dedc30e, including the 32-seed world invariant sweep and all existing gameplay regressions.
+- Playwright browser smoke for the same code revision is still running at the time of this log update. Earlier revision f61d92a741f4b5ce6507f3a2c3509ad487ee0fd3 completed the full regression suite and real-browser Cup smoke successfully.
+- Intermediate test-only failures were caught and corrected: the synthetic test bounds did not carry derived width/height fields; a macro-cell row expectation was off by one; and the topology validator was added to match its negative test. The current npm test run passes.
+
+### Scope and safety
+- No Three.js objects, road geometry, terrain meshes, route frames, streaming or gameplay integration have been added.
+- Cup, Endless, Bump & Jump, physics, traffic, scoring, leaderboard and Cloudflare remain unchanged.
+- No production deployment or merge. PR #204 remains draft.
+- Stage 2 remains IN PROGRESS until the latest PR validation/browser smoke completes and the world-data API receives its final self-audit.
