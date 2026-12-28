@@ -43,6 +43,8 @@ assert.equal(network.summary.coreCorridorCount, 5);
 assert.equal(network.summary.directedConnectorCount, 20);
 assert.equal(network.summary.logicalDirectedPairCount, 20);
 assert.equal(network.summary.endlessCycleCandidateCount, 12);
+assert.equal(network.summary.attemptedEndlessCycleCandidateCount,
+  network.summary.rejectedCycleCandidateCount + 1);
 assert.equal(network.summary.endlessCycleConnectorCount, 5);
 assert.equal(network.endlessCycleCandidates.length, 1);
 assert.equal(network.canonicalRegionOrder.length, 5);
