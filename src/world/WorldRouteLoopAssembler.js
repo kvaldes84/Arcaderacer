@@ -455,6 +455,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     cycleTieBreakSeed: candidate.tieBreakSeed,
     search: Object.freeze({
       routePointCount: validatedLoop.points.length,
+      corridorProfileSampleSpacingMeters: Math.min(config.routeSampleSpacingMeters, config.frameSampleSpacingMeters),
       frameSampleSpacingMeters: config.frameSampleSpacingMeters,
       geometryValidationSampleSpacingMeters: config.frameSampleSpacingMeters * 0.5,
       joinBlendLengthMeters: blend
