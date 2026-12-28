@@ -48,7 +48,10 @@ Implementation currently committed to the feature branch:
 - Updated the legacy transition log to clearly mark PR #201 as visually rejected and superseded.
 
 Execution audit:
-- Awaiting branch CI execution and code review. No visual changes are intended in this stage.
+- Initial Source validation passed syntax and import checks; the new RoadFrameSampler test passed.
+- Initial WorldPlan test exposed an overly strict exact floating-point midpoint assertion (0.5000000000000001 vs 0.5). The implementation result is within numerical precision; the assertion was corrected to a 1e-12 tolerance.
+- Full regression and App/game browser validation are being rerun on the corrected commit.
+- No visual changes are intended in this stage.
 
 ## Stage 3 — First complete geographic journey
 

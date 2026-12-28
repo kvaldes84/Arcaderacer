@@ -15,7 +15,7 @@ const start = boundary - profile.lengthMeters / 2;
 const end = boundary + profile.lengthMeters / 2;
 assert.equal(plan.getTransitionAt(start).active, true);
 assert.equal(plan.getTransitionAt(start).progress, 0);
-assert.equal(plan.getTransitionAt(boundary).progress, 0.5);
+assert.ok(Math.abs(plan.getTransitionAt(boundary).progress - 0.5) < 1e-12);
 assert.equal(plan.getTransitionAt(boundary).from, 'coast');
 assert.equal(plan.getTransitionAt(boundary).to, 'desert');
 assert.equal(plan.getTransitionAt(end).progress, 1);
