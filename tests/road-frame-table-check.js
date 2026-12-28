@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
 import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
+import { sampleRoadFrame, setRoadFrameTable, setRoadLoopLength } from '../src/track.js';
 
 const TAU = Math.PI * 2;
 const R = 42, r = 9, p = 2, q = 3;
@@ -120,6 +121,13 @@ approx(wrappedA.x, wrappedB.x, 1e-8);
 approx(wrappedA.lateralY, wrappedB.lateralY, 1e-8);
 sampler.setFrameTable(null);
 assert.equal(sampler.loopLength, null);
+
+setRoadFrameTable(table);
+const trackFrame = sampleRoadFrame(123.45);
+assert.equal(trackFrame.frameMode, table.frameMode,
+  'Track route sampling delegates to the installed rotation-minimizing frame table');
+assert.throws(() => setRoadLoopLength(loopLength), /owned by the active RoadFrameTable/);
+setRoadFrameTable(null);
 
 assert.throws(() => buildRoadFrameTable(samplePosition, {
   loopLength,
