@@ -44,11 +44,14 @@ assert.equal(loop.points.at(-1).station, loop.lengthMeters);
 assert.ok(Math.abs(loop.lengthMeters - loop.metrics.roadLengthMeters) <= 1e-6);
 assert.ok(loop.points.every((point, index) => index === 0 || point.station > loop.points[index - 1].station));
 assert.ok(loop.points.length > 100);
-assert.deepEqual(
-  [loop.points[0].x, loop.points[0].y, loop.points[0].z],
-  [loop.points[loop.points.length - 1].x,
-   loop.points[loop.points.length - 1].y,
-   loop.points[loop.points.length - 1].z]
+const routeEndpointPositionErrorMeters = Math.hypot(
+  loop.points[0].x - loop.points.at(-1).x,
+  loop.points[0].y - loop.points.at(-1).y,
+  loop.points[0].z - loop.points.at(-1).z
+);
+assert.ok(
+  routeEndpointPositionErrorMeters <= 0.01,
+  'Closed route endpoint positions must agree within the 1 cm seam tolerance.'
 );
 assert.ok(loop.seam.positionErrorMeters <= 0.01);
 assert.ok(loop.seam.tangentAngleRadians <= 0.0008726646259971648);
