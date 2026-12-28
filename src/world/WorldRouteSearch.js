@@ -400,6 +400,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const goal = nearestValidNode(data, endPoint, coreIndex);
   const gScore = new Float64Array(data.count);
   gScore.fill(Infinity);
+  const routeDistance = new Float64Array(data.count);
   const parent = new Int32Array(data.count);
   parent.fill(-1);
   const closed = new Uint8Array(data.count);
@@ -477,7 +478,11 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
           data.edgeStartScratch,
           data.edgeEndScratch,
           coreIndex,
-          avoidanceIndex
+          avoidanceIndex,
+          {
+            distanceFromStartMeters: routeDistance[current],
+            distanceToGoalMeters: Math.hypot(goalX - nextX, goalZ - nextZ)
+          }
         );
         edgeState = edgeValid ? 1 : 2;
         edgeValidity[edgeOffset] = edgeState;
@@ -489,6 +494,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       if (tentative >= gScore[next]) continue;
       parent[next] = current;
       gScore[next] = tentative;
+      routeDistance[next] = routeDistance[current] + distance;
       const heuristic = Math.hypot(goalX - nextX, goalZ - nextZ);
       heap.push(next, tentative + heuristic);
     }
@@ -508,8 +514,8 @@ function samplePoint(data, x, z, coreIndex) {
   return fields;
 }
 
-function lineOfSight(data, a, b, coreIndex, avoidanceIndex) {
-  if (avoidanceIndex?.conflictsSegment(a, b)) return false;
+function lineOfSight(data, a, b, coreIndex, avoidanceIndex, candidateProgress = null) {
+  if (avoidanceIndex?.conflictsSegment(a, b, candidateProgress)) return false;
   const distance = Math.hypot(b.x - a.x, b.z - a.z);
   const validationStep = Math.min(
     data.config.planningCellSizeMeters * 0.25,
@@ -571,6 +577,14 @@ function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent 
     x: nodeX(data, nodeColumn(data, index)),
     z: nodeZ(data, nodeRow(data, index))
   }));
+  const rawStations = new Float64Array(raw.length);
+  for (let index = 1; index < raw.length; index++) {
+    rawStations[index] = rawStations[index - 1] + Math.hypot(
+      raw[index].x - raw[index - 1].x,
+      raw[index].z - raw[index - 1].z
+    );
+  }
+  const totalRawLength = rawStations[rawStations.length - 1];
   const simplified = [raw[0]];
   let anchor = 0;
   // Long-range line-of-sight shortcuts can erase necessary mountain switchbacks.
@@ -584,7 +598,10 @@ function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent 
       candidate = raw.length - 2;
     }
     while (candidate > anchor + 1 && (
-      !lineOfSight(data, raw[anchor], raw[candidate], coreIndex, avoidanceIndex) ||
+      !lineOfSight(data, raw[anchor], raw[candidate], coreIndex, avoidanceIndex, {
+        distanceFromStartMeters: rawStations[anchor],
+        distanceToGoalMeters: totalRawLength - rawStations[candidate]
+      }) ||
       !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
     )) candidate--;
     simplified.push(raw[candidate]);
