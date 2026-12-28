@@ -12,6 +12,7 @@ const DIRECTIONS = Object.freeze([
   [-1, 1],  [0, 1],   [1, 1]
 ]);
 const OPPOSITE_DIRECTION_INDEX = Object.freeze([7, 6, 5, 4, 3, 2, 1, 0]);
+const MAXIMUM_SHORTCUT_NODE_SPAN = 12;
 
 export class WorldRoutePlanningError extends Error {
   constructor(code, message, details = {}) {
@@ -444,9 +445,8 @@ function simplifyPath(data, indices, coreIndex) {
   let anchor = 0;
   // Long-range line-of-sight shortcuts can erase necessary mountain switchbacks.
   // Keep simplification local; vertical feasibility is evaluated within this span.
-  const maximumShortcutNodeSpan = 12;
   while (anchor < raw.length - 1) {
-    let candidate = Math.min(raw.length - 1, anchor + maximumShortcutNodeSpan);
+    let candidate = Math.min(raw.length - 1, anchor + MAXIMUM_SHORTCUT_NODE_SPAN);
     while (candidate > anchor + 1 && (
       !lineOfSight(data, raw[anchor], raw[candidate], coreIndex) ||
       !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
@@ -726,7 +726,7 @@ export class WorldRouteSearch {
         expandedNodes: search.expandedNodes,
         totalExpandedNodes,
         gradePenaltyExponent,
-        maximumSimplificationSpanMeters: maximumShortcutNodeSpan * data.config.planningCellSizeMeters,
+        maximumSimplificationSpanMeters: MAXIMUM_SHORTCUT_NODE_SPAN * data.config.planningCellSizeMeters,
         rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts),
         rawPathNodeCount: search.indices.length,
         simplifiedPointCount: rawPath.length,
