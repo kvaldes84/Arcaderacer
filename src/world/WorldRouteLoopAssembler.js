@@ -184,7 +184,7 @@ function angleBetween(a, b) {
   return Math.acos(dot);
 }
 
-function assembleCandidate({ world, config, network, search, candidate, routeSeed }) {
+function assembleCandidate({ world, config, network, search, candidate, routeSeed, joinCache }) {
   const blend = config.coreJoinBlendLengthMeters;
   const rawPoints = [];
   const coreRanges = {};
@@ -214,12 +214,22 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
       slicePolyline(connector.points, blend, connectorLength - blend),
       { sampleSpacingMeters: config.frameSampleSpacingMeters }
     );
-    const outgoingBlend = createHermiteBlend(
-      core, coreLength - blend, connector, blend, blend, config, search
-    );
-    const incomingBlend = createHermiteBlend(
-      connector, connectorLength - blend, nextCore, blend, blend, config, search
-    );
+    const outgoingJoinKey = 'core-exit:' + pairId;
+    let outgoingBlend = joinCache.get(outgoingJoinKey);
+    if (!outgoingBlend) {
+      outgoingBlend = createHermiteBlend(
+        core, coreLength - blend, connector, blend, blend, config, search
+      );
+      joinCache.set(outgoingJoinKey, outgoingBlend);
+    }
+    const incomingJoinKey = 'connector-exit:' + pairId;
+    let incomingBlend = joinCache.get(incomingJoinKey);
+    if (!incomingBlend) {
+      incomingBlend = createHermiteBlend(
+        connector, connectorLength - blend, nextCore, blend, blend, config, search
+      );
+      joinCache.set(incomingJoinKey, incomingBlend);
+    }
 
     const coreAppend = appendPoints(rawPoints, coreInterior.points, i > 0);
     coreRanges[regionId] = { startIndex: coreAppend.startIndex, endIndex: coreAppend.endIndex };
@@ -368,10 +378,11 @@ export function assembleWorldEndlessLoop({ world, config, network, routeSeed } =
   const search = new WorldRouteSearch(world, config);
   const failures = [];
   const accepted = [];
+  const joinCache = new Map();
   for (const candidate of network.endlessCycleCandidates) {
     try {
       accepted.push(assembleCandidate({
-        world, config, network, search, candidate,
+        world, config, network, search, candidate, joinCache,
         routeSeed: deriveWorldSeed(seed, 'route.endless-loop', candidate.order.join('>'))
       }));
     } catch (error) {
