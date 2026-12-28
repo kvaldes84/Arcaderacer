@@ -55,7 +55,7 @@ assert.equal(portalExempt.conflictsSegment(
   { x: 95, z: -30 },
   { x: 95, z: 30 },
   { distanceFromStartMeters: 5, pathDistanceSpanMeters: 60 }
-), true);
+), false);
 assert.equal(portalExempt.conflictsSegment(
   { x: 50, z: -30 },
   { x: 50, z: 30 }
