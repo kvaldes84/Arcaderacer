@@ -403,7 +403,6 @@ export class Game {
     this.time = player.timeBank.seconds;
     this.nextMarker = player.nextMarker;
     this.track.setNextMarker(player.nextMarker);
-    this.track.update(Math.max(0, this.distance));
     this.traffic.sync(this.raceSim.traffic, dt);
     this.syncRacerModels(dt);
     this.updatePickupView(dt);
@@ -415,6 +414,11 @@ export class Game {
     const currentHeatLockedIn = !!this.raceSim?.lockedInEnabled;
     const lockedInActive = currentHeatLockedIn && (lockedInMode === 'Active' || lockedInMode === 'Decaying');
     this.chase.update(dt, this.distance, player.lateral, player.physics.steer, player.physics.speed, lockedInActive);
+    this.track.update(Math.max(0, this.distance), {
+      speed: player.physics.speed, lateralVelocity: player.physics.lateralVelocity,
+      steer: player.physics.steer, camera: this.camera, deltaSeconds: dt,
+      qualityMode: this.r.qualityMode, renderScale: this.r.scale
+    });
     this.audio.engine(player.physics.speed, currentHeatLockedIn ? (this.raceSim.lockedIn.bonusFor(player) || 0) : 0);
     this.updateCupHud(dt);
     this.updatePlacement();
@@ -918,7 +922,6 @@ export class Game {
       this.physics.steer * 0.07 + this.physics.spin * 0.08;
     this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
     animateCar(this.player, this.physics.speed, this.physics.steer, dt, jumpMotion.pose);
-    this.track.update(this.distance);
     const normalCameraPose = this.chase.update(
       dt, this.distance, this.physics.lateral, this.physics.steer,
       this.physics.speed, false, true
@@ -937,6 +940,11 @@ export class Game {
       );
     }
     this.camera.updateMatrixWorld(true);
+    this.track.update(this.distance, {
+      speed: this.physics.speed, lateralVelocity: this.physics.lateralVelocity,
+      steer: this.physics.steer, camera: this.camera, deltaSeconds: dt,
+      qualityMode: this.r.qualityMode, renderScale: this.r.scale
+    });
     this.updateBumpJumpRearWarning(enemies);
     this.updateBumpJumpTutorial(dt, enemies, jumpMotion);
     this.bumpJumpEnemies.updateOffscreenLifecycle(dt, this.distance, car => {
@@ -1270,8 +1278,12 @@ export class Game {
       this.physics.steer * 0.07 + this.physics.spin * 0.08;
     this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
     animateCar(this.player, this.physics.speed, this.physics.steer, dt);
-    this.track.update(this.distance);
     this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
+    this.track.update(this.distance, {
+      speed: this.physics.speed, lateralVelocity: this.physics.lateralVelocity,
+      steer: this.physics.steer, camera: this.camera, deltaSeconds: dt,
+      qualityMode: this.r.qualityMode, renderScale: this.r.scale
+    });
     this.audio.engine(this.physics.speed);
     this.updateHud();
     if (this.time <= 0) this.end();

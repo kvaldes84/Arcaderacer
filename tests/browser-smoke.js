@@ -69,7 +69,13 @@ try {
   const context = await browser.newContext({ serviceWorkers: 'block', hasTouch: true });
   const page = await context.newPage();
   const pageErrors = [];
+  const snowShaderErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => {
+    if (/THREE\.WebGLProgram: Shader Error|GLSL.*error|shader.*compile/i.test(message.text())) {
+      snowShaderErrors.push(message.text());
+    }
+  });
 
   await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
@@ -532,6 +538,9 @@ try {
     'Bump & Jump Snow must not activate the Forest mountain provider');
   assert.ok(Math.abs(snowMountainState.elevationDelta) < 1e-8,
     'non-Forest Bump & Jump must retain its legacy elevation path');
+  await page.waitForTimeout(300);
+  assert.deepEqual(snowShaderErrors, [],
+    'Snow airborne-flake and ground-drift shaders should compile in the real WebGL renderer');
 
   // Repeat the Forest mountain-road launch at a phone viewport.
   await page.reload({ waitUntil: 'domcontentloaded' });

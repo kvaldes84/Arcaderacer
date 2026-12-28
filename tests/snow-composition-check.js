@@ -162,7 +162,11 @@ for (const slot of composition.bankSlots) {
   }
 }
 assert.ok(activeBanks > 200, 'both shoulders receive continuous, varied plow-created snowbanks');
-assert.equal(composition.weather.streakMesh.count, 88, 'cross-road blowing snow uses a fixed instanced streak pool');
+assert.equal(composition.weather.groundMesh.count, 36, 'ground drift uses a bounded instanced ribbon pool');
+assert.ok(composition.weather.groundMaterial.isShaderMaterial, 'ground drift uses a procedural breakup shader');
+assert.equal(composition.weather.flakeMesh.count, 180, 'airborne snow uses a bounded instanced flake pool');
+assert.ok(composition.weather.flakeMaterial.isShaderMaterial, 'airborne flakes use a custom silhouette shader');
+assert.equal(composition.weather.flakeAtlas.image.width, 256, 'four distinct procedural snow silhouettes are packed into the atlas');
 assert.equal(composition.weather.flakeStates.length, 180, 'airborne snow dust uses a fixed particle pool');
 assert.ok(composition.getCompositionProfile(2240).windExposure >
   composition.getCompositionProfile(0).windExposure,
@@ -180,7 +184,7 @@ assert.notEqual(composition.weather.gust, initialGust,
   'gust intensity changes over time rather than remaining a static effect');
 composition.weather.reset(0);
 const initialWeatherMatrix = new THREE.Matrix4();
-composition.weather.streakMesh.getMatrixAt(0, initialWeatherMatrix);
+composition.weather.groundMesh.getMatrixAt(0, initialWeatherMatrix);
 const initialWeatherElements = initialWeatherMatrix.elements.slice();
 const initialWeatherFlakes = [...composition.weather.flakePositions];
 
@@ -232,11 +236,66 @@ assert.deepEqual(repeatedBank.elements, initialBankElements,
   'same-distance reset reproduces deterministic snowbank placement');
 assert.deepEqual(composition.bankSlots.map(slot => [slot.z, slot.generation]), initialBankSlots);
 const repeatedWeatherMatrix = new THREE.Matrix4();
-composition.weather.streakMesh.getMatrixAt(0, repeatedWeatherMatrix);
+composition.weather.groundMesh.getMatrixAt(0, repeatedWeatherMatrix);
 assert.deepEqual(repeatedWeatherMatrix.elements, initialWeatherElements,
   'same-distance reset reproduces deterministic wind streak placement');
 assert.deepEqual([...composition.weather.flakePositions], initialWeatherFlakes,
   'same-distance reset reproduces deterministic airborne snow positions');
+
+const weatherCamera = new THREE.PerspectiveCamera();
+weatherCamera.position.set(0, 8, -15);
+weatherCamera.lookAt(0, 3, 45);
+composition.weather.reset(0, { camera: weatherCamera });
+composition.weather.update(0, 1 / 60, {
+  speed: 0, lateralVelocity: 0, steer: 0, camera: weatherCamera
+});
+const testFlakeIndex = composition.weather.flakeStates.findIndex(particle => particle.variant !== 3);
+const stationaryFlakeMatrix = new THREE.Matrix4();
+composition.weather.flakeMesh.getMatrixAt(testFlakeIndex, stationaryFlakeMatrix);
+const stationaryFlakeScale = Math.hypot(
+  stationaryFlakeMatrix.elements[0], stationaryFlakeMatrix.elements[1], stationaryFlakeMatrix.elements[2]
+);
+const stationaryGroundGust = composition.weather.groundMaterial.uniforms.uGust.value;
+composition.weather.reset(0, { camera: weatherCamera });
+composition.weather.update(0, 1 / 60, {
+  speed: 72, lateralVelocity: 4.5, steer: .8, camera: weatherCamera
+});
+const movingFlakeMatrix = new THREE.Matrix4();
+composition.weather.flakeMesh.getMatrixAt(testFlakeIndex, movingFlakeMatrix);
+const movingFlakeScale = Math.hypot(
+  movingFlakeMatrix.elements[0], movingFlakeMatrix.elements[1], movingFlakeMatrix.elements[2]
+);
+assert.ok(movingFlakeScale > stationaryFlakeScale,
+  'airborne flakes gain restrained velocity stretch at racing speed');
+assert.ok(composition.weather.groundMaterial.uniforms.uGust.value > stationaryGroundGust,
+  'vehicle lateral movement and steering add restrained turbulence to nearby snow wisps');
+weatherCamera.position.x += .5;
+weatherCamera.position.z += 1;
+weatherCamera.lookAt(0, 3, 46);
+composition.weather.update(0, 1 / 60, {
+  speed: 72, lateralVelocity: 4.5, steer: .8, camera: weatherCamera
+});
+assert.ok(composition.weather.relativeVelocity.length() > 10,
+  'camera translation and orientation contribute to apparent vehicle-relative snow motion');
+assert.ok(Number.isFinite(composition.weather.groundMaterial.uniforms.uGust.value),
+  'ground-drift shader receives finite gust strength');
+
+composition.weather.update(0, 1 / 60, {
+  speed: 72, lateralVelocity: 0, steer: 0, camera: weatherCamera,
+  qualityMode: 'LOW', renderScale: .72
+});
+assert.equal(composition.weather.groundMesh.count, 24,
+  'LOW renderer quality reduces the active ground-drift instance count');
+assert.equal(composition.weather.flakeMesh.count, 122,
+  'LOW renderer quality reduces the active airborne-flake instance count');
+composition.weather.update(0, 1 / 60, {
+  speed: 72, lateralVelocity: 0, steer: 0, camera: weatherCamera,
+  qualityMode: 'HIGH', renderScale: 1
+});
+assert.equal(composition.weather.groundMesh.count, 36,
+  'restoring HIGH quality reactivates the complete ground-drift pool');
+assert.equal(composition.weather.flakeMesh.count, 180,
+  'restoring HIGH quality reactivates the complete airborne-flake pool');
 assert.deepEqual(Object.values(composition.layers)
   .flatMap(layer => layer.slots.map(slot => [slot.z, slot.generation])), initialSlots);
 

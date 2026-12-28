@@ -1,8 +1,9 @@
 import * as THREE from '../vendor/three.module.js';
 
-const STREAK_COUNT = 88;
+const GROUND_DRIFT_COUNT = 36;
 const FLAKE_COUNT = 180;
 const PROFILE_CYCLE = 560 * 5;
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 const hash = value => {
   let x = Math.imul(value | 0, 0x45d9f3b);
@@ -10,31 +11,166 @@ const hash = value => {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 };
 
-function makeStreakTexture() {
-  const width = 64;
-  const height = 16;
-  const data = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const dx = (x - (width - 1) / 2) / 31;
-      const dy = (y - (height - 1) / 2) / 7.5;
-      const falloff = Math.max(0, 1 - dx * dx - dy * dy);
-      const offset = (y * width + x) * 4;
-      data[offset] = 255;
-      data[offset + 1] = 255;
-      data[offset + 2] = 255;
-      data[offset + 3] = Math.round(210 * falloff * falloff);
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function pointSegmentDistance(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared > 1e-8
+    ? clamp(((px - ax) * dx + (py - ay) * dy) / lengthSquared, 0, 1)
+    : 0;
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+
+function makeFlakeAtlas() {
+  const tile = 64;
+  const variants = 4;
+  const width = tile * variants;
+  const data = new Uint8Array(width * tile * 4);
+  for (let variant = 0; variant < variants; variant++) {
+    for (let y = 0; y < tile; y++) {
+      for (let x = 0; x < tile; x++) {
+        const px = ((x + .5) / tile - .5) * 2;
+        const py = ((y + .5) / tile - .5) * 2;
+        const radius = Math.hypot(px, py);
+        let mask = 0;
+        if (variant === 0) {
+          // Six-armed dendritic flake with short, alternating branchlets.
+          let distance = 2;
+          for (let arm = 0; arm < 6; arm++) {
+            const angle = arm * Math.PI / 3;
+            const ax = Math.cos(angle), ay = Math.sin(angle);
+            distance = Math.min(distance, pointSegmentDistance(px, py, 0, 0, ax * .86, ay * .86) - .045);
+            for (const branchRadius of [.34, .52, .70]) {
+              const bx = ax * branchRadius, by = ay * branchRadius;
+              for (const sign of [-1, 1]) {
+                const branchAngle = angle + sign * Math.PI * .27;
+                distance = Math.min(distance, pointSegmentDistance(
+                  px, py, bx, by,
+                  bx + Math.cos(branchAngle) * .20,
+                  by + Math.sin(branchAngle) * .20
+                ) - .025);
+              }
+            }
+          }
+          distance = Math.min(distance, radius - .105);
+          mask = 1 - clamp(distance * 24 + .5, 0, 1);
+        } else if (variant === 1) {
+          const angle = Math.atan2(py, px);
+          const lobes = .58 + .28 * Math.cos(angle * 6) + .08 * Math.cos(angle * 12 + .4);
+          const edge = lobes - radius;
+          mask = clamp(edge * 17 + .5, 0, 1);
+        } else if (variant === 2) {
+          const angle = Math.atan2(py, px);
+          const edge = .78 + .12 * Math.sin(angle * 5 + .7) +
+            .07 * Math.sin(angle * 9 - .4) - radius;
+          mask = clamp(edge * 15 + .5, 0, 1);
+        } else {
+          const a = Math.hypot(px + .16, py - .02);
+          const b = Math.hypot(px - .13, py + .08);
+          const c = Math.hypot(px, py - .16);
+          const d = Math.min(a - .43, b - .36, c - .27);
+          mask = clamp(.5 - d * 13, 0, 1);
+        }
+        const edgeFade = clamp((1.03 - radius) * 8, 0, 1);
+        const alpha = Math.round(255 * mask * edgeFade);
+        const index = (y * width + variant * tile + x) * 4;
+        data[index] = 255;
+        data[index + 1] = 255;
+        data[index + 2] = 255;
+        data[index + 3] = alpha;
+      }
     }
   }
-  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+  const texture = new THREE.DataTexture(data, width, tile, THREE.RGBAFormat);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.generateMipmaps = false;
   texture.needsUpdate = true;
   return texture;
 }
 
+const FLAKE_VERTEX_SHADER = [
+  'attribute float instanceVariant;',
+  'attribute float instanceOpacity;',
+  'varying vec2 vUv;',
+  'varying float vVariant;',
+  'varying float vOpacity;',
+  'void main() {',
+  '  vUv = uv;',
+  '  vVariant = instanceVariant;',
+  '  vOpacity = instanceOpacity;',
+  '  vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);',
+  '  gl_Position = projectionMatrix * mvPosition;',
+  '}'
+].join('\n');
+
+const FLAKE_FRAGMENT_SHADER = [
+  'uniform sampler2D uFlakeAtlas;',
+  'uniform vec3 uTint;',
+  'varying vec2 vUv;',
+  'varying float vVariant;',
+  'varying float vOpacity;',
+  'void main() {',
+  '  vec2 atlasUv = vec2((vUv.x + vVariant) * 0.25, vUv.y);',
+  '  float shape = texture2D(uFlakeAtlas, atlasUv).a;',
+  '  float alpha = shape * vOpacity;',
+  '  if (alpha < 0.012) discard;',
+  '  gl_FragColor = vec4(uTint, alpha);',
+  '  #include <tonemapping_fragment>',
+  '  #include <colorspace_fragment>',
+  '}'
+].join('\n');
+
+const GROUND_VERTEX_SHADER = [
+  'varying vec2 vUv;',
+  'void main() {',
+  '  vUv = uv;',
+  '  vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);',
+  '  gl_Position = projectionMatrix * mvPosition;',
+  '}'
+].join('\n');
+
+const GROUND_FRAGMENT_SHADER = [
+  'uniform float uTime;',
+  'uniform float uOpacity;',
+  'uniform float uGust;',
+  'varying vec2 vUv;',
+  'float hash21(vec2 p) {',
+  '  p = fract(p * vec2(123.34, 456.21));',
+  '  p += dot(p, p + 45.32);',
+  '  return fract(p.x * p.y);',
+  '}',
+  'float noise2(vec2 p) {',
+  '  vec2 i = floor(p);',
+  '  vec2 f = fract(p);',
+  '  f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),',
+  '    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);',
+  '}',
+  'void main() {',
+  '  vec2 flowUv = vUv * vec2(9.0, 5.0) + vec2(-uTime * (0.18 + uGust * 0.24), uTime * 0.035);',
+  '  float broad = noise2(flowUv);',
+  '  float fine = noise2(flowUv * 2.7 + 13.4);',
+  '  float across = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));',
+  '  float along = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));',
+  '  float breakup = smoothstep(0.24, 0.68, broad * 0.72 + fine * 0.28);',
+  '  float wisps = smoothstep(0.38, 0.78, noise2(flowUv * vec2(0.65, 1.9) + 4.1));',
+  '  float alpha = across * along * breakup * (0.42 + wisps * 0.58) * uOpacity;',
+  '  if (alpha < 0.008) discard;',
+  '  gl_FragColor = vec4(vec3(0.84, 0.91, 0.96), alpha);',
+  '  #include <tonemapping_fragment>',
+  '  #include <colorspace_fragment>',
+  '}'
+].join('\n');
+
 /**
- * Bounded, deterministic wind presentation for the Snow environment.
- * All particles are recycled; no per-frame scene objects are allocated.
+ * Snow-only weather presentation. Particle fields are bounded and reusable;
+ * gameplay state is read-only and never modified by this system.
  */
 export class SnowWeatherSystem {
   constructor(parent, getRoadPoint, getWindExposure) {
@@ -47,93 +183,113 @@ export class SnowWeatherSystem {
     this.group = new THREE.Group();
     this.group.name = 'snow-gust-weather';
     parent.add(this.group);
+
     this.dummy = new THREE.Object3D();
     this.pointScratch = new THREE.Vector3();
     this.previousScratch = new THREE.Vector3();
     this.nextScratch = new THREE.Vector3();
+    this.cameraPosition = new THREE.Vector3();
+    this.previousCameraPosition = new THREE.Vector3();
+    this.cameraQuaternion = new THREE.Quaternion();
+    this.previousCameraQuaternion = new THREE.Quaternion();
+    this.inverseCameraQuaternion = new THREE.Quaternion();
+    this.fallbackCameraQuaternion = new THREE.Quaternion().setFromAxisAngle(WORLD_UP, Math.PI);
+    this.localPosition = new THREE.Vector3();
+    this.worldPosition = new THREE.Vector3();
+    this.relativeVelocity = new THREE.Vector3();
+    this.cameraVelocityWorld = new THREE.Vector3();
+    this.rotationQuaternion = new THREE.Quaternion();
+    this.rollAxis = new THREE.Vector3(0, 0, 1);
     this.time = 0;
     this.distance = 0;
     this.origin = 0;
     this.previousDistance = 0;
     this.direction = 1;
     this.gust = 0;
+    this.strength = 0;
+    this.activeGroundCount = GROUND_DRIFT_COUNT;
+    this.activeFlakeCount = FLAKE_COUNT;
 
-    this.streakTexture = makeStreakTexture();
-    this.streakGeometry = new THREE.PlaneGeometry(1, 1);
-    this.streakMaterial = new THREE.MeshBasicMaterial({
-      color: 0xf1f7fb,
-      map: this.streakTexture,
+    this.groundGeometry = new THREE.PlaneGeometry(1, 1);
+    this.groundMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uOpacity: { value: .18 },
+        uGust: { value: .25 }
+      },
+      vertexShader: GROUND_VERTEX_SHADER,
+      fragmentShader: GROUND_FRAGMENT_SHADER,
       transparent: true,
-      opacity: .28,
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    this.streakMesh = new THREE.InstancedMesh(this.streakGeometry, this.streakMaterial, STREAK_COUNT);
-    this.streakMesh.name = 'snow-ground-blow-streaks';
-    this.streakMesh.frustumCulled = false;
-    this.streakMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.group.add(this.streakMesh);
-    this.streaks = Array.from({ length: STREAK_COUNT }, (_, index) => ({
+    this.groundMesh = new THREE.InstancedMesh(this.groundGeometry, this.groundMaterial, GROUND_DRIFT_COUNT);
+    this.groundMesh.name = 'snow-ground-drift-ribbons';
+    this.groundMesh.frustumCulled = false;
+    this.groundMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.groundMesh);
+    this.groundStates = Array.from({ length: GROUND_DRIFT_COUNT }, (_, index) => ({
       index,
-      zOffset: 30 + hash(index * 17 + 3) * 540,
+      zOffset: 24 + hash(index * 17 + 3) * 520,
       lateral: 0,
-      length: 3.5 + hash(index * 23 + 7) * 6,
-      thickness: .48 + hash(index * 31 + 11) * .92,
+      length: 5 + hash(index * 23 + 7) * 9,
+      width: .9 + hash(index * 31 + 11) * 1.9,
       generation: 0
     }));
 
-    this.flakePositions = new Float32Array(FLAKE_COUNT * 3);
-    this.flakeGeometry = new THREE.BufferGeometry();
-    this.flakeGeometry.setAttribute('position', new THREE.BufferAttribute(this.flakePositions, 3));
-    this.flakeMaterial = new THREE.PointsMaterial({
-      color: 0xf5f9ff,
-      size: 2.2,
-      sizeAttenuation: true,
+    this.flakeAtlas = makeFlakeAtlas();
+    this.flakeGeometry = new THREE.PlaneGeometry(1, 1);
+    this.flakeVariants = new Float32Array(FLAKE_COUNT);
+    this.flakeOpacities = new Float32Array(FLAKE_COUNT);
+    this.flakeGeometry.setAttribute('instanceVariant',
+      new THREE.InstancedBufferAttribute(this.flakeVariants, 1));
+    this.flakeGeometry.setAttribute('instanceOpacity',
+      new THREE.InstancedBufferAttribute(this.flakeOpacities, 1));
+    this.flakeMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uFlakeAtlas: { value: this.flakeAtlas },
+        uTint: { value: new THREE.Color(0xe6f1fa) }
+      },
+      vertexShader: FLAKE_VERTEX_SHADER,
+      fragmentShader: FLAKE_FRAGMENT_SHADER,
       transparent: true,
-      opacity: .32,
-      depthWrite: false
+      depthWrite: false,
+      side: THREE.DoubleSide
     });
-    this.flakes = new THREE.Points(this.flakeGeometry, this.flakeMaterial);
-    this.flakes.name = 'snow-airborne-fine-particles';
-    this.flakes.frustumCulled = false;
-    this.group.add(this.flakes);
+    this.flakeMesh = new THREE.InstancedMesh(this.flakeGeometry, this.flakeMaterial, FLAKE_COUNT);
+    this.flakeMesh.name = 'snow-airborne-instanced-flakes';
+    this.flakeMesh.frustumCulled = false;
+    this.flakeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.flakeMesh);
+
+    // Retained as an inspectable position buffer for deterministic regression tests.
+    this.flakePositions = new Float32Array(FLAKE_COUNT * 3);
     this.flakeStates = Array.from({ length: FLAKE_COUNT }, (_, index) => ({
       index,
-      zOffset: 25 + hash(index * 41 + 13) * 620,
-      lateral: 0,
-      height: .45 + hash(index * 47 + 19) * 9.5,
-      baseHeight: .45 + hash(index * 47 + 19) * 9.5,
-      drift: .65 + hash(index * 53 + 29) * .9,
+      x: (hash(index * 41 + 13) - .5) * 82,
+      y: -2 + hash(index * 47 + 19) * 16,
+      z: -18 - hash(index * 43 + 17) * 82,
+      size: .32 + hash(index * 53 + 29) * .78,
+      variant: Math.floor(hash(index * 59 + 31) * 4),
+      opacity: .22 + hash(index * 61 + 37) * .42,
+      rotation: hash(index * 67 + 41) * Math.PI * 2,
+      rotationSpeed: (hash(index * 71 + 43) - .5) * 2.4,
+      flutter: hash(index * 73 + 47) * Math.PI * 2,
       generation: 0
     }));
     this.reset(0);
   }
 
-  reset(distance = 0) {
-    this.distance = distance;
-    this.previousDistance = distance;
-    this.origin = distance;
-    this.time = 0;
-    const cycle = Math.floor(Math.max(0, distance - this.origin) / PROFILE_CYCLE);
-    this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
-    this.streaks.forEach(particle => {
-      const seed = particle.index * 17 + Math.floor(distance) + 3;
-      particle.zOffset = 24 + hash(seed) * 520;
-      particle.lateral = -this.direction * (14 + hash(seed + 5) * 10);
-      particle.length = 3.5 + hash(particle.index * 23 + 7) * 6;
-      particle.thickness = .48 + hash(particle.index * 31 + 11) * .92;
-      particle.generation = 0;
-    });
-    this.flakeStates.forEach(particle => {
-      const seed = particle.index * 41 + Math.floor(distance) + 13;
-      particle.zOffset = 28 + hash(seed) * 610;
-      particle.lateral = -this.direction * (18 + hash(seed + 5) * 34);
-      particle.baseHeight = .45 + hash(particle.index * 47 + 19) * 9.5;
-      particle.height = particle.baseHeight;
-      particle.drift = .65 + hash(particle.index * 53 + 29) * .9;
-      particle.generation = 0;
-    });
-    this.update(distance, 0);
+  resolveCameraPose(distance, motion) {
+    const camera = motion?.camera;
+    if (camera?.position && camera?.quaternion) {
+      this.cameraPosition.copy(camera.position);
+      this.cameraQuaternion.copy(camera.quaternion);
+    } else {
+      const roadPoint = this.sampleRoadPoint(distance, 0, this.pointScratch);
+      this.cameraPosition.set(roadPoint.x, roadPoint.y + 7, roadPoint.z - 15);
+      this.cameraQuaternion.copy(this.fallbackCameraQuaternion);
+    }
   }
 
   sampleRoadPoint(z, lateral, target) {
@@ -142,29 +298,68 @@ export class SnowWeatherSystem {
     return target;
   }
 
-  respawnStreak(particle, distance) {
+  respawnGround(particle, distance) {
     particle.generation++;
     const seed = particle.index * 65537 + particle.generation * 7919 + Math.floor(this.origin);
-    particle.zOffset = 90 + hash(seed + 3) * 540;
-    particle.lateral = -this.direction * (14 + hash(seed + 7) * 10);
-    particle.length = 3.5 + hash(seed + 11) * 6;
-    particle.thickness = .48 + hash(seed + 13) * .92;
+    particle.zOffset = 70 + hash(seed + 3) * 480;
+    particle.lateral = -this.direction * (13 + hash(seed + 7) * 12);
+    particle.length = 5 + hash(seed + 11) * 9;
+    particle.width = .9 + hash(seed + 13) * 1.9;
   }
 
   respawnFlake(particle) {
     particle.generation++;
     const seed = particle.index * 104729 + particle.generation * 7919 + Math.floor(this.origin);
-    particle.zOffset = 35 + hash(seed + 3) * 610;
-    particle.lateral = -this.direction * (18 + hash(seed + 7) * 34);
-    particle.height = .4 + hash(seed + 11) * 10;
-    particle.baseHeight = particle.height;
-    particle.drift = .65 + hash(seed + 13) * 1.1;
+    particle.x = (hash(seed + 3) - .5) * 92;
+    particle.y = -2 + hash(seed + 7) * 16;
+    particle.z = -18 - hash(seed + 11) * 82;
+    particle.size = .32 + hash(seed + 13) * .78;
+    particle.variant = Math.floor(hash(seed + 17) * 4);
+    particle.opacity = .22 + hash(seed + 19) * .42;
+    particle.rotation = hash(seed + 23) * Math.PI * 2;
+    particle.rotationSpeed = (hash(seed + 29) - .5) * 2.4;
+    particle.flutter = hash(seed + 31) * Math.PI * 2;
+    this.flakeVariants[particle.index] = particle.variant;
   }
 
-  update(distance, deltaSeconds = 1 / 60) {
+  reset(distance = 0, motion = null) {
+    this.distance = distance;
+    this.previousDistance = distance;
+    this.origin = distance;
+    this.time = 0;
+    const cycle = 0;
+    this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
+    this.groundStates.forEach(particle => {
+      const seed = particle.index * 17 + Math.floor(distance) + 3;
+      particle.zOffset = 24 + hash(seed) * 520;
+      particle.lateral = -this.direction * (13 + hash(seed + 5) * 12);
+      particle.length = 5 + hash(particle.index * 23 + 7) * 9;
+      particle.width = .9 + hash(particle.index * 31 + 11) * 1.9;
+      particle.generation = 0;
+    });
+    this.flakeStates.forEach(particle => {
+      particle.x = (hash(particle.index * 41 + 13) - .5) * 82;
+      particle.y = -2 + hash(particle.index * 47 + 19) * 16;
+      particle.z = -18 - hash(particle.index * 43 + 17) * 82;
+      particle.size = .32 + hash(particle.index * 53 + 29) * .78;
+      particle.variant = Math.floor(hash(particle.index * 59 + 31) * 4);
+      particle.opacity = .22 + hash(particle.index * 61 + 37) * .42;
+      particle.rotation = hash(particle.index * 67 + 41) * Math.PI * 2;
+      particle.rotationSpeed = (hash(particle.index * 71 + 43) - .5) * 2.4;
+      particle.flutter = hash(particle.index * 73 + 47) * Math.PI * 2;
+      particle.generation = 0;
+      this.flakeVariants[particle.index] = particle.variant;
+    });
+    this.flakeGeometry.attributes.instanceVariant.needsUpdate = true;
+    this.resolveCameraPose(distance, motion);
+    this.previousCameraPosition.copy(this.cameraPosition);
+    this.previousCameraQuaternion.copy(this.cameraQuaternion);
+    this.update(distance, 0, motion);
+  }
+
+  update(distance, deltaSeconds = 1 / 60, motion = null) {
     const delta = THREE.MathUtils.clamp(Number.isFinite(deltaSeconds) ? deltaSeconds : 0, 0, .05);
-    const backwards = distance < this.previousDistance;
-    if (backwards) this.reset(distance);
+    if (distance < this.previousDistance) this.reset(distance, motion);
     const distanceDelta = Math.max(0, distance - this.previousDistance);
     this.previousDistance = distance;
     this.distance = distance;
@@ -178,49 +373,128 @@ export class SnowWeatherSystem {
     const gust = .16 + .84 * Math.pow(primary, 2.6) * (.78 + .22 * secondary);
     this.gust = gust;
     const strength = exposure * gust;
+    this.strength = strength;
     const windSpeed = 2.2 + 13.5 * strength;
+    const forwardSpeed = Number.isFinite(motion?.speed)
+      ? Math.max(0, motion.speed)
+      : (delta > 1e-5 ? distanceDelta / delta : 0);
+    const lateralVelocity = Number.isFinite(motion?.lateralVelocity) ? motion.lateralVelocity : 0;
+    const steer = Number.isFinite(motion?.steer) ? motion.steer : 0;
+    const wakeStrength = clamp(Math.abs(lateralVelocity) * .025 + Math.abs(steer) * .08, 0, .24);
 
-    for (const particle of this.streaks) {
+    // Renderer quality adapts weather density without allocating or disposing
+    // meshes. Newly reactivated slots are respawned around the current camera.
+    let variantsChanged = false;
+    const renderScale = Number.isFinite(motion?.renderScale) ? motion.renderScale : 1;
+    const qualityDensity = motion?.qualityMode === 'LOW' ? .68
+      : motion?.qualityMode === 'HIGH' ? 1
+      : clamp(.5 + renderScale * .5, .65, 1);
+    const nextGroundCount = Math.max(16, Math.round(GROUND_DRIFT_COUNT * qualityDensity));
+    const nextFlakeCount = Math.max(90, Math.round(FLAKE_COUNT * qualityDensity));
+    if (nextGroundCount > this.activeGroundCount) {
+      for (let i = this.activeGroundCount; i < nextGroundCount; i++) {
+        this.respawnGround(this.groundStates[i], distance);
+      }
+    }
+    if (nextFlakeCount > this.activeFlakeCount) {
+      for (let i = this.activeFlakeCount; i < nextFlakeCount; i++) {
+        this.respawnFlake(this.flakeStates[i]);
+        variantsChanged = true;
+      }
+    }
+    this.activeGroundCount = nextGroundCount;
+    this.activeFlakeCount = nextFlakeCount;
+    this.groundMesh.count = nextGroundCount;
+    this.flakeMesh.count = nextFlakeCount;
+
+    this.resolveCameraPose(distance, motion);
+    this.inverseCameraQuaternion.copy(this.cameraQuaternion).invert();
+    this.cameraVelocityWorld.subVectors(this.cameraPosition, this.previousCameraPosition);
+    if (delta > 1e-5) this.cameraVelocityWorld.multiplyScalar(1 / delta);
+    else this.cameraVelocityWorld.set(0, 0, 0);
+
+    // World-space snow is advected by wind; camera motion naturally supplies
+    // the opposing vehicle-relative component seen by the player.
+    this.relativeVelocity.set(
+      this.direction * windSpeed,
+      0,
+      0
+    ).sub(this.cameraVelocityWorld).applyQuaternion(this.inverseCameraQuaternion);
+
+    for (let groundIndex = 0; groundIndex < this.activeGroundCount; groundIndex++) {
+      const particle = this.groundStates[groundIndex];
       particle.zOffset -= distanceDelta;
       particle.lateral += this.direction * windSpeed * delta;
-      if (particle.zOffset < -22 || this.direction * particle.lateral > 23) {
-        this.respawnStreak(particle, distance);
+      if (particle.zOffset < -24 || this.direction * particle.lateral > 24) {
+        this.respawnGround(particle, distance);
       }
       const z = distance + particle.zOffset;
       const point = this.sampleRoadPoint(z, particle.lateral, this.pointScratch);
-      const previous = this.sampleRoadPoint(z - 2, 0, this.previousScratch);
-      const next = this.sampleRoadPoint(z + 2, 0, this.nextScratch);
+      const previous = this.sampleRoadPoint(z - 3, 0, this.previousScratch);
+      const next = this.sampleRoadPoint(z + 3, 0, this.nextScratch);
       const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
-      const visible = hash(particle.index * 193 + particle.generation * 17 + 5) < .22 + strength * .78;
-      this.dummy.position.set(point.x, point.y + .10 + strength * .28, point.z);
-      this.dummy.rotation.set(-Math.PI / 2, roadYaw, 0);
-      this.dummy.scale.set(
-        visible ? particle.length * (.48 + strength * .78) : .001,
-        visible ? particle.thickness * (.65 + strength * .75) : .001,
-        1
-      );
+      this.dummy.position.set(point.x, point.y + .055 + strength * .16, point.z);
+      this.dummy.rotation.set(-Math.PI / 2, roadYaw, this.direction * (.10 + strength * .24));
+      this.dummy.scale.set(particle.length * (.52 + strength * .64), particle.width, 1);
       this.dummy.updateMatrix();
-      this.streakMesh.setMatrixAt(particle.index, this.dummy.matrix);
+      this.groundMesh.setMatrixAt(particle.index, this.dummy.matrix);
     }
-    this.streakMesh.instanceMatrix.needsUpdate = true;
-    this.streakMaterial.opacity = .12 + strength * .28;
+    this.groundMesh.instanceMatrix.needsUpdate = true;
+    this.groundMaterial.uniforms.uTime.value = this.time;
+    this.groundMaterial.uniforms.uOpacity.value = .12 + strength * .24;
+    this.groundMaterial.uniforms.uGust.value = clamp(strength + wakeStrength, 0, 1);
 
-    for (const particle of this.flakeStates) {
-      particle.zOffset -= distanceDelta * .72;
-      particle.lateral += this.direction * windSpeed * particle.drift * delta;
-      particle.height = particle.baseHeight + Math.sin(this.time * 1.7 + particle.index) * .32 + strength * .28;
-      if (particle.zOffset < -24 || this.direction * particle.lateral > 54) {
+    const relativeSpeed = Math.max(this.relativeVelocity.length(), forwardSpeed);
+    for (let flakeIndex = 0; flakeIndex < this.activeFlakeCount; flakeIndex++) {
+      const particle = this.flakeStates[flakeIndex];
+      particle.flutter += delta * (1.1 + strength * 1.8 + Math.abs(steer) * .35);
+      const flutterX = Math.sin(particle.flutter) * (.18 + strength * .42 + wakeStrength * .32);
+      const flutterY = Math.cos(particle.flutter * .73) * .12;
+
+      // Convert the previous camera-relative position to world space before
+      // wind advection, then express it in the current camera frame. This
+      // preserves particle world positions through camera yaw and pitch changes.
+      this.localPosition.set(particle.x, particle.y, particle.z);
+      this.worldPosition.copy(this.localPosition)
+        .applyQuaternion(this.previousCameraQuaternion)
+        .add(this.previousCameraPosition);
+      this.worldPosition.x += (this.direction * windSpeed + flutterX + steer * .12) * delta;
+      this.worldPosition.y -= (1.8 + particle.size * .9) * delta;
+      this.worldPosition.y += flutterY * delta;
+      this.localPosition.copy(this.worldPosition)
+        .sub(this.cameraPosition)
+        .applyQuaternion(this.inverseCameraQuaternion);
+      particle.x = this.localPosition.x;
+      particle.y = this.localPosition.y;
+      particle.z = this.localPosition.z;
+      particle.rotation += particle.rotationSpeed * delta * (1 + strength * .45 + Math.abs(steer) * .18);
+      if (particle.x < -52 || particle.x > 52 || particle.y < -5 || particle.y > 20 ||
+          particle.z > 16 || particle.z < -118) {
         this.respawnFlake(particle);
+        variantsChanged = true;
       }
-      const point = this.sampleRoadPoint(distance + particle.zOffset, particle.lateral, this.pointScratch);
+
+      this.localPosition.set(particle.x, particle.y, particle.z);
+      this.worldPosition.copy(this.localPosition).applyQuaternion(this.cameraQuaternion).add(this.cameraPosition);
+      const depth = clamp(1 - Math.abs(particle.z) / 145, .24, 1);
+      const speedStretch = particle.variant === 3 ? 1 : 1 + Math.min(.85, relativeSpeed * .012);
+      this.dummy.position.copy(this.worldPosition);
+      this.rotationQuaternion.setFromAxisAngle(this.rollAxis, particle.rotation);
+      this.dummy.quaternion.copy(this.cameraQuaternion).multiply(this.rotationQuaternion);
+      this.dummy.scale.set(particle.size * speedStretch, particle.size * .78, 1);
+      this.dummy.updateMatrix();
+      this.flakeMesh.setMatrixAt(particle.index, this.dummy.matrix);
+      this.flakeOpacities[particle.index] = particle.opacity * depth * (.72 + strength * .28);
       const offset = particle.index * 3;
-      this.flakePositions[offset] = point.x;
-      this.flakePositions[offset + 1] = point.y + particle.height;
-      this.flakePositions[offset + 2] = point.z;
+      this.flakePositions[offset] = this.worldPosition.x;
+      this.flakePositions[offset + 1] = this.worldPosition.y;
+      this.flakePositions[offset + 2] = this.worldPosition.z;
     }
-    this.flakeGeometry.attributes.position.needsUpdate = true;
-    this.flakeMaterial.opacity = .12 + strength * .32;
-    this.flakeMaterial.size = 1.8 + strength * 1.2;
+    this.flakeMesh.instanceMatrix.needsUpdate = true;
+    this.flakeGeometry.attributes.instanceOpacity.needsUpdate = true;
+    if (variantsChanged) this.flakeGeometry.attributes.instanceVariant.needsUpdate = true;
+    this.previousCameraPosition.copy(this.cameraPosition);
+    this.previousCameraQuaternion.copy(this.cameraQuaternion);
   }
 
   refreshRoadAlignment() {
@@ -229,12 +503,13 @@ export class SnowWeatherSystem {
 
   dispose() {
     this.parent.remove(this.group);
-    this.group.remove(this.streakMesh, this.flakes);
-    this.streakMesh.dispose();
-    this.streakGeometry.dispose();
-    this.streakMaterial.dispose();
-    this.streakTexture.dispose();
+    this.group.remove(this.groundMesh, this.flakeMesh);
+    this.groundMesh.dispose();
+    this.groundGeometry.dispose();
+    this.groundMaterial.dispose();
+    this.flakeMesh.dispose();
     this.flakeGeometry.dispose();
     this.flakeMaterial.dispose();
+    this.flakeAtlas.dispose();
   }
 }
