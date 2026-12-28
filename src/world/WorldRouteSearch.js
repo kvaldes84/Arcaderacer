@@ -653,6 +653,8 @@ export class WorldRouteSearch {
           gradePenaltyExponent,
           pathLengthMeters: sampled.lengthMeters,
           expandedNodes: search.expandedNodes,
+          rawPathNodeCount: search.indices.length,
+          simplifiedPointCount: rawPath.length,
           maximumTerrainLongitudinalGradient: sampled.metrics.maximumTerrainLongitudinalGradient,
           message: error.message,
           details: Object.freeze({ ...(error.details || {}) })
@@ -665,6 +667,8 @@ export class WorldRouteSearch {
         gradePenaltyExponent: attempt.gradePenaltyExponent,
         pathLengthMeters: attempt.pathLengthMeters,
         expandedNodes: attempt.expandedNodes,
+        rawPathNodeCount: attempt.rawPathNodeCount,
+        simplifiedPointCount: attempt.simplifiedPointCount,
         maximumTerrainLongitudinalGradient: attempt.maximumTerrainLongitudinalGradient,
         reason: attempt.message,
         maximumExceptionalGradeRunMeters: attempt.details.maximumExceptionalGradeRunMeters ?? null,
