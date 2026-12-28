@@ -545,8 +545,11 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   const frameCurvatureMetrics = measureFrameCurvature(
     frameTable, loopLengthMeters, config.frameSampleSpacingMeters * 0.5
   );
+  // Match the corridor-level 5% acceptance envelope. The fitter's smaller
+  // tolerance is numerical; assembled frame curvature must not gain a looser
+  // allowance at loop joins or during frame-table construction.
   if (frameCurvatureMetrics.maximumHorizontalCurvaturePerMeter >
-      config.maximumHorizontalCurvaturePerMeter * 1.1) {
+      config.maximumHorizontalCurvaturePerMeter * 1.05) {
     throw new WorldRoutePlanningError(
       'ENDLESS_LOOP_CURVATURE_LIMIT_EXCEEDED',
       'The assembled Endless road-frame table exceeds the configured horizontal-curvature envelope.',
