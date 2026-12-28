@@ -25,9 +25,10 @@ Add a renderer-independent route-planning layer under `src/world/`. It consumes:
 It produces an immutable, versioned `WorldRouteNetwork` containing:
 - world identity, planner version and seed;
 - named region-core corridors with entry/exit portals, centerline samples, length, elevation/grade statistics and region-dominance evidence;
-- a compact, directed physical connector graph selected to form a non-intersecting canonical cycle through all five environment cores, with typed transition intent, centerline samples, sampled landscape/elevation profile and feasibility report;
-- composed directed transfer paths for every ordered region pair, reusing the selected connector/core sections through valid intermediate regions rather than requiring 20 separate direct corridors;
-- a canonical Endless loop assembled from the selected five core and five connector corridors;
+- five region-core corridors and up to 20 directed connector alternatives, each with typed transition intent, centerline samples, sampled landscape/elevation profile and feasibility report;
+- a shortest feasible directed transfer path for every ordered region pair, preferring a direct connector and using intermediate core/connector sections only when a direct connector is unavailable or longer;
+- all 12 unique Endless cycle candidates, evaluated against the actual available directed connectors and full-loop join/intersection feasibility;
+- a canonical Endless loop assembled from five region cores and the five connector corridors belonging to the selected cycle;
 - route capacity report and rejection diagnostics;
 - deterministic content/route seed namespaces for downstream micro-road, scenery and encounter systems.
 
@@ -38,10 +39,10 @@ No Three.js objects, renderer state, UI state or mode lifecycle belongs in this 
 ### Shared route network
 - Build one shared road network for the generated world.
 - Region-core corridors must be continuous and independently addressable.
-- The physical connector graph must be directed, deterministic and compact. It must connect all five cores and provide one validated non-intersecting canonical cycle for Endless.
-- A direct physical corridor is not required for every region pair. A directed transfer may compose several connector/core sections through geographically valid intermediate regions, consistent with the Stage 1 route-network decision.
-- All 20 ordered region pairs and all 60 ordered three-region Cup selections must resolve through the selected network. Intermediate cores crossed during a Cup transfer remain unscored and do not consume the next heat's marker distance.
-- Alternate planner candidates are route data only. They are not simultaneously rendered as branching roads and do not create player-choice forks.
+- The directed connector graph is deterministic and geographically feasible. The planner attempts all 20 ordered region transfers; a failed direct corridor may be replaced by a shortest feasible path through valid intermediate connector/core sections.
+- All 20 ordered region pairs and all 60 ordered three-region Cup selections must resolve through the generated directed graph. A direct connector is preferred when it is the shortest feasible transfer; intermediate core sections remain unscored and do not consume the next heat's marker distance.
+- Connector alternatives are route-planning data, not player-choice forks. Only the event-selected Cup transfer path or selected Endless cycle is active for a session.
+- All 12 unique Endless cycle candidates are retained for actual route-length and full-loop feasibility evaluation. The planner must not reduce the candidate set to the first geographically feasible cycle before the loop assembler evaluates it.
 - The planner does not implement Cup heat lifecycle or score/marker logic. Those remain later mode-adapter responsibilities.
 
 ### Endless
@@ -53,8 +54,9 @@ No Three.js objects, renderer state, UI state or mode lifecycle belongs in this 
 
 ### Cup route assembly
 - A route request accepts three unique selected environment IDs and an event seed.
-- It composes the selected core sections in the requested order using deterministic transfer paths through the shared directed network; a transfer may traverse unselected region cores as intermediate geography.
-- Core distance is independent of transfer distance. All intermediate connector/core sections remain unscored and never count toward the active heat's marker/elimination distance.
+- It composes the selected core sections in the requested order using the shortest deterministic transfer paths through the shared directed network.
+- Direct connectors are preferred when shorter and feasible. If a transfer must use intermediate regions, those connector/core sections remain unscored and never count toward the active heat's marker/elimination distance.
+- Transfer distance is reported separately from active heat-core distance so excessively long geographic transfers can be identified during route profiling.
 - This stage provides deterministic route data only; Stage 6 connects it to the existing result-screen/transfer/heat lifecycle.
 
 ### Bump & Jump
