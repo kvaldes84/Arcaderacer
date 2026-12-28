@@ -1,6 +1,6 @@
 # Stage 1 — Route and World Consumer Inventory
 
-**Status:** source-level inventory in progress. This document records verified source dependencies; it does not claim runtime or visual acceptance.
+**Status:** primary and secondary source-level inventory substantially completed; final repository-wide sweep and runtime/browser verification remain. This document records verified source dependencies; it does not claim runtime or visual acceptance.
 
 ## 1. Coordinate model today
 
@@ -65,3 +65,40 @@ Source-level inspection has verified the dependencies above in the named files. 
 - Inspect tests to identify which current assertions encode straight-Z assumptions and which can be retained as route-local invariants.
 - Establish reproducible desktop/mobile frame-time, draw-call, active-object and memory baselines before selecting budgets.
 - Verify the available preview/browser automation workflow and define the live user test scenarios.
+
+
+## 6. Secondary consumer audit — current branch
+
+The following source-level checks extend the primary inventory. The full coordinate and route decisions are in PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md.
+
+| System | Verified current dependency | Migration responsibility |
+|---|---|---|
+| Road mesh and segment transforms | Track road, snow overlay, shoulders, edges, barriers, posts and dashes are generated from station-Z rows and roadX/roadY. Segment groups are positioned at the road center but are not oriented by a full 3D route frame. | Build cross-sections and segment transforms from the same full 3D route frame. Keep road geometry and road-attached hardware sample-aligned. |
+| Ground and terrain | Track owns a large recentered ground plane whose elevation and coast edge are updated from road station. ForestTerrain generates road-relative patches with approximately 180 m reach. | Replace these as the authoritative geography with world-coordinate terrain/elevation fields. Retain road corridor cut/fill as a local road-construction concern. |
+| Sky, fog, horizon and lighting | Track changes sky gradient, fog color, ground color and horizon position on environment changes. The moon/horizon group is moved with route distance. Renderer lighting is fixed at scene level. | Use persistent world climate/altitude and atmospheric fields to drive sky/fog/weather. Keep global lighting coherent; do not make the horizon a player-following scenery substitute. |
+| Snow weather | SnowWeatherSystem samples route points for ground drift, estimates road yaw from X/Z deltas, samples wind exposure by route distance and renders airborne flakes as camera-relative billboards. | Separate world-space wind/exposure/weather fields from route sampling. Ground drift follows world wind and terrain; airborne particles may remain camera-relative for stable presentation. |
+| Effects and pickups | Generic effects store world XYZ supplied by Game call sites. Cup pickups and collision effects are positioned from roadX/roadY/station-Z. | Keep generic effects route-agnostic; transform spawn positions through the route frame at call sites. |
+| HUD | HUD distance is a mode-progress display. It does not need geographic world coordinates. | Keep heat/run progress separate from event/world route station. Never display the Endless path parameter as a resettable lap/distance value. |
+| Bump & Jump road pieces | BumpJumpRoadSystem plans hazards by route Z and positions special pieces using roadXBase/roadY. RoadPieces contain station-oriented geometry. | Preserve hazard scheduling and gameplay coordinates. Orient and place special road pieces through the shared route frame, with a compatibility adapter during migration. |
+| Bump & Jump jump camera | JumpCamera uses world +Z as forward, roadX for lane/visibility tests and world-up for camera pose/orbit. | Derive camera forward/right/up from the route frame while preserving jump phase timing, choreography, visibility tests and reduced-motion behavior. |
+| Bump & Jump collisions/enemies/debris | CollisionSystem, EnemyField and debris scheduling use longitudinal Z/distance and lateral lane coordinates. | Retain route-local collision and spawn logic. Transform only rendered vehicles/debris and road queries; do not rewrite collision rules into world space. |
+| Road frame | RoadFrameSampler derives tangent and normal only in X/Z and applies vertical offset along world Y. | Evolve to a full 3D rotation-minimizing frame with explicit banking/crossfall. Preserve the existing sampler as a legacy straight-Z adapter until consumers migrate. |
+| Road pattern engine | RoadPatternEngine and RoadPatternCatalog generate local X/Y road shape along station with environment weighting and a limited heading envelope. | Retain as micro road grammar under the geographic macro route planner. It must not determine map topology or move geography. |
+
+## 7. Newly confirmed integration constraints
+
+1. Route-local simulation is a useful existing boundary. RaceSim, traffic, NPC planning, B&J hazards and collisions should continue to use route progress/lane state wherever possible.
+2. Render transforms must be centralized. Current Game, Traffic, Track and B&J code independently reconstruct world positions and yaw/pitch from roadX/roadY/Z; these are the main sources of transform drift during migration.
+3. Camera migration is not just replacing its position formula. Both chase and jump cameras must use a full 3D route frame, while retaining their existing smoothing, FOV, anticipation, jump phases and player-relative composition.
+4. World climate is not the same as the active environment index. Snow wind, snowline, fog, vegetation suitability and surface treatment must be sampled from spatial world fields.
+5. The existing 12-segment road ring, 120 m road segments, 22 m width, 1,050 m fog range and 1,800 m camera far plane are legacy renderer values. None sets the new terrain tile dimensions or world extent.
+6. The existing browser smoke path uses Chromium/SwiftShader and does not complete full races or establish real-device GPU/frame-time performance. It is useful regression coverage, not visual acceptance.
+7. A full map streamer must query the camera-visible field, including off-road tiles. Current roadside prop rings and road-relative forest patches are not a substitute for that capability.
+
+## 8. Remaining audit work
+
+- Complete a repository-wide search for direct station-Z assumptions in every source module and test, including rarely used diagnostics and presentation code.
+- Inspect the complete B&J RoadPieces geometry and all shadow/particle synchronization paths.
+- Confirm test coverage for every adapter boundary and define route-local regression assertions.
+- Define and execute a repeatable browser/device profiling baseline before any production tile size or resource budget is selected.
+- Complete the browser smoke and live visual acceptance matrix in the master plan.
