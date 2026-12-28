@@ -1,7 +1,7 @@
 # Procedural World Framework
 ## Master architecture and staged execution plan
 
-**Status:** Stages 0–2 complete; Stage 3 authoritative route-coordinate foundation in progress.  
+**Status:** Stages 0–3 complete; Stage 4 geographic route planner in progress (Stage 4D quality profiling and corrections).  
 **Target:** All game modes use one deterministic procedural geographic-world foundation and mode-specific route adapters.  
 **Production baseline:** `4b654543a98bfcc1c5d8dfa38ef856d49c1bb6f2`  
 **Working branch:** `architecture/procedural-world-framework`
@@ -220,7 +220,7 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 **Gate:** repeatable world data; required regions present; geographic and climate relationships valid; no rendering dependency in core generation.
 
 ### Stage 3 — Authoritative route-coordinate and terrain foundation
-**Status: IN PROGRESS — implementation and automated validation underway.**
+**Status: COMPLETE — merged into main through PR #204; camera framing visually accepted.**
 - Current detailed specification: `PROCEDURAL_WORLD_STAGE_3_ROUTE_FRAME_AND_ROAD_GEOMETRY_SPEC.md`.
 - Implement the authoritative route-frame/provider contract.
 - Separate route station from world-space position throughout the new route API.
@@ -375,7 +375,7 @@ Key decisions:
 - Map extent is derived from the spatial route/network footprint plus the union of camera-visible off-road geography, LOD and prefetch margins. No fixed map-width/circumference ratio is used.
 - Initial loop seam tolerances and tile profiling methodology are specified. Tile size, content budgets, map width, loop circumference and road curvature radius remain unapproved pending generator feasibility and actual renderer/device measurements.
 
-Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route-network/Cup decisions, capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are recorded in the Stage 1 decision/specification documents. Stage 2 is COMPLETE: deterministic geographic data foundation and invariant tests are implemented. Stage 3 is COMPLETE on `architecture/procedural-world-framework` in PR #204, with the corrected camera framing accepted by the user. Stage 4 — Geographic route planner — is IN PROGRESS on `architecture/geographic-route-planner`: core routes, directed Cup transfer alternatives and an isolated Endless cycle are implemented; multi-seed feasibility, curvature quality and generation-cost profiling remain open. A strict 120 km test-world profile at 250 m planning resolution measured a 395.9 km loop and about 280 seconds of planning with roughly 358 MB additional RSS; these are test measurements, not approved production settings, and demonstrate that map scale/resolution and curvature need further optimization.
+Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route-network/Cup decisions, capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are recorded in the Stage 1 decision/specification documents. Stage 2 is COMPLETE: deterministic geographic data foundation and invariant tests are implemented. Stage 3 is COMPLETE on `main` through PR #204, with the corrected camera framing accepted by the user. Stage 4 — Geographic route planner — is IN PROGRESS on `architecture/geographic-route-planner`: core routes, directed Cup transfer alternatives and an isolated Endless cycle are implemented, but Stage 4D has not passed. The latest strict 120 km test-world profile at 250 m planning resolution measured a 395.9 km loop, connectors up to 109.5 km, a maximum selected-loop curvature of 0.0563 m⁻¹ (17.75 m radius), a maximum connector curvature of 0.2454 m⁻¹, a 0.258 grade-change metric per 100 m, a 45.5 m minimum Cup core-capacity margin, 316 seconds of generation and approximately 385 MB additional RSS. The three-case seed profile accepted only 1 of 3 worlds. Seam closure and self-intersection checks passed for the accepted seed, but route curvature, core/seed robustness, map scale, vertical alignment and generation cost remain production blockers. These are diagnostic test measurements, not approved production settings.
 
 ### Stage 3 completion record (2026-12-28)
 - Implemented the immutable sampled 3D rotation-minimizing/parallel-transport route-frame table, including cubic Hermite centerline interpolation whose returned tangent is the derivative of that same interpolated centerline, closed-loop residual-twist correction and seam validation.
