@@ -281,3 +281,12 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Runtime source was not changed. This is a test correction grounded in the current implementation, not a relaxation of a gameplay invariant.
 - Correction commit: 3548a9f943bb146f7d3177fa4db4f4fe6397be03. Fresh PR validation is required; no passing result is claimed yet.
 - Stage 3 remains IN PROGRESS. No merge, production deployment or live gameplay activation.
+
+
+### Stage 3 API audit — frame-table immutability (2026-12-28)
+
+- The route-frame table was described and used as immutable, but its constructor previously froze only the containing object. Its public typed-array fields remained mutable because JavaScript does not freeze typed-array elements with `Object.freeze`.
+- Closed the mismatch by moving frame sample arrays into module-private WeakMap storage, defensively copying typed-array inputs at construction, and exposing only frozen scalar metadata. Sampling remains allocation-free with respect to table storage and reads the private arrays directly.
+- Extended `road-frame-table-check.js` to assert that the table object is frozen and that mutable station/position arrays are not publicly exposed.
+- This is an API-hardening correction; frame generation, interpolation and runtime route behavior are unchanged.
+- Implementation commit: e0a4f86de801082f74ef67ad94dff3ecfa0826ab. Test commit: 24ad6603616a7032951cecae8ae2b5c25dc0bc99. Full validation for the updated branch head is pending.
