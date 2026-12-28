@@ -221,11 +221,12 @@ function makePlowBankGeometry() {
     const z = row / longitudinalRows - .5;
     const longitudinalVariation = .82 + .18 * Math.sin(row * 1.71 + .6) +
       .07 * Math.sin(row * 3.13);
+    const endTaper = Math.min(1, row / 2, (longitudinalRows - row) / 2);
     for (let section = 0; section < crossSection.length; section++) {
       const x = crossSection[section];
       const edge = section === 0 || section === crossSection.length - 1;
       const localVariation = 1 + .06 * Math.sin(row * 2.37 + section * 1.91);
-      const y = edge ? 0 : heightProfile[section] * longitudinalVariation * localVariation;
+      const y = edge ? 0 : heightProfile[section] * longitudinalVariation * localVariation * endTaper;
       positions.push(x, y, z);
       const base = THREE.MathUtils.clamp(1 - y * 1.6, 0, 1);
       colors.push(.86 + base * .08, .91 + base * .06, .93 + base * .05);
