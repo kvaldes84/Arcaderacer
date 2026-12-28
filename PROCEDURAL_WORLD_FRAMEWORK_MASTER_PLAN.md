@@ -143,7 +143,7 @@ Endless uses a generated, continuous closed-loop road route through the persiste
 
 The shared route provider supports constraints, not duplicated road engines:
 
-- Cup: deterministic event/heat seeds and the current three-heat, five-racer elimination and cumulative-scoring rules are retained. Three distinct environment/region intents remain selected for the Cup provisionally, one per heat. The heat remains in its selected region while elimination is active; the heat-winner/heatEnd lifecycle governs advancement toward the next heat's geographic route intent. The transition must use the shared spatial world system, not a fixed-environment package swap. Exact transition presentation timing is pending user confirmation.
+- Cup: deterministic event/heat seeds and the current three-heat, five-racer elimination and cumulative-scoring rules are retained. Three distinct environment/region intents remain selected for the Cup provisionally, one per heat. The heat remains in its selected region while elimination is active; the heat-winner/heatEnd lifecycle governs advancement toward the next heat's geographic route intent. The transition must use the shared spatial world system, not a fixed-environment package swap. Recommended timing is after the existing heat-ranking screen: the player drives an unscored, controllable connector leg before the next heat countdown. Heat-local marker/scoring distance resets at the next core entry; event/world route station continues through the connector.
 - Endless: one generated closed-loop route through the persistent world and valid region graph; simulation distance continues monotonically over repeated circuits, with no finish or lap reset.
 - Bump & Jump: uses the shared world and route coordinate foundations while retaining its specialized road pieces, hazards, enemy logic, jump rules and collision behavior. Its route may be constrained to a selected environment/region where needed.
 
@@ -333,7 +333,7 @@ The framework is not complete until all are true:
 
 ## 10. Stage 1 mode architecture addendum
 
-The detailed verified Cup lifecycle, Endless closed-loop route contract, shared-vs-mode-specific transition responsibilities, source inventory and Cup transition timing question are recorded in `PROCEDURAL_WORLD_STAGE_1_MODE_ARCHITECTURE.md`. That addendum is part of this master specification. The exact player-facing timing of the Cup heat-to-heat geographic connector remains a required Stage 1 product decision and must not be silently assumed during implementation.
+The detailed verified Cup lifecycle and Endless closed-loop route contract are recorded in `PROCEDURAL_WORLD_STAGE_1_MODE_ARCHITECTURE.md`. Shared-network topology, Cup transfer timing, full 3D route-frame requirements, seam tolerances, capacity/map sizing derivation, tile profiling and secondary consumer findings are recorded in `PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md` and `PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md`.
 
 ## 11. Scope and change control
 
@@ -349,3 +349,21 @@ Do not silently skip stages. Do not mark a stage complete without deliverables a
 Stage 1 is additionally governed by PROCEDURAL_WORLD_STAGE_1_TERRAIN_TILE_AND_CAPACITY_SPEC.md. This supersedes the earlier provisional 10–12 km map-width and 24–30 km loop suggestion as a locked sizing recommendation. Current Cup rules require five one-mile marker intervals per heat (8,046.7 m marker progression); every selectable environment must accommodate that active heat section, with lead-in/runout and geographic connectors budgeted separately. Connector lengths are geography-specific, not one universal constant. Total route circumference and map extent must be calculated from all environment core lengths, validated connector lengths, closure/rhythm allowance and the visible road-free geographic field.
 
 Tile dimensions and content budgets must not be guessed or copied from road-segment dimensions. The specification requires composable geographic tile layers, a data-driven tile taxonomy, isolated and mixed-neighborhood profiling for representative tile families and LODs, and camera-field visibility for non-road tiles. The full map is generated as deterministic data; detailed geometry is streamed and rendered according to camera visibility, distance/LOD, conservative occlusion and prefetch. Road proximity is never a valid reason to omit visible terrain or scenery.
+
+
+## 12. Stage 1 route-network and coordinate decisions
+
+The current decision record is PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md. It resolves the earlier Cup route/timing question and strengthens the coordinate contract.
+
+Key decisions:
+- One generated persistent world and shared connected road network serve all modes.
+- Endless uses one canonical validated closed loop.
+- Cup uses deterministic event-specific continuous paths through the same network. This is necessary because its three distinct selected environments may occur in an order that does not match the Endless loop order. Alternate connector corridors are planner options, not player-choice forks.
+- After the existing heat-ranking screen, the player drives a controllable, unscored connector leg to the next heat core. Heat-local distance and markers begin only at the next core; world route station advances through the connector.
+- Bump & Jump adopts the shared world and full route-frame presentation boundary while retaining route-local hazard, enemy, collision, jump and destruction rules.
+- The target route frame is fully 3D, arc-length parameterized and rotation-minimizing, with explicit bank/crossfall. The current X/Z-only RoadFrameSampler is a compatibility scaffold, not the final frame.
+- Every selectable environment must contain at least 8,046.70 m of continuous Cup-capable core road under the current ruleset. The five cores therefore require at least 40,233.50 m of qualifying road in aggregate, before connectors and closure allowances.
+- Map extent is derived from the spatial route/network footprint plus the union of camera-visible off-road geography, LOD and prefetch margins. No fixed map-width/circumference ratio is used.
+- Initial loop seam tolerances and tile profiling methodology are specified. Tile size, content budgets, map width, loop circumference and road curvature radius remain unapproved pending generator feasibility and actual renderer/device measurements.
+
+Stage 1 remains IN PROGRESS. The additional consumer audit and final acceptance matrix still require completion; no gameplay implementation has started.
