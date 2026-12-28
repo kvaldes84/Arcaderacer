@@ -1175,7 +1175,13 @@ export class EnvironmentScenery {
     this.coastline.anchorX = null;
     this.coastline.anchorZ = 0;
     this.coastline.endDistance = null;
-    if (this.activeIndex !== 0) this.coastline.group.visible = false;
+    this.coastline.group.visible = this.activeIndex === 0;
+    this.environments[0].group.visible = this.activeIndex === 0;
+    this.environments[1].group.visible = this.activeIndex === 1;
+    this.desertComposition.group.visible = this.activeIndex === 1;
+    for (let i = 0; i < this.horizonProfiles.length; i++) {
+      this.horizonProfiles[i].visible = i === this.activeIndex;
+    }
     this.updateCoastline(this.distance, true);
   }
 
