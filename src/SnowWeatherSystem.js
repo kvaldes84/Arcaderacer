@@ -386,6 +386,7 @@ export class SnowWeatherSystem {
       : (delta > 1e-5 ? distanceDelta / delta : 0);
     const lateralVelocity = Number.isFinite(motion?.lateralVelocity) ? motion.lateralVelocity : 0;
     const steer = Number.isFinite(motion?.steer) ? motion.steer : 0;
+    const wakeStrength = clamp(Math.abs(lateralVelocity) * .025 + Math.abs(steer) * .08, 0, .24);
 
     // Renderer quality adapts weather density without allocating or disposing
     // meshes. Newly reactivated slots are respawned around the current camera.
@@ -429,7 +430,7 @@ export class SnowWeatherSystem {
     for (let groundIndex = 0; groundIndex < this.activeGroundCount; groundIndex++) {
       const particle = this.groundStates[groundIndex];
       particle.zOffset -= distanceDelta;
-      particle.lateral += (this.direction * windSpeed - lateralVelocity * .16 + steer * .22) * delta;
+      particle.lateral += this.direction * windSpeed * delta;
       if (particle.zOffset < -24 || this.direction * particle.lateral > 24) {
         this.respawnGround(particle, distance);
       }
@@ -447,13 +448,13 @@ export class SnowWeatherSystem {
     this.groundMesh.instanceMatrix.needsUpdate = true;
     this.groundMaterial.uniforms.uTime.value = this.time;
     this.groundMaterial.uniforms.uOpacity.value = .12 + strength * .24;
-    this.groundMaterial.uniforms.uGust.value = strength;
+    this.groundMaterial.uniforms.uGust.value = clamp(strength + wakeStrength, 0, 1);
 
     const relativeSpeed = Math.max(this.relativeVelocity.length(), forwardSpeed);
     for (let flakeIndex = 0; flakeIndex < this.activeFlakeCount; flakeIndex++) {
       const particle = this.flakeStates[flakeIndex];
       particle.flutter += delta * (1.1 + strength * 1.8 + Math.abs(steer) * .35);
-      const flutterX = Math.sin(particle.flutter) * (.18 + strength * .42);
+      const flutterX = Math.sin(particle.flutter) * (.18 + strength * .42 + wakeStrength * .32);
       const flutterY = Math.cos(particle.flutter * .73) * .12;
 
       // Convert the previous camera-relative position to world space before

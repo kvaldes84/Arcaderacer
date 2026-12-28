@@ -255,7 +255,7 @@ composition.weather.flakeMesh.getMatrixAt(testFlakeIndex, stationaryFlakeMatrix)
 const stationaryFlakeScale = Math.hypot(
   stationaryFlakeMatrix.elements[0], stationaryFlakeMatrix.elements[1], stationaryFlakeMatrix.elements[2]
 );
-const stationaryGroundLateral = composition.weather.groundStates[0].lateral;
+const stationaryGroundGust = composition.weather.groundMaterial.uniforms.uGust.value;
 composition.weather.reset(0, { camera: weatherCamera });
 composition.weather.update(0, 1 / 60, {
   speed: 72, lateralVelocity: 4.5, steer: .8, camera: weatherCamera
@@ -267,8 +267,8 @@ const movingFlakeScale = Math.hypot(
 );
 assert.ok(movingFlakeScale > stationaryFlakeScale,
   'airborne flakes gain restrained velocity stretch at racing speed');
-assert.notEqual(composition.weather.groundStates[0].lateral, stationaryGroundLateral,
-  'ground drift responds to vehicle lateral velocity and steering');
+assert.ok(composition.weather.groundMaterial.uniforms.uGust.value > stationaryGroundGust,
+  'vehicle lateral movement and steering add restrained turbulence to nearby snow wisps');
 weatherCamera.position.x += .5;
 weatherCamera.position.z += 1;
 weatherCamera.lookAt(0, 3, 46);
