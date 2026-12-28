@@ -25,7 +25,7 @@ Add a renderer-independent route-planning layer under `src/world/`. It consumes:
 It produces an immutable, versioned `WorldRouteNetwork` containing:
 - world identity, planner version and seed;
 - named region-core corridors with entry/exit portals, centerline samples, length, elevation/grade statistics and region-dominance evidence;
-- five region-core corridors and up to 20 directed connector alternatives, each with typed transition intent, centerline samples, sampled landscape/elevation profile and feasibility report;
+- five region-core corridors with four deterministic portal-axis candidates per region, plus up to 20 directed Cup connector alternatives; every selected corridor retains typed transition intent, centerline samples, sampled landscape/elevation profile and feasibility report;
 - a shortest feasible directed transfer path for every ordered region pair, preferring a direct connector and using intermediate core/connector sections only when a direct connector is unavailable or longer;
 - all 12 unique Endless cycle orders, evaluated in deterministic geometric-lower-bound order with cycle-specific connector routing and topology checks;
 - a canonical Endless loop assembled from five region cores and a separate five-connector set that is isolated from Cup transfer alternatives;
@@ -149,7 +149,7 @@ Road-free visible geography, tile counts, LOD, active object counts, GPU cost an
 - [x] Build deterministic traversability/cost grid from land mask, road suitability, slope, roughness, water clearance and region influence fields.
 - [x] Implement deterministic A* with seeded tie ordering, diagonal corner-cut prevention, elevation/climate intent preferences and a hard search-expansion budget.
 - [x] Simplify and resample paths only where continuous field revalidation confirms feasibility.
-- [x] Generate five continuous region-core corridors with deterministic entry/exit portals.
+- [x] Generate five continuous region-core corridors, trying four deterministic portal-axis orientations per region and retaining the selected portal metadata.
 - [x] Generate all 20 directed connectors and record their intermediate-region intent plus actual sampled elevation, climate, region and road-quality profiles.
 - [x] Reject insufficient Cup core capacity before connector generation; attempt all 20 directed transfers, preserve feasible connector alternatives, and reject the network only when the resulting directed graph cannot resolve every ordered region pair.
 - [x] Test full network capacity on an explicit 120 km × 120 km fixture and verify a deliberately undersized fixture is rejected. These are test bounds/resolution only, not production selections.
