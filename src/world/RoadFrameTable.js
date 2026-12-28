@@ -1,0 +1,394 @@
+const EPSILON = 1e-10;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const positiveModulo = (value, modulus) => ((value % modulus) + modulus) % modulus;
+const wrapAngle = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+function dot3(ax, ay, az, bx, by, bz) {
+  return ax * bx + ay * by + az * bz;
+}
+function cross3(ax, ay, az, bx, by, bz, out) {
+  out.x = ay * bz - az * by;
+  out.y = az * bx - ax * bz;
+  out.z = ax * by - ay * bx;
+  return out;
+}
+function normalize3(x, y, z, out, fallbackX = 0, fallbackY = 0, fallbackZ = 1) {
+  const length = Math.hypot(x, y, z);
+  if (length <= EPSILON) {
+    out.x = fallbackX; out.y = fallbackY; out.z = fallbackZ;
+  } else {
+    out.x = x / length; out.y = y / length; out.z = z / length;
+  }
+  return out;
+}
+function angleBetween(ax, ay, az, bx, by, bz) {
+  const crossX = ay * bz - az * by;
+  const crossY = az * bx - ax * bz;
+  const crossZ = ax * by - ay * bx;
+  const crossLength = Math.hypot(crossX, crossY, crossZ);
+  return Math.atan2(crossLength, clamp(dot3(ax, ay, az, bx, by, bz), -1, 1));
+}
+function readPosition(samplePosition, station, loopLength, endStation, out) {
+  let providerStation = station;
+  if (loopLength !== null && (station < 0 || station > loopLength)) {
+    providerStation = positiveModulo(station, loopLength);
+  } else if (loopLength === null) {
+    providerStation = clamp(station, 0, endStation);
+  }
+  out.bankRadians = 0;
+  samplePosition(providerStation, out);
+  if (!Number.isFinite(out.x) || !Number.isFinite(out.y) || !Number.isFinite(out.z)) {
+    throw new TypeError('Road frame table positions must contain finite world x, y and z.');
+  }
+  if (!Number.isFinite(out.bankRadians)) {
+    throw new TypeError('Road frame table bankRadians must be finite.');
+  }
+  return out;
+}
+function initialLateral(tangentX, tangentY, tangentZ, out) {
+  // Use projected world-up for ordinary road tangents. Near vertical, choose
+  // world-X to avoid a degenerate cross product.
+  let refX = 0, refY = 1, refZ = 0;
+  if (Math.abs(tangentY) > 0.92) {
+    refX = 1; refY = 0; refZ = 0;
+  }
+  cross3(refX, refY, refZ, tangentX, tangentY, tangentZ, out);
+  normalize3(out.x, out.y, out.z, out, 1, 0, 0);
+  return out;
+}
+function transportLateral(previousTangent, tangent, previousLateral, out) {
+  const axisX = previousTangent.y * tangent.z - previousTangent.z * tangent.y;
+  const axisY = previousTangent.z * tangent.x - previousTangent.x * tangent.z;
+  const axisZ = previousTangent.x * tangent.y - previousTangent.y * tangent.x;
+  const sinAngle = Math.hypot(axisX, axisY, axisZ);
+  const cosAngle = clamp(dot3(
+    previousTangent.x, previousTangent.y, previousTangent.z,
+    tangent.x, tangent.y, tangent.z
+  ), -1, 1);
+  if (cosAngle < -0.999999) {
+    throw new RangeError('Road route contains an abrupt tangent reversal; a continuous frame cannot be transported.');
+  }
+  if (sinAngle <= EPSILON) {
+    out.x = previousLateral.x;
+    out.y = previousLateral.y;
+    out.z = previousLateral.z;
+  } else {
+    const invAxisLength = 1 / sinAngle;
+    const ax = axisX * invAxisLength, ay = axisY * invAxisLength, az = axisZ * invAxisLength;
+    const angle = Math.atan2(sinAngle, cosAngle);
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const axisDot = dot3(ax, ay, az, previousLateral.x, previousLateral.y, previousLateral.z);
+    const crossX = ay * previousLateral.z - az * previousLateral.y;
+    const crossY = az * previousLateral.x - ax * previousLateral.z;
+    const crossZ = ax * previousLateral.y - ay * previousLateral.x;
+    out.x = previousLateral.x * cos + crossX * sin + ax * axisDot * (1 - cos);
+    out.y = previousLateral.y * cos + crossY * sin + ay * axisDot * (1 - cos);
+    out.z = previousLateral.z * cos + crossZ * sin + az * axisDot * (1 - cos);
+  }
+  // Reproject to the new tangent plane to remove accumulated floating error.
+  const projection = dot3(out.x, out.y, out.z, tangent.x, tangent.y, tangent.z);
+  out.x -= tangent.x * projection;
+  out.y -= tangent.y * projection;
+  out.z -= tangent.z * projection;
+  normalize3(out.x, out.y, out.z, out, 1, 0, 0);
+  return out;
+}
+function rotateFrameAroundTangent(lateral, up, tangent, angle, outLateral, outUp) {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  outLateral.x = lateral.x * cos + up.x * sin;
+  outLateral.y = lateral.y * cos + up.y * sin;
+  outLateral.z = lateral.z * cos + up.z * sin;
+  cross3(tangent.x, tangent.y, tangent.z,
+    outLateral.x, outLateral.y, outLateral.z, outUp);
+  normalize3(outUp.x, outUp.y, outUp.z, outUp, 0, 1, 0);
+}
+
+export class RoadFrameTable {
+  constructor(data) {
+    Object.assign(this, data);
+    Object.freeze(this);
+  }
+
+  sample(distance, out = {}) {
+    if (!Number.isFinite(distance)) throw new TypeError('Road frame table sampling requires finite route distance.');
+    const station = Math.max(0, distance);
+    const pathStation = this.loopLength === null
+      ? clamp(station, 0, this.endStation)
+      : positiveModulo(station, this.loopLength);
+
+    let low = 0, high = this.sampleCount - 1;
+    while (low + 1 < high) {
+      const middle = (low + high) >>> 1;
+      if (this.stations[middle] <= pathStation) low = middle;
+      else high = middle;
+    }
+    const index = Math.min(low, this.sampleCount - 2);
+    const start = this.stations[index];
+    const end = this.stations[index + 1];
+    const blend = end > start ? clamp((pathStation - start) / (end - start), 0, 1) : 0;
+    const a3 = index * 3, b3 = (index + 1) * 3;
+    const lerp = (a, b) => a + (b - a) * blend;
+
+    const x = lerp(this.positions[a3], this.positions[b3]);
+    const y = lerp(this.positions[a3 + 1], this.positions[b3 + 1]);
+    const z = lerp(this.positions[a3 + 2], this.positions[b3 + 2]);
+    const tangentLength = normalize3(
+      lerp(this.tangents[a3], this.tangents[b3]),
+      lerp(this.tangents[a3 + 1], this.tangents[b3 + 1]),
+      lerp(this.tangents[a3 + 2], this.tangents[b3 + 2]),
+      out
+    );
+    const tangentX = out.x, tangentY = out.y, tangentZ = out.z;
+    let lateralX = lerp(this.laterals[a3], this.laterals[b3]);
+    let lateralY = lerp(this.laterals[a3 + 1], this.laterals[b3 + 1]);
+    let lateralZ = lerp(this.laterals[a3 + 2], this.laterals[b3 + 2]);
+    const lateralProjection = dot3(lateralX, lateralY, lateralZ, tangentX, tangentY, tangentZ);
+    lateralX -= tangentX * lateralProjection;
+    lateralY -= tangentY * lateralProjection;
+    lateralZ -= tangentZ * lateralProjection;
+    const lateralLength = Math.hypot(lateralX, lateralY, lateralZ) || 1;
+    lateralX /= lateralLength; lateralY /= lateralLength; lateralZ /= lateralLength;
+    const up = cross3(tangentX, tangentY, tangentZ, lateralX, lateralY, lateralZ, {});
+    normalize3(up.x, up.y, up.z, up, 0, 1, 0);
+
+    const horizontalLength = Math.hypot(tangentX, tangentZ);
+    out.distance = station;
+    out.pathDistance = pathStation;
+    out.x = x; out.y = y; out.z = z;
+    out.tangentX = tangentX; out.tangentY = tangentY; out.tangentZ = tangentZ;
+    out.lateralX = lateralX; out.lateralY = lateralY; out.lateralZ = lateralZ;
+    out.normalX = lateralX; out.normalY = lateralY; out.normalZ = lateralZ;
+    out.upX = up.x; out.upY = up.y; out.upZ = up.z;
+    out.heading = horizontalLength > EPSILON ? Math.atan2(tangentX, tangentZ) : 0;
+    out.grade = horizontalLength > EPSILON ? tangentY / horizontalLength : 0;
+    out.curvature = lerp(this.curvatures[index], this.curvatures[index + 1]);
+    out.horizontalCurvature = out.curvature;
+    out.verticalCurvature = lerp(this.verticalCurvatures[index], this.verticalCurvatures[index + 1]);
+    out.spatialCurvature = lerp(this.spatialCurvatures[index], this.spatialCurvatures[index + 1]);
+    out.curvatureDerivative = lerp(this.curvatureDerivatives[index], this.curvatureDerivatives[index + 1]);
+    out.bankRadians = lerp(this.bankRadians[index], this.bankRadians[index + 1]);
+    return out;
+  }
+}
+
+export function buildRoadFrameTable(samplePosition, {
+  sampleStep = 4,
+  tangentStep = sampleStep * 0.5,
+  endStation,
+  loopLength = null,
+  seamPositionTolerance = 0.01,
+  seamAngleTolerance = 0.0008726646259971648,
+  seamBankTolerance = 0.0008726646259971648
+} = {}) {
+  if (typeof samplePosition !== 'function') throw new TypeError('Road frame table builder requires a position sampler.');
+  if (!Number.isFinite(sampleStep) || sampleStep <= 0) throw new RangeError('Road frame table sampleStep must be positive and finite.');
+  if (!Number.isFinite(tangentStep) || tangentStep <= 0) throw new RangeError('Road frame table tangentStep must be positive and finite.');
+  if (loopLength !== null) {
+    if (!Number.isFinite(loopLength) || loopLength <= 0) throw new RangeError('Road frame table loopLength must be positive and finite.');
+    endStation = loopLength;
+  }
+  if (!Number.isFinite(endStation) || endStation <= 0) throw new RangeError('Road frame table endStation must be positive and finite.');
+
+  const intervalCount = Math.ceil(endStation / sampleStep);
+  const sampleCount = intervalCount + 1;
+  const stations = new Float64Array(sampleCount);
+  const positions = new Float64Array(sampleCount * 3);
+  const tangents = new Float64Array(sampleCount * 3);
+  const laterals = new Float64Array(sampleCount * 3);
+  const ups = new Float64Array(sampleCount * 3);
+  const bankRadians = new Float64Array(sampleCount);
+  const headings = new Float64Array(sampleCount);
+  const grades = new Float64Array(sampleCount);
+  const curvatures = new Float64Array(sampleCount);
+  const verticalCurvatures = new Float64Array(sampleCount);
+  const spatialCurvatures = new Float64Array(sampleCount);
+  const curvatureDerivatives = new Float64Array(sampleCount);
+  const positionScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
+  const beforeScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
+  const afterScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
+  const lateralScratch = { x: 0, y: 0, z: 0 };
+  const upScratch = { x: 0, y: 0, z: 0 };
+  const tangentScratch = { x: 0, y: 0, z: 0 };
+
+  for (let i = 0; i < sampleCount; i++) {
+    const station = i === intervalCount ? endStation : Math.min(endStation, i * sampleStep);
+    stations[i] = station;
+    readPosition(samplePosition, station, loopLength, endStation, positionScratch);
+    const offset = i * 3;
+    positions[offset] = positionScratch.x;
+    positions[offset + 1] = positionScratch.y;
+    positions[offset + 2] = positionScratch.z;
+    bankRadians[i] = positionScratch.bankRadians;
+  }
+
+  if (loopLength !== null) {
+    const dx = positions[0] - positions[(sampleCount - 1) * 3];
+    const dy = positions[1] - positions[(sampleCount - 1) * 3 + 1];
+    const dz = positions[2] - positions[(sampleCount - 1) * 3 + 2];
+    if (Math.hypot(dx, dy, dz) > seamPositionTolerance) {
+      throw new RangeError('Closed road frame table endpoints do not meet within the position seam tolerance.');
+    }
+    if (Math.abs(wrapAngle(bankRadians[0] - bankRadians[sampleCount - 1])) > seamBankTolerance) {
+      throw new RangeError('Closed road frame table bank profile is discontinuous at the seam.');
+    }
+  }
+
+  for (let i = 0; i < sampleCount; i++) {
+    const station = stations[i];
+    readPosition(samplePosition, station - tangentStep, loopLength, endStation, beforeScratch);
+    readPosition(samplePosition, station + tangentStep, loopLength, endStation, afterScratch);
+    normalize3(
+      afterScratch.x - beforeScratch.x,
+      afterScratch.y - beforeScratch.y,
+      afterScratch.z - beforeScratch.z,
+      tangentScratch
+    );
+    const offset = i * 3;
+    tangents[offset] = tangentScratch.x;
+    tangents[offset + 1] = tangentScratch.y;
+    tangents[offset + 2] = tangentScratch.z;
+    const horizontal = Math.hypot(tangentScratch.x, tangentScratch.z);
+    headings[i] = horizontal > EPSILON ? Math.atan2(tangentScratch.x, tangentScratch.z) : 0;
+    grades[i] = horizontal > EPSILON ? tangentScratch.y / horizontal : 0;
+  }
+
+  const firstTangent = {
+    x: tangents[0], y: tangents[1], z: tangents[2]
+  };
+  initialLateral(firstTangent.x, firstTangent.y, firstTangent.z, lateralScratch);
+  let previousTangent = { ...firstTangent };
+  let previousLateral = { ...lateralScratch };
+  let previousUp = cross3(previousTangent.x, previousTangent.y, previousTangent.z,
+    previousLateral.x, previousLateral.y, previousLateral.z, upScratch);
+  normalize3(previousUp.x, previousUp.y, previousUp.z, previousUp, 0, 1, 0);
+  laterals[0] = previousLateral.x; laterals[1] = previousLateral.y; laterals[2] = previousLateral.z;
+  ups[0] = previousUp.x; ups[1] = previousUp.y; ups[2] = previousUp.z;
+
+  for (let i = 1; i < sampleCount; i++) {
+    const offset = i * 3;
+    const currentTangent = {
+      x: tangents[offset], y: tangents[offset + 1], z: tangents[offset + 2]
+    };
+    transportLateral(previousTangent, currentTangent, previousLateral, lateralScratch);
+    cross3(currentTangent.x, currentTangent.y, currentTangent.z,
+      lateralScratch.x, lateralScratch.y, lateralScratch.z, upScratch);
+    normalize3(upScratch.x, upScratch.y, upScratch.z, upScratch, 0, 1, 0);
+    laterals[offset] = lateralScratch.x; laterals[offset + 1] = lateralScratch.y; laterals[offset + 2] = lateralScratch.z;
+    ups[offset] = upScratch.x; ups[offset + 1] = upScratch.y; ups[offset + 2] = upScratch.z;
+    previousTangent = currentTangent;
+    previousLateral = { ...lateralScratch };
+  }
+
+  if (loopLength !== null) {
+    const endOffset = (sampleCount - 1) * 3;
+    const endTangent = { x: tangents[endOffset], y: tangents[endOffset + 1], z: tangents[endOffset + 2] };
+    const tangentSeamAngle = angleBetween(
+      firstTangent.x, firstTangent.y, firstTangent.z,
+      endTangent.x, endTangent.y, endTangent.z
+    );
+    if (tangentSeamAngle > seamAngleTolerance) {
+      throw new RangeError('Closed road frame table tangent is discontinuous at the seam.');
+    }
+    const endLateral = { x: laterals[endOffset], y: laterals[endOffset + 1], z: laterals[endOffset + 2] };
+    const startLateral = { x: laterals[0], y: laterals[1], z: laterals[2] };
+    const cross = cross3(endLateral.x, endLateral.y, endLateral.z,
+      startLateral.x, startLateral.y, startLateral.z, {});
+    const residualTwist = Math.atan2(
+      dot3(firstTangent.x, firstTangent.y, firstTangent.z, cross.x, cross.y, cross.z),
+      dot3(endLateral.x, endLateral.y, endLateral.z, startLateral.x, startLateral.y, startLateral.z)
+    );
+    for (let i = 0; i < sampleCount; i++) {
+      const offset = i * 3;
+      const tangent = { x: tangents[offset], y: tangents[offset + 1], z: tangents[offset + 2] };
+      const lateral = { x: laterals[offset], y: laterals[offset + 1], z: laterals[offset + 2] };
+      const up = { x: ups[offset], y: ups[offset + 1], z: ups[offset + 2] };
+      const correction = residualTwist * (stations[i] / loopLength);
+      rotateFrameAroundTangent(lateral, up, tangent, correction, lateralScratch, upScratch);
+      laterals[offset] = lateralScratch.x; laterals[offset + 1] = lateralScratch.y; laterals[offset + 2] = lateralScratch.z;
+      ups[offset] = upScratch.x; ups[offset + 1] = upScratch.y; ups[offset + 2] = upScratch.z;
+    }
+  }
+
+  // Authored road banking is applied after parallel transport and loop twist correction.
+  for (let i = 0; i < sampleCount; i++) {
+    const offset = i * 3;
+    const tangent = { x: tangents[offset], y: tangents[offset + 1], z: tangents[offset + 2] };
+    const lateral = { x: laterals[offset], y: laterals[offset + 1], z: laterals[offset + 2] };
+    const up = { x: ups[offset], y: ups[offset + 1], z: ups[offset + 2] };
+    const bank = bankRadians[i];
+    const cos = Math.cos(bank), sin = Math.sin(bank);
+    const bankedLateralX = lateral.x * cos + up.x * sin;
+    const bankedLateralY = lateral.y * cos + up.y * sin;
+    const bankedLateralZ = lateral.z * cos + up.z * sin;
+    const bankedUpX = up.x * cos - lateral.x * sin;
+    const bankedUpY = up.y * cos - lateral.y * sin;
+    const bankedUpZ = up.z * cos - lateral.z * sin;
+    laterals[offset] = bankedLateralX; laterals[offset + 1] = bankedLateralY; laterals[offset + 2] = bankedLateralZ;
+    ups[offset] = bankedUpX; ups[offset + 1] = bankedUpY; ups[offset + 2] = bankedUpZ;
+  }
+
+  const neighborIndices = (index) => {
+    if (loopLength !== null) {
+      const previous = index === 0 ? sampleCount - 2 : index - 1;
+      const next = index === sampleCount - 1 ? 1 : index + 1;
+      const previousStation = index === 0 ? stations[previous] - loopLength : stations[previous];
+      const nextStation = index === sampleCount - 1 ? stations[next] + loopLength : stations[next];
+      return { previous, next, previousStation, nextStation };
+    }
+    const previous = Math.max(0, index - 1);
+    const next = Math.min(sampleCount - 1, index + 1);
+    return { previous, next, previousStation: stations[previous], nextStation: stations[next] };
+  };
+  for (let i = 0; i < sampleCount; i++) {
+    const { previous, next, previousStation, nextStation } = neighborIndices(i);
+    const delta = Math.max(EPSILON, nextStation - previousStation);
+    curvatures[i] = wrapAngle(headings[next] - headings[previous]) / delta;
+    verticalCurvatures[i] = (grades[next] - grades[previous]) / delta;
+    const p = previous * 3, n = next * 3;
+    spatialCurvatures[i] = angleBetween(
+      tangents[p], tangents[p + 1], tangents[p + 2],
+      tangents[n], tangents[n + 1], tangents[n + 2]
+    ) / delta;
+  }
+  for (let i = 0; i < sampleCount; i++) {
+    const { previous, next, previousStation, nextStation } = neighborIndices(i);
+    curvatureDerivatives[i] = (curvatures[next] - curvatures[previous]) /
+      Math.max(EPSILON, nextStation - previousStation);
+  }
+
+  if (loopLength !== null) {
+    const endOffset = (sampleCount - 1) * 3;
+    const tangentAngle = angleBetween(
+      tangents[0], tangents[1], tangents[2],
+      tangents[endOffset], tangents[endOffset + 1], tangents[endOffset + 2]
+    );
+    const lateralAngle = angleBetween(
+      laterals[0], laterals[1], laterals[2],
+      laterals[endOffset], laterals[endOffset + 1], laterals[endOffset + 2]
+    );
+    if (tangentAngle > seamAngleTolerance || lateralAngle > seamAngleTolerance) {
+      throw new RangeError('Rotation-minimizing frame table failed its closed-loop frame seam check.');
+    }
+    // Store exact endpoint copies after tolerance validation to prevent interpolation cracks.
+    positions[endOffset] = positions[0];
+    positions[endOffset + 1] = positions[1];
+    positions[endOffset + 2] = positions[2];
+    tangents[endOffset] = tangents[0]; tangents[endOffset + 1] = tangents[1]; tangents[endOffset + 2] = tangents[2];
+    laterals[endOffset] = laterals[0]; laterals[endOffset + 1] = laterals[1]; laterals[endOffset + 2] = laterals[2];
+    ups[endOffset] = ups[0]; ups[endOffset + 1] = ups[1]; ups[endOffset + 2] = ups[2];
+    bankRadians[sampleCount - 1] = bankRadians[0];
+    headings[sampleCount - 1] = headings[0];
+    grades[sampleCount - 1] = grades[0];
+    curvatures[sampleCount - 1] = curvatures[0];
+    verticalCurvatures[sampleCount - 1] = verticalCurvatures[0];
+    spatialCurvatures[sampleCount - 1] = spatialCurvatures[0];
+    curvatureDerivatives[sampleCount - 1] = curvatureDerivatives[0];
+  }
+
+  return new RoadFrameTable({
+    sampleStep, tangentStep, endStation, loopLength, sampleCount, stations,
+    positions, tangents, laterals, ups, bankRadians, headings, grades,
+    curvatures, verticalCurvatures, spatialCurvatures, curvatureDerivatives,
+    frameMode: 'rotation-minimizing-parallel-transport'
+  });
+}
