@@ -11,18 +11,24 @@ const hash = value => {
 };
 
 function makeStreakTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 16;
-  const context = canvas.getContext('2d');
-  const gradient = context.createRadialGradient(32, 8, 1, 32, 8, 31);
-  gradient.addColorStop(0, 'rgba(255,255,255,0.72)');
-  gradient.addColorStop(.45, 'rgba(255,255,255,0.34)');
-  gradient.addColorStop(1, 'rgba(255,255,255,0)');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 64, 16);
-  const texture = new THREE.CanvasTexture(canvas);
+  const width = 64;
+  const height = 16;
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = (x - (width - 1) / 2) / 31;
+      const dy = (y - (height - 1) / 2) / 7.5;
+      const falloff = Math.max(0, 1 - dx * dx - dy * dy);
+      const offset = (y * width + x) * 4;
+      data[offset] = 255;
+      data[offset + 1] = 255;
+      data[offset + 2] = 255;
+      data[offset + 3] = Math.round(210 * falloff * falloff);
+    }
+  }
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
   return texture;
 }
 
