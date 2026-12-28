@@ -906,7 +906,12 @@ export class WorldRouteSearch {
       });
       const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed, normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex);
       totalExpandedNodes += search.expandedNodes;
-      const rawPath = simplifyPath(data, search.indices, coreIndex, normalizedStartTangent, normalizedEndTangent, avoidanceIndex);
+      // Preserve the complete heading-aware A* trace. Long line-of-sight shortcuts
+      // can create artificial reversals that no physically plausible curve can fit.
+      const rawPath = search.indices.map(index => ({
+        x: nodeX(data, nodeColumn(data, index)),
+        z: nodeZ(data, nodeRow(data, index))
+      }));
 
       try {
         const geometry = fitCurvatureBoundedPolyline(rawPath, {

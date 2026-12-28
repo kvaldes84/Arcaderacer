@@ -11,87 +11,73 @@ function distance2D(a, b) {
   return Math.hypot(b.x - a.x, b.z - a.z);
 }
 
-function evaluateBezier(controlPoints, t) {
-  const work = controlPoints.map(point => ({ x: point.x, z: point.z }));
-  for (let level = work.length - 1; level > 0; level--) {
-    for (let index = 0; index < level; index++) {
-      work[index].x += (work[index + 1].x - work[index].x) * t;
-      work[index].z += (work[index + 1].z - work[index].z) * t;
-    }
+function chaikin(points) {
+  const result = [points[0]];
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1];
+    const b = points[index];
+    result.push(
+      { x: a.x * 0.75 + b.x * 0.25, z: a.z * 0.75 + b.z * 0.25 },
+      { x: a.x * 0.25 + b.x * 0.75, z: a.z * 0.25 + b.z * 0.75 }
+    );
   }
-  return work[0];
+  result.push(points[points.length - 1]);
+  return result;
 }
 
-function derivativeControls(controlPoints, scale) {
-  return controlPoints.slice(1).map((point, index) => ({
-    x: (point.x - controlPoints[index].x) * scale,
-    z: (point.z - controlPoints[index].z) * scale
-  }));
+function resampleByDistance(points, spacing) {
+  const cumulative = new Float64Array(points.length);
+  for (let index = 1; index < points.length; index++) {
+    cumulative[index] = cumulative[index - 1] + distance2D(points[index - 1], points[index]);
+  }
+  const length = cumulative[cumulative.length - 1];
+  const count = Math.max(2, Math.ceil(length / spacing) + 1);
+  const result = [];
+  let segment = 1;
+  for (let index = 0; index < count; index++) {
+    const station = length * index / (count - 1);
+    while (segment < cumulative.length - 1 && cumulative[segment] < station) segment++;
+    const span = Math.max(1e-9, cumulative[segment] - cumulative[segment - 1]);
+    const t = Math.max(0, Math.min(1, (station - cumulative[segment - 1]) / span));
+    const a = points[segment - 1];
+    const b = points[segment];
+    result.push({
+      x: a.x + (b.x - a.x) * t,
+      z: a.z + (b.z - a.z) * t
+    });
+  }
+  return result;
 }
 
-function measureBezierCurvature(controlPoints) {
-  const first = derivativeControls(controlPoints, 5);
-  const second = derivativeControls(first, 4);
+function measurePolylineCurvature(points) {
   let maximum = 0;
-  for (let index = 0; index <= 128; index++) {
-    const t = index / 128;
-    const velocity = evaluateBezier(first, t);
-    const acceleration = evaluateBezier(second, t);
-    const speedSquared = velocity.x * velocity.x + velocity.z * velocity.z;
-    if (speedSquared < 1e-12) return Infinity;
-    const curvature = Math.abs(
-      velocity.x * acceleration.z - velocity.z * acceleration.x
-    ) / Math.pow(speedSquared, 1.5);
-    maximum = Math.max(maximum, curvature);
+  let maximumTurnAngleRadians = 0;
+  for (let index = 1; index < points.length - 1; index++) {
+    const a = points[index - 1];
+    const b = points[index];
+    const c = points[index + 1];
+    const abx = b.x - a.x;
+    const abz = b.z - a.z;
+    const bcx = c.x - b.x;
+    const bcz = c.z - b.z;
+    const ac = distance2D(a, c);
+    const ab = Math.hypot(abx, abz);
+    const bc = Math.hypot(bcx, bcz);
+    if (ab < 1e-8 || bc < 1e-8 || ac < 1e-8) return { maximum: Infinity, maximumTurnAngleRadians: Math.PI };
+    const cross = abx * bcz - abz * bcx;
+    const dot = abx * bcx + abz * bcz;
+    const angle = Math.atan2(cross, dot);
+    maximumTurnAngleRadians = Math.max(maximumTurnAngleRadians, Math.abs(angle));
+    maximum = Math.max(maximum, Math.abs(2 * cross) / Math.max(1e-12, ab * bc * ac));
   }
-  return maximum;
-}
-
-function createCornerCurve(point, incoming, outgoing, angle, maximumCurvaturePerMeter) {
-  const minimumRadius = 1 / maximumCurvaturePerMeter;
-  let designRadius = minimumRadius * 1.65;
-  let controls = null;
-  let maximumCurvature = Infinity;
-  let tangentOffset = 0;
-
-  for (let attempt = 0; attempt < 8; attempt++) {
-    tangentOffset = designRadius * Math.tan(Math.abs(angle) * 0.5);
-    const handle = tangentOffset * 0.35;
-    const start = {
-      x: point.x - incoming.x * tangentOffset,
-      z: point.z - incoming.z * tangentOffset
-    };
-    const end = {
-      x: point.x + outgoing.x * tangentOffset,
-      z: point.z + outgoing.z * tangentOffset
-    };
-    controls = [
-      start,
-      { x: start.x + incoming.x * handle, z: start.z + incoming.z * handle },
-      { x: start.x + incoming.x * handle * 2, z: start.z + incoming.z * handle * 2 },
-      { x: end.x - outgoing.x * handle * 2, z: end.z - outgoing.z * handle * 2 },
-      { x: end.x - outgoing.x * handle, z: end.z - outgoing.z * handle },
-      end
-    ];
-    maximumCurvature = measureBezierCurvature(controls);
-    if (maximumCurvature <= maximumCurvaturePerMeter * 0.985) {
-      return { controls, start, end, tangentOffset, maximumCurvature };
-    }
-    designRadius *= Math.max(1.05, maximumCurvature / maximumCurvaturePerMeter * 1.04);
-  }
-
-  throw new WorldRouteGeometryError(
-    'CURVATURE_FIT_FAILED',
-    'A smooth corner could not be fitted inside the configured horizontal-curvature envelope.',
-    { angleRadians: angle, maximumCurvaturePerMeter: maximumCurvature, limitPerMeter: maximumCurvaturePerMeter }
-  );
+  return { maximum, maximumTurnAngleRadians };
 }
 
 /**
- * Replaces grid-path corners with deterministic quintic Bezier transitions.
- * The curve has zero endpoint curvature, so it joins straight runout sections
- * without a curvature step. Terrain and route-conflict validation remain the
- * caller's responsibility.
+ * Deterministically smooths a grid-derived route with repeated Chaikin
+ * corner-cutting, then arc-length resamples it. Endpoints and endpoint
+ * headings are preserved. Every emitted sample is subsequently rechecked
+ * against terrain and route-conflict constraints by the route planner.
  */
 export function fitCurvatureBoundedPolyline(points, {
   maximumCurvaturePerMeter,
@@ -105,113 +91,61 @@ export function fitCurvatureBoundedPolyline(points, {
       !Number.isFinite(sampleSpacingMeters) || sampleSpacingMeters <= 0) {
     throw new RangeError('Curvature fitting requires positive finite curvature and sample-spacing limits.');
   }
-
-  const segmentLengths = [];
   for (let index = 1; index < points.length; index++) {
-    const length = distance2D(points[index - 1], points[index]);
-    if (length <= 1e-6) {
+    if (distance2D(points[index - 1], points[index]) <= 1e-6) {
       throw new WorldRouteGeometryError(
         'DEGENERATE_PATH_SEGMENT',
         'Curvature fitting cannot process duplicate or zero-length path segments.',
-        { segmentIndex: index - 1, lengthMeters: length }
-      );
-    }
-    segmentLengths.push(length);
-  }
-
-  const corners = new Array(points.length).fill(null);
-  let maximumCurvature = 0;
-  let maximumTurnAngleRadians = 0;
-  let smoothedCornerCount = 0;
-
-  for (let index = 1; index < points.length - 1; index++) {
-    const previous = points[index - 1];
-    const point = points[index];
-    const next = points[index + 1];
-    const incomingLength = segmentLengths[index - 1];
-    const outgoingLength = segmentLengths[index];
-    const incoming = {
-      x: (point.x - previous.x) / incomingLength,
-      z: (point.z - previous.z) / incomingLength
-    };
-    const outgoing = {
-      x: (next.x - point.x) / outgoingLength,
-      z: (next.z - point.z) / outgoingLength
-    };
-    const cross = incoming.x * outgoing.z - incoming.z * outgoing.x;
-    const dot = Math.max(-1, Math.min(1, incoming.x * outgoing.x + incoming.z * outgoing.z));
-    const angle = Math.atan2(cross, dot);
-    const absoluteAngle = Math.abs(angle);
-    if (absoluteAngle < 1e-4) continue;
-    if (absoluteAngle > Math.PI * 2 / 3 + 1e-5) {
-      throw new WorldRouteGeometryError(
-        'TURN_EXCEEDS_CURVATURE_FIT_RANGE',
-        'A route contains a turn sharper than the supported 120-degree transition envelope.',
-        { cornerIndex: index, angleRadians: angle, angleDegrees: absoluteAngle * 180 / Math.PI }
-      );
-    }
-
-    const curve = createCornerCurve(point, incoming, outgoing, angle, maximumCurvaturePerMeter);
-    corners[index] = curve;
-    maximumCurvature = Math.max(maximumCurvature, curve.maximumCurvature);
-    maximumTurnAngleRadians = Math.max(maximumTurnAngleRadians, absoluteAngle);
-    smoothedCornerCount++;
-  }
-
-  for (let index = 0; index < segmentLengths.length; index++) {
-    const startTrim = corners[index]?.tangentOffset || 0;
-    const endTrim = corners[index + 1]?.tangentOffset || 0;
-    const requiredRunout = Math.max(sampleSpacingMeters * 2, 1);
-    if (startTrim + endTrim + requiredRunout >= segmentLengths[index]) {
-      throw new WorldRouteGeometryError(
-        'INSUFFICIENT_CURVE_RUNOUT',
-        'Adjacent route corners do not leave enough straight runout for curvature-bounded transitions.',
-        {
-          segmentIndex: index,
-          segmentLengthMeters: segmentLengths[index],
-          startTrimMeters: startTrim,
-          endTrimMeters: endTrim,
-          requiredStraightRunoutMeters: requiredRunout
-        }
+        { segmentIndex: index - 1 }
       );
     }
   }
 
-  const fitted = [Object.freeze({ x: points[0].x, z: points[0].z })];
+  const source = points.map(point => ({ x: point.x, z: point.z }));
+  let candidate = source;
+  let selected = null;
+  let selectedMetrics = null;
+  let smoothingIterations = 0;
   let generatedCurveSamples = 0;
-  for (let index = 1; index < points.length - 1; index++) {
-    const curve = corners[index];
-    if (!curve) {
-      fitted.push(Object.freeze({ x: points[index].x, z: points[index].z }));
-      continue;
+
+  for (let iteration = 0; iteration <= 7; iteration++) {
+    const sampled = resampleByDistance(candidate, sampleSpacingMeters);
+    const metrics = measurePolylineCurvature(sampled);
+    if (metrics.maximum <= maximumCurvaturePerMeter * 0.985) {
+      selected = sampled;
+      selectedMetrics = metrics;
+      smoothingIterations = iteration;
+      generatedCurveSamples = sampled.length;
+      break;
     }
-    const controlLength = curve.controls.slice(1).reduce(
-      (sum, point, controlIndex) => sum + distance2D(curve.controls[controlIndex], point), 0
-    );
-    const sampleCount = Math.max(8, Math.ceil(controlLength / sampleSpacingMeters));
-    if (sampleCount > 8192) {
-      throw new WorldRouteGeometryError(
-        'CURVE_SAMPLE_BUDGET_EXCEEDED',
-        'A curvature transition requires more samples than the configured geometry budget.',
-        { cornerIndex: index, sampleCount, maximumSamples: 8192 }
-      );
-    }
-    fitted.push(Object.freeze({ x: curve.start.x, z: curve.start.z }));
-    for (let sample = 1; sample <= sampleCount; sample++) {
-      const point = evaluateBezier(curve.controls, sample / sampleCount);
-      fitted.push(Object.freeze({ x: point.x, z: point.z }));
-    }
-    generatedCurveSamples += sampleCount;
+    if (iteration === 7 || candidate.length * 2 > 32768) break;
+    candidate = chaikin(candidate);
   }
-  const last = points[points.length - 1];
-  fitted.push(Object.freeze({ x: last.x, z: last.z }));
+
+  if (!selected) {
+    const sampled = resampleByDistance(candidate, sampleSpacingMeters);
+    const metrics = measurePolylineCurvature(sampled);
+    throw new WorldRouteGeometryError(
+      'CURVATURE_FIT_FAILED',
+      'Deterministic route smoothing could not meet the configured horizontal-curvature envelope.',
+      {
+        maximumCurvaturePerMeter: metrics.maximum,
+        limitPerMeter: maximumCurvaturePerMeter,
+        maximumTurnAngleRadians: metrics.maximumTurnAngleRadians,
+        smoothingIterations: 7,
+        sourcePointCount: source.length,
+        smoothedPointCount: candidate.length
+      }
+    );
+  }
 
   return Object.freeze({
-    points: Object.freeze(fitted),
-    maximumCurvaturePerMeter: maximumCurvature,
-    maximumTurnAngleRadians,
-    smoothedCornerCount,
+    points: Object.freeze(selected.map(point => Object.freeze(point))),
+    maximumCurvaturePerMeter: selectedMetrics.maximum,
+    maximumTurnAngleRadians: selectedMetrics.maximumTurnAngleRadians,
+    smoothedCornerCount: Math.max(0, source.length - 2),
     generatedCurveSamples,
-    minimumStraightRunoutMeters: Math.max(sampleSpacingMeters * 2, 1)
+    smoothingIterations,
+    minimumStraightRunoutMeters: sampleSpacingMeters * 2
   });
 }

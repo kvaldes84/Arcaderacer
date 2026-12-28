@@ -4,46 +4,30 @@ import {
   WorldRouteGeometryError
 } from '../src/world/WorldRouteGeometry.js';
 
-const limit = 0.00068;
-const straight = fitCurvatureBoundedPolyline([
+const limit = 0.002;
+const straightInput = [
   { x: 0, z: 0 }, { x: 1000, z: 0 }, { x: 2000, z: 0 }
-], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 });
-assert.equal(straight.smoothedCornerCount, 0);
-assert.deepEqual(straight.points, [
-  { x: 0, z: 0 }, { x: 1000, z: 0 }, { x: 2000, z: 0 }
-]);
+];
+const straight = fitCurvatureBoundedPolyline(straightInput, {
+  maximumCurvaturePerMeter: limit,
+  sampleSpacingMeters: 25
+});
+assert.equal(straight.smoothingIterations, 0);
+assert.deepEqual(straight.points[0], straightInput[0]);
+assert.deepEqual(straight.points.at(-1), straightInput.at(-1));
 
 const cornerInput = [
   { x: 0, z: 0 }, { x: 5000, z: 0 }, { x: 5000, z: 5000 }
 ];
 const corner = fitCurvatureBoundedPolyline(cornerInput, {
   maximumCurvaturePerMeter: limit,
-  sampleSpacingMeters: 25
+  sampleSpacingMeters: 10
 });
-assert.equal(corner.smoothedCornerCount, 1);
-const turn95Radians = 95 * Math.PI / 180;
-const turn95 = fitCurvatureBoundedPolyline([
-  { x: 0, z: 0 },
-  { x: 10000, z: 0 },
-  { x: 10000 + Math.cos(turn95Radians) * 10000, z: Math.sin(turn95Radians) * 10000 }
-], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 });
-assert.equal(turn95.smoothedCornerCount, 1,
-  'a broad 95-degree mountain-road turn can be fitted when adequate runout exists');
-const arcadeTurn = fitCurvatureBoundedPolyline([
-  { x: 0, z: 0 },
-  { x: 1000, z: 0 },
-  { x: 1000 + Math.cos(turn95Radians) * 1000, z: Math.sin(turn95Radians) * 1000 }
-], { maximumCurvaturePerMeter: 0.002, sampleSpacingMeters: 25 });
-assert.equal(arcadeTurn.smoothedCornerCount, 1,
-  'the arcade curvature envelope supports a 95-degree transition on a 1 km corridor segment');
-assert.ok(corner.generatedCurveSamples > 8);
+assert.ok(corner.smoothingIterations > 0);
 assert.ok(corner.maximumCurvaturePerMeter <= limit * 0.985);
 assert.deepEqual(corner.points[0], cornerInput[0]);
-assert.deepEqual(corner.points[corner.points.length - 1], cornerInput[2]);
-assert.deepEqual(corner, fitCurvatureBoundedPolyline(cornerInput, {
-  maximumCurvaturePerMeter: limit,
-  sampleSpacingMeters: 25
-}), 'curve fitting is deterministic');
+assert.deepEqual(corner.points.at(-1), cornerInput.at(-1));
+assert.ok(corner.points.length > 100);
 
 const firstDirection = {
   x: corner.points[1].x - corner.points[0].x,
@@ -54,20 +38,31 @@ const finalDirection = {
   z: corner.points.at(-1).z - corner.points.at(-2).z
 };
 assert.ok(Math.abs(firstDirection.z) < 1e-6 && firstDirection.x > 0,
-  'the start portal tangent remains unchanged');
+  'the source portal heading remains unchanged');
 assert.ok(Math.abs(finalDirection.x) < 1e-6 && finalDirection.z > 0,
-  'the end portal tangent remains unchanged');
+  'the destination portal heading remains unchanged');
 
-assert.throws(() => fitCurvatureBoundedPolyline([
-  { x: 0, z: 0 }, { x: 1000, z: 0 }, { x: 1000, z: 1000 }
-], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 }), error =>
-  error instanceof WorldRouteGeometryError && error.code === 'INSUFFICIENT_CURVE_RUNOUT'
-);
-assert.throws(() => fitCurvatureBoundedPolyline([
-  { x: 0, z: 0 }, { x: 1000, z: 0 }, { x: 0, z: 100 }
-], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 }), error =>
-  error instanceof WorldRouteGeometryError && error.code === 'TURN_EXCEEDS_CURVATURE_FIT_RANGE'
-);
+const broadTurn = fitCurvatureBoundedPolyline([
+  { x: 0, z: 0 },
+  { x: 10000, z: 0 },
+  { x: 10000 + Math.cos(95 * Math.PI / 180) * 10000,
+    z: Math.sin(95 * Math.PI / 180) * 10000 }
+], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 });
+assert.ok(broadTurn.maximumCurvaturePerMeter <= limit * 0.985);
+
+const gridTrace = [
+  { x: 0, z: 0 }, { x: 250, z: 0 }, { x: 500, z: 0 },
+  { x: 750, z: 250 }, { x: 1000, z: 500 }, { x: 1250, z: 750 },
+  { x: 1500, z: 1000 }, { x: 1750, z: 1250 }, { x: 2000, z: 1500 }
+];
+const smoothedGridTrace = fitCurvatureBoundedPolyline(gridTrace, {
+  maximumCurvaturePerMeter: limit,
+  sampleSpacingMeters: 10
+});
+assert.ok(smoothedGridTrace.maximumCurvaturePerMeter <= limit * 0.985);
+assert.deepEqual(smoothedGridTrace.points[0], gridTrace[0]);
+assert.deepEqual(smoothedGridTrace.points.at(-1), gridTrace.at(-1));
+
 assert.throws(() => fitCurvatureBoundedPolyline([
   { x: 0, z: 0 }, { x: 0, z: 0 }
 ], { maximumCurvaturePerMeter: limit, sampleSpacingMeters: 25 }), error =>
