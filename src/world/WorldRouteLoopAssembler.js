@@ -651,10 +651,13 @@ export function assembleWorldEndlessLoop({ world, config, network, routeSeed } =
   return Object.freeze({
     ...selected,
     routeSeed: seed,
-    candidateCount: network.endlessCycleCandidates.length,
+    candidateCount: network.summary?.endlessCycleCandidateCount ?? network.endlessCycleCandidates.length,
+    attemptedCandidateCount: network.summary?.attemptedEndlessCycleCandidateCount ?? network.endlessCycleCandidates.length,
+    assemblyCandidateCount: network.endlessCycleCandidates.length,
     acceptedCandidateCount: acceptedCandidateSummaries.length,
     acceptedCandidateSummaries: Object.freeze(acceptedCandidateSummaries),
-    rejectedCandidates: Object.freeze(failures)
+    rejectedCandidates: Object.freeze(failures),
+    plannerRejectedCandidates: network.rejectedCycleCandidates || Object.freeze([])
   });
 }
 
