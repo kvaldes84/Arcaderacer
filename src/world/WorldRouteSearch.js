@@ -481,7 +481,8 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
           avoidanceIndex,
           {
             distanceFromStartMeters: routeDistance[current],
-            distanceToGoalMeters: Math.hypot(goalX - nextX, goalZ - nextZ)
+            distanceToGoalMeters: Math.hypot(goalX - nextX, goalZ - nextZ),
+            pathDistanceSpanMeters: moveLength
           }
         );
         edgeState = edgeValid ? 1 : 2;
@@ -600,7 +601,8 @@ function simplifyPath(data, indices, coreIndex, startTangent = null, endTangent 
     while (candidate > anchor + 1 && (
       !lineOfSight(data, raw[anchor], raw[candidate], coreIndex, avoidanceIndex, {
         distanceFromStartMeters: rawStations[anchor],
-        distanceToGoalMeters: totalRawLength - rawStations[candidate]
+        distanceToGoalMeters: totalRawLength - rawStations[candidate],
+        pathDistanceSpanMeters: rawStations[candidate] - rawStations[anchor]
       }) ||
       !verticalAlignmentShortcutFeasible(data, raw[anchor], raw[candidate], coreIndex)
     )) candidate--;
