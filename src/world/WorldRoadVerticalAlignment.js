@@ -5,7 +5,7 @@ function horizontalDistance(a, b) {
   return Math.hypot(b.x - a.x, b.z - a.z);
 }
 
-function smoothTargets(points, closed) {
+function smoothTargets(points, closed, targetFromRoadProfile = false) {
   const count = closed ? points.length - 1 : points.length;
   const weights = [1, 2, 3, 2, 1];
   const result = new Float64Array(closed ? count + 1 : count);
@@ -16,13 +16,20 @@ function smoothTargets(points, closed) {
       if (closed) index = (index % count + count) % count;
       else index = Math.max(0, Math.min(count - 1, index));
       const weight = weights[offset + 2];
-      total += (points[index].terrainElevationMeters ?? points[index].y) * weight;
+      const targetElevation = targetFromRoadProfile
+        ? points[index].y
+        : (points[index].terrainElevationMeters ?? points[index].y);
+      total += targetElevation * weight;
       weightTotal += weight;
     }
     result[i] = total / weightTotal;
   }
-  result[0] = points[0].terrainElevationMeters ?? points[0].y;
-  result[closed ? count : count - 1] = points[closed ? 0 : count - 1].terrainElevationMeters ?? points[closed ? 0 : count - 1].y;
+  result[0] = targetFromRoadProfile
+    ? points[0].y
+    : (points[0].terrainElevationMeters ?? points[0].y);
+  result[closed ? count : count - 1] = targetFromRoadProfile
+    ? points[closed ? 0 : count - 1].y
+    : (points[closed ? 0 : count - 1].terrainElevationMeters ?? points[closed ? 0 : count - 1].y);
   return result;
 }
 
@@ -99,6 +106,7 @@ export function fitWorldRoadVerticalAlignment(points, {
   maximumVerticalDeviationMeters,
   startElevationMeters = null,
   endElevationMeters = null,
+  targetFromRoadProfile = false,
   closedLoop = false
 } = {}) {
   if (!Array.isArray(points) || points.length < (closedLoop ? 4 : 2)) {
@@ -129,7 +137,7 @@ export function fitWorldRoadVerticalAlignment(points, {
 
   const count = points.length;
   const metricCount = closedLoop ? count - 1 : count;
-  const targets = smoothTargets(points, closedLoop);
+  const targets = smoothTargets(points, closedLoop, targetFromRoadProfile);
   if (Number.isFinite(startElevationMeters)) targets[0] = startElevationMeters;
   if (Number.isFinite(endElevationMeters)) targets[count - 1] = endElevationMeters;
   let profile = new Float64Array(targets);
