@@ -222,9 +222,13 @@ function segmentCost(data, fromIndex, toIndex, distance, routeIntent) {
   // over the horizontal corridor. Favor contour-following paths even below
   // the hard sustained-grade limit; otherwise a short 2D route can demand
   // impossible cut/fill once its road profile is engineered.
-  const longitudinalGradePenalty =
+  const gradePenaltyScale = Number.isFinite(routeIntent?.gradePenaltyScale)
+    ? Math.max(1, routeIntent.gradePenaltyScale)
+    : 1;
+  const longitudinalGradePenalty = (
     gradeRatio * gradeRatio * 5 +
-    gradeExcessRatio * gradeExcessRatio * 10;
+    gradeExcessRatio * gradeExcessRatio * 10
+  ) * gradePenaltyScale;
   let directionPenalty = 0;
   const elevationTrend = routeIntent?.elevationTrend || '';
   if (/ascent|rise/i.test(elevationTrend) && grade < -0.015) directionPenalty += Math.min(1.5, Math.abs(grade) * 2.5);
@@ -584,15 +588,47 @@ export class WorldRouteSearch {
         })
       : null;
     const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
-    const search = findGridPath(data, start, end, coreIndex, normalizedIntent, seed);
-    const rawPath = simplifyPath(data, search.indices, coreIndex);
-    const sampled = samplePolyline(data, rawPath, coreIndex);
-    const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
-      maximumSustainedGrade: data.config.maximumSustainedGrade,
-      maximumExceptionalGrade: data.config.maximumExceptionalGrade,
-      maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
-      maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
-    });
+    const gradePenaltyScales = [1, 2, 4, 8, 16];
+    const rejectedAlignmentAttempts = [];
+    let selected = null;
+    let totalExpandedNodes = 0;
+
+    for (const gradePenaltyScale of gradePenaltyScales) {
+      const attemptIntent = Object.freeze({
+        ...(normalizedIntent || {}),
+        gradePenaltyScale
+      });
+      const search = findGridPath(data, start, end, coreIndex, attemptIntent, seed);
+      totalExpandedNodes += search.expandedNodes;
+      const rawPath = simplifyPath(data, search.indices, coreIndex);
+      const sampled = samplePolyline(data, rawPath, coreIndex);
+      try {
+        const aligned = fitWorldRoadVerticalAlignment(sampled.points, {
+          maximumSustainedGrade: data.config.maximumSustainedGrade,
+          maximumExceptionalGrade: data.config.maximumExceptionalGrade,
+          maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
+          maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
+        });
+        selected = { search, rawPath, sampled, aligned, gradePenaltyScale };
+        break;
+      } catch (error) {
+        if (!(error instanceof RangeError) || !error.message.startsWith('Road vertical alignment')) {
+          throw error;
+        }
+        rejectedAlignmentAttempts.push(Object.freeze({
+          gradePenaltyScale,
+          message: error.message,
+          details: Object.freeze({ ...(error.details || {}) })
+        }));
+      }
+    }
+
+    if (!selected) {
+      throw new WorldRoutePlanningError('NO_FEASIBLE_VERTICAL_ALIGNMENT',
+        'No deterministic contour-cost pass produced a road profile within the configured grade and cut/fill limits.',
+        { rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts), gradePenaltyScales });
+    }
+    const { search, rawPath, sampled, aligned, gradePenaltyScale } = selected;
     return Object.freeze({
       schemaVersion: 1,
       plannerVersion: data.config.plannerVersion,
@@ -611,6 +647,9 @@ export class WorldRouteSearch {
       metrics: Object.freeze({ ...sampled.metrics, ...aligned.metrics }),
       search: Object.freeze({
         expandedNodes: search.expandedNodes,
+        totalExpandedNodes,
+        gradePenaltyScale,
+        rejectedAlignmentAttempts: Object.freeze(rejectedAlignmentAttempts),
         rawPathNodeCount: search.indices.length,
         simplifiedPointCount: rawPath.length,
         outputSampleCount: sampled.points.length,
