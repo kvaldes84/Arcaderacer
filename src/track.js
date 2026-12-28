@@ -138,7 +138,7 @@ function getActiveRoadFrameSampler() {
   return isBumpJumpRoadFrameActive() ? bumpJumpLegacyFrameSampler : sharedRoadFrameSampler;
 }
 
-export function sampleRoadFrame(distance, out) {
+export function sampleRoadFrame(distance, out = {}) {
   return getActiveRoadFrameSampler().sample(distance, out);
 }
 
