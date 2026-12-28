@@ -221,6 +221,20 @@ assert.ok(Math.abs(composition.weather.cameraPosition.x -
 const fallbackForward = new THREE.Vector3(0, 0, 1).applyQuaternion(composition.weather.cameraQuaternion);
 assert.ok(fallbackForward.dot(new THREE.Vector3(road(0).tangentX, road(0).tangentY, road(0).tangentZ)) > .9999,
   'fallback weather camera orientation follows the route tangent');
+const actualWeatherCamera = {
+  position: new THREE.Vector3(120, 16, 44),
+  quaternion: new THREE.Quaternion()
+};
+composition.weather.update(0, 1 / 60, { camera: actualWeatherCamera, speed: 40 });
+assert.ok(composition.weather.cameraVelocityWorld.length() < 1e-6,
+  'first chase-camera pose reanchors without creating a false wind velocity');
+actualWeatherCamera.position.x += 1;
+composition.weather.update(0, 1 / 60, { camera: actualWeatherCamera, speed: 40 });
+assert.ok(Math.abs(composition.weather.cameraVelocityWorld.x - 60) < 1e-5,
+  'subsequent chase-camera movement contributes its real velocity');
+composition.weather.update(0, 1 / 60, { speed: 40 });
+assert.ok(composition.weather.cameraVelocityWorld.length() < 1e-6,
+  'returning to the road-frame fallback also avoids a false camera-velocity spike');
 assert.ok(Number.isFinite(composition.weather.gust) && composition.weather.gust >= .16 &&
   composition.weather.gust <= 1, 'gust intensity remains finite and bounded');
 assert.ok([...composition.weather.flakePositions].every(Number.isFinite),
