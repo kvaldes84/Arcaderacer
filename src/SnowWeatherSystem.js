@@ -100,6 +100,7 @@ export class SnowWeatherSystem {
       zOffset: 25 + hash(index * 41 + 13) * 620,
       lateral: 0,
       height: .45 + hash(index * 47 + 19) * 9.5,
+      baseHeight: .45 + hash(index * 47 + 19) * 9.5,
       drift: .65 + hash(index * 53 + 29) * .9,
       generation: 0
     }));
@@ -143,6 +144,7 @@ export class SnowWeatherSystem {
     particle.zOffset = 35 + hash(seed + 3) * 610;
     particle.lateral = -this.direction * (18 + hash(seed + 7) * 34);
     particle.height = .4 + hash(seed + 11) * 10;
+    particle.baseHeight = particle.height;
     particle.drift = .65 + hash(seed + 13) * 1.1;
   }
 
@@ -194,7 +196,7 @@ export class SnowWeatherSystem {
     for (const particle of this.flakeStates) {
       particle.zOffset -= distanceDelta * .72;
       particle.lateral += this.direction * windSpeed * particle.drift * delta;
-      particle.height += (Math.sin(this.time * 1.7 + particle.index) * .08 + strength * .12) * delta;
+      particle.height = particle.baseHeight + Math.sin(this.time * 1.7 + particle.index) * .32 + strength * .28;
       if (particle.zOffset < -24 || this.direction * particle.lateral > 54) {
         this.respawnFlake(particle);
       }
