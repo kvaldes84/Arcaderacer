@@ -19,6 +19,7 @@ const config = createWorldRoutePlannerConfig({
   minimumRoadSuitability: 0.01,
   minimumRegionWeight: 0.04,
   maximumTerrainSlope: 0.95,
+  maximumVerticalDeviationMeters: 20,
   maximumSustainedGrade: 0.9,
   maximumExceptionalGrade: 0.99,
   maximumExceptionalGradeDistanceMeters: 100000,
