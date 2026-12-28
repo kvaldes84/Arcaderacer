@@ -56,7 +56,7 @@ assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
 assert.throws(() => fitWorldRoadVerticalAlignment(openTerrain, {
   maximumSustainedGrade: 0.08,
   maximumExceptionalGrade: 0.12,
-  maximumExceptionalGradeDistanceMeters: 120,
+  maximumExceptionalGradeDistanceMeters: 500,
   maximumVerticalDeviationMeters: 1
 }), /cut\/fill envelope/);
 assert.throws(() => fitWorldRoadVerticalAlignment([
