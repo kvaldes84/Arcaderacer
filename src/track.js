@@ -873,10 +873,11 @@ export class Track {
     const transition = getEnvironmentTransition(
       distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
     );
-    const environmentIndex = transition.active ? transition.toIndex : transition.environmentIndex;
     const worldTransition = this.worldPlan?.getTransitionAt(distance);
     const coastDesertJourney = worldTransition?.active &&
       worldTransition.profile?.id === 'coast-to-desert' && this.geographicField;
+    const environmentIndex = coastDesertJourney ? 1 :
+      (transition.active ? transition.toIndex : transition.environmentIndex);
     if (coastDesertJourney) {
       this.applyGeographicThemeTransition(distance);
     } else if (transition.active) {

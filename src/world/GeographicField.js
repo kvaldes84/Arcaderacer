@@ -24,8 +24,8 @@ export class GeographicField {
     const raw = [
       Math.max(0, 1 - smoothstep((inland - 12) / 92)),
       smoothstep((inland - 18) / 72) * (1 - smoothstep((inland - 112) / 78)),
-      smoothstep((inland - 88) / 82) * (1 - smoothstep((inland - 190) / 86)),
-      smoothstep((inland - 158) / 105)
+      smoothstep((inland - 88) / 82) * (1 - smoothstep((inland - 168) / 82)),
+      smoothstep((inland - 100) / 90)
     ];
     const total = raw.reduce((sum, value) => sum + value, 0) || 1;
     out.shorelineX = shoreline;

@@ -702,7 +702,8 @@ export class EnvironmentScenery {
     group.visible = false;
     return {
       group, beach, beachMaterial, cliff, cliffMaterial,
-      ocean, waterMaterial, segmentIndex: Number.NaN, time: 0
+      ocean, waterMaterial, segmentIndex: Number.NaN, time: 0,
+      anchorX: null, anchorZ: 0, endDistance: null
     };
   }
 
@@ -726,17 +727,25 @@ export class EnvironmentScenery {
       for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
         const worldZ = centerZ + templatePositions.getZ(vertex);
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
-        const yaw = Math.atan2(next.x - previous.x, 6);
-        const normalX = Math.cos(yaw);
-        const normalZ = -Math.sin(yaw);
-        const offset = startOffset + lateralT * width;
         const index = (segment * verticesPerSegment + vertex) * 3;
-        positions[index] = point.x - normalX * offset;
-        positions[index + 1] = heightAt(point.y, lateralT, worldZ);
-        positions[index + 2] = worldZ - normalZ * offset;
+        const offset = startOffset + lateralT * width;
+        if (Number.isFinite(this.coastline.anchorX)) {
+          const shoreline = this.coastline.anchorX +
+            Math.sin((worldZ - this.coastline.anchorZ) * 0.00032) * 10;
+          positions[index] = shoreline - offset;
+          positions[index + 1] = heightAt(COAST_SEA_LEVEL + 0.6, lateralT, worldZ);
+          positions[index + 2] = worldZ;
+        } else {
+          const point = this.getRoadPoint(worldZ);
+          const previous = this.getRoadPoint(worldZ - 3);
+          const next = this.getRoadPoint(worldZ + 3);
+          const yaw = Math.atan2(next.x - previous.x, 6);
+          const normalX = Math.cos(yaw);
+          const normalZ = -Math.sin(yaw);
+          positions[index] = point.x - normalX * offset;
+          positions[index + 1] = heightAt(point.y, lateralT, worldZ);
+          positions[index + 2] = worldZ - normalZ * offset;
+        }
       }
       for (let i = 0; i < templateIndices.length; i += 3) {
         indices[indexOffset++] = templateIndices[i] + vertexOffset;
@@ -767,16 +776,23 @@ export class EnvironmentScenery {
       const rows = 12;
       for (let row = 0; row <= rows; row++) {
         const worldZ = centerZ - COAST_SEGMENT_LENGTH / 2 + COAST_SEGMENT_LENGTH * row / rows;
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
-        const yaw = Math.atan2(next.x - previous.x, 6);
-        const normalX = Math.cos(yaw);
-        const normalZ = -Math.sin(yaw);
-        const landY = point.y;
-        const cliffTop = landY > seaLevel + cliffThreshold ? landY : seaLevel;
-        const x = point.x - normalX * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
-        const z = worldZ - normalZ * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        let x, z, cliffTop;
+        if (Number.isFinite(this.coastline.anchorX)) {
+          x = this.coastline.anchorX + Math.sin((worldZ - this.coastline.anchorZ) * 0.00032) * 10;
+          z = worldZ;
+          cliffTop = seaLevel + 8 + Math.sin(worldZ * 0.0011) * 2.2;
+        } else {
+          const point = this.getRoadPoint(worldZ);
+          const previous = this.getRoadPoint(worldZ - 3);
+          const next = this.getRoadPoint(worldZ + 3);
+          const yaw = Math.atan2(next.x - previous.x, 6);
+          const normalX = Math.cos(yaw);
+          const normalZ = -Math.sin(yaw);
+          const landY = point.y;
+          cliffTop = landY > seaLevel + cliffThreshold ? landY : seaLevel;
+          x = point.x - normalX * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+          z = worldZ - normalZ * (CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12);
+        }
         positions.push(x, cliffTop, z, x, seaLevel + 0.015, z);
         if (row === 0) continue;
         const a = (segment * (rows + 1) + row - 1) * 2;
@@ -1240,6 +1256,7 @@ export class EnvironmentScenery {
       const coastVisible = distance <= this.geographicJourney.endDistance + tail;
       this.coastline.group.visible = coastVisible;
       this.environments[0].group.visible = coastVisible;
+      this.environments[1].group.visible = false;
       this.desertComposition.group.visible = distance >= this.geographicJourney.startDistance - tail;
     }
     if (this.activeIndex === 1) this.desertComposition.update(distance);
