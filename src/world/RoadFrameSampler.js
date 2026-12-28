@@ -1,28 +1,53 @@
 /**
- * Renderer-independent road-aligned coordinate frame derived from route samples.
- * Providers supply world-space centerline positions; this class derives tangent,
- * lateral normal, grade, heading and curvature for road-attached content.
+ * Renderer-independent 3D road frame derived from route-station samples.
+ * Providers map route station to world-space centerline position and may supply
+ * bankRadians. Route station is never inferred from world X/Y/Z.
  */
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const positiveModulo = (value, modulus) => ((value % modulus) + modulus) % modulus;
+
+function normalize3(x, y, z, fallback = [0, 0, 1]) {
+  const length = Math.hypot(x, y, z);
+  if (length <= 1e-12) return fallback;
+  return [x / length, y / length, z / length];
+}
+
 export class RoadFrameSampler {
-  constructor(samplePosition, { sampleStep = 2 } = {}) {
+  constructor(samplePosition, { sampleStep = 2, loopLength = null } = {}) {
     if (typeof samplePosition !== 'function') throw new TypeError('RoadFrameSampler requires a position sampling function.');
     if (!Number.isFinite(sampleStep) || sampleStep <= 0) throw new RangeError('RoadFrameSampler sampleStep must be positive and finite.');
+    if (loopLength !== null && (!Number.isFinite(loopLength) || loopLength <= 0)) {
+      throw new RangeError('RoadFrameSampler loopLength must be positive and finite when supplied.');
+    }
     this.samplePosition = samplePosition;
     this.sampleStep = sampleStep;
-    this.center = { x: 0, y: 0, z: 0 };
-    this.before = { x: 0, y: 0, z: 0 };
-    this.after = { x: 0, y: 0, z: 0 };
+    this.loopLength = loopLength;
+    this.center = { x: 0, y: 0, z: 0, bankRadians: 0 };
+    this.before = { x: 0, y: 0, z: 0, bankRadians: 0 };
+    this.after = { x: 0, y: 0, z: 0, bankRadians: 0 };
     this.frameScratch = {
       distance: 0, x: 0, y: 0, z: 0,
-      tangentX: 0, tangentZ: 1, normalX: 1, normalZ: 0,
-      heading: 0, grade: 0, curvature: 0
+      tangentX: 0, tangentY: 0, tangentZ: 1,
+      lateralX: 1, lateralY: 0, lateralZ: 0,
+      normalX: 1, normalY: 0, normalZ: 0,
+      upX: 0, upY: 1, upZ: 0,
+      heading: 0, grade: 0, curvature: 0,
+      horizontalCurvature: 0, verticalCurvature: 0, spatialCurvature: 0,
+      bankRadians: 0
     };
   }
 
   readPosition(distance, out) {
-    this.samplePosition(distance, out);
+    out.bankRadians = 0;
+    const providerStation = this.loopLength === null
+      ? Math.max(0, distance)
+      : positiveModulo(distance, this.loopLength);
+    this.samplePosition(providerStation, out);
     if (![out.x, out.y, out.z].every(Number.isFinite)) {
       throw new TypeError('Route position samples must provide finite world x, y and z coordinates.');
+    }
+    if (!Number.isFinite(out.bankRadians)) {
+      throw new TypeError('Route position bankRadians must be finite when supplied.');
     }
     return out;
   }
@@ -30,44 +55,118 @@ export class RoadFrameSampler {
   sample(distance, out = this.frameScratch) {
     if (!Number.isFinite(distance)) throw new TypeError('Road frame sampling requires finite route distance.');
     const station = Math.max(0, distance);
-    const beforeStation = Math.max(0, station - this.sampleStep);
+    const beforeStation = this.loopLength === null
+      ? Math.max(0, station - this.sampleStep)
+      : station - this.sampleStep;
     const afterStation = station + this.sampleStep;
     this.readPosition(station, this.center);
     this.readPosition(beforeStation, this.before);
     this.readPosition(afterStation, this.after);
 
     const dx = this.after.x - this.before.x;
+    const dy = this.after.y - this.before.y;
     const dz = this.after.z - this.before.z;
-    const tangentLength = Math.hypot(dx, dz);
-    const tangentX = tangentLength > 1e-9 ? dx / tangentLength : 0;
-    const tangentZ = tangentLength > 1e-9 ? dz / tangentLength : 1;
-    const headingBefore = beforeStation < station
-      ? Math.atan2(this.center.x - this.before.x, this.center.z - this.before.z)
-      : Math.atan2(this.after.x - this.center.x, this.after.z - this.center.z);
-    const headingAfter = Math.atan2(this.after.x - this.center.x, this.after.z - this.center.z);
-    const headingDelta = Math.atan2(Math.sin(headingAfter - headingBefore), Math.cos(headingAfter - headingBefore));
+    const tangent = normalize3(dx, dy, dz);
+    const tangentX = tangent[0], tangentY = tangent[1], tangentZ = tangent[2];
+    const horizontalTangentLength = Math.hypot(tangentX, tangentZ);
+    const heading = horizontalTangentLength > 1e-12
+      ? Math.atan2(tangentX, tangentZ)
+      : 0;
+
+    const beforeDx = this.center.x - this.before.x;
+    const beforeDy = this.center.y - this.before.y;
+    const beforeDz = this.center.z - this.before.z;
+    const afterDx = this.after.x - this.center.x;
+    const afterDy = this.after.y - this.center.y;
+    const afterDz = this.after.z - this.center.z;
+    const beforeHorizontal = Math.hypot(beforeDx, beforeDz);
+    const afterHorizontal = Math.hypot(afterDx, afterDz);
+    const horizontalSpan = Math.hypot(dx, dz);
+    const grade = horizontalSpan > 1e-9 ? dy / horizontalSpan : 0;
+    const gradeBefore = beforeHorizontal > 1e-9 ? beforeDy / beforeHorizontal : grade;
+    const gradeAfter = afterHorizontal > 1e-9 ? afterDy / afterHorizontal : grade;
+
+    const headingBefore = beforeHorizontal > 1e-9
+      ? Math.atan2(beforeDx, beforeDz)
+      : Math.atan2(afterDx, afterDz);
+    const headingAfter = afterHorizontal > 1e-9
+      ? Math.atan2(afterDx, afterDz)
+      : headingBefore;
+    const headingDelta = Math.atan2(
+      Math.sin(headingAfter - headingBefore),
+      Math.cos(headingAfter - headingBefore)
+    );
     const stationSpan = Math.max(1e-9, afterStation - beforeStation);
+    const tangentSpan = Math.max(1e-9, stationSpan * 0.5);
+    const horizontalCurvature = headingDelta / tangentSpan;
+    const verticalCurvature = (gradeAfter - gradeBefore) / tangentSpan;
+
+    const tangentBefore = normalize3(beforeDx, beforeDy, beforeDz, tangent);
+    const tangentAfter = normalize3(afterDx, afterDy, afterDz, tangent);
+    const tangentDot = clamp(
+      tangentBefore[0] * tangentAfter[0] +
+      tangentBefore[1] * tangentAfter[1] +
+      tangentBefore[2] * tangentAfter[2],
+      -1,
+      1
+    );
+    const spatialCurvature = Math.acos(tangentDot) / tangentSpan;
+
+    // Gravity-aligned lateral/up basis before authored banking.
+    const lateralLength = Math.hypot(tangentZ, tangentX);
+    let lateralX = lateralLength > 1e-12 ? tangentZ / lateralLength : 1;
+    let lateralY = 0;
+    let lateralZ = lateralLength > 1e-12 ? -tangentX / lateralLength : 0;
+    let upX = tangentY * lateralZ - tangentZ * lateralY;
+    let upY = tangentZ * lateralX - tangentX * lateralZ;
+    let upZ = tangentX * lateralY - tangentY * lateralX;
+    const up = normalize3(upX, upY, upZ, [0, 1, 0]);
+    upX = up[0]; upY = up[1]; upZ = up[2];
+
+    const bankRadians = this.center.bankRadians;
+    const bankCos = Math.cos(bankRadians);
+    const bankSin = Math.sin(bankRadians);
+    const bankedLateralX = lateralX * bankCos + upX * bankSin;
+    const bankedLateralY = lateralY * bankCos + upY * bankSin;
+    const bankedLateralZ = lateralZ * bankCos + upZ * bankSin;
+    const bankedUpX = upX * bankCos - lateralX * bankSin;
+    const bankedUpY = upY * bankCos - lateralY * bankSin;
+    const bankedUpZ = upZ * bankCos - lateralZ * bankSin;
 
     out.distance = station;
     out.x = this.center.x;
     out.y = this.center.y;
     out.z = this.center.z;
     out.tangentX = tangentX;
+    out.tangentY = tangentY;
     out.tangentZ = tangentZ;
-    out.normalX = tangentZ;
-    out.normalZ = -tangentX;
-    out.heading = Math.atan2(tangentX, tangentZ);
-    out.grade = (this.after.y - this.before.y) / stationSpan;
-    out.curvature = headingDelta / Math.max(this.sampleStep, stationSpan * 0.5);
+    out.lateralX = bankedLateralX;
+    out.lateralY = bankedLateralY;
+    out.lateralZ = bankedLateralZ;
+    out.normalX = bankedLateralX;
+    out.normalY = bankedLateralY;
+    out.normalZ = bankedLateralZ;
+    out.upX = bankedUpX;
+    out.upY = bankedUpY;
+    out.upZ = bankedUpZ;
+    out.heading = heading;
+    out.grade = grade;
+    out.curvature = horizontalCurvature;
+    out.horizontalCurvature = horizontalCurvature;
+    out.verticalCurvature = verticalCurvature;
+    out.spatialCurvature = spatialCurvature;
+    out.bankRadians = bankRadians;
     return out;
   }
 
   pointAt(distance, lateral = 0, vertical = 0, out = {}) {
-    if (!Number.isFinite(lateral) || !Number.isFinite(vertical)) throw new TypeError('Road point offsets must be finite.');
+    if (!Number.isFinite(lateral) || !Number.isFinite(vertical)) {
+      throw new TypeError('Road point offsets must be finite.');
+    }
     const frame = this.sample(distance, this.frameScratch);
-    out.x = frame.x + frame.normalX * lateral;
-    out.y = frame.y + vertical;
-    out.z = frame.z + frame.normalZ * lateral;
+    out.x = frame.x + frame.lateralX * lateral + frame.upX * vertical;
+    out.y = frame.y + frame.lateralY * lateral + frame.upY * vertical;
+    out.z = frame.z + frame.lateralZ * lateral + frame.upZ * vertical;
     return out;
   }
 }
