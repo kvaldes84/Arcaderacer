@@ -367,6 +367,7 @@ Key decisions:
 - One generated persistent world and shared connected road network serve all modes.
 - Endless uses one canonical validated closed loop.
 - Cup uses deterministic event-specific continuous paths through the same network. This is necessary because its three distinct selected environments may occur in an order that does not match the Endless loop order. Alternate connector corridors are planner options, not player-choice forks.
+- The current Stage 4 planner attempts four deterministic portal-axis orientations per region, plans directed Cup transfer alternatives independently from the Endless cycle connector set, and resolves all 20 ordered region pairs through the shortest feasible directed path. Only the selected Endless cycle's five connectors are subject to the closed-loop topology audit; inactive Cup alternatives cannot invalidate the loop.
 - After the existing heat-ranking screen, the player drives a controllable, unscored connector leg to the next heat core. Heat-local distance and markers begin only at the next core; world route station advances through the connector.
 - Bump & Jump adopts the shared world and full route-frame presentation boundary while retaining route-local hazard, enemy, collision, jump and destruction rules.
 - The target route frame is fully 3D, arc-length parameterized and rotation-minimizing, with explicit bank/crossfall. The current X/Z-only RoadFrameSampler is a compatibility scaffold, not the final frame.
