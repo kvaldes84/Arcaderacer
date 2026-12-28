@@ -30,6 +30,38 @@ function segmentsIntersect(a, b, c, d) {
     (o3 > epsilon && o4 < -epsilon || o3 < -epsilon && o4 > epsilon);
 }
 
+function normalizedDirection(a, b) {
+  const x = b.x - a.x;
+  const z = b.z - a.z;
+  const length = Math.hypot(x, z);
+  if (length <= 1e-8) throw new RangeError('Route portal direction is degenerate.');
+  return { x: x / length, z: z / length };
+}
+
+function measurePortalHeadingMismatches(network) {
+  const measurements = [];
+  for (const [pairId, connector] of Object.entries(network.connectorsByPair)) {
+    const [from, to] = pairId.split('>');
+    const sourcePoints = network.coreCorridors[from].corridor.points;
+    const destinationPoints = network.coreCorridors[to].corridor.points;
+    const sourceDirection = normalizedDirection(sourcePoints.at(-2), sourcePoints.at(-1));
+    const connectorStartDirection = normalizedDirection(connector.points[0], connector.points[1]);
+    const connectorEndDirection = normalizedDirection(connector.points.at(-2), connector.points.at(-1));
+    const destinationDirection = normalizedDirection(destinationPoints[0], destinationPoints[1]);
+    const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.z * b.z)));
+    measurements.push(Object.freeze({
+      pairId,
+      sourceMismatchRadians: angle(sourceDirection, connectorStartDirection),
+      destinationMismatchRadians: angle(connectorEndDirection, destinationDirection)
+    }));
+  }
+  return Object.freeze({
+    maximumSourceMismatchRadians: Math.max(...measurements.map(item => item.sourceMismatchRadians)),
+    maximumDestinationMismatchRadians: Math.max(...measurements.map(item => item.destinationMismatchRadians)),
+    measurements: Object.freeze(measurements)
+  });
+}
+
 function measureSelfIntersections(points, cellSizeMeters = 250) {
   const segmentCount = points.length - 1;
   const buckets = new Map();
@@ -117,6 +149,7 @@ for (const testCase of cases) {
     const loop = assembleWorldEndlessLoop({ world, config, network, routeSeed: testCase.seed });
     const assemblyElapsedMs = performance.now() - assemblyStartedAt;
     const intersectionAudit = measureSelfIntersections(loop.points);
+    const portalHeadingAudit = measurePortalHeadingMismatches(network);
     const coreMargins = Object.values(loop.coreSections).map(section =>
       section.lengthMeters - config.heatRequirement.requiredCoreLengthMeters
     );
@@ -147,6 +180,10 @@ for (const testCase of cases) {
       maximumCurvatureDerivativeStationMeters: loop.metrics.maximumCurvatureDerivativeStationMeters,
       seam: loop.seam,
       intersectionAudit,
+      portalHeadingAudit,
+      minimumRoadSuitability: loop.metrics.minimumRoadSuitability,
+      minimumWaterClearanceMeters: loop.metrics.minimumWaterClearanceMeters,
+      maximumGradeChangePer100m: loop.metrics.maximumGradeChangePer100m,
       searchExpandedNodes: network.summary.totalSearchExpandedNodes,
       planningElapsedMs,
       assemblyElapsedMs,
