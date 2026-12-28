@@ -48,6 +48,9 @@ export class SnowWeatherSystem {
     this.group.name = 'snow-gust-weather';
     parent.add(this.group);
     this.dummy = new THREE.Object3D();
+    this.pointScratch = new THREE.Vector3();
+    this.previousScratch = new THREE.Vector3();
+    this.nextScratch = new THREE.Vector3();
     this.time = 0;
     this.distance = 0;
     this.origin = 0;
@@ -133,6 +136,12 @@ export class SnowWeatherSystem {
     this.update(distance, 0);
   }
 
+  sampleRoadPoint(z, lateral, target) {
+    const point = this.getRoadPoint(z, lateral, target);
+    if (point !== target) target.set(point.x, point.y, point.z);
+    return target;
+  }
+
   respawnStreak(particle, distance) {
     particle.generation++;
     const seed = particle.index * 65537 + particle.generation * 7919 + Math.floor(this.origin);
@@ -179,9 +188,9 @@ export class SnowWeatherSystem {
         this.respawnStreak(particle, distance);
       }
       const z = distance + particle.zOffset;
-      const point = this.getRoadPoint(z, particle.lateral);
-      const previous = this.getRoadPoint(z - 2);
-      const next = this.getRoadPoint(z + 2);
+      const point = this.sampleRoadPoint(z, particle.lateral, this.pointScratch);
+      const previous = this.sampleRoadPoint(z - 2, 0, this.previousScratch);
+      const next = this.sampleRoadPoint(z + 2, 0, this.nextScratch);
       const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
       const visible = hash(particle.index * 193 + particle.generation * 17 + 5) < .22 + strength * .78;
       this.dummy.position.set(point.x, point.y + .10 + strength * .28, point.z);
@@ -204,7 +213,7 @@ export class SnowWeatherSystem {
       if (particle.zOffset < -24 || this.direction * particle.lateral > 54) {
         this.respawnFlake(particle);
       }
-      const point = this.getRoadPoint(distance + particle.zOffset, particle.lateral);
+      const point = this.sampleRoadPoint(distance + particle.zOffset, particle.lateral, this.pointScratch);
       const offset = particle.index * 3;
       this.flakePositions[offset] = point.x;
       this.flakePositions[offset + 1] = point.y + particle.height;
