@@ -600,9 +600,29 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     }));
   }
   if (!endlessConnectorsByPair || !selectedCycle) {
+    const corePortalSelections = Object.fromEntries(
+      Object.entries(coreCorridors).map(([regionId, core]) => {
+        const corridor = core.corridor;
+        return [regionId, Object.freeze({
+          portalAxisIndex: core.portalAxisIndex,
+          portalAxisAngleRadians: core.portalAxisAngleRadians,
+          entryPortal: core.entryPortal,
+          exitPortal: core.exitPortal,
+          entryTangent: corridorEndpointTangent(corridor, false),
+          exitTangent: corridorEndpointTangent(corridor, true),
+          roadLengthMeters: corridor.roadLengthMeters,
+          maximumAbsoluteGrade: corridor.metrics.maximumAbsoluteGrade,
+          maximumCurvaturePerMeter: corridor.metrics.maximumCurvature,
+          maximumGradeChangePer100m: corridor.metrics.maximumGradeChangePer100m
+        })];
+      })
+    );
     throw new WorldRoutePlanningError('NO_FEASIBLE_ENDLESS_CYCLE',
       'No candidate five-region cycle could be connected by a non-intersecting set of geographically feasible corridors.',
-      { rejectedCycleCandidates: Object.freeze(rejectedCycleCandidates) });
+      {
+        corePortalSelections: Object.freeze(corePortalSelections),
+        rejectedCycleCandidates: Object.freeze(rejectedCycleCandidates)
+      });
   }
 
   const routePathsByPair = {};

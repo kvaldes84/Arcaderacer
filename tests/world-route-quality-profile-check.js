@@ -42,6 +42,20 @@ try {
     message: attempt.message,
     expandedNodes: attempt.expandedNodes ?? attempt.details?.expandedNodes ?? null,
     maximumSearchExpansions: attempt.details?.maximumSearchExpansions ?? null,
+    searchDiagnostics: {
+      searchStrategy: attempt.details?.searchStrategy ?? null,
+      coarseExpandedNodes: attempt.details?.coarseExpandedNodes ?? null,
+      corridorFineExpandedNodes: attempt.details?.corridorFineExpandedNodes ?? null,
+      corridorHalfWidthsTriedMeters: attempt.details?.corridorHalfWidthsTriedMeters ?? null,
+      coarseSearchFailure: attempt.details?.coarseSearchFailure ?? null,
+      lastCorridorFailure: attempt.details?.lastCorridorFailure ?? null,
+      expandedHeadingStates: attempt.details?.expandedHeadingStates ?? null,
+      expandedGridNodes: attempt.details?.expandedGridNodes ?? null,
+      stateCount: attempt.details?.stateCount ?? null,
+      start: attempt.details?.start ?? null,
+      end: attempt.details?.end ?? null,
+      regionId: attempt.details?.regionId ?? null
+    },
     selfConflictCount: attempt.selfAudit?.conflictCount ?? null,
     coreConflicts: (attempt.coreConflicts || []).map(item => ({
       coreId: item.coreId,
@@ -82,6 +96,7 @@ try {
   console.log('world route strict profile network rejected: ' + JSON.stringify({
     code: error.code,
     message: error.message,
+    corePortalSelections: error.details?.corePortalSelections ?? null,
     failures,
     rejectedCycleCandidates
   }));
