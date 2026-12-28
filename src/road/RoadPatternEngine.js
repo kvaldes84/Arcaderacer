@@ -322,6 +322,14 @@ export class RoadPatternEngine {
     return lerp(values[index], values[index + 1], position - index);
   }
 
+  samplePosition(distance, out = {}) {
+    const station = Math.max(0, Number.isFinite(distance) ? distance : 0);
+    out.x = this.sampleX(station);
+    out.y = this.sampleY(station);
+    out.z = station;
+    return out;
+  }
+
   sampleX(distance) { return this.sampleArray('x', distance); }
   sampleY(distance) { return this.sampleArray('y', distance); }
   sampleHeading(distance) { return this.sampleArray('heading', distance); }

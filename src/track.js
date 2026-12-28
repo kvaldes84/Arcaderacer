@@ -5,6 +5,7 @@ import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
+import { RoadFrameSampler } from './world/RoadFrameSampler.js';
 const C = CONFIG.ROAD;
 // The shared road path remains unchanged by default. Bump & Jump can
 // temporarily flatten isolated hazard zones for every vehicle and the road
@@ -103,6 +104,35 @@ export function roadY(z) {
 }
 export function groundY(z) {
   return roadY(z) - C.SURFACE_HALF_THICKNESS;
+}
+
+/**
+ * Compatibility seam between route station and world-space route position.
+ * The current provider uses Z = route station; future geographic providers
+ * can return a fully curved X/Z centerline without changing frame consumers.
+ */
+export function sampleRoadPosition(distance, out = {}) {
+  if (!Number.isFinite(distance)) throw new TypeError('Road position requires finite route distance.');
+  const station = Math.max(0, distance);
+  const patternPath = !bumpJumpRoadPath.zones.length && !bumpJumpMountainPath.current
+    ? getActiveRoadPatternPath() : null;
+  if (patternPath && typeof patternPath.samplePosition === 'function') {
+    return patternPath.samplePosition(station, out);
+  }
+  out.x = roadX(station);
+  out.y = groundY(station);
+  out.z = station;
+  return out;
+}
+
+const sharedRoadFrameSampler = new RoadFrameSampler(sampleRoadPosition);
+
+export function sampleRoadFrame(distance, out) {
+  return sharedRoadFrameSampler.sample(distance, out);
+}
+
+export function sampleRoadPoint(distance, lateral = 0, vertical = 0, out) {
+  return sharedRoadFrameSampler.pointAt(distance, lateral, vertical, out);
 }
 const ROAD_CURVE_STEP = 4;
 
@@ -384,14 +414,10 @@ export class Track {
     this.environmentScenery = new EnvironmentScenery(
       scene,
       (z, lateral = 0, target = null) => {
-        const yaw = Math.atan2(roadX(z + 2) - roadX(z - 2), 4);
-        const normalX = Math.cos(yaw);
-        const normalZ = -Math.sin(yaw);
+        const point = sharedRoadFrameSampler.pointAt(z, lateral, 0, target || {});
         const terrainBlend = this.forestTerrainBlend || 0;
-        const x = roadX(z) + normalX * lateral;
-        const y = groundY(z) + sampleForestTerrainOffset(lateral, z) * terrainBlend;
-        const pointZ = z + normalZ * lateral;
-        return target ? target.set(x, y, pointZ) : { x, y, z: pointZ };
+        point.y += sampleForestTerrainOffset(lateral, z) * terrainBlend;
+        return point;
       },
       this.horizon
     );
