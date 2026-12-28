@@ -47,5 +47,35 @@ scenery.reset(0, 2);
 assert.equal(scenery.environments.filter(environment => environment.group.visible).length, 1,
   'reset returns to a single active environment without stale transition visibility');
 assert.equal(scenery.transitionState, null);
+
+for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
+  const toIndex = (fromIndex + 1) % 5;
+  scenery.reset(0, fromIndex);
+  scenery.setTransition(fromIndex, toIndex, 0.4, 100);
+  for (const root of scenery.getTransitionRoots(fromIndex)) {
+    assert.equal(root.visible, true, 'outgoing environment layer remains visible during each directed handoff');
+  }
+  for (const root of scenery.getTransitionRoots(toIndex)) {
+    assert.equal(root.visible, true, 'incoming environment layer appears during each directed handoff');
+  }
+  scenery.setTransition(fromIndex, toIndex, 1, 1380);
+  for (const root of scenery.getTransitionRoots(fromIndex)) {
+    assert.equal(root.visible, false, 'outgoing environment layer is removed at completion');
+  }
+  for (const root of scenery.getTransitionRoots(toIndex)) {
+    assert.equal(root.visible, true, 'incoming environment layer remains after completion');
+  }
+}
+scenery.reset(0, 4);
+scenery.setTransition(4, 0, 0.5, 100);
+assert.ok(Math.abs(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value - 0.5) < 1e-6,
+  'airborne snow shader fades with the Snow environment');
+assert.ok(Math.abs(scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value - 0.09) < 1e-6,
+  'ground drift shader fades with the Snow environment');
+scenery.setTransition(4, 0, 1, 1380);
+assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, 1,
+  'airborne snow shader restores its authored opacity');
+assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uOpacity.value, 0.18,
+  'ground drift shader restores its authored opacity');
 scenery.dispose();
 console.log('Environment scenery transition checks passed.');
