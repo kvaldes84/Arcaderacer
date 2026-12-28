@@ -500,6 +500,21 @@ export class WorldRouteSearch {
     });
   }
 
+  validatePolyline(points, { regionId = null } = {}) {
+    const data = WORLD_ROUTE_SEARCH_DATA.get(this);
+    if (!Array.isArray(points) || points.length < 2) {
+      throw new TypeError('Route polyline validation requires at least two x/z points.');
+    }
+    for (const point of points) finitePoint(point, 'Route polyline point');
+    const coreIndex = regionIndex(regionId);
+    const result = samplePolyline(data, points, coreIndex);
+    return Object.freeze({
+      points: result.points,
+      lengthMeters: result.lengthMeters,
+      metrics: result.metrics
+    });
+  }
+
   planCorridor({
     id,
     from,
