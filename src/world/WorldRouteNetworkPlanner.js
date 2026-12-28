@@ -101,6 +101,19 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       { failures: freezeFailures(failures) });
   }
 
+  const coreLengthsByRegion = Object.fromEntries(WORLD_REGION_IDS.map(id => [
+    id, coreCorridors[id].corridor.lengthMeters
+  ]));
+  const coreCapacityReport = createRouteCapacityReport({
+    requiredCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
+    coreLengthsByRegion
+  });
+  if (!coreCapacityReport.accepted) {
+    throw new WorldRoutePlanningError('CUP_CORE_CAPACITY_REJECTED',
+      'The generated world cannot host the full active Cup heat distance in every required environment core.',
+      { capacityReport: coreCapacityReport });
+  }
+
   const connectorsByPair = {};
   for (const from of WORLD_REGION_IDS) {
     for (const to of WORLD_REGION_IDS) {
@@ -148,9 +161,6 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       { failures: freezeFailures(failures) });
   }
 
-  const coreLengthsByRegion = Object.fromEntries(WORLD_REGION_IDS.map(id => [
-    id, coreCorridors[id].corridor.lengthMeters
-  ]));
   const connectorLengthsByPair = Object.fromEntries(Object.entries(connectorsByPair).map(([id, corridor]) => [
     id, corridor.lengthMeters
   ]));
