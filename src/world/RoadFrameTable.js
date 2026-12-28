@@ -104,14 +104,35 @@ function rotateFrameAroundTangent(lateral, up, tangent, angle, outLateral, outUp
   normalize3(outUp.x, outUp.y, outUp.z, outUp, 0, 1, 0);
 }
 
+const ROAD_FRAME_TABLE_DATA = new WeakMap();
+
 export class RoadFrameTable {
   constructor(data) {
-    Object.assign(this, data);
+    const arrayFields = [
+      'stations', 'positions', 'tangents', 'laterals',
+      'bankRadians', 'curvatures', 'verticalCurvatures',
+      'spatialCurvatures', 'curvatureDerivatives'
+    ];
+    const privateData = {};
+    for (const field of arrayFields) {
+      const source = data[field];
+      if (!ArrayBuffer.isView(source)) {
+        throw new TypeError('Road frame table data field "' + field + '" must be a typed array.');
+      }
+      // Defensive copies keep the published table immutable even if a caller
+      // retains and later mutates the arrays supplied to the constructor.
+      privateData[field] = new source.constructor(source);
+    }
+    for (const [key, value] of Object.entries(data)) {
+      if (!arrayFields.includes(key) && !ArrayBuffer.isView(value)) this[key] = value;
+    }
+    ROAD_FRAME_TABLE_DATA.set(this, privateData);
     Object.freeze(this);
   }
 
   sample(distance, out = {}) {
     if (!Number.isFinite(distance)) throw new TypeError('Road frame table sampling requires finite route distance.');
+    const data = ROAD_FRAME_TABLE_DATA.get(this);
     const station = Math.max(0, distance);
     const pathStation = this.loopLength === null
       ? clamp(station, 0, this.endStation)
@@ -120,28 +141,28 @@ export class RoadFrameTable {
     let low = 0, high = this.sampleCount - 1;
     while (low + 1 < high) {
       const middle = (low + high) >>> 1;
-      if (this.stations[middle] <= pathStation) low = middle;
+      if (data.stations[middle] <= pathStation) low = middle;
       else high = middle;
     }
     const index = Math.min(low, this.sampleCount - 2);
-    const start = this.stations[index];
-    const end = this.stations[index + 1];
+    const start = data.stations[index];
+    const end = data.stations[index + 1];
     const blend = end > start ? clamp((pathStation - start) / (end - start), 0, 1) : 0;
     const a3 = index * 3, b3 = (index + 1) * 3;
 
-    const x = lerp(this.positions[a3], this.positions[b3], blend);
-    const y = lerp(this.positions[a3 + 1], this.positions[b3 + 1], blend);
-    const z = lerp(this.positions[a3 + 2], this.positions[b3 + 2], blend);
+    const x = lerp(data.positions[a3], data.positions[b3], blend);
+    const y = lerp(data.positions[a3 + 1], data.positions[b3 + 1], blend);
+    const z = lerp(data.positions[a3 + 2], data.positions[b3 + 2], blend);
     normalize3(
-      lerp(this.tangents[a3], this.tangents[b3], blend),
-      lerp(this.tangents[a3 + 1], this.tangents[b3 + 1], blend),
-      lerp(this.tangents[a3 + 2], this.tangents[b3 + 2], blend),
+      lerp(data.tangents[a3], data.tangents[b3], blend),
+      lerp(data.tangents[a3 + 1], data.tangents[b3 + 1], blend),
+      lerp(data.tangents[a3 + 2], data.tangents[b3 + 2], blend),
       out
     );
     const tangentX = out.x, tangentY = out.y, tangentZ = out.z;
-    let lateralX = lerp(this.laterals[a3], this.laterals[b3], blend);
-    let lateralY = lerp(this.laterals[a3 + 1], this.laterals[b3 + 1], blend);
-    let lateralZ = lerp(this.laterals[a3 + 2], this.laterals[b3 + 2], blend);
+    let lateralX = lerp(data.laterals[a3], data.laterals[b3], blend);
+    let lateralY = lerp(data.laterals[a3 + 1], data.laterals[b3 + 1], blend);
+    let lateralZ = lerp(data.laterals[a3 + 2], data.laterals[b3 + 2], blend);
     const lateralProjection = dot3(lateralX, lateralY, lateralZ, tangentX, tangentY, tangentZ);
     lateralX -= tangentX * lateralProjection;
     lateralY -= tangentY * lateralProjection;
@@ -164,12 +185,12 @@ export class RoadFrameTable {
     out.upX = upX; out.upY = upY; out.upZ = upZ;
     out.heading = horizontalLength > EPSILON ? Math.atan2(tangentX, tangentZ) : 0;
     out.grade = horizontalLength > EPSILON ? tangentY / horizontalLength : 0;
-    out.curvature = lerp(this.curvatures[index], this.curvatures[index + 1], blend);
+    out.curvature = lerp(data.curvatures[index], data.curvatures[index + 1], blend);
     out.horizontalCurvature = out.curvature;
-    out.verticalCurvature = lerp(this.verticalCurvatures[index], this.verticalCurvatures[index + 1], blend);
-    out.spatialCurvature = lerp(this.spatialCurvatures[index], this.spatialCurvatures[index + 1], blend);
-    out.bankRadians = lerp(this.bankRadians[index], this.bankRadians[index + 1], blend);
-    out.curvatureDerivative = lerp(this.curvatureDerivatives[index], this.curvatureDerivatives[index + 1], blend);
+    out.verticalCurvature = lerp(data.verticalCurvatures[index], data.verticalCurvatures[index + 1], blend);
+    out.spatialCurvature = lerp(data.spatialCurvatures[index], data.spatialCurvatures[index + 1], blend);
+    out.bankRadians = lerp(data.bankRadians[index], data.bankRadians[index + 1], blend);
+    out.curvatureDerivative = lerp(data.curvatureDerivatives[index], data.curvatureDerivatives[index + 1], blend);
     out.frameMode = this.frameMode;
     return out;
   }
