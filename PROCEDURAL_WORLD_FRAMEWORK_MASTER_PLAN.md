@@ -4,7 +4,7 @@
 **Status:** Stages 0–3 complete; Stage 4 geographic route planner in progress (Stage 4D quality profiling and corrections).  
 **Target:** All game modes use one deterministic procedural geographic-world foundation and mode-specific route adapters.  
 **Production baseline:** `4b654543a98bfcc1c5d8dfa38ef856d49c1bb6f2`  
-**Working branch:** `architecture/procedural-world-framework`
+**Working branch:** `architecture/geographic-route-planner`
 
 ---
 
