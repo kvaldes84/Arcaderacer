@@ -388,3 +388,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Current PR head `4e5c7fd58d75ea638f30f658ef54e63910e1ed97` passed Source validation/headless self-check (run `52292421029`) and App/game regression plus Playwright Chromium Cup smoke (run `52292421044`). Both workflows completed successfully on the same head.
 - Stage 3 source consumer disposition is recorded in `PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md`. It documents frame-migrated presentation consumers, intentionally route-local RaceSim/Physics/NPC simulation, the isolated Bump & Jump legacy path, and terrain/streaming deferrals.
 - Stage 3 is COMPLETE. No arbitrary non-Z geographic route has been activated. Stage 4 begins macro geographic route planning and feasibility using the deterministic Stage 2 world model. No Cloudflare resources were accessed or changed.
+
+
+### Stage 4A — Route-planner contracts and capacity model (2026-12-28)
+
+- Created `PROCEDURAL_WORLD_STAGE_4_GEOGRAPHIC_ROUTE_PLANNER_SPEC.md` before implementation. It defines a renderer-independent macro-route planner and explicitly keeps generated routes inactive in Cup/Endless until later mode integration gates.
+- Added `src/world/WorldRoutePlannerContracts.js`: explicit versioned planner configuration, current Cup marker-derived heat capacity, three-region deterministic Cup route requests, directed connector resolution, unique five-region Endless Hamiltonian cycle candidates and per-environment capacity reports.
+- Current Cup minimum is derived from five markers × 1,609.34 m = 8,046.70 m; lead-in/runout are separate explicit values. No map bounds, tile dimensions, planning resolution, curvature radius or production feasibility limit is silently selected.
+- Planner feasibility thresholds are required configuration inputs; route sample spacing may not be coarser than the supplied search-cell resolution. These are route-planning parameters, not renderer tile sizes.
+- Added `tests/world-route-planner-contracts-check.js` and registered it in `npm test`. Coverage includes all 60 ordered Cup triples, 12 unique Endless cycle candidates, deterministic ordering, heat capacity, undersized-region rejection and invalid configuration.
+- Stage 4A implementation is in progress and awaits branch CI. Spatial path search, corridor geometry, core path generation and loop assembly have not yet been implemented.
