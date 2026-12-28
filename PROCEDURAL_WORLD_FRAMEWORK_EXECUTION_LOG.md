@@ -380,3 +380,11 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Added pure framing math in `src/world/ChaseCameraFraming.js`, unit coverage in `tests/chase-camera-framing-check.js`, and integrated the test into `npm test`. Updated the road-pattern camera regression to verify mountain anticipation, player-relative height and immediate longitudinal tracking.
 - Full Source validation passed on code revision `569b03eed1da4350c83de0a7ade5fad288780b65` (run `52292033293`). Full App/game regression and Playwright Chromium Cup smoke passed on the same revision (run `52292033177`).
 - The revised camera is ready for one focused user visual check. No production deployment or merge has occurred.
+
+
+### Stage 3 acceptance and user visual gate — complete (2026-12-28)
+
+- User confirmed all five environments ran smoothly in the non-production preview and subsequently confirmed the corrected chase-camera framing: “The camera is now correct.” This closes the required Stage 3 visual gate.
+- Current PR head `4e5c7fd58d75ea638f30f658ef54e63910e1ed97` passed Source validation/headless self-check (run `52292421029`) and App/game regression plus Playwright Chromium Cup smoke (run `52292421044`). Both workflows completed successfully on the same head.
+- Stage 3 source consumer disposition is recorded in `PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md`. It documents frame-migrated presentation consumers, intentionally route-local RaceSim/Physics/NPC simulation, the isolated Bump & Jump legacy path, and terrain/streaming deferrals.
+- Stage 3 is COMPLETE. No arbitrary non-Z geographic route has been activated. Stage 4 begins macro geographic route planning and feasibility using the deterministic Stage 2 world model. No Cloudflare resources were accessed or changed.
