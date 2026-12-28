@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, RULESET, DIFFICULTY } from './config.js';
-import { Track, roadX, roadY } from './track.js';
+import { Track, roadX, roadY, sampleRoadFrame, sampleRoadPoint } from './track.js';
 import { animateCar } from './vehicles.js';
 import {
   createVehicleModel, createOpponentVehicleModel,
@@ -37,6 +37,8 @@ export class Game {
     this.scene = renderer.scene;
     this.camera = renderer.camera;
     this.track = new Track(this.scene);
+    this.roadFrameScratch = {};
+    this.roadPointScratch = {};
     this.bumpJumpRoad = new BumpJumpRoadSystem(this.scene);
     this.playerVehicleId = getSelectedVehicleId();
     this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
@@ -292,11 +294,14 @@ export class Game {
     sim.events.on('trafficCollision', event => {
       if (this.headlessRunning || event.racerId !== 'player') return;
       this.audio.crash();
-      this.effects.emit(roadX(event.distance) + event.lateral, roadY(event.distance) + 0.8, event.distance);
+      const point = sampleRoadPoint(event.distance, event.lateral, 0.8, this.roadPointScratch);
+      this.effects.emit(point.x, point.y, point.z);
     });
     sim.events.on('racerContact', event => {
       if (this.headlessRunning) return;
-      this.effects.spark(event.x, roadY(event.z) + 0.8, event.z);
+      const lateral = event.x - roadX(event.z);
+      const point = sampleRoadPoint(event.z, lateral, 0.8, this.roadPointScratch);
+      this.effects.spark(point.x, point.y, point.z);
       if (event.racerA === 'player' || event.racerB === 'player') this.audio.racerThud();
     });
     sim.events.on('elimination', event => {
@@ -407,7 +412,8 @@ export class Game {
     this.syncRacerModels(dt);
     this.updatePickupView(dt);
     if (player.alive && player.physics.result.offroad && Math.random() < 0.65) {
-      this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
+      const offroadPoint = sampleRoadPoint(this.distance - 2, this.physics.lateral, CONFIG.CAR.ROOT_GROUND_OFFSET + 0.5, this.roadPointScratch);
+      this.effects.emit(offroadPoint.x, offroadPoint.y, offroadPoint.z);
     }
     this.effects.update(dt);
     const lockedInMode = player.lockedIn?.mode;
@@ -431,10 +437,15 @@ export class Game {
       const model = racer.isPlayer ? this.player : this.npcModels.get(racer.id);
       if (!model) continue;
       model.visible = racer.alive || racer.eliminationCause === 'WIN';
-      model.position.set(roadX(racer.distance) + racer.lateral, roadY(racer.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, racer.distance);
-      model.rotation.y = (roadX(racer.distance + 2) - roadX(racer.distance - 2)) / 4 +
-        racer.physics.steer * 0.07 + racer.physics.spin * 0.08;
-      model.rotation.x = -(roadY(racer.distance + 1) - roadY(racer.distance - 1)) / 2;
+      const frame = sampleRoadFrame(racer.distance, this.roadFrameScratch);
+      const point = sampleRoadPoint(racer.distance, racer.lateral, CONFIG.CAR.ROOT_GROUND_OFFSET, this.roadPointScratch);
+      model.position.set(point.x, point.y, point.z);
+      model.rotation.set(
+        -Math.atan(frame.grade),
+        frame.heading + racer.physics.steer * 0.07 + racer.physics.spin * 0.08,
+        frame.bankRadians,
+        'YXZ'
+      );
       animateCar(model, racer.physics.speed, racer.physics.steer, dt);
     }
   }
@@ -446,14 +457,14 @@ export class Game {
       return;
     }
     this.pickupView.visible = true;
-    this.pickupView.position.set(
-      roadX(pickup.z) + pickup.lane,
-      roadY(pickup.z) + 1.65,
-      pickup.z
-    );
+    const pickupFrame = sampleRoadFrame(pickup.z, this.roadFrameScratch);
+    const pickupPoint = sampleRoadPoint(pickup.z, pickup.lane, 1.65, this.roadPointScratch);
+    this.pickupView.position.set(pickupPoint.x, pickupPoint.y, pickupPoint.z);
     this.pickupView.rotation.z += dt * 0.8;
     // The camera is behind the pickup (negative Z), so face the clock toward it.
-    this.pickupView.rotation.y = Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12;
+    this.pickupView.rotation.y = pickupFrame.heading + Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12;
+    this.pickupView.rotation.x = -Math.atan(pickupFrame.grade);
+    this.pickupView.rotation.z = pickupFrame.bankRadians;
   }
 
   updateCupHud(dt = 0) {
@@ -1233,7 +1244,8 @@ export class Game {
     this.track.reset(0);
     this.traffic.reset(0);
     this.effects.reset();
-    this.player.position.set(roadX(0), roadY(0) + CONFIG.CAR.ROOT_GROUND_OFFSET, 0);
+    const startPoint = sampleRoadPoint(0, 0, CONFIG.CAR.ROOT_GROUND_OFFSET, this.roadPointScratch);
+    this.player.position.set(startPoint.x, startPoint.y, startPoint.z);
     this.player.visible = true;
     this.player.rotation.set(0, 0, 0);
     this.chase.update(1 / 60, 0, 0, 0, 0);
@@ -1273,10 +1285,15 @@ export class Game {
       this.effects.emit(this.player.position.x, this.player.position.y + 0.5, this.distance - 2);
     }
     this.effects.update(dt);
-    this.player.position.set(roadX(this.distance) + this.physics.lateral, roadY(this.distance) + CONFIG.CAR.ROOT_GROUND_OFFSET, this.distance);
-    this.player.rotation.y = (roadX(this.distance + 2) - roadX(this.distance - 2)) / 4 +
-      this.physics.steer * 0.07 + this.physics.spin * 0.08;
-    this.player.rotation.x = -(roadY(this.distance + 1) - roadY(this.distance - 1)) / 2;
+    const playerFrame = sampleRoadFrame(this.distance, this.roadFrameScratch);
+    const playerPoint = sampleRoadPoint(this.distance, this.physics.lateral, CONFIG.CAR.ROOT_GROUND_OFFSET, this.roadPointScratch);
+    this.player.position.set(playerPoint.x, playerPoint.y, playerPoint.z);
+    this.player.rotation.set(
+      -Math.atan(playerFrame.grade),
+      playerFrame.heading + this.physics.steer * 0.07 + this.physics.spin * 0.08,
+      playerFrame.bankRadians,
+      'YXZ'
+    );
     animateCar(this.player, this.physics.speed, this.physics.steer, dt);
     this.chase.update(dt, this.distance, this.physics.lateral, this.physics.steer, this.physics.speed);
     this.track.update(this.distance, {
