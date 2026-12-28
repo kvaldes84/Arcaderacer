@@ -37,10 +37,12 @@ function measurePortalHeadingMismatches(network) {
   });
 }
 
+// Hold map extent and planning resolution constant so this matrix isolates
+// seed robustness. Resolution and map-size sweeps are separate diagnostics.
 const cases = Object.freeze([
   Object.freeze({ seed: 87231, halfExtentMeters: 60000, planningCellSizeMeters: 250 }),
-  Object.freeze({ seed: 87232, halfExtentMeters: 70000, planningCellSizeMeters: 500 }),
-  Object.freeze({ seed: 87233, halfExtentMeters: 80000, planningCellSizeMeters: 750 })
+  Object.freeze({ seed: 87232, halfExtentMeters: 60000, planningCellSizeMeters: 250 }),
+  Object.freeze({ seed: 87233, halfExtentMeters: 60000, planningCellSizeMeters: 250 })
 ]);
 const results = [];
 const failureClasses = {};
@@ -122,6 +124,8 @@ for (const testCase of cases) {
       minimumWaterClearanceMeters: loop.metrics.minimumWaterClearanceMeters,
       maximumGradeChangePer100m: loop.metrics.maximumGradeChangePer100m,
       searchExpandedNodes: network.summary.totalSearchExpandedNodes,
+      reusedDirectedConnectorCount: network.summary.reusedDirectedConnectorCount,
+      reroutedEndlessConnectorCount: network.summary.reroutedEndlessConnectorCount,
       planningElapsedMs,
       assemblyElapsedMs,
       totalElapsedMs: performance.now() - startedAt,
@@ -158,6 +162,8 @@ for (const testCase of cases) {
         overlapLengthMeters: failure.details?.intersectionAudit?.overlapLengthMeters ?? null,
         conflictCount: failure.details?.intersectionAudit?.conflictCount ?? null,
         intersectionExamples: failure.details?.intersectionAudit?.examples?.slice(0, 5) ?? [],
+        reusedDirectedConnectorCount: failure.details?.reusedDirectedConnectorCount ?? null,
+        reroutedConnectorCount: failure.details?.reroutedConnectorCount ?? null,
         portalAttempts: failure.details?.portalAttempts?.map(attempt => ({
           axisIndex: attempt.axisIndex,
           axisAngleRadians: attempt.axisAngleRadians,
