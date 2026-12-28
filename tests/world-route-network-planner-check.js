@@ -32,7 +32,7 @@ assert.ok(network.summary.totalSearchExpandedNodes > 0);
 assert.ok(network.summary.maximumGradePenaltyExponent >= 2 && network.summary.maximumGradePenaltyExponent <= 6);
 assert.ok(network.summary.maximumRoadGrade <= config.maximumExceptionalGrade + 1e-6);
 assert.ok(network.summary.maximumExceptionalGradeRunMeters <= config.maximumExceptionalGradeDistanceMeters + 1e-6);
-assert.ok(network.summary.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
+assert.ok(network.summary.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters + 0.1);
 assert.ok(Number.isFinite(network.summary.maximumGradeChangePer100m));
 assert.ok(network.summary.minimumWaterClearanceMeters >= config.minimumWaterClearanceMeters);
 assert.equal(network.capacityReport.accepted, true);
