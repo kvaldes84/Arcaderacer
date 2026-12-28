@@ -24,6 +24,7 @@ const config = createWorldRoutePlannerConfig({
   maximumExceptionalGrade: 0.99,
   maximumExceptionalGradeDistanceMeters: 100000,
   maximumSearchExpansions: 30000,
+  minimumRoadSeparationMeters: 35,
   allowBridges: false
 });
 const network = planWorldRouteNetwork({ world, config, routeSeed: 90210 });
