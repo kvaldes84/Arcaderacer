@@ -349,12 +349,24 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
   });
   const preservedLoopPoints = preserveRoadProfile(profileSourcePoints, validatedLoop.points);
-  const alignedLoop = validateWorldRoadVerticalAlignment(preservedLoopPoints, {
+  const fittedLoop = fitWorldRoadVerticalAlignment(preservedLoopPoints, {
+    maximumSustainedGrade: config.maximumSustainedGrade,
+    maximumExceptionalGrade: config.maximumExceptionalGrade,
+    maximumExceptionalGradeDistanceMeters: config.maximumExceptionalGradeDistanceMeters,
+    maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters,
+    targetFromRoadProfile: true,
+    closedLoop: true
+  });
+  const validatedRoadProfile = validateWorldRoadVerticalAlignment(fittedLoop.points, {
     maximumSustainedGrade: config.maximumSustainedGrade,
     maximumExceptionalGrade: config.maximumExceptionalGrade,
     maximumExceptionalGradeDistanceMeters: config.maximumExceptionalGradeDistanceMeters,
     maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters,
     closedLoop: true
+  });
+  const alignedLoop = Object.freeze({
+    points: validatedRoadProfile.points,
+    metrics: Object.freeze({ ...fittedLoop.metrics, ...validatedRoadProfile.metrics })
   });
   const spatialStations = cumulativeSpatialStations(alignedLoop.points);
   const loopLengthMeters = spatialStations[spatialStations.length - 1];
