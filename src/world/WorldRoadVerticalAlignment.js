@@ -119,6 +119,9 @@ export function fitWorldRoadVerticalAlignment(points, {
   let maximumCutMeters = 0;
   let maximumFillMeters = 0;
   let maximumVerticalDeviationMetersObserved = 0;
+  let maximumDeviationStation = 0;
+  let maximumCutStation = 0;
+  let maximumFillStation = 0;
   let squaredDeviation = 0;
   let maximumGradeChangePer100m = 0;
 
@@ -126,9 +129,18 @@ export function fitWorldRoadVerticalAlignment(points, {
     const terrainElevationMeters = points[i].terrainElevationMeters ?? points[i].y;
     const cutFillMeters = profile[i] - terrainElevationMeters;
     const deviation = Math.abs(cutFillMeters);
-    maximumVerticalDeviationMetersObserved = Math.max(maximumVerticalDeviationMetersObserved, deviation);
-    maximumCutMeters = Math.max(maximumCutMeters, Math.max(0, -cutFillMeters));
-    maximumFillMeters = Math.max(maximumFillMeters, Math.max(0, cutFillMeters));
+    if (deviation > maximumVerticalDeviationMetersObserved) {
+      maximumVerticalDeviationMetersObserved = deviation;
+      maximumDeviationStation = points[i].station;
+    }
+    if (-cutFillMeters > maximumCutMeters) {
+      maximumCutMeters = -cutFillMeters;
+      maximumCutStation = points[i].station;
+    }
+    if (cutFillMeters > maximumFillMeters) {
+      maximumFillMeters = cutFillMeters;
+      maximumFillStation = points[i].station;
+    }
     if (i < metricCount) squaredDeviation += cutFillMeters * cutFillMeters;
     aligned.push(Object.freeze({
       ...points[i],
@@ -157,7 +169,17 @@ export function fitWorldRoadVerticalAlignment(points, {
   }
 
   if (maximumVerticalDeviationMetersObserved > maximumVerticalDeviationMeters + 1e-6) {
-    throw new RangeError('Road vertical alignment exceeds the configured cut/fill envelope.');
+    const error = new RangeError('Road vertical alignment exceeds the configured cut/fill envelope.');
+    error.details = Object.freeze({
+      maximumVerticalDeviationMeters: maximumVerticalDeviationMetersObserved,
+      maximumVerticalDeviationLimitMeters: maximumVerticalDeviationMeters,
+      maximumDeviationStationMeters: maximumDeviationStation,
+      maximumCutMeters,
+      maximumCutStationMeters: maximumCutStation,
+      maximumFillMeters,
+      maximumFillStationMeters: maximumFillStation
+    });
+    throw error;
   }
 
   return Object.freeze({
