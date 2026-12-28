@@ -300,23 +300,49 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   for (const from of WORLD_REGION_IDS) {
     for (const to of WORLD_REGION_IDS) {
       if (from === to) continue;
-      const queue = [from];
-      const previousRegion = new Map([[from, null]]);
-      while (queue.length && !previousRegion.has(to)) {
-        const current = queue.shift();
-        for (const next of WORLD_REGION_IDS) {
-          const pairId = current + '>' + next;
-          if (current === next || !connectorsByPair[pairId] || previousRegion.has(next)) continue;
-          previousRegion.set(next, current);
-          queue.push(next);
+      const distances = new Map(WORLD_REGION_IDS.map(regionId => [
+        regionId, regionId === from ? 0 : Infinity
+      ]));
+      const previousRegion = new Map();
+      const unvisited = new Set(WORLD_REGION_IDS);
+      while (unvisited.size) {
+        let current = null;
+        let currentDistance = Infinity;
+        for (const candidate of unvisited) {
+          const distance = distances.get(candidate);
+          if (distance < currentDistance) {
+            current = candidate;
+            currentDistance = distance;
+          }
+        }
+        if (current === null || !Number.isFinite(currentDistance)) break;
+        unvisited.delete(current);
+        if (current === to) break;
+        for (const next of unvisited) {
+          const connector = connectorsByPair[current + '>' + next];
+          if (!connector) continue;
+          const intermediateCoreCost = next === to
+            ? 0
+            : coreCorridors[next].corridor.roadLengthMeters;
+          const candidateDistance = currentDistance +
+            connector.roadLengthMeters + intermediateCoreCost;
+          if (candidateDistance < distances.get(next)) {
+            distances.set(next, candidateDistance);
+            previousRegion.set(next, current);
+          }
         }
       }
-      if (!previousRegion.has(to)) continue;
+      if (!Number.isFinite(distances.get(to))) continue;
       const regionPath = [];
       let cursor = to;
       while (cursor !== from) {
         regionPath.push(cursor);
         cursor = previousRegion.get(cursor);
+        if (!cursor) {
+          throw new WorldRoutePlanningError('BROKEN_DIRECTED_ROUTE_PATH',
+            'The shortest directed transfer path has an incomplete predecessor chain.',
+            { from, to });
+        }
       }
       regionPath.reverse();
       const sectionIds = [];
