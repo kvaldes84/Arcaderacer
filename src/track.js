@@ -671,6 +671,8 @@ export class Track {
       this.ground.geometry.computeVertexNormals();
       this.geographicGroundActive = false;
       this.geographicGroundLastDistance = -Infinity;
+      this.groundLastDistance = -Infinity;
+      this.groundLastCoastBlend = Number.NaN;
     }
 
     const coastBlend = THREE.MathUtils.clamp(this.coastGroundBlend || 0, 0, 1);
@@ -905,6 +907,8 @@ export class Track {
         segment.terrainGeometryStart = Number.NaN;
       }
       this.roadPathVersion = getBumpJumpRoadPathVersion();
+      this.groundLastDistance = -Infinity;
+      this.geographicGroundLastDistance = -Infinity;
       this.environmentScenery?.refreshRoadAlignment();
     }
     for (const segment of this.segments) {
