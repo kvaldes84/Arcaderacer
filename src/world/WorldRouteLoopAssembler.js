@@ -256,6 +256,8 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
   });
   const alignedLoop = fitWorldRoadVerticalAlignment(validatedLoop.points, {
     maximumSustainedGrade: config.maximumSustainedGrade,
+    maximumExceptionalGrade: config.maximumExceptionalGrade,
+    maximumExceptionalGradeDistanceMeters: config.maximumExceptionalGradeDistanceMeters,
     maximumVerticalDeviationMeters: config.maximumVerticalDeviationMeters,
     closedLoop: true
   });
