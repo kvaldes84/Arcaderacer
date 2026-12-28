@@ -101,6 +101,7 @@ export function createWorldRoutePlannerConfig({
   minimumRoadSuitability,
   minimumRegionWeight,
   maximumTerrainSlope,
+  maximumVerticalDeviationMeters,
   maximumSustainedGrade,
   maximumExceptionalGrade,
   maximumExceptionalGradeDistanceMeters,
@@ -137,6 +138,7 @@ export function createWorldRoutePlannerConfig({
     }
   }
   requirePositive(maximumTerrainSlope, 'Maximum terrain slope');
+  requirePositive(maximumVerticalDeviationMeters, 'Maximum road vertical deviation');
   requirePositive(maximumSustainedGrade, 'Maximum sustained grade');
   if (!Number.isFinite(maximumExceptionalGrade) ||
       maximumExceptionalGrade < maximumSustainedGrade || maximumExceptionalGrade > 1) {
@@ -163,6 +165,7 @@ export function createWorldRoutePlannerConfig({
     minimumRoadSuitability,
     minimumRegionWeight,
     maximumTerrainSlope,
+    maximumVerticalDeviationMeters,
     maximumSustainedGrade,
     maximumExceptionalGrade,
     maximumExceptionalGradeDistanceMeters,
