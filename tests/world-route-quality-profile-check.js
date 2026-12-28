@@ -40,6 +40,7 @@ const report = {
   coreLengthsMeters: Object.fromEntries(Object.entries(loop.coreSections).map(([id, value]) => [id, value.lengthMeters])),
   maximumAbsoluteGrade: loop.metrics.maximumAbsoluteGrade,
   maximumVerticalDeviationMeters: loop.metrics.maximumVerticalDeviationMeters,
+  maximumGradeChangePer100m: loop.metrics.maximumGradeChangePer100m,
   maximumTerrainSlope: loop.metrics.maximumTerrainSlope,
   maximumCurvature: loop.metrics.maximumCurvature,
   minimumRoadSuitability: loop.metrics.minimumRoadSuitability,
@@ -56,6 +57,7 @@ for (const regionId of ['coast', 'city', 'desert', 'forest', 'snow']) {
 }
 assert.ok(loop.metrics.maximumAbsoluteGrade <= config.maximumSustainedGrade + 1e-6);
 assert.ok(loop.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
+assert.ok(Number.isFinite(loop.metrics.maximumGradeChangePer100m));
 for (const entry of Object.values(network.coreCorridors)) {
   assert.ok(entry.corridor.metrics.maximumAbsoluteGrade <= config.maximumSustainedGrade + 1e-6);
   assert.ok(entry.corridor.metrics.maximumVerticalDeviationMeters <= config.maximumVerticalDeviationMeters);
