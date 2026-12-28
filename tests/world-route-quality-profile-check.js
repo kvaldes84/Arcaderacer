@@ -1,11 +1,14 @@
 import { CONFIG } from '../src/config.js';
 import assert from 'node:assert/strict';
+import { performance } from 'node:perf_hooks';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
 import { planWorldRouteNetwork } from '../src/world/WorldRouteNetworkPlanner.js';
 import { assembleWorldEndlessLoop } from '../src/world/WorldRouteLoopAssembler.js';
 import { measureWorldRouteSelfIntersections } from '../src/world/WorldRouteQualityAudit.js';
 
+const profileStartedAt = performance.now();
+const memoryBefore = process.memoryUsage();
 const world = generateWorldDescriptor({
   seed: 87231,
   bounds: { minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 }
@@ -272,7 +275,14 @@ const report = {
   maximumSimplificationSpanMeters: Math.max(...corridorSearches.map(search => search.maximumSimplificationSpanMeters)),
   profileSampleSpacingMeters: Math.min(...corridorSearches.map(search => search.profileSampleSpacingMeters)),
   geometryValidationSampleSpacingMeters: loop.search.geometryValidationSampleSpacingMeters,
-  totalExpandedNodes: corridorSearches.reduce((sum, search) => sum + search.totalExpandedNodes, 0)
+  totalExpandedNodes: corridorSearches.reduce((sum, search) => sum + search.totalExpandedNodes, 0),
+  totalElapsedMs: performance.now() - profileStartedAt,
+  memoryDeltaBytes: Object.freeze({
+    heapUsed: process.memoryUsage().heapUsed - memoryBefore.heapUsed,
+    external: process.memoryUsage().external - memoryBefore.external,
+    arrayBuffers: process.memoryUsage().arrayBuffers - memoryBefore.arrayBuffers,
+    rss: process.memoryUsage().rss - memoryBefore.rss
+  })
 };
 console.log('world route strict profile: ' + JSON.stringify(report));
 assert.equal(loop.capacityReport.accepted, true);
