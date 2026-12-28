@@ -116,10 +116,20 @@ assert.throws(() => new RoadFrameTable({
   loopLength: null,
   frameMode: 'rotation-minimizing-parallel-transport'
 }), /invalid length/, 'constructor rejects inconsistent sample-array lengths');
+const duplicateStationArrays = {
+  stations: new Float64Array([0, 1, 1]),
+  positions: new Float64Array(9),
+  tangents: new Float64Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+  laterals: new Float64Array([1, 0, 0, 1, 0, 0, 1, 0, 0]),
+  bankRadians: new Float64Array(3),
+  curvatures: new Float64Array(3),
+  verticalCurvatures: new Float64Array(3),
+  spatialCurvatures: new Float64Array(3),
+  curvatureDerivatives: new Float64Array(3)
+};
 assert.throws(() => new RoadFrameTable({
-  ...sourceArrays,
-  stations: new Float64Array([0, 0]),
-  sampleCount: 2,
+  ...duplicateStationArrays,
+  sampleCount: 3,
   endStation: 1,
   loopLength: null,
   frameMode: 'rotation-minimizing-parallel-transport'
