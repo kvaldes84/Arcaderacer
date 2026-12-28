@@ -1,4 +1,5 @@
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
+import { WORLD_REGION_IDS } from './WorldSchema.js';
 
 export const WORLD_GEOGRAPHY_GRAPH_VERSION = 1;
 
@@ -70,7 +71,7 @@ export function getWorldGeographicConnection(from, to) {
   return null;
 }
 
-export function validateWorldGeographyGraph(graph = WORLD_GEOGRAPHIC_CONNECTIONS, requiredRegionIds = ['coast', 'city', 'desert', 'forest', 'snow']) {
+export function validateWorldGeographyGraph(graph = WORLD_GEOGRAPHIC_CONNECTIONS, requiredRegionIds = WORLD_REGION_IDS) {
   const errors = [];
   if (!Array.isArray(graph) || graph.length === 0) {
     return Object.freeze({ valid: false, errors: Object.freeze(['Geographic adjacency graph must contain connections.']) });
