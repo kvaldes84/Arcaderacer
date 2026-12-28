@@ -41,6 +41,7 @@ assert.ok(loop.lengthMeters > 50000);
 assert.ok(loop.metrics.roadLengthMeters >= loop.metrics.horizontalLengthMeters);
 assert.equal(loop.points[0].station, 0);
 assert.equal(loop.points.at(-1).station, loop.lengthMeters);
+assert.ok(Math.abs(loop.lengthMeters - loop.metrics.roadLengthMeters) <= 1e-6);
 assert.ok(loop.points.every((point, index) => index === 0 || point.station > loop.points[index - 1].station));
 assert.ok(loop.points.length > 100);
 assert.deepEqual(
@@ -58,7 +59,9 @@ for (const regionId of loop.regionOrder) {
 }
 assert.ok(loop.points.every(point =>
   point.slope <= config.maximumTerrainSlope &&
-  point.roadSuitability >= config.minimumRoadSuitability
+  point.roadSuitability >= config.minimumRoadSuitability &&
+  Number.isFinite(point.terrainElevationMeters) &&
+  Number.isFinite(point.cutFillMeters)
 ));
 
 const repeated = assembleWorldEndlessLoop({ world, config, network, routeSeed: 90210 });
