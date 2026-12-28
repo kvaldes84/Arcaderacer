@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
-import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
+import { RoadFrameTable, buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
 import { sampleRoadFrame, setRoadFrameTable, setRoadLoopLength } from '../src/track.js';
 
 const TAU = Math.PI * 2;
@@ -85,6 +85,30 @@ assert.equal(Object.isFrozen(table), true, 'published frame-table metadata is im
 assert.equal('stations' in table, false, 'mutable station storage is not exposed publicly');
 assert.equal('positions' in table, false, 'mutable position storage is not exposed publicly');
 assert.ok(table.sampleCount > 100);
+
+const sourceArrays = {
+  stations: new Float64Array([0, 1]),
+  positions: new Float64Array([0, 0, 0, 0, 0, 1]),
+  tangents: new Float64Array([0, 0, 1, 0, 0, 1]),
+  laterals: new Float64Array([1, 0, 0, 1, 0, 0]),
+  bankRadians: new Float64Array([0, 0]),
+  curvatures: new Float64Array([0, 0]),
+  verticalCurvatures: new Float64Array([0, 0]),
+  spatialCurvatures: new Float64Array([0, 0]),
+  curvatureDerivatives: new Float64Array([0, 0])
+};
+const defensiveTable = new RoadFrameTable({
+  ...sourceArrays,
+  sampleCount: 2,
+  endStation: 1,
+  loopLength: null,
+  frameMode: 'rotation-minimizing-parallel-transport'
+});
+sourceArrays.positions[0] = 500;
+sourceArrays.tangents[2] = 0;
+const defensiveSample = defensiveTable.sample(0, {});
+assert.equal(defensiveSample.x, 0, 'constructor copies caller-owned position arrays');
+assert.equal(defensiveSample.tangentZ, 1, 'constructor copies caller-owned tangent arrays');
 for (const station of [0, 12.5, loopLength * 0.2, loopLength * 0.51, loopLength * 0.87, loopLength - 0.01]) {
   const frame = table.sample(station, {});
   assertFrame(frame);
