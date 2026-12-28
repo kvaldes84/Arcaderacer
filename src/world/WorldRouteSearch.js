@@ -1231,6 +1231,7 @@ export class WorldRouteSearch {
         expandedNodes: search.expandedNodes,
         expandedHeadingStates: search.expandedHeadingStates,
         expandedGridNodes: search.expandedGridNodes,
+        curvatureFeasibilityRejectedTransitions: search.curvatureFeasibilityRejectedTransitions,
         totalExpandedNodes,
         gradePenaltyExponent,
         maximumSimplificationSpanMeters,
