@@ -48,3 +48,15 @@ No road generation, road geometry, road patterns, terrain elevation, physics, ve
 - Source validation run 52190044189 passed, including the full headless suite and frozen-lake assertions.
 - App and game validation run 52190044150 passed, including the real-browser Chromium Cup smoke test.
 - Production deployment is being checked separately after the merge.
+
+
+## Snow weather and road-treatment feature
+- Approved design: make Snow feel like a maintained mountain road in gusty winter conditions, not a uniform blizzard.
+- Added `SnowWeatherSystem.js` with deterministic regional wind exposure, time-varying gust intensity, low cross-road snow-dust streaks, and fine airborne particles. Both effects use bounded reusable pools and update without per-frame scene-object allocation.
+- Added a dedicated fixed-pool plow-windrow layer on both road shoulders. The low irregular banks follow the road, use a broad grounded base, and remain outside the barrier with a shoulder clearance.
+- Added a Snow-only transparent road-surface overlay with restrained snow coverage, heavier edge accumulation, and two darker tire paths. It uses the existing road segment lifecycle and is rebuilt when segments recycle.
+- The road overlay follows the same road geometry, elevation, and Bump & Jump open/replace-surface cutout ranges. It is hidden over fully replaced road segments and never fills an intentional road opening.
+- Wind exposure varies by region: sheltered alpine forest is mild; meadow and moraine are stronger; frozen lake and exposed ridge receive the strongest gusts. Plow-bank density varies subtly by region.
+- No traction, braking, vehicle physics, scoring, traffic, hazard behavior, game-mode rules, road generation, leaderboard, or Cloudflare behavior is changed.
+- Automated checks cover bounded pools, finite weather state, regional exposure, snowbank ground contact and barrier clearance, deterministic reset, recycling, road realignment, and Bump & Jump road-surface visibility around hazards.
+- Live visual acceptance remains required for particle appearance, road readability, plow-bank shape, and real-device performance.
