@@ -76,6 +76,10 @@ export class RoadFrameSampler {
 
   sample(distance, out = this.frameScratch) {
     if (!Number.isFinite(distance)) throw new TypeError('Road frame sampling requires finite route distance.');
+    // The installed immutable table is authoritative for generated 3D routes.
+    // Keep the finite-distance guard here so both table and compatibility paths
+    // expose the same public contract.
+    if (this.frameTable) return this.frameTable.sample(distance, out);
     const station = Math.max(0, distance);
     const beforeStation = this.loopLength === null
       ? Math.max(0, station - this.sampleStep)
