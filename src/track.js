@@ -981,7 +981,10 @@ export class Track {
       distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
     );
     const worldTransition = this.worldPlan?.getTransitionAt(distance);
+    // Stage 3 owns the first Coast → Desert journey only. Later cycle repeats
+    // must not reuse this first journey's fixed shoreline anchor.
     const coastDesertJourney = worldTransition?.active &&
+      worldTransition.boundaryIndex === 1 &&
       worldTransition.profile?.id === 'coast-to-desert' && this.geographicField;
     const environmentIndex = coastDesertJourney ? 1 :
       (transition.active ? transition.toIndex : transition.environmentIndex);
