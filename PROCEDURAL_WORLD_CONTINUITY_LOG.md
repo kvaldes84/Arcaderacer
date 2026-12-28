@@ -83,10 +83,11 @@ Coastal beach vegetation was also moved from road-relative placement to the same
 
 ### Validation results
 
-- Source validation run `52209233252`: passed syntax checks, local module-import verification and headless self-check.
-- App/game validation run `52209233262`: passed installation, syntax checks, the complete `npm test` regression suite, Chromium installation and real-browser smoke test.
-- The browser smoke test now exercises the Coast → Desert geographic field in a real browser context, including destination scenery activation, exact shoreline alignment, spatial ground mesh, three world-space landmarks, route-offset progression, natural coastline release and landmark retirement.
-- The first run of the new journey test exposed only a test-tolerance issue caused by Float32 instance-matrix storage at large world coordinates. The tolerance was corrected to a suitable 0.01 m; the complete suite then passed.
+- Source validation run `52210767510`: passed syntax checks, local module-import verification and headless self-check.
+- App/game validation run `52210767481`: passed installation, syntax checks, the complete `npm test` regression suite, Chromium installation and real-browser smoke test.
+- The browser smoke test exercises the Coast → Desert geographic field in a real browser context, including destination scenery activation, overlapping horizons, exact shoreline alignment, the isolated high-resolution terrain mesh, unchanged legacy ground mesh, three world-space landmarks, route-offset progression, the full 1,200 m coastline release and landmark retirement.
+- The first run of the new journey test exposed only a test-tolerance issue caused by Float32 instance-matrix storage at large world coordinates. The tolerance was corrected to 0.01 m; the complete suite then passed.
+- A further isolation audit found that the high-resolution terrain mesh must not replace the shared base ground in other modes. The implementation now uses a dedicated Endless-only mesh and restores the original ground path immediately on release; the browser test verifies the original ground remains at its baseline vertex count and visibility outside the geographic journey.
 
 Stage 3 implementation is ready for the required live visual verification. PR #203 remains draft and unmerged. No production deployment has been performed. The prompter must verify the actual driving experience before this stage can be accepted.
 
