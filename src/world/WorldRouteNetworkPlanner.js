@@ -605,12 +605,18 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const totalCoreLengthMeters = WORLD_REGION_IDS.reduce((sum, id) => sum + coreLengthsByRegion[id], 0);
   const totalConnectorLengthMeters = Object.values(connectorsByPair)
     .reduce((sum, corridor) => sum + corridor.roadLengthMeters, 0);
+  const totalEndlessCycleConnectorLengthMeters = Object.values(endlessConnectorsByPair)
+    .reduce((sum, corridor) => sum + corridor.roadLengthMeters, 0);
   const allCorridors = [
     ...Object.values(coreCorridors).map(entry => entry.corridor),
-    ...Object.values(connectorsByPair)
+    ...Object.values(connectorsByPair),
+    ...Object.values(endlessConnectorsByPair)
   ];
   const totalSearchExpandedNodes = allCorridors.reduce(
     (sum, corridor) => sum + corridor.search.totalExpandedNodes, 0
+  );
+  const rejectedCycleSearchExpandedNodes = rejectedCycleCandidates.reduce(
+    (sum, candidate) => sum + candidate.expandedNodes, 0
   );
   const maximumGradePenaltyExponent = Math.max(
     ...allCorridors.map(corridor => corridor.search.gradePenaltyExponent)
@@ -631,6 +637,10 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     0,
     ...Object.values(connectorsByPair).map(corridor => corridor.metrics.maximumCurvature || 0)
   );
+  const maximumEndlessConnectorHorizontalCurvaturePerMeter = Math.max(
+    0,
+    ...Object.values(endlessConnectorsByPair).map(corridor => corridor.metrics.maximumCurvature || 0)
+  );
   const maximumGradeChangePer100m = Math.max(
     ...allCorridors.map(corridor => corridor.metrics.maximumGradeChangePer100m)
   );
@@ -648,7 +658,10 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     coreCorridors: Object.freeze(coreCorridors),
     connectorsByPair: Object.freeze(connectorsByPair),
     routePathsByPair: Object.freeze(routePathsByPair),
-    endlessCycleCandidates,
+    endlessConnectorsByPair: Object.freeze(endlessConnectorsByPair),
+    canonicalRegionOrder: Object.freeze([...selectedCycle.order]),
+    endlessCycleCandidates: Object.freeze([selectedCycle]),
+    rejectedCycleCandidates: Object.freeze(rejectedCycleCandidates),
     connectorFailures: Object.freeze(connectorFailures),
     capacityReport,
     summary: Object.freeze({
@@ -656,6 +669,10 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       directedConnectorCount: Object.keys(connectorsByPair).length,
       logicalDirectedPairCount: Object.keys(routePathsByPair).length,
       failedDirectedConnectorCount: connectorFailures.length,
+      endlessCycleConnectorCount: Object.keys(endlessConnectorsByPair).length,
+      selectedCycleOrder: Object.freeze([...selectedCycle.order]),
+      rejectedCycleCandidateCount: rejectedCycleCandidates.length,
+      totalEndlessCycleConnectorLengthMeters,
       maximumCupTransferLengthMeters,
       medianCupTransferLengthMeters,
       totalCoreLengthMeters,
@@ -668,13 +685,15 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
         Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
       endlessCycleCandidateCount: endlessCycleCandidates.length,
       totalSearchExpandedNodes,
-      totalRoutePlanningExpandedNodes: totalSearchExpandedNodes,
+      rejectedCycleSearchExpandedNodes,
+      totalRoutePlanningExpandedNodes: totalSearchExpandedNodes + rejectedCycleSearchExpandedNodes,
       maximumGradePenaltyExponent,
       maximumRoadGrade,
       maximumExceptionalGradeRunMeters,
       maximumVerticalDeviationMeters,
       maximumCoreHorizontalCurvaturePerMeter,
       maximumConnectorHorizontalCurvaturePerMeter,
+      maximumEndlessConnectorHorizontalCurvaturePerMeter,
       maximumGradeChangePer100m,
       minimumWaterClearanceMeters,
       maximumTerrainSlope
