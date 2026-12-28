@@ -1431,8 +1431,11 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /function createRoadGeometry\(startZ\)/);
   assert.match(track, /road: new THREE\.MeshStandardMaterial\(\{ color: 0x41475f, map: createAsphaltTexture\(\)/);
   assert.match(track, /ROAD_CURVE_STEP = 4/);
-  assert.match(track, /roadX\(worldZ\) - centerX/);
-  assert.match(track, /roadY\(worldZ\) - centerY/);
+  assert.match(track, /function writeRoadVertex\(/);
+  assert.match(track, /frame\.lateralX \* lateral \+ frame\.upX \* vertical/,
+    'Cup and Endless road cross-sections are generated from the 3D route frame');
+  assert.match(track, /isBumpJumpRoadFrameActive\(\)/,
+    'Bump & Jump retains its isolated legacy road geometry path');
   assert.match(track, /segment\.roadMesh\.geometry = createRoadGeometry\(segment\.start\)/);
   assert.match(track, /const startZ = i \* C\.SEGMENT_LENGTH/);
   assert.match(track, /geometryStart: startZ/);
@@ -1466,8 +1469,10 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /segment\.strips\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.barrierPosts\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.dashes\.computeBoundingSphere\(\)/);
-  assert.match(game, /roadY\(racer\.distance\) \+ CONFIG\.CAR\.ROOT_GROUND_OFFSET/);
-  assert.match(traffic, /roadY\(car\.z\) \+ car\.model\.userData\.rootGroundOffset/);
+  assert.match(game, /setObjectOnRoadFrame\(\s*model, frame, racer\.lateral, CONFIG\.CAR\.ROOT_GROUND_OFFSET/,
+    'Cup racers are placed and oriented from the shared road frame');
+  assert.match(traffic, /setObjectOnRoadFrame\(\s*car\.model, frame, car\.lane, car\.model\.userData\.rootGroundOffset/,
+    'traffic vehicles are placed and oriented from the shared road frame');
   assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
   assert.match(vehicles, /pivot\.userData\.front/);
   assert.match(vehicles, /pivot\.userData\.tire\.rotation\.x/);
