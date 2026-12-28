@@ -215,14 +215,15 @@ function segmentCost(data, fromIndex, toIndex, distance, routeIntent) {
   const slopeRatio = data.slopes[toIndex] / data.config.maximumTerrainSlope;
   const suitabilityPenalty = 1 - data.roadSuitability[toIndex];
   const roughnessPenalty = data.roughness[toIndex];
-  const gradeExcessRatio = Math.max(
-    0,
-    Math.abs(grade) / data.config.maximumSustainedGrade - 1
-  );
-  // Prefer routes that follow contours instead of accepting short steep
-  // terrain descents/climbs simply because their 2D path is otherwise cheap.
-  // Final sampled road-grade limits remain hard validation gates.
-  const longitudinalGradePenalty = gradeExcessRatio * gradeExcessRatio * 10;
+  const gradeRatio = Math.abs(grade) / data.config.maximumSustainedGrade;
+  const gradeExcessRatio = Math.max(0, gradeRatio - 1);
+  // Route search must account for the vertical alignment that can be built
+  // over the horizontal corridor. Favor contour-following paths even below
+  // the hard sustained-grade limit; otherwise a short 2D route can demand
+  // impossible cut/fill once its road profile is engineered.
+  const longitudinalGradePenalty =
+    gradeRatio * gradeRatio * 5 +
+    gradeExcessRatio * gradeExcessRatio * 10;
   let directionPenalty = 0;
   const elevationTrend = routeIntent?.elevationTrend || '';
   if (/ascent|rise/i.test(elevationTrend) && grade < -0.015) directionPenalty += Math.min(1.5, Math.abs(grade) * 2.5);
