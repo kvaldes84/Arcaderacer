@@ -174,10 +174,13 @@ for (const slot of composition.bankSlots) {
       'full plow-bank footprint remains outside the barrier with a shoulder gap');
     const bankOffset = roadEdge + .38 + scale.x / 2;
     const bankPoint = road(slot.z, (side ? 1 : -1) * bankOffset);
-    assert.ok(Math.abs(position.x - (bankPoint.x + bankPoint.upX * .012)) < 1e-4 &&
-      Math.abs(position.y - (bankPoint.y + bankPoint.upY * .012)) < 1e-4 &&
-      Math.abs(position.z - (bankPoint.z + bankPoint.upZ * .012)) < 1e-4,
-      'plow-created snowbanks are grounded along the local road-up axis');
+    const bankPositionError = Math.hypot(
+      position.x - (bankPoint.x + bankPoint.upX * .012),
+      position.y - (bankPoint.y + bankPoint.upY * .012),
+      position.z - (bankPoint.z + bankPoint.upZ * .012)
+    );
+    assert.ok(bankPositionError < 1e-4,
+      `plow-created snowbanks are grounded along the local road-up axis (error=${bankPositionError}, slot=${slot.z}, side=${side}, offset=${bankOffset}, width=${scale.x})`);
     const bankUp = new THREE.Vector3(matrix.elements[4], matrix.elements[5], matrix.elements[6]).normalize();
     assert.ok(bankUp.dot(new THREE.Vector3(bankPoint.upX, bankPoint.upY, bankPoint.upZ)) > .9999,
       'plow-created snowbanks inherit the full road grade and banking');
