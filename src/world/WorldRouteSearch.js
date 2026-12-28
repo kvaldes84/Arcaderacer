@@ -10,6 +10,7 @@ const DIRECTIONS = Object.freeze([
   [-1, 0],             [1, 0],
   [-1, 1],  [0, 1],   [1, 1]
 ]);
+const OPPOSITE_DIRECTION_INDEX = Object.freeze([7, 6, 5, 4, 3, 2, 1, 0]);
 
 export class WorldRoutePlanningError extends Error {
   constructor(code, message, details = {}) {
@@ -260,6 +261,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   const parent = new Int32Array(data.count);
   parent.fill(-1);
   const closed = new Uint8Array(data.count);
+  const edgeValidity = new Uint8Array(data.count * DIRECTIONS.length);
   const heap = new MinHeap();
   const goalColumn = nodeColumn(data, goal);
   const goalRow = nodeRow(data, goal);
@@ -292,7 +294,8 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
     const currentX = nodeX(data, currentColumn);
     const currentZ = nodeZ(data, currentRow);
     for (let direction = 0; direction < DIRECTIONS.length; direction++) {
-      const [dx, dz] = DIRECTIONS[(direction + directionOffset) % DIRECTIONS.length];
+      const directionIndex = (direction + directionOffset) % DIRECTIONS.length;
+      const [dx, dz] = DIRECTIONS[directionIndex];
       const column = currentColumn + dx;
       const row = currentRow + dz;
       if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) continue;
@@ -305,6 +308,19 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       }
       const nextX = nodeX(data, column);
       const nextZ = nodeZ(data, row);
+      const edgeOffset = current * DIRECTIONS.length + directionIndex;
+      let edgeState = edgeValidity[edgeOffset];
+      if (edgeState === 0) {
+        const edgeValid = lineOfSight(data,
+          { x: currentX, z: currentZ },
+          { x: nextX, z: nextZ },
+          coreIndex
+        );
+        edgeState = edgeValid ? 1 : 2;
+        edgeValidity[edgeOffset] = edgeState;
+        edgeValidity[next * DIRECTIONS.length + OPPOSITE_DIRECTION_INDEX[directionIndex]] = edgeState;
+      }
+      if (edgeState !== 1) continue;
       const distance = Math.hypot(nextX - currentX, nextZ - currentZ);
       const tentative = gScore[current] + segmentCost(data, current, next, distance, routeIntent);
       if (tentative >= gScore[next]) continue;
