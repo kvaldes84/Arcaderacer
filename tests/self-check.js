@@ -1505,13 +1505,13 @@ function checkVehicleAndSceneryGroundContact() {
   assert.match(track, /segment\.barrierPosts\.computeBoundingSphere\(\)/);
   assert.match(track, /segment\.dashes\.computeBoundingSphere\(\)/);
   assert.match(game, /const frame = sampleRoadSurfaceFrame\(racer\.distance, racer\.lateral, this\.roadFrameScratch\);[\s\S]*?setObjectOnRoadFrame\(\s*model, frame, 0, CONFIG\.CAR\.ROOT_GROUND_OFFSET/,
+    'Cup racers use the sampled road-surface frame, including lateral cross-section height and orientation');
   assert.match(game, /const point = sampleRoadSurfacePoint\(event\.z, event\.lateral, 0\.8, this\.roadPointScratch\);/,
     'racer contact effects use route-local lateral coordinates');
   assert.doesNotMatch(game, /event\.x - roadX\(event\.z\)/,
     'Cup contact presentation does not derive lateral offset from world X');
   assert.match(game, /this\.effects\.emitWisp\(wispPoint\.x, wispPoint\.y, wispPoint\.z, intensity, wispPoint\)/,
     'Locked In particles are positioned and emitted in the active road frame');
-    'Cup racers use the sampled road-surface frame, including lateral cross-section height and orientation');
   assert.match(traffic, /setObjectOnRoadFrame\(\s*car\.model, frame, car\.lane, car\.model\.userData\.rootGroundOffset/,
     'traffic vehicles are placed and oriented from the shared road frame');
   assert.match(vehicles, /steeringPivot\.position\.set\(x, CONFIG\.CAR\.WHEEL_CENTER_Y, z\)/);
