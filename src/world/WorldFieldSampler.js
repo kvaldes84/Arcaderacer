@@ -70,8 +70,16 @@ function coastUAtV(points, v) {
     const a = points[i - 1], b = points[i];
     if (v > b.v) continue;
     const t = (v - a.v) / (b.v - a.v);
-    const eased = t * t * (3 - 2 * t);
-    return lerp(a.u, b.u, eased);
+    const p0 = points[Math.max(0, i - 2)];
+    const p3 = points[Math.min(points.length - 1, i + 1)];
+    const t2 = t * t, t3 = t2 * t;
+    const u = 0.5 * (
+      2 * a.u +
+      (-p0.u + b.u) * t +
+      (2 * p0.u - 5 * a.u + 4 * b.u - p3.u) * t2 +
+      (-p0.u + 3 * a.u - 3 * b.u + p3.u) * t3
+    );
+    return clamp(u, 0.05, 0.28);
   }
   return points[points.length - 1].u;
 }
