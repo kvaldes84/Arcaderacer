@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
+import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
+import { WorldRoutePlanningError, WorldRouteSearch } from '../src/world/WorldRouteSearch.js';
+
+const bounds = Object.freeze({ minX: -60000, maxX: 60000, minZ: -60000, maxZ: 60000 });
+const world = generateWorldDescriptor({ seed: 87231, bounds });
+const config = createWorldRoutePlannerConfig({
+  planningCellSizeMeters: 500,
+  routeSampleSpacingMeters: 250,
+  minimumWaterClearanceMeters: 0,
+  minimumLandMask: 0.4,
+  minimumRoadSuitability: 0.01,
+  minimumRegionWeight: 0.12,
+  maximumTerrainSlope: 0.9,
+  maximumSustainedGrade: 0.8,
+  maximumExceptionalGrade: 0.95,
+  maximumExceptionalGradeDistanceMeters: 10000,
+  maximumSearchExpansions: 100000,
+  allowBridges: false
+});
+const search = new WorldRouteSearch(world, config);
+const summary = search.getGridSummary();
+assert.ok(summary.nodeCount > 10000);
+assert.ok(summary.traversableNodeCount > 0);
+assert.equal(summary.planningCellSizeMeters, 500);
+
+const coast = world.regions.find(region => region.id === 'coast');
+const city = world.regions.find(region => region.id === 'city');
+const corridorRequest = {
+  id: 'coast-to-city-test',
+  from: 'coast',
+  to: 'city',
+  start: coast.core,
+  end: city.core,
+  routeIntent: { landformIntent: 'coastal-plain-to-urban-basin', elevationTrend: 'low-and-gently-rolling' },
+  routeSeed: 991
+};
+const corridor = search.planCorridor(corridorRequest);
+assert.equal(corridor.worldId, world.worldId);
+assert.equal(corridor.id, corridorRequest.id);
+assert.equal(corridor.points.length, corridor.search.outputSampleCount);
+assert.ok(corridor.points.length > 2);
+assert.ok(corridor.lengthMeters > Math.hypot(
+  city.core.x - coast.core.x, city.core.z - coast.core.z
+) - 1);
+assert.ok(corridor.points.every(point =>
+  Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z) &&
+  point.slope <= config.maximumTerrainSlope &&
+  point.roadSuitability >= config.minimumRoadSuitability &&
+  point.waterDistanceMeters >= config.minimumWaterClearanceMeters
+));
+assert.ok(corridor.metrics.maximumAbsoluteGrade <= config.maximumExceptionalGrade);
+assert.ok(corridor.metrics.minimumRoadSuitability >= config.minimumRoadSuitability);
+assert.deepEqual(corridor, search.planCorridor(corridorRequest),
+  'same world, config, request and seed reproduce the same sampled corridor');
+
+const coastStart = { x: coast.core.x, z: coast.core.z - coast.footprint.radiusZ * 0.1 };
+const coastEnd = { x: coast.core.x, z: coast.core.z + coast.footprint.radiusZ * 0.1 };
+const coastCore = search.planCorridor({
+  id: 'coast-core-test',
+  from: 'coast',
+  to: 'coast-core-exit',
+  start: coastStart,
+  end: coastEnd,
+  regionId: 'coast',
+  routeSeed: 123
+});
+assert.ok(coastCore.lengthMeters > 8000);
+assert.ok(coastCore.points.every(point => point.regionWeight >= config.minimumRegionWeight),
+  'region-core corridors must remain inside their required region influence');
+
+assert.throws(() => search.planCorridor({
+  id: 'bad-portal', from: 'coast', to: 'city',
+  start: { x: 90000, z: 0 }, end: city.core
+}), /inside the generated world bounds/);
+assert.throws(() => search.planCorridor({
+  id: 'bad-region', from: 'coast', to: 'city',
+  start: coast.core, end: city.core, regionId: 'forest-edge'
+}), /Unknown world core region/);
+assert.throws(() => search.planCorridor({
+  id: 'bad-bridge', from: 'coast', to: 'city',
+  start: coast.core, end: city.core, routeSeed: NaN
+}), /finite number or non-empty string/);
+assert.throws(() => new WorldRouteSearch(world, {
+  ...config, allowBridges: true
+}), /Bridge corridors are not enabled/);
+
+const restrictive = createWorldRoutePlannerConfig({
+  planningCellSizeMeters: 500,
+  routeSampleSpacingMeters: 250,
+  minimumWaterClearanceMeters: 0,
+  minimumLandMask: 0.4,
+  minimumRoadSuitability: 0.01,
+  minimumRegionWeight: 0.12,
+  maximumTerrainSlope: 0.9,
+  maximumSustainedGrade: 0.8,
+  maximumExceptionalGrade: 0.95,
+  maximumExceptionalGradeDistanceMeters: 10000,
+  maximumSearchExpansions: 1,
+  allowBridges: false
+});
+const limited = new WorldRouteSearch(world, restrictive);
+assert.throws(() => limited.planCorridor(corridorRequest), error =>
+  error instanceof WorldRoutePlanningError && error.code === 'SEARCH_BUDGET_EXCEEDED'
+);
+
+console.log('world route corridor search checks passed.');
