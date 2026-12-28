@@ -151,7 +151,7 @@ Road-free visible geography, tile counts, LOD, active object counts, GPU cost an
 - [x] Simplify and resample paths only where continuous field revalidation confirms feasibility.
 - [x] Generate five continuous region-core corridors with deterministic entry/exit portals.
 - [x] Generate all 20 directed connectors and record their intermediate-region intent plus actual sampled elevation, climate, region and road-quality profiles.
-- [x] Reject insufficient Cup core capacity before connector generation; reject any missing/infeasible directed connector rather than returning a partial network.
+- [x] Reject insufficient Cup core capacity before connector generation; attempt all 20 directed transfers, preserve feasible connector alternatives, and reject the network only when the resulting directed graph cannot resolve every ordered region pair.
 - [x] Test full network capacity on an explicit 120 km × 120 km fixture and verify a deliberately undersized fixture is rejected. These are test bounds/resolution only, not production selections.
 - [x] Complete current-head Source validation for network search and capacity behavior.
 - [x] Complete App/game regression and Chromium smoke for the current route-only changes (pending latest documentation/identity-only commit confirmation).
