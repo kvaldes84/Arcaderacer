@@ -195,12 +195,15 @@ export class SnowWeatherSystem {
     this.previousScratch = new THREE.Vector3();
     this.nextScratch = new THREE.Vector3();
     this.cameraPosition = new THREE.Vector3();
+    this.previousCameraPosition = new THREE.Vector3();
     this.cameraQuaternion = new THREE.Quaternion();
+    this.previousCameraQuaternion = new THREE.Quaternion();
     this.inverseCameraQuaternion = new THREE.Quaternion();
     this.fallbackCameraQuaternion = new THREE.Quaternion().setFromAxisAngle(WORLD_UP, Math.PI);
     this.localPosition = new THREE.Vector3();
     this.worldPosition = new THREE.Vector3();
     this.relativeVelocity = new THREE.Vector3();
+    this.cameraVelocityWorld = new THREE.Vector3();
     this.rotationQuaternion = new THREE.Quaternion();
     this.rollAxis = new THREE.Vector3(0, 0, 1);
     this.time = 0;
@@ -281,6 +284,18 @@ export class SnowWeatherSystem {
     this.reset(0);
   }
 
+  resolveCameraPose(distance, motion) {
+    const camera = motion?.camera;
+    if (camera?.position && camera?.quaternion) {
+      this.cameraPosition.copy(camera.position);
+      this.cameraQuaternion.copy(camera.quaternion);
+    } else {
+      const roadPoint = this.sampleRoadPoint(distance, 0, this.pointScratch);
+      this.cameraPosition.set(roadPoint.x, roadPoint.y + 7, roadPoint.z - 15);
+      this.cameraQuaternion.copy(this.fallbackCameraQuaternion);
+    }
+  }
+
   sampleRoadPoint(z, lateral, target) {
     const point = this.getRoadPoint(z, lateral, target);
     if (point !== target) target.set(point.x, point.y, point.z);
@@ -340,6 +355,9 @@ export class SnowWeatherSystem {
       this.flakeVariants[particle.index] = particle.variant;
     });
     this.flakeGeometry.attributes.instanceVariant.needsUpdate = true;
+    this.resolveCameraPose(distance, motion);
+    this.previousCameraPosition.copy(this.cameraPosition);
+    this.previousCameraQuaternion.copy(this.cameraQuaternion);
     this.update(distance, 0, motion);
   }
 
@@ -367,24 +385,19 @@ export class SnowWeatherSystem {
     const lateralVelocity = Number.isFinite(motion?.lateralVelocity) ? motion.lateralVelocity : 0;
     const steer = Number.isFinite(motion?.steer) ? motion.steer : 0;
 
-    const camera = motion?.camera;
-    if (camera?.position && camera?.quaternion) {
-      this.cameraPosition.copy(camera.position);
-      this.cameraQuaternion.copy(camera.quaternion);
-    } else {
-      const roadPoint = this.sampleRoadPoint(distance, 0, this.pointScratch);
-      this.cameraPosition.set(roadPoint.x, roadPoint.y + 7, roadPoint.z - 15);
-      this.cameraQuaternion.copy(this.fallbackCameraQuaternion);
-    }
+    this.resolveCameraPose(distance, motion);
     this.inverseCameraQuaternion.copy(this.cameraQuaternion).invert();
+    this.cameraVelocityWorld.subVectors(this.cameraPosition, this.previousCameraPosition);
+    if (delta > 1e-5) this.cameraVelocityWorld.multiplyScalar(1 / delta);
+    else this.cameraVelocityWorld.set(0, 0, 0);
 
-    // Apparent snow velocity = environmental wind minus vehicle velocity.
-    // Steering-induced lateral motion is supplied by Physics, not simulated here.
+    // World-space snow is advected by wind; camera motion naturally supplies
+    // the opposing vehicle-relative component seen by the player.
     this.relativeVelocity.set(
-      this.direction * windSpeed - lateralVelocity,
+      this.direction * windSpeed,
       0,
-      -forwardSpeed
-    ).applyQuaternion(this.inverseCameraQuaternion);
+      0
+    ).sub(this.cameraVelocityWorld).applyQuaternion(this.inverseCameraQuaternion);
 
     for (const particle of this.groundStates) {
       particle.zOffset -= distanceDelta;
@@ -408,16 +421,30 @@ export class SnowWeatherSystem {
     this.groundMaterial.uniforms.uOpacity.value = .12 + strength * .24;
     this.groundMaterial.uniforms.uGust.value = strength;
 
-    const relativeSpeed = this.relativeVelocity.length();
+    const relativeSpeed = Math.max(this.relativeVelocity.length(), forwardSpeed);
     let variantsChanged = false;
     for (const particle of this.flakeStates) {
-      particle.flutter += delta * (1.1 + strength * 1.8);
+      particle.flutter += delta * (1.1 + strength * 1.8 + Math.abs(steer) * .35);
       const flutterX = Math.sin(particle.flutter) * (.18 + strength * .42);
       const flutterY = Math.cos(particle.flutter * .73) * .12;
-      particle.x += (this.relativeVelocity.x + flutterX + steer * .12) * delta;
-      particle.y += (this.relativeVelocity.y - (1.8 + particle.size * .9) + flutterY) * delta;
-      particle.z += this.relativeVelocity.z * delta;
-      particle.rotation += particle.rotationSpeed * delta * (1 + strength * .45);
+
+      // Convert the previous camera-relative position to world space before
+      // wind advection, then express it in the current camera frame. This
+      // preserves particle world positions through camera yaw and pitch changes.
+      this.localPosition.set(particle.x, particle.y, particle.z);
+      this.worldPosition.copy(this.localPosition)
+        .applyQuaternion(this.previousCameraQuaternion)
+        .add(this.previousCameraPosition);
+      this.worldPosition.x += (this.direction * windSpeed + flutterX + steer * .12) * delta;
+      this.worldPosition.y -= (1.8 + particle.size * .9) * delta;
+      this.worldPosition.y += flutterY * delta;
+      this.localPosition.copy(this.worldPosition)
+        .sub(this.cameraPosition)
+        .applyQuaternion(this.inverseCameraQuaternion);
+      particle.x = this.localPosition.x;
+      particle.y = this.localPosition.y;
+      particle.z = this.localPosition.z;
+      particle.rotation += particle.rotationSpeed * delta * (1 + strength * .45 + Math.abs(steer) * .18);
       if (particle.x < -52 || particle.x > 52 || particle.y < -5 || particle.y > 20 ||
           particle.z > 16 || particle.z < -118) {
         this.respawnFlake(particle);
@@ -443,6 +470,8 @@ export class SnowWeatherSystem {
     this.flakeMesh.instanceMatrix.needsUpdate = true;
     this.flakeGeometry.attributes.instanceOpacity.needsUpdate = true;
     if (variantsChanged) this.flakeGeometry.attributes.instanceVariant.needsUpdate = true;
+    this.previousCameraPosition.copy(this.cameraPosition);
+    this.previousCameraQuaternion.copy(this.cameraQuaternion);
   }
 
   refreshRoadAlignment() {

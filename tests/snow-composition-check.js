@@ -249,13 +249,34 @@ composition.weather.reset(0, { camera: weatherCamera });
 composition.weather.update(0, 1 / 60, {
   speed: 0, lateralVelocity: 0, steer: 0, camera: weatherCamera
 });
-const stationaryFlakes = [...composition.weather.flakePositions];
+const testFlakeIndex = composition.weather.flakeStates.findIndex(particle => particle.variant !== 3);
+const stationaryFlakeMatrix = new THREE.Matrix4();
+composition.weather.flakeMesh.getMatrixAt(testFlakeIndex, stationaryFlakeMatrix);
+const stationaryFlakeScale = Math.hypot(
+  stationaryFlakeMatrix.elements[0], stationaryFlakeMatrix.elements[1], stationaryFlakeMatrix.elements[2]
+);
+const stationaryGroundLateral = composition.weather.groundStates[0].lateral;
 composition.weather.reset(0, { camera: weatherCamera });
 composition.weather.update(0, 1 / 60, {
   speed: 72, lateralVelocity: 4.5, steer: .8, camera: weatherCamera
 });
-assert.notDeepEqual([...composition.weather.flakePositions], stationaryFlakes,
-  'airborne snow motion responds to vehicle speed, lateral velocity, steering and camera pose');
+const movingFlakeMatrix = new THREE.Matrix4();
+composition.weather.flakeMesh.getMatrixAt(testFlakeIndex, movingFlakeMatrix);
+const movingFlakeScale = Math.hypot(
+  movingFlakeMatrix.elements[0], movingFlakeMatrix.elements[1], movingFlakeMatrix.elements[2]
+);
+assert.ok(movingFlakeScale > stationaryFlakeScale,
+  'airborne flakes gain restrained velocity stretch at racing speed');
+assert.notEqual(composition.weather.groundStates[0].lateral, stationaryGroundLateral,
+  'ground drift responds to vehicle lateral velocity and steering');
+weatherCamera.position.x += .5;
+weatherCamera.position.z += 1;
+weatherCamera.lookAt(0, 3, 46);
+composition.weather.update(0, 1 / 60, {
+  speed: 72, lateralVelocity: 4.5, steer: .8, camera: weatherCamera
+});
+assert.ok(composition.weather.relativeVelocity.length() > 10,
+  'camera translation and orientation contribute to apparent vehicle-relative snow motion');
 assert.ok(Number.isFinite(composition.weather.groundMaterial.uniforms.uGust.value),
   'ground-drift shader receives finite gust strength');
 assert.deepEqual(Object.values(composition.layers)
