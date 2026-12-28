@@ -1,6 +1,7 @@
 import { WorldFieldSampler } from './WorldFieldSampler.js';
 import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { deriveWorldSeed, normalizeWorldSeed } from './WorldSeed.js';
+import { validateWorldRoutePlannerConfig } from './WorldRoutePlannerContracts.js';
 import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from './WorldSchema.js';
 
 const WORLD_ROUTE_SEARCH_DATA = new WeakMap();
@@ -477,16 +478,11 @@ function samplePolyline(data, polyline, coreIndex) {
 
 export class WorldRouteSearch {
   constructor(world, config) {
-    if (!config || config.plannerVersion !== 1 ||
-        !Number.isFinite(config.planningCellSizeMeters) ||
-        !Number.isFinite(config.routeSampleSpacingMeters) ||
-        !Number.isInteger(config.maximumSearchExpansions)) {
-      throw new TypeError('WorldRouteSearch requires a validated route-planner configuration.');
-    }
-    if (config.allowBridges) {
+    const validatedConfig = validateWorldRoutePlannerConfig(config);
+    if (validatedConfig.allowBridges) {
       throw new RangeError('Bridge corridors are not enabled until their road structures are implemented and validated.');
     }
-    const grid = createGrid(world, config);
+    const grid = createGrid(world, validatedConfig);
     WORLD_ROUTE_SEARCH_DATA.set(this, grid);
     Object.freeze(this);
   }
