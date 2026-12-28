@@ -18,7 +18,7 @@ The approved direction is a geography-first procedural world framework shared by
 - PR #203: open, draft, unmerged; Coast → Desert implementation rejected by user during live visual verification.
 - Prior corrective branch: fix/coast-desert-true-geographic-turn; do not assume it contains accepted gameplay implementation.
 - Existing procedural-world foundation: RoadFrameSampler, GeographicRegionCatalog, GeographicTransitionCatalog and WorldPlan are present on main. They are a scaffold for continuity, not a global geographic map generator.
-- Recorded baseline CI: App and game validation run 52205827588 — success; Source validation run 52205827600 — success. The browser workflow is a Cup smoke test and does not certify visual geographic continuity.
+- Recorded baseline CI: App and game validation run 52205827588 — success; Source validation run 52205827600 — success. Playwright browser smoke covers title/menu navigation, current Endless transition boundaries, Cup preparation/countdown/results UI and Bump & Jump launches at desktop/mobile viewports. It does not run complete races or certify live geographic visual continuity.
 
 ## Stage 0 — Baseline and scope audit
 ### Inspected
