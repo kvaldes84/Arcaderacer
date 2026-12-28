@@ -9,6 +9,7 @@ const config = createWorldRoutePlannerConfig({
   planningCellSizeMeters: 1000,
   routeSampleSpacingMeters: 500,
   corePortalInsetFraction: 0.55,
+  coreJoinBlendLengthMeters: 500,
   minimumWaterClearanceMeters: 0,
   minimumLandMask: 0.3,
   minimumRoadSuitability: 0.01,
