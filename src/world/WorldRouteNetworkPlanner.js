@@ -146,43 +146,34 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const endlessCycleCandidates = enumerateEndlessCycleCandidates({ world, routeSeed: seed });
   const auditCellSizeMeters = Math.max(100, Math.min(250, validatedConfig.planningCellSizeMeters));
   const joinExclusionMeters = validatedConfig.coreJoinBlendLengthMeters * 2;
-  const rejectedCycleCandidates = [];
-  let connectorsByPair = null;
-  let selectedCycle = null;
+  const connectorsByPair = {};
+  const connectorFailures = [];
 
-  for (const cycleCandidate of endlessCycleCandidates) {
-    const candidateConnectors = {};
-    const candidateFailures = [];
-    let cycleExpandedNodes = 0;
-    let cycleRejectedTopologyAttempts = 0;
-    const cycleKey = cycleCandidate.order.join('>');
-    for (let index = 0; index < cycleCandidate.order.length; index++) {
-      const from = cycleCandidate.order[index];
-      const to = cycleCandidate.order[(index + 1) % cycleCandidate.order.length];
-      const connection = getWorldGeographicConnection(from, to);
+  // Connector corridors are route alternatives. They are validated against the
+  // five persistent core roads, but not against every inactive alternative.
+  // Active Endless cycles are audited as complete assembled routes; Cup uses
+  // only the two transfer corridors selected for its deterministic event.
+  for (const from of WORLD_REGION_IDS) {
+    for (const to of WORLD_REGION_IDS) {
+      if (from === to) continue;
       const pairId = from + '>' + to;
+      const connection = getWorldGeographicConnection(from, to);
       if (!connection) {
-        candidateFailures.push({
-          stage: 'connector',
+        connectorFailures.push(Object.freeze({
           id: pairId,
           code: 'MISSING_GEOGRAPHIC_EDGE',
-          message: 'The candidate Endless cycle contains a missing directed geographic edge.',
-          details: {}
-        });
-        break;
+          message: 'The directed geographic graph does not contain this region transfer.'
+        }));
+        continue;
       }
       const start = coreCorridors[from].exitPortal;
       const end = coreCorridors[to].entryPortal;
       const connectorBaseSeed = deriveWorldSeed(
         seed,
-        'route.endless-cycle-connector',
-        cycleKey,
+        'route.directed-connector',
         from,
         to
       );
-      const topologyAttempts = [];
-      let corridor = null;
-      let topologyRejectedExpandedNodes = 0;
       const existingRoutePaths = Object.entries(coreCorridors).map(([regionId, core]) => ({
         id: 'core:' + regionId,
         points: core.corridor.points,
@@ -201,14 +192,13 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           }
         } : {})
       }));
-      existingRoutePaths.push(...Object.entries(candidateConnectors).map(([id, selected]) => ({
-        id: 'connector:' + id,
-        points: selected.points
-      })));
-      const connectorAvoidanceIndex = createWorldRouteAvoidanceIndex(existingRoutePaths, {
+      const avoidanceIndex = createWorldRouteAvoidanceIndex(existingRoutePaths, {
         cellSizeMeters: auditCellSizeMeters,
         minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
       });
+      const topologyAttempts = [];
+      let corridor = null;
+      let topologyRejectedExpandedNodes = 0;
       for (let attempt = 0; attempt < 8; attempt++) {
         const routeSeed = (connectorBaseSeed + attempt) >>> 0;
         try {
@@ -222,7 +212,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             endTangent: corridorEndpointTangent(coreCorridors[to].corridor, false),
             routeIntent: connection,
             intermediateRegions: connection.via,
-            avoidanceIndex: connectorAvoidanceIndex,
+            avoidanceIndex,
             routeSeed
           });
           const selfAudit = measureWorldRouteSelfIntersections(candidate.points, {
@@ -247,24 +237,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             );
             if (audit.conflictCount > 0) coreConflicts.push(Object.freeze({ coreId, audit }));
           }
-          const connectorConflicts = [];
-          for (const [existingPairId, existing] of Object.entries(candidateConnectors)) {
-            const audit = measureWorldRoutePolylineIntersections(
-              candidate.points,
-              existing.points,
-              {
-                cellSizeMeters: auditCellSizeMeters,
-                minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters,
-                maximumExamples: 5
-              }
-            );
-            if (audit.conflictCount > 0) {
-              connectorConflicts.push(Object.freeze({ pairId: existingPairId, audit }));
-            }
-          }
-          if (selfAudit.conflictCount === 0 &&
-              coreConflicts.length === 0 &&
-              connectorConflicts.length === 0) {
+          if (selfAudit.conflictCount === 0 && coreConflicts.length === 0) {
             corridor = Object.freeze({
               ...candidate,
               search: Object.freeze({
@@ -283,12 +256,9 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             routeSeed,
             code: selfAudit.conflictCount > 0
               ? 'CONNECTOR_SELF_INTERSECTION'
-              : coreConflicts.length > 0
-                ? 'CONNECTOR_CROSSES_CORE'
-                : 'CONNECTOR_CROSSES_SELECTED_CONNECTOR',
+              : 'CONNECTOR_CROSSES_CORE',
             selfAudit,
             coreConflicts: Object.freeze(coreConflicts),
-            connectorConflicts: Object.freeze(connectorConflicts),
             expandedNodes: candidate.search.totalExpandedNodes
           }));
         } catch (error) {
@@ -307,86 +277,86 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           if (error.code === 'NO_FEASIBLE_CORRIDOR' || error.code === 'SEARCH_BUDGET_EXCEEDED') break;
         }
       }
-      cycleExpandedNodes += corridor?.search.totalExpandedNodes || topologyRejectedExpandedNodes;
-      cycleRejectedTopologyAttempts += topologyAttempts.length;
       if (!corridor) {
-        candidateFailures.push({
-          stage: 'connector',
+        connectorFailures.push(Object.freeze({
           id: pairId,
-          code: 'CYCLE_CONNECTOR_REJECTED',
-          message: 'No deterministic connector alternative fit the selected cycle without crossing an existing core or selected connector.',
-          details: {
-            pairId,
-            attempts: Object.freeze(topologyAttempts),
-            topologyRejectedExpandedNodes
-          }
-        });
-        break;
+          code: 'DIRECTED_CONNECTOR_REJECTED',
+          message: 'No deterministic corridor alternative connected these core portals while satisfying geographic and road-clearance constraints.',
+          attempts: Object.freeze(topologyAttempts),
+          topologyRejectedExpandedNodes
+        }));
+        continue;
       }
-      candidateConnectors[pairId] = Object.freeze({
+      connectorsByPair[pairId] = Object.freeze({
         ...corridor,
         from,
         to,
         routeIntent: connection
       });
     }
-
-    if (candidateFailures.length === 0 &&
-        Object.keys(candidateConnectors).length === cycleCandidate.order.length) {
-      connectorsByPair = candidateConnectors;
-      selectedCycle = cycleCandidate;
-      break;
-    }
-    rejectedCycleCandidates.push(Object.freeze({
-      order: cycleCandidate.order,
-      failures: freezeFailures(candidateFailures),
-      expandedNodes: cycleExpandedNodes,
-      rejectedTopologyAttempts: cycleRejectedTopologyAttempts
-    }));
-  }
-
-  if (!connectorsByPair || !selectedCycle) {
-    throw new WorldRoutePlanningError('NO_FEASIBLE_ENDLESS_CYCLE',
-      'No candidate five-region cycle could be connected by a non-intersecting set of geographically feasible corridors.',
-      { rejectedCycleCandidates: Object.freeze(rejectedCycleCandidates) });
   }
 
   const routePathsByPair = {};
-  const selectedOrder = selectedCycle.order;
-  for (const from of selectedOrder) {
-    for (const to of selectedOrder) {
+  for (const from of WORLD_REGION_IDS) {
+    for (const to of WORLD_REGION_IDS) {
       if (from === to) continue;
-      const sections = [];
-      const intermediateRegions = [];
-      let currentIndex = selectedOrder.indexOf(from);
-      let currentRegion = from;
-      let routeLengthMeters = 0;
-      while (true) {
-        const nextRegion = selectedOrder[(currentIndex + 1) % selectedOrder.length];
-        const connectorId = currentRegion + '>' + nextRegion;
-        const connector = connectorsByPair[connectorId];
-        if (!connector) {
-          throw new WorldRoutePlanningError('INCOMPLETE_CYCLE_PATH',
-            'A selected cycle is missing a directed connector required by its composed region path.',
-            { from, to, connectorId, selectedOrder });
+      const queue = [from];
+      const previousRegion = new Map([[from, null]]);
+      while (queue.length && !previousRegion.has(to)) {
+        const current = queue.shift();
+        for (const next of WORLD_REGION_IDS) {
+          const pairId = current + '>' + next;
+          if (current === next || !connectorsByPair[pairId] || previousRegion.has(next)) continue;
+          previousRegion.set(next, current);
+          queue.push(next);
         }
-        sections.push('connector:' + connectorId);
+      }
+      if (!previousRegion.has(to)) continue;
+      const regionPath = [];
+      let cursor = to;
+      while (cursor !== from) {
+        regionPath.push(cursor);
+        cursor = previousRegion.get(cursor);
+      }
+      regionPath.reverse();
+      const sectionIds = [];
+      const intermediateRegions = [];
+      let routeLengthMeters = 0;
+      let current = from;
+      for (let index = 0; index < regionPath.length; index++) {
+        const next = regionPath[index];
+        const pairId = current + '>' + next;
+        const connector = connectorsByPair[pairId];
+        sectionIds.push('connector:' + pairId);
         routeLengthMeters += connector.roadLengthMeters;
-        if (nextRegion === to) break;
-        sections.push('core:' + nextRegion);
-        intermediateRegions.push(nextRegion);
-        routeLengthMeters += coreCorridors[nextRegion].corridor.roadLengthMeters;
-        currentRegion = nextRegion;
-        currentIndex = (currentIndex + 1) % selectedOrder.length;
+        if (next !== to) {
+          sectionIds.push('core:' + next);
+          intermediateRegions.push(next);
+          routeLengthMeters += coreCorridors[next].corridor.roadLengthMeters;
+        }
+        current = next;
       }
       routePathsByPair[from + '>' + to] = Object.freeze({
         from,
         to,
-        sectionIds: Object.freeze(sections),
+        sectionIds: Object.freeze(sectionIds),
         intermediateRegions: Object.freeze(intermediateRegions),
         routeLengthMeters
       });
     }
+  }
+
+  const missingTransfers = WORLD_REGION_IDS.flatMap(from =>
+    WORLD_REGION_IDS.filter(to => to !== from && !routePathsByPair[from + '>' + to])
+      .map(to => from + '>' + to)
+  );
+  if (missingTransfers.length) {
+    throw new WorldRoutePlanningError('INCOMPLETE_DIRECTED_ROUTE_GRAPH',
+      'The generated directed corridor graph cannot connect every ordered pair of required environment cores.',
+      {
+        missingTransfers: Object.freeze(missingTransfers),
+        connectorFailures: Object.freeze(connectorFailures)
+      });
   }
 
   const connectorLengthsByPair = Object.fromEntries(Object.entries(connectorsByPair).map(([id, corridor]) => [
@@ -408,9 +378,6 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   ];
   const totalSearchExpandedNodes = allCorridors.reduce(
     (sum, corridor) => sum + corridor.search.totalExpandedNodes, 0
-  );
-  const rejectedCycleSearchExpandedNodes = rejectedCycleCandidates.reduce(
-    (sum, candidate) => sum + candidate.expandedNodes, 0
   );
   const maximumGradePenaltyExponent = Math.max(
     ...allCorridors.map(corridor => corridor.search.gradePenaltyExponent)
@@ -440,16 +407,15 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
     routeSeed: seed,
     coreCorridors: Object.freeze(coreCorridors),
     connectorsByPair: Object.freeze(connectorsByPair),
-    canonicalRegionOrder: Object.freeze([...selectedCycle.order]),
     routePathsByPair: Object.freeze(routePathsByPair),
-    endlessCycleCandidates: Object.freeze([selectedCycle]),
-    rejectedCycleCandidates: Object.freeze(rejectedCycleCandidates),
+    endlessCycleCandidates,
+    connectorFailures: Object.freeze(connectorFailures),
     capacityReport,
     summary: Object.freeze({
       coreCorridorCount: WORLD_REGION_IDS.length,
       directedConnectorCount: Object.keys(connectorsByPair).length,
       logicalDirectedPairCount: Object.keys(routePathsByPair).length,
-      selectedCycleOrder: Object.freeze([...selectedCycle.order]),
+      failedDirectedConnectorCount: connectorFailures.length,
       totalCoreLengthMeters,
       totalDirectedConnectorLengthMeters: totalConnectorLengthMeters,
       requiredCupCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
@@ -459,11 +425,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       coreJoinBlendAllowanceMeters: validatedConfig.coreJoinBlendLengthMeters * 2 *
         Math.sqrt(1 + validatedConfig.maximumExceptionalGrade * validatedConfig.maximumExceptionalGrade),
       endlessCycleCandidateCount: endlessCycleCandidates.length,
-      rejectedCycleCandidateCount: rejectedCycleCandidates.length,
       totalSearchExpandedNodes,
-      selectedRouteSearchExpandedNodes: totalSearchExpandedNodes,
-      rejectedCycleSearchExpandedNodes,
-      totalRoutePlanningExpandedNodes: totalSearchExpandedNodes + rejectedCycleSearchExpandedNodes,
+      totalRoutePlanningExpandedNodes: totalSearchExpandedNodes,
       maximumGradePenaltyExponent,
       maximumRoadGrade,
       maximumExceptionalGradeRunMeters,
