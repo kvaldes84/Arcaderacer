@@ -1,0 +1,214 @@
+import * as THREE from '../vendor/three.module.js';
+
+const STREAK_COUNT = 88;
+const FLAKE_COUNT = 180;
+const PROFILE_CYCLE = 560 * 5;
+
+const hash = value => {
+  let x = Math.imul(value | 0, 0x45d9f3b);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+};
+
+function makeStreakTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 16;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(32, 8, 1, 32, 8, 31);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.72)');
+  gradient.addColorStop(.45, 'rgba(255,255,255,0.34)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 16);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * Bounded, deterministic wind presentation for the Snow environment.
+ * All particles are recycled; no per-frame scene objects are allocated.
+ */
+export class SnowWeatherSystem {
+  constructor(parent, getRoadPoint, getProfile) {
+    if (!parent || typeof getRoadPoint !== 'function' || typeof getProfile !== 'function') {
+      throw new TypeError('SnowWeatherSystem requires a parent, road resolver and profile resolver');
+    }
+    this.parent = parent;
+    this.getRoadPoint = getRoadPoint;
+    this.getProfile = getProfile;
+    this.group = new THREE.Group();
+    this.group.name = 'snow-gust-weather';
+    parent.add(this.group);
+    this.dummy = new THREE.Object3D();
+    this.time = 0;
+    this.distance = 0;
+    this.origin = 0;
+    this.previousDistance = 0;
+    this.direction = 1;
+    this.gust = 0;
+
+    this.streakTexture = makeStreakTexture();
+    this.streakGeometry = new THREE.PlaneGeometry(1, 1);
+    this.streakGeometry.rotateX(-Math.PI / 2);
+    this.streakMaterial = new THREE.MeshBasicMaterial({
+      color: 0xf1f7fb,
+      map: this.streakTexture,
+      transparent: true,
+      opacity: .28,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this.streakMesh = new THREE.InstancedMesh(this.streakGeometry, this.streakMaterial, STREAK_COUNT);
+    this.streakMesh.name = 'snow-ground-blow-streaks';
+    this.streakMesh.frustumCulled = false;
+    this.streakMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.streakMesh);
+    this.streaks = Array.from({ length: STREAK_COUNT }, (_, index) => ({
+      index,
+      zOffset: 30 + hash(index * 17 + 3) * 540,
+      lateral: 0,
+      length: 2.2 + hash(index * 23 + 7) * 5.2,
+      thickness: .12 + hash(index * 31 + 11) * .24,
+      generation: 0
+    }));
+
+    this.flakePositions = new Float32Array(FLAKE_COUNT * 3);
+    this.flakeGeometry = new THREE.BufferGeometry();
+    this.flakeGeometry.setAttribute('position', new THREE.BufferAttribute(this.flakePositions, 3));
+    this.flakeMaterial = new THREE.PointsMaterial({
+      color: 0xf5f9ff,
+      size: .34,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: .32,
+      depthWrite: false
+    });
+    this.flakes = new THREE.Points(this.flakeGeometry, this.flakeMaterial);
+    this.flakes.name = 'snow-airborne-fine-particles';
+    this.flakes.frustumCulled = false;
+    this.group.add(this.flakes);
+    this.flakeStates = Array.from({ length: FLAKE_COUNT }, (_, index) => ({
+      index,
+      zOffset: 25 + hash(index * 41 + 13) * 620,
+      lateral: 0,
+      height: .45 + hash(index * 47 + 19) * 9.5,
+      drift: .65 + hash(index * 53 + 29) * .9,
+      generation: 0
+    }));
+    this.reset(0);
+  }
+
+  reset(distance = 0) {
+    this.distance = distance;
+    this.previousDistance = distance;
+    this.origin = distance;
+    this.time = 0;
+    this.streaks.forEach(particle => {
+      particle.zOffset = 24 + hash(particle.index * 17 + Math.floor(distance) + 3) * 520;
+      particle.generation = 0;
+    });
+    this.flakeStates.forEach(particle => {
+      particle.zOffset = 28 + hash(particle.index * 41 + Math.floor(distance) + 13) * 610;
+      particle.generation = 0;
+    });
+    this.update(distance, 0);
+  }
+
+  respawnStreak(particle, distance) {
+    particle.generation++;
+    const seed = particle.index * 65537 + particle.generation * 7919 + Math.floor(this.origin);
+    particle.zOffset = 90 + hash(seed + 3) * 540;
+    particle.lateral = -this.direction * (14 + hash(seed + 7) * 10);
+    particle.length = 2.2 + hash(seed + 11) * 5.2;
+    particle.thickness = .12 + hash(seed + 13) * .24;
+  }
+
+  respawnFlake(particle) {
+    particle.generation++;
+    const seed = particle.index * 104729 + particle.generation * 7919 + Math.floor(this.origin);
+    particle.zOffset = 35 + hash(seed + 3) * 610;
+    particle.lateral = -this.direction * (18 + hash(seed + 7) * 34);
+    particle.height = .4 + hash(seed + 11) * 10;
+    particle.drift = .65 + hash(seed + 13) * 1.1;
+  }
+
+  update(distance, deltaSeconds = 1 / 60) {
+    const delta = THREE.MathUtils.clamp(Number.isFinite(deltaSeconds) ? deltaSeconds : 0, 0, .05);
+    const backwards = distance < this.previousDistance;
+    if (backwards) this.reset(distance);
+    const distanceDelta = Math.max(0, distance - this.previousDistance);
+    this.previousDistance = distance;
+    this.distance = distance;
+    this.time += delta;
+
+    const profile = this.getProfile(distance);
+    const exposure = THREE.MathUtils.clamp(profile.windExposure ?? .5, .15, 1);
+    const cycle = Math.floor(Math.max(0, distance - this.origin) / PROFILE_CYCLE);
+    this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
+    const primary = Math.max(0, Math.sin(this.time * .58 + distance * .00125 + .9));
+    const secondary = Math.max(0, Math.sin(this.time * .31 + distance * .00057 + 2.1));
+    const gust = .16 + .84 * Math.pow(primary, 2.6) * (.78 + .22 * secondary);
+    this.gust = gust;
+    const strength = exposure * gust;
+    const windSpeed = 2.2 + 13.5 * strength;
+
+    for (const particle of this.streaks) {
+      particle.zOffset -= distanceDelta;
+      particle.lateral += this.direction * windSpeed * delta;
+      if (particle.zOffset < -22 || this.direction * particle.lateral > 23) {
+        this.respawnStreak(particle, distance);
+      }
+      const z = distance + particle.zOffset;
+      const point = this.getRoadPoint(z, particle.lateral);
+      const previous = this.getRoadPoint(z - 2);
+      const next = this.getRoadPoint(z + 2);
+      const roadYaw = Math.atan2(next.x - previous.x, next.z - previous.z);
+      const visible = hash(particle.index * 193 + particle.generation * 17 + 5) < .22 + strength * .78;
+      this.dummy.position.set(point.x, point.y + .10 + strength * .28, point.z);
+      this.dummy.rotation.set(-Math.PI / 2, roadYaw, 0);
+      this.dummy.scale.set(
+        visible ? particle.length * (.48 + strength * .78) : .001,
+        visible ? particle.thickness * (.65 + strength * .75) : .001,
+        1
+      );
+      this.dummy.updateMatrix();
+      this.streakMesh.setMatrixAt(particle.index, this.dummy.matrix);
+    }
+    this.streakMesh.instanceMatrix.needsUpdate = true;
+    this.streakMaterial.opacity = .12 + strength * .28;
+
+    for (const particle of this.flakeStates) {
+      particle.zOffset -= distanceDelta * .72;
+      particle.lateral += this.direction * windSpeed * particle.drift * delta;
+      particle.height += (Math.sin(this.time * 1.7 + particle.index) * .08 + strength * .12) * delta;
+      if (particle.zOffset < -24 || this.direction * particle.lateral > 54) {
+        this.respawnFlake(particle);
+      }
+      const point = this.getRoadPoint(distance + particle.zOffset, particle.lateral);
+      const offset = particle.index * 3;
+      this.flakePositions[offset] = point.x;
+      this.flakePositions[offset + 1] = point.y + particle.height;
+      this.flakePositions[offset + 2] = point.z;
+    }
+    this.flakeGeometry.attributes.position.needsUpdate = true;
+    this.flakeMaterial.opacity = .12 + strength * .32;
+    this.flakeMaterial.size = .22 + strength * .22;
+  }
+
+  refreshRoadAlignment() {
+    this.update(this.distance, 0);
+  }
+
+  dispose() {
+    this.parent.remove(this.group);
+    this.group.remove(this.streakMesh, this.flakes);
+    this.streakMesh.dispose();
+    this.streakGeometry.dispose();
+    this.streakMaterial.dispose();
+    this.streakTexture.dispose();
+    this.flakeGeometry.dispose();
+    this.flakeMaterial.dispose();
+  }
+}
