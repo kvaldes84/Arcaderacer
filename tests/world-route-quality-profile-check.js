@@ -68,13 +68,13 @@ try {
       conflictCount: attempt.selfAudit.conflictCount,
       examples: attempt.selfAudit.examples
     } : null,
-    candidateGeometry: attempt.candidate ? {
-      pointCount: attempt.candidate.points?.length ?? null,
-      roadLengthMeters: attempt.candidate.roadLengthMeters ?? null,
-      maximumCurvaturePerMeter: attempt.candidate.metrics?.maximumCurvature ?? null,
-      maximumAbsoluteGrade: attempt.candidate.metrics?.maximumAbsoluteGrade ?? null,
-      maximumGradeChangePer100m: attempt.candidate.metrics?.maximumGradeChangePer100m ?? null,
-      viaIntentAffinity: attempt.candidate.search?.viaIntentAffinity ?? null
+    candidateGeometry: attempt.candidateGeometry ? {
+      pointCount: attempt.candidateGeometry.pointCount ?? null,
+      roadLengthMeters: attempt.candidateGeometry.roadLengthMeters ?? null,
+      maximumCurvaturePerMeter: attempt.candidateGeometry.maximumCurvaturePerMeter ?? null,
+      maximumAbsoluteGrade: attempt.candidateGeometry.maximumAbsoluteGrade ?? null,
+      maximumGradeChangePer100m: attempt.candidateGeometry.maximumGradeChangePer100m ?? null,
+      viaIntentAffinity: attempt.candidateGeometry.viaIntentAffinity ?? null
     } : null,
     coreConflicts: (attempt.coreConflicts || []).map(item => ({
       coreId: item.coreId,
