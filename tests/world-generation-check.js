@@ -80,6 +80,10 @@ const coastPoint = world.coastline.points[Math.floor(world.coastline.points.leng
 const oceanPoint = { x: coastPoint.x - worldWidth * 0.05, z: coastPoint.z };
 assert.ok(sampler.sample(oceanPoint.x, oceanPoint.z, {}).landMask < 0.5, 'ocean lies west of the coastline');
 assert.ok(sampler.sample(coastPoint.x + worldWidth * 0.08, coastPoint.z, {}).landMask > 0.9, 'land lies east of the coastline');
+const shorelineU = coastPoint.u;
+const shorelineX = bounds.minX + shorelineU * worldWidth;
+assert.ok(Math.abs(sampler.sampleElevation(shorelineX, coastPoint.z)) < 1e-9, 'shoreline elevation is continuous at sea level');
+assert.ok(sampler.sampleElevation(shorelineX - 1, coastPoint.z) < sampler.sampleElevation(shorelineX + 1, coastPoint.z), 'terrain elevation transitions continuously from ocean to land');
 
 const river = world.rivers[0];
 assert.ok(sampler.sampleElevation(river.points[0].x, river.points[0].z) >
