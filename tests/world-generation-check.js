@@ -115,7 +115,7 @@ for (let i = 0; i < WORLD_REGION_IDS.length; i++) {
 const address = getMacroCellAddress(-19800, -24700, bounds, 256);
 assert.equal(getMacroCellKey(address), '0:1');
 assert.deepEqual(getMacroCellBounds(address, bounds, 256), {
-  minX: -20000, maxX: -19744, minZ: -25000, maxZ: -24744, width: 256, height: 256
+  minX: -20000, maxX: -19744, minZ: -24744, maxZ: -24488, width: 256, height: 256
 });
 assert.equal(getMacroCellBounds({ column: 999, row: 999 }, bounds, 256), null);
 assert.deepEqual(getMacroCellAddress(-20001, -25001, bounds, 256), { column: -1, row: -1 });
