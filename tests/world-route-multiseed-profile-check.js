@@ -112,6 +112,11 @@ for (const testCase of cases) {
       seam: loop.seam,
       intersectionAudit,
       portalHeadingAudit,
+      connectorViaIntentAffinity: Object.fromEntries(
+        Object.entries(network.connectorsByPair).map(([id, corridor]) =>
+          [id, corridor.search.viaIntentAffinity]
+        )
+      ),
       minimumRoadSuitability: loop.metrics.minimumRoadSuitability,
       minimumWaterClearanceMeters: loop.metrics.minimumWaterClearanceMeters,
       maximumGradeChangePer100m: loop.metrics.maximumGradeChangePer100m,
