@@ -86,7 +86,7 @@ function createHermiteBlend(previous, previousStation, next, nextStation, blendD
     }
     try {
       const result = search.validatePolyline(curve, {
-        sampleSpacingMeters: config.frameSampleSpacingMeters
+        sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
       });
       accepted.push({
         result,
@@ -252,7 +252,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
 
   const rawStations = cumulativeStations(rawPoints);
   const validatedLoop = search.validatePolyline(rawPoints, {
-    sampleSpacingMeters: config.frameSampleSpacingMeters
+    sampleSpacingMeters: config.frameSampleSpacingMeters * 0.5
   });
   const alignedLoop = fitWorldRoadVerticalAlignment(validatedLoop.points, {
     maximumSustainedGrade: config.maximumSustainedGrade,
