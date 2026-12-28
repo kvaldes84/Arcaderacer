@@ -22,6 +22,12 @@ assert.equal(plan.getTransitionAt(end).progress, 1);
 assert.equal(plan.getTransitionAt(end + 0.01).active, false);
 assert.equal(plan.getTransitionAt(0).dominantEnvironment, 'coast');
 assert.equal(plan.getTransitionAt(-100).dominantEnvironment, 'coast');
+assert.equal(plan.getRouteOffsetAt(0), 0);
+assert.equal(plan.getRouteOffsetAt(start), 0);
+assert.ok(Math.abs(plan.getRouteOffsetAt(boundary) - 90) < 1e-9);
+assert.ok(Math.abs(plan.getRouteOffsetAt(end) - 180) < 1e-9);
+assert.ok(Math.abs(plan.getRouteOffsetAt(DEFAULT_WORLD_ENVIRONMENT_SPAN * 5 + 2414) - 0) < 1e-9);
+assert.ok(Math.abs(plan.getElevationOffsetAt(boundary) - 15) < 1e-9);
 for (const item of listGeographicTransitionProfiles()) {
   assert.ok(item.lengthMeters < DEFAULT_WORLD_ENVIRONMENT_SPAN);
   assert.equal(item.regions[0].start, 0);

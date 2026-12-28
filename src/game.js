@@ -26,6 +26,7 @@ import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
 import { activateRoadPatternPath, clearRoadPatternPath } from './road/RoadPatternPath.js';
+import { WorldPlan } from './world/WorldPlan.js';
 import { ROAD_ENVIRONMENT_EXPERIENCES } from './road/RoadExperienceCatalog.js';
 import { consumeModeIntro, FirstMileTutorial } from './ui/GameplayGuidance.js';
 
@@ -1198,13 +1199,20 @@ export class Game {
     // engine blends the adjacent environment profiles across each boundary.
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
+    this.worldPlan = new WorldPlan({
+      seed,
+      environmentOrder: CONFIG.ENVIRONMENTS.map(environment => environment.prop),
+      environmentSpan
+    });
     activateRoadPatternPath({
       seed,
       environmentSpan,
       transitionDistance: 640,
       environmentAt: distance => Math.floor(Math.max(0, distance) / environmentSpan) %
         CONFIG.ENVIRONMENTS.length,
-      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES
+      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES,
+      routeOffsetAt: distance => this.worldPlan.getRouteOffsetAt(distance),
+      elevationOffsetAt: distance => this.worldPlan.getElevationOffsetAt(distance)
     });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();

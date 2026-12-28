@@ -55,6 +55,8 @@ Execution audit:
 
 ## Stage 3 — First complete geographic journey
 
+Implementation audit established the initial route model: route station remains the simulation coordinate, while the route-frame API exposes world position and orientation. The first Coast → Desert route intent uses a smooth 180 m inland sweep and 30 m elevation rise, with an equal return offset reserved for Snow → Coast so the five-environment cycle closes without unbounded lateral drift. Other transitions remain neutral until their geographic journeys are implemented.
+
 Coast → Desert vertical slice. Must include a world-anchored coastline, route intent that moves inland, continuous terrain/ground/vegetation/geology fields, persistent distant landmarks and bounded streaming. Stop for live visual verification after the complete journey is playable.
 
 ## Stage 4 — Expand directed journeys

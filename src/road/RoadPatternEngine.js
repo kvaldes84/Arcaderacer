@@ -57,7 +57,9 @@ export class RoadPatternEngine {
     environmentAt = null,
     environmentSpan = ROAD_PATTERN_ENVIRONMENT_SPAN,
     transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND,
-    experienceProfiles = {}
+    experienceProfiles = {},
+    routeOffsetAt = null,
+    elevationOffsetAt = null
   } = {}) {
     if (!Number.isFinite(seed)) throw new TypeError('Road pattern seed must be finite.');
     if (environmentAt !== null && typeof environmentAt !== 'function') {
@@ -73,6 +75,10 @@ export class RoadPatternEngine {
       throw new TypeError('experienceProfiles must be an environment-to-profile map.');
     }
     this.experienceProfiles = { ...experienceProfiles };
+    if (routeOffsetAt !== null && typeof routeOffsetAt !== 'function') throw new TypeError('routeOffsetAt must be a function when supplied.');
+    if (elevationOffsetAt !== null && typeof elevationOffsetAt !== 'function') throw new TypeError('elevationOffsetAt must be a function when supplied.');
+    this.routeOffsetAt = routeOffsetAt;
+    this.elevationOffsetAt = elevationOffsetAt;
     this.capacity = 1024;
     this.count = 1;
     this.x = new Float64Array(this.capacity);
@@ -330,8 +336,8 @@ export class RoadPatternEngine {
     return out;
   }
 
-  sampleX(distance) { return this.sampleArray('x', distance); }
-  sampleY(distance) { return this.sampleArray('y', distance); }
+  sampleX(distance) { return this.sampleArray('x', distance) + (this.routeOffsetAt ? this.routeOffsetAt(Math.max(0, distance)) : 0); }
+  sampleY(distance) { return this.sampleArray('y', distance) + (this.elevationOffsetAt ? this.elevationOffsetAt(Math.max(0, distance)) : 0); }
   sampleHeading(distance) { return this.sampleArray('heading', distance); }
   sampleGrade(distance) { return this.sampleArray('grade', distance); }
   sampleCurvature(distance) { return this.sampleArray('curvature', distance); }
