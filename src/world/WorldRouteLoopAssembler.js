@@ -367,7 +367,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
     const nextRegionId = order[(i + 1) % order.length];
     const pairId = regionId + '>' + nextRegionId;
     const core = network.coreCorridors[regionId].corridor;
-    const connector = network.connectorsByPair[pairId];
+    const connector = network.endlessConnectorsByPair[pairId];
     const nextCore = network.coreCorridors[nextRegionId].corridor;
     const coreLength = core.lengthMeters;
     const connectorLength = connector.lengthMeters;
@@ -603,7 +603,7 @@ function assembleCandidate({ world, config, network, search, candidate, routeSee
 
 export function assembleWorldEndlessLoop({ world, config, network, routeSeed } = {}) {
   if (!network || network.worldId !== world?.worldId ||
-      !network.coreCorridors || !network.connectorsByPair ||
+      !network.coreCorridors || !network.endlessConnectorsByPair ||
       !Array.isArray(network.endlessCycleCandidates)) {
     throw new TypeError('Endless loop assembly requires a complete route network for the supplied world.');
   }
