@@ -41,6 +41,20 @@ function coreIntent(regionId) {
   return Object.freeze({ landformIntent: intents[regionId] });
 }
 
+function createPreBlendCapacityReport(config, coreLengthsByRegion, connectorLengthsByPair = undefined) {
+  const joinBlendAllowanceMeters = config.coreJoinBlendLengthMeters * 2;
+  const report = createRouteCapacityReport({
+    requiredCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters + joinBlendAllowanceMeters,
+    coreLengthsByRegion,
+    connectorLengthsByPair
+  });
+  return Object.freeze({
+    ...report,
+    requiredGameplayCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters,
+    joinBlendAllowanceMeters
+  });
+}
+
 function freezeFailures(failures) {
   return Object.freeze(failures.map(item => Object.freeze({
     stage: item.stage,
@@ -104,10 +118,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const coreLengthsByRegion = Object.fromEntries(WORLD_REGION_IDS.map(id => [
     id, coreCorridors[id].corridor.roadLengthMeters
   ]));
-  const coreCapacityReport = createRouteCapacityReport({
-    requiredCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
-    coreLengthsByRegion
-  });
+  const coreCapacityReport = createPreBlendCapacityReport(validatedConfig, coreLengthsByRegion);
   if (!coreCapacityReport.accepted) {
     throw new WorldRoutePlanningError('CUP_CORE_CAPACITY_REJECTED',
       'The generated world cannot host the full active Cup heat distance in every required environment core.',
@@ -164,11 +175,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
   const connectorLengthsByPair = Object.fromEntries(Object.entries(connectorsByPair).map(([id, corridor]) => [
     id, corridor.roadLengthMeters
   ]));
-  const capacityReport = createRouteCapacityReport({
-    requiredCoreLengthMeters: validatedConfig.heatRequirement.requiredCoreLengthMeters,
-    coreLengthsByRegion,
-    connectorLengthsByPair
-  });
+  const capacityReport = createPreBlendCapacityReport(validatedConfig, coreLengthsByRegion, connectorLengthsByPair);
   if (!capacityReport.accepted) {
     throw new WorldRoutePlanningError('CUP_CORE_CAPACITY_REJECTED',
       'The generated world cannot host the full active Cup heat distance in every required environment core.',
@@ -222,6 +229,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
       totalCoreLengthMeters,
       totalDirectedConnectorLengthMeters: totalConnectorLengthMeters,
       requiredCupCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters,
+      requiredPreBlendCoreLengthMeters: config.heatRequirement.requiredCoreLengthMeters + validatedConfig.coreJoinBlendLengthMeters * 2,
+      coreJoinBlendAllowanceMeters: validatedConfig.coreJoinBlendLengthMeters * 2,
       endlessCycleCandidateCount: endlessCycleCandidates.length,
       totalSearchExpandedNodes,
       maximumGradePenaltyExponent,
