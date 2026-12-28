@@ -442,9 +442,9 @@ function simplifyPath(data, indices, coreIndex) {
   }));
   const simplified = [raw[0]];
   let anchor = 0;
-  const maximumShortcutNodeSpan = Math.max(2, Math.ceil(
-    (data.config.planningCellSizeMeters * 12) / data.config.planningCellSizeMeters
-  ));
+  // Long-range line-of-sight shortcuts can erase necessary mountain switchbacks.
+  // Keep simplification local; vertical feasibility is evaluated within this span.
+  const maximumShortcutNodeSpan = 12;
   while (anchor < raw.length - 1) {
     let candidate = Math.min(raw.length - 1, anchor + maximumShortcutNodeSpan);
     while (candidate > anchor + 1 && (
