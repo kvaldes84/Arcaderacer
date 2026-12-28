@@ -460,11 +460,13 @@ export class Game {
     const pickupFrame = sampleRoadFrame(pickup.z, this.roadFrameScratch);
     const pickupPoint = sampleRoadPoint(pickup.z, pickup.lane, 1.65, this.roadPointScratch);
     this.pickupView.position.set(pickupPoint.x, pickupPoint.y, pickupPoint.z);
-    this.pickupView.rotation.z += dt * 0.8;
     // The camera is behind the pickup (negative Z), so face the clock toward it.
-    this.pickupView.rotation.y = pickupFrame.heading + Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12;
-    this.pickupView.rotation.x = -Math.atan(pickupFrame.grade);
-    this.pickupView.rotation.z = pickupFrame.bankRadians;
+    this.pickupView.rotation.set(
+      -Math.atan(pickupFrame.grade),
+      pickupFrame.heading + Math.PI + Math.sin(this.raceSim.clock * 2) * 0.12,
+      pickupFrame.bankRadians + this.raceSim.clock * 0.8,
+      'YXZ'
+    );
   }
 
   updateCupHud(dt = 0) {
