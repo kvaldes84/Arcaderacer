@@ -761,8 +761,8 @@ export class Track {
     });
   }
 
-  clearGeographicJourney() {
-    this.worldPlan = null;
+  clearGeographicJourney({ keepWorldPlan = false } = {}) {
+    if (!keepWorldPlan) this.worldPlan = null;
     this.geographicField = null;
     this.geographicJourney = null;
     this.environmentScenery?.clearGeographicJourney();
@@ -1000,6 +1000,11 @@ export class Track {
     this.environmentScenery.update(
       distance, environmentIndex, weatherMotion?.deltaSeconds ?? 1 / 60, weatherMotion
     );
+    if (this.geographicJourney && distance > this.geographicJourney.endDistance + 600) {
+      // The coastline and transition landmarks have naturally receded. Retain
+      // WorldPlan for subsequent directed transitions, but release this window.
+      this.clearGeographicJourney({ keepWorldPlan: true });
+    }
     this.gate.position.set(roadX(this.nextMarkerZ), roadY(this.nextMarkerZ) + C.SURFACE_HALF_THICKNESS, this.nextMarkerZ);
   }
 }
