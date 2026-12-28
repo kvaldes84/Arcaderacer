@@ -757,7 +757,7 @@ export class Track {
     });
     this.geographicJourney = { startDistance, endDistance, shorelineX };
     this.environmentScenery?.setGeographicJourney({
-      field: this.geographicField, shorelineX, startDistance, endDistance
+      worldPlan, field: this.geographicField, shorelineX, startDistance, endDistance
     });
   }
 
