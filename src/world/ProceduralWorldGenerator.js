@@ -1,5 +1,6 @@
 import { createWorldRng, deriveWorldSeed, normalizeWorldSeed, WORLD_SEED_HASH_VERSION } from './WorldSeed.js';
 import { validateWorldBounds, worldPointFromNormalized } from './WorldCoordinates.js';
+import { WORLD_GEOGRAPHIC_CONNECTIONS, WORLD_GEOGRAPHY_GRAPH_VERSION } from './WorldGeographyGraph.js';
 
 export const WORLD_GENERATOR_VERSION = 1;
 export const WORLD_SCHEMA_VERSION = 1;
@@ -190,6 +191,10 @@ export function generateWorldDescriptor({ seed, bounds, generatorVersion = WORLD
     rivers,
     regions,
     landmarks,
+    geographicAdjacency: {
+      version: WORLD_GEOGRAPHY_GRAPH_VERSION,
+      connections: WORLD_GEOGRAPHIC_CONNECTIONS
+    },
     topology: {
       requiredRegionIds: [...WORLD_REGION_IDS],
       southernRegionId: 'desert',
