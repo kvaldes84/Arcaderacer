@@ -385,6 +385,14 @@ function lineOfSight(data, a, b, coreIndex) {
 function verticalAlignmentShortcutFeasible(data, a, b, coreIndex) {
   const horizontalDistance = Math.hypot(b.x - a.x, b.z - a.z);
   if (!(horizontalDistance > 0)) return false;
+  const startElevation = data.sampler.sample(a.x, a.z, data.sampleScratch).elevationMeters;
+  const endElevation = data.sampler.sample(b.x, b.z, data.sampleScratch).elevationMeters;
+  const requiredElevationChange = Math.abs(endElevation - startElevation);
+  const maximumElevationChange =
+    data.config.maximumSustainedGrade * horizontalDistance +
+    (data.config.maximumExceptionalGrade - data.config.maximumSustainedGrade) *
+      Math.min(horizontalDistance, data.config.maximumExceptionalGradeDistanceMeters);
+  if (requiredElevationChange > maximumElevationChange + 1e-6) return false;
   try {
     const sampled = samplePolyline(
       data,
