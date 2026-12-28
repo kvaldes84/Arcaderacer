@@ -45,7 +45,30 @@ for (const corePortalInsetFraction of portalInsetCandidates) {
       corePortalInsetFraction,
       accepted: false,
       code: error.code,
-      rejectedCycleCount: error.details?.rejectedCycleCandidates?.length ?? 0
+      rejectedCycleCount: error.details?.rejectedCycleCandidates?.length ?? 0,
+      rejectedCycles: (error.details?.rejectedCycleCandidates || []).slice(0, 2).map(candidate => ({
+        order: candidate.order,
+        failures: candidate.failures.map(failure => ({
+          code: failure.code,
+          id: failure.id,
+          attempts: (failure.details?.attempts || []).slice(0, 2).map(attempt => ({
+            code: attempt.code,
+            message: attempt.message,
+            details: attempt.details,
+            selfAudit: attempt.selfAudit,
+            coreConflicts: attempt.coreConflicts?.map(conflict => ({
+              coreId: conflict.coreId,
+              conflictCount: conflict.audit.conflictCount,
+              minimumObservedSeparationMeters: conflict.audit.minimumObservedSeparationMeters
+            })),
+            connectorConflicts: attempt.connectorConflicts?.map(conflict => ({
+              pairId: conflict.pairId,
+              conflictCount: conflict.audit.conflictCount,
+              minimumObservedSeparationMeters: conflict.audit.minimumObservedSeparationMeters
+            }))
+          }))
+        }))
+      }))
     }));
   }
 }
