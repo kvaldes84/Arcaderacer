@@ -608,6 +608,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           portalAxisAngleRadians: core.portalAxisAngleRadians,
           entryPortal: core.entryPortal,
           exitPortal: core.exitPortal,
+          portalCandidateCount: core.portalCandidateCount,
+          rejectedPortalAttempts: core.rejectedPortalAttempts,
           entryTangent: corridorEndpointTangent(corridor, false),
           exitTangent: corridorEndpointTangent(corridor, true),
           roadLengthMeters: corridor.roadLengthMeters,

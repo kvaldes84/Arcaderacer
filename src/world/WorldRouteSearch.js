@@ -579,6 +579,16 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
   }
   const turnSetbackTable = data.curvatureTurnSetbackTable;
   let curvatureFeasibilityRejectedTransitions = 0;
+  const firstExpansionDiagnostics = {
+    candidateDirections: 0,
+    outOfBounds: 0,
+    closedStates: 0,
+    invalidDestinationNodes: 0,
+    blockedDiagonalCorners: 0,
+    startHeadingMismatches: 0,
+    blockedLineOfSightEdges: 0,
+    acceptedEdges: 0
+  };
 
   while (heap.size) {
     const currentState = heap.pop();
@@ -626,15 +636,30 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       const [dx, dz] = DIRECTIONS[directionIndex];
       const column = currentColumn + dx;
       const row = currentRow + dz;
-      if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) continue;
+      const isFirstExpansion = currentState === startState;
+      if (isFirstExpansion) firstExpansionDiagnostics.candidateDirections++;
+      if (column < 0 || column >= data.columns || row < 0 || row >= data.rows) {
+        if (isFirstExpansion) firstExpansionDiagnostics.outOfBounds++;
+        continue;
+      }
       const next = row * data.columns + column;
       const nextState = next * DIRECTIONS.length + directionIndex;
-      if (closed[nextState] || !isNodeValid(data, next, coreIndex) ||
-          (allowedNodeMask && allowedNodeMask[next] === 0)) continue;
+      if (closed[nextState]) {
+        if (isFirstExpansion) firstExpansionDiagnostics.closedStates++;
+        continue;
+      }
+      if (!isNodeValid(data, next, coreIndex) ||
+          (allowedNodeMask && allowedNodeMask[next] === 0)) {
+        if (isFirstExpansion) firstExpansionDiagnostics.invalidDestinationNodes++;
+        continue;
+      }
       if (dx !== 0 && dz !== 0) {
         const horizontal = currentRow * data.columns + column;
         const vertical = row * data.columns + currentColumn;
-        if (!isNodeValid(data, horizontal, coreIndex) || !isNodeValid(data, vertical, coreIndex)) continue;
+        if (!isNodeValid(data, horizontal, coreIndex) || !isNodeValid(data, vertical, coreIndex)) {
+          if (isFirstExpansion) firstExpansionDiagnostics.blockedDiagonalCorners++;
+          continue;
+        }
       }
       const nextX = nodeX(data, column);
       const nextZ = nodeZ(data, row);
@@ -643,6 +668,7 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
       const moveLength = Math.hypot(moveX, moveZ);
       if (currentState === startState && startTangent &&
           (moveX * startTangent.x + moveZ * startTangent.z) / moveLength < MINIMUM_PORTAL_HEADING_DOT) {
+        firstExpansionDiagnostics.startHeadingMismatches++;
         continue;
       }
       if (next === goal && endTangent &&
@@ -676,7 +702,11 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
         edgeState = edgeValid ? 1 : 2;
         if (cacheableEdge) edgeValidity[edgeOffset] = edgeState;
       }
-      if (edgeState !== 1) continue;
+      if (edgeState !== 1) {
+        if (isFirstExpansion) firstExpansionDiagnostics.blockedLineOfSightEdges++;
+        continue;
+      }
+      if (isFirstExpansion) firstExpansionDiagnostics.acceptedEdges++;
       const distance = moveLength;
       let currentTurnSetback = 0;
       if (incomingDirection >= 0) {
@@ -733,6 +763,25 @@ function findGridPath(data, startPoint, endPoint, coreIndex, routeIntent, routeS
     {
       start: startPoint,
       end: endPoint,
+      startNode: Object.freeze({
+        x: nodeX(data, nodeColumn(data, start)),
+        z: nodeZ(data, nodeRow(data, start)),
+        snapDistanceMeters: Math.hypot(
+          nodeX(data, nodeColumn(data, start)) - startPoint.x,
+          nodeZ(data, nodeRow(data, start)) - startPoint.z
+        )
+      }),
+      endNode: Object.freeze({
+        x: nodeX(data, nodeColumn(data, goal)),
+        z: nodeZ(data, nodeRow(data, goal)),
+        snapDistanceMeters: Math.hypot(
+          nodeX(data, nodeColumn(data, goal)) - endPoint.x,
+          nodeZ(data, nodeRow(data, goal)) - endPoint.z
+        )
+      }),
+      startTangent,
+      endTangent,
+      firstExpansionDiagnostics: Object.freeze({ ...firstExpansionDiagnostics }),
       regionId: coreIndex < 0 ? null : WORLD_REGION_IDS[coreIndex],
       expandedNodes,
       expandedHeadingStates: expandedNodes,
