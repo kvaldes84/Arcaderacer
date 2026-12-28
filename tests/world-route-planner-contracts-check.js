@@ -29,7 +29,8 @@ const config = createWorldRoutePlannerConfig({
   maximumTerrainSlope: 0.18,
   maximumSustainedGrade: 0.08,
   maximumExceptionalGrade: 0.12,
-  maximumExceptionalGradeDistanceMeters: 120
+  maximumExceptionalGradeDistanceMeters: 120,
+  allowBridges: false
 });
 assert.equal(config.plannerVersion, 1);
 assert.deepEqual(config.heatRequirement, heat);
