@@ -157,7 +157,15 @@ for (const testCase of cases) {
         overlapPairCount: failure.details?.intersectionAudit?.overlapPairCount ?? null,
         overlapLengthMeters: failure.details?.intersectionAudit?.overlapLengthMeters ?? null,
         conflictCount: failure.details?.intersectionAudit?.conflictCount ?? null,
-        intersectionExamples: failure.details?.intersectionAudit?.examples?.slice(0, 5) ?? []
+        intersectionExamples: failure.details?.intersectionAudit?.examples?.slice(0, 5) ?? [],
+        portalAttempts: failure.details?.portalAttempts?.map(attempt => ({
+          axisIndex: attempt.axisIndex,
+          axisAngleRadians: attempt.axisAngleRadians,
+          code: attempt.code,
+          roadLengthMeters: attempt.roadLengthMeters,
+          requiredLengthMeters: attempt.requiredLengthMeters,
+          expandedNodes: attempt.details?.expandedNodes
+        })) ?? []
       }))),
       totalElapsedMs: performance.now() - startedAt,
       memoryDeltaBytes: Object.freeze({
