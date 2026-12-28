@@ -32,6 +32,8 @@ for (const profile of SNOW_COMPOSITION_PROFILES) {
     assert.ok(profile[key + 'Density'] >= 0 && Number.isFinite(profile[key + 'Density']),
       key + ' density is finite and non-negative');
   }
+  assert.ok(profile.windExposure >= .15 && profile.windExposure <= 1);
+  assert.ok(profile.bankDensity >= .8 && profile.bankDensity <= 1);
 }
 
 const scene = new THREE.Scene();
