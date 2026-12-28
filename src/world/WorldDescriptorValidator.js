@@ -16,7 +16,7 @@ export function validateWorldDescriptor(world) {
   }
   if (!Number.isInteger(world.generatorVersion) || world.generatorVersion < 1) errors.push('Generator version must be a positive integer.');
   if (!Number.isInteger(world.seed) || world.seed < 0 || world.seed > 0xffffffff) errors.push('World seed must be an unsigned 32-bit integer.');
-  if (world.worldId !== 'world-v' + world.generatorVersion + '-' + world.seed.toString(16).padStart(8, '0')) {
+  if (Number.isInteger(world.seed) && world.worldId !== 'world-v' + world.generatorVersion + '-' + world.seed.toString(16).padStart(8, '0')) {
     errors.push('World identity does not match its generator version and seed.');
   }
   if (!Array.isArray(world.regions)) errors.push('World regions must be an array.');
@@ -26,6 +26,11 @@ export function validateWorldDescriptor(world) {
   if (!Array.isArray(world.landmarks)) errors.push('World landmarks must be an array.');
   if (errors.length) return Object.freeze({ valid: false, errors: Object.freeze(errors), warnings: Object.freeze(warnings) });
 
+  if (world.regions.some(region => !region || typeof region.id !== 'string') ||
+      new Set(world.regions.map(region => region.id)).size !== world.regions.length) {
+    errors.push('World region IDs must be valid and unique.');
+    return Object.freeze({ valid: false, errors: Object.freeze(errors), warnings: Object.freeze(warnings) });
+  }
   const regionMap = Object.fromEntries(world.regions.map(region => [region.id, region]));
   for (const id of WORLD_REGION_IDS) {
     const region = regionMap[id];
