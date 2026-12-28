@@ -271,3 +271,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The full headless self-check then exposed a second outdated source-text assertion: it expected the old flat road-height expression, while the new road writer correctly applies the cross-section profile's `adjustedVertical` offset along the frame up axis.
 - Updated the assertion to verify the profiled 3D frame expression rather than the retired flat-offset expression. No runtime behavior changed in this test-only correction.
 - Follow-up commit: 69bde25f3fe6b758a3e2f9d298ebb45aa58f2a2a. Validation for this commit is pending.
+
+
+### Stage 3 regression follow-up — Cup surface-frame assertion (2026-12-28)
+
+- The latest full Source and App/game workflows both reached the headless regression suite and failed at the same source-text assertion in `checkVehicleAndSceneryGroundContact`.
+- Source inspection confirmed the runtime implementation is correct: `syncRacerModels()` calls `sampleRoadSurfaceFrame(racer.distance, racer.lateral, ...)`, which applies the lateral cross-section offset and surface slope to the sampled frame. It then calls `setObjectOnRoadFrame(model, frame, 0, ...)` because lateral displacement is already included in that frame. Applying `racer.lateral` again would double-offset the vehicle.
+- The test incorrectly expected the pre-surface-frame API shape (`setObjectOnRoadFrame(model, frame, racer.lateral, ...)`). Updated the assertion to verify the actual two-step contract: sample the road surface at the racer's lateral position, then place the model at lateral offset zero on that sampled surface frame.
+- Runtime source was not changed. This is a test correction grounded in the current implementation, not a relaxation of a gameplay invariant.
+- Correction commit: 3548a9f943bb146f7d3177fa4db4f4fe6397be03. Fresh PR validation is required; no passing result is claimed yet.
+- Stage 3 remains IN PROGRESS. No merge, production deployment or live gameplay activation.
