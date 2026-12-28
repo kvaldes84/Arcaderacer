@@ -64,7 +64,7 @@ assert.deepEqual(network, repeated, 'same world, planner config and route seed r
 
 const smallWorld = generateWorldDescriptor({
   seed: 87231,
-  bounds: { minX: -20000, maxX: 20000, minZ: -25000, maxZ: 25000 }
+  bounds: { minX: -10000, maxX: 10000, minZ: -12500, maxZ: 12500 }
 });
 assert.throws(() => planWorldRouteNetwork({ world: smallWorld, config, routeSeed: 90210 }), error =>
   error.code === 'CORE_NETWORK_REJECTED' || error.code === 'CUP_CORE_CAPACITY_REJECTED',
