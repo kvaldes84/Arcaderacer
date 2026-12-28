@@ -15,7 +15,7 @@ function normalizedDirection(a, b) {
 
 function measurePortalHeadingMismatches(network) {
   const measurements = [];
-  for (const [pairId, connector] of Object.entries(network.connectorsByPair)) {
+  for (const [pairId, connector] of Object.entries(network.endlessConnectorsByPair)) {
     const [from, to] = pairId.split('>');
     const sourcePoints = network.coreCorridors[from].corridor.points;
     const destinationPoints = network.coreCorridors[to].corridor.points;
