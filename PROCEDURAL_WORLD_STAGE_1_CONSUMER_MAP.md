@@ -95,10 +95,16 @@ The following source-level checks extend the primary inventory. The full coordin
 6. The existing browser smoke path uses Chromium/SwiftShader and does not complete full races or establish real-device GPU/frame-time performance. It is useful regression coverage, not visual acceptance.
 7. A full map streamer must query the camera-visible field, including off-road tiles. Current roadside prop rings and road-relative forest patches are not a substitute for that capability.
 
-## 8. Remaining audit work
+## 8. Audit status and remaining evidence
 
-- Complete a repository-wide search for direct station-Z assumptions in every source module and test, including rarely used diagnostics and presentation code.
-- Inspect the complete B&J RoadPieces geometry and all shadow/particle synchronization paths.
-- Confirm test coverage for every adapter boundary and define route-local regression assertions.
-- Define and execute a repeatable browser/device profiling baseline before any production tile size or resource budget is selected.
-- Complete the browser smoke and live visual acceptance matrix in the master plan.
+The repository-wide source sweep now includes all source modules in the current tree, including world/road helpers, all environment compositions, Bump & Jump road pieces, detached destruction effects, camera/weather systems, simulation, HUD, input, vehicles and UI.
+
+The test-suite dependency audit is recorded in PROCEDURAL_WORLD_STAGE_1_ROUTE_NETWORK_AND_COORDINATE_DECISIONS.md. It distinguishes legacy distance/fade assertions that must be replaced during migration from route-local gameplay tests that must remain unchanged.
+
+Remaining Stage 1 evidence work:
+- Confirm the exact browser preview workflow and define the desktop/mobile profiling capture procedure.
+- Establish a reproducible baseline on actual target browsers/devices before any tile size, view radius, LOD threshold or content budget is locked.
+- Finish the complete acceptance matrix and verify consistency across the master plan, mode architecture, route decision record and execution log.
+- No live visual acceptance is possible until a geographic vertical slice exists; that remains a later implementation gate.
+
+The source audit does not claim that runtime behavior, performance or visual quality has been verified.
