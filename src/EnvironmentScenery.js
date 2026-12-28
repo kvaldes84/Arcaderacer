@@ -1327,15 +1327,15 @@ export class EnvironmentScenery {
     if (this.activeIndex === 0 || this.geographicJourney) this.updateCoastline(distance);
     this.geographicLandmarks.update(distance);
     if (this.geographicJourney) {
-      const tail = COAST_SEGMENT_LENGTH * 10;
-      const coastVisible = distance <= this.geographicJourney.endDistance + tail;
+      const coastVisible = distance <= this.geographicJourney.coastVisibilityEndDistance;
       this.coastline.group.visible = coastVisible;
       this.environments[0].group.visible = coastVisible;
       this.environments[1].group.visible = false;
-      this.desertComposition.group.visible = distance >= this.geographicJourney.startDistance - tail;
-      const horizonHandoff = this.geographicJourney.endDistance + 300;
+      this.desertComposition.group.visible = distance >= this.geographicJourney.startDistance - 600;
+      const horizonHandoff = this.geographicJourney.endDistance +
+        (this.geographicJourney.coastVisibilityEndDistance - this.geographicJourney.endDistance) * 0.75;
       this.horizonProfiles[0].visible = distance < horizonHandoff;
-      this.horizonProfiles[1].visible = distance >= horizonHandoff;
+      this.horizonProfiles[1].visible = distance >= this.geographicJourney.startDistance - 300;
     }
     if (this.activeIndex === 1) this.desertComposition.update(distance);
     if (this.activeIndex === 2) this.forestComposition.update(distance);
