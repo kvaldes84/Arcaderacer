@@ -121,6 +121,9 @@ const configurableLoop = new RoadFrameSampler((distance, out) => {
 });
 configurableLoop.setLoopLength(100);
 assert.equal(configurableLoop.loopLength, 100);
+assert.equal(configurableLoop.version, 1, 'route-frame configuration changes are versioned');
+configurableLoop.setLoopLength(100);
+assert.equal(configurableLoop.version, 1, 'setting an unchanged loop length does not advance the version');
 assert.throws(() => configurableLoop.setLoopLength(0), /loopLength/);
 
 const legacy = new LegacyRoadFrameSampler((distance, out) => {
