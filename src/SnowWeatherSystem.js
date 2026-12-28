@@ -3,7 +3,6 @@ import * as THREE from '../vendor/three.module.js';
 const GROUND_DRIFT_COUNT = 36;
 const FLAKE_COUNT = 180;
 const PROFILE_CYCLE = 560 * 5;
-const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 const hash = value => {
   let x = Math.imul(value | 0, 0x45d9f3b);
