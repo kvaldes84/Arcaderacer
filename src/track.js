@@ -801,6 +801,12 @@ export class Track {
     if (!keepWorldPlan) this.worldPlan = null;
     this.geographicField = null;
     this.geographicJourney = null;
+    if (this.geographicGround) this.geographicGround.visible = false;
+    this.geographicGroundActive = false;
+    this.geographicGroundLastDistance = -Infinity;
+    if (this.ground) {
+      this.ground.visible = THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1) < 0.999;
+    }
     this.environmentScenery?.clearGeographicJourney({ keepLandmarks });
   }
 
