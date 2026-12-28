@@ -141,4 +141,7 @@ for (let seed = 0; seed < 32; seed++) {
 
 const invalid = validateWorldDescriptor({ schemaVersion: 1, bounds: { minX: 0, maxX: 0, minZ: 0, maxZ: 1 } });
 assert.equal(invalid.valid, false, 'invalid world bounds are rejected');
+const clippedFootprint = structuredClone(world);
+clippedFootprint.regions[0].footprint.radiusX = bounds.maxX - bounds.minX;
+assert.equal(validateWorldDescriptor(clippedFootprint).valid, false, 'region footprints cannot extend outside the world bounds');
 console.log('Procedural world generation checks passed.');
