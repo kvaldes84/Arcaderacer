@@ -436,7 +436,7 @@ function verticalAlignmentShortcutFeasible(data, a, b, coreIndex) {
       data,
       [a, b],
       coreIndex,
-      data.config.routeSampleSpacingMeters
+      Math.min(data.config.routeSampleSpacingMeters, data.config.frameSampleSpacingMeters)
     );
     fitWorldRoadVerticalAlignment(sampled.points, {
       maximumSustainedGrade: data.config.maximumSustainedGrade,
