@@ -529,8 +529,14 @@ export class WorldRouteSearch {
     if (!Array.isArray(intendedRegions) || intendedRegions.some(id => !getGeographicRegion(id))) {
       throw new TypeError('Corridor intermediate-region intent must contain registered geographic region IDs.');
     }
+    const normalizedIntent = routeIntent
+      ? Object.freeze({
+          ...routeIntent,
+          ...(Array.isArray(routeIntent.via) ? { via: Object.freeze([...routeIntent.via]) } : {})
+        })
+      : null;
     const seed = normalizeWorldSeed(routeSeed ?? deriveWorldSeed(data.world.seed, 'route.corridor', id));
-    const search = findGridPath(data, start, end, coreIndex, routeIntent);
+    const search = findGridPath(data, start, end, coreIndex, normalizedIntent);
     const rawPath = simplifyPath(data, search.indices, coreIndex);
     const sampled = samplePolyline(data, rawPath, coreIndex);
     return Object.freeze({
@@ -542,7 +548,7 @@ export class WorldRouteSearch {
       to,
       regionId,
       seed,
-      routeIntent: routeIntent ? Object.freeze({ ...routeIntent }) : null,
+      routeIntent: normalizedIntent,
       intermediateRegions: Object.freeze([...intendedRegions]),
       points: sampled.points,
       lengthMeters: sampled.lengthMeters,
