@@ -54,6 +54,11 @@ try {
       stateCount: attempt.details?.stateCount ?? null,
       start: attempt.details?.start ?? null,
       end: attempt.details?.end ?? null,
+      startNode: attempt.details?.startNode ?? null,
+      endNode: attempt.details?.endNode ?? null,
+      startTangent: attempt.details?.startTangent ?? null,
+      endTangent: attempt.details?.endTangent ?? null,
+      firstExpansionDiagnostics: attempt.details?.firstExpansionDiagnostics ?? null,
       regionId: attempt.details?.regionId ?? null
     },
     selfConflictCount: attempt.selfAudit?.conflictCount ?? null,
