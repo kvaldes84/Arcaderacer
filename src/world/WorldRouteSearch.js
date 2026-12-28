@@ -810,17 +810,30 @@ function findHierarchicalGridPath(
     if (error instanceof WorldRoutePlanningError &&
         (error.code === 'NO_FEASIBLE_CORRIDOR' || error.code === 'SEARCH_BUDGET_EXCEEDED' ||
          error.code === 'NO_VALID_PORTAL_NODE')) {
-      const direct = findGridPath(
-        fineData, startPoint, endPoint, coreIndex, routeIntent, routeSeed,
-        startTangent, endTangent, viaContext, avoidanceIndex
-      );
-      return {
-        ...direct,
-        totalExpandedNodes: coarseSearch?.expandedNodes || 0 + direct.expandedNodes,
-        coarseExpandedNodes: coarseSearch?.expandedNodes || 0,
-        corridorHalfWidthMeters: null,
-        searchStrategy: 'fine-grid-fallback'
-      };
+      const failedCoarseExpandedNodes = error.details?.expandedNodes || 0;
+      try {
+        const direct = findGridPath(
+          fineData, startPoint, endPoint, coreIndex, routeIntent, routeSeed,
+          startTangent, endTangent, viaContext, avoidanceIndex
+        );
+        return {
+          ...direct,
+          totalExpandedNodes: failedCoarseExpandedNodes + direct.expandedNodes,
+          coarseExpandedNodes: failedCoarseExpandedNodes,
+          corridorHalfWidthMeters: null,
+          searchStrategy: 'fine-grid-fallback'
+        };
+      } catch (fineError) {
+        if (fineError instanceof WorldRoutePlanningError) {
+          throw new WorldRoutePlanningError(fineError.code, fineError.message, {
+            ...fineError.details,
+            coarseExpandedNodes: failedCoarseExpandedNodes,
+            coarseSearchFailure: error.code,
+            searchStrategy: 'fine-grid-fallback'
+          });
+        }
+        throw fineError;
+      }
     }
     throw error;
   }
