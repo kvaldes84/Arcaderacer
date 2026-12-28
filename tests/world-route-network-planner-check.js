@@ -37,12 +37,14 @@ assert.ok(Number.isFinite(network.summary.maximumGradeChangePer100m));
 assert.ok(network.summary.minimumWaterClearanceMeters >= config.minimumWaterClearanceMeters);
 assert.equal(network.capacityReport.accepted, true);
 assert.equal(network.capacityReport.coreCapacity.length, 5);
-assert.ok(network.summary.totalCoreLengthMeters >= 5 * 8046.7);
+assert.equal(network.capacityReport.requiredGameplayCoreLengthMeters, config.heatRequirement.requiredCoreLengthMeters);
+assert.equal(network.capacityReport.joinBlendAllowanceMeters, config.coreJoinBlendLengthMeters * 2);
+assert.ok(network.summary.totalCoreLengthMeters >= 5 * network.capacityReport.requiredCoreLengthMeters);
 assert.ok(network.summary.totalDirectedConnectorLengthMeters > 0);
 
 for (const [regionId, core] of Object.entries(network.coreCorridors)) {
   assert.equal(core.regionId, regionId);
-  assert.ok(core.corridor.lengthMeters >= 8046.7,
+  assert.ok(core.corridor.roadLengthMeters >= network.capacityReport.requiredCoreLengthMeters,
     regionId + ' core corridor must host a full Cup heat');
   assert.ok(core.corridor.points.every(point => point.regionWeight >= config.minimumRegionWeight));
   assert.deepEqual(core.entryPortal, core.corridor.points[0]);
