@@ -57,11 +57,12 @@ The approved direction is a geography-first procedural world framework shared by
 
 ### Stage 1 design documents updated
 - `PROCEDURAL_WORLD_FRAMEWORK_MASTER_PLAN.md` revised for the Endless closed-loop route and Cup heat-boundary geographic progression.
-- `PROCEDURAL_WORLD_STAGE_1_MODE_ARCHITECTURE.md` added with the verified Cup lifecycle, Endless loop contract, shared transition contract and acceptance additions.
+- `PROCEDURAL_WORLD_STAGE_1_MODE_ARCHITECTURE.md` added with the verified Cup lifecycle, Endless loop contract, shared transition contract, seed ownership, validation baseline and acceptance additions.
+- `PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md` added with source-level route/world consumer inventory and migration responsibilities.
 
 ### Remaining Stage 1 work
-- Complete the full consumer inventory and coordinate dependency map across track, road geometry, player/NPC, traffic, camera, pickups/effects, collision, terrain/scenery/weather, and all mode lifecycle paths.
-- Define closed-loop geometry/terrain seam tolerances, minimum route variety requirements and performance budgets.
+- Continue the full consumer inventory and coordinate dependency map across secondary render/effect/weather/diagnostic modules; the primary track, camera, game, traffic, race simulation/director, road pattern, scenery, terrain and Bump & Jump dependencies are now documented in `PROCEDURAL_WORLD_STAGE_1_CONSUMER_MAP.md`.
+- Define numeric closed-loop geometry/terrain seam tolerances, minimum route variety requirements and performance budgets. Existing `frame-rate-budget-check.js` asserts a 12-segment ring and a 60 FPS adaptive-quality target, but it is not a measured device benchmark. No real desktop/mobile frame-time, draw-call or heap baseline is currently recorded.
 - Define Cup transition presentation timing. Current interpretation is that the heat stays in one selected region during elimination and the shared geographic transition advances after `heatEnd` establishes the sole winner. The user must clarify whether the connector is driven after the winner is decided before the next heat flow, or presented as the next heat's opening route.
 - Complete seed ownership, migration/rollback plan, and automated/browser/live acceptance matrix before any new world-generation implementation.
 
