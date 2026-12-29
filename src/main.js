@@ -96,6 +96,13 @@ async function boot() {
           environmentId: game.routeSession?.config?.environmentSchedule?.[0]?.environmentId ?? null
         };
       },
+      getRouteSchedule() {
+        return game.routeSession?.config?.environmentSchedule?.map(entry => ({
+          startStation: entry.startStation,
+          endStation: entry.endStation,
+          environmentId: entry.environmentId
+        })) ?? [];
+      },
       probeRouteGeometry(station) {
         if (!game.routeSession || !Number.isFinite(station)) {
           throw new Error('Route geometry probe requires an active route and finite station.');
