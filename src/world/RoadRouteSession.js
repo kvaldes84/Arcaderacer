@@ -391,6 +391,7 @@ export class RoadRouteSession {
       out.regionId = region?.id ?? environmentId + '-core';
       out.region = region;
       out.environmentAffinity = affinity;
+      out.compositionAffinity = compositionAffinity;
       out.transitionId = transitionId;
       out.progress = progress;
       out.transitionLength = 0;
@@ -454,6 +455,7 @@ export class RoadRouteSession {
       return writeSingleRegion(fallback, progress < 0.5 ? fromId : toId, progress, profile.id);
     }
 
+    for (const environmentId of ROAD_ENVIRONMENT_ORDER) compositionAffinity[environmentId] = 0;
     for (let index = 0; index < count; index++) {
       const weightedRegion = regionWeights[index];
       const region = weightedRegion.region;
