@@ -234,7 +234,7 @@ export class RoadRouteSession {
         const toEntry = schedule[boundaryIndex % schedule.length];
         const profile = getGeographicTransitionProfile(fromEntry.environmentId, toEntry.environmentId);
         const halfLength = Math.min((profile?.lengthMeters ?? transitionDistance * 2) / 2, transitionDistance);
-        if (halfLength > 0 && Math.abs(delta) <= halfLength) {
+        if (halfLength > 0 && Math.abs(delta) <= halfLength + 1e-6) {
           const t = clamp((delta + halfLength) / (2 * halfLength));
           out.fromEnvironmentIndex = ENVIRONMENT_INDEX.get(fromEntry.environmentId);
           out.toEnvironmentIndex = ENVIRONMENT_INDEX.get(toEntry.environmentId);
