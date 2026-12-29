@@ -96,12 +96,17 @@ assert.equal(composition.weather.activeGroundCount, 0,
   'ground drift particles are inactive outside the alpine climate region');
 assert.equal(composition.weather.strength, 0,
   'alpine wind strength returns to zero outside the alpine climate region');
+assert.equal(composition.weather.windSpeed, 0,
+  'alpine wind speed returns to zero outside the alpine climate region');
 composition.weather.update(3, 1 / 60, null, 1); // Restore the full pool for subsequent capacity checks.
 composition.weather.update(4, 1 / 60, null, 0.5, 0.2);
 const shelteredWindStrength = composition.weather.strength;
+const shelteredWindSpeed = composition.weather.windSpeed;
 composition.weather.update(5, 1 / 60, null, 0.5, 0.9);
 assert.ok(composition.weather.strength > shelteredWindStrength,
   'geographic wind exposure increases alpine wind strength within the same climate influence');
+assert.ok(composition.weather.windSpeed > shelteredWindSpeed,
+  'geographic wind exposure increases alpine wind speed within the same climate influence');
 composition.weather.update(6, 1 / 60, null, 1); // Restore the full pool for subsequent capacity checks.
 
 const roadEdge = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
