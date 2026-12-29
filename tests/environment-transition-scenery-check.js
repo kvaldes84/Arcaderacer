@@ -117,6 +117,14 @@ for (let segment = 0; segment < 80; segment++) {
   const along = (oceanX - anchor.x) * anchor.tangentX +
     (oceanZ - anchor.z) * anchor.tangentZ;
   const worldStation = anchor.station + along;
+  const coastEntry = scenery.routeSession.config.environmentSchedule.find(
+    entry => entry.environmentId === 'coast'
+  );
+  const coastVisibleStart = Math.max(0, coastEntry.startStation -
+    scenery.routeSession.config.transitionDistance);
+  const coastVisibleEnd = coastEntry.endStation +
+    scenery.routeSession.config.transitionDistance;
+  if (worldStation < coastVisibleStart || worldStation > coastVisibleEnd) continue;
   const sampledStation = Math.max(anchor.station, worldStation);
   const roadPoint = road(sampledStation);
   const previousPoint = road(Math.max(0, sampledStation - 3));
