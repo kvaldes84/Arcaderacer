@@ -195,8 +195,8 @@ export function sampleRoadSurfacePoint(distance, lateral = 0, vertical = 0, out 
   return frame;
 }
 
-export function setRoadFrameTable(frameTable = null) {
-  sharedRoadFrameSampler.setFrameTable(frameTable);
+export function setRoadFrameTable(frameTable = null, options = {}) {
+  sharedRoadFrameSampler.setFrameTable(frameTable, options);
   return frameTable;
 }
 
@@ -515,7 +515,7 @@ export class Track {
     this.segments = [];
     this.bumpJumpRoadZones = [];
     this.roadPathVersion = getBumpJumpRoadPathVersion();
-    this.roadFrameVersion = sharedRoadFrameSampler.version;
+    this.roadFrameVersion = sharedRoadFrameSampler.geometryVersion;
     this.roadCrossSectionVersion = roadCrossSectionVersion;
     this.dummy = new THREE.Object3D();
     this.frameLateral = new THREE.Vector3();
@@ -881,7 +881,7 @@ export class Track {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     const roadPathChanged = this.roadPathVersion !== getBumpJumpRoadPathVersion();
-    const roadFrameChanged = this.roadFrameVersion !== sharedRoadFrameSampler.version;
+    const roadFrameChanged = this.roadFrameVersion !== sharedRoadFrameSampler.geometryVersion;
     const crossSectionChanged = this.roadCrossSectionVersion !== roadCrossSectionVersion;
     if (roadPathChanged || roadFrameChanged || crossSectionChanged) {
       for (const segment of this.segments) {
@@ -889,7 +889,7 @@ export class Track {
         segment.terrainGeometryStart = Number.NaN;
       }
       this.roadPathVersion = getBumpJumpRoadPathVersion();
-      this.roadFrameVersion = sharedRoadFrameSampler.version;
+      this.roadFrameVersion = sharedRoadFrameSampler.geometryVersion;
       this.roadCrossSectionVersion = roadCrossSectionVersion;
       this.environmentScenery?.refreshRoadAlignment();
     }
