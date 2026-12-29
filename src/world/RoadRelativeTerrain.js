@@ -3,7 +3,7 @@ import { ROAD_ENVIRONMENT_ORDER } from '../road/RoadPatternCatalog.js';
 import { ROAD_RELATIVE_TERRAIN_PROFILES } from './RoadRelativeFieldSampler.js';
 
 const TERRAIN_COLUMNS = Object.freeze([
-  0, 1.2, 3.2, 6.2, 11.2, 19.2, 31.2, 46.2, 64.2, 87.2,
+  0, 1.2, 3.2, 6.2, 11.2, 19.2, 31.2, 46.2, 48, 64.2, 87.2,
   115.2, 147.2, 187.2, 237.2, 287.2
 ]);
 const TERRAIN_REACH = TERRAIN_COLUMNS[TERRAIN_COLUMNS.length - 1];
@@ -143,7 +143,7 @@ export function createRoadRelativeTerrainGeometry({
         : blend.fromEnvironmentIndex === 0 ? 1 - blend.blend
           : blend.toEnvironmentIndex === 0 ? blend.blend : 0;
       for (let column = 0; column < columns - 1; column++) {
-        if (sideIndex === 0 && coastWeight > 0.001 && column >= 10) continue;
+        if (sideIndex === 0 && coastWeight > 0.001 && column >= 11) continue;
         const a = vertexOffset + row * columns + column;
         const b = a + columns;
         fullIndices[indexOffset++] = a;
