@@ -1,7 +1,7 @@
 # CURRENT IMPLEMENTATION STATUS — 2026-12-29
 
 **Implementation branch:** `architecture/forward-road-spine`  
-**Validated code head:** `3b5e026f4b0786d01a13c3871993cde020e600cf`  
+**Validated code head:** `2bf2d811cd3f28ab98facf2ee68da30dc9fd1438`  
 **Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
 **Status:** Source validation and full Playwright browser validation pass on the current head. Production remains unchanged. User live visual acceptance is still required.
 
@@ -14,7 +14,8 @@
 - The browser suite verifies all five environment cores have visible sky/horizon content, road-relative terrain, and their dedicated environment composition.
 - The City-to-Coast turn is checked for the intended heading change, horizon alignment, Coast ocean alignment, and contiguous road-tile seams with no hidden road tiles.
 - Coast water is anchored to the fixed world-space coastline. Its elevation is derived from the lowest road elevation across the Coast journey and transition corridor, with grade-aware clearance.
-- Ocean lateral width is `max(180 m, 2.5 × FOG_FAR)`. With the current 1,050 m visibility horizon, this is 2,625 m. Browser checks require at least twice the visibility horizon laterally and at least one visibility horizon of forward water coverage.
+- Ocean lateral width is `max(180 m, 2.5 × FOG_FAR)`. With the current 1,050 m visibility horizon, this is 2,625 m. The streamed ocean geometry scales its segment count to maintain at least two visibility horizons forward; the current 80-segment mesh provides about 4,200 m ahead of its anchor. Browser checks require at least twice the visibility horizon laterally and at least two visibility horizons forward.
+- Road-relative terrain chunks now use the sampled world-space center Z as their local geometry origin. This removes the invalid assumption that world Z equals route station on geographically turning roads. A curved-route regression fixture explicitly separates those coordinates and verifies exact terrain-to-road-edge anchoring.
 - Route-session scenery pools use a 4,650 m active-ahead window, 64 m frame overlap, and 1,050 m visibility horizon, yielding a 3,664 m recycle interval. Initial objects are placed beginning at the visibility horizon; recycled instances re-enter about 3,564 m ahead of the player. City, Forest, Desert, and Snow composition pools share this route-session interval.
 - The suspected short-recycle-interval defect was checked against the actual Cup/Endless configuration and was not present in production sessions. No unnecessary pool rewrite was made. If live testing still shows pop-in, isolate environment activation/visibility and the affected composition rather than changing the shared recycle distance blindly.
 - Bump & Jump City browser coverage verifies building instances are populated and visible.
@@ -23,8 +24,8 @@
 
 ## Latest validation
 
-- Source validation run [52558967535](https://github.com/kvaldes84/Arcaderacer/actions/runs/52558967535): **PASSED** on `3b5e026f`.
-- App and game validation run [52558967429](https://github.com/kvaldes84/Arcaderacer/actions/runs/52558967429): **PASSED** on `3b5e026f`, including the real Chromium browser smoke and screenshot artifact upload.
+- Source validation run [52559958380](https://github.com/kvaldes84/Arcaderacer/actions/runs/52559958380): **PASSED** on `2bf2d81`.
+- App and game validation run [52559958359](https://github.com/kvaldes84/Arcaderacer/actions/runs/52559958359): **PASSED** on `2bf2d81`, including the real Chromium browser smoke and screenshot artifact upload.
 - Browser coverage includes actual Cup Next Heat progression, all six Endless experience segments, all five environment sky/terrain/composition probes, Coast ocean width and water clearance, City-to-Coast road seams and heading, Bump & Jump Forest/Snow checks, City building visibility, and cross-mode exit/re-entry.
 - These tests establish code-level and browser-renderer behavior. They do not replace live visual acceptance at normal racing speed on the user's device.
 - No merge to `main`, GitHub Pages production deployment, or Cloudflare change has occurred.
