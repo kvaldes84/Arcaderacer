@@ -1262,6 +1262,23 @@ export class EnvironmentScenery {
       groundY = offsetPoint.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
         ? COAST_SEA_LEVEL + 0.015
         : offsetPoint.y + (COAST_SEA_LEVEL - offsetPoint.y) * beachT + 0.015;
+    } else if (environmentIndex === 4) {
+      // Seat snow props against the highest sampled point beneath their footprint.
+      const footprint = Math.max(
+        Math.abs(archetype.geometry.boundingBox.min.x),
+        Math.abs(archetype.geometry.boundingBox.max.x),
+        Math.abs(archetype.geometry.boundingBox.min.z),
+        Math.abs(archetype.geometry.boundingBox.max.z)
+      ) * size;
+      const radius = Math.min(footprint * 0.65, 10);
+      for (const [along, lateral] of [
+        [radius, radius], [radius, -radius],
+        [-radius, radius], [-radius, -radius]
+      ]) {
+        const support = this.getRoadPoint(prop.z + along, prop.side * prop.offset + lateral);
+        if (Number.isFinite(support.y)) groundY = Math.max(groundY, support.y);
+      }
+      groundY += 0.015;
     }
 
     for (let i = 0; i < environment.archetypes.length; i++) {

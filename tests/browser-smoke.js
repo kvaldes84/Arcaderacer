@@ -947,6 +947,14 @@ try {
   const modeSwitch = await page.evaluate(() =>
     window.__arcaderacerTest.runBumpJumpModeSwitchCheck()
   );
+  assert.equal(modeSwitch.environmentStates.length, 5,
+    'Bump & Jump must initialize all five selectable environment compositions');
+  for (const state of modeSwitch.environmentStates) {
+    assert.equal(state.groupVisible, true,
+      'Bump & Jump environment ' + state.environmentIndex + ' must display its scenery group');
+    assert.ok(state.activeInstances > 0 || state.coastSurfaces > 0,
+      'Bump & Jump environment ' + state.environmentIndex + ' must populate visible environment objects');
+  }
   assert.equal(modeSwitch.cityState.environmentIndex, 3,
     'Bump & Jump City selection should activate the City scenery set');
   assert.equal(modeSwitch.cityState.groupVisible, true);

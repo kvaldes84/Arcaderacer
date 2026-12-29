@@ -162,6 +162,48 @@ for (const prop of scenery.props) {
       'shoreline props rest on the sloped beach surface rather than the road elevation');
   }
 }
+// Route-mode Coast water follows the curved shoreline in plan view while
+// remaining on one fixed world-space sea elevation.
+const routeCoast = {
+  config: {
+    environmentSchedule: [{ environmentId: 'coast', startStation: 0, endStation: 3000 }],
+    transitionDistance: 200, activeAheadMeters: 4650, sampleStepMeters: 4,
+    cycleLength: 10000, repeatEnvironmentSchedule: false
+  },
+  samplePosition(station) {
+    const s = Math.max(0, station);
+    return { x: 0.00022 * s * s, y: 8 + 0.0008 * s, z: s };
+  },
+  sampleGrade() { return 0.0008; }
+};
+scenery.routeSession = routeCoast;
+scenery.coastline.worldAnchor = scenery.createCoastWorldAnchor(routeCoast);
+scenery.updateCoastline(60, true);
+const routeOceanGeometry = scenery.coastline.ocean.geometry;
+const routeOceanPositions = routeOceanGeometry.getAttribute('position');
+assert.equal(routeOceanGeometry.userData.routeFollowingShoreline, true);
+assert.equal(routeOceanGeometry.userData.fixedWaterElevation, scenery.coastline.worldAnchor.waterY);
+const routeOceanVertex = 10 * 169 + 6 * 13;
+const routeOceanStation = scenery.coastline.worldAnchor.station + 30;
+const routeOceanCenter = routeCoast.samplePosition(routeOceanStation);
+const routeOceanBefore = routeCoast.samplePosition(routeOceanStation - 3);
+const routeOceanAfter = routeCoast.samplePosition(routeOceanStation + 3);
+const routeTangentLength = Math.hypot(
+  routeOceanAfter.x - routeOceanBefore.x, routeOceanAfter.z - routeOceanBefore.z
+);
+const routeLateralX = (routeOceanAfter.z - routeOceanBefore.z) / routeTangentLength;
+const routeLateralZ = -(routeOceanAfter.x - routeOceanBefore.x) / routeTangentLength;
+const routeShoreOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12 + 48;
+assert.ok(Math.abs(routeOceanPositions.getX(routeOceanVertex) -
+  (routeOceanCenter.x - routeLateralX * routeShoreOffset)) < 1);
+assert.ok(Math.abs(routeOceanPositions.getZ(routeOceanVertex) -
+  (routeOceanCenter.z - routeLateralZ * routeShoreOffset)) < 1);
+assert.ok([...Array(routeOceanPositions.count)].every((_, index) =>
+  Math.abs(routeOceanPositions.getY(index) - scenery.coastline.worldAnchor.waterY) < 1e-5));
+scenery.routeSession = null;
+scenery.coastline.worldAnchor = null;
+scenery.updateCoastline(0, true);
+
 const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
 scenery.update(1, 0);
 assert.ok(scenery.coastline.waterMaterial.userData.time > oceanTimeBefore,
@@ -414,6 +456,12 @@ assert.match(trackSource, /this\.moon\.position\.set\(0, 90, 1600\)/,
   'moon is placed behind the farthest environment horizon geometry');
 assert.match(trackSource, /this\.horizon\.add\(this\.moon\)/,
   'moon remains part of the shared background scene');
+assert.match(trackSource, /HORIZON_HEADING_PARALLAX = 0\.38/,
+  'distant scenery responds to route turns with reduced heading parallax');
+assert.match(trackSource, /HORIZON_ELEVATION_PARALLAX = 0\.08/,
+  'distant scenery does not inherit full road elevation changes');
+assert.match(trackSource, /setFromAxisAngle/,
+  'distant scenery remains level instead of inheriting road pitch and banking');
 
 scenery.reset(0, 0);
 assert.equal(scenery.activeIndex, 0);

@@ -145,15 +145,48 @@ async function boot() {
         })) ?? [];
       },
       async runBumpJumpModeSwitchCheck() {
-        game.returnToTitle();
-        game.setSelectedEnvironment(3);
-        await game.start('BUMP_JUMP');
-        const city = game.track.environmentScenery.environments[3];
+        const environmentStates = [];
+        for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
+          game.returnToTitle();
+          game.setSelectedEnvironment(environmentIndex);
+          await game.start('BUMP_JUMP');
+          const scenery = game.track.environmentScenery;
+          const environment = scenery.environments[environmentIndex];
+          const countActiveInstances = group => {
+            let active = 0;
+            group.traverse(object => {
+              if (!object.isInstancedMesh || !object.visible) return;
+              const matrix = new THREE.Matrix4();
+              for (let index = 0; index < object.count; index++) {
+                object.getMatrixAt(index, matrix);
+                if (Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]) > 0.01) active++;
+              }
+            });
+            return active;
+          };
+          const composition = [
+            scenery.coastline.group,
+            scenery.desertComposition.group,
+            scenery.forestComposition.group,
+            environment.group,
+            scenery.snowComposition.group
+          ][environmentIndex];
+          environmentStates.push({
+            environmentIndex,
+            groupVisible: composition.visible,
+            activeInstances: countActiveInstances(composition),
+            coastSurfaces: environmentIndex === 0
+              ? Number(scenery.coastline.beach.geometry.getAttribute('position').count > 0) +
+                Number(scenery.coastline.ocean.geometry.getAttribute('position').count > 0) : 0,
+            cityBuildingInstances: environmentIndex === 3
+              ? environment.cityBlocks.familyMeshes.reduce((sum, family) => sum + family.mesh.count, 0) : 0
+          });
+        }
         const cityState = {
-          environmentIndex: game.track.environmentScenery.activeIndex,
-          groupVisible: city.group.visible,
-          buildingInstances: city.cityBlocks.familyMeshes.reduce((sum, family) => sum + family.mesh.count, 0),
-          buildingFamiliesVisible: city.cityBlocks.familyMeshes.every(family => family.mesh.visible)
+          ...environmentStates[3],
+          buildingInstances: environmentStates[3].cityBuildingInstances,
+          buildingFamiliesVisible: game.track.environmentScenery.environments[3]
+            .cityBlocks.familyMeshes.every(family => family.mesh.visible)
         };
         game.endBumpJump('CRASH');
         game.returnToTitle();
@@ -173,7 +206,7 @@ async function boot() {
           routeSessionActive: !!game.routeSession,
           frameTableActive: !!game.routeSession?.frameTable
         };
-        return { cityState, endlessState, cupState };
+        return { environmentStates, cityState, endlessState, cupState };
       },
       probeEnvironmentAt(station) {
         if (!game.routeSession || !Number.isFinite(station)) {
