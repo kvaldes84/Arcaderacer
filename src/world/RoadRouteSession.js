@@ -271,10 +271,15 @@ export class RoadRouteSession {
 
   sampleFrame(station, out = {}) {
     this.assertActive();
-    if (!this.frameTable || station < this.frameTable.startStation || station > this.frameTable.endStation) {
+    if (!Number.isFinite(station)) throw new TypeError('Road frame sampling requires a finite route station.');
+    // Existing grid placement can query a few meters before the route origin.
+    // Preserve the shared sampler's established clamp-to-origin behavior.
+    const clampedStation = Math.max(0, station);
+    if (!this.frameTable || clampedStation < this.frameTable.startStation ||
+        clampedStation > this.frameTable.endStation) {
       throw new RangeError('Requested road frame is outside the active route window; call advanceWindow first.');
     }
-    return this.frameTable.sample(station, out);
+    return this.frameTable.sample(clampedStation, out);
   }
 
   sampleRoadPoint(station, lateralOffset = 0, verticalOffset = 0, out = {}) {
