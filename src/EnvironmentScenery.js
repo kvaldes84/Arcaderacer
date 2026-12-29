@@ -1096,7 +1096,8 @@ export class EnvironmentScenery {
       this.environments[index].group.visible = true;
       this.horizonProfiles[index].visible = index === dominantIndex;
       for (const entry of this.environments[index].archetypes) {
-        entry.mesh.visible = index !== 1 && index !== 2 && index !== 4;
+        entry.mesh.visible = (index === 0 && active('coast')) ||
+          (index === 3 && active('city'));
       }
     }
 
