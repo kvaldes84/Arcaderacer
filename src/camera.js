@@ -4,6 +4,10 @@ import { roadX, roadY, getBumpJumpMountainPath, isBumpJumpRoadFrameActive, sampl
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 import { computeChaseCameraFraming } from './world/ChaseCameraFraming.js';
 
+const FOREST_MOUNTAIN_EXPERIENCE_PROFILES = new Set([
+  'forest-mountain-pass-v1', 'forest-uphill', 'forest-downhill'
+]);
+
 export class ChaseCamera {
   constructor(camera) {
     this.camera = camera;
@@ -30,11 +34,22 @@ export class ChaseCamera {
   isForestMountainExperienceActive(distance) {
     if (getBumpJumpMountainPath()) return true;
     const path = this.routeSession || getActiveRoadPatternPath();
-    if (!path || path.experienceProfiles?.forest !== 'forest-mountain-pass-v1') return false;
+    if (!path) return false;
     const environment = path.environmentAt
       ? path.getEnvironmentAt(distance)
       : path.fixedEnvironmentIndex;
-    return environment === 2 || environment === 'forest';
+    if (environment !== 2 && environment !== 'forest') return false;
+
+    if (typeof path.getExperienceProfileAtSegment === 'function') {
+      const firstSegment = path.config?.environmentSchedule?.[0];
+      const segmentSpan = firstSegment
+        ? firstSegment.endStation - firstSegment.startStation : Infinity;
+      const segmentIndex = Number.isFinite(segmentSpan) && segmentSpan > 0
+        ? Math.floor(Math.max(0, distance) / segmentSpan) : null;
+      const profileId = path.getExperienceProfileAtSegment(environment, segmentIndex);
+      return FOREST_MOUNTAIN_EXPERIENCE_PROFILES.has(profileId);
+    }
+    return path.experienceProfiles?.forest === 'forest-mountain-pass-v1';
   }
 
   update(dt, distance, lateral, steer, speed, lockedInActive = false, capturePose = false) {
