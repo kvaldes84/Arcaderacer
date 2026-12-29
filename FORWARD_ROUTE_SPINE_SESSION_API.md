@@ -273,3 +273,23 @@ The route-session architecture is ready for implementation only when:
 - Bump & Jump isolation has explicit before/after test coverage.
 
 No gameplay code changes are authorized by this document alone. Once the baseline and API gate pass, proceed to the route-session implementation stage without requiring routine approval.
+
+
+## 10. Existing test migration notes
+
+The current `tests/road-pattern-engine-check.js` verifies useful behavior (seed determinism, environment weighting, pattern envelopes, profile pacing, boundary continuity and camera integration), but it also depends on two legacy interfaces:
+
+- It calls `RoadPatternEngine.getSequence()` and reads the complete accumulated sequence.
+- It activates and clears the module-global `RoadPatternPath` provider to test Track/camera behavior and Bump & Jump override precedence.
+
+During migration:
+
+1. Preserve the current behavioral assertions for pattern determinism, environment weights, grade/curvature limits and camera framing.
+2. Replace full-history reads with bounded station-range queries such as `getPatternAt(s)` or `getPatternSequence(start,end)`.
+3. Move Cup/Endless Track and camera integration assertions to explicit `RoadRouteSession` instances.
+4. Keep any compatibility-facade test only as a temporary migration test; do not let it become the production route ownership contract.
+5. Keep Bump & Jump precedence tests against its dedicated road-zone/provider path. Bump & Jump must not need a Cup/Endless session to run or pass.
+6. Retain the existing `road-system-check.js` Bump & Jump geometry/hazard assertions and all unrelated tests. Add a cross-mode isolation test that runs a Cup/Endless session lifecycle and verifies the Bump & Jump provider/geometry remains unchanged.
+
+Do not weaken existing tests or delete Bump & Jump coverage to simplify the route refactor.
+
