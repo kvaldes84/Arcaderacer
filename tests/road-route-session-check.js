@@ -416,7 +416,7 @@ const repeatedDirectionalSession = new RoadRouteSession({
     startStation: index * directionalSpan,
     endStation: (index + 1) * directionalSpan,
     environmentId,
-    experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
+    experienceProfileId: index === 3 ? 'forest-uphill' : index === 5 ? 'forest-downhill' : undefined
   })),
   repeatEnvironmentSchedule: true,
   transitionDistance: 1207,
@@ -427,8 +427,8 @@ const repeatedDirectionalSession = new RoadRouteSession({
   crossSectionProfile: getRoadCrossSectionProfile()
 });
 assert.deepEqual(
-  directionalSession.engine.getWeightsAt(directionalSpan * 3 + 900),
-  repeatedDirectionalSession.engine.getWeightsAt(directionalSpan * 3 + 900),
+  directionalSession.engine.getWeightsAt(directionalSpan * 3 + 1800),
+  repeatedDirectionalSession.engine.getWeightsAt(directionalSpan * 3 + 1800),
   'directional Forest profile selection remains deterministic for a fixed route schedule'
 );
 const coastHeading = directionalSession.engine.sampleHeading(directionalSpan + 1207);
