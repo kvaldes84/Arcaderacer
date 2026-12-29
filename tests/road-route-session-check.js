@@ -260,7 +260,7 @@ for (const [fromId, toId, boundaryStation] of [
 }
 const coastDeparture = endless.getRoadRouteIntentAt(span);
 assert.ok(Math.abs(coastDeparture.targetHeading - 0.17) < 1e-6,
-  'Coast -> Desert reaches its authored inland departure heading');
+  'Coast -> Desert reaches its authored inland departure heading: ' + JSON.stringify(coastDeparture));
 assert.equal(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading, 0,
   'Coast -> Desert departure begins aligned with the existing road');
 const citySnowHalf = getGeographicTransitionProfile('city', 'snow').lengthMeters / 2;
