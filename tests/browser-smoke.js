@@ -149,6 +149,11 @@ try {
       activateRoadRouteSession(session);
       setRoadFrameTable(session.frameTable);
       track.setRouteSession(session);
+      if (!track.startApronGroup ||
+          track.startApronGroup.userData.startStation !== -180 ||
+          track.startApronGroup.userData.endStation !== 0) {
+        throw new Error('Cup/Endless route session must provide a continuous start apron behind the starting grid');
+      }
       track.setFixedEnvironment(null);
       for (let boundaryIndex = 1; boundaryIndex <= 5; boundaryIndex++) {
         const boundary = boundaryIndex * span;
