@@ -1,4 +1,5 @@
 import { CONFIG } from '../src/config.js';
+import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
@@ -62,7 +63,11 @@ try {
       startTangent: attempt.details?.startTangent ?? null,
       endTangent: attempt.details?.endTangent ?? null,
       firstExpansionDiagnostics: attempt.details?.firstExpansionDiagnostics ?? null,
-      regionId: attempt.details?.regionId ?? null
+      regionId: attempt.details?.regionId ?? null,
+      attemptDiagnostics: attempt.details?.attemptDiagnostics ?? null,
+      loopErasureDiagnostics: attempt.details?.loopErasureDiagnostics ?? null,
+      rawPathAudit: attempt.details?.rawPathAudit ?? null,
+      fittedPathAudit: attempt.details?.fittedPathAudit ?? null
     },
     selfAudit: attempt.selfAudit ? {
       crossingCount: attempt.selfAudit.crossingCount,
@@ -78,11 +83,11 @@ try {
       maximumAbsoluteGrade: attempt.candidateGeometry.maximumAbsoluteGrade ?? null,
       maximumGradeChangePer100m: attempt.candidateGeometry.maximumGradeChangePer100m ?? null,
       viaIntentAffinity: attempt.candidateGeometry.viaIntentAffinity ?? null,
+      loopErasure: attempt.candidateGeometry.loopErasure ?? null,
       pathStageSelfIntersections: attempt.candidateGeometry.pathStageSelfIntersections ?? null,
       start: attempt.candidateGeometry.start ?? null,
       end: attempt.candidateGeometry.end ?? null,
-      selfIntersectionWindows: attempt.candidateGeometry.selfIntersectionWindows ?? [],
-      pathStageSelfIntersections: attempt.candidateGeometry.pathStageSelfIntersections ?? null
+      selfIntersectionWindows: attempt.candidateGeometry.selfIntersectionWindows ?? []
     } : null,
     coreConflicts: (attempt.coreConflicts || []).map(item => ({
       coreId: item.coreId,
@@ -120,15 +125,27 @@ try {
       attempts: summarizeAttempts(failure.details?.attempts)
     }))
   }));
+  const memoryAfter = process.memoryUsage();
+  const failureMetrics = Object.freeze({
+    elapsedMs: performance.now() - profileStartedAt,
+    memoryDeltaBytes: Object.freeze({
+      heapUsed: memoryAfter.heapUsed - memoryBefore.heapUsed,
+      external: memoryAfter.external - memoryBefore.external,
+      arrayBuffers: memoryAfter.arrayBuffers - memoryBefore.arrayBuffers,
+      rss: memoryAfter.rss - memoryBefore.rss
+    })
+  });
   const networkDiagnosticJson = JSON.stringify({
     code: error.code,
     message: error.message,
+    profileMetrics: failureMetrics,
     corePortalSelections: error.details?.corePortalSelections ?? null,
     failures,
     rejectedCycleCandidates
   });
-  // GitHub Actions truncates individual log lines near 64 KiB. Emit bounded
-  // chunks so large multi-candidate diagnostics remain complete and parseable.
+  // Preserve the complete structured diagnostic independently of Actions log
+  // limits. The console chunks remain convenient for quick inspection.
+  writeFileSync('route-quality-diagnostics.json', networkDiagnosticJson + '\n', 'utf8');
   const diagnosticChunkSize = 12000;
   const diagnosticChunkCount = Math.ceil(networkDiagnosticJson.length / diagnosticChunkSize);
   for (let index = 0; index < diagnosticChunkCount; index++) {
