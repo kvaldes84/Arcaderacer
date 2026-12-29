@@ -215,11 +215,18 @@ export class Game {
   createRouteSession(config) {
     this.disposeRouteSession();
     const session = new RoadRouteSession(config);
-    session.ensureRange(0, config.activeAheadMeters || 3000);
-    this.routeSession = session;
-    activateRoadRouteSession(session);
-    setRoadFrameTable(session.frameTable);
-    return session;
+    try {
+      session.ensureRange(0, config.activeAheadMeters || 3000);
+      activateRoadRouteSession(session);
+      setRoadFrameTable(session.frameTable);
+      this.routeSession = session;
+      return session;
+    } catch (error) {
+      session.dispose();
+      clearRoadPatternPath();
+      setRoadFrameTable(null);
+      throw error;
+    }
   }
 
   advanceRouteWindow(station) {
