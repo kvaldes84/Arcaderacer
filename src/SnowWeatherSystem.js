@@ -142,6 +142,10 @@ function makeGroundDriftTexture() {
     width: 18 + ((index * 29) % 74),
     height: 5 + ((index * 11) % 13),
     angle: ((index * 17) % 31 - 15) * Math.PI / 180
+  })).map(streak => ({
+    ...streak,
+    cosine: Math.cos(streak.angle),
+    sine: Math.sin(streak.angle)
   }));
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -149,8 +153,8 @@ function makeGroundDriftTexture() {
       for (const streak of streaks) {
         const dx = x - streak.x;
         const dy = y - streak.y;
-        const localX = dx * Math.cos(streak.angle) + dy * Math.sin(streak.angle);
-        const localY = -dx * Math.sin(streak.angle) + dy * Math.cos(streak.angle);
+        const localX = dx * streak.cosine + dy * streak.sine;
+        const localY = -dx * streak.sine + dy * streak.cosine;
         const radius = Math.hypot(localX / streak.width, localY / streak.height);
         alpha = Math.max(alpha, clamp((1 - radius) * 2.8, 0, 1) * .72);
       }
