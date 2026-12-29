@@ -913,6 +913,14 @@ export class EnvironmentScenery {
     const oldBeach = coast.beach.geometry;
     const oldCliff = coast.cliff.geometry;
     const oldOcean = coast.ocean.geometry;
+    const waterHeightCache = new Map();
+    const coastWaterHeightAt = (roadY, lateralT, station) => {
+      const key = Math.round(station * 1000);
+      if (!waterHeightCache.has(key)) {
+        waterHeightCache.set(key, this.getCoastWaterElevation(roadY, station));
+      }
+      return waterHeightCache.get(key);
+    };
     coast.beach.geometry = this.buildCoastSurfaceGeometry(
       distance, shoreOffset, beachWidth, 4, 12,
       (landY, t) => landY > seaLevel + cliffThreshold
@@ -923,7 +931,7 @@ export class EnvironmentScenery {
       coast.cliff.visible = false;
       coast.ocean.geometry = this.buildStaticCoastSurfaceGeometry(
         segmentStation, shoreOffset + beachWidth, 180, 12, 12,
-        (roadY, lateralT, station) => this.getCoastWaterElevation(roadY, station)
+        coastWaterHeightAt
       );
     } else {
       coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
