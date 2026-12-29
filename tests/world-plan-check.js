@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_WORLD_ENVIRONMENT_ORDER, DEFAULT_WORLD_ENVIRONMENT_SPAN, WorldPlan } from '../src/world/WorldPlan.js';
 import { GEOGRAPHIC_TRANSITION_CATALOG, getGeographicTransitionProfile, listGeographicTransitionProfiles } from '../src/world/GeographicTransitionCatalog.js';
 
-assert.equal(listGeographicTransitionProfiles().length, 5);
+assert.equal(listGeographicTransitionProfiles().length, 9);
 assert.equal(DEFAULT_WORLD_ENVIRONMENT_SPAN, 3 * 1609.34);
 assert.deepEqual(DEFAULT_WORLD_ENVIRONMENT_ORDER, ['coast', 'desert', 'forest', 'city', 'snow']);
 assert.ok(getGeographicTransitionProfile('snow', 'coast'));
