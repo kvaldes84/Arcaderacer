@@ -57,7 +57,9 @@ export class RoadPatternEngine {
     environmentAt = null,
     environmentSpan = ROAD_PATTERN_ENVIRONMENT_SPAN,
     transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND,
-    experienceProfiles = {}
+    experienceProfiles = {},
+    maxRetainedSamples = 4096,
+    maxRetainedPatterns = 256
   } = {}) {
     if (!Number.isFinite(seed)) throw new TypeError('Road pattern seed must be finite.');
     if (environmentAt !== null && typeof environmentAt !== 'function') {
@@ -73,7 +75,15 @@ export class RoadPatternEngine {
       throw new TypeError('experienceProfiles must be an environment-to-profile map.');
     }
     this.experienceProfiles = { ...experienceProfiles };
-    this.capacity = 1024;
+    if (!Number.isInteger(maxRetainedSamples) || maxRetainedSamples < 256) {
+      throw new RangeError('maxRetainedSamples must be an integer of at least 256.');
+    }
+    if (!Number.isInteger(maxRetainedPatterns) || maxRetainedPatterns < 8) {
+      throw new RangeError('maxRetainedPatterns must be an integer of at least 8.');
+    }
+    this.capacity = maxRetainedSamples;
+    this.maxRetainedPatterns = maxRetainedPatterns;
+    this.baseIndex = 0;
     this.count = 1;
     this.x = new Float64Array(this.capacity);
     this.y = new Float64Array(this.capacity);
@@ -169,21 +179,21 @@ export class RoadPatternEngine {
     return result;
   }
 
-  ensureCapacity(required) {
-    if (required <= this.capacity) return;
-    let capacity = this.capacity;
-    while (capacity < required) capacity *= 2;
-    for (const key of ['x', 'y', 'heading', 'grade', 'curvature']) {
-      const next = new Float64Array(capacity);
-      next.set(this[key].subarray(0, this.count));
-      this[key] = next;
+  getSample(arrayName, sampleIndex) {
+    if (!Number.isInteger(sampleIndex) || sampleIndex < this.baseIndex || sampleIndex >= this.count) {
+      throw new RangeError('Requested road sample is outside the retained generator window.');
     }
-    this.capacity = capacity;
+    return this[arrayName][sampleIndex % this.capacity];
+  }
+
+  getRetainedRange() {
+    return { startStation: this.baseIndex * ROAD_PATTERN_STEP, endStation: (this.count - 1) * ROAD_PATTERN_STEP,
+      sampleCount: this.count - this.baseIndex, capacity: this.capacity };
   }
 
   chooseDirection(definition) {
     if (!definition.directional) return 0;
-    const headingBias = clamp(this.heading[this.count - 1] / ROAD_PATTERN_MAX_HEADING, -1, 1);
+    const headingBias = clamp(this.getSample('heading', this.count - 1) / ROAD_PATTERN_MAX_HEADING, -1, 1);
     const positiveChance = clamp(0.5 - headingBias * 0.32, 0.16, 0.84);
     return this.random() < positiveChance ? 1 : -1;
   }
@@ -217,14 +227,14 @@ export class RoadPatternEngine {
       const elevationRange = profileDisplacementRange(
         definition.grade, length, definition.maxGrade
       );
-      const currentHeading = this.heading[this.count - 1];
-      const currentElevation = this.y[this.count - 1];
+      const currentHeading = this.getSample('heading', this.count - 1);
+      const currentElevation = this.getSample('y', this.count - 1);
 
       if (currentHeading + headingRange.maximum > ROAD_PATTERN_MAX_HEADING ||
           currentHeading + headingRange.minimum < -ROAD_PATTERN_MAX_HEADING) weight = 0;
       if (currentElevation + elevationRange.maximum > ROAD_PATTERN_MAX_ELEVATION ||
           currentElevation + elevationRange.minimum < -ROAD_PATTERN_MAX_ELEVATION) weight = 0;
-      if (definition.directional && direction * this.heading[this.count - 1] > 0.07) {
+      if (definition.directional && direction * this.getSample('heading', this.count - 1) > 0.07) {
         weight *= 0.58;
       }
       candidates.push({ definition, weight, steps, direction });
@@ -271,15 +281,19 @@ export class RoadPatternEngine {
       environment,
       gradeScale: pattern.gradeScale
     });
+    if (this.sequence.length > this.maxRetainedPatterns) this.sequence.shift();
     this.history.push({ id: pattern.id, family: pattern.family });
     if (this.history.length > 3) this.history.shift();
     return pattern;
   }
 
   ensureGenerated(targetIndex) {
+    if (targetIndex < this.baseIndex) {
+      throw new RangeError('Requested road sample has already left the retained generator window.');
+    }
     if (targetIndex < this.count) return;
-    this.ensureCapacity(targetIndex + 1);
     while (this.count <= targetIndex) {
+      if (this.count - this.baseIndex >= this.capacity) this.baseIndex = this.count - this.capacity + 1;
       const previousIndex = this.count - 1;
       if (!this.currentPattern || previousIndex >= this.currentPattern.endIndex) {
         if (this.sequence.length === 0) {
@@ -298,17 +312,18 @@ export class RoadPatternEngine {
       const definition = pattern.definition;
       const requestedCurvature = profileValue(definition.curve, t) *
         definition.maxCurvature * pattern.direction;
-      const previousHeading = this.heading[previousIndex];
+      const previousHeading = this.getSample('heading', previousIndex);
       const nextHeading = clamp(previousHeading + requestedCurvature * ROAD_PATTERN_STEP,
         -ROAD_PATTERN_MAX_HEADING, ROAD_PATTERN_MAX_HEADING);
       const grade = profileValue(definition.grade, t) * pattern.gradeScale;
 
-      this.x[sampleIndex] = this.x[previousIndex] +
+      const slot = sampleIndex % this.capacity;
+      this.x[slot] = this.getSample('x', previousIndex) +
         Math.tan((previousHeading + nextHeading) * 0.5) * ROAD_PATTERN_STEP;
-      this.y[sampleIndex] = this.y[previousIndex] + grade * ROAD_PATTERN_STEP;
-      this.heading[sampleIndex] = nextHeading;
-      this.grade[sampleIndex] = grade;
-      this.curvature[sampleIndex] = (nextHeading - previousHeading) / ROAD_PATTERN_STEP;
+      this.y[slot] = this.getSample('y', previousIndex) + grade * ROAD_PATTERN_STEP;
+      this.heading[slot] = nextHeading;
+      this.grade[slot] = grade;
+      this.curvature[slot] = (nextHeading - previousHeading) / ROAD_PATTERN_STEP;
       this.count++;
     }
   }
@@ -318,8 +333,10 @@ export class RoadPatternEngine {
     const position = distance / ROAD_PATTERN_STEP;
     const index = Math.floor(position);
     this.ensureGenerated(index + 1);
-    const values = this[arrayName];
-    return lerp(values[index], values[index + 1], position - index);
+    if (index < this.baseIndex) {
+      throw new RangeError('Requested road sample has already left the retained generator window.');
+    }
+    return lerp(this.getSample(arrayName, index), this.getSample(arrayName, index + 1), position - index);
   }
 
   samplePosition(distance, out = {}) {
@@ -335,6 +352,18 @@ export class RoadPatternEngine {
   sampleHeading(distance) { return this.sampleArray('heading', distance); }
   sampleGrade(distance) { return this.sampleArray('grade', distance); }
   sampleCurvature(distance) { return this.sampleArray('curvature', distance); }
+  getPatternAt(distance, out = {}) {
+    if (!Number.isFinite(distance) || distance < 0) throw new TypeError('Pattern lookup requires a non-negative finite station.');
+    for (let i = this.sequence.length - 1; i >= 0; i--) {
+      const entry = this.sequence[i];
+      if (distance >= entry.start && distance < entry.start + entry.length) {
+        Object.assign(out, entry, { progress: (distance - entry.start) / entry.length });
+        return out;
+      }
+    }
+    return null;
+  }
+
   getSequence() { return this.sequence.map(entry => ({ ...entry })); }
   getGeneratedDistance() { return Math.max(0, (this.count - 1) * ROAD_PATTERN_STEP); }
 }
