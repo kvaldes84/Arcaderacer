@@ -1269,7 +1269,7 @@ export class EnvironmentScenery {
       if ((affinity.coast || 0) > 0.04) this.updateCoastline(distance);
       if ((affinity.desert || 0) > 0.04) this.desertComposition.update(distance);
       if ((affinity.forest || 0) > 0.04) this.forestComposition.update(distance);
-      if ((affinity.snow || 0) > 0.04) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
+      if ((affinity.snow || 0) > 0.04) this.snowComposition.update(distance, deltaSeconds, weatherMotion, affinity.snow);
       if ((affinity.city || 0) > 0.04) this.updateCityBlocks(this.environments[3], distance, resetRing);
     } else {
       if (this.activeIndex === 0) this.updateCoastline(distance);
