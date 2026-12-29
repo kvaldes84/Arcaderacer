@@ -368,4 +368,15 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - Added smooth environment blending for both finite and repeating schedules; Endless retains the existing three-mile boundaries and established 640 m transition width.
 - `RoadRouteSession` owns the field sampler and exposes `getEnvironmentBlendAt()` and `sampleTerrainField()`.
 - Regression coverage verifies deterministic fields, distinct environment signatures, zero road-corridor offset and continuous field height across environment boundaries.
-- This is a field-sampling foundation only: no terrain mesh, chunk streaming, scenery or weather consumer has been switched to it yet.
+- Track now consumes the field sampler through bounded per-segment terrain geometry for Cup/Endless. Scenery density/placement and weather are not yet field-driven. Bump & Jump remains on the separate legacy ForestTerrain generator.
+
+
+## 17. Bounded terrain mesh integration
+
+- Added `RoadRelativeTerrain.js` to build two-sided terrain strips per existing Track segment using route-session `sampleRoadSurface(s,d)` and `sampleTerrainField(s,d)`.
+- Terrain vertices begin at the authoritative road-edge cross-section, use the same surface normal and frame as the road, and extend outward through a fixed lateral column profile.
+- Environment-specific vertex colors blend through the same field transition weights as terrain height.
+- Track injects the active route session and builds/recycles terrain only when a segment is created or recycled; rolling frame-table shifts do not rebuild the terrain mesh.
+- Cup/Endless use the new road-relative terrain. On session disposal, Track clears the session and returns to the existing ForestTerrain path for Bump & Jump.
+- Added deterministic geometry, valid-index/normal, road-edge alignment, environment distinction and adjacent-segment seam regression tests.
+- Visual terrain quality, performance under real browser gameplay and environment-specific scenery integration remain acceptance/follow-on work.
