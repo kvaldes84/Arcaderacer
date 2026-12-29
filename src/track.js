@@ -9,6 +9,8 @@ import { RoadFrameSampler } from './world/RoadFrameSampler.js';
 import { LegacyRoadFrameSampler } from './world/LegacyRoadFrameSampler.js';
 import { RoadCrossSectionProfile, createFlatRoadCrossSectionProfile } from './world/RoadCrossSectionProfile.js';
 const C = CONFIG.ROAD;
+const START_APRON_LENGTH = 180;
+const START_APRON_ROWS = 18;
 let roadCrossSectionProfile = createFlatRoadCrossSectionProfile({
   roadWidth: C.WIDTH,
   surfaceThickness: C.SURFACE_HALF_THICKNESS * 2
@@ -508,6 +510,7 @@ export class Track {
   constructor(scene) {
     this.scene = scene;
     this.routeSession = null;
+    this.startApronGroup = null;
     this.distance = 0;
     // A selected environment overrides distance-based rotation for fixed-location modes.
     this.fixedEnvironmentIndex = null;
@@ -661,6 +664,109 @@ export class Track {
     }
   }
 
+  clearStartApron() {
+    if (!this.startApronGroup) return;
+    this.scene.remove(this.startApronGroup);
+    for (const geometry of this.startApronGroup.userData.ownedGeometries || []) geometry.dispose();
+    this.startApronGroup = null;
+  }
+
+  refreshStartApron() {
+    this.clearStartApron();
+    if (!this.routeSession || !this.roadMaterials?.road || !this.roadDetailGeometries?.dash) return;
+
+    const frame = sampleRoadFrame(0, {});
+    const halfWidth = roadCrossSectionProfile.roadWidth / 2;
+    const halfThickness = roadCrossSectionProfile.surfaceThickness / 2;
+    const basis = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(frame.lateralX, frame.lateralY, frame.lateralZ),
+      new THREE.Vector3(frame.upX, frame.upY, frame.upZ),
+      new THREE.Vector3(frame.tangentX, frame.tangentY, frame.tangentZ)
+    );
+    const pointAt = (station, lateral, vertical) => {
+      const point = sampleRoadSurfacePoint(0, lateral, vertical, {});
+      point.x += frame.tangentX * station;
+      point.y += frame.tangentY * station;
+      point.z += frame.tangentZ * station;
+      return point;
+    };
+
+    const positions = new Float32Array((START_APRON_ROWS + 1) * 2 * 3);
+    const uvs = new Float32Array((START_APRON_ROWS + 1) * 2 * 2);
+    const indices = [];
+    for (let row = 0; row <= START_APRON_ROWS; row++) {
+      const station = -START_APRON_LENGTH + START_APRON_LENGTH * row / START_APRON_ROWS;
+      for (let side = 0; side < 2; side++) {
+        const lateral = side ? halfWidth : -halfWidth;
+        const point = pointAt(station, lateral, halfThickness + 0.006);
+        const vertex = row * 2 + side;
+        positions.set([point.x, point.y, point.z], vertex * 3);
+        uvs.set([side, (station + START_APRON_LENGTH) / 20], vertex * 2);
+      }
+      if (row === START_APRON_ROWS) continue;
+      const first = row * 2;
+      const next = (row + 1) * 2;
+      indices.push(first, next, first + 1, first + 1, next, next + 1);
+    }
+
+    const roadGeometry = new THREE.BufferGeometry();
+    roadGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    roadGeometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    roadGeometry.setIndex(indices);
+    roadGeometry.computeVertexNormals();
+    const group = new THREE.Group();
+    group.name = 'route-start-road-apron';
+    const roadMesh = new THREE.Mesh(roadGeometry, this.roadMaterials.road);
+    roadMesh.frustumCulled = false;
+    group.add(roadMesh);
+
+    const dashStations = [];
+    for (let station = -START_APRON_LENGTH + 8; station <= -16; station += 16) {
+      dashStations.push(station);
+    }
+    const laneOffsets = [-4.75, 0, 4.75];
+    const dashes = new THREE.InstancedMesh(
+      this.roadDetailGeometries.dash, this.roadMaterials.dash,
+      dashStations.length * laneOffsets.length
+    );
+    const dummy = new THREE.Object3D();
+    let dashIndex = 0;
+    for (const station of dashStations) {
+      for (const lateral of laneOffsets) {
+        const point = pointAt(station, lateral, halfThickness + 0.04);
+        dummy.position.set(point.x, point.y, point.z);
+        dummy.quaternion.setFromRotationMatrix(basis);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        dashes.setMatrixAt(dashIndex++, dummy.matrix);
+      }
+    }
+    dashes.instanceMatrix.needsUpdate = true;
+    dashes.frustumCulled = false;
+    group.add(dashes);
+
+    const edgeGeometry = new THREE.BoxGeometry(0.16, 0.05, START_APRON_LENGTH);
+    const edges = new THREE.InstancedMesh(edgeGeometry, this.roadMaterials.edge, 2);
+    for (let index = 0; index < 2; index++) {
+      const lateral = index ? halfWidth - 0.08 : -halfWidth + 0.08;
+      const point = pointAt(-START_APRON_LENGTH / 2, lateral, halfThickness + 0.2);
+      dummy.position.set(point.x, point.y, point.z);
+      dummy.quaternion.setFromRotationMatrix(basis);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      edges.setMatrixAt(index, dummy.matrix);
+    }
+    edges.instanceMatrix.needsUpdate = true;
+    edges.frustumCulled = false;
+    group.add(edges);
+
+    group.userData.startStation = -START_APRON_LENGTH;
+    group.userData.endStation = 0;
+    group.userData.ownedGeometries = [roadGeometry, edgeGeometry];
+    this.scene.add(group);
+    this.startApronGroup = group;
+  }
+
   setRouteSession(session = null) {
     if (session !== null && (typeof session.sampleRoadSurface !== 'function' ||
         typeof session.sampleTerrainField !== 'function')) {
@@ -668,6 +774,7 @@ export class Track {
     }
     if (session === this.routeSession) return this;
     this.routeSession = session;
+    this.refreshStartApron();
     this.environmentScenery?.setRouteSession(session);
     if (session) this.environmentScenery?.refreshRoadAlignment();
     for (const segment of this.segments) segment.terrainGeometryStart = Number.NaN;
