@@ -58,6 +58,7 @@ export class RoadPatternEngine {
     environmentSpan = ROAD_PATTERN_ENVIRONMENT_SPAN,
     transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND,
     experienceProfiles = {},
+    experienceProfileAt = null,
     routeIntentAt = null,
     maxRetainedSamples = 8192,
     maxRetainedPatterns = 256
@@ -65,6 +66,9 @@ export class RoadPatternEngine {
     if (!Number.isFinite(seed)) throw new TypeError('Road pattern seed must be finite.');
     if (environmentAt !== null && typeof environmentAt !== 'function') {
       throw new TypeError('environmentAt must be a function when supplied.');
+    }
+    if (experienceProfileAt !== null && typeof experienceProfileAt !== 'function') {
+      throw new TypeError('experienceProfileAt must be a function when supplied.');
     }
     if (routeIntentAt !== null && typeof routeIntentAt !== 'function') {
       throw new TypeError('routeIntentAt must be a function when supplied.');
@@ -80,6 +84,7 @@ export class RoadPatternEngine {
       throw new TypeError('experienceProfiles must be an environment-to-profile map.');
     }
     this.experienceProfiles = { ...experienceProfiles };
+    this.experienceProfileAt = experienceProfileAt;
     if (!Number.isInteger(maxRetainedSamples) || maxRetainedSamples < 256) {
       throw new RangeError('maxRetainedSamples must be an integer of at least 256.');
     }
@@ -110,9 +115,11 @@ export class RoadPatternEngine {
     return environmentIndex(this.environmentAt(Math.max(0, distance)));
   }
 
-  getExperienceMultipliers(index, localDistance, cycleIndex = 0, wrap = false) {
+  getExperienceMultipliers(index, localDistance, cycleIndex = 0, wrap = false, segmentIndex = null) {
     const environment = ROAD_ENVIRONMENT_ORDER[environmentIndex(index)];
-    const profileId = this.experienceProfiles[environment];
+    const profileId = this.experienceProfileAt
+      ? this.experienceProfileAt(environmentIndex(index), segmentIndex)
+      : this.experienceProfiles[environment];
     const profile = profileId ? ROAD_EXPERIENCE_PROFILES[profileId] : null;
     if (!profile) return Object.fromEntries(ROAD_EXPERIENCE_CONTROLLED_PATTERNS.map(id => [id, 0]));
     return sampleRoadExperienceWeights(profile, localDistance, cycleIndex, wrap);
@@ -139,7 +146,8 @@ export class RoadPatternEngine {
       baseWeights = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[index]];
       const localDistance = Math.max(0, distance) -
         Math.floor(Math.max(0, distance) / this.environmentSpan) * this.environmentSpan;
-      experienceMultipliers = this.getExperienceMultipliers(index, localDistance, 0, false);
+      experienceMultipliers = this.getExperienceMultipliers(index, localDistance, 0, false,
+        Math.floor(Math.max(0, distance) / this.environmentSpan));
     } else {
       const boundaryIndex = Math.round(distance / this.environmentSpan);
       const delta = distance - boundaryIndex * this.environmentSpan;
@@ -154,10 +162,12 @@ export class RoadPatternEngine {
           baseWeights[id] = lerp(previous[id] || 0, next[id] || 0, blend);
         }
         const previousMultipliers = this.getExperienceMultipliers(
-          previousIndex, distance - (boundaryIndex - 1) * this.environmentSpan, 0, false
+          previousIndex, distance - (boundaryIndex - 1) * this.environmentSpan, 0, false,
+          boundaryIndex - 1
         );
         const nextMultipliers = this.getExperienceMultipliers(
-          nextIndex, distance - boundaryIndex * this.environmentSpan, 0, false
+          nextIndex, distance - boundaryIndex * this.environmentSpan, 0, false,
+          boundaryIndex
         );
         experienceMultipliers = {};
         for (const id of Object.keys(ROAD_PATTERN_CATALOG)) {
@@ -172,7 +182,8 @@ export class RoadPatternEngine {
         baseWeights = ROAD_ENVIRONMENT_PROFILES[ROAD_ENVIRONMENT_ORDER[index]];
         const localDistance = Math.max(0, distance) -
           Math.floor(Math.max(0, distance) / this.environmentSpan) * this.environmentSpan;
-        experienceMultipliers = this.getExperienceMultipliers(index, localDistance, 0, false);
+        experienceMultipliers = this.getExperienceMultipliers(index, localDistance, 0, false,
+          Math.floor(Math.max(0, distance) / this.environmentSpan));
       }
     }
 
