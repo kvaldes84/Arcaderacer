@@ -96,6 +96,7 @@ assert.equal(composition.weather.activeGroundCount, 0,
   'ground drift particles are inactive outside the alpine climate region');
 assert.equal(composition.weather.strength, 0,
   'alpine wind strength returns to zero outside the alpine climate region');
+composition.weather.update(3, 1 / 60, null, 1); // Restore the full pool for subsequent capacity checks.
 
 const roadEdge = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
 const requiredClearance = roadEdge + 4.5;
