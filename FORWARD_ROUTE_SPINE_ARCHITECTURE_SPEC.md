@@ -341,6 +341,9 @@ A temporary compatibility adapter may preserve existing `roadX` / `roadY` call s
 | `src/world/RoadFrameTransform.js` | **Retain and standardize** | Shared transforms for route-attached objects |
 | `src/world/LegacyRoadFrameSampler.js` | **Retain for B&J compatibility** | Do not force B&J onto new route-frame behavior as part of this feature |
 | `src/world/WorldPlan.js` | **Do not use as route topology authority** | Audit existing consumers; retire from Cup/Endless road generation if no longer needed |
+| `src/world/WorldSeed.js` | **Retain and reuse** | Use its versioned seed normalization, namespace derivation and RNG helpers for independent route/terrain/scenery/traffic domains; do not add a competing seed hash |
+| `src/world/WorldFieldSampler.js` | **Do not reuse as-is** | It currently requires a generated geographic world descriptor and X/Z map bounds. Its deterministic noise ideas may be extracted into a generic road-relative field utility, but do not import the geographic field contract |
+| `src/world/ProceduralWorldGenerator.js`, `WorldGeographyGraph.js`, `WorldCoordinates.js`, `WorldDescriptorValidator.js`, `WorldSchema.js` | **Retain as existing infrastructure/reference; no route dependency** | Do not expand persistent map topology or region graph planning for this feature. Reuse only a small utility with a clear road-spine fit; do not delete these modules without a separate consumer/dependency audit |
 | Geographic region/transition catalogs and map-planner documents | **Historical/reference only for this feature** | Do not build A*, region graphs, persistent geographic map footprints or route networks for Cup/Endless |
 | `src/track.js` | **Retain and adapt** | Own road mesh/recycling/render construction; sample one explicit route provider; preserve B&J geometry path |
 | `src/game.js` | **Adapt session lifecycle only** | Own route-session creation/disposal and deterministic Cup/Endless configuration; preserve gameplay rules |
