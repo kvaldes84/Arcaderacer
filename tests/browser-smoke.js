@@ -193,6 +193,16 @@ try {
         setRoadFrameTable(session.frameTable, { preserveGeometry: true });
         track.reset(start);
         track.environmentScenery.landmarkSystem.update(start);
+        const streamedLandmarks = [...track.environmentScenery.landmarkSystem.instances.values()]
+          .filter(item => item.group.userData.transitionId === profile.id);
+        if (streamedLandmarks.length !== profile.landmarks.length) {
+          throw new Error('Geographic journey did not stream all authored landmarks for ' + profile.id);
+        }
+        const anchoredLandmark = streamedLandmarks.find(item =>
+          Math.abs(item.group.userData.routeStation - boundary) < halfLength * 0.1
+        ) || streamedLandmarks[1];
+        if (!anchoredLandmark) throw new Error('Geographic journey did not create a stable mid-route landmark for ' + profile.id);
+        const anchoredPosition = anchoredLandmark.group.position.clone();
         session.advanceWindow(boundary);
         setRoadFrameTable(session.frameTable, { preserveGeometry: true });
         track.update(boundary);
@@ -202,13 +212,9 @@ try {
             Math.abs(middle.progress - 0.5) > 1e-6 || region.transitionId !== profile.id) {
           throw new Error('Geographic journey midpoint failed for ' + fromIndex + ' -> ' + toIndex);
         }
-        const journeyLandmarks = [...track.environmentScenery.landmarkSystem.instances.values()]
-          .filter(item => item.group.userData.transitionId === profile.id);
-        if (journeyLandmarks.length !== profile.landmarks.length) {
-          throw new Error('Geographic journey did not stream all authored landmarks for ' + profile.id);
+        if (track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key)) {
+          throw new Error('Geographic landmark moved or disappeared before passing behind the player for ' + profile.id);
         }
-        const anchoredLandmark = journeyLandmarks[0];
-        const anchoredPosition = anchoredLandmark.group.position.clone();
         const completion = boundary + halfLength + 0.01;
         session.advanceWindow(completion);
         setRoadFrameTable(session.frameTable, { preserveGeometry: true });
