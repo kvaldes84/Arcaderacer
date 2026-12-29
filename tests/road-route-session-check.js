@@ -52,6 +52,8 @@ const first = new RoadRouteSession(cupConfig);
 const repeat = new RoadRouteSession(cupConfig);
 assert.equal(first.seed, cupConfig.seed >>> 0, 'route sessions expose their normalized deterministic seed');
 first.ensureRange(0, 1800);
+assert.equal(first.sampleFrame(-18).distance, 0,
+  'route session preserves the shared frame sampler clamp for negative grid stations');
 assert.equal(first.getSequence()[0]?.id, 'straight', 'route session preserves the designed opening road pattern');
 repeat.ensureRange(0, 1800);
 
