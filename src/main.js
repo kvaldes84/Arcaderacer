@@ -73,6 +73,25 @@ async function boot() {
   // Cup result -> Next Heat -> new route-session lifecycle without simulating
   // NPC gameplay or exposing test controls in normal play.
   if (new URLSearchParams(location.search).get('qa') === '1') {
+    const advanceRouteWindowTo = station => {
+      const session = game.routeSession;
+      if (!session || !Number.isFinite(station) || station < 0) {
+        throw new Error('Route QA probe requires an active route and non-negative station.');
+      }
+      const targetEnd = station + session.config.activeAheadMeters;
+      let guard = 0;
+      while (session.frameTable.endStation < targetEnd && guard++ < 100) {
+        const nextStation = Math.min(
+          station,
+          session.frameTable.endStation + session.config.activeBehindMeters
+        );
+        if (!game.advanceRouteWindow(nextStation)) break;
+      }
+      if (session.frameTable.endStation < targetEnd) {
+        throw new Error('Route QA probe could not advance the frame window to its target station.');
+      }
+      advanceRouteWindowTo(station);
+    };
     window.__arcaderacerTest = {
       completeCupHeat() {
         if (game.activeMode !== 'ELIMINATION_CUP' || !game.cup) {
@@ -141,7 +160,7 @@ async function boot() {
         if (!game.routeSession || !Number.isFinite(station)) {
           throw new Error('Environment probe requires an active route and finite station.');
         }
-        game.advanceRouteWindow(station);
+        advanceRouteWindowTo(station);
         game.track.update(station);
         const environmentId = game.routeSession.getEnvironmentIdAt(station);
         const index = { coast: 0, desert: 1, forest: 2, city: 3, snow: 4 }[environmentId];
@@ -169,7 +188,7 @@ async function boot() {
         if (!game.routeSession || !Number.isFinite(station)) {
           throw new Error('Road seam probe requires an active route and finite station.');
         }
-        game.advanceRouteWindow(station);
+        advanceRouteWindowTo(station);
         game.track.update(station);
         const segments = [...game.track.segments].sort((a, b) => a.start - b.start);
         const gaps = [];
@@ -213,7 +232,7 @@ async function boot() {
         if (!game.routeSession || !Number.isFinite(station)) {
           throw new Error('Route geometry probe requires an active route and finite station.');
         }
-        game.advanceRouteWindow(station);
+        advanceRouteWindowTo(station);
         game.track.updateHorizonAnchor(station);
         game.track.environmentScenery.updateCoastline(station, true);
         const frame = game.routeSession.sampleFrame(station, {});
