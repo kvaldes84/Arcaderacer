@@ -99,19 +99,20 @@ const segmentDeltaX = nextSegmentX - firstSegmentX;
 const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
 assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) < 1e-3,
   'the ocean remains aligned to its fixed world heading rather than following the turning road');
-const oceanSegmentIndex = Math.floor((350 - anchor.station) / 60);
 for (let segment = 0; segment < 80; segment++) {
-  const worldStation = anchor.station + (oceanSegmentIndex + segment - 10) * 60;
+  const vertex = segment * 169;
+  const oceanX = oceanPositions.getX(vertex);
+  const oceanY = oceanPositions.getY(vertex);
+  const oceanZ = oceanPositions.getZ(vertex);
+  const along = (oceanX - anchor.x) * anchor.tangentX +
+    (oceanZ - anchor.z) * anchor.tangentZ;
+  const worldStation = anchor.station + along;
   const roadPoint = road(worldStation);
   const previousPoint = road(worldStation - 3);
   const nextPoint = road(worldStation + 3);
   const yaw = Math.atan2(nextPoint.x - previousPoint.x, 6);
   const normalX = Math.cos(yaw);
   const normalZ = -Math.sin(yaw);
-  const vertex = segment * 169;
-  const oceanX = oceanPositions.getX(vertex);
-  const oceanY = oceanPositions.getY(vertex);
-  const oceanZ = oceanPositions.getZ(vertex);
   assert.ok(oceanY <= roadPoint.y - 0.29,
     'the ocean surface remains below the live road elevation for every recycled segment');
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - roadPoint.z) * normalZ);
