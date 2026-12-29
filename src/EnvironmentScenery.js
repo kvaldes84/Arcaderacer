@@ -1261,11 +1261,15 @@ export class EnvironmentScenery {
       this.landmarkSystem.update(distance);
       const region = this.applyGeographicRegionVisibility(distance, weatherMotion);
       const affinity = region?.environmentAffinity || {};
-      if ((affinity.coast || 0) > 0.04) this.updateCoastline(distance);
-      if ((affinity.desert || 0) > 0.04) this.desertComposition.update(distance);
-      if ((affinity.forest || 0) > 0.04) this.forestComposition.update(distance);
-      if ((affinity.snow || 0) > 0.04) this.snowComposition.update(distance, deltaSeconds, weatherMotion, compositionAffinity.snow, region.windExposure);
-      if ((affinity.city || 0) > 0.04) this.updateCityBlocks(this.environments[3], distance, resetRing);
+      const compositionAffinity = region?.compositionAffinity || affinity;
+      if ((compositionAffinity.coast || 0) > 0.04) this.updateCoastline(distance);
+      if ((compositionAffinity.desert || 0) > 0.04) this.desertComposition.update(distance);
+      if ((compositionAffinity.forest || 0) > 0.04) this.forestComposition.update(distance);
+      if ((compositionAffinity.snow || 0) > 0.04) {
+        this.snowComposition.update(distance, deltaSeconds, weatherMotion,
+          compositionAffinity.snow, region.windExposure);
+      }
+      if ((compositionAffinity.city || 0) > 0.04) this.updateCityBlocks(this.environments[3], distance, resetRing);
     } else {
       if (this.activeIndex === 0) this.updateCoastline(distance);
       if (this.activeIndex === 1) this.desertComposition.update(distance);
