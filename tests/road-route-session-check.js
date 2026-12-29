@@ -2,7 +2,37 @@ import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { ChaseCamera } from '../src/camera.js';
 import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
+import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
+import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
 import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
+
+const frameProvider = (station, out = {}) => {
+  out.x = 0.00008 * station * station;
+  out.y = 0.00003 * station * station;
+  out.z = station;
+  out.bankRadians = 0;
+  return out;
+};
+const frameSampler = new RoadFrameSampler(frameProvider);
+const initialTable = buildRoadFrameTable(frameProvider, {
+  startStation: 0, endStation: 1000, sampleStep: 4, tangentStep: 2
+});
+frameSampler.setFrameTable(initialTable);
+const geometryRevision = frameSampler.geometryVersion;
+const rollingTable = buildRoadFrameTable(frameProvider, {
+  startStation: 200,
+  endStation: 1200,
+  sampleStep: 4,
+  tangentStep: 2,
+  initialFrame: initialTable.sample(200, {})
+});
+frameSampler.setFrameTable(rollingTable, { preserveGeometry: true });
+assert.equal(frameSampler.version, 2, 'rolling frame table replacement advances the frame revision');
+assert.equal(frameSampler.geometryVersion, geometryRevision,
+  'rolling frame replacement does not invalidate already-built road geometry');
+frameSampler.setFrameTable(null);
+assert.equal(frameSampler.geometryVersion, geometryRevision + 1,
+  'replacing or clearing the route provider invalidates road geometry');
 
 const cupConfig = {
   mode: 'CUP',
