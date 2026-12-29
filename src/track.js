@@ -891,16 +891,19 @@ export class Track {
 
   updateHorizonAnchor(distance) {
     const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
-    this.horizon.position.set(frame.x, frame.y, frame.z);
-    // Horizon profiles are authored in road-local coordinates. Rotate the
-    // entire horizon with the current road tangent so coast/city turns do not
-    // leave the sky silhouettes and cloud bands stranded on the old Z axis.
-    this.frameLateral.set(frame.lateralX, frame.lateralY, frame.lateralZ);
-    this.frameUp.set(frame.upX, frame.upY, frame.upZ);
-    this.frameTangent.set(frame.tangentX, frame.tangentY, frame.tangentZ);
-    this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
-    this.frameQuaternion.setFromRotationMatrix(this.frameMatrix);
-    this.horizon.quaternion.copy(this.frameQuaternion);
+    // Distant silhouettes use attenuated translation and heading parallax.
+    // They follow broad geographic turns without inheriting road pitch/bank or
+    // moving vertically like roadside objects on every hill.
+    const HORIZON_TRANSLATION_PARALLAX = 0.14;
+    const HORIZON_HEADING_PARALLAX = 0.38;
+    const HORIZON_ELEVATION_PARALLAX = 0.08;
+    this.horizon.position.set(
+      frame.x * HORIZON_TRANSLATION_PARALLAX,
+      frame.y * HORIZON_ELEVATION_PARALLAX,
+      frame.z * HORIZON_TRANSLATION_PARALLAX
+    );
+    const heading = Math.atan2(frame.tangentX, frame.tangentZ) * HORIZON_HEADING_PARALLAX;
+    this.horizon.quaternion.setFromAxisAngle(this.frameUp.set(0, 1, 0), heading);
   }
 
   buildGate() {

@@ -814,17 +814,32 @@ export class EnvironmentScenery {
     const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
     let vertexOffset = 0;
     let indexOffset = 0;
+    const samplePosition = station => this.routeSession.samplePosition(station, {});
     for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
       const centerAlong = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
         COAST_SEGMENT_LENGTH / 2;
       for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
-        const along = centerAlong + templatePositions.getZ(vertex);
+        const station = anchor.station + centerAlong + templatePositions.getZ(vertex);
+        const center = samplePosition(station);
+        const previous = samplePosition(Math.max(0, station - 3));
+        const next = samplePosition(station + 3);
+        const tangentX = next.x - previous.x;
+        const tangentZ = next.z - previous.z;
+        const tangentLength = Math.hypot(tangentX, tangentZ);
+        if (![center.x, center.z, tangentLength].every(Number.isFinite) || tangentLength < 1e-6) {
+          throw new Error('Coast ocean requires a finite horizontal route frame at every shoreline station');
+        }
+        // Follow the coastline in plan view, but keep every water vertex on the
+        // single fixed sea plane for this journey. The shoreline and sand band
+        // therefore turn with the route without tilting the ocean surface.
+        const lateralX = tangentZ / tangentLength;
+        const lateralZ = -tangentX / tangentLength;
         const offset = startOffset + lateralT * width;
         const index = (segment * verticesPerSegment + vertex) * 3;
-        positions[index] = anchor.x + anchor.tangentX * along - anchor.lateralX * offset;
-        positions[index + 1] = heightAt(anchor.y, lateralT, anchor.station + along);
-        positions[index + 2] = anchor.z + anchor.tangentZ * along - anchor.lateralZ * offset;
+        positions[index] = center.x - lateralX * offset;
+        positions[index + 1] = anchor.waterY;
+        positions[index + 2] = center.z - lateralZ * offset;
       }
       for (let i = 0; i < templateIndices.length; i += 3) {
         indices[indexOffset++] = templateIndices[i] + vertexOffset;
@@ -840,6 +855,8 @@ export class EnvironmentScenery {
     geometry.computeBoundingSphere();
     template.dispose();
     geometry.userData.staticCoastlineAnchor = anchor;
+    geometry.userData.routeFollowingShoreline = true;
+    geometry.userData.fixedWaterElevation = anchor.waterY;
     return geometry;
   }
 
