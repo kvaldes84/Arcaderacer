@@ -325,12 +325,15 @@ try {
   }, [
     { id: 'player', heatPoints: [4], total: 4 },
     { id: 'rival-1', heatPoints: [5], total: 5 }
-  ], () => {}, () => window.__resultActions.push('cup-menu')));
+  ], () => window.__resultActions.push('cup-next-heat'), () => window.__resultActions.push('cup-menu')));
   await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.locator('#cup-screen-menu').isVisible(), true,
     'Cup heat results should expose a direct Main Menu action');
   assert.equal(await page.locator('#cup-screen-content th').count(), 5,
     'Cup heat results should combine finish order, heat points and cumulative points');
+  await page.locator('#cup-screen-next').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-next-heat',
+    'the real Cup Next Heat button should invoke its configured progression callback');
   await page.locator('#cup-screen-menu').click();
   assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-menu');
 
