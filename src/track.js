@@ -878,6 +878,12 @@ export class Track {
       (Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
     this.environmentScenery.reset(distance, environmentIndex);
     this.applyTheme(environmentIndex);
+    // reset() has already rebuilt scenery placement for the active provider and
+    // forces every segment mesh below to rebuild. Mark these revisions current
+    // so update() does not immediately perform a second full scenery alignment.
+    this.roadPathVersion = getBumpJumpRoadPathVersion();
+    this.roadFrameVersion = sharedRoadFrameSampler.geometryVersion;
+    this.roadCrossSectionVersion = roadCrossSectionVersion;
     this.update(distance);
   }
 
