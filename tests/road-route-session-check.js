@@ -45,7 +45,7 @@ assert.ok(first.getFrameWindow().startStation > 0,
 const surface = first.sampleRoadSurface(900, 3.5);
 assert.ok([surface.x, surface.y, surface.z, surface.surfaceOffset, surface.surfaceSlope].every(Number.isFinite),
   'road surface sampling uses the same frame and cross-section profile');
-assert.equal(first.getEnvironmentAt(900), 'forest',
+assert.equal(first.getEnvironmentIdAt(900), 'forest',
   'Cup session retains its fixed environment identity');
 assert.equal(first.getPatternAt(900).id, repeat.getPatternAt(900).id,
   'pattern metadata remains deterministic');
@@ -81,7 +81,7 @@ assert.ok(retained.startStation > 40000,
   'old generator samples are recycled during long Endless runs');
 assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternCapacity === 64,
   'pattern metadata history remains bounded during long Endless runs');
-assert.equal(endless.getEnvironmentAt(4828.032 * 5), 'coast',
+assert.equal(endless.getEnvironmentIdAt(4828.032 * 5), 'coast',
   'Endless environment schedule wraps deterministically after all five environments');
 
 first.dispose();
