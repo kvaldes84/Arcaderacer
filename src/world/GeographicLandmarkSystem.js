@@ -252,8 +252,7 @@ export class GeographicLandmarkSystem {
     const lookahead = Math.min(LOOKAHEAD_METERS,
       this.routeSession.config?.activeAheadMeters ?? LOOKAHEAD_METERS);
     const end = distance + lookahead;
-    const sampleBehindLimit = (this.routeSession.config?.activeBehindMeters || 0) +
-      (this.routeSession.config?.frameOverlapMeters || 0);
+    const sampleBehindLimit = this.routeSession.config?.activeBehindMeters ?? 0;
     const journeys = this.routeSession.getGeographicJourneysInRange(start, end, this.journeyScratch);
     for (const journey of journeys) {
       for (const landmark of journey.landmarks) {
