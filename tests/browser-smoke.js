@@ -119,6 +119,8 @@ try {
     const THREE = await import('/vendor/three.module.js');
     const { Track } = await import('/src/track.js');
     const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
+    const { ROAD_ENVIRONMENT_ORDER } = await import('/src/road/RoadPatternCatalog.js');
+    const { getGeographicTransitionProfile } = await import('/src/world/GeographicTransitionCatalog.js');
     const span = 3 * 1609.34;
     if (!getActiveRoadPatternPath()) throw new Error('Endless road-pattern path should be active for transition smoke testing');
     const scene = new THREE.Scene();
@@ -129,7 +131,11 @@ try {
       const boundary = boundaryIndex * span;
       const fromIndex = (boundaryIndex - 1) % 5;
       const toIndex = boundaryIndex % 5;
-      track.reset(boundary - 640);
+      const profile = getGeographicTransitionProfile(
+        ROAD_ENVIRONMENT_ORDER[fromIndex], ROAD_ENVIRONMENT_ORDER[toIndex]
+      );
+      const halfLength = profile.lengthMeters / 2;
+      track.reset(boundary - halfLength);
       track.update(boundary);
       const middle = track.environmentScenery.transitionState;
       const outgoingVisible = track.environmentScenery.getTransitionRoots(fromIndex).every(root => root.visible);
@@ -138,7 +144,7 @@ try {
           Math.abs(middle.progress - 0.5) > 1e-6 || !outgoingVisible || !incomingVisible) {
         throw new Error('Environment transition midpoint failed for ' + fromIndex + ' -> ' + toIndex);
       }
-      track.update(boundary + 640);
+      track.update(boundary + halfLength);
       if (track.environmentScenery.transitionState !== null ||
           track.environmentScenery.getTransitionRoots(fromIndex).some(root => root.visible) ||
           track.environmentScenery.getTransitionRoots(toIndex).some(root => !root.visible)) {
