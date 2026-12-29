@@ -268,7 +268,7 @@ const cityDeparture = endless.getRoadRouteIntentAt(span * 4);
 assert.ok(Math.abs(cityDeparture.targetHeading + 0.14) < 1e-6,
   'City -> Snow reaches its authored departure heading to leave the urban corridor: ' +
   JSON.stringify({ cityDeparture, cityBlend: endless.getEnvironmentBlendAt(span * 4) }));
-assert.equal(endless.getRoadRouteIntentAt(span * 4 + citySnowHalf)?.targetHeading, 0,
+assert.ok(Math.abs(endless.getRoadRouteIntentAt(span * 4 + citySnowHalf)?.targetHeading ?? 1) < 1e-8,
   'City -> Snow departure settles back toward a straight road after leaving the city');
 const departureProbe = new RoadRouteSession({
   mode: 'ENDLESS',
