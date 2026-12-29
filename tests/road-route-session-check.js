@@ -336,6 +336,14 @@ const inlandDepartureStartHeading = departureProbe.engine.sampleHeading(span * 2
 const inlandDepartureEndHeading = departureProbe.engine.sampleHeading(span * 2 + coastForestHalf);
 assert.ok(Math.abs(inlandDepartureEndHeading - inlandDepartureStartHeading) > 1.0,
   'Coast -> Forest road patterns physically complete the 90-degree inland turn away from the shoreline');
+const coastDepartureStartPosition = departureProbe.samplePosition(span - coastDesertHalf);
+const coastDepartureEndPosition = departureProbe.samplePosition(span + coastDesertHalf);
+assert.ok(coastDepartureEndPosition.x - coastDepartureStartPosition.x > 100,
+  'the City-to-Coast turn advances the world-space road toward the coastline');
+const inlandDepartureStartPosition = departureProbe.samplePosition(span * 2 - coastForestHalf);
+const inlandDepartureEndPosition = departureProbe.samplePosition(span * 2 + coastForestHalf);
+assert.ok(inlandDepartureStartPosition.z - inlandDepartureEndPosition.z > 100,
+  'the Coast-to-Forest turn advances the world-space road inland away from the ocean');
 departureProbe.dispose();
 const journeyScratch = [];
 const firstJourneyRange = endless.getGeographicJourneysInRange(span - 1800, span + 1800, journeyScratch);
