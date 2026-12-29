@@ -77,5 +77,52 @@ assert.equal(blockedPlan.targetOffset, 0,
 assert.equal(blockedPlan.brake, true,
   'an NPC brakes rather than entering an occupied lane when no safe maneuver exists');
 
+// A route's world-X displacement is longitudinal geometry, not lane offset.
+// The same traffic encounter must produce the same plan on straight and sharply
+// turning routes when the simulation's station/lateral state is unchanged.
+const curvedEncounterRacer = makePlannerRacer('curved-encounter-npc', 0);
+curvedEncounterRacer.distance = 500;
+curvedEncounterRacer.physics.speed = 50;
+curvedEncounterRacer.aiProfile = { reactionDelay: 0 };
+const curvedEncounter = {
+  racer: curvedEncounterRacer,
+  driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+  traffic: [{
+    id: 'same-lane-obstacle',
+    z: 510,
+    speed: 20,
+    lane: 0,
+    halfLength: 5,
+    halfWidth: 2
+  }],
+  racers: [curvedEncounterRacer],
+  curvature: 0
+};
+const flatRoutePlan = new NpcPlanner({
+  roadXAt: () => 0,
+  config: { ...CONFIG.NPC, candidateCount: 3, lookaheadSteps: 2, lookaheadSeconds: 0.5 },
+  risk: 0.4
+}).plan(curvedEncounter);
+const turningRoutePlan = new NpcPlanner({
+  roadXAt: station => station * 0.5,
+  config: { ...CONFIG.NPC, candidateCount: 3, lookaheadSteps: 2, lookaheadSeconds: 0.5 },
+  risk: 0.4
+}).plan(curvedEncounter);
+assert.deepEqual(
+  {
+    targetOffset: turningRoutePlan.targetOffset,
+    brake: turningRoutePlan.brake,
+    passTargetId: turningRoutePlan.passTargetId,
+    minTtc: turningRoutePlan.minTtc
+  },
+  {
+    targetOffset: flatRoutePlan.targetOffset,
+    brake: flatRoutePlan.brake,
+    passTargetId: flatRoutePlan.passTargetId,
+    minTtc: flatRoutePlan.minTtc
+  },
+  'NPC lane safety decisions remain invariant to world-X road displacement'
+);
+
 sim.dispose?.();
 console.log('Racer contact checks passed: NPC-only contacts are ignored, unsafe lane changes are rejected, and player contact remains active.');
