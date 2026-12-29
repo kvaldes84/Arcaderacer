@@ -566,12 +566,13 @@ export class EnvironmentScenery {
 
   setRouteSession(session = null) {
     this.routeSession = session;
+    this.coastline.worldAnchor = session ? this.createCoastWorldAnchor(session) : null;
     this.landmarkSystem.setRouteSession(session);
     this.activeGeographicCompositions?.clear();
     if (session) {
       // Route-relative terrain owns the beach surface; retain only the separate sea-level ocean.
       this.coastline.beach.visible = false;
-      this.coastline.cliff.visible = true;
+      this.coastline.cliff.visible = false;
     } else {
       this.coastline.beach.visible = true;
       this.coastline.cliff.visible = true;
@@ -683,6 +684,81 @@ export class EnvironmentScenery {
     };
   }
 
+  createCoastWorldAnchor(session) {
+    const entry = session?.config?.environmentSchedule?.find(item => item.environmentId === 'coast');
+    if (!entry) return null;
+    const station = Number.isFinite(entry.endStation)
+      ? entry.startStation + (entry.endStation - entry.startStation) * 0.5
+      : entry.startStation + 300;
+    const center = this.getRoadPoint(station);
+    const previous = this.getRoadPoint(Math.max(0, station - 3));
+    const next = this.getRoadPoint(station + 3);
+    const dx = next.x - previous.x;
+    const dz = next.z - previous.z;
+    const length = Math.hypot(dx, dz);
+    if (![center.x, center.y, center.z, dx, dz, length].every(Number.isFinite) || length < 1e-6) {
+      return null;
+    }
+    const tangentX = dx / length;
+    const tangentZ = dz / length;
+    return {
+      station,
+      x: center.x,
+      y: center.y,
+      z: center.z,
+      tangentX,
+      tangentZ,
+      lateralX: tangentZ,
+      lateralZ: -tangentX
+    };
+  }
+
+  buildStaticCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt) {
+    const anchor = this.coastline.worldAnchor;
+    if (!anchor) return this.buildCoastSurfaceGeometry(
+      distance, startOffset, width, segmentsX, segmentsZ, heightAt
+    );
+    const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
+    template.rotateX(-Math.PI / 2);
+    const templatePositions = template.getAttribute('position');
+    const templateIndices = template.index.array;
+    const verticesPerSegment = templatePositions.count;
+    const positions = new Float32Array(COAST_SEGMENT_COUNT * verticesPerSegment * 3);
+    const indices = new (positions.length / 3 > 65535 ? Uint32Array : Uint16Array)(
+      COAST_SEGMENT_COUNT * templateIndices.length
+    );
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    let vertexOffset = 0;
+    let indexOffset = 0;
+    for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
+      const centerAlong = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
+        COAST_SEGMENT_LENGTH / 2;
+      for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
+        const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
+        const along = centerAlong + templatePositions.getZ(vertex);
+        const offset = startOffset + lateralT * width;
+        const index = (segment * verticesPerSegment + vertex) * 3;
+        positions[index] = anchor.x + anchor.tangentX * along - anchor.lateralX * offset;
+        positions[index + 1] = heightAt(anchor.y, lateralT, anchor.station + along);
+        positions[index + 2] = anchor.z + anchor.tangentZ * along - anchor.lateralZ * offset;
+      }
+      for (let i = 0; i < templateIndices.length; i += 3) {
+        indices[indexOffset++] = templateIndices[i] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 2] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 1] + vertexOffset;
+      }
+      vertexOffset += verticesPerSegment;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    template.dispose();
+    geometry.userData.staticCoastlineAnchor = anchor;
+    return geometry;
+  }
+
   buildCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt) {
     const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
     template.rotateX(-Math.PI / 2);
@@ -779,7 +855,9 @@ export class EnvironmentScenery {
     if (coast.waterMaterial.userData.shader) {
       coast.waterMaterial.userData.shader.uniforms.uTime.value = coast.time;
     }
-    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    const anchor = this.routeSession ? coast.worldAnchor : null;
+    const segmentStation = anchor ? distance - anchor.station : distance;
+    const segmentIndex = Math.floor(segmentStation / COAST_SEGMENT_LENGTH);
     if (!force && segmentIndex === coast.segmentIndex) return;
     coast.segmentIndex = segmentIndex;
 
@@ -796,13 +874,20 @@ export class EnvironmentScenery {
         ? seaLevel + 0.015
         : landY + (seaLevel - landY) * t + 0.015
     );
-    coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
-    coast.ocean.geometry = this.buildCoastSurfaceGeometry(
-      distance, shoreOffset + beachWidth, 180, 12, 12,
-      () => seaLevel
-    );
+    if (anchor) {
+      coast.cliff.visible = false;
+      coast.ocean.geometry = this.buildStaticCoastSurfaceGeometry(
+        segmentStation, shoreOffset + beachWidth, 180, 12, 12, () => seaLevel
+      );
+    } else {
+      coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
+      coast.ocean.geometry = this.buildCoastSurfaceGeometry(
+        distance, shoreOffset + beachWidth, 180, 12, 12,
+        () => seaLevel
+      );
+      oldCliff.dispose();
+    }
     oldBeach.dispose();
-    oldCliff.dispose();
     oldOcean.dispose();
   }
 
@@ -1094,7 +1179,7 @@ export class EnvironmentScenery {
     };
     setComposition('coast', this.coastline.group, active('coast'), () => this.updateCoastline(distance, true));
     this.coastline.beach.visible = false;
-    this.coastline.cliff.visible = true;
+    this.coastline.cliff.visible = false;
     this.coastline.ocean.visible = active('coast');
     setComposition('desert', this.desertComposition.group, active('desert'), () => this.desertComposition.reset(distance));
     setComposition('forest', this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
