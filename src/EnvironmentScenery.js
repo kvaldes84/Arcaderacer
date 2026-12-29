@@ -5,12 +5,12 @@ import { DesertComposition } from './DesertComposition.js';
 import { SnowComposition } from './SnowComposition.js';
 import { GeographicLandmarkSystem } from './world/GeographicLandmarkSystem.js';
 
-const PROP_COUNT = 180;
+const PROP_COUNT = 240;
 const PROP_SPACING = 19;
 const HIDDEN_SCALE = 0.001;
 const COAST_SEGMENT_LENGTH = 60;
-const COAST_SEGMENT_COUNT = 64;
-const CITY_BLOCK_COUNT = 160;
+const COAST_SEGMENT_COUNT = 80;
+const CITY_BLOCK_COUNT = 216;
 const CITY_DISTRICT_LENGTH = 480;
 const CITY_SIDEWALK_WIDTH = 3.2;
 const CITY_DISTRICTS = Object.freeze([
@@ -528,10 +528,11 @@ export class EnvironmentScenery {
     this.getRoadPoint = getRoadPoint;
     this.getRoadSurfacePoint = getRoadSurfacePoint;
     this.horizonParent = horizonParent;
-    this.ringLength = Math.max(
+    this.baseRingLength = Math.max(
       CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
       PROP_COUNT * PROP_SPACING
     );
+    this.ringLength = this.baseRingLength;
     this.dummy = new THREE.Object3D();
     this.frameLateral = new THREE.Vector3();
     this.frameUp = new THREE.Vector3();
@@ -545,7 +546,7 @@ export class EnvironmentScenery {
     this.geographicRegionScratch = { environmentAffinity: {}, regionWeights: [] };
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
-      slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
+      slot, generation: 0, z: 50 + slot * (this.ringLength / PROP_COUNT), side: slot % 2 ? 1 : -1, offset: 24
     }));
     if (CONFIG.ENVIRONMENTS.length !== ENVIRONMENT_DEFINITIONS.length ||
       ENVIRONMENT_DEFINITIONS.some((definition, index) =>
@@ -566,6 +567,17 @@ export class EnvironmentScenery {
 
   setRouteSession(session = null) {
     this.routeSession = session;
+    const activeAhead = Number(session?.config?.activeAheadMeters) || 0;
+    const activeBehind = Number(session?.config?.activeBehindMeters) || 0;
+    // A recycled instance must travel beyond the entire active window before
+    // it can return to view. The extra two prop intervals prevent edge popping.
+    this.ringLength = Math.max(
+      this.baseRingLength,
+      activeAhead + activeBehind + PROP_SPACING * 2 + 200
+    );
+    for (const composition of [this.forestComposition, this.desertComposition, this.snowComposition]) {
+      if (composition) composition.ringLength = this.ringLength;
+    }
     this.coastline.worldAnchor = session ? this.createCoastWorldAnchor(session) : null;
     this.coastline.segmentIndex = Number.NaN;
     this.landmarkSystem.setRouteSession(session);
@@ -1272,7 +1284,7 @@ export class EnvironmentScenery {
     if (this.routeSession && previousIndex >= 0) return;
     const environment = this.environments[nextIndex];
     for (const prop of this.props) {
-      prop.z = distance + 50 + prop.slot * PROP_SPACING;
+      prop.z = distance + 50 + prop.slot * (this.ringLength / PROP_COUNT);
       prop.generation = Math.floor(distance / this.ringLength);
       this.updateProp(prop, environment);
     }
