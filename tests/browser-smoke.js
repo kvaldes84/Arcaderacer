@@ -99,10 +99,15 @@ try {
     'ArrowUp should move focus back through title actions');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() =>
-    document.getElementById('start')?.classList.contains('hidden') &&
-    document.getElementById('paused')?.classList.contains('hidden'),
-    null, { timeout: 10000 });
+  try {
+    await page.waitForFunction(() =>
+      document.getElementById('start')?.classList.contains('hidden') &&
+      document.getElementById('paused')?.classList.contains('hidden'),
+      null, { timeout: 10000 });
+  } catch (error) {
+    await page.screenshot({ path: 'artifacts/browser-smoke-start-failure.png', fullPage: true }).catch(() => {});
+    throw new Error(error.message + '\\nBrowser diagnostics:\\n' + browserDiagnostics.join('\\n'));
+  }
   await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
   assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
     'first-time Endless entry should explain its time-extension loop without blocking play');
