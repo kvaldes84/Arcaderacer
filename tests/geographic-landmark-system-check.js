@@ -40,8 +40,10 @@ assert.ok([
 ].every(Number.isFinite), 'landmark anchors are finite road-relative world coordinates');
 const anchoredPosition = first.group.position.clone();
 
+const seenLandmarks = new Set([...landmarks.instances.values()].map(item => item.group.userData.landmarkId));
 session.advanceWindow(2500);
 landmarks.update(2500);
+for (const item of landmarks.instances.values()) seenLandmarks.add(item.group.userData.landmarkId);
 assert.equal(landmarks.instances.size, 3,
   'all three Coast-to-Desert landmarks enter the active forward world window');
 const sameLandmark = [...landmarks.instances.values()].find(item =>
@@ -63,12 +65,15 @@ assert.ok(landmarks.instances.size <= 8,
 for (let station = 10000; station <= 50000; station += 3000) {
   session.advanceWindow(station);
   landmarks.update(station);
+  for (const item of landmarks.instances.values()) seenLandmarks.add(item.group.userData.landmarkId);
   assert.ok(landmarks.instances.size <= 9,
     'long Endless landmark streaming remains bounded at station ' + station);
 }
 assert.ok([...landmarks.instances.values()].every(item =>
   Number.isFinite(item.group.position.x + item.group.position.y + item.group.position.z)),
   'all active landmarks remain anchored to finite world positions');
+assert.equal(seenLandmarks.size, 15,
+  'all fifteen authored transition landmarks have world-anchored procedural archetypes');
 
 landmarks.dispose();
 assert.equal(scene.children.length, 0, 'landmark disposal removes all world-anchored landmark groups');
