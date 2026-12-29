@@ -8,6 +8,7 @@ import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
 import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
 import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
 import { RoadRelativeFieldSampler } from '../src/world/RoadRelativeFieldSampler.js';
+import { sampleRoadRelativeGroundPosition } from '../src/world/RoadRelativeTerrain.js';
 
 const frameProvider = (station, out = {}) => {
   out.x = 0.00008 * station * station;
@@ -74,6 +75,10 @@ assert.equal(transitionTerrain.heightOffset, 0,
   'every environment transition boundary has zero terrain height offset');
 assert.equal(transitionTerrain.terrainBoundaryEnvelope, 0,
   'terrain relief tapers smoothly to zero at the transition boundary');
+const boundaryBeachGround = sampleRoadRelativeGroundPosition(terrainBoundarySession, 4828, -30, {});
+const boundaryRoadSurface = terrainBoundarySession.sampleRoadSurface(4828, -30, {});
+assert.ok(Math.abs(boundaryBeachGround.y - boundaryRoadSurface.y) < 1e-6,
+  'Coast beach relief also remains flat at the geographic boundary while ocean elevation stays fixed');
 terrainBoundarySession.dispose();
 
 const first = new RoadRouteSession(cupConfig);
