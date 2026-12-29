@@ -57,12 +57,12 @@ const coastTransparent = coastPropMaterial.transparent;
 const coastDepthWrite = coastPropMaterial.depthWrite;
 
 scenery.setRouteSession(makeJourneySession(0, 1));
-scenery.setGeographicTransition(0, 1, 0.5, 350);
+scenery.setGeographicTransition(0, 1, 0.5, 250);
 assert.equal(scenery.activeIndex, 1, 'destination environment owns procedural recycling during the journey');
 assert.equal(scenery.environments[0].group.visible, true, 'environment pools remain resident rather than being swapped as cards');
 assert.equal(scenery.environments[1].group.visible, true, 'destination environment pool remains resident');
-assert.equal(scenery.horizonProfiles[0].visible, false, 'horizon selection follows the spatial region affinity');
-assert.equal(scenery.horizonProfiles[1].visible, true, 'the dominant geographic region supplies the horizon');
+assert.equal(scenery.horizonProfiles[0].visible, true, 'outgoing horizon remains present in the shared geographic corridor');
+assert.equal(scenery.horizonProfiles[1].visible, true, 'incoming horizon joins the outgoing silhouette during the geographic overlap');
 assert.equal(coastPropMaterial.opacity, coastOpacity, 'outgoing scenery is never opacity-faded');
 assert.equal(desertPropMaterial.opacity, desertOpacity, 'incoming scenery is never opacity-faded');
 assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materials retain authored opacity');
@@ -89,7 +89,9 @@ for (let segment = 0; segment < 64; segment++) {
     'the ocean remains on the same road-relative side through curved coastline segments');
 }
 
-scenery.setGeographicTransition(0, 1, 0.75, 400);
+scenery.setGeographicTransition(0, 1, 0.75, 350);
+assert.equal(scenery.horizonProfiles[0].visible, false, 'the outgoing horizon recedes as its region affinity falls');
+assert.equal(scenery.horizonProfiles[1].visible, true, 'the destination horizon remains as its geographic region takes over');
 assert.equal(coastPropMaterial.opacity, coastOpacity);
 assert.equal(desertPropMaterial.opacity, desertOpacity);
 
