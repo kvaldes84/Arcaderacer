@@ -78,19 +78,22 @@ async function boot() {
       if (!session || !Number.isFinite(station) || station < 0) {
         throw new Error('Route QA probe requires an active route and non-negative station.');
       }
-      const targetEnd = station + session.config.activeAheadMeters;
+      const stepMeters = Math.max(100, Math.min(300, session.config.activeBehindMeters / 2));
+      let currentStation = Math.max(0, game.track.distance || 0);
       let guard = 0;
-      while (session.frameTable.endStation < targetEnd && guard++ < 100) {
-        const nextStation = Math.min(
-          station,
-          session.frameTable.endStation + session.config.activeBehindMeters
-        );
-        if (!game.advanceRouteWindow(nextStation)) break;
+      while (currentStation < station && guard++ < 1000) {
+        const nextStation = Math.min(station, currentStation + stepMeters);
+        game.advanceRouteWindow(nextStation);
+        // Advance the actual track lifecycle too, so scenery pools recycle
+        // before a theme change realigns them to the next frame window.
+        game.track.update(nextStation);
+        currentStation = nextStation;
       }
+      game.advanceRouteWindow(station);
+      const targetEnd = station + session.config.activeAheadMeters;
       if (session.frameTable.endStation < targetEnd) {
         throw new Error('Route QA probe could not advance the frame window to its target station.');
       }
-      game.advanceRouteWindow(station);
     };
     window.__arcaderacerTest = {
       completeCupHeat() {
