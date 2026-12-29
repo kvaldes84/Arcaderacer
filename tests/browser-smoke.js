@@ -699,8 +699,9 @@ try {
       );
       assert.ok(Math.abs(headingDelta) > 1.0,
         'the actual Endless road must turn toward the Coast road instead of continuing straight');
-      assert.ok(afterCoastTurn.horizonAlignment > 0.999,
-        'the environment horizon and sky silhouettes must rotate into the road direction');
+      assert.ok(afterCoastTurn.horizonAlignment > 0.4 &&
+        afterCoastTurn.horizonAlignment < 0.999,
+        'distant horizon silhouettes must turn meaningfully without inheriting full road rotation');
       assert.ok(afterCoastTurn.coastAnchorAlignment > 0.99,
         'the Coast ocean must be anchored parallel to the road it transitions into');
       const roadSeams = await page.evaluate(value =>
