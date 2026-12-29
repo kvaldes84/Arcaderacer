@@ -649,6 +649,14 @@ try {
     'the environment horizon and sky silhouettes must rotate into the road direction');
   assert.ok(afterCoastTurn.coastAnchorAlignment > 0.99,
     'the Coast ocean must be anchored parallel to the road it transitions into');
+  const roadSeams = await page.evaluate(station =>
+    window.__arcaderacerTest.probeRoadSeams(station), citySegment.endStation + 800);
+  assert.equal(roadSeams.stationGaps.length, 0,
+    'all road tiles remain contiguous through the City-to-Coast turn');
+  assert.ok(roadSeams.maxSeamGap < 0.05,
+    'adjacent road tile edges meet without visible gaps through the turn');
+  assert.equal(roadSeams.hiddenRoadTiles.length, 0,
+    'no road tile is hidden during an Endless geographic transition');
   await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
   // Exercise Bump & Jump at a desktop resolution with the Forest selected.
   // This makes the heaviest gameplay mode the integration check for the denser canopy.
