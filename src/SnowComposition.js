@@ -634,7 +634,7 @@ export class SnowComposition {
     }
   }
 
-  update(distance, deltaSeconds = 1 / 60, weatherMotion = null) {
+  update(distance, deltaSeconds = 1 / 60, weatherMotion = null, climateWeight = 1) {
     const previousDistance = this.distance;
     const reset = distance < previousDistance || distance - previousDistance > this.ringLength;
     if (distance < previousDistance) this.origin = distance;
@@ -642,7 +642,7 @@ export class SnowComposition {
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, reset);
     this.updateLake(distance, reset);
     this.updateBanks(distance, reset);
-    this.weather.update(distance, deltaSeconds, weatherMotion);
+    this.weather.update(distance, deltaSeconds, weatherMotion, climateWeight);
   }
 
   refreshRoadAlignment() {
