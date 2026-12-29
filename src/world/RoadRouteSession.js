@@ -48,10 +48,10 @@ function normalizeConfig(config) {
   if (!Number.isFinite(config.seed)) throw new TypeError('Road route session seed must be finite.');
   const repeatEnvironmentSchedule = config.repeatEnvironmentSchedule === true;
   const cycleLength = validateSchedule(config.environmentSchedule, repeatEnvironmentSchedule);
-  if (schedule.length > 1 && !repeatEnvironmentSchedule) {
+  if (config.environmentSchedule.length > 1 && !repeatEnvironmentSchedule) {
     throw new RangeError('Multi-environment route schedules must repeat as an explicit environment cycle.');
   }
-  if (repeatEnvironmentSchedule && schedule.some((entry, index) =>
+  if (repeatEnvironmentSchedule && config.environmentSchedule.some((entry, index) =>
     entry.environmentId !== ROAD_ENVIRONMENT_ORDER[index])) {
     throw new RangeError('Repeating environment schedules must follow the canonical five-environment order.');
   }
