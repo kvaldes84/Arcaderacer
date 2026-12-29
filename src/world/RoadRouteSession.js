@@ -284,6 +284,56 @@ export class RoadRouteSession {
     return out;
   }
 
+  getGeographicJourneysInRange(startStation, endStation, out = []) {
+    this.assertActive();
+    if (!Number.isFinite(startStation) || !Number.isFinite(endStation) ||
+        startStation < 0 || endStation < startStation || !Array.isArray(out)) {
+      throw new RangeError('Geographic journey range requires finite ordered non-negative stations and an output array.');
+    }
+    out.length = 0;
+    const schedule = this.config.environmentSchedule;
+    if (schedule.length < 2 || this.config.transitionDistance <= 0) return out;
+
+    const repeating = this.config.repeatEnvironmentSchedule;
+    const span = schedule[0].endStation - schedule[0].startStation;
+    const firstBoundary = repeating
+      ? Math.max(1, Math.floor((startStation - this.config.transitionDistance) / span))
+      : 1;
+    const lastBoundary = repeating
+      ? Math.ceil((endStation + this.config.transitionDistance) / span)
+      : schedule.length - 1;
+
+    for (let boundaryIndex = firstBoundary; boundaryIndex <= lastBoundary; boundaryIndex++) {
+      if (!repeating && boundaryIndex >= schedule.length) break;
+      const fromEntry = repeating
+        ? schedule[(boundaryIndex - 1) % schedule.length]
+        : schedule[boundaryIndex - 1];
+      const toEntry = repeating
+        ? schedule[boundaryIndex % schedule.length]
+        : schedule[boundaryIndex];
+      const profile = getGeographicTransitionProfile(fromEntry.environmentId, toEntry.environmentId);
+      if (!profile) continue;
+      const halfLength = Math.min(profile.lengthMeters / 2, this.config.transitionDistance);
+      if (halfLength <= 0) continue;
+      const boundaryStation = repeating ? boundaryIndex * span : toEntry.startStation;
+      const journeyStart = boundaryStation - halfLength;
+      const journeyEnd = boundaryStation + halfLength;
+      if (journeyEnd < startStation || journeyStart > endStation) continue;
+      out.push({
+        id: profile.id,
+        profile,
+        fromEnvironmentId: fromEntry.environmentId,
+        toEnvironmentId: toEntry.environmentId,
+        boundaryStation,
+        startStation: journeyStart,
+        endStation: journeyEnd,
+        lengthMeters: halfLength * 2,
+        landmarks: profile.landmarks
+      });
+    }
+    return out;
+  }
+
   getGeographicRegionAt(station, out = {}) {
     this.assertActive();
     const blend = this.getEnvironmentBlendAt(station, {});
