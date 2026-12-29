@@ -713,9 +713,8 @@ export class EnvironmentScenery {
         ? this.routeSession.samplePosition(target, {}).y
         : this.getRoadSurfacePoint(target).y;
     };
-    // buildCoastSurfaceGeometry supplies the road elevation at the same
-    // lateral position as each water vertex. Prefer it over centerline height
-    // so banking cannot leave water above the low or high edge of the road.
+    // The caller supplies the road surface at the ocean-facing road edge, not
+    // the centerline. This accounts for crossfall and banking before clearance.
     const roadY = Number.isFinite(fallbackRoadY)
       ? fallbackRoadY
       : Number.isFinite(station) ? sample(station) : 0;
@@ -834,6 +833,9 @@ export class EnvironmentScenery {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
         const worldZ = centerZ + templatePositions.getZ(vertex);
         const point = this.getRoadSurfacePoint(worldZ);
+        const oceanSideRoad = this.getRoadSurfacePoint(
+          worldZ, -CONFIG.ROAD.HALF_WIDTH
+        );
         const previous = this.getRoadSurfacePoint(worldZ - 3);
         const next = this.getRoadSurfacePoint(worldZ + 3);
         const yaw = Math.atan2(next.x - previous.x, 6);
@@ -842,7 +844,7 @@ export class EnvironmentScenery {
         const offset = startOffset + lateralT * width;
         const index = (segment * verticesPerSegment + vertex) * 3;
         positions[index] = point.x - normalX * offset;
-        positions[index + 1] = heightAt(point.y, lateralT, worldZ);
+        positions[index + 1] = heightAt(oceanSideRoad.y, lateralT, worldZ);
         positions[index + 2] = worldZ - normalZ * offset;
       }
       for (let i = 0; i < templateIndices.length; i += 3) {
