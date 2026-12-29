@@ -1065,13 +1065,6 @@ export class EnvironmentScenery {
     return null;
   }
 
-  getTransitionRoots(index) {
-    const landscape = this.getLandscapeRoot(index);
-    return landscape
-      ? [this.environments[index]?.group, this.horizonProfiles[index], landscape]
-      : [this.environments[index]?.group, this.horizonProfiles[index]].filter(Boolean);
-  }
-
   clearTransition() {
     this.transitionState = null;
   }
@@ -1150,20 +1143,12 @@ export class EnvironmentScenery {
       }
       this.setEnvironment(toIndex, distance, weatherMotion);
     }
-    this.transitionState = { fromIndex, toIndex, progress: blend };
-    if (this.routeSession?.getGeographicRegionAt) {
-      this.applyGeographicRegionVisibility(distance, weatherMotion);
-      if (blend >= 1 - 1e-6) this.clearTransition();
-    } else {
-      for (const root of [...this.getTransitionRoots(fromIndex), ...this.getTransitionRoots(toIndex)]) {
-        if (root) root.visible = true;
-      }
-      if (blend >= 0.999) {
-        for (const root of this.getTransitionRoots(fromIndex)) if (root) root.visible = false;
-        for (const root of this.getTransitionRoots(toIndex)) if (root) root.visible = true;
-        this.transitionState = null;
-      }
+    if (!this.routeSession?.getGeographicRegionAt) {
+      throw new Error('Geographic journeys require a route session with spatial region sampling.');
     }
+    this.transitionState = { fromIndex, toIndex, progress: blend };
+    this.applyGeographicRegionVisibility(distance, weatherMotion);
+    if (blend >= 1 - 1e-6) this.clearTransition();
   }
 
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
