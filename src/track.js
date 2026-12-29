@@ -4,6 +4,7 @@ import { EnvironmentScenery } from './EnvironmentScenery.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
+import { createRoadRelativeTerrainGeometry } from './world/RoadRelativeTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 import { RoadFrameSampler } from './world/RoadFrameSampler.js';
 import { LegacyRoadFrameSampler } from './world/LegacyRoadFrameSampler.js';
@@ -507,6 +508,7 @@ const material = (color, flatShading = true) => new THREE.MeshStandardMaterial({
 export class Track {
   constructor(scene) {
     this.scene = scene;
+    this.routeSession = null;
     this.distance = 0;
     // A selected environment overrides distance-based rotation for fixed-location modes.
     this.fixedEnvironmentIndex = null;
@@ -647,6 +649,30 @@ export class Track {
     }
   }
 
+  setRouteSession(session = null) {
+    if (session !== null && (typeof session.sampleRoadSurface !== 'function' ||
+        typeof session.sampleTerrainField !== 'function')) {
+      throw new TypeError('Track route session must expose road surface and terrain field sampling.');
+    }
+    if (session === this.routeSession) return this;
+    this.routeSession = session;
+    for (const segment of this.segments) segment.terrainGeometryStart = Number.NaN;
+    return this;
+  }
+
+  updateRoadRelativeTerrainSegment(segment) {
+    if (!segment.terrain || !this.routeSession) return;
+    const previousGeometry = segment.terrain.geometry;
+    segment.terrain.geometry = createRoadRelativeTerrainGeometry({
+      routeSession: this.routeSession,
+      startStation: segment.start,
+      segmentLength: C.SEGMENT_LENGTH
+    });
+    previousGeometry?.dispose();
+    segment.terrainGeometryStart = segment.start;
+    segment.terrain.visible = true;
+  }
+
   isForestMountainTerrainActive() {
     const terrainBlend = Number.isFinite(this.forestTerrainBlend)
       ? this.forestTerrainBlend : this.theme === 2 ? 1 : 0;
@@ -674,9 +700,11 @@ export class Track {
   }
 
   updateGround() {
-    const terrainBlend = THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
-    const terrainActive = this.isForestMountainTerrainActive();
-    this.ground.visible = terrainBlend < 0.999;
+    const roadRelativeTerrainActive = Boolean(this.routeSession);
+    const terrainBlend = roadRelativeTerrainActive
+      ? 1 : THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
+    const terrainActive = roadRelativeTerrainActive || this.isForestMountainTerrainActive();
+    this.ground.visible = roadRelativeTerrainActive || terrainBlend < 0.999;
     const terrainMaterial = this.roadMaterials?.terrain;
     if (terrainMaterial) {
       const transparent = terrainBlend < 0.999;
@@ -690,8 +718,18 @@ export class Track {
     }
     if (terrainActive) {
       for (const segment of this.segments) {
-        if (segment.terrainGeometryStart !== segment.start) this.updateForestTerrainSegment(segment);
-        else segment.terrain.visible = true;
+        if (roadRelativeTerrainActive) {
+          if (segment.terrainGeometryStart !== segment.start ||
+              segment.terrain.geometry?.userData?.roadRelativeTerrain !== true) {
+            this.updateRoadRelativeTerrainSegment(segment);
+          } else {
+            segment.terrain.visible = true;
+          }
+        } else if (segment.terrainGeometryStart !== segment.start) {
+          this.updateForestTerrainSegment(segment);
+        } else {
+          segment.terrain.visible = true;
+        }
       }
     } else {
       for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
