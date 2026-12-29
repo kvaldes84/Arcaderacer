@@ -29,12 +29,12 @@ function angleBetween(ax, ay, az, bx, by, bz) {
   const crossLength = Math.hypot(crossX, crossY, crossZ);
   return Math.atan2(crossLength, clamp(dot3(ax, ay, az, bx, by, bz), -1, 1));
 }
-function readPosition(samplePosition, station, loopLength, endStation, out) {
+function readPosition(samplePosition, station, loopLength, startStation, endStation, out) {
   let providerStation = station;
   if (loopLength !== null && (station < 0 || station > loopLength)) {
     providerStation = positiveModulo(station, loopLength);
   } else if (loopLength === null) {
-    providerStation = clamp(station, 0, endStation);
+    providerStation = clamp(station, startStation, endStation);
   }
   out.bankRadians = 0;
   samplePosition(providerStation, out);
@@ -115,10 +115,11 @@ export class RoadFrameTable {
     if (!Number.isInteger(sampleCount) || sampleCount < 2) {
       throw new RangeError('Road frame table requires at least two samples.');
     }
-    if (!Number.isFinite(data.endStation) || data.endStation <= 0 ||
-      (data.loopLength !== null &&
+    const startStation = Number.isFinite(data.startStation) ? data.startStation : 0;
+    if (startStation < 0 || !Number.isFinite(data.endStation) || data.endStation <= startStation ||
+      (data.loopLength !== null && (startStation !== 0 ||
         (!Number.isFinite(data.loopLength) || data.loopLength <= 0 ||
-          Math.abs(data.loopLength - data.endStation) > Math.max(1e-6, data.endStation * 1e-9)))) {
+          Math.abs(data.loopLength - data.endStation) > Math.max(1e-6, data.endStation * 1e-9))))) {
       throw new RangeError('Road frame table end station and loop length are invalid.');
     }
     if (typeof data.frameMode !== 'string' || data.frameMode.length === 0) {
@@ -150,7 +151,7 @@ export class RoadFrameTable {
       privateData[field] = new source.constructor(source);
     }
     const stations = privateData.stations;
-    if (Math.abs(stations[0]) > 1e-8 ||
+    if (Math.abs(stations[0] - startStation) > 1e-8 ||
       Math.abs(stations[sampleCount - 1] - data.endStation) > Math.max(1e-6, data.endStation * 1e-9)) {
       throw new RangeError('Road frame table stations must span zero through endStation.');
     }
@@ -176,6 +177,7 @@ export class RoadFrameTable {
         throw new RangeError('Road frame table tangent/lateral axes must be normalized and orthogonal.');
       }
     }
+    this.startStation = startStation;
     for (const [key, value] of Object.entries(data)) {
       if (!arrayFields.includes(key) && !ArrayBuffer.isView(value)) this[key] = value;
     }
@@ -188,7 +190,7 @@ export class RoadFrameTable {
     const data = ROAD_FRAME_TABLE_DATA.get(this);
     const station = Math.max(0, distance);
     const pathStation = this.loopLength === null
-      ? clamp(station, 0, this.endStation)
+      ? clamp(station, this.startStation, this.endStation)
       : positiveModulo(station, this.loopLength);
 
     let low = 0, high = this.sampleCount - 1;
@@ -283,7 +285,9 @@ export class RoadFrameTable {
 export function buildRoadFrameTable(samplePosition, {
   sampleStep = 4,
   tangentStep = sampleStep * 0.5,
+  startStation = 0,
   endStation,
+  initialFrame = null,
   loopLength = null,
   seamPositionTolerance = 0.01,
   seamAngleTolerance = 0.0008726646259971648,
@@ -296,9 +300,17 @@ export function buildRoadFrameTable(samplePosition, {
     if (!Number.isFinite(loopLength) || loopLength <= 0) throw new RangeError('Road frame table loopLength must be positive and finite.');
     endStation = loopLength;
   }
-  if (!Number.isFinite(endStation) || endStation <= 0) throw new RangeError('Road frame table endStation must be positive and finite.');
+  if (!Number.isFinite(startStation) || startStation < 0) throw new RangeError('Road frame table startStation must be finite and non-negative.');
+  if (!Number.isFinite(endStation) || endStation <= startStation) throw new RangeError('Road frame table endStation must be greater than startStation.');
+  if (initialFrame !== null && (!initialFrame || !Number.isFinite(initialFrame.distance) ||
+      Math.abs(initialFrame.distance - startStation) > 1e-5 ||
+      ![initialFrame.tangentX, initialFrame.tangentY, initialFrame.tangentZ,
+        initialFrame.lateralX, initialFrame.lateralY, initialFrame.lateralZ,
+        initialFrame.upX, initialFrame.upY, initialFrame.upZ].every(Number.isFinite))) {
+    throw new TypeError('Road frame table initialFrame must be a finite frame sampled at startStation.');
+  }
 
-  const intervalCount = Math.ceil(endStation / sampleStep);
+  const intervalCount = Math.ceil((endStation - startStation) / sampleStep);
   const sampleCount = intervalCount + 1;
   const stations = new Float64Array(sampleCount);
   const positions = new Float64Array(sampleCount * 3);
@@ -320,9 +332,9 @@ export function buildRoadFrameTable(samplePosition, {
   const tangentScratch = { x: 0, y: 0, z: 0 };
 
   for (let i = 0; i < sampleCount; i++) {
-    const station = i === intervalCount ? endStation : Math.min(endStation, i * sampleStep);
+    const station = i === intervalCount ? endStation : Math.min(endStation, startStation + i * sampleStep);
     stations[i] = station;
-    readPosition(samplePosition, station, loopLength, endStation, positionScratch);
+    readPosition(samplePosition, station, loopLength, startStation, endStation, positionScratch);
     const offset = i * 3;
     positions[offset] = positionScratch.x;
     positions[offset + 1] = positionScratch.y;
@@ -344,8 +356,8 @@ export function buildRoadFrameTable(samplePosition, {
 
   for (let i = 0; i < sampleCount; i++) {
     const station = stations[i];
-    readPosition(samplePosition, station - tangentStep, loopLength, endStation, beforeScratch);
-    readPosition(samplePosition, station + tangentStep, loopLength, endStation, afterScratch);
+    readPosition(samplePosition, station - tangentStep, loopLength, startStation, endStation, beforeScratch);
+    readPosition(samplePosition, station + tangentStep, loopLength, startStation, endStation, afterScratch);
     normalize3(
       afterScratch.x - beforeScratch.x,
       afterScratch.y - beforeScratch.y,
@@ -364,7 +376,22 @@ export function buildRoadFrameTable(samplePosition, {
   const firstTangent = {
     x: tangents[0], y: tangents[1], z: tangents[2]
   };
-  initialLateral(firstTangent.x, firstTangent.y, firstTangent.z, lateralScratch);
+  if (initialFrame) {
+    const bank = Number.isFinite(initialFrame.bankRadians) ? initialFrame.bankRadians : 0;
+    const cos = Math.cos(bank), sin = Math.sin(bank);
+    const baseLateral = {
+      x: initialFrame.lateralX * cos - initialFrame.upX * sin,
+      y: initialFrame.lateralY * cos - initialFrame.upY * sin,
+      z: initialFrame.lateralZ * cos - initialFrame.upZ * sin
+    };
+    const projection = dot3(baseLateral.x, baseLateral.y, baseLateral.z,
+      firstTangent.x, firstTangent.y, firstTangent.z);
+    normalize3(baseLateral.x - firstTangent.x * projection,
+      baseLateral.y - firstTangent.y * projection,
+      baseLateral.z - firstTangent.z * projection, lateralScratch, 1, 0, 0);
+  } else {
+    initialLateral(firstTangent.x, firstTangent.y, firstTangent.z, lateralScratch);
+  }
   let previousTangent = { ...firstTangent };
   let previousLateral = { ...lateralScratch };
   let previousUp = cross3(previousTangent.x, previousTangent.y, previousTangent.z,
@@ -495,7 +522,7 @@ export function buildRoadFrameTable(samplePosition, {
   }
 
   return new RoadFrameTable({
-    sampleStep, tangentStep, endStation, loopLength, sampleCount, stations,
+    sampleStep, tangentStep, startStation, endStation, loopLength, sampleCount, stations,
     positions, tangents, laterals, ups, bankRadians, headings, grades,
     curvatures, verticalCurvatures, spatialCurvatures, curvatureDerivatives,
     frameMode: 'rotation-minimizing-parallel-transport'
