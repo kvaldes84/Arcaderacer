@@ -678,11 +678,12 @@ try {
       assert.ok(environmentProbe.coastWaterClearance >= 0.02,
         'the fixed Coast water surface must remain below the road edge throughout its active visible span: ' +
           environmentProbe.coastWaterClearance);
-      assert.ok(environmentProbe.coastOceanWidth >= 2100,
-        'the Coast ocean must extend at least twice the 1,050 m visibility horizon laterally: ' +
+      const visibilityHorizon = environmentProbe.coastOceanVisibilityHorizon;
+      assert.ok(environmentProbe.coastOceanWidth >= visibilityHorizon * 2,
+        'the Coast ocean must extend at least twice the configured visibility horizon laterally: ' +
           environmentProbe.coastOceanWidth);
-      assert.ok(environmentProbe.coastOceanAheadMeters >= 1050,
-        'the Coast ocean must extend beyond the full visibility horizon ahead of the player: ' +
+      assert.ok(environmentProbe.coastOceanAheadMeters >= visibilityHorizon,
+        'the Coast ocean must extend beyond the configured visibility horizon ahead of the player: ' +
           environmentProbe.coastOceanAheadMeters);
     }
     verifiedEnvironments.add(entry.environmentId);
