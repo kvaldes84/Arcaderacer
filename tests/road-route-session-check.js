@@ -76,6 +76,18 @@ for (const field of ['x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ',
 assert.ok(first.getFrameWindow().startStation > 0,
   'rolling frame windows release old route stations instead of growing from zero');
 
+const secondOverlapFrame = { ...first.sampleFrame(900) };
+assert.equal(first.advanceWindow(1500.25), true,
+  'a later non-grid-aligned player station advances the rolling frame window');
+const secondReplacementFrame = first.sampleFrame(900);
+for (const field of ['x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ',
+  'lateralX', 'lateralY', 'lateralZ', 'upX', 'upY', 'upZ']) {
+  assert.ok(Math.abs(secondOverlapFrame[field] - secondReplacementFrame[field]) < 1e-7,
+    'grid-aligned rolling frame replacement remains continuous at arbitrary player stations: ' + field);
+}
+assert.equal(first.getFrameWindow().startStation % cupConfig.sampleStepMeters, 0,
+  'rolling frame windows remain aligned to the generator sample grid');
+
 const surface = first.sampleRoadSurface(900, 3.5);
 assert.ok([surface.x, surface.y, surface.z, surface.surfaceOffset, surface.surfaceSlope].every(Number.isFinite),
   'road surface sampling uses the same frame and cross-section profile');
