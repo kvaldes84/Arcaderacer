@@ -467,7 +467,11 @@ try {
   }
   assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
-  await page.waitForTimeout(7600);
+  await page.waitForFunction(() =>
+    document.getElementById('cup-countdown')?.classList.contains('hidden') &&
+    document.getElementById('start')?.classList.contains('hidden'),
+    null, { timeout: 20000 });
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: 'artifacts/cup-road-terrain-preview.png' });
 
   const state = await page.evaluate(async () => {
@@ -505,6 +509,11 @@ try {
   }, null, { timeout: 10000 });
   assert.equal(await page.locator('#mode-intro').isVisible(), false,
     'returning Endless players should not see the first-run introduction');
+  await page.waitForFunction(() =>
+    document.getElementById('start')?.classList.contains('hidden') &&
+    document.getElementById('paused')?.classList.contains('hidden'),
+    null, { timeout: 10000 });
+  await page.waitForTimeout(1200);
   const endlessState = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track, catalog] = await Promise.all([
       import('/src/road/RoadPatternPath.js'),
