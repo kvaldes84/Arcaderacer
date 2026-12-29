@@ -584,6 +584,7 @@ export class EnvironmentScenery {
     this.distance = 0;
     this.activeIndex = -1;
     this.transitionState = null;
+    this.routeSession = null;
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
@@ -602,6 +603,18 @@ export class EnvironmentScenery {
     this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.desertComposition = new DesertComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.snowComposition = new SnowComposition(this.scene, this.getRoadPoint, this.ringLength);
+  }
+
+  setRouteSession(session = null) {
+    this.routeSession = session;
+    if (session) {
+      // Route-relative terrain owns the beach surface; retain only the separate sea-level ocean.
+      this.coastline.beach.visible = false;
+      this.coastline.cliff.visible = false;
+    } else {
+      this.coastline.beach.visible = true;
+      this.coastline.cliff.visible = true;
+    }
   }
 
   createEnvironment(definition) {
@@ -1031,7 +1044,7 @@ export class EnvironmentScenery {
     const worldX = offsetPoint.x;
     const worldZ = offsetPoint.z;
     let groundY = offsetPoint.y;
-    if (this.activeIndex === 0 && prop.side < 0) {
+    if (this.activeIndex === 0 && prop.side < 0 && !this.routeSession) {
       const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
       groundY = offsetPoint.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
         ? COAST_SEA_LEVEL + 0.015
@@ -1142,6 +1155,11 @@ export class EnvironmentScenery {
       }
     }
     this.coastline.group.visible = nextIndex === 0;
+    if (this.routeSession) {
+      this.coastline.beach.visible = false;
+      this.coastline.cliff.visible = false;
+      this.coastline.ocean.visible = nextIndex === 0;
+    }
     this.forestComposition.group.visible = nextIndex === 2;
     this.desertComposition.group.visible = nextIndex === 1;
     this.snowComposition.group.visible = nextIndex === 4;
