@@ -719,6 +719,7 @@ export class Track {
     const group = new THREE.Group();
     group.name = 'route-start-road-apron';
     const roadMesh = new THREE.Mesh(roadGeometry, this.roadMaterials.road);
+    roadMesh.name = 'route-start-road-apron-surface';
     roadMesh.frustumCulled = false;
     group.add(roadMesh);
     const snowOverlay = new THREE.Mesh(roadGeometry, this.roadMaterials.snowOverlay);
