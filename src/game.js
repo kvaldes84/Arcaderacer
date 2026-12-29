@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, RULESET, DIFFICULTY } from './config.js';
-import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint, setRoadFrameTable, getRoadCrossSectionProfile } from './track.js';
+import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint, setRoadFrameTable, getRoadCrossSectionProfile, clearBumpJumpMountainPath } from './track.js';
 import { createRoadFrameTransformScratch, setObjectOnRoadFrame } from './world/RoadFrameTransform.js';
 import { animateCar } from './vehicles.js';
 import {
@@ -219,6 +219,9 @@ export class Game {
 
   disposeRouteSession() {
     if (this.routeSession) this.routeSession.dispose();
+    // Bump & Jump can install a legacy mountain elevation provider. It must
+    // never survive into Cup/Endless, whose RoadFrameTable owns world geometry.
+    clearBumpJumpMountainPath();
     this.routeSession = null;
     this.track?.setRouteSession(null);
     this.chase?.setRouteSession(null);
