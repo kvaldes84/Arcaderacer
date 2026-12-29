@@ -208,6 +208,7 @@ export class Game {
   disposeRouteSession() {
     if (this.routeSession) this.routeSession.dispose();
     this.routeSession = null;
+    this.chase?.setRouteSession(null);
     clearRoadPatternPath();
     setRoadFrameTable(null);
   }
@@ -220,9 +221,11 @@ export class Game {
       activateRoadRouteSession(session);
       setRoadFrameTable(session.frameTable);
       this.routeSession = session;
+      this.chase?.setRouteSession(session);
       return session;
     } catch (error) {
       session.dispose();
+      this.chase?.setRouteSession(null);
       clearRoadPatternPath();
       setRoadFrameTable(null);
       throw error;
