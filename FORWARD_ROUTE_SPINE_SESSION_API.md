@@ -357,3 +357,15 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - `getSequence()` exposes only the bounded retained pattern metadata window; it is not a complete history.
 - `getGeneratedDistance()` exposes the absolute generator frontier.
 - `samplePosition`, `sampleFrame` and environment lookup clamp finite negative grid stations to station zero, matching the existing road-provider behavior for grid actors positioned just before the start line.
+
+
+## 16. Road-relative field foundation
+
+- Extracted deterministic lattice/value/fractal 2D noise into `DeterministicNoise2D.js`; the existing geographic `WorldFieldSampler` now reuses those primitives without requiring geographic descriptors in the new road field path.
+- Added `RoadRelativeFieldSampler`, which samples by route station `s` and lateral offset `d`, with independent broad/detail/feature seed namespaces.
+- Added five data-driven landform/ecology profiles: Coast, Desert, Forest, City and Snow.
+- The road corridor mask returns zero terrain-height offset at/inside the road-edge boundary, then smoothly introduces terrain beyond the corridor.
+- Added smooth environment blending across the existing three-mile Endless boundaries using the established 640 m transition width.
+- `RoadRouteSession` owns the field sampler and exposes `getEnvironmentBlendAt()` and `sampleTerrainField()`.
+- Regression coverage verifies deterministic fields, distinct environment signatures, zero road-corridor offset and continuous field height across environment boundaries.
+- This is a field-sampling foundation only: no terrain mesh, chunk streaming, scenery or weather consumer has been switched to it yet.
