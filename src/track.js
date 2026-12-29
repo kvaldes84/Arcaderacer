@@ -831,7 +831,7 @@ export class Track {
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
   }
 
-  applyThemeTransition(fromIndex, toIndex, progress, weatherMotion = null) {
+  applyGeographicTransition(fromIndex, toIndex, progress, weatherMotion = null) {
     const from = CONFIG.ENVIRONMENTS[fromIndex];
     const to = CONFIG.ENVIRONMENTS[toIndex];
     this.forestTerrainBlend = fromIndex === 2 ? 1 - progress : toIndex === 2 ? progress : 0;
@@ -858,7 +858,7 @@ export class Track {
       segment.snowOverlay.material.opacity = 0.86 * snowWeightTotal;
     }
     this.theme = toIndex;
-    this.environmentScenery?.setTransition(fromIndex, toIndex, progress, this.distance, weatherMotion);
+    this.environmentScenery?.setGeographicTransition(fromIndex, toIndex, progress, this.distance, weatherMotion);
     this.updateHorizonAnchor(this.distance);
   }
 
@@ -1032,7 +1032,7 @@ export class Track {
     );
     const environmentIndex = transition.active ? transition.toIndex : transition.environmentIndex;
     if (transition.active) {
-      this.applyThemeTransition(transition.fromIndex, transition.toIndex, transition.progress, weatherMotion);
+      this.applyGeographicTransition(transition.fromIndex, transition.toIndex, transition.progress, weatherMotion);
     } else {
       this.applyTheme(environmentIndex);
       for (const segment of this.segments) {
