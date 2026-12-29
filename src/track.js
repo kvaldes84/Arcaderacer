@@ -670,6 +670,7 @@ export class Track {
     if (session === this.routeSession) return this;
     this.routeSession = session;
     this.environmentScenery?.setRouteSession(session);
+    if (session) this.environmentScenery?.refreshRoadAlignment();
     for (const segment of this.segments) segment.terrainGeometryStart = Number.NaN;
     return this;
   }
