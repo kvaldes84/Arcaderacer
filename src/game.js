@@ -1265,10 +1265,11 @@ export class Game {
     this.createRouteSession({
       mode: 'ENDLESS',
       seed,
-      environmentSchedule: ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+      environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
         startStation: index * environmentSpan,
         endStation: (index + 1) * environmentSpan,
-        environmentId
+        environmentId,
+        experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
       })),
       repeatEnvironmentSchedule: true,
       transitionDistance: 1207,

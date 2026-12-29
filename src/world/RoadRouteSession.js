@@ -84,12 +84,12 @@ function normalizeConfig(config) {
   if (!Number.isFinite(config.seed)) throw new TypeError('Road route session seed must be finite.');
   const repeatEnvironmentSchedule = config.repeatEnvironmentSchedule === true;
   const cycleLength = validateSchedule(config.environmentSchedule, repeatEnvironmentSchedule);
-  if (repeatEnvironmentSchedule && config.environmentSchedule.length !== ROAD_ENVIRONMENT_ORDER.length) {
-    throw new RangeError('Repeating environment schedules must include all five canonical environments.');
-  }
-  if (repeatEnvironmentSchedule && config.environmentSchedule.some((entry, index) =>
-    entry.environmentId !== ROAD_ENVIRONMENT_ORDER[index])) {
-    throw new RangeError('Repeating environment schedules must follow the canonical five-environment order.');
+  if (repeatEnvironmentSchedule) {
+    const expectedJourney = ['city', 'coast', 'forest', 'snow', 'forest'];
+    if (config.environmentSchedule.length !== expectedJourney.length ||
+        config.environmentSchedule.some((entry, index) => entry.environmentId !== expectedJourney[index])) {
+      throw new RangeError('Repeating Endless schedules must follow City -> Coast -> Forest uphill -> Snow -> Forest downhill.');
+    }
   }
   if (config.mode === 'CUP' && repeatEnvironmentSchedule) {
     throw new RangeError('Cup route environment schedules cannot repeat.');

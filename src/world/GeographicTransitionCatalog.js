@@ -15,6 +15,74 @@ function defineTransition({ id, from, to, lengthMeters, routeIntent, regions, la
 }
 
 export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
+  'city-to-coast': defineTransition({
+    id: 'city-to-coast', from: 'city', to: 'coast', lengthMeters: 2012.3,
+    routeIntent: {
+      character: 'urban-coastward-departure', geographicGoal: 'leave-city-and-approach-coast',
+      elevationChangeMeters: -80, climateTrend: 'warmer-and-wetter',
+      roadDeparture: { peakHeadingRadians: 1.57079632679, peakProgress: 0.5, settleProgress: 0.94 }
+    },
+    regions: [
+      { id: 'urban-outskirts', start: 0, end: 0.24, blendIn: 0.08, blendOut: 0.12 },
+      { id: 'rural-countryside', start: 0.14, end: 0.5, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'warm-lowlands', start: 0.38, end: 0.76, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'coastal-headland', start: 0.68, end: 1, blendIn: 0.12, blendOut: 0.08 }
+    ],
+    landmarks: [
+      { id: 'city-skyline-receding', at: 0.12, lifecycle: 'recede-behind-route' },
+      { id: 'coastal-ridge', at: 0.52, lifecycle: 'approach-pass-recede' },
+      { id: 'coastal-waterline', at: 0.88, lifecycle: 'introduce-destination' }
+    ]
+  }),
+  'coast-to-forest': defineTransition({
+    id: 'coast-to-forest', from: 'coast', to: 'forest', lengthMeters: 2012.3,
+    routeIntent: {
+      character: 'coastal-inland-ascent', geographicGoal: 'leave-beach-and-climb-wooded-highlands',
+      elevationChangeMeters: 520, climateTrend: 'cooler-and-wetter',
+      roadDeparture: { peakHeadingRadians: -1.57079632679, peakProgress: 0.5, settleProgress: 0.94 }
+    },
+    regions: [
+      { id: 'coastal-headland', start: 0, end: 0.24, blendIn: 0.08, blendOut: 0.12 },
+      { id: 'warm-lowlands', start: 0.14, end: 0.48, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'wooded-foothills', start: 0.36, end: 0.76, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'forest-mountain-edge', start: 0.68, end: 1, blendIn: 0.12, blendOut: 0.08 }
+    ],
+    landmarks: [
+      { id: 'coastal-waterline-receding', at: 0.12, lifecycle: 'recede-behind-route' },
+      { id: 'wooded-ridge', at: 0.54, lifecycle: 'approach-pass-recede' },
+      { id: 'forest-canopy-line', at: 0.88, lifecycle: 'introduce-destination' }
+    ]
+  }),
+  'forest-to-snow': defineTransition({
+    id: 'forest-to-snow', from: 'forest', to: 'snow', lengthMeters: 2414,
+    routeIntent: { character: 'forest-mountain-ascent', geographicGoal: 'climb-from-forest-to-alpine-snow', elevationChangeMeters: 1050, climateTrend: 'colder-and-snowier' },
+    regions: [
+      { id: 'forest-mountain-edge', start: 0, end: 0.28, blendIn: 0.08, blendOut: 0.12 },
+      { id: 'mountain-forest', start: 0.18, end: 0.58, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'alpine-transition', start: 0.48, end: 0.82, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'alpine-pass', start: 0.72, end: 1, blendIn: 0.12, blendOut: 0.08 }
+    ],
+    landmarks: [
+      { id: 'forest-valley-receding', at: 0.14, lifecycle: 'recede-behind-route' },
+      { id: 'highland-ridge', at: 0.54, lifecycle: 'approach-pass-recede' },
+      { id: 'alpine-summit', at: 0.9, lifecycle: 'introduce-destination' }
+    ]
+  }),
+  'snow-to-forest': defineTransition({
+    id: 'snow-to-forest', from: 'snow', to: 'forest', lengthMeters: 2414,
+    routeIntent: { character: 'forest-mountain-descent', geographicGoal: 'descend-from-alpine-snow-to-forest-valley', elevationChangeMeters: -1050, climateTrend: 'warmer-and-wetter' },
+    regions: [
+      { id: 'alpine-pass', start: 0, end: 0.26, blendIn: 0.08, blendOut: 0.12 },
+      { id: 'mountain-descent', start: 0.16, end: 0.52, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'mountain-forest', start: 0.4, end: 0.76, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'wooded-foothills', start: 0.68, end: 1, blendIn: 0.12, blendOut: 0.08 }
+    ],
+    landmarks: [
+      { id: 'alpine-summit', at: 0.12, lifecycle: 'recede-behind-route' },
+      { id: 'forest-valley', at: 0.54, lifecycle: 'approach-pass-recede' },
+      { id: 'woodland-canopy', at: 0.9, lifecycle: 'introduce-destination' }
+    ]
+  }),
   'coast-to-desert': defineTransition({
     id: 'coast-to-desert', from: 'coast', to: 'desert', lengthMeters: 2012.3,
     routeIntent: {
