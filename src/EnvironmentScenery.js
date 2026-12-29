@@ -697,6 +697,25 @@ export class EnvironmentScenery {
     };
   }
 
+  getCoastWaterElevation(fallbackRoadY, station) {
+    const sample = sampleStation => {
+      const target = Math.max(0, sampleStation);
+      return this.routeSession?.samplePosition
+        ? this.routeSession.samplePosition(target, {}).y
+        : this.getRoadSurfacePoint(target).y;
+    };
+    const roadY = Number.isFinite(station) ? sample(station) : fallbackRoadY;
+    const beforeY = Number.isFinite(station) ? sample(station - 3) : roadY;
+    const afterY = Number.isFinite(station) ? sample(station + 3) : roadY;
+    const grade = Math.abs(afterY - beforeY) / 6;
+    // Keep the sea at its authored datum when the road is above it. If a
+    // legacy road profile falls below sea level, lower the local water surface
+    // by a clearance derived from the road section and its current grade.
+    const clearance = CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 +
+      grade * CONFIG.ROAD.BARRIER_CENTER;
+    return Math.min(COAST_SEA_LEVEL, roadY - clearance);
+  }
+
   createCoastWorldAnchor(session, cycleIndex = 0) {
     const entry = session?.config?.environmentSchedule?.find(item => item.environmentId === 'coast');
     if (!entry) return null;
@@ -903,13 +922,14 @@ export class EnvironmentScenery {
     if (anchor) {
       coast.cliff.visible = false;
       coast.ocean.geometry = this.buildStaticCoastSurfaceGeometry(
-        segmentStation, shoreOffset + beachWidth, 180, 12, 12, () => seaLevel
+        segmentStation, shoreOffset + beachWidth, 180, 12, 12,
+        (roadY, lateralT, station) => this.getCoastWaterElevation(roadY, station)
       );
     } else {
       coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
       coast.ocean.geometry = this.buildCoastSurfaceGeometry(
         distance, shoreOffset + beachWidth, 180, 12, 12,
-        () => seaLevel
+        (roadY, lateralT, station) => this.getCoastWaterElevation(roadY, station)
       );
       oldCliff.dispose();
     }
