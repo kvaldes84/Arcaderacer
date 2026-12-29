@@ -21,7 +21,11 @@ const LANDMARK_ARCHETYPES = Object.freeze({
   'alpine-pass-marker': { kind: 'pass-marker', side: 1, offset: 150, scale: 1.0, palette: 'snow' },
   'alpine-summit': { kind: 'alpine-ridge', side: -1, offset: 150, scale: 1.34, palette: 'snow' },
   'forest-valley': { kind: 'forest-ridge', side: -1, offset: 190, scale: 1.06, palette: 'forest' },
-  'coastal-waterline': { kind: 'coastal-ridge', side: -1, offset: 190, scale: 1.18, palette: 'coast' }
+  'coastal-waterline': { kind: 'coastal-ridge', side: -1, offset: 190, scale: 1.18, palette: 'coast' },
+  'coastal-waterline-receding': { kind: 'coastal-ridge', side: -1, offset: 190, scale: 1.16, palette: 'coast' },
+  'forest-valley-receding': { kind: 'forest-ridge', side: -1, offset: 190, scale: 1.06, palette: 'forest' },
+  'highland-ridge': { kind: 'alpine-ridge', side: 1, offset: 150, scale: 1.38, palette: 'snow' },
+  'woodland-canopy': { kind: 'tree-line', side: 1, offset: 194, scale: 1.02, palette: 'forest' }
 });
 
 const hashString = value => {
