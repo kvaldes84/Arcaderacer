@@ -30,7 +30,7 @@ frameSampler.setFrameTable(rollingTable, { preserveGeometry: true });
 assert.equal(frameSampler.version, 2, 'rolling frame table replacement advances the frame revision');
 assert.equal(frameSampler.geometryVersion, geometryRevision,
   'rolling frame replacement does not invalidate already-built road geometry');
-frameSampler.setFrameTable(null);
+frameSampler.setFrameTable(null, { preserveGeometry: true });
 assert.equal(frameSampler.geometryVersion, geometryRevision + 1,
   'replacing or clearing the route provider invalidates road geometry');
 
