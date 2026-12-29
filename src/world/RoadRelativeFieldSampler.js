@@ -161,6 +161,8 @@ export class RoadRelativeFieldSampler {
       const sample = this.sample(station, lateral, dominantIndex, out);
       sample.regionId = region?.regionId ?? null;
       sample.transitionId = region?.transitionId ?? null;
+      sample.boundaryStation = region?.boundaryStation ?? null;
+      sample.transitionLength = region?.transitionLength ?? 0;
       sample.groundFamily = region?.groundFamily ?? region?.region?.groundFamily ?? 'default';
       sample.vegetationFamily = region?.vegetationFamily ?? region?.region?.vegetationFamily ?? 'default';
       sample.geologyFamily = region?.geologyFamily ?? region?.region?.geologyFamily ?? 'default';
@@ -251,6 +253,8 @@ export class RoadRelativeFieldSampler {
     out.detailNoise = detailNoise;
     out.regionId = region?.regionId ?? null;
     out.transitionId = region?.transitionId ?? null;
+    out.boundaryStation = region?.boundaryStation ?? null;
+    out.transitionLength = region?.transitionLength ?? 0;
     out.groundFamily = region?.groundFamily ?? region?.region?.groundFamily ?? 'default';
     out.vegetationFamily = region?.vegetationFamily ?? region?.region?.vegetationFamily ?? 'default';
     out.geologyFamily = region?.geologyFamily ?? region?.region?.geologyFamily ?? 'default';
