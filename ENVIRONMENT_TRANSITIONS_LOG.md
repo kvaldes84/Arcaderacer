@@ -19,7 +19,7 @@ The environment must change as the player physically drives through a continuous
 - Cup/Endless receive a 180 m straight start apron behind route station zero, with matching road surface, lane dashes, edge lines and snow-road treatment. This keeps the starting grid and chase-camera view on continuous pavement without changing Bump & Jump.
 - Snowfall and alpine wind respond continuously to the Snow region's climate influence and local wind exposure.
 - No whole-environment opacity/depth-write crossfade is used. The former `EnvironmentTransitionController`, `setTransitionOpacity` path and `Track.applyThemeTransition()` entry point have been removed.
-- Coast sea level remains fixed at world Y=0. The shoreline and coastline are positioned from the road-surface frame; Coast land terrain does not displace the ocean.
+- The route-based Coast water plane remains fixed in world space for each Coast journey. Its elevation is derived from the lowest generated road elevation across that Coast segment and its transition corridor, with clearance for road thickness and grade; it does not follow individual road samples. Bump & Jump's separate legacy Coast path derives clearance from the ocean-facing road edge and grade. The shoreline and coastline remain positioned from the road-surface frame; Coast land terrain does not displace the ocean.
 - Cup retains one fixed environment per heat. Bump & Jump remains on its isolated road/terrain path.
 
 ## Automated verification
