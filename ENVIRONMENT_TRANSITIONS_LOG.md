@@ -2,7 +2,7 @@
 
 **Updated:** December 29, 2026  
 **Implementation:** `architecture/forward-road-spine`, PR #206  
-**Validation:** source validation and full app/game/Playwright browser smoke passed on commit `04c3045`.
+**Validation:** source validation and full app/game/Playwright browser smoke passed on code commit `193139a` (runs `52438097728` and `52438097745`).
 
 ## Player-facing requirement
 
@@ -12,10 +12,11 @@ The environment must change as the player physically drives through a continuous
 
 - `RoadPatternEngine` remains the sole road-topology authority. `RoadRouteSession` provides the deterministic route stations and geographic sampling; geographic catalogs describe landscape regions, not an alternate route network.
 - Directed geographic transition profiles place a finite transition corridor around the existing Endless environment boundaries.
-- Terrain, geology, vegetation, elevation and wind exposure are blended spatially through the corridor. The intermediate geographic region is resolved by route station.
+- Terrain, geology, vegetation, elevation and wind exposure are blended spatially through the corridor. The intermediate geographic region is resolved by route station. Existing core-environment terrain profiles remain unchanged outside intermediate geographic regions.
 - Roadside objects are placed and evaluated at their own route stations, not switched as one environment package.
 - Dedicated environment compositions are activated by the regional endpoint affinities. Horizon profiles may coexist where both endpoint landscapes have meaningful spatial weight, allowing the old landscape to recede while the new one approaches.
 - Fifteen authored geographic landmarks (three for each directed handoff) are streamed as physical, route-relative world objects. Each mesh component is grounded independently against the shared terrain sampler; active landmark world positions remain stable as the player advances.
+- Cup/Endless receive a 180 m straight start apron behind route station zero, with matching road surface, lane dashes, edge lines and snow-road treatment. This keeps the starting grid and chase-camera view on continuous pavement without changing Bump & Jump.
 - Snowfall and alpine wind respond continuously to the Snow region's climate influence and local wind exposure.
 - No whole-environment opacity/depth-write crossfade is used. The former `EnvironmentTransitionController`, `setTransitionOpacity` path and `Track.applyThemeTransition()` entry point have been removed.
 - Coast sea level remains fixed at world Y=0. The shoreline and coastline are positioned from the road-surface frame; Coast land terrain does not displace the ocean.
@@ -28,12 +29,12 @@ The environment must change as the player physically drives through a continuous
 - `tests/geographic-landmark-system-check.js`: landmark streaming, bounded active instances, finite world positions and stable anchoring.
 - `tests/snow-composition-check.js`: regional snowfall/wind influence and zero weather outside the Snow region.
 - `tests/environment-transition-scenery-check.js`: geographic scenery visibility and absence of legacy environment-package opacity fades.
-- Playwright browser smoke exercises the actual Cup and Endless game paths, all five directed geographic handoffs, landmark lifecycle and captures gameplay previews.
-- On commit `04c3045`, source validation and full app/game regression plus Playwright browser smoke both passed. These checks do not replace hands-on visual acceptance.
+- Playwright browser smoke exercises the actual Cup and Endless game paths, all five directed geographic handoffs, landmark lifecycle, start-apron geometry and captures screenshots after gameplay is underway.
+- On commit `193139a`, source validation and full app/game regression plus Playwright browser smoke both passed. The browser run includes the start-apron check. These checks do not replace hands-on visual acceptance.
 
 ## Remaining acceptance gate
 
-A person must drive the preview and assess ground contact across road curvature and elevation, Coast shoreline/ocean continuity, whether the old and new environments read as one traversable geographic journey, whether landmarks are convincing at racing speed, and whether Endless remains stable over a sustained run. Automated checks cannot certify these subjective visual qualities.
+A person must drive the preview and assess ground contact across road curvature and elevation, the starting grid's continuous pavement, Coast shoreline/ocean continuity, whether the old and new environments read as one traversable geographic journey, whether landmarks are convincing at racing speed, and whether Endless remains stable over a sustained run. Automated checks cannot certify these subjective visual qualities.
 
 ## Scope boundaries
 
