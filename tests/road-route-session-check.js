@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { ChaseCamera } from '../src/camera.js';
+import { getRoadCrossSectionProfile, sampleRoadSurfaceFrame, setRoadFrameTable } from '../src/track.js';
 import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
 import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
 import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
@@ -43,7 +44,8 @@ const cupConfig = {
   sampleStepMeters: 4,
   frameOverlapMeters: 64,
   maxRetainedSamples: 4096,
-  maxRetainedPatterns: 256
+  maxRetainedPatterns: 256,
+  crossSectionProfile: getRoadCrossSectionProfile()
 };
 
 const first = new RoadRouteSession(cupConfig);
@@ -92,6 +94,13 @@ assert.equal(first.getFrameWindow().startStation % cupConfig.sampleStepMeters, 0
 const surface = first.sampleRoadSurface(900, 3.5);
 assert.ok([surface.x, surface.y, surface.z, surface.surfaceOffset, surface.surfaceSlope].every(Number.isFinite),
   'road surface sampling uses the same frame and cross-section profile');
+setRoadFrameTable(first.frameTable);
+const trackSurface = sampleRoadSurfaceFrame(900, 3.5, {});
+for (const field of ['x', 'y', 'z', 'lateralX', 'lateralY', 'lateralZ', 'upX', 'upY', 'upZ']) {
+  assert.ok(Math.abs(surface[field] - trackSurface[field]) < 1e-8,
+    'route session and Track share the exact road cross-section surface: ' + field);
+}
+
 assert.equal(first.getEnvironmentIdAt(900), 'forest',
   'Cup session retains its fixed environment identity');
 assert.equal(first.getPatternAt(900).id, repeat.getPatternAt(900).id,
@@ -149,5 +158,6 @@ assert.throws(() => first.sampleFrame(900), /disposed/,
 
 repeat.dispose();
 endless.dispose();
+setRoadFrameTable(null);
 
 console.log('Road route session checks passed: deterministic generation, rolling frame continuity, shared surface sampling, bounded long-run storage and disposal.');
