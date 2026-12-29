@@ -1086,7 +1086,7 @@ export class EnvironmentScenery {
       this.environments[index].group.visible = true;
       // Overlapping geographic regions keep their distant silhouettes resident together;
       // this is a spatially weighted horizon composition, not an environment-card fade.
-      this.horizonProfiles[index].visible = weight >= 0.28;
+      this.horizonProfiles[index].visible = Math.max(0, affinity[id] || 0) >= 0.28;
       for (const entry of this.environments[index].archetypes) {
         entry.mesh.visible = (index === 0 && active('coast')) ||
           (index === 3 && active('city'));
