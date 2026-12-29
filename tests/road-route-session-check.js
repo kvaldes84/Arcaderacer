@@ -216,6 +216,20 @@ assert.equal(blendEnd.blend, 1, 'environment terrain transition completes at its
 const geographicRegion = endless.getGeographicRegionAt(span);
 assert.ok(geographicRegion.regionId && geographicRegion.transitionId === 'coast-to-desert',
   'the route exposes an authored geographic region at the environment boundary');
+const journeyScratch = [];
+const firstJourneyRange = endless.getGeographicJourneysInRange(span - 1800, span + 1800, journeyScratch);
+assert.equal(firstJourneyRange.length, 1,
+  'the route exposes one directed geographic journey inside its authored corridor');
+assert.equal(firstJourneyRange[0].id, 'coast-to-desert');
+assert.equal(firstJourneyRange[0].landmarks.length, 3,
+  'each geographic journey carries its authored landmark beats');
+assert.ok(firstJourneyRange[0].startStation < span && firstJourneyRange[0].endStation > span,
+  'geographic journey bounds straddle the environment boundary');
+const wrapJourney = endless.getGeographicJourneysInRange(span * 5 - 1200, span * 5 + 1200, journeyScratch)
+  .find(journey => journey.boundaryStation === span * 5);
+assert.equal(wrapJourney?.id, 'snow-to-coast',
+  'geographic journey lookup preserves the authored Snow-to-Coast wraparound');
+
 const fieldBeforeBoundary = endless.sampleTerrainField(span - 1, 80);
 const fieldAfterBoundary = endless.sampleTerrainField(span + 1, 80);
 assert.ok(Math.abs(fieldBeforeBoundary.heightOffset - fieldAfterBoundary.heightOffset) < 1,
