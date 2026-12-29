@@ -243,14 +243,22 @@ export class RoadRouteSession {
     const progress = clamp(blend.progress ?? blend.blend);
     const peakProgress = departure.peakProgress;
     const settleProgress = departure.settleProgress;
-    const peakHeading = departure.peakHeadingRadians;
+    const initialEnvironment = this.config.environmentSchedule[0].environmentId;
+    let peakHeading = departure.peakHeadingRadians;
+    if (profile.id === 'city-to-coast') {
+      peakHeading = initialEnvironment === 'coast' ? 0 : Math.PI / 2;
+    } else if (profile.id === 'coast-to-forest') {
+      peakHeading = initialEnvironment === 'coast' ? -Math.PI / 2 : 0;
+    }
     let weight;
     if (progress <= peakProgress) {
       const t = clamp(progress / Math.max(1e-6, peakProgress));
       weight = t * t * (3 - 2 * t);
     } else {
-      const t = clamp((progress - peakProgress) / Math.max(1e-6, settleProgress - peakProgress));
-      weight = 1 - t * t * (3 - 2 * t);
+      // A completed geographic turn changes the route's global heading.
+      // Hold that heading until the next authored turn instead of steering
+      // back toward the original direction at the end of the transition.
+      weight = 1;
     }
     out.targetHeading = peakHeading * weight;
     out.transitionId = profile.id;
