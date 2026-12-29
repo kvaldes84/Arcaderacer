@@ -58,7 +58,7 @@ export class RoadPatternEngine {
     environmentSpan = ROAD_PATTERN_ENVIRONMENT_SPAN,
     transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND,
     experienceProfiles = {},
-    maxRetainedSamples = 4096,
+    maxRetainedSamples = 8192,
     maxRetainedPatterns = 256
   } = {}) {
     if (!Number.isFinite(seed)) throw new TypeError('Road pattern seed must be finite.');
