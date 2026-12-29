@@ -104,6 +104,26 @@ assert.deepEqual(ROAD_PATTERN_CATALOG['mountain-extreme-ascent'].gradeRange, [0.
   'the route catalog reserves 13–15% grades for rare extreme sections');
 const forestRun = sampleSequence(0xF07E57, 2, 18000, ROAD_ENVIRONMENT_EXPERIENCES);
 const forestSequence = forestRun.engine.getSequence();
+
+function assertArcLengthSampling(sampledEngine, label) {
+  const start = {};
+  const end = {};
+  let maximumStepError = 0;
+  for (let station = 0; station < 18000; station += ROAD_PATTERN_STEP) {
+    sampledEngine.samplePosition(station, start);
+    sampledEngine.samplePosition(station + ROAD_PATTERN_STEP, end);
+    const measuredDistance = Math.hypot(
+      end.x - start.x, end.y - start.y, end.z - start.z
+    );
+    maximumStepError = Math.max(maximumStepError,
+      Math.abs(measuredDistance - ROAD_PATTERN_STEP));
+  }
+  assert.ok(maximumStepError <= 1e-6,
+    label + ' preserves route station as true 3D centerline distance; maximum step error=' +
+    maximumStepError);
+}
+assertArcLengthSampling(engine, 'ordinary road patterns');
+assertArcLengthSampling(forestRun.engine, 'steep Forest road patterns');
 assert.ok(forestSequence.some(entry => entry.id.startsWith('mountain-')),
   'Forest route composition selects authored mountain-pass patterns');
 assert.ok(forestSequence.some(entry => entry.gradeScale >= 0.05),
