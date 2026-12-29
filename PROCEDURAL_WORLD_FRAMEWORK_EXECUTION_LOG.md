@@ -438,3 +438,14 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Defined Cup/Endless session lifecycle and explicit consumer injection; Bump & Jump remains separate.
 - Added required unit, integration, bounded-memory, determinism, frame-continuity and browser acceptance assertions.
 - Baseline validation is running on the clean branch based on current `main`; record results only after both GitHub validation workflows finish.
+
+
+## First route-session implementation batch — 2026-12-29
+
+- Added fixed-capacity sample storage to `RoadPatternEngine` with absolute station indexing and bounded pattern metadata history.
+- Extended `RoadFrameTable` for rolling non-zero-origin windows, tangent support padding and inherited parallel-transport frame state.
+- Added `RoadRouteSession` for validated configuration, deterministic environment scheduling, shared road-frame and cross-section queries, rolling window management and disposal.
+- Added `tests/road-route-session-check.js` and included it in `npm test`.
+- The first CI pass caught an existing diagnostic expectation that reads the first 18 km after pre-generating that distance. Default generator retention was increased to 8,192 samples (32.8 km at 4 m/sample) to preserve that behavior without reverting to unbounded storage.
+- Latest source validation and browser/regression workflows are being checked before proceeding to consumer integration.
+- No production deployment or live gameplay switch has been made.
