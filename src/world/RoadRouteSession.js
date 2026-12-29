@@ -86,9 +86,11 @@ function normalizeConfig(config) {
   const cycleLength = validateSchedule(config.environmentSchedule, repeatEnvironmentSchedule);
   if (repeatEnvironmentSchedule) {
     const expectedJourney = ['city', 'coast', 'forest', 'snow', 'forest'];
-    if (config.environmentSchedule.length !== expectedJourney.length ||
-        config.environmentSchedule.some((entry, index) => entry.environmentId !== expectedJourney[index])) {
-      throw new RangeError('Repeating Endless schedules must follow City -> Coast -> Forest uphill -> Snow -> Forest downhill.');
+    const isJourneyRotation = config.environmentSchedule.length === expectedJourney.length &&
+      expectedJourney.some((_, offset) => config.environmentSchedule.every((entry, index) =>
+        entry.environmentId === expectedJourney[(index + offset) % expectedJourney.length]));
+    if (!isJourneyRotation) {
+      throw new RangeError('Repeating Endless schedules must be a cyclic rotation of City -> Coast -> Forest uphill -> Snow -> Forest downhill.');
     }
   }
   if (config.mode === 'CUP' && repeatEnvironmentSchedule) {
