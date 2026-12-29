@@ -39,7 +39,7 @@ export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
     routeIntent: {
       character: 'coastal-inland-ascent', geographicGoal: 'leave-beach-and-climb-wooded-highlands',
       elevationChangeMeters: 520, climateTrend: 'cooler-and-wetter',
-      roadDeparture: { peakHeadingRadians: -1.57079632679, peakProgress: 0.5, settleProgress: 0.94 }
+      roadDeparture: { peakHeadingRadians: 3.14159265359, peakProgress: 0.5, settleProgress: 0.94 }
     },
     regions: [
       { id: 'coastal-headland', start: 0, end: 0.24, blendIn: 0.08, blendOut: 0.12 },
