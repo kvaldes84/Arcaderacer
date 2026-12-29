@@ -135,6 +135,41 @@ async function boot() {
         };
         return { cityState, endlessState, cupState };
       },
+      probeRoadSeams(station) {
+        if (!game.routeSession || !Number.isFinite(station)) {
+          throw new Error('Road seam probe requires an active route and finite station.');
+        }
+        game.advanceRouteWindow(station);
+        game.track.update(station);
+        const segments = [...game.track.segments].sort((a, b) => a.start - b.start);
+        const vector = new THREE.Vector3();
+        const gaps = [];
+        for (let index = 0; index < segments.length - 1; index++) {
+          const current = segments[index];
+          const next = segments[index + 1];
+          const gap = next.start - (current.start + CONFIG.ROAD.SEGMENT_LENGTH);
+          if (Math.abs(gap) > 1e-5) {
+            gaps.push({ start: current.start, nextStart: next.start, stationGap: gap });
+            continue;
+          }
+          const currentPositions = current.roadMesh.geometry.attributes.position;
+          const nextPositions = next.roadMesh.geometry.attributes.position;
+          const lastRow = currentPositions.count - 4;
+          for (const edge of [0, 1]) {
+            vector.fromBufferAttribute(currentPositions, lastRow + edge);
+            current.roadMesh.localToWorld(vector);
+            const end = vector.clone();
+            vector.fromBufferAttribute(nextPositions, edge);
+            next.roadMesh.localToWorld(vector);
+            gaps.push({ start: current.start, edgeGap: end.distanceTo(vector) });
+          }
+        }
+        return {
+          maxSeamGap: Math.max(0, ...gaps.map(entry => entry.edgeGap || 0)),
+          stationGaps: gaps.filter(entry => entry.stationGap !== undefined),
+          hiddenRoadTiles: segments.filter(segment => !segment.roadMesh.visible).map(segment => segment.start)
+        };
+      },
       probeRouteGeometry(station) {
         if (!game.routeSession || !Number.isFinite(station)) {
           throw new Error('Route geometry probe requires an active route and finite station.');
