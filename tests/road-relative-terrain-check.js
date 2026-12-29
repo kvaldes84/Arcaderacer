@@ -89,6 +89,23 @@ assert.ok(Math.abs(lateralDot) < 1e-5,
 slopedSession.dispose();
 
 const coastSession = makeSession('coast', 0xC0A57);
+const coastGeometry = createRoadRelativeTerrainGeometry({
+  routeSession: coastSession, startStation: 0, segmentLength: 120
+});
+const coastColumns = coastGeometry.userData.columnsPerSide;
+const coastVerticesPerSide = coastGeometry.userData.sampleRows * coastColumns;
+const coastColor = index => [
+  coastGeometry.attributes.color.getX(index),
+  coastGeometry.attributes.color.getY(index),
+  coastGeometry.attributes.color.getZ(index)
+];
+const beachNearRoad = coastColor(coastColumns);
+const inlandNearRoad = coastColor(coastVerticesPerSide + coastColumns);
+assert.ok(beachNearRoad[0] > beachNearRoad[1],
+  'the ocean-facing Coast side retains its sand-colored beach');
+assert.ok(inlandNearRoad[1] > inlandNearRoad[0],
+  'the land-facing Coast side remains grassy beside the road');
+coastGeometry.dispose();
 const coastLateral = -coastSession.terrainFieldSampler.roadEdge - 48;
 const coastGround = sampleRoadRelativeGroundPosition(coastSession, 300, coastLateral, {});
 assert.ok(Math.abs(coastGround.y - 0) < 1e-3,
