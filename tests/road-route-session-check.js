@@ -54,7 +54,7 @@ const cupConfig = {
 const terrainBoundarySession = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0xF1A7,
-  environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+  environmentSchedule: ['city', 'coast', 'desert', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
     startStation: index * 4828,
     endStation: (index + 1) * 4828,
     environmentId
@@ -210,11 +210,11 @@ assert.ok([camera.position.x, camera.position.y, camera.position.z].every(Number
 chase.setRouteSession(null);
 
 
-const endlessSchedule = ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+const endlessSchedule = ['city', 'coast', 'desert', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
   startStation: index * 4828.032,
   endStation: (index + 1) * 4828.032,
   environmentId,
-  experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
+  experienceProfileId: index === 3 ? 'forest-uphill' : index === 5 ? 'forest-downhill' : undefined
 }));
 const endless = new RoadRouteSession({
   mode: 'ENDLESS',
@@ -251,8 +251,8 @@ assert.ok(retained.startStation > 40000,
   'old generator samples are recycled during long Endless runs');
 assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternCapacity === 64,
   'pattern metadata history remains bounded during long Endless runs');
-assert.equal(endless.getEnvironmentIdAt(4828.032 * 5), 'city',
-  'Endless environment schedule wraps deterministically after all five environments');
+assert.equal(endless.getEnvironmentIdAt(4828.032 * 6), 'city',
+  'Endless environment schedule wraps deterministically after all six environment segments');
 const span = 4828.032;
 const coastDesertHalf = getGeographicTransitionProfile('city', 'coast').lengthMeters / 2;
 const blendStart = endless.getEnvironmentBlendAt(span - coastDesertHalf);
@@ -320,12 +320,12 @@ assert.ok(Math.abs(cityDeparture.targetHeading - Math.PI / 2) < 1e-6,
   'City -> Coast turns away from the static skyline by approximately 90 degrees: ' + JSON.stringify(cityDeparture));
 assert.ok(Math.abs(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading ?? 1) < 1e-8,
   'City -> Coast departure begins aligned with the existing road');
-const coastForestHalf = getGeographicTransitionProfile('coast', 'forest').lengthMeters / 2;
+const coastDesertHalf = getGeographicTransitionProfile('coast', 'desert').lengthMeters / 2;
 const coastDeparture = endless.getRoadRouteIntentAt(span * 2);
 assert.ok(Math.abs(coastDeparture.targetHeading - Math.PI) < 1e-6,
-  'Coast -> Forest turns inland by approximately 90 degrees: ' + JSON.stringify(coastDeparture));
-assert.ok(Math.abs((endless.getRoadRouteIntentAt(span * 2 + coastForestHalf)?.targetHeading ?? 0) - Math.PI) < 1e-8,
-  'Coast -> Forest keeps its completed inland heading after the turn');
+  'Coast -> Desert turns inland by approximately 90 degrees: ' + JSON.stringify(coastDeparture));
+assert.ok(Math.abs((endless.getRoadRouteIntentAt(span * 2 + coastDesertHalf)?.targetHeading ?? 0) - Math.PI) < 1e-8,
+  'Coast -> Desert keeps its completed inland heading after the turn');
 const departureProbe = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0xD1EC710,
@@ -341,16 +341,16 @@ const coastDepartureStartHeading = departureProbe.engine.sampleHeading(span - co
 const coastDepartureEndHeading = departureProbe.engine.sampleHeading(span + coastDesertHalf);
 assert.ok(Math.abs(coastDepartureEndHeading - coastDepartureStartHeading) > 1.0,
   'City -> Coast road patterns physically complete the 90-degree turn away from the static skyline');
-const inlandDepartureStartHeading = departureProbe.engine.sampleHeading(span * 2 - coastForestHalf);
-const inlandDepartureEndHeading = departureProbe.engine.sampleHeading(span * 2 + coastForestHalf);
+const inlandDepartureStartHeading = departureProbe.engine.sampleHeading(span * 2 - coastDesertHalf);
+const inlandDepartureEndHeading = departureProbe.engine.sampleHeading(span * 2 + coastDesertHalf);
 assert.ok(Math.abs(inlandDepartureEndHeading - inlandDepartureStartHeading) > 1.0,
-  'Coast -> Forest road patterns physically complete the 90-degree inland turn away from the shoreline');
+  'Coast -> Desert road patterns physically complete the 90-degree inland turn away from the shoreline');
 const coastDepartureStartPosition = departureProbe.samplePosition(span - coastDesertHalf);
 const coastDepartureEndPosition = departureProbe.samplePosition(span + coastDesertHalf);
 assert.ok(coastDepartureEndPosition.x - coastDepartureStartPosition.x > 100,
   'the City-to-Coast turn advances the world-space road toward the coastline');
-const inlandDepartureStartPosition = departureProbe.samplePosition(span * 2 - coastForestHalf);
-const inlandDepartureEndPosition = departureProbe.samplePosition(span * 2 + coastForestHalf);
+const inlandDepartureStartPosition = departureProbe.samplePosition(span * 2 - coastDesertHalf);
+const inlandDepartureEndPosition = departureProbe.samplePosition(span * 2 + coastDesertHalf);
 assert.ok(inlandDepartureStartPosition.z - inlandDepartureEndPosition.z > 100,
   'the Coast-to-Forest turn advances the world-space road inland away from the ocean');
 departureProbe.dispose();
@@ -363,8 +363,8 @@ assert.equal(firstJourneyRange[0].landmarks.length, 3,
   'each geographic journey carries its authored landmark beats');
 assert.ok(firstJourneyRange[0].startStation < span && firstJourneyRange[0].endStation > span,
   'geographic journey bounds straddle the environment boundary');
-const wrapJourney = endless.getGeographicJourneysInRange(span * 5 - 1200, span * 5 + 1200, journeyScratch)
-  .find(journey => journey.boundaryStation === span * 5);
+const wrapJourney = endless.getGeographicJourneysInRange(span * 6 - 1200, span * 6 + 1200, journeyScratch)
+  .find(journey => journey.boundaryStation === span * 6);
 assert.equal(wrapJourney?.id, 'forest-to-city',
   'geographic journey lookup preserves the authored Forest-to-City wraparound');
 
@@ -379,7 +379,7 @@ const directionalSpan = 3 * 1609.344;
 const directionalSession = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0xD1EC710,
-  environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+  environmentSchedule: ['city', 'coast', 'desert', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
     startStation: index * directionalSpan,
     endStation: (index + 1) * directionalSpan,
     environmentId,
@@ -393,9 +393,9 @@ const directionalSession = new RoadRouteSession({
   maxRetainedSamples: 8192,
   crossSectionProfile: getRoadCrossSectionProfile()
 });
-const uphillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 2 + 900);
-const downhillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 4 + 1800);
-assert.equal(directionalSession.getExperienceProfileAtSegment(2, 4), 'forest-downhill',
+const uphillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 3 + 900);
+const downhillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 5 + 1800);
+assert.equal(directionalSession.getExperienceProfileAtSegment(2, 5), 'forest-downhill',
   'the repeated Forest schedule entry identifies its downhill profile');
 assert.ok(uphillWeights['mountain-ascent'] > 0 &&
   uphillWeights['mountain-descent'] === 0,
@@ -406,7 +406,7 @@ assert.ok(downhillWeights['mountain-descent'] > 0 &&
 const repeatedDirectionalSession = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0xD1EC710,
-  environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+  environmentSchedule: ['city', 'coast', 'desert', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
     startStation: index * directionalSpan,
     endStation: (index + 1) * directionalSpan,
     environmentId,
@@ -421,8 +421,8 @@ const repeatedDirectionalSession = new RoadRouteSession({
   crossSectionProfile: getRoadCrossSectionProfile()
 });
 assert.deepEqual(
-  directionalSession.engine.getWeightsAt(directionalSpan * 2 + 900),
-  repeatedDirectionalSession.engine.getWeightsAt(directionalSpan * 2 + 900),
+  directionalSession.engine.getWeightsAt(directionalSpan * 3 + 900),
+  repeatedDirectionalSession.engine.getWeightsAt(directionalSpan * 3 + 900),
   'directional Forest profile selection remains deterministic for a fixed route schedule'
 );
 const coastHeading = directionalSession.engine.sampleHeading(directionalSpan + 1207);
