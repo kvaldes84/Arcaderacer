@@ -1179,8 +1179,9 @@ export class EnvironmentScenery {
       // affinities still shape terrain and roadside content without cluttering the horizon.
       this.horizonProfiles[index].visible = weight >= 0.28;
       for (const entry of this.environments[index].archetypes) {
-        entry.mesh.visible = (index === 0 && active('coast')) ||
-          (index === 3 && active('city'));
+        // Keep every pooled instance mesh resident. Instances are assigned by
+        // their own route station and are recycled only after passing behind.
+        entry.mesh.visible = true;
       }
     }
 
