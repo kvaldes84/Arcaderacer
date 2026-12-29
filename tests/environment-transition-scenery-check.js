@@ -91,7 +91,8 @@ assert.equal(scenery.horizonProfiles[0].visible, true, 'outgoing horizon remains
 assert.equal(scenery.horizonProfiles[1].visible, true, 'incoming horizon joins the outgoing silhouette during the geographic overlap');
 assert.equal(coastPropMaterial.opacity, coastOpacity, 'outgoing scenery is never opacity-faded');
 assert.equal(desertPropMaterial.opacity, desertOpacity, 'incoming scenery is never opacity-faded');
-assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materials retain authored opacity');
+assert.ok(Math.abs(coastHorizonMaterial.opacity - 0.5) < 1e-6,
+  'outgoing horizon opacity follows the spatial region blend');
 assert.equal(coastPropMaterial.transparent, coastTransparent, 'journeys do not change transparency state');
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'journeys do not disable depth writing');
 scenery.update(350, 1, 1 / 60);
@@ -121,7 +122,9 @@ for (let vertex = 0; vertex < oceanPositions.count; vertex++) {
 }
 
 scenery.setGeographicTransition(0, 1, 0.75, 350);
-assert.equal(scenery.horizonProfiles[0].visible, false, 'the outgoing horizon recedes as its region affinity falls');
+assert.equal(scenery.horizonProfiles[0].visible, true, 'the outgoing horizon remains during its nonzero transition influence');
+assert.ok(Math.abs(coastHorizonMaterial.opacity - 0.25) < 1e-6,
+  'outgoing horizon opacity decreases smoothly as the region blend advances');
 assert.equal(scenery.horizonProfiles[1].visible, true, 'the destination horizon remains as its geographic region takes over');
 assert.equal(coastPropMaterial.opacity, coastOpacity);
 assert.equal(desertPropMaterial.opacity, desertOpacity);
@@ -130,16 +133,17 @@ scenery.setGeographicTransition(0, 1, 1, 401);
 assert.equal(scenery.transitionState, null, 'journey state is cleared at its spatial endpoint');
 assert.equal(scenery.horizonProfiles[0].visible, false);
 assert.equal(scenery.horizonProfiles[1].visible, true);
+assert.equal(coastHorizonMaterial.opacity, 0);
 assert.equal(coastPropMaterial.opacity, coastOpacity);
 assert.equal(desertPropMaterial.opacity, desertOpacity);
 assert.equal(coastPropMaterial.transparent, coastTransparent);
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite);
 const coastAnchorAfterExit = { ...scenery.coastline.worldAnchor };
 scenery.applyGeographicRegionVisibility(700);
-assert.equal(scenery.coastline.group.visible, true,
-  'the Coast ocean remains in world space after the road leaves the Coast region');
-assert.equal(scenery.coastline.ocean.visible, true,
-  'the ocean is not hidden while it can still remain visible in the distance');
+assert.equal(scenery.coastline.group.visible, false,
+  'the Coast composition is hidden after the geographic transition corridor ends');
+assert.equal(scenery.coastline.ocean.visible, false,
+  'Coast ocean cannot persist into the destination environment after its regional influence ends');
 assert.ok(scenery.environments.every(environment =>
   environment.archetypes.every(entry => entry.mesh.visible)),
   'pooled environment scenery meshes remain resident through geographic handoffs');
