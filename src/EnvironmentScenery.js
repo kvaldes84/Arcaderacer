@@ -1072,6 +1072,7 @@ export class EnvironmentScenery {
     const active = id => (affinity[id] || 0) > 0.04;
     for (let index = 0; index < this.environments.length; index++) {
       const id = ENVIRONMENT_DEFINITIONS[index].id;
+      const weight = Math.max(0, affinity[id] || 0);
       // All route-relative prop pools remain resident; each instance is
       // assigned to the geographic region at its own route station.
       this.environments[index].group.visible = true;
