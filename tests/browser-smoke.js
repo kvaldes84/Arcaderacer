@@ -331,9 +331,15 @@ try {
     'Cup heat results should expose a direct Main Menu action');
   assert.equal(await page.locator('#cup-screen-content th').count(), 5,
     'Cup heat results should combine finish order, heat points and cumulative points');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nextHeatBox = await page.locator('#cup-screen-next').boundingBox();
+  assert.ok(nextHeatBox && nextHeatBox.x >= 0 && nextHeatBox.y >= 0 &&
+    nextHeatBox.x + nextHeatBox.width <= 390 && nextHeatBox.y + nextHeatBox.height <= 844,
+    'the Cup Next Heat button remains inside the mobile viewport');
   await page.locator('#cup-screen-next').click();
   assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-next-heat',
-    'the real Cup Next Heat button should invoke its configured progression callback');
+    'the real Cup Next Heat button should invoke its configured progression callback on mobile');
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.locator('#cup-screen-menu').click();
   assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-menu');
 
