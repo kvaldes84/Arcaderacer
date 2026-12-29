@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { ForestComposition } from './ForestComposition.js';
 import { DesertComposition } from './DesertComposition.js';
 import { SnowComposition } from './SnowComposition.js';
+import { GeographicLandmarkSystem } from './world/GeographicLandmarkSystem.js';
 
 const PROP_COUNT = 180;
 const PROP_SPACING = 19;
@@ -559,10 +560,12 @@ export class EnvironmentScenery {
     this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.desertComposition = new DesertComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.snowComposition = new SnowComposition(this.scene, this.getRoadPoint, this.ringLength);
+    this.landmarkSystem = new GeographicLandmarkSystem(this.scene);
   }
 
   setRouteSession(session = null) {
     this.routeSession = session;
+    this.landmarkSystem.setRouteSession(session);
     this.activeGeographicCompositions?.clear();
     if (session) {
       // Route-relative terrain owns the beach surface; retain only the separate sea-level ocean.
@@ -1187,6 +1190,7 @@ export class EnvironmentScenery {
     if (this.activeIndex < 0) return;
     if (this.routeSession) {
       this.applyGeographicRegionVisibility(this.distance);
+      this.landmarkSystem.update(this.distance);
       for (const prop of this.props) this.updateProp(prop, this.environments[this.activeIndex]);
       for (const entry of this.environments.flatMap(item => item.archetypes)) {
         entry.mesh.instanceMatrix.needsUpdate = true;
@@ -1259,6 +1263,7 @@ export class EnvironmentScenery {
       }
     }
     if (this.routeSession) {
+      this.landmarkSystem.update(distance);
       const region = this.applyGeographicRegionVisibility(distance, weatherMotion);
       const affinity = region?.environmentAffinity || {};
       if ((affinity.coast || 0) > 0.04) this.updateCoastline(distance);
@@ -1276,6 +1281,7 @@ export class EnvironmentScenery {
   }
 
   dispose() {
+    this.landmarkSystem.dispose();
     for (const environment of this.environments) {
       this.scene.remove(environment.group);
       for (const entry of environment.archetypes) {
