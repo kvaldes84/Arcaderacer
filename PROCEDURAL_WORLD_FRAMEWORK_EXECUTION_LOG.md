@@ -1,28 +1,44 @@
-# CURRENT ARCHITECTURE AUTHORITY — 2026-12-28
+# CURRENT ARCHITECTURE AUTHORITY — 2026-12-29
 
-**The previous geography-first execution direction is superseded.** The current approved architecture is `FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md`. Historical entries below document the retired planning direction and must not be treated as current implementation instructions.
+**Current implementation branch:** `architecture/forward-road-spine`  
+**Current branch head:** `ab7fa8332a2ae738eb9b51bcc06a1e1752c241f0`  
+**Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
+**Status:** Implementation foundation integrated; awaiting required hands-on preview acceptance.
 
 ## Current status
-- Architecture direction reset: COMPLETE.
-- Forward-generated route-spine architecture specification: COMPLETE.
-- Source consumer map and migration boundaries: COMPLETE.
-- Gameplay implementation under the new architecture: NOT STARTED.
-- No gameplay code, Bump & Jump code, production branch or deployment was changed by this architecture reset.
-- Clean working branch: `architecture/forward-road-spine`, based on current `main`.
 
-## Current authority
-- `RoadPatternEngine` remains the single authoritative route-topology generator for Cup and Endless.
-- The target is a deterministic forward-generated road spine, shared `RoadFrameTable` / sampler, road-relative environment fields and bounded streaming.
-- Cup and Endless share the route foundation but retain existing mode rules.
-- Bump & Jump remains isolated on its dedicated road and gameplay systems.
-- Previous geography-first / A* route-network, persistent map, closed-loop Endless and Cup transfer-leg proposals are no longer approved.
-- The geographic foundation merged in PR #204 is retained as existing source infrastructure where useful (especially shared 3D road-frame and cross-section support); this does not authorize the geographic route planner as the gameplay route authority.
-- PR #205 remains an isolated, unmerged reference. Do not merge or activate its geographic route provider.
+- Approved architecture reset, route-spine specification, consumer map and session API: COMPLETE.
+- Bounded `RoadPatternEngine` sample/history storage: IMPLEMENTED.
+- Rolling `RoadFrameTable` windows with inherited frame orientation and overlap validation: IMPLEMENTED.
+- Session-owned deterministic `RoadRouteSession` lifecycle for Cup heats and Endless runs: IMPLEMENTED.
+- Direct route-session integration into Game, Track and ChaseCamera: IMPLEMENTED; a narrow compatibility seam remains for legacy road-coordinate consumers.
+- Road-relative deterministic terrain fields for Coast, Desert, Forest, City and Snow: IMPLEMENTED.
+- Recycled Cup/Endless terrain segment geometry with road-edge and adjacent-chunk seam tests: IMPLEMENTED.
+- Bump & Jump remains on its separate road/hazard path and original ForestTerrain path.
+- Latest source validation workflow `52424890870`: PASSED.
+- Latest full app/game regression and Playwright browser smoke workflow `52424890879`: PASSED. Cup, Endless, Bump & Jump and mobile title checks completed; browser screenshots uploaded as artifact `arcaderacer-browser-previews-52424890879`.
+- Hands-on preview driving, subjective road/terrain quality, sustained Endless behavior and physical mobile-device testing: PENDING.
+- No merge to `main`, production deployment or Cloudflare change has occurred.
 
 ## Immediate next work
-Complete verification of the current-main test baseline, then begin the route-session implementation stage. The route-session API and test contracts are now recorded in `FORWARD_ROUTE_SPINE_SESSION_API.md`.
 
----
+1. Complete the required hands-on preview gate for Cup and Endless, focusing on road rhythm/handling, terrain and environment identity, visibility, and sustained Endless continuity. Confirm Bump & Jump remains unchanged.
+2. Fix any reported defects and rerun focused tests plus the complete CI workflows.
+3. Continue remaining world-consumer integration, beginning with field-driven scenery placement/density and weather/ambient presentation where justified by the current field contract.
+4. Complete holistic desktop/mobile QA and release checks before routine merge and GitHub Pages production deployment.
+
+## Current architecture authority
+
+- `RoadPatternEngine` is the single route-topology authority for Cup and Endless.
+- Use deterministic forward generation, a shared road-frame/surface contract, road-relative environment fields and bounded session-owned streaming.
+- Cup and Endless share foundations but retain their existing mode rules and deterministic seed semantics.
+- Bump & Jump remains isolated; do not redirect its road, hazards, enemy scheduling, debris, jump, collision or specialized camera behavior.
+- PR #205 (geographic route planner) remains isolated, unmerged and reference-only. Do not activate its geographic route provider.
+- Retain useful already-merged frame/cross-section foundations without reviving geographic A*/map-network planning as the playable-route architecture.
+- No fixed tracks, conventional laps, player forks or competing spline route-topology generator.
+
+**Historical ledger below:** Earlier entries document superseded geographic-planner work and intermediate forward-spine implementation checkpoints. They are retained for traceability; the current status and authority above take precedence.
+
 
 # Procedural World Framework — Stage Ledger
 
