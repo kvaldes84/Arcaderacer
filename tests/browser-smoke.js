@@ -878,10 +878,31 @@ try {
   assert.equal(await page.locator('#results-high-scores').isVisible(), true,
     'mobile players should be able to reach the final results actions');
 
+  const modeSwitch = await page.evaluate(() =>
+    window.__arcaderacerTest.runBumpJumpModeSwitchCheck()
+  );
+  assert.equal(modeSwitch.cityState.environmentIndex, 3,
+    'Bump & Jump City selection should activate the City scenery set');
+  assert.equal(modeSwitch.cityState.groupVisible, true);
+  assert.ok(modeSwitch.cityState.buildingInstances > 0 &&
+    modeSwitch.cityState.buildingFamiliesVisible,
+    'Bump & Jump City must populate and display its building instances');
+  assert.equal(modeSwitch.endlessState.activeMode, 'ENDLESS');
+  assert.equal(modeSwitch.endlessState.mode, 'running');
+  assert.equal(modeSwitch.endlessState.routeSessionActive, true);
+  assert.equal(modeSwitch.endlessState.frameTableActive, true,
+    'Endless must start normally after exiting Bump & Jump');
+  assert.equal(modeSwitch.cupState.activeMode, 'ELIMINATION_CUP');
+  assert.equal(modeSwitch.cupState.mode, 'countdown');
+  assert.equal(modeSwitch.cupState.heat, 1);
+  assert.equal(modeSwitch.cupState.routeSessionActive, true);
+  assert.equal(modeSwitch.cupState.frameTableActive, true,
+    'Cup must start normally after exiting Bump & Jump and Endless');
+
   assert.deepEqual(pageErrors, [],
     'Cup, Endless and Bump & Jump should not report uncaught runtime errors');
 
-  console.log('Browser smoke passed: renderer initialized and Cup, Endless and Bump & Jump launched without uncaught runtime errors.');
+  console.log('Browser smoke passed: renderer, full Cup progression, Coast turn, all six Endless environments, Bump & Jump City and cross-mode exits.');
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
