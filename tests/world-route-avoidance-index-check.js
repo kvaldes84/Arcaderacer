@@ -100,4 +100,41 @@ assert.equal(destinationPortalExempt.isProgressIndependent({
   distanceToGoalMeters: 20.01
 }), true);
 
+const rejectedGeometryPathIndex = createWorldRouteAvoidanceIndex([{
+  id: 'rejected:geometry',
+  points: [
+    { x: 0, z: 0, station: 0 },
+    { x: 250, z: 0, station: 250 },
+    { x: 500, z: 0, station: 500 }
+  ],
+  allowStartJoin: {
+    candidatePoint: { x: 0, z: 0 },
+    pathDistanceMeters: 100,
+    candidateRadiusMeters: 100
+  },
+  allowEndJoin: {
+    candidatePoint: { x: 500, z: 0 },
+    pathDistanceMeters: 100,
+    candidateRadiusMeters: 100
+  }
+}], {
+  cellSizeMeters: 25,
+  minimumSeparationMeters: 35
+});
+assert.equal(rejectedGeometryPathIndex.conflictsSegment(
+  { x: 25, z: -30 },
+  { x: 25, z: 30 },
+  { distanceFromStartMeters: 25, distanceToGoalMeters: 475 }
+), false);
+assert.equal(rejectedGeometryPathIndex.conflictsSegment(
+  { x: 250, z: -30 },
+  { x: 250, z: 30 },
+  { distanceFromStartMeters: 250, distanceToGoalMeters: 250 }
+), true);
+assert.equal(rejectedGeometryPathIndex.conflictsSegment(
+  { x: 475, z: -30 },
+  { x: 475, z: 30 },
+  { distanceFromStartMeters: 475, distanceToGoalMeters: 25 }
+), false);
+
 console.log('world route avoidance index checks passed.');
