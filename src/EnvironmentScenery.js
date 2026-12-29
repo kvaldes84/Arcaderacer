@@ -578,12 +578,13 @@ export class EnvironmentScenery {
   setRouteSession(session = null) {
     this.routeSession = session;
     const activeAhead = Number(session?.config?.activeAheadMeters) || 0;
-    // Keep the ring slightly longer than the active forward frame window. Once
-    // a slot passes behind the camera, its next generation is placed at the
-    // far edge of that window rather than reappearing beside the player.
+    const frameOverlap = Number(session?.config?.frameOverlapMeters) || 64;
+    const drawHorizon = Math.max(0, Number(CONFIG.ROAD.FOG_FAR) || 0);
+    // Pools begin at the draw horizon; their far edge must remain inside the
+    // generated frame window while recycled instances re-enter beyond view.
     this.ringLength = Math.max(
       this.baseRingLength,
-      activeAhead + (Number(session?.config?.frameOverlapMeters) || 64)
+      activeAhead + frameOverlap - drawHorizon
     );
     for (const composition of [this.forestComposition, this.desertComposition, this.snowComposition]) {
       if (composition) composition.ringLength = this.ringLength;
@@ -1103,7 +1104,7 @@ export class EnvironmentScenery {
     let changed = false;
     if (force) {
       for (const block of city.props) {
-        block.z = distance + 10 + block.slot * spacing;
+        block.z = distance + CONFIG.ROAD.FOG_FAR + block.slot * spacing;
         block.generation = Math.floor(distance / this.ringLength);
         this.updateCityBlock(block, city);
       }
@@ -1316,19 +1317,6 @@ export class EnvironmentScenery {
 
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
-    if (nextIndex === this.activeIndex && !this.routeSession) {
-      this.distance = distance;
-      // Route mode may have hidden City child meshes while another region was
-      // active. Restore them even when the fixed environment index is unchanged.
-      const city = this.environments[3];
-      const cityActive = nextIndex === 3;
-      if (city.cityBlocks) {
-        for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = cityActive;
-        city.cityBlocks.sidewalks.visible = cityActive;
-        if (cityActive) this.updateCityBlocks(city, distance, true);
-      }
-      return;
-    }
     const previousIndex = this.activeIndex;
     this.activeIndex = nextIndex;
     this.distance = distance;
@@ -1359,7 +1347,7 @@ export class EnvironmentScenery {
     if (this.routeSession && previousIndex >= 0) return;
     const environment = this.environments[nextIndex];
     for (const prop of this.props) {
-      prop.z = distance + 10 + prop.slot * (this.ringLength / PROP_COUNT);
+      prop.z = distance + CONFIG.ROAD.FOG_FAR + prop.slot * (this.ringLength / PROP_COUNT);
       prop.generation = Math.floor(distance / this.ringLength);
       this.updateProp(prop, environment);
     }
@@ -1422,7 +1410,7 @@ export class EnvironmentScenery {
 
     if (resetRing) {
       for (const prop of this.props) {
-        prop.z = distance - 100 + prop.slot * (this.ringLength / PROP_COUNT);
+        prop.z = distance + CONFIG.ROAD.FOG_FAR + prop.slot * (this.ringLength / PROP_COUNT);
         prop.generation = Math.floor(distance / this.ringLength);
         this.updateProp(prop, environment);
       }
