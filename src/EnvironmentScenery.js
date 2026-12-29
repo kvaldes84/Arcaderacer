@@ -562,6 +562,15 @@ export class EnvironmentScenery {
     this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.desertComposition = new DesertComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.snowComposition = new SnowComposition(this.scene, this.getRoadPoint, this.ringLength);
+    const environmentWeightAt = environmentId => station => {
+      if (!this.routeSession?.getGeographicRegionAt) return 1;
+      const region = this.routeSession.getGeographicRegionAt(station, this.geographicRegionScratch);
+      const affinity = region.compositionAffinity || region.environmentAffinity || {};
+      return THREE.MathUtils.clamp(affinity[environmentId] || 0, 0, 1);
+    };
+    this.forestComposition.environmentWeightAt = environmentWeightAt('forest');
+    this.desertComposition.environmentWeightAt = environmentWeightAt('desert');
+    this.snowComposition.environmentWeightAt = environmentWeightAt('snow');
     this.landmarkSystem = new GeographicLandmarkSystem(this.scene);
   }
 
@@ -947,6 +956,20 @@ export class EnvironmentScenery {
 
 
   updateCityBlock(block, city) {
+    const region = this.routeSession?.getGeographicRegionAt
+      ? this.routeSession.getGeographicRegionAt(block.z, this.geographicRegionScratch)
+      : null;
+    const affinity = region?.compositionAffinity || region?.environmentAffinity || {};
+    if (this.routeSession && (affinity.city || 0) <= 0.04) {
+      block.instances = null;
+      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+        this.dummy.position.set(0, 0, 0);
+        this.dummy.scale.setScalar(HIDDEN_SCALE);
+        this.dummy.updateMatrix();
+        city.sidewalks.setMatrixAt(block.slot * 2 + sideIndex, this.dummy.matrix);
+      }
+      return;
+    }
     const point = this.getRoadPoint(block.z);
     const previous = this.getRoadPoint(block.z - 3);
     const next = this.getRoadPoint(block.z + 3);
@@ -1246,14 +1269,15 @@ export class EnvironmentScenery {
     const city = this.environments[3];
     setComposition('city-group', city.group, true, null);
     if (city.cityBlocks) {
-      const cityActive = active('city');
-      for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = cityActive;
-      city.cityBlocks.sidewalks.visible = cityActive;
-      if (cityActive && !this.activeGeographicCompositions.has('city-instances')) {
+      // Keep the City instance pools resident and station-filtered. This lets
+      // future City blocks enter at the far horizon before the player reaches
+      // the City transition, instead of spawning beside the car.
+      for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = true;
+      city.cityBlocks.sidewalks.visible = true;
+      if (!this.activeGeographicCompositions.has('city-instances')) {
         this.updateCityBlocks(city, distance, true);
         this.activeGeographicCompositions.add('city-instances');
       }
-      if (!cityActive) this.activeGeographicCompositions.delete('city-instances');
     }
     return region;
   }
@@ -1436,7 +1460,7 @@ export class EnvironmentScenery {
         this.snowComposition.update(distance, deltaSeconds, weatherMotion,
           compositionAffinity.snow, region.windExposure);
       }
-      if ((compositionAffinity.city || 0) > 0.04) this.updateCityBlocks(this.environments[3], distance, resetRing);
+      this.updateCityBlocks(this.environments[3], distance, resetRing);
     } else {
       if (this.activeIndex === 0) this.updateCoastline(distance);
       if (this.activeIndex === 1) this.desertComposition.update(distance);
