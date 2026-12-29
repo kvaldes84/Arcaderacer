@@ -230,6 +230,11 @@ assert.ok(composition.weather.groundMaterial.isMeshBasicMaterial &&
   'ground drift uses a stable alpha-textured material without a custom fragment shader');
 assert.equal(composition.weather.groundTexture.image.width, 256,
   'ground drift uses a generated alpha texture rather than shader-only plane rendering');
+const groundTexturePixels = composition.weather.groundTexture.image.data;
+assert.ok(groundTexturePixels.every((value, index) => index % 4 === 3 || value === 255) &&
+  groundTexturePixels.some((value, index) => index % 4 === 3 && value > 0) &&
+  groundTexturePixels.some((value, index) => index % 4 === 3 && value === 0),
+  'ground-drift texture contains only white RGB with a soft transparent alpha mask, never black texels');
 assert.equal(composition.weather.flakeMesh.count, 180, 'airborne snow uses a bounded instanced flake pool');
 assert.ok(composition.weather.flakeMaterial.isShaderMaterial, 'airborne flakes use a custom silhouette shader');
 assert.equal(composition.weather.flakeAtlas.image.width, 256, 'four distinct procedural snow silhouettes are packed into the atlas');
