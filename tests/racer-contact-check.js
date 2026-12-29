@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { RaceSim } from '../src/race/RaceSim.js';
+import { NpcPlanner } from '../src/ai/NpcPlanner.js';
+import { CONFIG } from '../src/config.js';
 
 const sim = new RaceSim({
   seed: 0xC0111DE,
@@ -45,5 +47,35 @@ sim.resolveRacerContacts();
 assert.equal(contacts, 1, 'player-to-opponent contact remains active');
 assert.equal(player.lockedInCollision, true, 'player contact still marks the player collision state');
 
+const roadHalf = CONFIG.ROAD.HALF_WIDTH - 1.35;
+const planner = new NpcPlanner({
+  roadXAt: () => 0,
+  config: { ...CONFIG.NPC, candidateCount: 3, lookaheadSteps: 2, lookaheadSeconds: 0.5 },
+  risk: 0.4
+});
+const makePlannerRacer = (id, lateral) => ({
+  id, alive: true, isPlayer: false, isTrafficVehicle: false,
+  distance: 500, lateral,
+  aiProfile: { reactionDelay: 0 },
+  physics: { speed: 50, steer: 0, lateralVelocity: 0, spin: 0 }
+});
+const planningNpc = makePlannerRacer('planner-npc', 0);
+const blockers = [
+  makePlannerRacer('block-left', -roadHalf),
+  makePlannerRacer('block-center', 0),
+  makePlannerRacer('block-right', roadHalf)
+];
+const blockedPlan = planner.plan({
+  racer: planningNpc,
+  driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+  traffic: [],
+  racers: [planningNpc, ...blockers],
+  curvature: 0
+});
+assert.equal(blockedPlan.targetOffset, 0,
+  'an NPC holds its current lane when every candidate lane is physically occupied');
+assert.equal(blockedPlan.brake, true,
+  'an NPC brakes rather than entering an occupied lane when no safe maneuver exists');
+
 sim.dispose?.();
-console.log('Racer contact checks passed: NPC-only contact is ignored while player contact remains active.');
+console.log('Racer contact checks passed: NPC-only contacts are ignored, unsafe lane changes are rejected, and player contact remains active.');
