@@ -317,6 +317,56 @@ assert.ok(Math.abs(fieldBeforeBoundary.heightOffset - fieldAfterBoundary.heightO
   'road-relative terrain height remains continuous across an environment boundary');
 
 
+
+const directionalSpan = 3 * 1609.344;
+const directionalSession = new RoadRouteSession({
+  mode: 'ENDLESS',
+  seed: 0xD1EC710,
+  environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+    startStation: index * directionalSpan,
+    endStation: (index + 1) * directionalSpan,
+    environmentId,
+    experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
+  })),
+  repeatEnvironmentSchedule: true,
+  transitionDistance: 1207,
+  activeBehindMeters: 600,
+  activeAheadMeters: 3600,
+  frameOverlapMeters: 64,
+  maxRetainedSamples: 8192,
+  crossSectionProfile: getRoadCrossSectionProfile()
+});
+const uphillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 2 + 900);
+const downhillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 4 + 900);
+assert.ok(uphillWeights['mountain-ascent'] > 0 &&
+  uphillWeights['mountain-descent'] === 0,
+  'the first Forest segment resolves its own uphill road-experience profile');
+assert.ok(downhillWeights['mountain-descent'] > 0 &&
+  downhillWeights['mountain-ascent'] === 0,
+  'the repeated Forest segment resolves its distinct downhill road-experience profile');
+assert.deepEqual(
+  directionalSession.engine.getWeightsAt(directionalSpan * 2 + 900),
+  new RoadRouteSession({
+    mode: 'ENDLESS',
+    seed: 0xD1EC710,
+    environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+      startStation: index * directionalSpan,
+      endStation: (index + 1) * directionalSpan,
+      environmentId,
+      experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
+    })),
+    repeatEnvironmentSchedule: true,
+    transitionDistance: 1207,
+    activeBehindMeters: 600,
+    activeAheadMeters: 3600,
+    frameOverlapMeters: 64,
+    maxRetainedSamples: 8192,
+    crossSectionProfile: getRoadCrossSectionProfile()
+  }).engine.getWeightsAt(directionalSpan * 2 + 900),
+  'directional Forest profile selection remains deterministic for a fixed route schedule'
+);
+directionalSession.dispose();
+
 first.dispose();
 first.dispose();
 assert.throws(() => first.sampleFrame(900), /disposed/,
