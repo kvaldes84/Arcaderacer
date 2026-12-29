@@ -19,6 +19,14 @@ const road = (z, lateral = 0, target = null) => {
   return point;
 };
 const makeJourneySession = (fromIndex, toIndex) => ({
+  terrainFieldSampler: { roadEdge: 10 },
+  getGeographicJourneysInRange(start, end, out = []) { out.length = 0; return out; },
+  sampleRoadSurface(station, lateral, out = {}) {
+    out.x = lateral; out.y = 0; out.z = station; out.heading = 0;
+    out.upX = 0; out.upY = 1; out.upZ = 0;
+    return out;
+  },
+  sampleTerrainField() { return { heightOffset: 0 }; },
   getGeographicRegionAt(station) {
     const progress = THREE.MathUtils.clamp((station - 100) / 300, 0, 1);
     return {
