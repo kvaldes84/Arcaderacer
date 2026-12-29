@@ -1,10 +1,10 @@
 # Procedural World Framework
 ## Master architecture and staged execution plan
 
-**Status:** Stages 0–2 complete; Stage 3 authoritative route-coordinate foundation in progress.  
+**Status:** Stages 0–3 complete; Stage 4 geographic route planner in progress (Stage 4D quality profiling and corrections).  
 **Target:** All game modes use one deterministic procedural geographic-world foundation and mode-specific route adapters.  
 **Production baseline:** `4b654543a98bfcc1c5d8dfa38ef856d49c1bb6f2`  
-**Working branch:** `architecture/procedural-world-framework`
+**Working branch:** `architecture/geographic-route-planner`
 
 ---
 
@@ -220,7 +220,7 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 **Gate:** repeatable world data; required regions present; geographic and climate relationships valid; no rendering dependency in core generation.
 
 ### Stage 3 — Authoritative route-coordinate and terrain foundation
-**Status: IN PROGRESS — implementation and automated validation underway.**
+**Status: COMPLETE — merged into main through PR #204; camera framing visually accepted.**
 - Current detailed specification: `PROCEDURAL_WORLD_STAGE_3_ROUTE_FRAME_AND_ROAD_GEOMETRY_SPEC.md`.
 - Implement the authoritative route-frame/provider contract.
 - Separate route station from world-space position throughout the new route API.
@@ -232,7 +232,11 @@ If a legacy system cannot safely consume the new route frame immediately, use a 
 
 **Gate:** geometric continuity, road width, normals, frame orthogonality and legacy provider regression all pass.
 
-### Stage 4 — Geographic route planner
+### Stage 4 — Geographic route planner (IN PROGRESS)
+- Stage 4 specification: `PROCEDURAL_WORLD_STAGE_4_GEOGRAPHIC_ROUTE_PLANNER_SPEC.md`.
+- Stage 4A defines deterministic route requests, explicit feasibility limits, Cup heat-capacity requirements, all 60 ordered Cup triple connectors, 12 unique Endless cycle candidates and per-region capacity reports.
+- Stage 4B builds deterministic terrain-aware A* corridors, five region-core roads and all 20 directed connector roads; it rejects incomplete networks and undersized core capacity.
+- Stage 4C now assembles a canonical Endless loop with Hermite-blended joins, post-blend Cup capacity validation and a closed RoadFrameTable with verified position/tangent/lateral seam. Stage 4D multi-seed profiling remains.
 - Implement valid region-graph traversal and macro route intent.
 - Generate drivable routes through the world using terrain, elevation, curvature, sight-distance and gameplay constraints.
 - Integrate local road-pattern building blocks without allowing them to violate macro geography.
@@ -363,6 +367,7 @@ Key decisions:
 - One generated persistent world and shared connected road network serve all modes.
 - Endless uses one canonical validated closed loop.
 - Cup uses deterministic event-specific continuous paths through the same network. This is necessary because its three distinct selected environments may occur in an order that does not match the Endless loop order. Alternate connector corridors are planner options, not player-choice forks.
+- The current Stage 4 planner attempts eight deterministic portal-axis orientations per region, plans directed Cup transfer alternatives independently from the Endless cycle connector set, and resolves all 20 ordered region pairs through the shortest feasible directed path. Only the selected Endless cycle's five connectors are subject to the closed-loop topology audit; inactive Cup alternatives cannot invalidate the loop.
 - After the existing heat-ranking screen, the player drives a controllable, unscored connector leg to the next heat core. Heat-local distance and markers begin only at the next core; world route station advances through the connector.
 - Bump & Jump adopts the shared world and full route-frame presentation boundary while retaining route-local hazard, enemy, collision, jump and destruction rules.
 - The target route frame is fully 3D, arc-length parameterized and rotation-minimizing, with explicit bank/crossfall. The current X/Z-only RoadFrameSampler is a compatibility scaffold, not the final frame.
@@ -370,7 +375,7 @@ Key decisions:
 - Map extent is derived from the spatial route/network footprint plus the union of camera-visible off-road geography, LOD and prefetch margins. No fixed map-width/circumference ratio is used.
 - Initial loop seam tolerances and tile profiling methodology are specified. Tile size, content budgets, map width, loop circumference and road curvature radius remain unapproved pending generator feasibility and actual renderer/device measurements.
 
-Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route-network/Cup decisions, capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are recorded in the Stage 1 decision/specification documents. Stage 2 is also COMPLETE: deterministic geographic data foundation and invariant tests are implemented. Stage 3 is COMPLETE on `architecture/procedural-world-framework` in PR #204. Stage 4 — Geographic route planner — is next.
+Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route-network/Cup decisions, capacity derivation, seam tolerances, seed identity contract, tile profiling methodology and acceptance matrix are recorded in the Stage 1 decision/specification documents. Stage 2 is COMPLETE: deterministic geographic data foundation and invariant tests are implemented. Stage 3 is COMPLETE on `main` through PR #204, with the corrected camera framing accepted by the user. Stage 4 — Geographic route planner — is IN PROGRESS on `architecture/geographic-route-planner`: core routes, directed Cup transfer alternatives and an isolated Endless cycle are implemented, but Stage 4D has not passed. Historical pre-clothoid diagnostics measured a 395.9 km loop, connectors up to 109.5 km, selected-loop curvature of 0.0563 m⁻¹ (17.75 m radius), raw connector curvature of 0.2454 m⁻¹, a 0.258 grade-change metric per 100 m, a 45.5 m minimum Cup core margin, roughly 316 seconds of generation and approximately 385 MB additional RSS. These figures predate the current heading-aware/clothoid route implementation and must not be treated as current-head measurements. The strict profile on `9fb862e7995ea3616f409fa2f8e418a151b00f83` (run `52372631741`) completed with failure; detailed failure diagnostics are pending until the old workflow's multi-seed step completes and job logs become available. Current route curvature, vertical smoothness, core/seed robustness, map scale and generation cost remain unaccepted. All profile measurements are diagnostic, not approved production settings.
 
 ### Stage 3 completion record (2026-12-28)
 - Implemented the immutable sampled 3D rotation-minimizing/parallel-transport route-frame table, including cubic Hermite centerline interpolation whose returned tangent is the derivative of that same interpolated centerline, closed-loop residual-twist correction and seam validation.
@@ -383,3 +388,17 @@ Stage 1 is COMPLETE. Its source consumer inventory, test dependency audit, route
 - Stage 3 acceptance is complete: current-head Source validation, full App/game regression and Playwright Chromium Cup smoke passed; the user confirmed all environments ran smoothly and accepted the corrected camera framing. The consumer disposition and intentional deferrals are recorded in `PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md`.
 
 Tile dimensions, content budgets, map width, loop circumference and curvature radius remain deliberately unapproved until generator feasibility and actual renderer/device measurements.
+
+## Project-scope and integration guard (2026-12-28)
+
+The approved procedural-road feature brief and Stage 3 consumer audit impose these non-negotiable boundaries on all later geographic-world work:
+
+- The geographic planner is a **macro-geography planning substrate**, not a replacement for the existing environment-aware RoadPatternEngine or its procedural road recycling/pooling model.
+- No fixed handcrafted course, finite track-selection system, forks, alternate routes, lap system, finish line, or mode redesign may be introduced. A generated geographic route may be used only as a continuous spatial context; it must not become a conventional track experience.
+- Cup road generation remains procedural and deterministic per heat, with existing Cup lifecycle/scoring/elimination behavior preserved. The heat event distance remains its existing five-mile marker progression.
+- Endless keeps its existing distance progression, scoring and environment-rotation behavior. Any future route traversal/streaming must preserve an endless continuous experience without a lap/reset event and must continue to use reusable road-pattern building blocks.
+- Bump & Jump road generation, road pieces, hazards, enemy behavior and physics remain isolated and unchanged.
+- No non-Z geographic route may be activated in gameplay until every dependent consumer is proven compatible. Stage 3 intentionally retained the Z-station RoadPatternEngine for active Cup/Endless and left RaceSim/Physics and NPC AI on station plus scalar lateral coordinates. Future integration must explicitly migrate or adapt these consumers, including collision, traffic, roadside boundaries, scenery, effects, camera and recycling, with regression evidence.
+- The current route planner and its 120–160 km diagnostic worlds are not approved production map dimensions, route lengths, curvature targets or device budgets. No production provider switch is authorized by diagnostic success alone.
+
+This guard narrows future integration: geographic macro routing, spatial subregion identity, road-pattern composition and renderer streaming must remain separate, composable layers. The geographic planner may inform where a road travels; the existing road-pattern system remains responsible for how the road drives and is generated/recycled.

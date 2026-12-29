@@ -388,3 +388,258 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Current PR head `4e5c7fd58d75ea638f30f658ef54e63910e1ed97` passed Source validation/headless self-check (run `52292421029`) and App/game regression plus Playwright Chromium Cup smoke (run `52292421044`). Both workflows completed successfully on the same head.
 - Stage 3 source consumer disposition is recorded in `PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md`. It documents frame-migrated presentation consumers, intentionally route-local RaceSim/Physics/NPC simulation, the isolated Bump & Jump legacy path, and terrain/streaming deferrals.
 - Stage 3 is COMPLETE. No arbitrary non-Z geographic route has been activated. Stage 4 begins macro geographic route planning and feasibility using the deterministic Stage 2 world model. No Cloudflare resources were accessed or changed.
+
+
+### Stage 4A — Route-planner contracts and capacity model (2026-12-28)
+
+- Created `PROCEDURAL_WORLD_STAGE_4_GEOGRAPHIC_ROUTE_PLANNER_SPEC.md` before implementation. It defines a renderer-independent macro-route planner and explicitly keeps generated routes inactive in Cup/Endless until later mode integration gates.
+- Added `src/world/WorldRoutePlannerContracts.js`: explicit versioned planner configuration, current Cup marker-derived heat capacity, three-region deterministic Cup route requests, directed connector resolution, unique five-region Endless Hamiltonian cycle candidates and per-environment capacity reports.
+- Current Cup minimum is derived from five markers × 1,609.34 m = 8,046.70 m; lead-in/runout are separate explicit values. No map bounds, tile dimensions, planning resolution, curvature radius or production feasibility limit is silently selected.
+- Planner feasibility thresholds are required configuration inputs; route sample spacing may not be coarser than the supplied search-cell resolution. These are route-planning parameters, not renderer tile sizes.
+- Added `tests/world-route-planner-contracts-check.js` and registered it in `npm test`. Coverage includes all 60 ordered Cup triples, 12 unique Endless cycle candidates, deterministic ordering, heat capacity, undersized-region rejection and invalid configuration.
+- Stage 4A contracts and deterministic route-request tests are implemented. Stage 4B spatial search/core/Cup transfer planning and Stage 4C isolated Endless cycle assembly are now implemented in the current branch; current-head validation and Stage 4D profiling remain in progress.
+
+
+### Stage 4B — Spatial core/connector network implementation (2026-12-28)
+
+- Added `src/world/WorldRouteSearch.js`: deterministic spatial planning grid sampled from WorldFieldSampler; traversability constraints for land mask, road suitability, terrain slope and water clearance; A* with no diagonal corner-cutting; seeded neighbor tie ordering; soft elevation/climate progression costs; bounded search expansion; path simplification with continuous field revalidation; route resampling; grade-run, curvature and actual climate/region profile reporting.
+- Reused typed-array scratch buffers for both region and geology weights during grid construction and continuous route validation to avoid per-sample allocation churn.
+- Added explicit `minimumLandMask`, `maximumSearchExpansions` and `corePortalInsetFraction` configuration. All physical feasibility limits and search resolution are explicit inputs. Bridge routing is deliberately rejected until bridge structures are implemented.
+- Added `src/world/WorldRouteNetworkPlanner.js`: validates the world descriptor, builds five continuous region-core corridors, verifies Cup capacity before connector work, and attempts up to 20 directed Cup transfer alternatives using geographic transition intent. A direct connector may be absent when the graph still provides a valid shortest transfer path through intermediate connector/core sections; the planner rejects only when any ordered region pair is unreachable.
+- Core portals now try four deterministic axes through each region footprint (major, minor and two diagonals) at the configured inset. The selected axis and rejected portal attempts are retained for diagnostics; every accepted core must still meet full Cup capacity including join allowance.
+- Added/expanded tests for route clearance, deterministic adaptive portal selection, shortest Cup transfer paths, all 60 ordered Cup triples, separate Cup/Endless connector sets, and topology candidate accounting. The strict quality profile, 4-inset portal sweep and multi-seed profile are exposed as explicit `npm run profile:route-quality`, `npm run profile:route-portals` and `npm run profile:route-multiseed` commands rather than being repeated in every default regression run.
+- The network regression uses an explicit 120 km × 120 km test world, 1,000 m planning grid and 500 m route samples. Those are test fixture values only; no production world extent, planning resolution or tile size has been selected.
+- The earlier Stage 4B validation results apply to the prior direct-connector implementation only. Current source/app validation for the latest topology and adaptive-portal changes is pending; earlier runs exposed and drove fixes for endpoint-clearance handling, floating-point portal comparisons, missing test clearance configuration and cycle connector intersections.
+
+
+
+### Stage 4C — Closed Endless loop assembly and frame seam (2026-12-28)
+
+- Added `src/world/WorldRouteLoopAssembler.js` and `tests/world-route-loop-assembler-check.js`.
+- The loop assembler consumes the isolated Endless connector set rather than the Cup transfer alternatives. The planner enumerates 12 unique region orders and attempts cycle-specific connector sets in deterministic geometric-lower-bound order until one passes core/connector intersection checks. The loop assembler then performs definitive join, capacity, self-intersection and frame-seam validation. The selected route is not yet proven to be the shortest actual loop among all 12; this limitation is recorded rather than hidden.
+- Each core and connector is trimmed by the explicit `coreJoinBlendLengthMeters`; cubic-Hermite curves bridge every route junction using endpoint tangents sampled from the adjacent corridors. Each curve is continuously re-sampled and revalidated against land, road suitability, slope, water, grade and region-core constraints.
+- The active Cup core length is rechecked after removing both join blends from each region core. The loop is rejected if any remaining core cannot host the full configured heat distance.
+- Assembles a closed centerline with exact position closure and monotonic spatial station, then builds a `RoadFrameTable` using a separately configured frame-sample spacing.
+- Validates loop position, tangent and lateral-frame seam. The resulting frame table uses rotation-minimizing parallel transport and does not change the active Cup/Endless route provider.
+- Added separate `frameSampleSpacingMeters` and explicit `coreJoinBlendLengthMeters` configuration. Frame sampling may be finer than macro corridor samples but not coarser; join blend must span at least two frame samples.
+- Source validation passed with the full route loop test on revision `54befc4cb267fdae7edc78ee1244e260112aec14` (run `52297245004`). App/game regression and Chromium Cup smoke were running on that revision; a follow-up route-ID identity-only fix is being validated on the current head.
+- Stage 4D remains: multi-seed route quality, loop length distributions, route intersections, core capacity margin, generation time and memory profiling across multiple explicit bounds/resolutions. No production map size or planner resolution has been chosen.
+
+
+### Stage 4D — Current profiling and robustness work (2026-12-28)
+
+- Stage 4D is still IN PROGRESS. The camera correction from Stage 3 has been visually accepted; no new user test is required at this stage because the geographic route planner is not yet connected to live gameplay.
+- The first strict profile of the earlier single-cycle topology exposed an extreme maximum frame curvature (minimum local radius about 17.8 m at the current 76 m/s game speed), despite much lower percentile curvature. This is a route-quality defect, not an accepted production result. The profile now reports the exact route section and neighboring points at the maximum-curvature station so the source can be identified before any curvature limit is selected.
+- That same 120 km × 120 km, 250 m-grid profile produced a 395.9 km loop, 1.27 million expanded nodes, approximately 280.1 seconds of route-planning time and about 358 MB additional RSS. This is not acceptable as a browser runtime default. The profile also showed individual core lengths from about 8.1 km to 38.9 km and connector lengths up to about 109.5 km; world scale, portal placement and transfer pacing therefore require further profiling before production settings are selected.
+- A three-seed profile previously showed only one of three seeds producing a complete route under its initial portal configuration. Four deterministic portal orientations are now attempted per core; the updated multi-seed profile includes per-axis rejection diagnostics. Acceptance rate and generation cost still need remeasurement.
+- Latest code changes are under automated Source and App/game validation. No PR merge, GitHub Pages deployment or production change has been made. Bump & Jump and Cloudflare/leaderboard systems remain untouched.
+
+
+## Stage 4D baseline profiling checkpoint — 2026-12-28
+
+### Validation
+- Current standard source checks passed.
+- Full game/application regression suite passed.
+- Chromium browser smoke passed: renderer initialized and Cup, Endless and Bump & Jump launched without uncaught runtime errors.
+- Stage 4D strict route-quality profile and three-case multi-seed profile completed in CI run `52341177519`.
+- The profiling commands exited successfully, but their current assertions are diagnostic/permissive: the multi-seed script only requires at least one accepted case. The profile result is **not** Stage 4 acceptance.
+
+### Strict profile — seed 87231, 120 km × 120 km bounds, 250 m planning grid
+- A complete closed loop was assembled: 395,918 m circumference.
+- Five core lengths: Coast 38,934 m; City 8,092 m; Forest 25,411 m; Snow 9,482 m; Desert 16,004 m.
+- City has only 45.5 m of Cup-capacity margin above the 8,046.70 m heat requirement.
+- Selected Endless connectors total 292,258 m; individual selected connector lengths range from 21,762 m to 109,488 m.
+- Maximum Cup transfer path is 162,706 m; median is 68,212 m.
+- The selected loop has zero detected crossings, touches, overlaps or road-separation conflicts. Portal heading mismatch is approximately 2.1e-8 radians; position, tangent and lateral-frame seam errors are zero.
+- Water clearance and road suitability pass the configured thresholds. Maximum water clearance minimum is 93.83 m; minimum road suitability is 0.589.
+- Maximum sustained road grade is 8%; maximum vertical deviation/cut is 14.34 m; maximum fill is 9.53 m; no exceptional-grade run was required.
+- The route is **not drivable-quality yet**: maximum selected-loop frame curvature is 0.05634 m⁻¹ (minimum radius 17.75 m); maximum raw connector curvature is 0.24544 m⁻¹. Frame curvature P99 is 0.00570 m⁻¹. The worst frame-curvature location is in the Snow-to-Desert section.
+- Maximum grade change is 0.258 per 100 m. This is currently measured but not constrained by the vertical-alignment configuration; its hotspot and a suitable limit still require investigation.
+- Planning took 313.3 s; loop assembly took 2.95 s; total generation took 316.3 s. Memory delta was approximately 153 MB heap, 19 MB external/array buffers and 385 MB RSS.
+
+### Multi-seed profile
+- 1 of 3 cases produced a complete route; 2 were rejected with `CORE_NETWORK_REJECTED`.
+- Seed 87231 (120 km bounds, 250 m grid) was accepted.
+- Seed 87232 (140 km bounds, 500 m grid) failed to produce a feasible Forest core portal pair.
+- Seed 87233 (160 km bounds, 750 m grid) failed Coast and Forest core portal planning.
+- The current three cases vary seed, world bounds and grid resolution simultaneously, so they do not isolate the effect of any one variable. The matrix needs to be expanded and structured.
+- A 1/3 pass rate is not acceptable for a production world generator. Do not weaken terrain, Cup capacity, grade, water-clearance or topology constraints to improve this rate.
+
+### Code-review findings
+1. The A* path search stores one best state per grid node and does not include incoming direction/turn cost. Path simplification uses straight line-of-sight shortcuts, then `samplePolyline` linearly interpolates those segments. This preserves feasibility but can leave tangent discontinuities at grid corners, explaining the extreme curvature spikes.
+2. `WorldRouteSearch` currently stores connector-avoidance edge caches in a strong `Map` keyed by temporary `WorldRouteAvoidanceIndex` objects. Those keys retain each index and its spatial buckets for the life of the search object. Replace object-keyed retention with a `WeakMap` while keeping the small numeric core cache in a normal `Map`; verify memory reduction against this baseline.
+3. `fitWorldRoadVerticalAlignment` enforces grade magnitude and exceptional-grade run distance, but does not enforce a vertical-curve/grade-change-rate limit. The reported 0.258 per 100 m needs station-level diagnosis and a deliberate constraint.
+4. The 120 km test world produces a 395.9 km loop and connectors as long as 109.5 km. This is a route-scale/pacing concern, not a production map-size decision. No production bounds or planning resolution are approved.
+5. The City core capacity margin of 45.5 m is fragile. Establish a defensible capacity safety margin before treating the core catalog as robust.
+
+### Repository changes
+- Corrected `tests/world-route-search-check.js`: the restrictive search-budget fixture had omitted the required `minimumRoadSeparationMeters` setting. It now supplies 35 m; the production configuration contract was not weakened.
+- Added a Stage 4D CI profile step. It is now gated behind the `run-route-profiles` label on PR #205 so ordinary documentation updates do not repeat the multi-minute profiling run.
+- Updated PR #205's description to distinguish attempted direct connectors from reachable multi-hop transfers, and to state that the first feasible Endless cycle is not claimed to be globally shortest.
+
+### Status and next work
+Stage 4D remains **IN PROGRESS** and is not ready for gameplay integration. Next: correct temporary avoidance-index retention; diagnose and smooth horizontal curvature with field/topology revalidation; add a measured vertical-curve constraint; improve core portal/seed robustness; reduce route scale and generation cost; then expand the seed/resolution matrix and require robust acceptance. Cup and Endless active route providers remain unchanged. Bump & Jump remains unchanged. No production merge or deployment occurred.
+
+
+## Stage 4D follow-up — connector cache lifetime correction
+
+- Commit: `6d2159458ba0c9c3b52e34e84e0710dab6fddbc1`.
+- Changed temporary connector-avoidance edge-validation caches from a strong `Map` to a `WeakMap`; numeric core-region caches remain in a normal `Map`.
+- Rationale: the prior strong object-keyed cache retained each temporary avoidance index and its spatial buckets for the lifetime of the search instance. Weak keys align cache lifetime with the temporary index lifetime.
+- Standard CI on this commit passed source validation and app/game validation, including syntax checks, regression suite and browser Cup smoke. The route-profile step was skipped in that run because the PR label was not present when that workflow execution evaluated its condition; the profile comparison remains outstanding.
+- No memory improvement is claimed until a repeat profile reports heap, external/array-buffer and RSS measurements against the 385 MB baseline.
+- Curvature investigation confirms that A* has no incoming-heading state or turn cost, simplification uses straight-line shortcuts, and corridor sampling linearly interpolates those vertices. This is a geometry-quality defect, not a terrain-clearance defect. The next correction must address path heading continuity and sampled-curve feasibility together, while preserving portal tangents and all existing terrain, water, earthwork, road-separation and self-intersection constraints.
+
+
+## Stage 4D implementation and standards audit — 2026-12-28
+
+### Scope and architecture review
+- Rechecked the project instruction, design observations, procedural road feature specification, master plan, consumer map, current source and CI profile workflow.
+- The active geographic-world work remains consistent with the accepted long-term direction: geography is authoritative; routes are planned through it; presentation is streamed from stable world coordinates; Cup, Endless and Bump & Jump retain distinct gameplay ownership. No fixed tracks, forks, lap resets or conventional track-selection system are being introduced.
+- The procedural road-pattern catalog remains the local driving-rhythm layer beneath macro geographic routing. Initial gameplay activation remains Cup and Endless only. Bump & Jump road generation, hazards, enemy logic, jump and collision behavior remain excluded and untouched.
+- Stage 4 remains diagnostic and isolated. No Cup/Endless route provider has been switched, and no production deployment or merge is authorized until Stage 4 quality gates and subsequent visual/integration gates are met.
+
+### Verified implementation corrections
+- The avoidance-index cache lifetime correction is present in current source: numeric core caches use a Map; temporary connector-avoidance indexes are WeakMap keys. Memory improvement is not yet established until the current-head profile completes.
+- The current WorldRouteSearch source now uses eight incoming-heading states per grid node plus a dedicated start state. A nonnegative turn penalty is applied during A* expansion. This supersedes the earlier node-only search described in the initial Stage 4D audit. The turn penalty is currently hard-coded at 0.65 and is not yet part of the versioned planner configuration.
+- The heading-aware search does not itself produce a continuous curvature-controlled road. The current pipeline still simplifies via straight line-of-sight shortcuts and emits a piecewise-linear sampled polyline. Terrain and avoidance checks are applied, but curvature continuity and a drivable curvature envelope are not enforced. This remains a blocking defect.
+- The vertical alignment code measures maximumGradeChangePer100m but does not constrain it. No defensible vertical-curve limit has yet been selected or enforced. This remains a blocking quality gap.
+
+### Validation audit
+- Run 52345797330 completed successfully on its then-current source revision. Standard syntax, regression and Chromium Cup smoke steps passed. The Stage 4D profile commands also exited successfully, but their assertions were permissive and did not represent Stage 4 acceptance.
+- Its measured accepted case remained poor quality: 395.9 km loop; selected connectors 21.8–109.5 km; minimum Cup core margin 45.5 m; maximum selected-loop curvature 0.05634 m^-1; maximum raw connector curvature 0.24544 m^-1; grade-change metric 0.258 per 100 m; planning 322.3 s; additional RSS about 291 MB. This run predates the current incoming-heading A* patch and must not be used to claim that patch's performance.
+- The same multi-seed script accepted only 1 of 3 cases. It varied seed, world bounds and planning resolution simultaneously and only asserted acceptedCount >= 1. Its successful exit is diagnostic only and is not a robustness pass.
+- Run 52347547404 targets the current heading-aware source revision. At the time of this entry, syntax, full game/application regression and Chromium Cup smoke steps had passed; its Stage 4D profile step was still running. Its results must be recorded separately when complete.
+
+### Process corrections
+- The master plan's working-branch reference is corrected to architecture/geographic-route-planner.
+- Stage 4D must not be considered passed merely because a profile process exits zero. Diagnostic success, route-quality acceptance, seed robustness and runtime performance are separate results and must be reported separately.
+- Next technical work: complete the current-head profile; implement curvature-aware route fitting with continuous terrain/avoidance/topology revalidation; enforce a justified vertical-curve constraint; establish Cup core safety margin and route-scale/pacing criteria; then run a controlled seed/bounds/resolution matrix. Do not relax geographic, terrain, water, grade, earthwork, capacity or topology constraints to inflate acceptance.
+
+### Status
+Stage 4D remains **IN PROGRESS / BLOCKED**. No live user test is appropriate yet because these routes are not connected to gameplay. No production integration, merge or deployment has occurred.
+
+
+## Stage 4D heading-aware A* regression and CI diagnostic correction — 2026-12-28
+
+- Current-head validation run `52347547404` completed with failure in the strict route profile. JavaScript syntax, full game/application regression and Chromium smoke steps all passed, including startup of Cup, Endless and Bump & Jump.
+- The strict profile failed with `NO_FEASIBLE_ENDLESS_CYCLE`. All 12 deterministic five-region cycle candidates were rejected while attempting their connectors; the logged candidate diagnostics show connector search totals of 200,001 or 225,267 expanded states and only one topology attempt before rejection.
+- The current A* expansion counter counts node-heading states (up to eight per grid node), while the profile still configures `maximumSearchExpansions: 200000`. The observed 200,001 state counts are consistent with the search budget being reached. This is the leading cause to investigate; it does not yet prove that raising the budget will produce a valid non-intersecting route.
+- The heading-aware change is therefore not accepted. Do not silently increase the budget without profiling the resulting time/memory and checking route topology and curvature. Evaluate a lower, configurable turn penalty and/or a search-budget contract that explicitly distinguishes expanded heading states from unique grid nodes. Keep the search deterministic.
+- The combined CI profile command used `profile:route-quality && profile:route-multiseed`; strict-profile failure prevented the independent multi-seed diagnostic from running. Workflow commit `816f391da9cdcb664953cba6d2ebfcb861bc8169` separates the two steps and allows multi-seed diagnostics to run after a strict-profile failure, provided standard regression and browser smoke succeeded.
+- This current run did not produce new curvature or memory measurements because it failed before loop assembly. The cache-lifetime memory improvement remains unverified. No new seed-robustness conclusion can be drawn from this run.
+
+### Required next investigation
+1. Confirm the search-budget exhaustion path from connector-level diagnostics, including which connector and candidate route order hit the cap.
+2. Compare the incoming-heading implementation against a controlled lower turn-cost weight without changing terrain, water, grade, earthwork, capacity or topology constraints.
+3. Decide whether the budget is defined in expanded heading states or unique grid nodes, document the contract, and set limits from measured generation cost rather than silently multiplying it.
+4. Add a path-level regression that proves the turn-aware search reduces avoidable heading reversals while remaining deterministic and preserving portal heading constraints.
+5. Re-run strict route profile and independent seed diagnostics. Stage 4D remains blocked until a valid closed route is assembled and all geometric, vertical, topology, capacity, robustness and performance checks pass.
+
+
+## Stage 4D follow-up audit — turn-cost contract and geographic intent — 2026-12-28
+
+### Turn-aware search correction
+- The hard-coded 0.65 turn-cost weight was moved into the versioned route-planner configuration as `turnCostWeight`, with a provisional default of 0.2 and validation range [0, 2]. The lower value is a controlled tuning change intended to reduce search detours while retaining a measurable heading preference; it is not an approved final tuning value.
+- Added a pure, exported turn-penalty calculation and tests proving straight movement has zero penalty and 45°, 90° and 180° turns receive increasing costs.
+- Search diagnostics now report heading-state expansions separately from unique grid nodes, and budget failures include both counts and the configured state-expansion limit.
+- A first standard test run on the intermediate commit failed because a stale out-of-scope `turnCostWeight` reference remained in corridor diagnostics. The reference was corrected to read the validated config; a second stale duplicate reference was removed. Latest correction commits: `567e0caa7a3ef60deb7af315d58ea9becb5543c5` and `32e0ba43e505b8d78ee278795e5cc0c02ae31fbb`.
+- The failing run `52350112343` tested the intermediate commit before the final scope fix; its failure must not be attributed to the corrected current head. Current-head standard validation is being triggered by this documentation update; results are pending.
+
+### Geographic-transition representation gap
+- The directed geography graph lists intermediate via-regions such as inland coastal hills, dry foothills, alpine transition and mountain descent. However, the current field sampler only emits spatial weights for the five macro environment regions. Intermediate via-region affinity is derived from those five macro weights plus elevation-band fit and contributes a soft A* cost; it is not backed by persistent spatial subregion fields or a hard minimum path-coverage requirement.
+- Consequently, a connector can be labelled with a plausible via sequence without the route being proven to traverse each intended subregion in a meaningful spatial way. This is a material gap against the project's real-world geographic continuity and immersion goals.
+- Stage 4D acceptance must include explicit subregion realization and route-coverage checks. The architecture should add deterministic spatial fields/footprints or corridor bands for the intermediate geographic regions, then validate ordered coverage and minimum traversal length. Do not solve this by simply increasing the soft affinity penalty.
+
+### Search-budget and network-planning implications
+- `maximumSearchExpansions` currently bounds heading-state expansions for each individual A* corridor attempt, not total work across the entire route network. The eight-state-per-node representation makes this materially different from the earlier node-only search budget.
+- A separate network-wide expansion/time budget and accounting across core, directed-connector and Endless-cycle searches are still needed. The current network planner also recomputes connector paths for multiple cycle candidates; investigate reuse of validated connector alternatives and actual-route-length ranking before increasing search budgets.
+- The profile workflow now runs strict and multi-seed diagnostics as separate steps. Run `52348872842` passed syntax, regression and browser smoke; strict route quality failed, and its independent multi-seed diagnostic was still running at the time of this entry. Its profile uses the older 0.65 turn cost and must not be used to judge the new 0.2 setting.
+
+### Status
+Stage 4D remains **IN PROGRESS / BLOCKED**. The turn-cost configuration fix is not accepted until current-head standard tests pass and a new strict profile demonstrates a feasible route. Curvature-controlled geometry, vertical-curve constraints, persistent geographic subregion fields, robust seed coverage, route pacing and browser-appropriate generation performance remain required before Stage 5.
+
+
+## Stage 4D profile outcome — controlled seed matrix — 2026-12-28
+
+- Run `52348872842` completed after the CI workflow was split. Standard syntax, full game/application regression and Chromium smoke passed. Both geographic profile steps failed, as expected for the current route quality.
+- Strict profile: `NO_FEASIBLE_ENDLESS_CYCLE`. All 12 deterministic cycle candidates were rejected during connector planning. Connector diagnostics repeatedly reached the 200,000 heading-state expansion budget. No closed loop was assembled, so no current-head curvature or vertical-alignment measurements were produced.
+- Multi-seed profile: **0 of 3 worlds accepted**. The script now correctly fails rather than treating one accepted case as sufficient.
+  - Seed 87231, 120 km × 120 km, 250 m grid: no feasible Endless cycle; planning elapsed 242,268 ms; memory deltas approximately 13.9 MB heap, 66.1 MB external/array buffers and 223.9 MB RSS.
+  - Seed 87232, 140 km × 140 km, 500 m grid: Forest core portal planning failed. One portal orientation found no corridor after 46,139 expansions; the other three orientations had no valid portal node.
+  - Seed 87233, 160 km × 160 km, 750 m grid: Coast and Forest core planning failed. Coast's four portal orientations failed corridor planning; Forest had one smoothing-left-feasible-corridor failure and three orientations with no valid portal node.
+- This matrix is still confounded because seed, world bounds and planning resolution all vary together. It proves the tested set is currently unreliable; it does not isolate which variable caused each rejection.
+- The profile used the previous hard-coded 0.65 turn cost. It does not evaluate the new configurable 0.2 default. A fresh strict profile and controlled seed matrix are still required for the new configuration.
+- The search algorithm and its configurable turn cost now change route output semantics. `WORLD_ROUTE_PLANNER_VERSION` was therefore incremented from 1 to 2 in commit `a5653a2bdd967a9d5e54dc67d56bc4d45f52ae7c`; the contract test now asserts version 2 and rejects version 1 configs. Current-head standard validation after this version bump is pending.
+
+### Updated diagnosis
+1. The four core portal orientations are insufficient for seed robustness. The planner needs a richer deterministic candidate set or route-aware world-anchor placement, with no relaxation of field feasibility.
+2. A route candidate can fail during line-of-sight simplification/sampling even after A* found a path (`SMOOTHING_LEFT_FEASIBLE_CORRIDOR`). Smoothing must become a constrained curve-fitting stage that validates every sample and can request alternatives.
+3. The current network planner repeatedly attempts connector searches across cycle permutations and reaches per-search state budgets. Add network-wide accounting and reuse/rank validated connector alternatives before simply raising limits.
+4. A successful geographic transition needs spatially realized via-subregions, not just soft affinity scores derived from macro-region weights.
+
+Stage 4D remains **IN PROGRESS / BLOCKED**. No gameplay integration, production merge or deployment has occurred.
+
+
+## Stage 4D validation update — planner version 2 — 2026-12-28
+
+- Current planner-version-2 standard validation completed successfully on run `52350969863`: JavaScript syntax, full game/application regression, Playwright Chromium installation and real-browser Cup smoke all passed. Source validation completed successfully on run `52350969888`, including the headless self-check.
+- The earlier failed run `52350859006` / `52350859125` checked the intermediate PR merge commit before the corrected planner-version test was pushed. It failed because that earlier commit's contract test asserted an obsolete-version exception against `createWorldRoutePlannerConfig`, which intentionally creates a fresh current-version config. The test was corrected to call `validateWorldRoutePlannerConfig`, the API that validates persisted config versions. The current-head runs above passed.
+- Geographic profile steps were skipped on `52350969863` because the `run-route-profiles` label was added after the workflow had already started and evaluated its job condition. A new workflow run must start with the label already present; no current-version-2 route profile result exists yet.
+- The successful standard validation does not resolve Stage 4D blockers. The route profile must still test the new 0.2 turn-cost default, and the controlled seed/resolution matrix remains necessary.
+
+## Scope audit correction — preserve the existing road-pattern system — 2026-12-28
+
+Reviewing the uploaded project brief against the Stage 3 consumer audit exposed a necessary guardrail: the geographic route planner must not quietly become a broad replacement for the established road-pattern/recycling architecture. The original feature scope explicitly preserves an endless procedural arcade racer, reusable road-pattern building blocks, Cup heat determinism and existing Endless distance/environment progression; it excludes fixed tracks, forks, alternate routes, conventional laps, new physics and Bump & Jump changes.
+
+Accordingly, the route planner remains a diagnostic macro-geography substrate. It does not own driving rhythm, pattern selection, segment recycling, collision, physics, traffic, scoring or mode lifecycle. Existing RoadPatternEngine remains the active Cup/Endless road-generation system. Stage 3 deliberately left RaceSim/Physics and NPC AI on station plus scalar lateral coordinates, so a future non-Z route cannot be activated until those consumers and the complete rendering/streaming/recycling chain are explicitly adapted and tested.
+
+The Stage 4 route geometry can still support the approved geographic-transition goal, but only as a composable layer: geographic macro-route -> spatially realized subregions -> road-pattern composition -> streamed/recycled runtime road sections. No diagnostic loop, map dimension or route length is an approved production track or world size. This is now recorded as a hard integration guard in the master plan.
+
+
+## Stage 4D source and diagnostic-contract audit — 2026-12-28
+
+- Current source uses eight deterministic core portal-axis orientations per region; older references to four orientations describe an earlier planner revision.
+- Horizontal route fitting now uses clothoid-style curvature ramps and portal tangent preservation. The configured target is 0.002 m^-1, but the current checks are not yet a single strict envelope: the fitter permits 1.5% numerical tolerance, corridor sampling permits 5%, and assembled loop-frame validation permits 10%. Final-loop quality assertions must be reconciled with one explicit acceptance threshold.
+- Vertical alignment smooths terrain targets with a five-sample weighted average and projects the profile to per-edge grade limits. It reports maximum grade change per 100 m but does not enforce a vertical-curve/grade-change-rate bound. The profile remains piecewise linear between samples; this is a distinct quality gap from horizontal curvature.
+- The multi-seed diagnostic currently fixes all three cases at 120 km × 120 km and 250 m planning resolution, varying only seeds 87231–87233. It asserts `acceptedCount >= 1`, not 3/3. Its purpose is diagnostic seed comparison; a 1/3 result is not robustness acceptance. Older entries describing confounded bounds/resolutions or claiming that the script requires all seeds to pass are historical/stale and must not be repeated as current behavior.
+- At the time of this audit, the workflow's multi-seed step used `always()` and was not gated on strict-profile success. This could spend a second expensive profile budget after strict failure and risk exhausting the 30-minute job timeout. The workflow has now been corrected: multi-seed profiling runs in a separate job with `needs: validate`, so it starts only after standard validation and the opt-in strict route profile both pass. The opt-in `run-route-profiles` label was removed after starting the current run so maintenance commits do not automatically trigger repeated geographic profiles. Re-add it only for deliberate profiling.
+- Strict profile run `52372631741` on source SHA `9fb862e7995ea3616f409fa2f8e418a151b00f83` completed with failure. The exact failure code and corridor diagnostics are not yet available because the old workflow continues into its multi-seed step after strict failure. Syntax, full game/app regression, Chromium installation and real-browser Cup smoke passed. The current branch workflow has since been corrected to run multi-seed only in a separate job after strict validation succeeds.
+- No gameplay provider has been switched; Cup/Endless remain on RoadPatternEngine and Bump & Jump remains isolated. Stage 4D remains IN PROGRESS / BLOCKED.
+
+
+## Stage 4D CI isolation correction — 2026-12-28
+
+- Workflow commit `3fdb902697fffea74cda2bc4452678ec12726c11` moved multi-seed diagnostics out of the 30-minute standard validation job into a separate `route-multiseed` job with `needs: validate` and its own 30-minute timeout.
+- This makes the dependency explicit: multi-seed diagnostics can run only after the strict profile and all standard/browser checks in `validate` pass. A strict-profile failure no longer triggers another costly route-generation workload.
+- The `run-route-profiles` label is currently absent. The active run `52372631741` retains its already-evaluated original conditions and is unaffected; new commits will run standard validation only until the label is deliberately re-added.
+
+
+## Stage 4D current profile transition — 2026-12-28
+
+- Run `52372631741` strict quality step completed with **failure** on source SHA `9fb862e7995ea3616f409fa2f8e418a151b00f83`. Standard syntax, full regression, Chromium installation and real-browser Cup smoke passed.
+- The old workflow definition then started its multi-seed step despite strict failure. That diagnostic is still running; exact strict failure diagnostics remain unavailable until the job completes and logs can be retrieved.
+- The current branch workflow correction is already committed and separates multi-seed into a dependent job, so future runs will not repeat this wasteful behavior.
+
+
+## Stage 4D acceptance hardening — 2026-12-28
+
+- Seed-robustness gate strengthened in commit `4a68057893dd1e9e23ef1e9e4aa3bec39b603db9`: the controlled three-seed matrix now requires all 3 cases to produce valid routes. A 1/3 success can no longer pass the job. The matrix still isolates seed variation by holding map bounds and planning resolution constant.
+- Strict single-seed profile instrumentation added in commit `a14d6c4c90f90d2c5fc422f7a498bbb58aeb4e71`: reports total elapsed time and process memory deltas (heap, external, array buffers and RSS) alongside cumulative route-search expansions. These are measurements only; no arbitrary performance threshold has been introduced before obtaining a clean baseline.
+- The targeted strict run `52405510232` on the earlier source head `d09ff5ed4d4724777f7a9afe3e7fbb4010917251` had passed syntax, full game/app regression and real-browser Cup smoke and was still executing the strict route profile at last inspection. Its completion and diagnostic logs remain unconfirmed.
+- The current branch head includes the two acceptance/profile changes above. No test result is claimed for these commits yet. The route profile run on the earlier head does not validate the newer commits.
+- Vertical grade-change remains a measured-only metric. A vertical-curve/grade-rate acceptance limit and bounded smoothing implementation remain open; a defensible threshold must be derived from design speed and a stated vertical-acceleration envelope, then validated against route samples without relaxing terrain or earthwork constraints.
+- No gameplay route provider has been switched. No production merge or deployment has occurred. Stage 4D remains IN PROGRESS / BLOCKED.
+
+
+## Stage 4D self-intersection diagnosis and loop-erasure correction — 2026-12-29
+
+- Strict profile run `52409881953` produced the first complete raw/simplified/fitted path-stage diagnostics for the recurring Endless `city>snow` connector failure.
+- Across all 8 route-seed attempts, the same route geometry was returned (791,384 expanded heading states per attempt; 6,331,072 cumulative expansions for the rejected topology candidate).
+- The raw A* path and simplified path each had one non-adjacent touch at approximately `(31,000, 14,250)`. The clothoid-fitted path converted that touch into one actual crossing. This disproves the earlier assumption that the crossing was necessarily created by A* crossing segments; the source path revisits a physical location and the fitter turns that contact into a crossing.
+- Implemented deterministic repeated-grid-node loop erasure before simplification/fitting. The correction checks that loop removal preserves both portal headings and geographic via-intent affinity, audits the remaining raw path for non-adjacent contacts, and records removed-node diagnostics. Diagnostic mode now audits the pre-erasure, raw, simplified and fitted paths with open-corridor semantics.
+- Added unit coverage for repeated-node, nested-loop, adjacent-duplicate and already-simple paths, plus integration assertions for loop-erasure metrics.
+- Added complete structured failure JSON output and artifact retention so route diagnostics do not depend on potentially truncated GitHub Actions console output.
+- Relevant commits: `6e3b478cc3c2ca090b56c18dd4fd47bd0c8b451a` (loop erasure), `f413b035ca78e063c2c8401b39748326be505b0f` (tests), `3cbcfdd3a2873624a5214cdf0514be8e69c97976` (structured diagnostics), `c8275e14134085e58dd6a47103c8a69f1947c825` (artifact upload), and `4d2c3d9a2bf02fc2398fd9a90d778abf3aec06f3` (network diagnostic propagation).
+- These changes are committed but not yet validated by a complete latest-head workflow run. The route-profile label is temporarily absent while the combined changes are prepared; it will be restored for one final validation run.
+- No production merge, deployment or gameplay route-provider switch has occurred. Stage 4D remains IN PROGRESS / BLOCKED pending the latest-head strict profile and multi-seed acceptance.
