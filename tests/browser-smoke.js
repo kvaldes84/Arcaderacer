@@ -407,7 +407,7 @@ try {
   }
   assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
-  await page.waitForTimeout(3600);
+  await page.waitForTimeout(7600);
   await page.screenshot({ path: 'artifacts/cup-road-terrain-preview.png' });
 
   const state = await page.evaluate(async () => {
