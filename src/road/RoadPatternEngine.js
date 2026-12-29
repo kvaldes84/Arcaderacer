@@ -188,7 +188,8 @@ export class RoadPatternEngine {
 
   getRetainedRange() {
     return { startStation: this.baseIndex * ROAD_PATTERN_STEP, endStation: (this.count - 1) * ROAD_PATTERN_STEP,
-      sampleCount: this.count - this.baseIndex, capacity: this.capacity };
+      sampleCount: this.count - this.baseIndex, capacity: this.capacity,
+      patternCount: this.sequence.length, patternCapacity: this.maxRetainedPatterns };
   }
 
   chooseDirection(definition) {
