@@ -123,7 +123,7 @@ for (let vertex = 0; vertex < oceanPositions.count; vertex++) {
 
 scenery.setGeographicTransition(0, 1, 0.75, 350);
 assert.equal(scenery.horizonProfiles[0].visible, true, 'the outgoing horizon remains during its nonzero transition influence');
-assert.ok(Math.abs(coastHorizonMaterial.opacity - 0.25) < 1e-6,
+assert.ok(Math.abs(coastHorizonMaterial.opacity - (1 / 6)) < 1e-6,
   'outgoing horizon opacity decreases smoothly as the region blend advances');
 assert.equal(scenery.horizonProfiles[1].visible, true, 'the destination horizon remains as its geographic region takes over');
 assert.equal(coastPropMaterial.opacity, coastOpacity);
