@@ -1,19 +1,54 @@
-> **Current design authority — December 29, 2026:** The staged opacity crossfade described in the historical sections below is rejected and removed from the active implementation. Current Endless journeys use `GeographicTransitionCatalog` and `GeographicRegionCatalog` as spatial profiles along the deterministic forward-generated `RoadRouteSession`. These catalogs describe transition regions; they do not replace `RoadPatternEngine` as the route-topology authority.
+# Geographic Environment Journeys — Current Design Authority
 
-## Current implementation status
+**Updated:** December 29, 2026  
+**Implementation:** `architecture/forward-road-spine`, PR #206  
+**Validation:** source validation and full app/game/Playwright browser smoke passed on commit `04c3045`.
 
-- Transition lengths are selected from the directed geographic profiles (2,012.3 m or 2,414 m), centered on the existing three-mile environment boundaries.
-- `RoadRouteSession.getEnvironmentBlendAt()` blends terrain fields over the corresponding profile corridor, bounded by the configured maximum half-length.
-- `RoadRouteSession.getGeographicRegionAt()` resolves the active intermediate region and its environment affinities at a route station.
-- Roadside prop instances are assigned using the geographic region at each prop's own station. Dedicated landscape compositions are activated by regional affinity; horizon presentation currently selects the dominant region profile.
-- `EnvironmentScenery.setGeographicTransition()` does not change environment material opacity, transparency or depth-write state. The former `setTransitionOpacity` path and `Track.applyThemeTransition()` entry point have been removed/renamed.
-- Terrain, coastline, roadside props and dedicated environment content share the route-session spatial frame. Coast sea level remains fixed at world Y = 0.
-- Cup keeps its fixed environment per heat. Bump & Jump remains on its isolated legacy road/terrain path.
-- This is an implementation foundation, not visual acceptance. Persistent landmark approach/passage/recession, complete climate/weather continuity, and live visual verification at racing speed remain outstanding.
+## Player-facing requirement
+
+The environment must change as the player physically drives through a continuous world. There must be no title-card presentation, camera cut, loading pause, or whole-environment slide/fade that makes the world appear to be a slideshow. The outgoing landscape must remain part of the world behind the player while the destination landscape becomes progressively present ahead and alongside the road.
+
+## Current implementation
+
+- `RoadPatternEngine` remains the sole road-topology authority. `RoadRouteSession` provides the deterministic route stations and geographic sampling; geographic catalogs describe landscape regions, not an alternate route network.
+- Directed geographic transition profiles place a finite transition corridor around the existing Endless environment boundaries.
+- Terrain, geology, vegetation, elevation and wind exposure are blended spatially through the corridor. The intermediate geographic region is resolved by route station.
+- Roadside objects are placed and evaluated at their own route stations, not switched as one environment package.
+- Dedicated environment compositions are activated by the regional endpoint affinities. Horizon profiles may coexist where both endpoint landscapes have meaningful spatial weight, allowing the old landscape to recede while the new one approaches.
+- Fifteen authored geographic landmarks (three for each directed handoff) are streamed as physical, route-relative world objects. Each mesh component is grounded independently against the shared terrain sampler; active landmark world positions remain stable as the player advances.
+- Snowfall and alpine wind respond continuously to the Snow region's climate influence and local wind exposure.
+- No whole-environment opacity/depth-write crossfade is used. The former `EnvironmentTransitionController`, `setTransitionOpacity` path and `Track.applyThemeTransition()` entry point have been removed.
+- Coast sea level remains fixed at world Y=0. The shoreline and coastline are positioned from the road-surface frame; Coast land terrain does not displace the ocean.
+- Cup retains one fixed environment per heat. Bump & Jump remains on its isolated road/terrain path.
+
+## Automated verification
+
+- `tests/road-route-session-check.js`: deterministic route and geographic region/profile sampling.
+- `tests/road-relative-terrain-check.js`: road-relative terrain, surface alignment, ocean elevation and coastline behavior.
+- `tests/geographic-landmark-system-check.js`: landmark streaming, bounded active instances, finite world positions and stable anchoring.
+- `tests/snow-composition-check.js`: regional snowfall/wind influence and zero weather outside the Snow region.
+- `tests/environment-transition-scenery-check.js`: geographic scenery visibility and absence of legacy environment-package opacity fades.
+- Playwright browser smoke exercises the actual Cup and Endless game paths, all five directed geographic handoffs, landmark lifecycle and captures gameplay previews.
+- On commit `04c3045`, source validation and full app/game regression plus Playwright browser smoke both passed. These checks do not replace hands-on visual acceptance.
+
+## Remaining acceptance gate
+
+A person must drive the preview and assess ground contact across road curvature and elevation, Coast shoreline/ocean continuity, whether the old and new environments read as one traversable geographic journey, whether landmarks are convincing at racing speed, and whether Endless remains stable over a sustained run. Automated checks cannot certify these subjective visual qualities.
+
+## Scope boundaries
+
+- Endless receives the spatial environment journeys; its existing environment order and three-mile span remain.
+- Cup remains one selected environment per heat.
+- Bump & Jump remains isolated from the new route-session terrain and geographic journey path.
+- No gameplay physics, traffic, scoring or road-pattern grammar changes are authorized by this transition work.
+- No production deployment or Cloudflare change has occurred.
+
+**Historical note:** The following sections preserve the earlier opacity-crossfade proposal and its original test plan for traceability only. They are superseded by the current design authority above and must not be treated as implementation requirements.
+
 
 ---
 
-# Endless Environment Transitions
+# Superseded design record — opacity crossfade proposal
 
 ## Product intent
 Replace the abrupt three-mile Endless environment switch with a continuous, distance-driven world transition. The player remains in control; no title cards, camera cuts, loading pauses, or gameplay interruptions are introduced.
