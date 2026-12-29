@@ -20,7 +20,7 @@
 - PR #205 remains an isolated, unmerged reference. Do not merge or activate its geographic route provider.
 
 ## Immediate next work
-Establish the current-main test baseline and finalize the route-session API and test contracts. No gameplay implementation starts before the baseline and contracts are recorded.
+Complete verification of the current-main test baseline, then begin the route-session implementation stage. The route-session API and test contracts are now recorded in `FORWARD_ROUTE_SPINE_SESSION_API.md`.
 
 ---
 
@@ -427,3 +427,14 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - PR #205 remains isolated and unmerged as reference only.
 - No gameplay source code was changed. No implementation, live preview, performance measurement or production deployment is claimed.
 - Next gate: run/verify the current-main test baseline, then finalize route-session API and test contracts before implementation.
+
+
+## Route-session API and test contracts — 2026-12-28
+
+- Added `FORWARD_ROUTE_SPINE_SESSION_API.md`.
+- Defined explicit session configuration and public sampling/window/disposal contract.
+- Defined rolling route-frame window requirements; the current frame-table builder starts at station zero and must be extended to support a bounded window with inherited transport state and overlap validation.
+- Defined deterministic checkpoint state, route-domain RNG ownership and replay semantics.
+- Defined Cup/Endless session lifecycle and explicit consumer injection; Bump & Jump remains separate.
+- Added required unit, integration, bounded-memory, determinism, frame-continuity and browser acceptance assertions.
+- Baseline validation is running on the clean branch based on current `main`; record results only after both GitHub validation workflows finish.
