@@ -34,7 +34,7 @@ function readPosition(samplePosition, station, loopLength, startStation, endStat
   if (loopLength !== null && (station < 0 || station > loopLength)) {
     providerStation = positiveModulo(station, loopLength);
   } else if (loopLength === null) {
-    providerStation = clamp(station, startStation, endStation);
+    providerStation = clamp(station, 0, endStation);
   }
   out.bankRadians = 0;
   samplePosition(providerStation, out);
@@ -117,7 +117,7 @@ export class RoadFrameTable {
     }
     const startStation = Number.isFinite(data.startStation) ? data.startStation : 0;
     if (startStation < 0 || !Number.isFinite(data.endStation) || data.endStation <= startStation ||
-      (data.loopLength !== null && (startStation !== 0 ||
+      (data.loopLength != null && (startStation !== 0 ||
         (!Number.isFinite(data.loopLength) || data.loopLength <= 0 ||
           Math.abs(data.loopLength - data.endStation) > Math.max(1e-6, data.endStation * 1e-9))))) {
       throw new RangeError('Road frame table end station and loop length are invalid.');
@@ -153,7 +153,7 @@ export class RoadFrameTable {
     const stations = privateData.stations;
     if (Math.abs(stations[0] - startStation) > 1e-8 ||
       Math.abs(stations[sampleCount - 1] - data.endStation) > Math.max(1e-6, data.endStation * 1e-9)) {
-      throw new RangeError('Road frame table stations must span zero through endStation.');
+      throw new RangeError('Road frame table stations must span startStation through endStation.');
     }
     for (let index = 1; index < sampleCount; index++) {
       if (!(stations[index] > stations[index - 1])) {
