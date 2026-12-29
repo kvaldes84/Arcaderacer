@@ -133,48 +133,41 @@ const FLAKE_FRAGMENT_SHADER = [
   '}'
 ].join('\n');
 
-const GROUND_VERTEX_SHADER = [
-  'varying vec2 vUv;',
-  'void main() {',
-  '  vUv = uv;',
-  '  vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);',
-  '  gl_Position = projectionMatrix * mvPosition;',
-  '}'
-].join('\n');
-
-const GROUND_FRAGMENT_SHADER = [
-  'uniform float uTime;',
-  'uniform float uOpacity;',
-  'uniform float uTransitionOpacity;',
-  'uniform float uGust;',
-  'varying vec2 vUv;',
-  'float hash21(vec2 p) {',
-  '  p = fract(p * vec2(123.34, 456.21));',
-  '  p += dot(p, p + 45.32);',
-  '  return fract(p.x * p.y);',
-  '}',
-  'float noise2(vec2 p) {',
-  '  vec2 i = floor(p);',
-  '  vec2 f = fract(p);',
-  '  f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),',
-  '    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);',
-  '}',
-  'void main() {',
-  '  vec2 flowUv = vUv * vec2(9.0, 5.0) + vec2(-uTime * (0.18 + uGust * 0.24), uTime * 0.035);',
-  '  float broad = noise2(flowUv);',
-  '  float fine = noise2(flowUv * 2.7 + 13.4);',
-  '  float across = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));',
-  '  float along = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));',
-  '  float breakup = smoothstep(0.24, 0.68, broad * 0.72 + fine * 0.28);',
-  '  float wisps = smoothstep(0.38, 0.78, noise2(flowUv * vec2(0.65, 1.9) + 4.1));',
-  '  float alpha = across * along * breakup * (0.42 + wisps * 0.58) * uOpacity * uTransitionOpacity;',
-  '  if (alpha < 0.008) discard;',
-  '  gl_FragColor = vec4(vec3(0.84, 0.91, 0.96), alpha);',
-  '  #include <tonemapping_fragment>',
-  '  #include <colorspace_fragment>',
-  '}'
-].join('\n');
+function makeGroundDriftTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  // Soft, irregular white streaks retain the windblown-snow look without a
+  // custom fragment shader. The alpha texture is stable across WebGL drivers.
+  for (let i = 0; i < 13; i++) {
+    const x = 16 + ((i * 73) % 224);
+    const y = 12 + ((i * 47) % 232);
+    const width = 18 + ((i * 29) % 74);
+    const height = 5 + ((i * 11) % 13);
+    const gradient = context.createRadialGradient(x, y, 1, x, y, width);
+    gradient.addColorStop(0, 'rgba(255,255,255,0.72)');
+    gradient.addColorStop(.42, 'rgba(255,255,255,0.38)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    context.save();
+    context.translate(x, y);
+    context.rotate(((i * 17) % 31 - 15) * Math.PI / 180);
+    context.fillStyle = gradient;
+    context.beginPath();
+    context.ellipse(0, 0, width, height, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  return texture;
+}
 
 /**
  * Snow-only weather presentation. Particle fields are bounded and reusable;
@@ -222,18 +215,16 @@ export class SnowWeatherSystem {
     this.activeFlakeCount = FLAKE_COUNT;
 
     this.groundGeometry = new THREE.PlaneGeometry(1, 1);
-    this.groundMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uOpacity: { value: .18 },
-        uTransitionOpacity: { value: 1 },
-        uGust: { value: .25 }
-      },
-      vertexShader: GROUND_VERTEX_SHADER,
-      fragmentShader: GROUND_FRAGMENT_SHADER,
+    this.groundTexture = makeGroundDriftTexture();
+    this.groundMaterial = new THREE.MeshBasicMaterial({
+      color: 0xdceaf2,
+      map: this.groundTexture,
       transparent: true,
+      opacity: .18,
+      alphaTest: .025,
       depthWrite: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      toneMapped: false
     });
     this.groundMesh = new THREE.InstancedMesh(this.groundGeometry, this.groundMaterial, GROUND_DRIFT_COUNT);
     this.groundMesh.name = 'snow-ground-drift-ribbons';
@@ -490,9 +481,9 @@ export class SnowWeatherSystem {
       this.groundMesh.setMatrixAt(particle.index, this.dummy.matrix);
     }
     this.groundMesh.instanceMatrix.needsUpdate = true;
-    this.groundMaterial.uniforms.uTime.value = this.time;
-    this.groundMaterial.uniforms.uOpacity.value = .12 + strength * .24;
-    this.groundMaterial.uniforms.uGust.value = clamp(strength + wakeStrength, 0, 1);
+    this.groundMaterial.opacity = .12 + strength * .24;
+    this.groundTexture.offset.x = (this.time * (.012 + strength * .025)) % 1;
+    this.groundTexture.offset.y = (this.time * .004) % 1;
 
     const relativeSpeed = Math.max(this.relativeVelocity.length(), forwardSpeed);
     for (let flakeIndex = 0; flakeIndex < this.activeFlakeCount; flakeIndex++) {
@@ -557,6 +548,7 @@ export class SnowWeatherSystem {
     this.groundMesh.dispose();
     this.groundGeometry.dispose();
     this.groundMaterial.dispose();
+    this.groundTexture.dispose();
     this.flakeMesh.dispose();
     this.flakeGeometry.dispose();
     this.flakeMaterial.dispose();
