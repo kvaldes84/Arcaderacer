@@ -1084,7 +1084,9 @@ export class EnvironmentScenery {
       // All route-relative prop pools remain resident; each instance is
       // assigned to the geographic region at its own route station.
       this.environments[index].group.visible = true;
-      this.horizonProfiles[index].visible = index === dominantIndex;
+      // Overlapping geographic regions keep their distant silhouettes resident together;
+      // this is a spatially weighted horizon composition, not an environment-card fade.
+      this.horizonProfiles[index].visible = weight >= 0.28;
       for (const entry of this.environments[index].archetypes) {
         entry.mesh.visible = (index === 0 && active('coast')) ||
           (index === 3 && active('city'));
