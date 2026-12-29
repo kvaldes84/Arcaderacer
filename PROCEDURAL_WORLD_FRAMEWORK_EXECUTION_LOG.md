@@ -449,3 +449,14 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The first CI pass caught an existing diagnostic expectation that reads the first 18 km after pre-generating that distance. Default generator retention was increased to 8,192 samples (32.8 km at 4 m/sample) to preserve that behavior without reverting to unbounded storage.
 - Latest source validation and browser/regression workflows are being checked before proceeding to consumer integration.
 - No production deployment or live gameplay switch has been made.
+
+
+## Cup/Endless session lifecycle integration — 2026-12-29
+
+- Game now owns route sessions for Cup heat and Endless run lifecycles.
+- Cup deterministic heat seeds and the existing Endless five-environment/three-mile/640 m transition profile are retained.
+- Rolling frame-table replacements are installed before frame-dependent consumers update.
+- The temporary road-path compatibility seam points at the Game-owned session; Bump & Jump entry, title return and location-selection paths dispose/clear the session and table.
+- Session creation failure now disposes the partially created session and clears compatibility state.
+- Direct injection into Track/Traffic/Camera remains a future cleanup; current Game integration is deliberately transitional.
+- No live preview acceptance, performance measurement or production deployment is claimed.
