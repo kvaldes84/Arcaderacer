@@ -254,10 +254,10 @@ assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternC
 assert.equal(endless.getEnvironmentIdAt(4828.032 * 6), 'city',
   'Endless environment schedule wraps deterministically after all six environment segments');
 const span = 4828.032;
-const coastDesertHalf = getGeographicTransitionProfile('city', 'coast').lengthMeters / 2;
-const blendStart = endless.getEnvironmentBlendAt(span - coastDesertHalf);
+const cityCoastHalf = getGeographicTransitionProfile('city', 'coast').lengthMeters / 2;
+const blendStart = endless.getEnvironmentBlendAt(span - cityCoastHalf);
 const blendMid = endless.getEnvironmentBlendAt(span);
-const blendEnd = endless.getEnvironmentBlendAt(span + coastDesertHalf);
+const blendEnd = endless.getEnvironmentBlendAt(span + cityCoastHalf);
 assert.equal(blendStart.blend, 0, 'environment terrain transition begins at zero weight');
 assert.ok(Math.abs(blendMid.blend - 0.5) < 1e-10,
   'environment terrain transition is centered on the three-mile boundary');
@@ -318,7 +318,7 @@ for (const [fromId, toId, boundaryStation] of [
 const cityDeparture = endless.getRoadRouteIntentAt(span);
 assert.ok(Math.abs(cityDeparture.targetHeading - Math.PI / 2) < 1e-6,
   'City -> Coast turns away from the static skyline by approximately 90 degrees: ' + JSON.stringify(cityDeparture));
-assert.ok(Math.abs(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading ?? 1) < 1e-8,
+assert.ok(Math.abs(endless.getRoadRouteIntentAt(span - cityCoastHalf)?.targetHeading ?? 1) < 1e-8,
   'City -> Coast departure begins aligned with the existing road');
 const coastDesertHalf = getGeographicTransitionProfile('coast', 'desert').lengthMeters / 2;
 const coastDeparture = endless.getRoadRouteIntentAt(span * 2);
@@ -337,8 +337,8 @@ const departureProbe = new RoadRouteSession({
   maxRetainedSamples: 8192,
   maxRetainedPatterns: 256
 });
-const coastDepartureStartHeading = departureProbe.engine.sampleHeading(span - coastDesertHalf);
-const coastDepartureEndHeading = departureProbe.engine.sampleHeading(span + coastDesertHalf);
+const coastDepartureStartHeading = departureProbe.engine.sampleHeading(span - cityCoastHalf);
+const coastDepartureEndHeading = departureProbe.engine.sampleHeading(span + cityCoastHalf);
 assert.ok(Math.abs(coastDepartureEndHeading - coastDepartureStartHeading) > 1.0,
   'City -> Coast road patterns physically complete the 90-degree turn away from the static skyline');
 const inlandDepartureStartHeading = departureProbe.engine.sampleHeading(span * 2 - coastDesertHalf);
