@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { getRoadCrossSectionProfile } from '../src/track.js';
+import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
+import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
+import { GeographicLandmarkSystem } from '../src/world/GeographicLandmarkSystem.js';
+
+const span = 3 * 1609.344;
+const session = new RoadRouteSession({
+  mode: 'ENDLESS',
+  seed: 0x1A2B3C4D,
+  environmentSchedule: ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+    startStation: index * span,
+    endStation: (index + 1) * span,
+    environmentId
+  })),
+  repeatEnvironmentSchedule: true,
+  transitionDistance: 1207,
+  activeBehindMeters: 600,
+  activeAheadMeters: 3600,
+  frameOverlapMeters: 64,
+  maxRetainedSamples: 8192,
+  crossSectionProfile: getRoadCrossSectionProfile()
+});
+session.ensureRange(0, 3600);
+
+const scene = new THREE.Scene();
+const landmarks = new GeographicLandmarkSystem(scene);
+landmarks.setRouteSession(session);
+
+session.advanceWindow(500);
+landmarks.update(500);
+assert.equal(landmarks.instances.size, 1,
+  'the first authored landmark is streamed before the player reaches its station');
+const first = [...landmarks.instances.values()][0];
+assert.equal(first.group.userData.landmarkId, 'coastal-headland');
+assert.ok([
+  first.group.position.x, first.group.position.y, first.group.position.z,
+  first.group.userData.routeStation, first.group.userData.lateral
+].every(Number.isFinite), 'landmark anchors are finite road-relative world coordinates');
+const anchoredPosition = first.group.position.clone();
+
+session.advanceWindow(2500);
+landmarks.update(2500);
+assert.equal(landmarks.instances.size, 3,
+  'all three Coast-to-Desert landmarks enter the active forward world window');
+const sameLandmark = [...landmarks.instances.values()].find(item =>
+  item.group.userData.landmarkId === 'coastal-headland');
+assert.ok(sameLandmark, 'the first landmark remains resident while it is ahead or near the player');
+assert.ok(sameLandmark.group.position.distanceTo(anchoredPosition) < 1e-6,
+  'landmark world position remains fixed as the player advances');
+
+session.advanceWindow(6000);
+landmarks.update(6000);
+session.advanceWindow(7000);
+landmarks.update(7000);
+assert.ok(![...landmarks.instances.values()].some(item =>
+  item.group.userData.landmarkId === 'coastal-headland'),
+  'landmarks are recycled only after they have receded behind the cleanup window');
+assert.ok(landmarks.instances.size <= 8,
+  'the landmark instance set remains bounded across adjacent geographic journeys');
+
+for (let station = 10000; station <= 50000; station += 3000) {
+  session.advanceWindow(station);
+  landmarks.update(station);
+  assert.ok(landmarks.instances.size <= 9,
+    'long Endless landmark streaming remains bounded at station ' + station);
+}
+assert.ok([...landmarks.instances.values()].every(item =>
+  Number.isFinite(item.group.position.x + item.group.position.y + item.group.position.z)),
+  'all active landmarks remain anchored to finite world positions');
+
+landmarks.dispose();
+assert.equal(scene.children.length, 0, 'landmark disposal removes all world-anchored landmark groups');
+session.dispose();
+console.log('Geographic landmark system checks passed.');
