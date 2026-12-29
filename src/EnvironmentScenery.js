@@ -1072,7 +1072,7 @@ export class EnvironmentScenery {
     const active = id => (affinity[id] || 0) > 0.04;
     for (let index = 0; index < this.environments.length; index++) {
       const id = ENVIRONMENT_DEFINITIONS[index].id;
-      const weight = Math.max(0, affinity[id] || 0);
+      const weight = Math.max(0, compositionAffinity[id] || 0);
       // All route-relative prop pools remain resident; each instance is
       // assigned to the geographic region at its own route station.
       this.environments[index].group.visible = true;
@@ -1264,7 +1264,7 @@ export class EnvironmentScenery {
       if ((affinity.coast || 0) > 0.04) this.updateCoastline(distance);
       if ((affinity.desert || 0) > 0.04) this.desertComposition.update(distance);
       if ((affinity.forest || 0) > 0.04) this.forestComposition.update(distance);
-      if ((affinity.snow || 0) > 0.04) this.snowComposition.update(distance, deltaSeconds, weatherMotion, affinity.snow, region.windExposure);
+      if ((affinity.snow || 0) > 0.04) this.snowComposition.update(distance, deltaSeconds, weatherMotion, compositionAffinity.snow, region.windExposure);
       if ((affinity.city || 0) > 0.04) this.updateCityBlocks(this.environments[3], distance, resetRing);
     } else {
       if (this.activeIndex === 0) this.updateCoastline(distance);
