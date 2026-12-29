@@ -1,9 +1,9 @@
 # CURRENT ARCHITECTURE AUTHORITY — 2026-12-29
 
 **Current implementation branch:** `architecture/forward-road-spine`  
-**Current branch head:** `8452df5365d7f4e1a7c8b512d5dc0d4804a2e0da`  
+**Current branch head:** `37178bb62ad073776b83fedcac6079f9ffb5c0bb`  
 **Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
-**Status:** Grounding and geographic-transition repair implemented in the working branch; source validation passed, browser validation pending.
+**Status:** Grounding and geographic-transition repair implemented in the working branch; source and browser validation passed on the immediately preceding code checkpoint; latest performance refinement is under validation.
 
 ## Current status
 
@@ -21,8 +21,9 @@
 - Repair: directed geographic transition profiles now determine journey lengths and region sampling. Endless terrain uses the authored corridor lengths; roadside prop assignment is sampled from the geographic region at each prop's route station.
 - Repair: removed the environment-package opacity/depth-write crossfade implementation. Track now calls `applyGeographicTransition`; EnvironmentScenery uses geographic region influence rather than fading whole environment roots. Sky/fog/road material changes remain continuous supporting presentation.
 - Bump & Jump remains outside the route-session terrain and geographic-transition path.
-- Source validation workflow `52431540253`: PASSED on branch head `8452df5`.
-- App/game regression and Playwright workflow `52431540246`: RUNNING at last check; no pass claimed yet.
+- Source validation workflow `52432213134`: PASSED on code checkpoint `e17d932`.
+- App/game regression, real-browser startup and all five geographic transition smoke checks passed on code checkpoint `e17d932`; final artifact upload was still completing at last check.
+- Latest city-composition initialization refinement is on `37178bb`; its source and app/game workflows are RUNNING.
 - World-anchored landmark lifecycle, full atmospheric continuity and live visual acceptance remain outstanding. Automated checks do not establish that the transition looks correct at racing speed.
 - No merge to `main`, production deployment or Cloudflare change has occurred.
 
