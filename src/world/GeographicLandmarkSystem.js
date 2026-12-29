@@ -2,7 +2,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { sampleRoadRelativeGroundPosition } from './RoadRelativeTerrain.js';
 
 const LOOKAHEAD_METERS = 3600;
-const CLEANUP_BEHIND_METERS = 2800;
+const CLEANUP_BEHIND_METERS = 100;
 const UPDATE_INTERVAL_METERS = 24;
 
 const LANDMARK_ARCHETYPES = Object.freeze({
