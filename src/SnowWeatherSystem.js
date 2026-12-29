@@ -217,6 +217,7 @@ export class SnowWeatherSystem {
     this.direction = 1;
     this.gust = 0;
     this.strength = 0;
+    this.windSpeed = 0;
     this.activeGroundCount = GROUND_DRIFT_COUNT;
     this.activeFlakeCount = FLAKE_COUNT;
 
@@ -408,6 +409,7 @@ export class SnowWeatherSystem {
     const strength = exposure * gust * weatherWeight;
     this.strength = strength;
     const windSpeed = weatherWeight <= 0.001 ? 0 : (2.2 + 13.5 * exposure * gust) * weatherWeight;
+    this.windSpeed = windSpeed;
     const forwardSpeed = Number.isFinite(motion?.speed)
       ? Math.max(0, motion.speed)
       : (delta > 1e-5 ? distanceDelta / delta : 0);
