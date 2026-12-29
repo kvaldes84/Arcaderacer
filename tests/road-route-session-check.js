@@ -231,6 +231,14 @@ assert.ok(geographicRegion.compositionAffinity.coast > 0 &&
 assert.ok(geographicRegion.elevationMeters[0] < geographicRegion.elevationMeters[1] &&
   geographicRegion.windExposure > 0,
   'geographic region sampling exposes elevation and climate attributes');
+const coastCoreRegion = endless.getGeographicRegionAt(0);
+const coastCoreField = endless.sampleTerrainField(0, 80);
+const originalCoastField = endless.terrainFieldSampler.sample(0, 80, 0, {});
+assert.equal(coastCoreRegion.transitionId, null);
+assert.equal(coastCoreField.heightOffset, originalCoastField.heightOffset,
+  'existing Coast core terrain remains unchanged outside a geographic journey');
+assert.equal(coastCoreField.roughness, originalCoastField.roughness);
+assert.equal(coastCoreField.moisture, originalCoastField.moisture);
 const geographicField = endless.sampleTerrainField(span, 80);
 assert.equal(geographicField.regionId, geographicRegion.regionId,
   'terrain fields consume the same authoritative geographic region as scenery placement');
