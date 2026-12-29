@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { getRoadCrossSectionProfile } from '../src/track.js';
-import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
 import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
 import { GeographicLandmarkSystem } from '../src/world/GeographicLandmarkSystem.js';
 
@@ -9,7 +8,7 @@ const span = 3 * 1609.344;
 const session = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0x1A2B3C4D,
-  environmentSchedule: ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+  environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
     startStation: index * span,
     endStation: (index + 1) * span,
     environmentId
@@ -33,7 +32,7 @@ landmarks.update(500);
 assert.equal(landmarks.instances.size, 1,
   'the first authored landmark is streamed before the player reaches its station');
 const first = [...landmarks.instances.values()][0];
-assert.equal(first.group.userData.landmarkId, 'coastal-headland');
+assert.equal(first.group.userData.landmarkId, 'city-skyline-receding');
 assert.ok([
   first.group.position.x, first.group.position.y, first.group.position.z,
   first.group.userData.routeStation, first.group.userData.lateral
@@ -41,12 +40,13 @@ assert.ok([
 const anchoredPosition = first.group.position.clone();
 const anchoredMeshPosition = first.group.children[0].position.clone();
 
-const seenLandmarks = new Set([...landmarks.instances.values()].map(item => item.group.userData.landmarkId));
+const landmarkKey = item => item.group.userData.transitionId + ':' + item.group.userData.landmarkId;
+const seenLandmarks = new Set([...landmarks.instances.values()].map(landmarkKey));
 session.advanceWindow(2500);
 landmarks.update(2500);
-for (const item of landmarks.instances.values()) seenLandmarks.add(item.group.userData.landmarkId);
+for (const item of landmarks.instances.values()) seenLandmarks.add(landmarkKey(item));
 assert.equal(landmarks.instances.size, 3,
-  'all three Coast-to-Desert landmarks enter the active forward world window');
+  'all three City-to-Coast landmarks enter the active forward world window');
 const sameLandmark = [...landmarks.instances.values()].find(item =>
   item.group.userData.landmarkId === 'coastal-headland');
 assert.ok(sameLandmark, 'the first landmark remains resident while it is ahead or near the player');
@@ -60,7 +60,7 @@ landmarks.update(6000);
 session.advanceWindow(7000);
 landmarks.update(7000);
 assert.ok(![...landmarks.instances.values()].some(item =>
-  item.group.userData.landmarkId === 'coastal-headland'),
+  item.group.userData.landmarkId === 'city-skyline-receding'),
   'landmarks are recycled only after they have receded behind the cleanup window');
 assert.ok(landmarks.instances.size <= 8,
   'the landmark instance set remains bounded across adjacent geographic journeys');
@@ -68,7 +68,7 @@ assert.ok(landmarks.instances.size <= 8,
 for (let station = 10000; station <= 50000; station += 3000) {
   session.advanceWindow(station);
   landmarks.update(station);
-  for (const item of landmarks.instances.values()) seenLandmarks.add(item.group.userData.landmarkId);
+  for (const item of landmarks.instances.values()) seenLandmarks.add(landmarkKey(item));
   assert.ok(landmarks.instances.size <= 9,
     'long Endless landmark streaming remains bounded at station ' + station);
 }
@@ -76,7 +76,7 @@ assert.ok([...landmarks.instances.values()].every(item =>
   Number.isFinite(item.group.position.x + item.group.position.y + item.group.position.z)),
   'all active landmarks remain anchored to finite world positions');
 assert.equal(seenLandmarks.size, 15,
-  'all fifteen authored transition landmarks have world-anchored procedural archetypes');
+  'all fifteen transition-specific landmarks have world-anchored procedural archetypes');
 
 landmarks.dispose();
 assert.equal(scene.children.length, 0, 'landmark disposal removes all world-anchored landmark groups');
