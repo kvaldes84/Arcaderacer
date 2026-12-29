@@ -18,8 +18,26 @@ const road = (z, lateral = 0, target = null) => {
   point.upX = 0; point.upY = 1; point.upZ = 0;
   return point;
 };
+const makeJourneySession = (fromIndex, toIndex) => ({
+  getGeographicRegionAt(station) {
+    const progress = THREE.MathUtils.clamp((station - 100) / 300, 0, 1);
+    return {
+      regionId: fromIndex + '-to-' + toIndex + '-corridor',
+      transitionId: fromIndex + '-to-' + toIndex,
+      progress,
+      environmentAffinity: {
+        [ENVIRONMENT_IDS[fromIndex]]: 1 - progress,
+        [ENVIRONMENT_IDS[toIndex]]: progress
+      }
+    };
+  }
+});
+const ENVIRONMENT_IDS = ['coast', 'desert', 'forest', 'city', 'snow'];
 const scenery = new EnvironmentScenery(scene, road, horizon);
 scenery.setEnvironment(0, 0);
+assert.throws(() => scenery.setGeographicTransition(0, 1, 0.5, 250),
+  /require a route session/,
+  'the old whole-environment fallback cannot run without spatial region data');
 
 const coastPropMaterial = scenery.environments[0].archetypes[0].material;
 const desertPropMaterial = scenery.environments[1].archetypes[0].material;
@@ -30,80 +48,75 @@ const coastHorizonOpacity = coastHorizonMaterial.opacity;
 const coastTransparent = coastPropMaterial.transparent;
 const coastDepthWrite = coastPropMaterial.depthWrite;
 
-scenery.setGeographicTransition(0, 1, 0.5, 100);
-assert.equal(scenery.activeIndex, 1, 'incoming environment owns the active procedural update');
-assert.equal(scenery.environments[0].group.visible, true, 'outgoing physical region remains present during the journey');
-assert.equal(scenery.environments[1].group.visible, true, 'incoming physical region is present during the journey');
-assert.equal(scenery.horizonProfiles[0].visible, true);
-assert.equal(scenery.horizonProfiles[1].visible, true);
+scenery.setRouteSession(makeJourneySession(0, 1));
+scenery.setGeographicTransition(0, 1, 0.5, 350);
+assert.equal(scenery.activeIndex, 1, 'destination environment owns procedural recycling during the journey');
+assert.equal(scenery.environments[0].group.visible, true, 'environment pools remain resident rather than being swapped as cards');
+assert.equal(scenery.environments[1].group.visible, true, 'destination environment pool remains resident');
+assert.equal(scenery.horizonProfiles[0].visible, false, 'horizon selection follows the spatial region affinity');
+assert.equal(scenery.horizonProfiles[1].visible, true, 'the dominant geographic region supplies the horizon');
 assert.equal(coastPropMaterial.opacity, coastOpacity, 'outgoing scenery is never opacity-faded');
 assert.equal(desertPropMaterial.opacity, desertOpacity, 'incoming scenery is never opacity-faded');
 assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materials retain authored opacity');
-assert.equal(coastPropMaterial.transparent, coastTransparent, 'transition does not change transparency state');
-assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'transition does not disable depth writing');
+assert.equal(coastPropMaterial.transparent, coastTransparent, 'journeys do not change transparency state');
+assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'journeys do not disable depth writing');
 
 scenery.setGeographicTransition(0, 1, 0.75, 400);
 assert.equal(coastPropMaterial.opacity, coastOpacity);
 assert.equal(desertPropMaterial.opacity, desertOpacity);
 
-scenery.setGeographicTransition(0, 1, 1, 740);
-assert.equal(scenery.environments[0].group.visible, false);
+scenery.setGeographicTransition(0, 1, 1, 401);
+assert.equal(scenery.transitionState, null, 'journey state is cleared at its spatial endpoint');
 assert.equal(scenery.horizonProfiles[0].visible, false);
-assert.equal(scenery.environments[1].group.visible, true);
 assert.equal(scenery.horizonProfiles[1].visible, true);
 assert.equal(coastPropMaterial.opacity, coastOpacity);
 assert.equal(desertPropMaterial.opacity, desertOpacity);
 assert.equal(coastPropMaterial.transparent, coastTransparent);
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite);
 
-scenery.reset(0, 2);
-assert.equal(scenery.environments.filter(environment => environment.group.visible).length, 1,
-  'reset returns to a single active environment without stale transition visibility');
-assert.equal(scenery.transitionState, null);
-
 for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   const toIndex = (fromIndex + 1) % 5;
+  scenery.setRouteSession(null);
   scenery.reset(0, fromIndex);
-  scenery.setGeographicTransition(fromIndex, toIndex, 0.4, 100);
-  for (const root of scenery.getTransitionRoots(fromIndex)) {
-    assert.equal(root.visible, true, 'outgoing geographic content remains visible during each directed journey');
+  scenery.setRouteSession(makeJourneySession(fromIndex, toIndex));
+  const incomingCamera = new THREE.PerspectiveCamera();
+  incomingCamera.position.set(-11, 8, 920 + fromIndex);
+  scenery.setGeographicTransition(fromIndex, toIndex, 0.5, 350, { camera: incomingCamera });
+  assert.equal(scenery.horizonProfiles[fromIndex].visible, false,
+    'outgoing horizon is replaced by the current geographic region for ' + fromIndex + ' -> ' + toIndex);
+  assert.equal(scenery.horizonProfiles[toIndex].visible, true,
+    'destination horizon follows the geographic region for ' + fromIndex + ' -> ' + toIndex);
+  if (toIndex === 4) {
+    assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingCamera.position) < 1e-6,
+      'incoming Snow weather initializes against the live camera');
   }
-  for (const root of scenery.getTransitionRoots(toIndex)) {
-    assert.equal(root.visible, true, 'incoming geographic content is visible during each directed journey');
+  if (fromIndex === 4) {
+    assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingCamera.position) < 1e-6,
+      'outgoing Snow weather reanchors to the live camera before resuming after inactivity');
   }
-  scenery.setGeographicTransition(fromIndex, toIndex, 1, 1380);
-  for (const root of scenery.getTransitionRoots(fromIndex)) {
-    assert.equal(root.visible, false, 'outgoing geographic content recedes after the journey completes');
-  }
-  for (const root of scenery.getTransitionRoots(toIndex)) {
-    assert.equal(root.visible, true, 'destination geographic content remains after completion');
-  }
+  scenery.setGeographicTransition(fromIndex, toIndex, 1, 401, { camera: incomingCamera });
+  assert.equal(scenery.transitionState, null, 'each directed geographic journey clears at completion');
+  assert.equal(scenery.horizonProfiles[fromIndex].visible, false);
+  assert.equal(scenery.horizonProfiles[toIndex].visible, true);
 }
-scenery.reset(0, 3);
-const incomingSnowCamera = new THREE.PerspectiveCamera();
-incomingSnowCamera.position.set(-11, 8, 920);
-scenery.setGeographicTransition(3, 4, 0.5, 100, { camera: incomingSnowCamera });
-assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingSnowCamera.position) < 1e-6,
-  'incoming Snow weather initializes against the live camera');
-scenery.setGeographicTransition(3, 4, 1, 1380);
 
+scenery.setRouteSession(null);
 scenery.reset(0, 4);
 const transitionCamera = new THREE.PerspectiveCamera();
 transitionCamera.position.set(17, 9, 1260);
 transitionCamera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.18);
 const snowFlakeBaseOpacity = scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value;
 const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value;
-scenery.setGeographicTransition(4, 0, 0.5, 100, { camera: transitionCamera });
-assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(transitionCamera.position) < 1e-6,
-  'outgoing Snow weather reanchors to the live camera before resuming after inactivity');
+scenery.setRouteSession(makeJourneySession(4, 0));
+scenery.setGeographicTransition(4, 0, 0.5, 350, { camera: transitionCamera });
 assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
   'airborne snow shader is not opacity-faded during a geographic journey');
 assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value, snowGroundBaseOpacity,
   'ground drift shader is not opacity-faded during a geographic journey');
-scenery.setGeographicTransition(4, 0, 1, 1380);
+scenery.setGeographicTransition(4, 0, 1, 401, { camera: transitionCamera });
 assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
-  'airborne snow shader restores its pre-transition opacity');
+  'airborne snow shader retains its authored opacity');
 assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value, snowGroundBaseOpacity,
-  'ground drift shader restores its pre-transition opacity');
+  'ground drift shader retains its authored opacity');
 scenery.dispose();
 console.log('Environment scenery transition checks passed.');
