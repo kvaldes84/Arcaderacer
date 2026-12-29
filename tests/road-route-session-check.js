@@ -229,6 +229,15 @@ const endless = new RoadRouteSession({
   maxRetainedPatterns: 64
 });
 endless.advanceWindow(0);
+const endlessSegmentSpan = endlessSchedule[0].endStation - endlessSchedule[0].startStation;
+chase.setRouteSession(endless);
+assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan * 2 + 900), true,
+  'chase camera applies mountain framing during the Endless Forest uphill segment');
+assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan * 4 + 900), true,
+  'chase camera applies mountain framing during the Endless Forest downhill segment');
+assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan + 900), false,
+  'chase camera does not apply Forest mountain framing during the Coast segment');
+chase.setRouteSession(null);
 for (let station = 100; station <= 50000; station += 100) {
   endless.advanceWindow(station);
   const frame = endless.sampleFrame(station);
