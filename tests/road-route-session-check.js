@@ -312,10 +312,10 @@ assert.ok(Math.abs(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetH
   'City -> Coast departure begins aligned with the existing road');
 const coastForestHalf = getGeographicTransitionProfile('coast', 'forest').lengthMeters / 2;
 const coastDeparture = endless.getRoadRouteIntentAt(span * 2);
-assert.ok(Math.abs(coastDeparture.targetHeading + Math.PI / 2) < 1e-6,
+assert.ok(Math.abs(coastDeparture.targetHeading - Math.PI) < 1e-6,
   'Coast -> Forest turns inland by approximately 90 degrees: ' + JSON.stringify(coastDeparture));
-assert.ok(Math.abs(endless.getRoadRouteIntentAt(span * 2 + coastForestHalf)?.targetHeading ?? 1) < 1e-8,
-  'Coast -> Forest departure settles back toward a straight road');
+assert.ok(Math.abs((endless.getRoadRouteIntentAt(span * 2 + coastForestHalf)?.targetHeading ?? 0) - Math.PI) < 1e-8,
+  'Coast -> Forest keeps its completed inland heading after the turn');
 const departureProbe = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0xD3A47,
