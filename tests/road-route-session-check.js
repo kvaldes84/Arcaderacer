@@ -67,6 +67,7 @@ const terrainBoundarySession = new RoadRouteSession({
   maxRetainedSamples: 8192,
   crossSectionProfile: getRoadCrossSectionProfile()
 });
+terrainBoundarySession.ensureRange(0, 6000);
 const startTerrain = terrainBoundarySession.sampleTerrainField(0, 120);
 const transitionTerrain = terrainBoundarySession.sampleTerrainField(4828, 120);
 assert.equal(startTerrain.heightOffset, 0,
