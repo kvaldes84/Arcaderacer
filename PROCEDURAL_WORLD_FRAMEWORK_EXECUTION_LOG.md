@@ -411,3 +411,15 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Current PR head `4e5c7fd58d75ea638f30f658ef54e63910e1ed97` passed Source validation/headless self-check (run `52292421029`) and App/game regression plus Playwright Chromium Cup smoke (run `52292421044`). Both workflows completed successfully on the same head.
 - Stage 3 source consumer disposition is recorded in `PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md`. It documents frame-migrated presentation consumers, intentionally route-local RaceSim/Physics/NPC simulation, the isolated Bump & Jump legacy path, and terrain/streaming deferrals.
 - Stage 3 is COMPLETE. No arbitrary non-Z geographic route has been activated. Stage 4 begins macro geographic route planning and feasibility using the deterministic Stage 2 world model. No Cloudflare resources were accessed or changed.
+
+
+## Forward route-spine architecture reset — 2026-12-28
+
+- Added `FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md` as the current architecture authority.
+- Added `FORWARD_ROUTE_SPINE_CONSUMER_MAP.md` with current source responsibilities and migration boundaries.
+- Marked the previous geography-first master plan and consumer map as superseded historical references.
+- Verified the existing `RoadPatternEngine`, pattern catalog/experience profiles, global path ownership, route-frame sampler/table, Track, Game, camera, traffic, environment scenery and forest terrain responsibilities.
+- Confirmed that Cup and Endless already use the road-pattern engine; Bump & Jump has a separate specialized road path.
+- No gameplay source code was changed.
+- No implementation, live preview, performance measurement or production deployment is claimed.
+- Next gate: run/verify the repository baseline on the updated architecture branch, then finalize route-session API and test contracts before implementation.
