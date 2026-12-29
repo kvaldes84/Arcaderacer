@@ -231,9 +231,9 @@ const endless = new RoadRouteSession({
 endless.advanceWindow(0);
 const endlessSegmentSpan = endlessSchedule[0].endStation - endlessSchedule[0].startStation;
 chase.setRouteSession(endless);
-assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan * 2 + 900), true,
+assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan * 3 + 900), true,
   'chase camera applies mountain framing during the Endless Forest uphill segment');
-assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan * 4 + 900), true,
+assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan * 5 + 900), true,
   'chase camera applies mountain framing during the Endless Forest downhill segment');
 assert.equal(chase.isForestMountainExperienceActive(endlessSegmentSpan + 900), false,
   'chase camera does not apply Forest mountain framing during the Coast segment');
@@ -345,8 +345,8 @@ const inlandDepartureStartHeading = departureProbe.engine.sampleHeading(span * 2
 const inlandDepartureEndHeading = departureProbe.engine.sampleHeading(span * 2 + coastDesertHalf);
 assert.ok(Math.abs(inlandDepartureEndHeading - inlandDepartureStartHeading) > 1.0,
   'Coast -> Desert road patterns physically complete the 90-degree inland turn away from the shoreline');
-const coastDepartureStartPosition = departureProbe.samplePosition(span - coastDesertHalf);
-const coastDepartureEndPosition = departureProbe.samplePosition(span + coastDesertHalf);
+const coastDepartureStartPosition = departureProbe.samplePosition(span - cityCoastHalf);
+const coastDepartureEndPosition = departureProbe.samplePosition(span + cityCoastHalf);
 assert.ok(coastDepartureEndPosition.x - coastDepartureStartPosition.x > 100,
   'the City-to-Coast turn advances the world-space road toward the coastline');
 const inlandDepartureStartPosition = departureProbe.samplePosition(span * 2 - coastDesertHalf);
