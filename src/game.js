@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, RULESET, DIFFICULTY } from './config.js';
-import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint } from './track.js';
+import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint, setRoadFrameTable } from './track.js';
 import { createRoadFrameTransformScratch, setObjectOnRoadFrame } from './world/RoadFrameTransform.js';
 import { animateCar } from './vehicles.js';
 import {
@@ -26,8 +26,9 @@ import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
 import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
-import { activateRoadPatternPath, clearRoadPatternPath } from './road/RoadPatternPath.js';
-import { ROAD_ENVIRONMENT_EXPERIENCES } from './road/RoadExperienceCatalog.js';
+import { activateRoadRouteSession, clearRoadPatternPath } from './road/RoadPatternPath.js';
+import { ROAD_ENVIRONMENT_ORDER } from './road/RoadPatternCatalog.js';
+import { RoadRouteSession } from './world/RoadRouteSession.js';
 import { consumeModeIntro, FirstMileTutorial } from './ui/GameplayGuidance.js';
 
 export class Game {
@@ -38,6 +39,7 @@ export class Game {
     this.scene = renderer.scene;
     this.camera = renderer.camera;
     this.track = new Track(this.scene);
+    this.routeSession = null;
     this.roadFrameScratch = {};
     this.roadPointScratch = {};
     this.roadTransformScratch = createRoadFrameTransformScratch();
@@ -203,6 +205,30 @@ export class Game {
     this.activeMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
   }
 
+  disposeRouteSession() {
+    if (this.routeSession) this.routeSession.dispose();
+    this.routeSession = null;
+    clearRoadPatternPath();
+    setRoadFrameTable(null);
+  }
+
+  createRouteSession(config) {
+    this.disposeRouteSession();
+    const session = new RoadRouteSession(config);
+    session.ensureRange(0, config.activeAheadMeters || 3000);
+    this.routeSession = session;
+    activateRoadRouteSession(session);
+    setRoadFrameTable(session.frameTable);
+    return session;
+  }
+
+  advanceRouteWindow(station) {
+    if (!this.routeSession) return false;
+    const advanced = this.routeSession.advanceWindow(Math.max(0, station));
+    if (advanced) setRoadFrameTable(this.routeSession.frameTable);
+    return advanced;
+  }
+
   setDifficulty(difficulty) {
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
   }
@@ -214,7 +240,7 @@ export class Game {
   }
 
   setSelectedEnvironment(index) {
-    clearRoadPatternPath();
+    this.disposeRouteSession();
     const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
       ? index : 0;
     this.selectedEnvironmentIndex = next;
@@ -331,7 +357,19 @@ export class Game {
     this.rankCandidateSince = 0;
     this.displayRank = 1;
     const seed = (this.cup.seed + Math.imul(heat, 0x9e3779b9)) >>> 0;
-    activateRoadPatternPath({ seed, environmentIndex, experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES });
+    this.createRouteSession({
+      mode: 'CUP',
+      seed,
+      environmentSchedule: [{
+        startStation: 0,
+        endStation: Infinity,
+        environmentId: ROAD_ENVIRONMENT_ORDER[environmentIndex]
+      }],
+      activeBehindMeters: 600,
+      activeAheadMeters: 3000,
+      frameOverlapMeters: 64,
+      maxRetainedSamples: 8192
+    });
     this.raceSim = new RaceSim({
       seed,
       heat,
@@ -405,6 +443,7 @@ export class Game {
     const player = this.raceSim.getPlayer();
     this.physics = player.physics;
     this.distance = player.distance;
+    this.advanceRouteWindow(this.distance);
     this.score = player.score || 0;
     this.time = player.timeBank.seconds;
     this.nextMarker = player.nextMarker;
@@ -697,7 +736,7 @@ export class Game {
   }
 
   returnToTitle() {
-    clearRoadPatternPath();
+    this.disposeRouteSession();
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
     this.bumpJumpDestruction.reset();
@@ -727,7 +766,7 @@ export class Game {
   startBumpJump() {
     // Bump & Jump keeps its dedicated road and hazard systems; Forest may activate
     // its separate mountain elevation provider without using Cup/Endless patterns.
-    clearRoadPatternPath();
+    this.disposeRouteSession();
     this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
@@ -1209,13 +1248,20 @@ export class Game {
     // engine blends the adjacent environment profiles across each boundary.
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
-    activateRoadPatternPath({
+    this.createRouteSession({
+      mode: 'ENDLESS',
       seed,
-      environmentSpan,
+      environmentSchedule: ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+        startStation: index * environmentSpan,
+        endStation: (index + 1) * environmentSpan,
+        environmentId
+      })),
+      repeatEnvironmentSchedule: true,
       transitionDistance: 640,
-      environmentAt: distance => Math.floor(Math.max(0, distance) / environmentSpan) %
-        CONFIG.ENVIRONMENTS.length,
-      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES
+      activeBehindMeters: 600,
+      activeAheadMeters: 3000,
+      frameOverlapMeters: 64,
+      maxRetainedSamples: 8192
     });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
@@ -1261,6 +1307,7 @@ export class Game {
       vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH
     });
     this.distance += this.physics.speed * dt;
+    this.advanceRouteWindow(this.distance);
     const miles = (this.distance - previous) / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.score += miles * CONFIG.SCORING.POINTS_PER_MILE * (1 + CONFIG.SCORING.SPEED_WEIGHT * result.ratio);
     this.time = Math.max(0, this.time - dt);
