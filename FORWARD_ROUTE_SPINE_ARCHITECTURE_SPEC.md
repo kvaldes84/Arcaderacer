@@ -339,6 +339,8 @@ A temporary compatibility adapter may preserve existing `roadX` / `roadY` call s
 | `src/world/RoadFrameSampler.js` | **Retain and promote** | Shared frame sampling over the route provider |
 | `src/world/RoadFrameTable.js` | **Retain and integrate** | Stable frame table for the active route window; overlap continuity and validation |
 | `src/world/RoadFrameTransform.js` | **Retain and standardize** | Shared transforms for route-attached objects |
+| `src/world/RoadCrossSectionProfile.js` | **Retain and integrate** | One data-driven road cross-section/surface contract shared by road mesh, vehicle placement and road-relative consumers; do not create a parallel width/surface model |
+| `src/world/ChaseCameraFraming.js` | **Retain where compatible** | Keep its validated player-relative chase-camera framing math while adapting the source frame to the route session |
 | `src/world/LegacyRoadFrameSampler.js` | **Retain for B&J compatibility** | Do not force B&J onto new route-frame behavior as part of this feature |
 | `src/world/WorldPlan.js` | **Do not use as route topology authority** | Audit existing consumers; retire from Cup/Endless road generation if no longer needed |
 | `src/world/WorldSeed.js` | **Retain and reuse** | Use its versioned seed normalization, namespace derivation and RNG helpers for independent route/terrain/scenery/traffic domains; do not add a competing seed hash |
