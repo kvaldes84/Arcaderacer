@@ -1373,16 +1373,11 @@ export class EnvironmentScenery {
 
   refreshRoadAlignment() {
     if (this.activeIndex < 0) return;
-    if (this.routeSession) {
-      this.applyGeographicRegionVisibility(this.distance);
-      this.landmarkSystem.update(this.distance);
-      for (const prop of this.props) this.updateProp(prop, this.environments[this.activeIndex]);
-      for (const entry of this.environments.flatMap(item => item.archetypes)) {
-        entry.mesh.instanceMatrix.needsUpdate = true;
-        if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
-      }
-      return;
-    }
+    // Route-session scenery is already positioned from immutable route
+    // stations and the active RoadFrameTable. A global legacy refresh can
+    // sample recycled stations outside the rolling frame window; route mode
+    // realigns each slot when it is created or recycled instead.
+    if (this.routeSession) return;
     const environment = this.environments[this.activeIndex];
     for (const prop of this.props) this.updateProp(prop, environment);
     for (const entry of environment.archetypes) {
