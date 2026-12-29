@@ -731,8 +731,10 @@ export class EnvironmentScenery {
     if (!entry) return null;
     const cycleOffset = session.config.repeatEnvironmentSchedule
       ? cycleIndex * session.config.cycleLength : 0;
+    // Anchor the fixed ocean plane to the road direction immediately after
+    // the geographic handoff, not to a later midpoint that may already curve.
     const station = cycleOffset + (Number.isFinite(entry.endStation)
-      ? entry.startStation + (entry.endStation - entry.startStation) * 0.5
+      ? entry.startStation + Math.min(60, (entry.endStation - entry.startStation) * 0.02)
       : entry.startStation + 300);
     const samplePosition = typeof session.samplePosition === 'function'
       ? sampleStation => session.samplePosition(sampleStation, {})
