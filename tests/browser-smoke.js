@@ -93,6 +93,42 @@ try {
   assert.ok(await page.locator('#game canvas').count() > 0,
     'the real browser should initialize the game renderer and canvas');
 
+  // Exercise the real touch event path independently of Playwright's mouse clicks.
+  // This catches iOS-style controls that respond to click automation but not touchend.
+  const touchPage = await context.newPage();
+  await touchPage.goto('http://127.0.0.1:' + address.port + '/?qa=1&touch-smoke=1', { waitUntil: 'domcontentloaded' });
+  await touchPage.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  const tapControl = async selector => {
+    const bounds = await touchPage.locator(selector).boundingBox();
+    assert.ok(bounds, 'touch target should be visible: ' + selector);
+    await touchPage.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  };
+  await tapControl('#endless-button');
+  await touchPage.waitForFunction(() =>
+    document.getElementById('start')?.classList.contains('hidden') &&
+    document.getElementById('paused')?.classList.contains('hidden'),
+    null, { timeout: 10000 });
+  await touchPage.keyboard.press('Escape');
+  await touchPage.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  await tapControl('#quit-to-main-menu');
+  await touchPage.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+  await tapControl('#start-button');
+  await touchPage.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  await tapControl('#cup-route-start');
+  await touchPage.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 15000 });
+  await touchPage.keyboard.press('Escape');
+  await touchPage.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  await tapControl('#quit-to-main-menu');
+  await touchPage.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+  await tapControl('#bump-jump-button');
+  await touchPage.waitForSelector('#location-screen:not(.hidden)', { timeout: 5000 });
+  await tapControl('#location-start');
+  await touchPage.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 15000 });
+  await touchPage.close();
+
   // Keyboard-only navigation and activation must work without a prior pointer tap.
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
     'the title screen should establish a useful initial focus target');
