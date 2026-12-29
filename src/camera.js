@@ -21,10 +21,10 @@ export class ChaseCamera {
     if (getBumpJumpMountainPath()) return true;
     const path = getActiveRoadPatternPath();
     if (!path || path.experienceProfiles?.forest !== 'forest-mountain-pass-v1') return false;
-    const environmentIndex = path.environmentAt
+    const environment = path.environmentAt
       ? path.getEnvironmentAt(distance)
       : path.fixedEnvironmentIndex;
-    return environmentIndex === 2;
+    return environment === 2 || environment === 'forest';
   }
 
   update(dt, distance, lateral, steer, speed, lockedInActive = false, capturePose = false) {
