@@ -36,6 +36,8 @@ assert.equal(scenery.environments.length, 5);
 assert.equal(scenery.horizonProfiles.length, 5);
 assert.equal(scenery.props.length, 240, 'scenery uses a fixed-size recycled prop pool');
 assert.equal(scenery.ringLength, 240 * 19, 'the scenery recycle ring preserves uniform prop spacing');
+assert.ok(scenery.ringLength >= 3600 + 600 + 200,
+  'the scenery recycle ring exceeds the complete route visibility window');
 
 const expectedArchetypes = [
   ['palm', 'dune', 'coastal-rock'],
@@ -381,6 +383,8 @@ assert.equal(scenery.props[0].z - scenery.props[239].z, 19,
   'recycled first prop remains evenly spaced after the final prop');
 assert.equal(scenery.nextPropIndex, 1,
   'scenery recycling advances its cursor only after a prop expires');
+assert.ok(scenery.props[0].z > initialZ + 101 + 3600,
+  'a recycled prop re-enters beyond the farthest active draw distance, never beside the player');
 scenery.update(initialZ + scenery.ringLength * 2 + 150, scenery.activeIndex);
 assert.ok(scenery.props[0].z >= initialZ + scenery.ringLength * 2,
   'large distance advances recycle props until they are ahead of the player');
