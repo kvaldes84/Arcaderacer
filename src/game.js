@@ -394,7 +394,7 @@ export class Game {
         environmentId: ROAD_ENVIRONMENT_ORDER[environmentIndex]
       }],
       activeBehindMeters: 600,
-      activeAheadMeters: 3600,
+      activeAheadMeters: 3600 + CONFIG.ROAD.FOG_FAR,
       frameOverlapMeters: 64,
       maxRetainedSamples: 8192,
       crossSectionProfile: getRoadCrossSectionProfile()
@@ -1300,7 +1300,7 @@ export class Game {
       repeatEnvironmentSchedule: true,
       transitionDistance: 1207,
       activeBehindMeters: 600,
-      activeAheadMeters: 3600,
+      activeAheadMeters: 3600 + CONFIG.ROAD.FOG_FAR,
       frameOverlapMeters: 64,
       maxRetainedSamples: 8192,
       crossSectionProfile: getRoadCrossSectionProfile()
