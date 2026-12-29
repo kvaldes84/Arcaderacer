@@ -65,6 +65,13 @@ try {
       firstExpansionDiagnostics: attempt.details?.firstExpansionDiagnostics ?? null,
       regionId: attempt.details?.regionId ?? null,
       attemptDiagnostics: attempt.details?.attemptDiagnostics ?? null,
+      uniquePathSearchCount: attempt.details?.uniquePathSearchCount ?? null,
+      duplicatePathSearchesSkipped: attempt.details?.duplicatePathSearchesSkipped ?? null,
+      rejectedPathCandidateCount: attempt.details?.rejectedPathCandidateCount ?? null,
+      rejectedPathSignatures: attempt.details?.rejectedPathSignatures ?? null,
+      addedRejectedGeometryPathCount: attempt.details?.addedRejectedGeometryPathCount ?? null,
+      duplicateRejectedGeometryPathCount: attempt.details?.duplicateRejectedGeometryPathCount ?? null,
+      avoidancePathCountAfterGeometryRejection: attempt.details?.avoidancePathCountAfterGeometryRejection ?? null,
       loopErasureDiagnostics: attempt.details?.loopErasureDiagnostics ?? null,
       rawPathAudit: attempt.details?.rawPathAudit ?? null,
       fittedPathAudit: attempt.details?.fittedPathAudit ?? null
