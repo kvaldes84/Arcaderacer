@@ -66,6 +66,7 @@ export class RoadRelativeFieldSampler {
     this.scratchA = {};
     this.scratchB = {};
     this.regionScratch = ROAD_ENVIRONMENT_ORDER.map(() => ({}));
+    this.regionFamilyCache = new Map();
   }
 
   sample(station, lateral, environment, out = {}) {
@@ -181,14 +182,25 @@ export class RoadRelativeFieldSampler {
     const classifyRegion = (entry, weight) => {
       const item = entry?.region || entry;
       if (!item || weight <= 0) return;
-      const ground = item.groundFamily || '';
-      const vegetation = item.vegetationFamily || '';
-      const geology = item.geologyFamily || '';
-      if (/coastal|sandy/.test(ground) || /coastal/.test(geology)) coastalWeight += weight;
-      if (/arid|dry|mesa|stony/.test(ground) || /sandstone|weathered/.test(geology)) aridWeight += weight;
-      if (/mountain|alpine|snow|rock/.test(ground) || /mountain|alpine|rock/.test(geology)) alpineWeight += weight;
-      if (/forest|loam|grassland/.test(ground) || /conifer|grass|shelterbelt|scrub/.test(vegetation)) forestWeight += weight;
-      if (/urban|industrial/.test(ground) || /urban|industrial/.test(geology)) urbanWeight += weight;
+      let family = this.regionFamilyCache.get(item.id);
+      if (!family) {
+        const ground = item.groundFamily || '';
+        const vegetation = item.vegetationFamily || '';
+        const geology = item.geologyFamily || '';
+        family = {
+          coastal: /coastal|sandy/.test(ground) || /coastal/.test(geology) ? 1 : 0,
+          arid: /arid|dry|mesa|stony/.test(ground) || /sandstone|weathered/.test(geology) ? 1 : 0,
+          alpine: /mountain|alpine|snow|rock/.test(ground) || /mountain|alpine|rock/.test(geology) ? 1 : 0,
+          forest: /forest|loam|grassland/.test(ground) || /conifer|grass|shelterbelt|scrub/.test(vegetation) ? 1 : 0,
+          urban: /urban|industrial/.test(ground) || /urban|industrial/.test(geology) ? 1 : 0
+        };
+        this.regionFamilyCache.set(item.id, family);
+      }
+      coastalWeight += family.coastal * weight;
+      aridWeight += family.arid * weight;
+      alpineWeight += family.alpine * weight;
+      forestWeight += family.forest * weight;
+      urbanWeight += family.urban * weight;
     };
     if (regionWeights.length) {
       for (const entry of regionWeights) classifyRegion(entry, entry.weight);
