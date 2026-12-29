@@ -221,7 +221,8 @@ async function boot() {
             const roadBottomY = edge.y - edge.upY * profile.surfaceThickness / 2;
             minRoadBottomY = Math.min(minRoadBottomY, roadBottomY);
           }
-          coastWaterClearance = minRoadBottomY - maxWaterY;
+          coastWaterClearance = Number.isFinite(minRoadBottomY) && Number.isFinite(maxWaterY)
+            ? minRoadBottomY - maxWaterY : Number.NEGATIVE_INFINITY;
         }
         return {
           environmentId,
