@@ -123,7 +123,7 @@ for (let segment = 0; segment < 80; segment++) {
   const yaw = Math.atan2(nextPoint.x - previousPoint.x, 6);
   const normalX = Math.cos(yaw);
   const normalZ = -Math.sin(yaw);
-  assert.ok(oceanY <= roadPoint.y - 0.29,
+  assert.ok(oceanY <= roadPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 + 1e-3,
     'the ocean surface remains below the live road elevation for every recycled segment: ' +
       JSON.stringify({ segment, worldStation, sampledStation, oceanY, roadY: roadPoint.y, anchorStation: anchor.station }));
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - roadPoint.z) * normalZ);
