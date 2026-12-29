@@ -467,6 +467,16 @@ for (let startIndex = 0; startIndex < baseJourneyCycle.length; startIndex++) {
     maxRetainedSamples: 8192,
     crossSectionProfile: getRoadCrossSectionProfile()
   });
+  rotatedSession.ensureRange(0, directionalSpan * 6 + 1207);
+  const citySegment = rotated.find(entry => entry.environmentId === 'city');
+  const headingBeforeCityCoast = rotatedSession.sampleFrame(citySegment.endStation - 800, {}).heading;
+  const headingAfterCityCoast = rotatedSession.sampleFrame(citySegment.endStation + 800, {}).heading;
+  const cityCoastTurn = Math.atan2(
+    Math.sin(headingAfterCityCoast - headingBeforeCityCoast),
+    Math.cos(headingAfterCityCoast - headingBeforeCityCoast)
+  );
+  assert.ok(Math.abs(cityCoastTurn) > 1,
+    'every cyclic starting environment preserves the geographic City-to-Coast turn');
   assert.equal(rotatedSession.getEnvironmentIdAt(0), rotated[0].environmentId,
     'Endless accepts each valid starting environment in the directed cycle');
   for (let segmentIndex = 0; segmentIndex < rotated.length; segmentIndex++) {
