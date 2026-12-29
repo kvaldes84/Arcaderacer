@@ -543,7 +543,17 @@ export class Track {
         point.y += sampleForestTerrainOffset(lateral, z) * terrainBlend;
         return point;
       },
-      this.horizon
+      this.horizon,
+      (z, lateral = 0, target = null) => {
+        if (this.routeSession) {
+          const point = this.routeSession.sampleRoadSurface(z, lateral, target || {});
+          point.x -= point.upX * roadCrossSectionProfile.surfaceThickness / 2;
+          point.y -= point.upY * roadCrossSectionProfile.surfaceThickness / 2;
+          point.z -= point.upZ * roadCrossSectionProfile.surfaceThickness / 2;
+          return point;
+        }
+        return sampleRoadSurfacePoint(z, lateral, -roadCrossSectionProfile.surfaceThickness / 2, target || {});
+      }
     );
     this.environmentScenery.reset(0, 0);
     this.buildGate();
