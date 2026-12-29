@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from './config.js';
 
 const HIDDEN_SCALE = 0.001;
 const LAYER_DEFINITIONS = Object.freeze({
@@ -369,7 +370,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of layer.slots) {
-        slot.z = distance + 10 + slot.slot * (this.ringLength / layer.stations);
+        slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * (this.ringLength / layer.stations);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateLayerSlot(layer, slot);
       }
@@ -433,7 +434,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of this.mistSlots) {
-        slot.z = distance + 10 + slot.slot * (this.ringLength / this.mistSlots.length);
+        slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * (this.ringLength / this.mistSlots.length);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateMistSlot(slot);
       }
