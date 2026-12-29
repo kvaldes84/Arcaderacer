@@ -55,7 +55,7 @@ for (const environmentId of ROAD_ENVIRONMENT_ORDER) {
   for (const side of [-1, 1]) {
     const surface = session.sampleRoadSurface(0, side * edge, {});
     const sideIndex = side < 0 ? 0 : 1;
-    const vertexIndex = sideIndex * (33 * 15) + 15;
+    const vertexIndex = sideIndex * first.userData.sampleRows * first.userData.columnsPerSide + first.userData.columnsPerSide;
     const vertex = worldVertex(first, vertexIndex);
     assert.ok(Math.hypot(vertex.x - surface.x, vertex.y - surface.y, vertex.z - surface.z) < 1e-4,
       environmentId + ' terrain begins exactly at the road-surface edge');
