@@ -114,7 +114,8 @@ for (let segment = 0; segment < 80; segment++) {
   const normalX = Math.cos(yaw);
   const normalZ = -Math.sin(yaw);
   assert.ok(oceanY <= roadPoint.y - 0.29,
-    'the ocean surface remains below the live road elevation for every recycled segment');
+    'the ocean surface remains below the live road elevation for every recycled segment: ' +
+      JSON.stringify({ segment, worldStation, oceanY, roadY: roadPoint.y, anchorStation: anchor.station }));
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - roadPoint.z) * normalZ);
   assert.ok(sideProjection > 0,
     'the ocean remains on the same road-relative side through curved coastline segments');
