@@ -117,10 +117,12 @@ function normalizeConfig(config) {
   if (!Number.isFinite(transitionDistance) || transitionDistance < 0) {
     throw new RangeError('transitionDistance must be finite and non-negative.');
   }
-  if (repeatEnvironmentSchedule &&
-      transitionDistance > (config.environmentSchedule[0].endStation -
-        config.environmentSchedule[0].startStation) / 2) {
-    throw new RangeError('Endless environment transition distance cannot exceed half an environment span.');
+  if (config.environmentSchedule.length > 1) {
+    const minimumSpan = Math.min(...config.environmentSchedule.map(entry =>
+      entry.endStation - entry.startStation));
+    if (transitionDistance > minimumSpan / 2) {
+      throw new RangeError('Environment transition distance cannot exceed half an environment span.');
+    }
   }
   const crossSectionProfile = config.crossSectionProfile || createFlatRoadCrossSectionProfile();
   if (!(crossSectionProfile instanceof RoadCrossSectionProfile)) {
@@ -213,27 +215,54 @@ export class RoadRouteSession {
     this.assertActive();
     if (!Number.isFinite(station)) throw new TypeError('Environment blend lookup requires a finite station.');
     const normalizedStation = Math.max(0, station);
-    if (!this.config.repeatEnvironmentSchedule) {
-      const index = ENVIRONMENT_INDEX.get(this.config.environmentSchedule[0].environmentId);
+    const schedule = this.config.environmentSchedule;
+    const transitionDistance = this.config.transitionDistance;
+    if (schedule.length === 1) {
+      const index = ENVIRONMENT_INDEX.get(schedule[0].environmentId);
       out.fromEnvironmentIndex = index;
       out.toEnvironmentIndex = index;
       out.blend = 0;
       return out;
     }
-    const span = this.config.environmentSchedule[0].endStation -
-      this.config.environmentSchedule[0].startStation;
-    const boundaryIndex = Math.round(normalizedStation / span);
-    const delta = normalizedStation - boundaryIndex * span;
-    if (this.config.transitionDistance > 0 && boundaryIndex > 0 &&
-        Math.abs(delta) <= this.config.transitionDistance) {
-      const t = clamp((delta + this.config.transitionDistance) /
-        (2 * this.config.transitionDistance));
-      out.fromEnvironmentIndex = (boundaryIndex - 1) % ROAD_ENVIRONMENT_ORDER.length;
-      out.toEnvironmentIndex = boundaryIndex % ROAD_ENVIRONMENT_ORDER.length;
-      out.blend = t * t * (3 - 2 * t);
+
+    if (this.config.repeatEnvironmentSchedule) {
+      const span = schedule[0].endStation - schedule[0].startStation;
+      const boundaryIndex = Math.round(normalizedStation / span);
+      const delta = normalizedStation - boundaryIndex * span;
+      if (transitionDistance > 0 && boundaryIndex > 0 &&
+          Math.abs(delta) <= transitionDistance) {
+        const t = clamp((delta + transitionDistance) / (2 * transitionDistance));
+        out.fromEnvironmentIndex = ENVIRONMENT_INDEX.get(
+          schedule[(boundaryIndex - 1) % schedule.length].environmentId);
+        out.toEnvironmentIndex = ENVIRONMENT_INDEX.get(
+          schedule[boundaryIndex % schedule.length].environmentId);
+        out.blend = t * t * (3 - 2 * t);
+        return out;
+      }
+      const index = Math.floor(normalizedStation / span) % schedule.length;
+      const environmentIndex = ENVIRONMENT_INDEX.get(schedule[index].environmentId);
+      out.fromEnvironmentIndex = environmentIndex;
+      out.toEnvironmentIndex = environmentIndex;
+      out.blend = 0;
       return out;
     }
-    const index = Math.floor(normalizedStation / span) % ROAD_ENVIRONMENT_ORDER.length;
+
+    for (let index = 1; index < schedule.length; index++) {
+      const boundary = schedule[index].startStation;
+      const delta = normalizedStation - boundary;
+      if (transitionDistance > 0 && Math.abs(delta) <= transitionDistance) {
+        const t = clamp((delta + transitionDistance) / (2 * transitionDistance));
+        out.fromEnvironmentIndex = ENVIRONMENT_INDEX.get(schedule[index - 1].environmentId);
+        out.toEnvironmentIndex = ENVIRONMENT_INDEX.get(schedule[index].environmentId);
+        out.blend = t * t * (3 - 2 * t);
+        return out;
+      }
+    }
+
+    const entry = schedule.find(item =>
+      normalizedStation >= item.startStation && normalizedStation < item.endStation) ||
+      schedule[schedule.length - 1];
+    const index = ENVIRONMENT_INDEX.get(entry.environmentId);
     out.fromEnvironmentIndex = index;
     out.toEnvironmentIndex = index;
     out.blend = 0;
