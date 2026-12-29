@@ -649,6 +649,7 @@ try {
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
+  await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
   const routeSchedule = await page.evaluate(() => window.__arcaderacerTest.getRouteSchedule());
   await page.evaluate(() => window.__arcaderacerTest.beginRouteAudit());
   const orderedEntries = [...routeSchedule].sort((a, b) => a.startStation - b.startStation);
@@ -708,7 +709,6 @@ try {
   assert.deepEqual([...verifiedEnvironments].sort(),
     ['city', 'coast', 'desert', 'forest', 'snow'],
     'the full Endless route must activate all five visual environments');
-  await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
   // Exercise Bump & Jump at a desktop resolution with the Forest selected.
   // This makes the heaviest gameplay mode the integration check for the denser canopy.
   await page.setViewportSize({ width: 1920, height: 1080 });
