@@ -506,6 +506,33 @@ function reconstructPath(parent, endState, startState, startNode) {
   return path;
 }
 
+/**
+ * Erases cycles from a heading-expanded A* path by retaining only the latest
+ * simple path through each physical grid node. Heading states may revisit the
+ * same world position; the rendered road must not revisit that position.
+ */
+export function eraseRepeatedWorldRouteGridNodes(nodeIndices) {
+  if (!Array.isArray(nodeIndices) ||
+      nodeIndices.some(index => !Number.isInteger(index) || index < 0)) {
+    throw new TypeError('Grid path loop erasure requires an array of non-negative integer node indices.');
+  }
+  const path = [];
+  const positionByNode = new Map();
+  for (const nodeIndex of nodeIndices) {
+    const previousPosition = positionByNode.get(nodeIndex);
+    if (previousPosition !== undefined) {
+      for (let index = path.length - 1; index > previousPosition; index--) {
+        positionByNode.delete(path[index]);
+      }
+      path.length = previousPosition + 1;
+    } else {
+      positionByNode.set(nodeIndex, path.length);
+      path.push(nodeIndex);
+    }
+  }
+  return path;
+}
+
 function normalizeHorizontalTangent(tangent, label) {
   if (tangent === null || tangent === undefined) return null;
   if (!tangent || !Number.isFinite(tangent.x) || !Number.isFinite(tangent.z)) {
@@ -1323,16 +1350,107 @@ export class WorldRouteSearch {
           normalizedStartTangent, normalizedEndTangent, viaContext, avoidanceIndex
         );
         totalExpandedNodes += search.totalExpandedNodes ?? search.expandedNodes;
-        const rawPath = search.indices.map(index => ({
+        const originalPathIndices = search.indices;
+        const pathIndices = eraseRepeatedWorldRouteGridNodes(originalPathIndices);
+        const loopErasedNodeCount = originalPathIndices.length - pathIndices.length;
+        const originalViaAffinity = measureViaIntentPathAffinity(data, originalPathIndices, viaContext);
+        const loopErasedViaAffinity = measureViaIntentPathAffinity(data, pathIndices, viaContext);
+        const pathStartHeadingCompatible = pathIndices.length >= 2 && (
+          !normalizedStartTangent || isWorldRoutePortalHeadingCompatible(
+            nodeX(data, nodeColumn(data, pathIndices[1])) - nodeX(data, nodeColumn(data, pathIndices[0])),
+            nodeZ(data, nodeRow(data, pathIndices[1])) - nodeZ(data, nodeRow(data, pathIndices[0])),
+            normalizedStartTangent
+          )
+        );
+        const pathEndHeadingCompatible = pathIndices.length >= 2 && (
+          !normalizedEndTangent || isWorldRoutePortalHeadingCompatible(
+            nodeX(data, nodeColumn(data, pathIndices[pathIndices.length - 1])) -
+              nodeX(data, nodeColumn(data, pathIndices[pathIndices.length - 2])),
+            nodeZ(data, nodeRow(data, pathIndices[pathIndices.length - 1])) -
+              nodeZ(data, nodeRow(data, pathIndices[pathIndices.length - 2])),
+            normalizedEndTangent
+          )
+        );
+        const loopErasurePreservesViaIntent = !originalViaAffinity || (
+          loopErasedViaAffinity.averageAffinity >= originalViaAffinity.averageAffinity - 0.08 &&
+          loopErasedViaAffinity.minimumAffinity >= originalViaAffinity.minimumAffinity - 0.15
+        );
+        if (!pathStartHeadingCompatible || !pathEndHeadingCompatible || !loopErasurePreservesViaIntent) {
+          const code = !pathStartHeadingCompatible || !pathEndHeadingCompatible
+            ? 'PATH_LOOP_ERASURE_PORTAL_HEADING_DEGRADED'
+            : 'PATH_LOOP_ERASURE_VIA_INTENT_DEGRADED';
+          rejectedGeometryAttempts.push(Object.freeze({
+            gradePenaltyExponent,
+            turnCostWeight,
+            maximumSimplificationNodeSpan: null,
+            expandedNodes: search.expandedNodes,
+            rawPathNodeCount: originalPathIndices.length,
+            simplifiedPointCount: null,
+            code,
+            message: 'Removing a repeated grid-node loop would violate portal-heading or geographic via-intent constraints.',
+            details: Object.freeze({
+              originalPathNodeCount: originalPathIndices.length,
+              loopErasedPathNodeCount: pathIndices.length,
+              loopErasedNodeCount,
+              originalViaAffinity,
+              loopErasedViaAffinity,
+              pathStartHeadingCompatible,
+              pathEndHeadingCompatible
+            })
+          }));
+          continue;
+        }
+
+        const pathSearch = Object.freeze({
+          ...search,
+          indices: pathIndices,
+          originalPathNodeCount: originalPathIndices.length,
+          loopErasedNodeCount
+        });
+        const preLoopErasurePath = originalPathIndices.map(index => ({
           x: nodeX(data, nodeColumn(data, index)),
           z: nodeZ(data, nodeRow(data, index))
         }));
+        const rawPath = pathIndices.map(index => ({
+          x: nodeX(data, nodeColumn(data, index)),
+          z: nodeZ(data, nodeRow(data, index))
+        }));
+        const rawPathAudit = loopErasedNodeCount > 0 || diagnoseSelfIntersections
+          ? measureWorldRouteSelfIntersections(rawPath, {
+              cellSizeMeters: 250,
+              closedLoop: false,
+              maximumExamples: 3
+            })
+          : null;
+        if (rawPathAudit?.conflictCount > 0) {
+          rejectedGeometryAttempts.push(Object.freeze({
+            gradePenaltyExponent,
+            turnCostWeight,
+            maximumSimplificationNodeSpan: null,
+            expandedNodes: search.expandedNodes,
+            rawPathNodeCount: rawPath.length,
+            simplifiedPointCount: null,
+            code: 'RAW_PATH_SELF_INTERSECTION',
+            message: 'The loop-erased A* path still contains a non-adjacent self-intersection or touch.',
+            details: Object.freeze({ rawPathAudit, loopErasedNodeCount })
+          }));
+          continue;
+        }
+        const loopErasureDiagnostics = Object.freeze({
+          originalNodeCount: originalPathIndices.length,
+          outputNodeCount: pathIndices.length,
+          removedNodeCount: loopErasedNodeCount,
+          originalViaAffinity,
+          outputViaAffinity: loopErasedViaAffinity,
+          startHeadingCompatible: pathStartHeadingCompatible,
+          endHeadingCompatible: pathEndHeadingCompatible
+        });
 
         for (const shortcutNodeSpan of SIMPLIFICATION_NODE_SPANS) {
           // Widen only after a tighter validated spine cannot fit the required
           // curvature transitions. LOS, vertical grade and via-intent checks remain active.
           const simplifiedPath = simplifyPath(
-            data, search.indices, coreIndex,
+            data, pathSearch.indices, coreIndex,
             normalizedStartTangent, normalizedEndTangent, avoidanceIndex, shortcutNodeSpan, viaContext
           );
 
@@ -1366,7 +1484,7 @@ export class WorldRouteSearch {
 
             // Re-sample the fitted curve at profile density before vertical engineering.
             const sampled = samplePolyline(data, geometry.points, coreIndex, profileSampleSpacingMeters);
-            const searchedViaAffinity = measureViaIntentPathAffinity(data, search.indices, viaContext);
+            const searchedViaAffinity = measureViaIntentPathAffinity(data, pathSearch.indices, viaContext);
             const fittedViaAffinity = measureViaIntentPolylineAffinity(
               data, geometry.points, viaContext, profileSampleSpacingMeters
             );
@@ -1401,8 +1519,24 @@ export class WorldRouteSearch {
               maximumExceptionalGradeDistanceMeters: data.config.maximumExceptionalGradeDistanceMeters,
               maximumVerticalDeviationMeters: data.config.maximumVerticalDeviationMeters
             });
+            const fittedPathAudit = diagnoseSelfIntersections
+              ? measureWorldRouteSelfIntersections(geometry.points, {
+                  cellSizeMeters: 250,
+                  closedLoop: false,
+                  maximumExamples: 3
+                })
+              : null;
+            if (fittedPathAudit?.conflictCount > 0) {
+              throw new WorldRoutePlanningError(
+                'FITTED_PATH_SELF_INTERSECTION',
+                'Clothoid fitting introduced a non-adjacent self-intersection or touch.',
+                { fittedPathAudit, loopErasureDiagnostics }
+              );
+            }
             selected = {
-              search,
+              search: pathSearch,
+              preLoopErasurePath,
+              loopErasureDiagnostics,
               rawPath,
               simplifiedPath,
               simplifiedPointCount: simplifiedPath.length,
@@ -1455,14 +1589,23 @@ export class WorldRouteSearch {
           attemptDiagnostics: JSON.stringify(attemptDiagnostics)
         });
     }
-    const { search, rawPath, simplifiedPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent, turnCostWeight } = selected;
+    const { search, preLoopErasurePath, loopErasureDiagnostics, rawPath, simplifiedPath, simplifiedPointCount, maximumSimplificationSpanMeters, geometry, sampled, aligned, searchedViaAffinity, fittedViaAffinity, gradePenaltyExponent, turnCostWeight } = selected;
     // Diagnostic-only stage audits identify whether a self-crossing originates
     // in the grid path, shortcut simplification, or curvature fitting.
     const pathStageSelfIntersections = diagnoseSelfIntersections
       ? Object.freeze({
-          raw: measureWorldRouteSelfIntersections(rawPath, { cellSizeMeters: 250, maximumExamples: 3 }),
-          simplified: measureWorldRouteSelfIntersections(simplifiedPath, { cellSizeMeters: 250, maximumExamples: 3 }),
-          fitted: measureWorldRouteSelfIntersections(geometry.points, { cellSizeMeters: 250, maximumExamples: 3 })
+          preLoopErasure: measureWorldRouteSelfIntersections(preLoopErasurePath, {
+            cellSizeMeters: 250, closedLoop: false, maximumExamples: 3
+          }),
+          raw: measureWorldRouteSelfIntersections(rawPath, {
+            cellSizeMeters: 250, closedLoop: false, maximumExamples: 3
+          }),
+          simplified: measureWorldRouteSelfIntersections(simplifiedPath, {
+            cellSizeMeters: 250, closedLoop: false, maximumExamples: 3
+          }),
+          fitted: measureWorldRouteSelfIntersections(geometry.points, {
+            cellSizeMeters: 250, closedLoop: false, maximumExamples: 3
+          })
         })
       : null;
     return Object.freeze({
@@ -1492,7 +1635,10 @@ export class WorldRouteSearch {
         totalExpandedNodes,
         gradePenaltyExponent,
         maximumSimplificationSpanMeters,
+        originalPathNodeCount: search.originalPathNodeCount,
         rawPathNodeCount: rawPath.length,
+        loopErasedNodeCount: search.loopErasedNodeCount,
+        loopErasure: loopErasureDiagnostics,
         simplifiedPointCount,
         curvatureFitPointCount: geometry.points.length,
         smoothedCornerCount: geometry.smoothedCornerCount,
