@@ -568,8 +568,9 @@ export class EnvironmentScenery {
   setRouteSession(session = null) {
     this.routeSession = session;
     const activeAhead = Number(session?.config?.activeAheadMeters) || 0;
-    // A recycled instance must travel beyond the entire active window before
-    // it can return to view. The extra two prop intervals prevent edge popping.
+    // Keep the ring slightly longer than the active forward frame window. Once
+    // a slot passes behind the camera, its next generation is placed at the
+    // far edge of that window rather than reappearing beside the player.
     this.ringLength = Math.max(
       this.baseRingLength,
       activeAhead + (Number(session?.config?.frameOverlapMeters) || 64)
