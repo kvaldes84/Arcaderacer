@@ -473,3 +473,12 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Track reset now records current provider revisions after it has already reset scenery and forced segment geometry rebuilds, avoiding a redundant full scenery realignment during mode/heat reset.
 - Source validation and the full Node regression suite passed on the immediately preceding implementation commits. The latest Playwright browser smoke is being rerun after the negative-station fix.
 - No production deployment or Cloudflare change.
+
+
+## Browser regression result — 2026-12-29
+
+- Playwright real-browser smoke completed successfully on commit `789ce45b9ff168be9c0b34be88ab60528c22a2e3`.
+- That smoke covered Cup route-session startup, Endless environment rotation and seeded route activation, Bump & Jump's separate Forest mountain provider, and the existing mobile title layout checks.
+- The run before that exposed the negative Cup grid station incompatibility; the clamp-to-origin fix removed that failure.
+- Follow-up compatibility changes for negative position/environment lookups passed source validation and `npm test`; their latest browser run is still in progress.
+- Hands-on preview driving and subjective road-quality acceptance are still outstanding; Playwright is a functional smoke gate, not a substitute for that review.
