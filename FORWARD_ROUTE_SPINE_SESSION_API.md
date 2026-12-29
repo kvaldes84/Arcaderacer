@@ -81,7 +81,7 @@ session.dispose();
 | `sampleRoadPoint(s,d,h,out)` | Apply the frame contract `P + N*d + U*h`. |
 | `sampleRoadSurface(s,d,out)` | Apply the shared cross-section profile and return position plus surface orientation/slope data needed by vehicle and geometry consumers. |
 | `getPatternAt(s,out)` | Return the active pattern ID/family, pattern-local progress and relevant environment/profile IDs. Must not expose a growing sequence array. |
-| `getEnvironmentAt(s)` | Resolve the explicit session environment schedule at station `s`. |
+| `getEnvironmentAt(s)` | Return the canonical numeric environment index at station `s`, preserving the existing route-provider interface. |
 | `advanceWindow(playerStation)` | Maintain the configured behind/ahead range, advance generation and release obsolete samples/chunks/frame data. Generator boundary state is retained. |
 | `dispose()` | Idempotently release owned buffers and references. Sampling after disposal must fail clearly. |
 
@@ -308,6 +308,10 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - The initial test pass exposed a compatibility constraint: the existing road-pattern test deliberately samples the full first 18 km after generation. The default ring was increased from 4,096 to 8,192 samples (32.8 km at the current 4 m generator step) so existing diagnostics remain valid while long Endless runs still have fixed memory. Small configured rings remain available for focused bounded-memory tests.
 - Current stage is still **session foundation only**. Game/Track/traffic/camera/terrain consumers have not yet been migrated to explicit session injection; do not claim live gameplay is using the new session yet.
 
+
+### Environment identity helper
+
+`getEnvironmentIdAt(s)` returns the stable string ID (coast/desert/forest/city/snow); `getEnvironmentAt(s)` returns the corresponding canonical numeric index for existing consumers.
 
 ## 11. Cup and Endless lifecycle integration — initial migration
 
