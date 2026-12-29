@@ -891,18 +891,14 @@ export class Track {
 
   updateHorizonAnchor(distance) {
     const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
-    // Distant silhouettes use attenuated translation and heading parallax.
-    // They follow broad geographic turns without inheriting road pitch/bank or
-    // moving vertically like roadside objects on every hill.
-    const HORIZON_TRANSLATION_PARALLAX = 0.14;
-    const HORIZON_HEADING_PARALLAX = 0.38;
+    // The horizon is a camera-relative distant backdrop, not finite roadside
+    // geometry. Keep its authored depth bands at a constant offset from the
+    // moving route frame so the player can never drive through or past them.
+    // Follow route heading fully for geographic turns, but damp vertical motion
+    // so road crests and banking do not make the skyline bounce with the car.
     const HORIZON_ELEVATION_PARALLAX = 0.08;
-    this.horizon.position.set(
-      frame.x * HORIZON_TRANSLATION_PARALLAX,
-      frame.y * HORIZON_ELEVATION_PARALLAX,
-      frame.z * HORIZON_TRANSLATION_PARALLAX
-    );
-    const heading = Math.atan2(frame.tangentX, frame.tangentZ) * HORIZON_HEADING_PARALLAX;
+    this.horizon.position.set(frame.x, frame.y * HORIZON_ELEVATION_PARALLAX, frame.z);
+    const heading = Math.atan2(frame.tangentX, frame.tangentZ);
     this.horizon.quaternion.setFromAxisAngle(this.frameUp.set(0, 1, 0), heading);
   }
 
