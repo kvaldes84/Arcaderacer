@@ -190,10 +190,27 @@ export class RoadRouteSession {
       environmentSpan: Number.isFinite(environmentSpan) ? environmentSpan : ROAD_PATTERN_ENVIRONMENT_SPAN,
       transitionDistance: this.config.transitionDistance,
       experienceProfiles: this.experienceProfiles,
+      experienceProfileAt: (environmentIndex, segmentIndex) => this.getExperienceProfileAtSegment(environmentIndex, segmentIndex),
       routeIntentAt: station => this.getRoadRouteIntentAt(station),
       maxRetainedSamples: this.config.maxRetainedSamples,
       maxRetainedPatterns: this.config.maxRetainedPatterns
     });
+  }
+
+
+  getExperienceProfileAtSegment(environmentIndex, segmentIndex) {
+    const schedule = this.config.environmentSchedule;
+    if (!Number.isInteger(segmentIndex)) {
+      return this.experienceProfiles[ROAD_ENVIRONMENT_ORDER[environmentIndex]];
+    }
+    const index = this.config.repeatEnvironmentSchedule
+      ? ((segmentIndex % schedule.length) + schedule.length) % schedule.length
+      : Math.max(0, Math.min(schedule.length - 1, segmentIndex));
+    const entry = schedule[index];
+    if (!entry || ENVIRONMENT_INDEX.get(entry.environmentId) !== environmentIndex) {
+      return this.experienceProfiles[ROAD_ENVIRONMENT_ORDER[environmentIndex]];
+    }
+    return entry.experienceProfileId ?? ROAD_ENVIRONMENT_EXPERIENCES[entry.environmentId];
   }
 
   assertActive() {
