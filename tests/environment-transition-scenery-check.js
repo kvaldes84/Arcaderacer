@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
+import { CONFIG } from '../src/config.js';
 
 const scene = new THREE.Scene();
 const horizon = new THREE.Group();
