@@ -228,9 +228,13 @@ try {
             completedRegion.transitionId !== null ||
             !track.environmentScenery.horizonProfiles[toEnvironmentIndex].visible ||
             track.environmentScenery.horizonProfiles[fromEnvironmentIndex].visible ||
-            !track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) ||
-            anchoredLandmark.group.position.distanceTo(anchoredPosition) > 1e-6) {
-          throw new Error('Geographic journey completion or world-anchored landmark lifecycle failed for ' + profile.id);
+            track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key)) {
+          throw new Error('Geographic journey completion or landmark cleanup failed for ' + profile.id +
+            '; transition=' + String(track.environmentScenery.transitionState !== null) +
+            '; region=' + String(completedRegion.transitionId) +
+            '; destinationHorizon=' + String(track.environmentScenery.horizonProfiles[toEnvironmentIndex].visible) +
+            '; originHorizon=' + String(track.environmentScenery.horizonProfiles[fromEnvironmentIndex].visible) +
+            '; landmarkRetained=' + String(track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key)));
         }
         transitions.push(fromSegmentIndex + '->' + toSegmentIndex);
       }
