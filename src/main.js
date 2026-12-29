@@ -185,9 +185,38 @@ async function boot() {
         const index = { coast: 0, desert: 1, forest: 2, city: 3, snow: 4 }[environmentId];
         const scenery = game.track.environmentScenery;
         const region = game.routeSession.getGeographicRegionAt(station, {});
+        let coastWaterClearance = null;
+        if (environmentId === 'coast') {
+          const anchor = scenery.coastline.worldAnchor;
+          const positions = scenery.coastline.ocean.geometry.getAttribute('position');
+          const profile = game.routeSession.config.crossSectionProfile;
+          let minWaterStation = Infinity;
+          let maxWaterStation = -Infinity;
+          let maxWaterY = -Infinity;
+          for (let vertex = 0; vertex < positions.count; vertex++) {
+            const x = positions.getX(vertex), y = positions.getY(vertex), z = positions.getZ(vertex);
+            const along = (x - anchor.x) * anchor.tangentX + (z - anchor.z) * anchor.tangentZ;
+            const waterStation = anchor.station + along;
+            minWaterStation = Math.min(minWaterStation, waterStation);
+            maxWaterStation = Math.max(maxWaterStation, waterStation);
+            maxWaterY = Math.max(maxWaterY, y);
+          }
+          let minRoadBottomY = Infinity;
+          const sampleStep = Math.max(4, game.routeSession.config.sampleStepMeters);
+          for (let sampleStation = Math.max(0, minWaterStation);
+            sampleStation <= maxWaterStation; sampleStation += sampleStep) {
+            const edge = game.routeSession.sampleRoadSurface(
+              sampleStation, -profile.roadWidth / 2, {}
+            );
+            const roadBottomY = edge.y - edge.upY * profile.surfaceThickness / 2;
+            minRoadBottomY = Math.min(minRoadBottomY, roadBottomY);
+          }
+          coastWaterClearance = minRoadBottomY - maxWaterY;
+        }
         return {
           environmentId,
           affinity: region.compositionAffinity?.[environmentId] ?? 0,
+          coastWaterClearance,
           horizonVisible: scenery.horizonProfiles[index]?.visible ?? false,
           horizonChildCount: scenery.horizonProfiles[index]?.children?.length ?? 0,
           themeIndex: game.track.theme,
