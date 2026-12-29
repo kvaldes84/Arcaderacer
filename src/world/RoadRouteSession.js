@@ -607,7 +607,7 @@ export class RoadRouteSession {
       boundaryEnvelope = Math.min(boundaryEnvelope,
         smoothstep(Math.abs(normalizedStation - field.boundaryStation) / halfTransition));
     }
-    field.heightOffset *= boundaryEnvelope;
+    field.heightOffset = boundaryEnvelope <= 1e-8 ? 0 : field.heightOffset * boundaryEnvelope;
     field.terrainBoundaryEnvelope = boundaryEnvelope;
     return field;
   }
