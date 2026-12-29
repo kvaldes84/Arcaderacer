@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.js';
+import * as THREE from '../../vendor/three.module.js';
 import { ROAD_ENVIRONMENT_ORDER } from '../road/RoadPatternCatalog.js';
 import { ROAD_RELATIVE_TERRAIN_PROFILES } from './RoadRelativeFieldSampler.js';
 
