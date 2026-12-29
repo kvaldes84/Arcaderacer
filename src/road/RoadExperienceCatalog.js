@@ -20,7 +20,7 @@ const phase = (id, start, end, weights) => Object.freeze({
   id, start, end, weights: Object.freeze(weights)
 });
 
-export const ROAD_EXPERIENCE_PROFILES = Object.freeze({
+const ROAD_EXPERIENCE_PROFILE_BASE = Object.freeze({
   'forest-mountain-pass-v1': Object.freeze({
     id: 'forest-mountain-pass-v1',
     environment: 'forest',
@@ -79,13 +79,6 @@ export const ROAD_EXPERIENCE_PROFILES = Object.freeze({
   })
 });
 
-export const ROAD_EXPERIENCE_PROFILES = Object.freeze({
-  ...ROAD_EXPERIENCE_PROFILES,
-  'forest-uphill': createForestDirectionProfile('forest-uphill', 'uphill'),
-  'forest-downhill': createForestDirectionProfile('forest-downhill', 'downhill')
-});
-
-
 const forestDirectionalWeights = (direction) => {
   const ascending = direction === 'uphill';
   const weights = {};
@@ -121,6 +114,12 @@ const createForestDirectionProfile = (id, direction) => Object.freeze({
     phase('forest-sustained-' + direction, 520, 3650, forestDirectionalWeights(direction)),
     phase('forest-' + direction + '-recovery', 3650, ROAD_PATTERN_ENVIRONMENT_SPAN, zeroForestWeights)
   ])
+});
+
+export const ROAD_EXPERIENCE_PROFILES = Object.freeze({
+  ...ROAD_EXPERIENCE_PROFILE_BASE,
+  'forest-uphill': createForestDirectionProfile('forest-uphill', 'uphill'),
+  'forest-downhill': createForestDirectionProfile('forest-downhill', 'downhill')
 });
 
 export const ROAD_ENVIRONMENT_EXPERIENCES = Object.freeze({
