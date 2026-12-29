@@ -34,8 +34,8 @@ assert.deepEqual(ENVIRONMENT_DEFINITIONS.map(environment => environment.id),
   'scenery registry order and IDs match the active game environment configuration');
 assert.equal(scenery.environments.length, 5);
 assert.equal(scenery.horizonProfiles.length, 5);
-assert.equal(scenery.props.length, 240, 'scenery uses a fixed-size recycled prop pool');
-assert.equal(scenery.ringLength, 240 * 19, 'the scenery recycle ring preserves uniform prop spacing');
+assert.equal(scenery.props.length, 192, 'scenery uses a fixed-size recycled prop pool');
+assert.equal(scenery.ringLength, 192 * 19, 'the scenery recycle ring preserves uniform prop spacing');
 assert.ok(scenery.ringLength >= 3600 + 600 + 200,
   'the scenery recycle ring exceeds the complete route visibility window');
 
@@ -52,7 +52,7 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
   assert.deepEqual(environment.archetypes.map(item => item.id), expectedArchetypes[environmentIndex]);
   assert.equal(environment.archetypes.length, environmentIndex === 3 ? 1 : 3);
   for (const item of environment.archetypes) {
-    assert.equal(item.mesh.count, 240, 'each archetype uses a fixed-size instanced pool');
+    assert.equal(item.mesh.count, 192, 'each archetype uses a fixed-size instanced pool');
     assert.ok(item.geometry.attributes.position.count > 0, item.id + ' has renderable geometry');
     assert.ok(item.geometry.boundingBox.min.y >= -0.15, item.id + ' does not sink materially below the ground plane');
     const halfWidth = Math.max(Math.abs(item.geometry.boundingBox.min.x), Math.abs(item.geometry.boundingBox.max.x));
@@ -185,11 +185,11 @@ scenery.setEnvironment(3, 0);
 assert.equal(scenery.forestComposition.group.visible, false,
   'layered forest geometry is hidden immediately when leaving the Forest environment');
 const city = scenery.environments[3];
-assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 432,
+assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 384,
   'compact family meshes render exactly one active instance per building without hidden duplicates');
 assert.ok(city.cityBlocks.familyMeshes.every(family => family.mesh.count > 0),
   'each architectural family has active instances in the city');
-assert.equal(city.cityBlocks.sidewalks.count, 432, 'both city streets have continuous instanced sidewalk strips');
+assert.equal(city.cityBlocks.sidewalks.count, 384, 'both city streets have continuous instanced sidewalk strips');
 assert.equal(city.group.visible, true, 'city building layer is visible with the city environment');
 const cityHorizon = scenery.horizonProfiles[3].children[0];
 const cityBuildingMatrix = new THREE.Matrix4();
@@ -379,7 +379,7 @@ assert.ok(Math.abs(alignmentAfter.elements[12] - alignmentBefore.elements[12] - 
 
 const initialZ = scenery.props[0].z;
 scenery.update(initialZ + 101, scenery.activeIndex);
-assert.equal(scenery.props[0].z - scenery.props[239].z, 19,
+assert.equal(scenery.props[0].z - scenery.props[191].z, 19,
   'recycled first prop remains evenly spaced after the final prop');
 assert.equal(scenery.nextPropIndex, 1,
   'scenery recycling advances its cursor only after a prop expires');
