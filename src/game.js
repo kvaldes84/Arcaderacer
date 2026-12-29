@@ -1270,13 +1270,14 @@ export class Game {
   }
 
   startEndless() {
-    // Endless starts at a seeded environment in the fixed five-segment cycle. The
+    // Endless starts at a seeded environment in the fixed six-segment cycle. The
     // journey then follows the same directed cycle without random mid-run swaps.
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
     const journeyCycle = [
       { environmentId: 'city' },
       { environmentId: 'coast' },
+      { environmentId: 'desert' },
       { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
       { environmentId: 'snow' },
       { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
