@@ -320,6 +320,14 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - Endless creates an explicit five-environment repeating schedule using the established three-mile environment span and 640 m pattern-profile transition.
 - Game owns and disposes the session on heat replacement, mode switch, Bump & Jump entry and return to title.
 - Game advances the rolling frame window as the player progresses and installs each replacement table into the shared frame sampler before road/vehicle/camera consumers update.
-- Existing `roadX`/`roadY` consumers and the chase camera temporarily resolve the Game-owned session through the narrow `RoadPatternPath` compatibility seam. This is transitional; direct consumer injection remains a later migration.
+- The chase camera receives the Game-owned session directly and samples its frame table without consulting global route state. Existing `roadX`/`roadY` consumers (including Track and traffic paths) still resolve the same session through the narrow `RoadPatternPath` compatibility seam. This is transitional; remaining direct consumer injection is a later migration.
 - Bump & Jump clears the session and frame table before activating its independent road path. No Bump & Jump route logic was redirected.
 - Actual gameplay preview acceptance has not yet been performed. CI browser smoke is not a substitute for road-feel and long-session preview testing.
+
+
+## 12. Direct chase-camera injection
+
+- `ChaseCamera` now accepts a `RoadRouteSession` through `setRouteSession()`.
+- Cup/Endless chase-camera frame sampling and Forest experience identity resolve directly from the injected session.
+- Bump & Jump continues through its dedicated legacy-frame branch with no Cup/Endless session attached.
+- The compatibility path remains for other existing route consumers; it is not yet removed.
