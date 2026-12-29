@@ -657,6 +657,25 @@ try {
     'adjacent road tile edges meet without visible gaps through the turn');
   assert.equal(roadSeams.hiddenRoadTiles.length, 0,
     'no road tile is hidden during an Endless geographic transition');
+  const environmentEntries = ['desert', 'forest', 'snow'].map(environmentId =>
+    routeSchedule.find(entry => entry.environmentId === environmentId)
+  );
+  assert.ok(environmentEntries.every(Boolean),
+    'the Endless route schedule must include Desert, Forest and Snow');
+  for (const entry of environmentEntries.sort((a, b) => a.startStation - b.startStation)) {
+    const station = entry.startStation + (entry.endStation - entry.startStation) / 2;
+    const environmentProbe = await page.evaluate(value =>
+      window.__arcaderacerTest.probeEnvironmentAt(value), station);
+    assert.equal(environmentProbe.environmentId, entry.environmentId);
+    assert.ok(environmentProbe.affinity > 0.99,
+      entry.environmentId + ' core should own its full geographic composition affinity');
+    assert.equal(environmentProbe.horizonVisible, true,
+      entry.environmentId + ' must display its authored horizon and sky scene');
+    assert.equal(environmentProbe.terrainVisible, true,
+      entry.environmentId + ' must render the shared road-relative land surface');
+    assert.equal(environmentProbe.compositionVisible, true,
+      entry.environmentId + ' must activate its dedicated ground and roadside composition');
+  }
   await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
   // Exercise Bump & Jump at a desktop resolution with the Forest selected.
   // This makes the heaviest gameplay mode the integration check for the denser canopy.
