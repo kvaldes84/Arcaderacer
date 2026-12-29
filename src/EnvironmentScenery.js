@@ -751,6 +751,30 @@ export class EnvironmentScenery {
     if (![center.x, center.y, center.z, dx, dz, length].every(Number.isFinite) || length < 1e-6) {
       return null;
     }
+    // Keep one fixed sea plane for this Coast journey, but derive its height
+    // from the lowest road elevation across the complete visible Coast corridor.
+    // This prevents a later downhill section from passing below the anchored sea.
+    const transitionDistance = Number(session.config.transitionDistance) || 0;
+    const coastStart = cycleOffset + Math.max(0, entry.startStation - transitionDistance);
+    const coastSpan = Number.isFinite(entry.endStation)
+      ? entry.endStation - entry.startStation
+      : Math.max(session.config.activeAheadMeters,
+        3 * CONFIG.GAME.GAME_UNITS_PER_MILE);
+    const coastEnd = cycleOffset + entry.startStation + coastSpan + transitionDistance;
+    const sampleStep = Math.max(4, Number(session.config.sampleStepMeters) || 4);
+    let minimumRoadY = Infinity;
+    let maximumGrade = 0;
+    for (let sampleStation = coastStart; sampleStation <= coastEnd; sampleStation += sampleStep) {
+      const roadPoint = samplePosition(sampleStation);
+      minimumRoadY = Math.min(minimumRoadY, roadPoint.y);
+      if (typeof session.sampleGrade === 'function') {
+        maximumGrade = Math.max(maximumGrade, Math.abs(session.sampleGrade(sampleStation)));
+      }
+    }
+    if (!Number.isFinite(minimumRoadY)) return null;
+    const waterClearance = CONFIG.ROAD.SURFACE_THICKNESS +
+      maximumGrade * CONFIG.ROAD.BARRIER_CENTER + 0.05;
+    const waterY = Math.min(COAST_SEA_LEVEL, minimumRoadY - waterClearance);
     const tangentX = dx / length;
     const tangentZ = dz / length;
     return {
@@ -759,6 +783,7 @@ export class EnvironmentScenery {
       x: center.x,
       y: center.y,
       z: center.z,
+      waterY,
       tangentX,
       tangentZ,
       lateralX: tangentZ,
@@ -933,6 +958,7 @@ export class EnvironmentScenery {
     const oldOcean = coast.ocean.geometry;
     const waterHeightCache = new Map();
     const coastWaterHeightAt = (roadY, lateralT, station, oceanEdgeRoadY = roadY) => {
+      if (Number.isFinite(anchor?.waterY)) return anchor.waterY;
       const key = Math.round(station * 1000);
       if (!waterHeightCache.has(key)) {
         waterHeightCache.set(key, this.getCoastWaterElevation(oceanEdgeRoadY, station));
