@@ -408,6 +408,46 @@ assert.deepEqual(
   'directional Forest profile selection remains deterministic for a fixed route schedule'
 );
 repeatedDirectionalSession.dispose();
+
+const baseJourneyCycle = [
+  { environmentId: 'city' },
+  { environmentId: 'coast' },
+  { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
+  { environmentId: 'snow' },
+  { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
+];
+for (let startIndex = 0; startIndex < baseJourneyCycle.length; startIndex++) {
+  const rotated = baseJourneyCycle.map((_, offset) =>
+    baseJourneyCycle[(startIndex + offset) % baseJourneyCycle.length]
+  ).map((entry, index) => ({
+    startStation: index * directionalSpan,
+    endStation: (index + 1) * directionalSpan,
+    ...entry
+  }));
+  const rotatedSession = new RoadRouteSession({
+    mode: 'ENDLESS',
+    seed: 0xC1C1E + startIndex,
+    environmentSchedule: rotated,
+    repeatEnvironmentSchedule: true,
+    transitionDistance: 1207,
+    activeBehindMeters: 600,
+    activeAheadMeters: 3600,
+    frameOverlapMeters: 64,
+    maxRetainedSamples: 8192,
+    crossSectionProfile: getRoadCrossSectionProfile()
+  });
+  assert.equal(rotatedSession.getEnvironmentIdAt(0), rotated[0].environmentId,
+    'Endless accepts each valid starting environment in the directed cycle');
+  for (let segmentIndex = 0; segmentIndex < rotated.length; segmentIndex++) {
+    const entry = rotated[segmentIndex];
+    if (entry.environmentId === 'forest') {
+      assert.equal(rotatedSession.getExperienceProfileAtSegment(2, segmentIndex),
+        entry.experienceProfileId,
+        'Forest uphill/downhill identity survives every valid cycle rotation');
+    }
+  }
+  rotatedSession.dispose();
+}
 directionalSession.dispose();
 
 first.dispose();
