@@ -388,8 +388,9 @@ export class SnowComposition {
       const key = layer.key;
       const weights = profile[key];
       const density = profile[key + 'Density'];
+      const environmentWeight = THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1, 0, 1);
       const cluster = .62 + .52 * (Math.sin((slot.z + side * 83) * .008 + layer.seed * .0001) + 1) * .5;
-      const active = hash(randomSeed + 11) < density * cluster;
+      const active = hash(randomSeed + 11) < density * cluster * environmentWeight;
       const variantIndex = this.choose(weights, hash(randomSeed + 23));
       const variant = layer.variants[variantIndex];
       const baseSize = layer.size[0] + hash(randomSeed + 37) * (layer.size[1] - layer.size[0]);
@@ -490,7 +491,7 @@ export class SnowComposition {
 
   placeLakeSlot(slot) {
     const profile = this.getCompositionProfile(slot.z);
-    const density = THREE.MathUtils.clamp(profile.lakeDensity, 0, 1);
+    const density = THREE.MathUtils.clamp(profile.lakeDensity * (this.environmentWeightAt?.(slot.z) ?? 1), 0, 1);
     const seed = slot.slot * 1877 + slot.generation * 7919 + 0x5a71d;
     const cycle = Math.floor(Math.max(0, slot.z - this.origin) / (PROFILE_LENGTH * SNOW_COMPOSITION_PROFILES.length));
     const side = hash(cycle * 104729 + 0x4a17) < .5 ? -1 : 1;
@@ -568,7 +569,8 @@ export class SnowComposition {
   placeBankSlot(slot) {
     const profile = this.getCompositionProfile(slot.z);
     const seed = slot.slot * 3253 + slot.generation * 7919 + 0x6b19;
-    const active = hash(seed + 7) < profile.bankDensity *
+    const environmentWeight = THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1, 0, 1);
+    const active = hash(seed + 7) < profile.bankDensity * environmentWeight *
       (.92 + .08 * Math.sin(slot.z * .006 + slot.slot * .17));
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex ? 1 : -1;
