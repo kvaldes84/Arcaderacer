@@ -65,6 +65,10 @@ assert.equal(scenery.desertComposition.environmentWeightAt(0), 0,
   'Desert objects remain hidden at stations that still belong to Coast');
 assert.equal(scenery.desertComposition.environmentWeightAt(400), 1,
   'Desert objects are pre-filtered at their own future route stations');
+assert.equal(scenery.forestComposition.environmentWeightAt(0), 0,
+  'Forest objects do not bleed into Coast stations');
+assert.equal(scenery.snowComposition.environmentWeightAt(0), 0,
+  'Snow objects do not bleed into Coast stations');
 assert.equal(scenery.ringLength, 3664,
   'route scenery allocates a ring just beyond its configured forward visibility window');
 scenery.reset(0, 0);
