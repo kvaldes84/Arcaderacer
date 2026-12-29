@@ -492,3 +492,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Preserved the existing Endless three-mile environment schedule and 640 m transition width in terrain-field blending.
 - Added regression tests for deterministic field samples, road-corridor height continuity, distinct environment signatures and smooth environment-boundary transitions.
 - Terrain mesh/chunk integration and scenery/weather consumer migration have not started. No Bump & Jump terrain code was changed.
+
+
+## Bounded road-relative terrain geometry — 2026-12-29
+
+- Added `src/world/RoadRelativeTerrain.js` to generate two-sided per-segment terrain geometry from the session's shared road surface and `(s,d)) terrain fields.
+- Integrated route-session terrain into Track for Cup/Endless. Terrain uses the same road-edge cross-section, frame normals and environment blend as road sampling.
+- Track recycles terrain geometry with its existing segment ring; rolling frame window replacement does not rebuild terrain meshes.
+- Session disposal clears Track's route-session dependency; Bump & Jump continues using the original `ForestTerrain` generator and mountain path.
+- Added `tests/road-relative-terrain-check.js` to the full `npm test) suite for deterministic geometry, normals/indices, road-edge alignment, distinct environment signatures and seamless adjacent segment boundaries.
+- New terrain geometry is implemented but still needs real preview visual/performance acceptance. Scenery ecology density and weather have not yet been connected to field samples.
