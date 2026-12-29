@@ -1081,11 +1081,12 @@ export class EnvironmentScenery {
       }
     }
     for (let index = 0; index < this.environments.length; index++) {
+      const id = ENVIRONMENT_DEFINITIONS[index].id;
       // All route-relative prop pools remain resident; each instance is
       // assigned to the geographic region at its own route station.
       this.environments[index].group.visible = true;
-      // Overlapping geographic regions keep their distant silhouettes resident together;
-      // this is a spatially weighted horizon composition, not an environment-card fade.
+      // Overlapping geographic regions keep only the active journey's weighted
+      // silhouettes resident; third-environment affinities are filtered upstream.
       this.horizonProfiles[index].visible = Math.max(0, affinity[id] || 0) >= 0.28;
       for (const entry of this.environments[index].archetypes) {
         entry.mesh.visible = (index === 0 && active('coast')) ||
