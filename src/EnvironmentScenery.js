@@ -1067,19 +1067,9 @@ export class EnvironmentScenery {
 
   applyGeographicRegionVisibility(distance = this.distance, weatherMotion = null) {
     if (!this.routeSession?.getGeographicRegionAt) return null;
-    const region = this.routeSession.getGeographicRegionAt(distance, {});
+    const region = this.routeSession.getGeographicRegionAt(distance, this.geographicRegionScratch);
     const affinity = region.environmentAffinity || {};
     const active = id => (affinity[id] || 0) > 0.04;
-    let dominantIndex = this.activeIndex;
-    let dominantWeight = -1;
-    for (let index = 0; index < this.environments.length; index++) {
-      const id = ENVIRONMENT_DEFINITIONS[index].id;
-      const weight = Math.max(0, affinity[id] || 0);
-      if (weight > dominantWeight) {
-        dominantWeight = weight;
-        dominantIndex = index;
-      }
-    }
     for (let index = 0; index < this.environments.length; index++) {
       const id = ENVIRONMENT_DEFINITIONS[index].id;
       // All route-relative prop pools remain resident; each instance is
