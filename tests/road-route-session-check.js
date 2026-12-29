@@ -54,6 +54,8 @@ assert.equal(first.seed, cupConfig.seed >>> 0, 'route sessions expose their norm
 first.ensureRange(0, 1800);
 assert.equal(first.sampleFrame(-18).distance, 0,
   'route session preserves the shared frame sampler clamp for negative grid stations');
+assert.equal(first.getEnvironmentAt(-18), first.getEnvironmentAt(0),
+  'environment lookup clamps negative grid stations to the route origin');
 assert.deepEqual(first.samplePosition(-18), first.samplePosition(0),
   'route position sampling also clamps negative grid stations to the route origin');
 assert.equal(first.getSequence()[0]?.id, 'straight', 'route session preserves the designed opening road pattern');
