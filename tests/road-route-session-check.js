@@ -216,6 +216,35 @@ assert.equal(blendEnd.blend, 1, 'environment terrain transition completes at its
 const geographicRegion = endless.getGeographicRegionAt(span);
 assert.ok(geographicRegion.regionId && geographicRegion.transitionId === 'coast-to-desert',
   'the route exposes an authored geographic region at the environment boundary');
+
+for (const [fromId, toId, boundaryStation] of [
+  ['coast', 'desert', span],
+  ['desert', 'forest', span * 2],
+  ['forest', 'city', span * 3],
+  ['city', 'snow', span * 4],
+  ['snow', 'coast', span * 5]
+]) {
+  const journeyProfile = getGeographicTransitionProfile(fromId, toId);
+  const half = journeyProfile.lengthMeters / 2;
+  for (const fraction of [0.18, 0.38, 0.58, 0.78, 0.92]) {
+    const region = endless.getGeographicRegionAt(
+      boundaryStation - half + journeyProfile.lengthMeters * fraction
+    );
+    assert.ok(Object.keys(region.environmentAffinity).every(id => id === fromId || id === toId),
+      'geographic region affinity cannot activate a third environment during ' + fromId + ' -> ' + toId);
+  }
+}
+const coastDeparture = endless.getRoadRouteIntentAt(span);
+assert.ok(Math.abs(coastDeparture.targetHeading - 0.17) < 1e-6,
+  'Coast -> Desert reaches its authored inland departure heading');
+assert.equal(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading, 0,
+  'Coast -> Desert departure begins aligned with the existing road');
+const citySnowHalf = getGeographicTransitionProfile('city', 'snow').lengthMeters / 2;
+const cityDeparture = endless.getRoadRouteIntentAt(span * 4);
+assert.ok(Math.abs(cityDeparture.targetHeading - 0.14) < 1e-6,
+  'City -> Snow reaches its authored departure heading to leave the urban corridor');
+assert.equal(endless.getRoadRouteIntentAt(span * 4 + citySnowHalf)?.targetHeading, 0,
+  'City -> Snow departure settles back toward a straight road after leaving the city');
 const journeyScratch = [];
 const firstJourneyRange = endless.getGeographicJourneysInRange(span - 1800, span + 1800, journeyScratch);
 assert.equal(firstJourneyRange.length, 1,
