@@ -317,6 +317,40 @@ function sampleFieldsValid(fields, config, coreIndex = -1) {
   return coreIndex < 0 || fields.regionWeights[coreIndex] >= config.minimumRegionWeight;
 }
 
+function describeSampleFieldsFailure(fields, config, coreIndex = -1) {
+  const failures = [];
+  if (fields.landMask < config.minimumLandMask) {
+    failures.push({ field: 'landMask', value: fields.landMask, minimum: config.minimumLandMask });
+  }
+  if (fields.roadSuitability < config.minimumRoadSuitability) {
+    failures.push({ field: 'roadSuitability', value: fields.roadSuitability, minimum: config.minimumRoadSuitability });
+  }
+  if (fields.slope > config.maximumTerrainSlope) {
+    failures.push({ field: 'slope', value: fields.slope, maximum: config.maximumTerrainSlope });
+  }
+  if (fields.waterDistanceMeters < config.minimumWaterClearanceMeters) {
+    failures.push({
+      field: 'waterDistanceMeters',
+      value: fields.waterDistanceMeters,
+      minimum: config.minimumWaterClearanceMeters
+    });
+  }
+  const regionWeight = coreIndex < 0 ? null : fields.regionWeights[coreIndex];
+  if (coreIndex >= 0 && regionWeight < config.minimumRegionWeight) {
+    failures.push({ field: 'regionWeight', value: regionWeight, minimum: config.minimumRegionWeight });
+  }
+  return Object.freeze({
+    failures: Object.freeze(failures),
+    values: Object.freeze({
+      landMask: fields.landMask,
+      roadSuitability: fields.roadSuitability,
+      slope: fields.slope,
+      waterDistanceMeters: fields.waterDistanceMeters,
+      regionWeight
+    })
+  });
+}
+
 function createGrid(world, config) {
   const bounds = world.bounds;
   const columns = Math.ceil(bounds.width / config.planningCellSizeMeters) + 1;
@@ -1003,8 +1037,26 @@ function samplePoint(data, x, z, coreIndex) {
   return fields;
 }
 
-function lineOfSight(data, a, b, coreIndex, avoidanceIndex, candidateProgress = null) {
-  if (avoidanceIndex?.conflictsSegment(a, b, candidateProgress)) return false;
+function lineOfSight(
+  data,
+  a,
+  b,
+  coreIndex,
+  avoidanceIndex,
+  candidateProgress = null,
+  failureDetails = null
+) {
+  if (avoidanceIndex?.conflictsSegment(a, b, candidateProgress)) {
+    if (failureDetails) {
+      Object.assign(failureDetails, {
+        reason: 'AVOIDANCE_CONFLICT',
+        start: { x: a.x, z: a.z },
+        end: { x: b.x, z: b.z },
+        candidateProgress
+      });
+    }
+    return false;
+  }
   const distance = Math.hypot(b.x - a.x, b.z - a.z);
   const validationStep = Math.min(
     data.config.planningCellSizeMeters * 0.25,
@@ -1013,12 +1065,19 @@ function lineOfSight(data, a, b, coreIndex, avoidanceIndex, candidateProgress = 
   const steps = Math.max(1, Math.ceil(distance / validationStep));
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    const fields = data.sampler.sample(
-      a.x + (b.x - a.x) * t,
-      a.z + (b.z - a.z) * t,
-      data.sampleScratch
-    );
-    if (!sampleFieldsValid(fields, data.config, coreIndex)) return false;
+    const sampleX = a.x + (b.x - a.x) * t;
+    const sampleZ = a.z + (b.z - a.z) * t;
+    const fields = data.sampler.sample(sampleX, sampleZ, data.sampleScratch);
+    if (!sampleFieldsValid(fields, data.config, coreIndex)) {
+      if (failureDetails) {
+        Object.assign(failureDetails, {
+          reason: 'TERRAIN_CONSTRAINT',
+          samplePoint: { x: sampleX, z: sampleZ },
+          fieldFailure: describeSampleFieldsFailure(fields, data.config, coreIndex)
+        });
+      }
+      return false;
+    }
   }
   return true;
 }
@@ -1335,6 +1394,9 @@ export class WorldRouteSearch {
       data.config.frameSampleSpacingMeters * 0.5
     );
     const rejectedGeometryAttempts = [];
+    const attemptedPathSignatures = new Set();
+    const rejectedPathCandidates = [];
+    let duplicatePathSearchesSkipped = 0;
     let selected = null;
     let totalExpandedNodes = 0;
 
@@ -1401,6 +1463,12 @@ export class WorldRouteSearch {
           continue;
         }
 
+        const pathSignature = pathIndices.join(',');
+        if (attemptedPathSignatures.has(pathSignature)) {
+          duplicatePathSearchesSkipped++;
+          continue;
+        }
+        attemptedPathSignatures.add(pathSignature);
         const pathSearch = Object.freeze({
           ...search,
           indices: pathIndices,
@@ -1414,6 +1482,10 @@ export class WorldRouteSearch {
         const rawPath = pathIndices.map(index => ({
           x: nodeX(data, nodeColumn(data, index)),
           z: nodeZ(data, nodeRow(data, index))
+        }));
+        rejectedPathCandidates.push(Object.freeze({
+          signature: pathSignature,
+          points: Object.freeze(rawPath.map(point => Object.freeze({ x: point.x, z: point.z })))
         }));
         const rawPathAudit = loopErasedNodeCount > 0 || diagnoseSelfIntersections
           ? measureWorldRouteSelfIntersections(rawPath, {
@@ -1469,14 +1541,21 @@ export class WorldRouteSearch {
               const previous = geometry.points[index - 1];
               const current = geometry.points[index];
               const segmentLength = Math.hypot(current.x - previous.x, current.z - previous.z);
+              const lineOfSightFailure = {};
               if (!lineOfSight(data, previous, current, coreIndex, avoidanceIndex, {
                 distanceFromStartMeters: pathLengthMeters,
                 distanceToGoalMeters: Math.max(0, geometryLengthMeters - pathLengthMeters - segmentLength)
-              })) {
+              }, lineOfSightFailure)) {
                 throw new WorldRoutePlanningError(
                   'CURVATURE_SMOOTHING_LEFT_FEASIBLE_CORRIDOR',
                   'A curvature-bounded transition left the validated terrain corridor or conflicted with another route.',
-                  { segmentIndex: index - 1, start: previous, end: current, distanceFromStartMeters: pathLengthMeters }
+                  {
+                    segmentIndex: index - 1,
+                    start: previous,
+                    end: current,
+                    distanceFromStartMeters: pathLengthMeters,
+                    failure: lineOfSightFailure
+                  }
                 );
               }
               pathLengthMeters += segmentLength;
@@ -1558,6 +1637,7 @@ export class WorldRouteSearch {
               maximumSimplificationNodeSpan: shortcutNodeSpan,
               expandedNodes: search.expandedNodes,
               rawPathNodeCount: rawPath.length,
+              pathSignature,
               simplifiedPointCount: simplifiedPath.length,
               code: error.code || 'ROAD_GEOMETRY_REJECTED',
               message: error.message,
@@ -1576,6 +1656,7 @@ export class WorldRouteSearch {
         maximumSimplificationNodeSpan: attempt.maximumSimplificationNodeSpan,
         expandedNodes: attempt.expandedNodes,
         rawPathNodeCount: attempt.rawPathNodeCount,
+        pathSignature: attempt.pathSignature,
         simplifiedPointCount: attempt.simplifiedPointCount,
         code: attempt.code,
         reason: attempt.message,
@@ -1585,6 +1666,9 @@ export class WorldRouteSearch {
         'No deterministic route-search pass produced curvature-bounded horizontal geometry and a valid vertical road profile.',
         {
           rejectedGeometryAttempts: Object.freeze(rejectedGeometryAttempts),
+          rejectedPathCandidates: Object.freeze(rejectedPathCandidates),
+          uniquePathSearchCount: attemptedPathSignatures.size,
+          duplicatePathSearchesSkipped,
           gradePenaltyExponents,
           attemptDiagnostics: JSON.stringify(attemptDiagnostics)
         });
