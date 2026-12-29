@@ -81,6 +81,30 @@ function corridorEndpointTangent(corridor, atEnd) {
   return Object.freeze({ x: dx / magnitude, z: dz / magnitude });
 }
 
+function appendSelfIntersectionAvoidanceWindows(paths, candidate, examples, pairId, attempt) {
+  let added = 0;
+  for (let exampleIndex = 0; exampleIndex < examples.length; exampleIndex++) {
+    const example = examples[exampleIndex];
+    for (const [label, segmentIndex] of [
+      ['first', example.firstSegmentIndex],
+      ['second', example.secondSegmentIndex]
+    ]) {
+      if (!Number.isInteger(segmentIndex)) continue;
+      const points = candidate.points.slice(
+        Math.max(0, segmentIndex - 2),
+        Math.min(candidate.points.length, segmentIndex + 4)
+      ).map(point => Object.freeze({ x: point.x, z: point.z }));
+      if (points.length < 2) continue;
+      paths.push(Object.freeze({
+        id: 'rejected-self-intersection:' + pairId + ':' + attempt + ':' + exampleIndex + ':' + label,
+        points: Object.freeze(points)
+      }));
+      added++;
+    }
+  }
+  return added;
+}
+
 function createPreBlendCapacityReport(config, coreLengthsByRegion, connectorLengthsByPair = undefined) {
   const joinBlendAllowanceMeters = config.coreJoinBlendLengthMeters * 2 *
     Math.sqrt(1 + config.maximumExceptionalGrade * config.maximumExceptionalGrade);
@@ -453,7 +477,8 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           id: 'connector:' + id,
           points: selected.points
         })));
-        const avoidanceIndex = createWorldRouteAvoidanceIndex(existingRoutePaths, {
+        const avoidancePaths = [...existingRoutePaths];
+        let avoidanceIndex = createWorldRouteAvoidanceIndex(avoidancePaths, {
           cellSizeMeters: auditCellSizeMeters,
           minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
         });
@@ -568,8 +593,24 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             }),
             coreConflicts: Object.freeze(coreConflicts),
             connectorConflicts: Object.freeze(connectorConflicts),
-            expandedNodes: candidate.search.totalExpandedNodes
+            expandedNodes: candidate.search.totalExpandedNodes,
+            rejectedSelfIntersectionWindowCount: appendSelfIntersectionAvoidanceWindows(
+              avoidancePaths,
+              candidate,
+              selfAudit.examples,
+              pairId,
+              attempt
+            ),
+            avoidancePathCountAfterRejection: avoidancePaths.length
           }));
+          const rejectedSelfIntersectionWindowCount =
+            topologyAttempts[topologyAttempts.length - 1].rejectedSelfIntersectionWindowCount;
+          if (rejectedSelfIntersectionWindowCount > 0) {
+            avoidanceIndex = createWorldRouteAvoidanceIndex(avoidancePaths, {
+              cellSizeMeters: auditCellSizeMeters,
+              minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
+            });
+          }
         } catch (error) {
           const failedExpansions = (error.details?.expandedNodes || 0) +
             (error.details?.rejectedAlignmentAttempts || [])
