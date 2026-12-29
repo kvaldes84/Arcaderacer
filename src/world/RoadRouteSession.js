@@ -235,8 +235,8 @@ export class RoadRouteSession {
 
   samplePosition(station, out = {}) {
     this.assertActive();
-    if (!Number.isFinite(station) || station < 0) throw new TypeError('Road position sampling requires a non-negative finite station.');
-    return this.engine.samplePosition(station, out);
+    if (!Number.isFinite(station)) throw new TypeError('Road position sampling requires a finite station.');
+    return this.engine.samplePosition(Math.max(0, station), out);
   }
 
   sampleX(station) {
