@@ -371,12 +371,18 @@ export class RoadRouteSession {
     const toId = ROAD_ENVIRONMENT_ORDER[blend.toEnvironmentIndex];
     const regionWeights = out.regionWeights || (out.regionWeights = []);
     const affinity = out.environmentAffinity || (out.environmentAffinity = {});
+    const compositionAffinity = out.compositionAffinity || (out.compositionAffinity = {});
     const resetAffinity = () => {
       for (const environmentId of ROAD_ENVIRONMENT_ORDER) affinity[environmentId] = 0;
     };
+    const resetCompositionAffinity = () => {
+      for (const environmentId of ROAD_ENVIRONMENT_ORDER) compositionAffinity[environmentId] = 0;
+    };
     const writeSingleRegion = (region, environmentId, progress, transitionId = null) => {
       resetAffinity();
+      resetCompositionAffinity();
       affinity[environmentId] = 1;
+      compositionAffinity[environmentId] = 1;
       const entry = regionWeights[0] || (regionWeights[0] = { region: null, weight: 0 });
       entry.region = region;
       entry.weight = 1;
@@ -464,25 +470,25 @@ export class RoadRouteSession {
       windExposure += (WIND_EXPOSURE_WEIGHT[region.windExposure] ?? 0.56) * weight;
     }
     regionWeights.length = count;
-    // Intermediate landform regions may carry ecological affinities for a
-    // later biome (for example alpine forest carrying a trace of snow).
-    // A journey may only activate its authored outgoing and incoming
-    // environment compositions; third-environment props/roots wait for
-    // their own geographic journey.
+    // Keep full ecological affinity for terrain/climate blending, but expose
+    // a separate two-environment gate for dedicated scenery and horizon roots.
+    // This prevents a future biome from appearing before its own journey while
+    // retaining intermediate geology such as forest-edge mountain terrain.
+    resetCompositionAffinity();
     const fromWeight = Math.max(0, affinity[fromId] || 0);
     const toWeight = Math.max(0, affinity[toId] || 0);
     const pairTotal = fromWeight + toWeight;
-    resetAffinity();
     if (pairTotal > 1e-8) {
-      affinity[fromId] = fromWeight / pairTotal;
-      affinity[toId] = toWeight / pairTotal;
+      compositionAffinity[fromId] = fromWeight / pairTotal;
+      compositionAffinity[toId] = toWeight / pairTotal;
     } else {
-      affinity[fromId] = 1 - progress;
-      affinity[toId] = progress;
+      compositionAffinity[fromId] = 1 - progress;
+      compositionAffinity[toId] = progress;
     }
     out.regionId = dominantRegion?.id ?? profile.regions[0].id;
     out.region = dominantRegion;
     out.environmentAffinity = affinity;
+    out.compositionAffinity = compositionAffinity;
     out.regionWeights = regionWeights;
     out.transitionId = profile.id;
     out.progress = progress;
