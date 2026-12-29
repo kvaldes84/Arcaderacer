@@ -3,6 +3,8 @@ import { ROAD_ENVIRONMENT_ORDER, ROAD_PATTERN_ENVIRONMENT_BLEND, ROAD_PATTERN_EN
 import { ROAD_ENVIRONMENT_EXPERIENCES } from '../road/RoadExperienceCatalog.js';
 import { buildRoadFrameTable } from './RoadFrameTable.js';
 import { RoadRelativeFieldSampler } from './RoadRelativeFieldSampler.js';
+import { getGeographicTransitionProfile } from './GeographicTransitionCatalog.js';
+import { getGeographicRegion } from './GeographicRegionCatalog.js';
 import { RoadCrossSectionProfile, createFlatRoadCrossSectionProfile } from './RoadCrossSectionProfile.js';
 
 const ENVIRONMENT_INDEX = new Map(ROAD_ENVIRONMENT_ORDER.map((id, index) => [id, index]));
@@ -225,16 +227,24 @@ export class RoadRouteSession {
     if (this.config.repeatEnvironmentSchedule) {
       const span = schedule[0].endStation - schedule[0].startStation;
       const boundaryIndex = Math.round(normalizedStation / span);
-      const delta = normalizedStation - boundaryIndex * span;
-      if (transitionDistance > 0 && boundaryIndex > 0 &&
-          Math.abs(delta) <= transitionDistance) {
-        const t = clamp((delta + transitionDistance) / (2 * transitionDistance));
-        out.fromEnvironmentIndex = ENVIRONMENT_INDEX.get(
-          schedule[(boundaryIndex - 1) % schedule.length].environmentId);
-        out.toEnvironmentIndex = ENVIRONMENT_INDEX.get(
-          schedule[boundaryIndex % schedule.length].environmentId);
-        out.blend = t * t * (3 - 2 * t);
-        return out;
+      const boundary = boundaryIndex * span;
+      const delta = normalizedStation - boundary;
+      if (boundaryIndex > 0) {
+        const fromEntry = schedule[(boundaryIndex - 1) % schedule.length];
+        const toEntry = schedule[boundaryIndex % schedule.length];
+        const profile = getGeographicTransitionProfile(fromEntry.environmentId, toEntry.environmentId);
+        const halfLength = (profile?.lengthMeters ?? transitionDistance * 2) / 2;
+        if (halfLength > 0 && Math.abs(delta) <= halfLength) {
+          const t = clamp((delta + halfLength) / (2 * halfLength));
+          out.fromEnvironmentIndex = ENVIRONMENT_INDEX.get(fromEntry.environmentId);
+          out.toEnvironmentIndex = ENVIRONMENT_INDEX.get(toEntry.environmentId);
+          out.blend = t * t * (3 - 2 * t);
+          out.transitionId = profile?.id ?? null;
+          out.transitionLength = halfLength * 2;
+          out.progress = t;
+          out.boundaryStation = boundary;
+          return out;
+        }
       }
       const index = Math.floor(normalizedStation / span) % schedule.length;
       const environmentIndex = ENVIRONMENT_INDEX.get(schedule[index].environmentId);
@@ -247,11 +257,19 @@ export class RoadRouteSession {
     for (let index = 1; index < schedule.length; index++) {
       const boundary = schedule[index].startStation;
       const delta = normalizedStation - boundary;
-      if (transitionDistance > 0 && Math.abs(delta) <= transitionDistance) {
-        const t = clamp((delta + transitionDistance) / (2 * transitionDistance));
-        out.fromEnvironmentIndex = ENVIRONMENT_INDEX.get(schedule[index - 1].environmentId);
-        out.toEnvironmentIndex = ENVIRONMENT_INDEX.get(schedule[index].environmentId);
+      const fromEntry = schedule[index - 1];
+      const toEntry = schedule[index];
+      const profile = getGeographicTransitionProfile(fromEntry.environmentId, toEntry.environmentId);
+      const halfLength = (profile?.lengthMeters ?? transitionDistance * 2) / 2;
+      if (halfLength > 0 && Math.abs(delta) <= halfLength) {
+        const t = clamp((delta + halfLength) / (2 * halfLength));
+        out.fromEnvironmentIndex = ENVIRONMENT_INDEX.get(fromEntry.environmentId);
+        out.toEnvironmentIndex = ENVIRONMENT_INDEX.get(toEntry.environmentId);
         out.blend = t * t * (3 - 2 * t);
+        out.transitionId = profile?.id ?? null;
+        out.transitionLength = halfLength * 2;
+        out.progress = t;
+        out.boundaryStation = boundary;
         return out;
       }
     }
@@ -263,6 +281,57 @@ export class RoadRouteSession {
     out.fromEnvironmentIndex = index;
     out.toEnvironmentIndex = index;
     out.blend = 0;
+    return out;
+  }
+
+  getGeographicRegionAt(station, out = {}) {
+    this.assertActive();
+    const blend = this.getEnvironmentBlendAt(station, {});
+    const fromId = ROAD_ENVIRONMENT_ORDER[blend.fromEnvironmentIndex];
+    const toId = ROAD_ENVIRONMENT_ORDER[blend.toEnvironmentIndex];
+    if (fromId === toId) {
+      const region = getGeographicRegion(fromId + '-core');
+      out.regionId = region?.id ?? fromId + '-core';
+      out.region = region;
+      out.environmentAffinity = region?.environmentAffinity ?? { [fromId]: 1 };
+      out.transitionId = null;
+      out.progress = 1;
+      return out;
+    }
+    const profile = getGeographicTransitionProfile(fromId, toId);
+    if (!profile) {
+      const dominantId = blend.blend < 0.5 ? fromId : toId;
+      const region = getGeographicRegion(dominantId + '-core');
+      out.regionId = region?.id ?? dominantId + '-core';
+      out.region = region;
+      out.environmentAffinity = region?.environmentAffinity ?? { [dominantId]: 1 };
+      out.transitionId = null;
+      out.progress = blend.blend;
+      return out;
+    }
+    const progress = clamp(blend.blend);
+    let selected = null;
+    let selectedWeight = -1;
+    for (const entry of profile.regions) {
+      if (progress < entry.start || progress > entry.end) continue;
+      const region = getGeographicRegion(entry.id);
+      if (!region) continue;
+      const enter = clamp((progress - entry.start) / entry.blendIn);
+      const leave = clamp((entry.end - progress) / entry.blendOut);
+      const weight = enter * enter * (3 - 2 * enter) * leave * leave * (3 - 2 * leave);
+      if (weight > selectedWeight) {
+        selected = region;
+        selectedWeight = weight;
+      }
+    }
+    selected ||= getGeographicRegion(profile.regions[0].id);
+    out.regionId = selected?.id ?? profile.regions[0].id;
+    out.region = selected;
+    out.environmentAffinity = selected?.environmentAffinity ?? { [fromId]: 1 - progress, [toId]: progress };
+    out.transitionId = profile.id;
+    out.progress = progress;
+    out.transitionLength = profile.lengthMeters;
+    out.boundaryStation = blend.boundaryStation;
     return out;
   }
 
