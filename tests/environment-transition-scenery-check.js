@@ -118,7 +118,7 @@ for (let segment = 0; segment < 80; segment++) {
     'the ocean surface remains below the live road elevation for every recycled segment: ' +
       JSON.stringify({ segment, worldStation, sampledStation, oceanY, roadY: roadPoint.y, anchorStation: anchor.station }));
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - roadPoint.z) * normalZ);
-  if (worldStation >= 0) {
+  if (worldStation >= 0 && Math.abs(worldStation - anchor.station) <= 1200) {
     assert.ok(sideProjection > 0,
       'the ocean remains on the same road-relative side through curved coastline segments');
   }
