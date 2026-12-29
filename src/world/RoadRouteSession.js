@@ -361,7 +361,11 @@ export class RoadRouteSession {
       out.progress = progress;
       out.transitionLength = 0;
       out.boundaryStation = blend.boundaryStation ?? null;
-      out.elevationMeters = region?.elevationMeters ?? [0, 0];
+      const elevation = Array.isArray(out.elevationMeters) && !Object.isFrozen(out.elevationMeters)
+        ? out.elevationMeters : [0, 0];
+      elevation[0] = region?.elevationMeters?.[0] ?? 0;
+      elevation[1] = region?.elevationMeters?.[1] ?? 0;
+      out.elevationMeters = elevation;
       out.windExposureClass = region?.windExposure ?? 'sheltered';
       out.windExposure = WIND_EXPOSURE_WEIGHT[out.windExposureClass] ?? 0.56;
       out.groundFamily = region?.groundFamily ?? 'default';
@@ -441,9 +445,11 @@ export class RoadRouteSession {
     out.progress = progress;
     out.transitionLength = profile.lengthMeters;
     out.boundaryStation = blend.boundaryStation;
-    out.elevationMeters = out.elevationMeters || [0, 0];
-    out.elevationMeters[0] = elevationMin;
-    out.elevationMeters[1] = elevationMax;
+    const elevation = Array.isArray(out.elevationMeters) && !Object.isFrozen(out.elevationMeters)
+      ? out.elevationMeters : [0, 0];
+    elevation[0] = elevationMin;
+    elevation[1] = elevationMax;
+    out.elevationMeters = elevation;
     out.windExposureClass = dominantRegion?.windExposure ?? 'variable';
     out.windExposure = windExposure;
     out.groundFamily = dominantRegion?.groundFamily ?? 'mixed';
