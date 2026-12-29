@@ -582,10 +582,8 @@ export class EnvironmentScenery {
     const drawHorizon = Math.max(0, Number(CONFIG.ROAD.FOG_FAR) || 0);
     // Pools begin at the draw horizon; their far edge must remain inside the
     // generated frame window while recycled instances re-enter beyond view.
-    this.ringLength = Math.max(
-      this.baseRingLength,
-      activeAhead + frameOverlap - drawHorizon
-    );
+    const availablePoolSpan = activeAhead + frameOverlap - drawHorizon;
+    this.ringLength = Math.max(1, Math.min(this.baseRingLength, availablePoolSpan));
     for (const composition of [this.forestComposition, this.desertComposition, this.snowComposition]) {
       if (composition) composition.ringLength = this.ringLength;
     }
