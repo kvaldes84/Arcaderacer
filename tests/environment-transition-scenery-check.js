@@ -158,10 +158,15 @@ for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   const incomingCamera = new THREE.PerspectiveCamera();
   incomingCamera.position.set(-11, 8, 920 + fromIndex);
   scenery.setGeographicTransition(fromIndex, toIndex, 0.5, 350, { camera: incomingCamera });
-  assert.equal(scenery.horizonProfiles[fromIndex].visible, false,
-    'outgoing horizon is replaced by the current geographic region for ' + fromIndex + ' -> ' + toIndex);
+  assert.equal(scenery.horizonProfiles[fromIndex].visible, true,
+    'outgoing horizon remains during the geographic blend for ' + fromIndex + ' -> ' + toIndex);
   assert.equal(scenery.horizonProfiles[toIndex].visible, true,
-    'destination horizon follows the geographic region for ' + fromIndex + ' -> ' + toIndex);
+    'destination horizon joins the outgoing profile during the geographic blend for ' + fromIndex + ' -> ' + toIndex);
+  const expectedOutgoingWeight =
+    scenery.routeSession.getGeographicRegionAt(350).environmentAffinity[ENVIRONMENT_IDS[fromIndex]];
+  assert.ok(Math.abs(scenery.horizonProfiles[fromIndex].userData.horizonMaterials[0].opacity -
+    expectedOutgoingWeight) < 1e-6,
+    'outgoing horizon opacity follows the route's sampled regional affinity');
   if (toIndex === 4) {
     assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingCamera.position) < 1e-6,
       'incoming Snow weather initializes against the live camera');
