@@ -142,12 +142,23 @@ async function boot() {
         game.advanceRouteWindow(station);
         game.track.update(station);
         const segments = [...game.track.segments].sort((a, b) => a.start - b.start);
-        const vector = new THREE.Vector3();
         const gaps = [];
+        const expectedSegmentLength = segments.length > 1
+          ? segments[1].start - segments[0].start : 0;
+        const worldVertex = (mesh, positions, index) => {
+          mesh.updateWorldMatrix(true, false);
+          const x = positions.getX(index), y = positions.getY(index), z = positions.getZ(index);
+          const e = mesh.matrixWorld.elements;
+          return {
+            x: e[0] * x + e[4] * y + e[8] * z + e[12],
+            y: e[1] * x + e[5] * y + e[9] * z + e[13],
+            z: e[2] * x + e[6] * y + e[10] * z + e[14]
+          };
+        };
         for (let index = 0; index < segments.length - 1; index++) {
           const current = segments[index];
           const next = segments[index + 1];
-          const gap = next.start - (current.start + CONFIG.ROAD.SEGMENT_LENGTH);
+          const gap = next.start - (current.start + expectedSegmentLength);
           if (Math.abs(gap) > 1e-5) {
             gaps.push({ start: current.start, nextStart: next.start, stationGap: gap });
             continue;
@@ -156,12 +167,10 @@ async function boot() {
           const nextPositions = next.roadMesh.geometry.attributes.position;
           const lastRow = currentPositions.count - 4;
           for (const edge of [0, 1]) {
-            vector.fromBufferAttribute(currentPositions, lastRow + edge);
-            current.roadMesh.localToWorld(vector);
-            const end = vector.clone();
-            vector.fromBufferAttribute(nextPositions, edge);
-            next.roadMesh.localToWorld(vector);
-            gaps.push({ start: current.start, edgeGap: end.distanceTo(vector) });
+            const end = worldVertex(current.roadMesh, currentPositions, lastRow + edge);
+            const begin = worldVertex(next.roadMesh, nextPositions, edge);
+            const dx = end.x - begin.x, dy = end.y - begin.y, dz = end.z - begin.z;
+            gaps.push({ start: current.start, edgeGap: Math.hypot(dx, dy, dz) });
           }
         }
         return {
