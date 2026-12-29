@@ -222,7 +222,12 @@ assert.ok(Math.abs(affinityTotal - 1) < 1e-8,
   'overlapping geographic regions normalize their environment affinities');
 assert.ok(geographicRegion.regionWeights.length >= 2 &&
   geographicRegion.environmentAffinity.forest > 0,
-  'the boundary blends multiple authored intermediate regions instead of switching between two endpoint cards');
+  'the boundary retains blended intermediate ecology rather than switching between endpoint biomes');
+assert.equal(geographicRegion.compositionAffinity.forest, 0,
+  'future Forest scenery remains inactive during the Coast -> Desert journey');
+assert.ok(geographicRegion.compositionAffinity.coast > 0 &&
+  geographicRegion.compositionAffinity.desert > 0,
+  'only the outgoing and incoming environments contribute dedicated scenery during a journey');
 assert.ok(geographicRegion.elevationMeters[0] < geographicRegion.elevationMeters[1] &&
   geographicRegion.windExposure > 0,
   'geographic region sampling exposes elevation and climate attributes');
