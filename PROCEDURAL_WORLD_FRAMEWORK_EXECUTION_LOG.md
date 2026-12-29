@@ -1,7 +1,7 @@
 # CURRENT ARCHITECTURE AUTHORITY — 2026-12-29
 
 **Current implementation branch:** `architecture/forward-road-spine`  
-**Current branch head:** `04c3045734fc25023e7521abfe624e4c3aa57e3f`  
+**Latest validated code checkpoint:** `04c3045734fc25023e7521abfe624e4c3aa57e3f` (subsequent commits update project records only)  
 **Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
 **Status:** Grounding and spatial geographic-transition implementation complete in branch; source validation and full app/game/browser validation passed on the current head. Live visual acceptance remains outstanding.
 
