@@ -650,37 +650,11 @@ try {
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
   const routeSchedule = await page.evaluate(() => window.__arcaderacerTest.getRouteSchedule());
-  const citySegment = routeSchedule.find(entry => entry.environmentId === 'city');
-  assert.ok(citySegment && Number.isFinite(citySegment.endStation),
-    'the Endless route must contain a bounded City segment before its Coast handoff');
-  const beforeCoastTurn = await page.evaluate(station =>
-    window.__arcaderacerTest.probeRouteGeometry(station), citySegment.endStation - 1000);
-  const afterCoastTurn = await page.evaluate(station =>
-    window.__arcaderacerTest.probeRouteGeometry(station), citySegment.endStation + 800);
-  const headingDelta = Math.atan2(
-    Math.sin(afterCoastTurn.heading - beforeCoastTurn.heading),
-    Math.cos(afterCoastTurn.heading - beforeCoastTurn.heading)
-  );
-  assert.ok(Math.abs(headingDelta) > 1.0,
-    'the actual Endless road must turn toward the Coast road instead of continuing straight');
-  assert.ok(afterCoastTurn.horizonAlignment > 0.999,
-    'the environment horizon and sky silhouettes must rotate into the road direction');
-  assert.ok(afterCoastTurn.coastAnchorAlignment > 0.99,
-    'the Coast ocean must be anchored parallel to the road it transitions into');
-  const roadSeams = await page.evaluate(station =>
-    window.__arcaderacerTest.probeRoadSeams(station), citySegment.endStation + 800);
-  assert.equal(roadSeams.stationGaps.length, 0,
-    'all road tiles remain contiguous through the City-to-Coast turn');
-  assert.ok(roadSeams.maxSeamGap < 0.05,
-    'adjacent road tile edges meet without visible gaps through the turn');
-  assert.equal(roadSeams.hiddenRoadTiles.length, 0,
-    'no road tile is hidden during an Endless geographic transition');
-  const environmentEntries = ['desert', 'forest', 'snow'].map(environmentId =>
-    routeSchedule.find(entry => entry.environmentId === environmentId)
-  );
-  assert.ok(environmentEntries.every(Boolean),
-    'the Endless route schedule must include Desert, Forest and Snow');
-  for (const entry of environmentEntries.sort((a, b) => a.startStation - b.startStation)) {
+  const orderedEntries = [...routeSchedule].sort((a, b) => a.startStation - b.startStation);
+  assert.equal(orderedEntries.length, 6,
+    'the Endless route must expose all six scheduled experience segments');
+  const verifiedEnvironments = new Set();
+  for (const entry of orderedEntries) {
     const station = entry.startStation + (entry.endStation - entry.startStation) / 2;
     const environmentProbe = await page.evaluate(value =>
       window.__arcaderacerTest.probeEnvironmentAt(value), station);
@@ -691,14 +665,43 @@ try {
       entry.environmentId + ' must display its authored horizon and sky scene');
     assert.ok(environmentProbe.horizonChildCount > 0,
       entry.environmentId + ' horizon scene must contain its authored sky and background objects');
-    const expectedTheme = { desert: 1, forest: 2, snow: 4 }[entry.environmentId];
+    const expectedTheme = { coast: 0, desert: 1, forest: 2, city: 3, snow: 4 }[entry.environmentId];
     assert.equal(environmentProbe.themeIndex, expectedTheme,
       entry.environmentId + ' must use its own sky and ground theme');
     assert.equal(environmentProbe.terrainVisible, true,
       entry.environmentId + ' must render the shared road-relative land surface');
     assert.equal(environmentProbe.compositionVisible, true,
       entry.environmentId + ' must activate its dedicated ground and roadside composition');
+    verifiedEnvironments.add(entry.environmentId);
+
+    if (entry.environmentId === 'city') {
+      const beforeCoastTurn = await page.evaluate(value =>
+        window.__arcaderacerTest.probeRouteGeometry(value), entry.endStation - 1000);
+      const afterCoastTurn = await page.evaluate(value =>
+        window.__arcaderacerTest.probeRouteGeometry(value), entry.endStation + 800);
+      const headingDelta = Math.atan2(
+        Math.sin(afterCoastTurn.heading - beforeCoastTurn.heading),
+        Math.cos(afterCoastTurn.heading - beforeCoastTurn.heading)
+      );
+      assert.ok(Math.abs(headingDelta) > 1.0,
+        'the actual Endless road must turn toward the Coast road instead of continuing straight');
+      assert.ok(afterCoastTurn.horizonAlignment > 0.999,
+        'the environment horizon and sky silhouettes must rotate into the road direction');
+      assert.ok(afterCoastTurn.coastAnchorAlignment > 0.99,
+        'the Coast ocean must be anchored parallel to the road it transitions into');
+      const roadSeams = await page.evaluate(value =>
+        window.__arcaderacerTest.probeRoadSeams(value), entry.endStation + 800);
+      assert.equal(roadSeams.stationGaps.length, 0,
+        'all road tiles remain contiguous through the City-to-Coast turn');
+      assert.ok(roadSeams.maxSeamGap < 0.05,
+        'adjacent road tile edges meet without visible gaps through the turn');
+      assert.equal(roadSeams.hiddenRoadTiles.length, 0,
+        'no road tile is hidden during an Endless geographic transition');
+    }
   }
+  assert.deepEqual([...verifiedEnvironments].sort(),
+    ['city', 'coast', 'desert', 'forest', 'snow'],
+    'the full Endless route must activate all five visual environments');
   await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
   // Exercise Bump & Jump at a desktop resolution with the Forest selected.
   // This makes the heaviest gameplay mode the integration check for the denser canopy.
