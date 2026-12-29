@@ -107,15 +107,16 @@ for (let segment = 0; segment < 80; segment++) {
   const along = (oceanX - anchor.x) * anchor.tangentX +
     (oceanZ - anchor.z) * anchor.tangentZ;
   const worldStation = anchor.station + along;
-  const roadPoint = road(worldStation);
-  const previousPoint = road(worldStation - 3);
-  const nextPoint = road(worldStation + 3);
+  const sampledStation = Math.max(0, worldStation);
+  const roadPoint = road(sampledStation);
+  const previousPoint = road(Math.max(0, sampledStation - 3));
+  const nextPoint = road(sampledStation + 3);
   const yaw = Math.atan2(nextPoint.x - previousPoint.x, 6);
   const normalX = Math.cos(yaw);
   const normalZ = -Math.sin(yaw);
   assert.ok(oceanY <= roadPoint.y - 0.29,
     'the ocean surface remains below the live road elevation for every recycled segment: ' +
-      JSON.stringify({ segment, worldStation, oceanY, roadY: roadPoint.y, anchorStation: anchor.station }));
+      JSON.stringify({ segment, worldStation, sampledStation, oceanY, roadY: roadPoint.y, anchorStation: anchor.station }));
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - roadPoint.z) * normalZ);
   assert.ok(sideProjection > 0,
     'the ocean remains on the same road-relative side through curved coastline segments');
