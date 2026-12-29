@@ -251,6 +251,8 @@ assert.ok(retained.startStation > 40000,
   'old generator samples are recycled during long Endless runs');
 assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternCapacity === 64,
   'pattern metadata history remains bounded during long Endless runs');
+assert.equal(endless.getEnvironmentIdAt(4828.032 * 2 + 900), 'desert',
+  'Desert is a real segment in the six-environment Endless cycle');
 assert.equal(endless.getEnvironmentIdAt(4828.032 * 6), 'city',
   'Endless environment schedule wraps deterministically after all six environment segments');
 const span = 4828.032;
@@ -299,10 +301,11 @@ assert.ok(geographicField.environmentAffinity.coast > 0,
 
 for (const [fromId, toId, boundaryStation] of [
   ['city', 'coast', span],
-  ['coast', 'forest', span * 2],
-  ['forest', 'snow', span * 3],
-  ['snow', 'forest', span * 4],
-  ['forest', 'city', span * 5]
+  ['coast', 'desert', span * 2],
+  ['desert', 'forest', span * 3],
+  ['forest', 'snow', span * 4],
+  ['snow', 'forest', span * 5],
+  ['forest', 'city', span * 6]
 ]) {
   const journeyProfile = getGeographicTransitionProfile(fromId, toId);
   const half = journeyProfile.lengthMeters / 2;
