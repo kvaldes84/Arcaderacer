@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -407,6 +408,8 @@ try {
   }
   assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
+  await page.waitForTimeout(3600);
+  await page.screenshot({ path: 'artifacts/cup-road-terrain-preview.png' });
 
   const state = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track] = await Promise.all([
@@ -468,6 +471,7 @@ try {
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
+  await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
   // Exercise Bump & Jump at a desktop resolution with the Forest selected.
   // This makes the heaviest gameplay mode the integration check for the denser canopy.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -515,6 +519,7 @@ try {
   assert.ok(forestMountainState.maximumGrade >= 0.05 &&
     forestMountainState.maximumGrade <= 0.15,
   'the live Forest mountain profile should remain within its designed 5–15% grade range');
+  await page.screenshot({ path: 'artifacts/bump-jump-forest-preview.png' });
   const desktopForestState = await page.evaluate(() => {
     const canvas = document.querySelector('#game canvas');
     const rect = canvas.getBoundingClientRect();
