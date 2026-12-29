@@ -1473,7 +1473,7 @@ function checkVehicleAndSceneryGroundContact() {
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
   assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
   assert.match(track, /new EnvironmentScenery/);
-  assert.match(environmentScenery, /PROP_COUNT = 180/);
+  assert.match(environmentScenery, /PROP_COUNT = 192/);
   assert.match(environmentScenery, /new THREE\.InstancedMesh\(geometry, material, PROP_COUNT\)/);
   assert.match(environmentScenery, /vertexColors: true/);
   assert.match(environmentScenery, /function makeHorizonProfile/);
