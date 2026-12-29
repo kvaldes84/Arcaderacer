@@ -341,3 +341,11 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - Track invalidates road/terrain geometry and refreshes scenery alignment only when the geometry revision changes, not on every rolling-window shift.
 - This avoids rebuilding all streamed road segments every time the player advances beyond the frame overlap threshold. New-session replacement and provider clearing still invalidate geometry.
 - Added regression coverage that verifies rolling table replacement advances the frame revision without advancing the geometry revision.
+
+
+## 14. Shared road cross-section integration
+
+- Track now exposes its authoritative `RoadCrossSectionProfile` through `getRoadCrossSectionProfile()`.
+- Game passes that exact profile instance into each Cup/Endless `RoadRouteSession`; the session no longer uses a separate default profile in gameplay.
+- Session road-surface sampling and Track road-surface sampling are covered by a direct equality regression test.
+- Road width and surface thickness remain governed by the existing Track profile and are not independently redefined by the session.
