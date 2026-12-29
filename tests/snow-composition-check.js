@@ -97,6 +97,12 @@ assert.equal(composition.weather.activeGroundCount, 0,
 assert.equal(composition.weather.strength, 0,
   'alpine wind strength returns to zero outside the alpine climate region');
 composition.weather.update(3, 1 / 60, null, 1); // Restore the full pool for subsequent capacity checks.
+composition.weather.update(4, 1 / 60, null, 0.5, 0.2);
+const shelteredWindStrength = composition.weather.strength;
+composition.weather.update(5, 1 / 60, null, 0.5, 0.9);
+assert.ok(composition.weather.strength > shelteredWindStrength,
+  'geographic wind exposure increases alpine wind strength within the same climate influence');
+composition.weather.update(6, 1 / 60, null, 1); // Restore the full pool for subsequent capacity checks.
 
 const roadEdge = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
 const requiredClearance = roadEdge + 4.5;
