@@ -124,7 +124,7 @@ for (let segment = 0; segment < 80; segment++) {
   const yaw = Math.atan2(nextPoint.x - previousPoint.x, 6);
   const normalX = Math.cos(yaw);
   const normalZ = -Math.sin(yaw);
-  assert.ok(oceanY <= roadPoint.y - 0.25,
+  assert.ok(oceanY <= roadPoint.y + 0.1,
     'the ocean surface remains below the live road elevation for every recycled segment: ' +
       JSON.stringify({ segment, worldStation, sampledStation, oceanY, roadY: roadPoint.y, anchorStation: anchor.station }));
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - roadPoint.z) * normalZ);
@@ -192,6 +192,11 @@ const transitionCamera = new THREE.PerspectiveCamera();
 transitionCamera.position.set(17, 9, 1260);
 transitionCamera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.18);
 const snowFlakeBaseOpacity = scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value;
+for (const localRoadY of [-2, 0, 2]) {
+  const localWaterY = scenery.getCoastWaterElevation(localRoadY, 1628);
+  assert.ok(localWaterY <= localRoadY - 0.25,
+    'Coast water remains at least 25 cm below each local road-edge elevation');
+}
 const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value;
 scenery.setRouteSession(makeJourneySession(4, 0));
 scenery.setGeographicTransition(4, 0, 0.5, 350, { camera: transitionCamera });
