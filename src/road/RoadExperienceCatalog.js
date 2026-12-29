@@ -79,6 +79,50 @@ export const ROAD_EXPERIENCE_PROFILES = Object.freeze({
   })
 });
 
+export const ROAD_EXPERIENCE_PROFILES = Object.freeze({
+  ...ROAD_EXPERIENCE_PROFILES,
+  'forest-uphill': createForestDirectionProfile('forest-uphill', 'uphill'),
+  'forest-downhill': createForestDirectionProfile('forest-downhill', 'downhill')
+});
+
+
+const forestDirectionalWeights = (direction) => {
+  const ascending = direction === 'uphill';
+  const weights = {};
+  for (const id of [
+    'mountain-ascent', 'mountain-descent',
+    'mountain-steep-ascent', 'mountain-steep-descent',
+    'mountain-very-steep-ascent', 'mountain-very-steep-descent',
+    'mountain-extreme-ascent', 'mountain-extreme-descent',
+    'mountain-climbing-sweeper', 'mountain-descending-sweeper',
+    'mountain-ridge-traverse', 'mountain-crest', 'mountain-valley'
+  ]) weights[id] = 0;
+  if (ascending) Object.assign(weights, {
+    'mountain-ascent': 2.8, 'mountain-steep-ascent': 0.72,
+    'mountain-very-steep-ascent': 0.24, 'mountain-extreme-ascent': 0.10,
+    'mountain-climbing-sweeper': 1.65, 'mountain-ridge-traverse': 0.35
+  });
+  else Object.assign(weights, {
+    'mountain-descent': 2.8, 'mountain-steep-descent': 0.72,
+    'mountain-very-steep-descent': 0.24, 'mountain-extreme-descent': 0.10,
+    'mountain-descending-sweeper': 1.65, 'mountain-ridge-traverse': 0.35,
+    'mountain-valley': 0.2
+  });
+  return Object.freeze(weights);
+};
+const zeroForestWeights = forestDirectionalWeights('level');
+const createForestDirectionProfile = (id, direction) => Object.freeze({
+  id,
+  environment: 'forest',
+  cycleDistance: ROAD_PATTERN_ENVIRONMENT_SPAN,
+  blendDistance: 260,
+  phases: Object.freeze([
+    phase('forest-' + direction + '-approach', 0, 520, zeroForestWeights),
+    phase('forest-sustained-' + direction, 520, 3650, forestDirectionalWeights(direction)),
+    phase('forest-' + direction + '-recovery', 3650, ROAD_PATTERN_ENVIRONMENT_SPAN, zeroForestWeights)
+  ])
+});
+
 export const ROAD_ENVIRONMENT_EXPERIENCES = Object.freeze({
   forest: 'forest-mountain-pass-v1'
 });
