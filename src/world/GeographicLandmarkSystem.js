@@ -7,6 +7,7 @@ const UPDATE_INTERVAL_METERS = 24;
 
 const LANDMARK_ARCHETYPES = Object.freeze({
   'coastal-headland': { kind: 'rock-ridge', side: -1, offset: 210, scale: 1.22, palette: 'coast' },
+  'coastal-ridge': { kind: 'coastal-ridge', side: -1, offset: 204, scale: 1.2, palette: 'coast' },
   'inland-ridge': { kind: 'rock-ridge', side: 1, offset: 200, scale: 1.18, palette: 'earth' },
   'desert-mesa-field': { kind: 'mesa-field', side: 1, offset: 180, scale: 1.3, palette: 'desert' },
   'weathered-mesa': { kind: 'mesa-field', side: -1, offset: 195, scale: 1.12, palette: 'desert' },
