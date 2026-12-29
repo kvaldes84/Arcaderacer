@@ -214,7 +214,10 @@ try {
         }
         if (!track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) ||
             anchoredLandmark.group.position.distanceTo(anchoredPosition) > 1e-6) {
-          throw new Error('Geographic landmark moved or disappeared before passing behind the player for ' + profile.id);
+          throw new Error('Geographic landmark lifecycle failed at midpoint for ' + profile.id +
+            '; retained=' + track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) +
+            '; station=' + anchoredLandmark.station + '; player=' + boundary +
+            '; displacement=' + anchoredLandmark.group.position.distanceTo(anchoredPosition));
         }
         const completion = boundary + halfLength + 0.01;
         session.advanceWindow(completion);
