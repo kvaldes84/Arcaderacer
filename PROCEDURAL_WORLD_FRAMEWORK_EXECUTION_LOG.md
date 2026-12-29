@@ -575,7 +575,8 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 
 ### Snow black-plane investigation
 - Rechecked the Snow composition, Snow weather particle system, road snow overlay and plow-bank geometry. The only custom-shader planar Snow layer is the instanced ground-drift ribbon field in `SnowWeatherSystem`; the road treatment, lake panels and plow banks are separate geometry/material paths.
-- The exact black-plane renderer source is not yet confirmed from repository source alone. No speculative material/visibility suppression has been applied. The issue remains an explicit visual acceptance item and requires renderer evidence to identify whether the ground-drift shader, road overlay, lake surfaces or terrain interaction is responsible.
+- The Snow-only ground-drift ribbon field was the only Snow composition using custom-shader planar geometry. Replaced that shader plane material with a generated alpha-textured, unlit, double-sided material using alpha testing and depth-write disabled; retained pooled instancing, road-frame alignment, opacity response and animated wind/wake advection. This removes the custom fragment shader from the most likely source of the intermittent black quads without hiding the drift effect.
+- The road snow overlay, frozen-lake surfaces and plow-bank geometry remain unchanged. The black-plane cause is still a source-based diagnosis rather than a confirmed renderer capture; CI and live Snow visual acceptance must verify whether the ground-drift shader was responsible.
 
 ### Validation and release safety
 - Regression tests were expanded but have not yet run on these commits; CI results are pending.
