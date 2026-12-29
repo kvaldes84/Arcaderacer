@@ -1057,14 +1057,6 @@ export class EnvironmentScenery {
     prop.archetypeIndex = archetypeIndex;
   }
 
-  getLandscapeRoot(index) {
-    if (index === 0) return this.coastline.group;
-    if (index === 1) return this.desertComposition.group;
-    if (index === 2) return this.forestComposition.group;
-    if (index === 4) return this.snowComposition.group;
-    return null;
-  }
-
   clearTransition() {
     this.transitionState = null;
   }
@@ -1137,14 +1129,14 @@ export class EnvironmentScenery {
       this.setEnvironment(toIndex, distance, weatherMotion);
       return;
     }
+    if (!this.routeSession?.getGeographicRegionAt) {
+      throw new Error('Geographic journeys require a route session with spatial region sampling.');
+    }
     if (this.activeIndex !== toIndex) {
       if (fromIndex === 4 && this.activeIndex === fromIndex) {
         this.snowComposition.weather.reset(distance, weatherMotion);
       }
       this.setEnvironment(toIndex, distance, weatherMotion);
-    }
-    if (!this.routeSession?.getGeographicRegionAt) {
-      throw new Error('Geographic journeys require a route session with spatial region sampling.');
     }
     this.transitionState = { fromIndex, toIndex, progress: blend };
     this.applyGeographicRegionVisibility(distance, weatherMotion);
