@@ -247,6 +247,7 @@ async function boot() {
           coastWaterClearance,
           coastOceanWidth,
           coastOceanAheadMeters,
+          coastOceanVisibilityHorizon: CONFIG.ROAD.FOG_FAR,
           horizonVisible: scenery.horizonProfiles[index]?.visible ?? false,
           horizonChildCount: scenery.horizonProfiles[index]?.children?.length ?? 0,
           themeIndex: game.track.theme,
