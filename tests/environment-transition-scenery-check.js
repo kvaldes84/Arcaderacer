@@ -84,6 +84,9 @@ assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materia
 assert.equal(coastPropMaterial.transparent, coastTransparent, 'journeys do not change transparency state');
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'journeys do not disable depth writing');
 scenery.update(350, 1, 1 / 60);
+assert.ok(scenery.props[0].z >= 350 + 3000 &&
+  scenery.props[0].z <= 350 + 3600 + 64,
+  'recycled roadside objects return near the far horizon and remain inside the active frame window');
 assert.ok(scenery.coastline.worldAnchor,
   'the Coast ocean captures a world-space anchor from the Coast route segment');
 const oceanPositions = scenery.coastline.ocean.geometry.getAttribute('position');
