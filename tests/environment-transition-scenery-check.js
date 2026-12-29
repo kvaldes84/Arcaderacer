@@ -19,7 +19,7 @@ const road = (z, lateral = 0, target = null) => {
   return point;
 };
 const makeJourneySession = (fromIndex, toIndex) => ({
-  config: { activeBehindMeters: 600, activeAheadMeters: 3600, frameOverlapMeters: 64, environmentSchedule: [
+  config: { activeBehindMeters: 600, activeAheadMeters: 4650, frameOverlapMeters: 64, environmentSchedule: [
     { startStation: 0, endStation: 400, environmentId: ENVIRONMENT_IDS[fromIndex] },
     { startStation: 400, endStation: 800, environmentId: ENVIRONMENT_IDS[toIndex] }
   ] },
@@ -92,8 +92,9 @@ assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materia
 assert.equal(coastPropMaterial.transparent, coastTransparent, 'journeys do not change transparency state');
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'journeys do not disable depth writing');
 scenery.update(350, 1, 1 / 60);
-assert.ok(scenery.props[0].z >= 350 + 3000 &&
-  scenery.props[0].z <= 350 + 3600 + 64,
+scenery.update(1600, 1, 1 / 60);
+assert.ok(scenery.props[0].z >= 1600 + 3000 &&
+  scenery.props[0].z <= 1600 + 4650 + 64,
   'recycled roadside objects return near the far horizon and remain inside the active frame window');
 assert.ok(scenery.coastline.worldAnchor,
   'the Coast ocean captures a world-space anchor from the Coast route segment');
@@ -205,10 +206,17 @@ assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransition
 
 scenery.setRouteSession(makeJourneySession(0, 3));
 scenery.reset(0, 0);
+const citySession = makeJourneySession(0, 3);
+citySession.getGeographicRegionAt = station => {
+  const cityWeight = Math.max(0, Math.min(1, (station - 2500) / 1000));
+  return { environmentAffinity: { coast: 1 - cityWeight, city: cityWeight }, windExposure: 0.5 };
+};
+scenery.setRouteSession(citySession);
+scenery.reset(0, 0);
 const city = scenery.environments[3].cityBlocks;
 assert.equal(city.props[0].instances, null,
   'future City buildings stay hidden while their own stations are still in Coast');
-assert.ok(city.props.some(block => block.z >= 400 && block.instances?.length === 2),
+assert.ok(city.props.some(block => block.z >= 3000 && block.instances?.length === 2),
   'future City buildings are already generated at their correct route stations');
 assert.ok(scenery.environments[3].cityBlocks.familyMeshes.every(family => family.mesh.visible),
   'the City building pool remains resident so distant City blocks can render before arrival');
