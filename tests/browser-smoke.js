@@ -128,10 +128,16 @@ try {
     const session = new RoadRouteSession({
       mode: 'ENDLESS',
       seed: 0x51A7E,
-      environmentSchedule: ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+      environmentSchedule: [
+        { environmentId: 'city' },
+        { environmentId: 'coast' },
+        { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
+        { environmentId: 'snow' },
+        { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
+      ].map((entry, index) => ({
         startStation: index * span,
         endStation: (index + 1) * span,
-        environmentId
+        ...entry
       })),
       repeatEnvironmentSchedule: true,
       transitionDistance: 1207,
@@ -161,10 +167,24 @@ try {
       track.setFixedEnvironment(null);
       for (let boundaryIndex = 1; boundaryIndex <= 5; boundaryIndex++) {
         const boundary = boundaryIndex * span;
-        const fromIndex = (boundaryIndex - 1) % 5;
-        const toIndex = boundaryIndex % 5;
+        const journeyCycle = [
+          { environmentId: 'city' },
+          { environmentId: 'coast' },
+          { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
+          { environmentId: 'snow' },
+          { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
+        ];
+        const fromSegmentIndex = (boundaryIndex - 1) % journeyCycle.length;
+        const toSegmentIndex = boundaryIndex % journeyCycle.length;
+        const fromEnvironmentIndex = ROAD_ENVIRONMENT_ORDER.indexOf(
+          journeyCycle[fromSegmentIndex].environmentId
+        );
+        const toEnvironmentIndex = ROAD_ENVIRONMENT_ORDER.indexOf(
+          journeyCycle[toSegmentIndex].environmentId
+        );
         const profile = getGeographicTransitionProfile(
-          ROAD_ENVIRONMENT_ORDER[fromIndex], ROAD_ENVIRONMENT_ORDER[toIndex]
+          journeyCycle[fromSegmentIndex].environmentId,
+          journeyCycle[toSegmentIndex].environmentId
         );
         if (!profile) throw new Error('Missing geographic journey profile for ' + fromIndex + ' -> ' + toIndex);
         const halfLength = Math.min(profile.lengthMeters / 2, session.config.transitionDistance);
@@ -178,7 +198,7 @@ try {
         track.update(boundary);
         const middle = track.environmentScenery.transitionState;
         const region = session.getGeographicRegionAt(boundary, {});
-        if (!middle || middle.fromIndex !== fromIndex || middle.toIndex !== toIndex ||
+        if (!middle || middle.fromIndex !== fromEnvironmentIndex || middle.toIndex !== toEnvironmentIndex ||
             Math.abs(middle.progress - 0.5) > 1e-6 || region.transitionId !== profile.id) {
           throw new Error('Geographic journey midpoint failed for ' + fromIndex + ' -> ' + toIndex);
         }
@@ -196,13 +216,13 @@ try {
         const completedRegion = session.getGeographicRegionAt(completion, {});
         if (track.environmentScenery.transitionState !== null ||
             completedRegion.transitionId !== null ||
-            !track.environmentScenery.horizonProfiles[toIndex].visible ||
-            track.environmentScenery.horizonProfiles[fromIndex].visible ||
+            !track.environmentScenery.horizonProfiles[toEnvironmentIndex].visible ||
+            track.environmentScenery.horizonProfiles[fromEnvironmentIndex].visible ||
             !track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) ||
             anchoredLandmark.group.position.distanceTo(anchoredPosition) > 1e-6) {
           throw new Error('Geographic journey completion or world-anchored landmark lifecycle failed for ' + profile.id);
         }
-        transitions.push(fromIndex + '->' + toIndex);
+        transitions.push(fromSegmentIndex + '->' + toSegmentIndex);
       }
     } finally {
       track.setRouteSession(null);
