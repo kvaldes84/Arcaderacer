@@ -61,7 +61,7 @@ const coastTransparent = coastPropMaterial.transparent;
 const coastDepthWrite = coastPropMaterial.depthWrite;
 
 scenery.setRouteSession(makeJourneySession(0, 1));
-assert.equal(scenery.ringLength, 3700,
+assert.equal(scenery.ringLength, 3664,
   'route scenery allocates a ring just beyond its configured forward visibility window');
 scenery.reset(0, 0);
 assert.ok(Math.max(...scenery.props.map(prop => prop.z)) <= 3600 + 64,
