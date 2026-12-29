@@ -186,7 +186,7 @@ try {
           journeyCycle[fromSegmentIndex].environmentId,
           journeyCycle[toSegmentIndex].environmentId
         );
-        if (!profile) throw new Error('Missing geographic journey profile for ' + fromIndex + ' -> ' + toIndex);
+        if (!profile) throw new Error('Missing geographic journey profile for ' + fromSegmentIndex + ' -> ' + toSegmentIndex);
         const halfLength = Math.min(profile.lengthMeters / 2, session.config.transitionDistance);
         const start = boundary - halfLength;
         session.advanceWindow(start);
@@ -212,7 +212,8 @@ try {
             Math.abs(middle.progress - 0.5) > 1e-6 || region.transitionId !== profile.id) {
           throw new Error('Geographic journey midpoint failed for ' + fromIndex + ' -> ' + toIndex);
         }
-        if (track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key)) {
+        if (!track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) ||
+            anchoredLandmark.group.position.distanceTo(anchoredPosition) > 1e-6) {
           throw new Error('Geographic landmark moved or disappeared before passing behind the player for ' + profile.id);
         }
         const completion = boundary + halfLength + 0.01;
