@@ -482,6 +482,7 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
           cellSizeMeters: auditCellSizeMeters,
           minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
         });
+        const rejectedGeometryPathSignatures = new Set();
         for (let attempt = 0; attempt < 8; attempt++) {
         const routeSeed = (connectorBaseSeed + attempt) >>> 0;
         try {
@@ -617,15 +618,64 @@ export function planWorldRouteNetwork({ world, config, routeSeed } = {}) {
             (error.details?.rejectedAlignmentAttempts || [])
               .reduce((sum, item) => sum + (item.expandedNodes || 0), 0);
           topologyRejectedExpandedNodes += failedExpansions;
+
+          const rejectedPathCandidates = Array.isArray(error.details?.rejectedPathCandidates)
+            ? error.details.rejectedPathCandidates
+            : [];
+          let addedRejectedGeometryPathCount = 0;
+          let duplicateRejectedGeometryPathCount = 0;
+          for (const rejectedPath of rejectedPathCandidates) {
+            if (!rejectedPath || typeof rejectedPath.signature !== 'string' ||
+                !Array.isArray(rejectedPath.points) || rejectedPath.points.length < 2) continue;
+            if (rejectedGeometryPathSignatures.has(rejectedPath.signature)) {
+              duplicateRejectedGeometryPathCount++;
+              continue;
+            }
+            rejectedGeometryPathSignatures.add(rejectedPath.signature);
+            avoidancePaths.push({
+              id: 'rejected-geometry:' + pairId + ':' + attempt + ':' +
+                rejectedGeometryPathSignatures.size,
+              points: rejectedPath.points,
+              allowStartJoin: {
+                candidatePoint: start,
+                pathDistanceMeters: joinExclusionMeters,
+                candidateRadiusMeters: joinExclusionMeters
+              },
+              allowEndJoin: {
+                candidatePoint: end,
+                pathDistanceMeters: joinExclusionMeters,
+                candidateRadiusMeters: joinExclusionMeters
+              }
+            });
+            addedRejectedGeometryPathCount++;
+          }
+          if (addedRejectedGeometryPathCount > 0) {
+            avoidanceIndex = createWorldRouteAvoidanceIndex(avoidancePaths, {
+              cellSizeMeters: auditCellSizeMeters,
+              minimumSeparationMeters: validatedConfig.minimumRoadSeparationMeters
+            });
+          }
+
+          const errorDetails = { ...(error.details || {}) };
+          delete errorDetails.rejectedPathCandidates;
+          errorDetails.rejectedPathCandidateCount = rejectedPathCandidates.length;
+          errorDetails.rejectedPathSignatures = rejectedPathCandidates.map(item => item.signature);
+          errorDetails.addedRejectedGeometryPathCount = addedRejectedGeometryPathCount;
+          errorDetails.duplicateRejectedGeometryPathCount = duplicateRejectedGeometryPathCount;
+          errorDetails.avoidancePathCountAfterGeometryRejection = avoidancePaths.length;
           topologyAttempts.push(Object.freeze({
             attempt,
             routeSeed,
             code: error.code || 'ENDLESS_CONNECTOR_ROUTE_FAILED',
             message: error.message,
-            details: Object.freeze({ ...(error.details || {}) }),
+            details: Object.freeze(errorDetails),
             expandedNodes: failedExpansions
           }));
-          if (error.code === 'NO_FEASIBLE_CORRIDOR' || error.code === 'SEARCH_BUDGET_EXCEEDED') break;
+          if (error.code === 'NO_FEASIBLE_CORRIDOR' ||
+              error.code === 'SEARCH_BUDGET_EXCEEDED' ||
+              (error.code === 'NO_FEASIBLE_ROUTE_GEOMETRY' &&
+                rejectedPathCandidates.length > 0 &&
+                addedRejectedGeometryPathCount === 0)) break;
         }
       }
       }
