@@ -103,6 +103,7 @@ export function createRoadRelativeTerrainGeometry({
   const centerSurface = routeSession.sampleRoadSurface(centerStation, 0, {});
   const centerX = centerSurface.x;
   const centerY = centerSurface.y;
+  const centerZ = centerSurface.z;
   const rows = Math.max(8, Math.ceil(segmentLength / sampleStep));
   const sampleRows = rows + 3;
   const columns = TERRAIN_COLUMNS.length;
@@ -135,7 +136,7 @@ export function createRoadRelativeTerrainGeometry({
         positions.set([
           worldX - centerX,
           worldY - centerY,
-          worldZ - centerStation
+          worldZ - centerZ
         ], vertexIndex * 3);
 
         const edgeBlend = smoothstep(offset / TERRAIN_REACH);
@@ -203,6 +204,7 @@ export function createRoadRelativeTerrainGeometry({
   geometry.userData.segmentLength = segmentLength;
   geometry.userData.centerX = centerX;
   geometry.userData.centerY = centerY;
+  geometry.userData.centerZ = centerZ;
   geometry.userData.centerStation = centerStation;
   geometry.userData.rows = rows;
   geometry.userData.sampleRows = sampleRows;
