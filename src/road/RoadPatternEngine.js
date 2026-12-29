@@ -211,11 +211,11 @@ export class RoadPatternEngine {
   chooseDirection(definition, distance) {
     if (!definition.directional) return 0;
     const routeIntent = this.routeIntentAt?.(distance);
-    if (Number.isFinite(routeIntent?.targetHeading)) {
-      const headingError = routeIntent.targetHeading - this.getSample('heading', this.count - 1);
-      if (Math.abs(headingError) > 0.004) return Math.sign(headingError);
-    }
-    const headingBias = clamp(this.getSample('heading', this.count - 1) / ROAD_PATTERN_MAX_HEADING, -1, 1);
+    const currentHeading = this.getSample('heading', this.count - 1);
+    const targetHeading = Number.isFinite(routeIntent?.targetHeading) ? routeIntent.targetHeading : 0;
+    const headingError = targetHeading - currentHeading;
+    if (Math.abs(headingError) > 0.004) return Math.sign(headingError);
+    const headingBias = clamp((currentHeading - targetHeading) / ROAD_PATTERN_MAX_HEADING, -1, 1);
     const positiveChance = clamp(0.5 - headingBias * 0.32, 0.16, 0.84);
     return this.random() < positiveChance ? 1 : -1;
   }
@@ -224,6 +224,8 @@ export class RoadPatternEngine {
     const startDistance = startIndex * ROAD_PATTERN_STEP;
     const weights = this.getWeightsAt(startDistance + 200);
     const recent = this.history.slice(-2);
+    const routeIntent = this.routeIntentAt?.(startDistance);
+    const targetHeading = Number.isFinite(routeIntent?.targetHeading) ? routeIntent.targetHeading : 0;
     const candidates = [];
 
     for (const definition of Object.values(ROAD_PATTERN_CATALOG)) {
@@ -250,13 +252,26 @@ export class RoadPatternEngine {
         definition.grade, length, definition.maxGrade
       );
       const currentHeading = this.getSample('heading', this.count - 1);
+      const localHeading = currentHeading - targetHeading;
+      const nextLocalMinimum = localHeading + headingRange.minimum;
+      const nextLocalMaximum = localHeading + headingRange.maximum;
       const currentElevation = this.getSample('y', this.count - 1);
 
-      if (currentHeading + headingRange.maximum > ROAD_PATTERN_MAX_HEADING ||
-          currentHeading + headingRange.minimum < -ROAD_PATTERN_MAX_HEADING) weight = 0;
+      // The 0.18-radian limit constrains ordinary curvature around the route's
+      // global heading. It must not cap a deliberate 90-degree geographic turn.
+      if (localHeading < -ROAD_PATTERN_MAX_HEADING) {
+        if (headingRange.maximum <= 0 ||
+            nextLocalMaximum > ROAD_PATTERN_MAX_HEADING) weight = 0;
+      } else if (localHeading > ROAD_PATTERN_MAX_HEADING) {
+        if (headingRange.minimum >= 0 ||
+            nextLocalMinimum < -ROAD_PATTERN_MAX_HEADING) weight = 0;
+      } else if (nextLocalMaximum > ROAD_PATTERN_MAX_HEADING ||
+          nextLocalMinimum < -ROAD_PATTERN_MAX_HEADING) {
+        weight = 0;
+      }
       if (currentElevation + elevationRange.maximum > ROAD_PATTERN_MAX_ELEVATION ||
           currentElevation + elevationRange.minimum < -ROAD_PATTERN_MAX_ELEVATION) weight = 0;
-      if (definition.directional && direction * this.getSample('heading', this.count - 1) > 0.07) {
+      if (definition.directional && direction * localHeading > 0.07) {
         weight *= 0.58;
       }
       candidates.push({ definition, weight, steps, direction });
