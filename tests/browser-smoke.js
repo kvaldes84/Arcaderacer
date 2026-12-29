@@ -673,6 +673,11 @@ try {
       entry.environmentId + ' must render the shared road-relative land surface');
     assert.equal(environmentProbe.compositionVisible, true,
       entry.environmentId + ' must activate its dedicated ground and roadside composition');
+    if (entry.environmentId === 'coast') {
+      assert.ok(environmentProbe.coastWaterClearance >= 0.02,
+        'the fixed Coast water surface must remain below the road edge throughout its active visible span: ' +
+          environmentProbe.coastWaterClearance);
+    }
     verifiedEnvironments.add(entry.environmentId);
 
     if (entry.environmentId === 'city') {
