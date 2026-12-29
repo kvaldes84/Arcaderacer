@@ -19,7 +19,7 @@ const road = (z, lateral = 0, target = null) => {
   return point;
 };
 const makeJourneySession = (fromIndex, toIndex) => ({
-  config: { environmentSchedule: [
+  config: { activeBehindMeters: 600, activeAheadMeters: 3600, frameOverlapMeters: 64, environmentSchedule: [
     { startStation: 0, endStation: 400, environmentId: ENVIRONMENT_IDS[fromIndex] },
     { startStation: 400, endStation: 800, environmentId: ENVIRONMENT_IDS[toIndex] }
   ] },
@@ -61,7 +61,11 @@ const coastTransparent = coastPropMaterial.transparent;
 const coastDepthWrite = coastPropMaterial.depthWrite;
 
 scenery.setRouteSession(makeJourneySession(0, 1));
+assert.equal(scenery.ringLength, 3700,
+  'route scenery allocates a ring just beyond its configured forward visibility window');
 scenery.reset(0, 0);
+assert.ok(Math.max(...scenery.props.map(prop => prop.z)) <= 3600 + 64,
+  'all initial roadside props are generated inside the active road-frame window');
 const propStationsBeforeHandoff = scenery.props.map(prop => prop.z);
 const propEnvironmentsBeforeHandoff = scenery.props.map(prop => prop.activeEnvironmentIndex);
 scenery.setGeographicTransition(0, 1, 0.5, 250);
