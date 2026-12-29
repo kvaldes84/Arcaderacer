@@ -636,7 +636,8 @@ try {
   const citySegment = routeSchedule.find(entry => entry.environmentId === 'city');
   assert.ok(citySegment && Number.isFinite(citySegment.endStation),
     'the Endless route must contain a bounded City segment before its Coast handoff');
-  const beforeCoastTurn = await page.evaluate(() => window.__arcaderacerTest.probeRouteGeometry(citySegment.endStation - 1000));
+  const beforeCoastTurn = await page.evaluate(station =>
+    window.__arcaderacerTest.probeRouteGeometry(station), citySegment.endStation - 1000);
   const afterCoastTurn = await page.evaluate(station =>
     window.__arcaderacerTest.probeRouteGeometry(station), citySegment.endStation + 800);
   const headingDelta = Math.atan2(
