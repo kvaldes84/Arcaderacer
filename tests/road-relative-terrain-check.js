@@ -24,7 +24,7 @@ function worldVertex(geometry, vertexIndex) {
   return {
     x: position.getX(vertexIndex) + geometry.userData.centerX,
     y: position.getY(vertexIndex) + geometry.userData.centerY,
-    z: position.getZ(vertexIndex) + geometry.userData.centerStation
+    z: position.getZ(vertexIndex) + geometry.userData.centerZ
   };
 }
 
@@ -69,6 +69,34 @@ for (const environmentId of ROAD_ENVIRONMENT_ORDER) {
 }
 assert.ok(new Set(signatures).size >= 4,
   'environment terrain meshes have visibly distinct material signatures');
+
+const curvedBaseSession = makeSession('forest', 0xC0A57);
+const curvedSession = Object.create(curvedBaseSession);
+curvedSession.sampleRoadSurface = (station, lateral, out = {}) => {
+  const surface = curvedBaseSession.sampleRoadSurface(station, lateral, out);
+  // Deliberately model a road whose world Z no longer equals route station.
+  surface.z += station * 0.02;
+  return surface;
+};
+const curvedGeometry = createRoadRelativeTerrainGeometry({
+  routeSession: curvedSession, startStation: 0, segmentLength: 120
+});
+const curvedCenter = curvedSession.sampleRoadSurface(60, 0, {});
+assert.ok(Math.abs(curvedCenter.z - 60) > 1,
+  'curved-route fixture must separate world Z from route station');
+assert.ok(Math.abs(curvedGeometry.userData.centerZ - curvedCenter.z) < 1e-6,
+  'terrain chunk origin stores the sampled world-space center Z');
+const curvedEdge = curvedSession.sampleRoadSurface(0, -curvedSession.terrainFieldSampler.roadEdge, {});
+const curvedVertexIndex = curvedGeometry.userData.columnsPerSide;
+const reconstructedCurvedEdge = worldVertex(curvedGeometry, curvedVertexIndex);
+assert.ok(Math.hypot(
+  reconstructedCurvedEdge.x - curvedEdge.x,
+  reconstructedCurvedEdge.y - curvedEdge.y,
+  reconstructedCurvedEdge.z - curvedEdge.z
+) < 1e-4,
+'terrain vertices remain anchored to road edges when world Z diverges from route station');
+curvedGeometry.dispose();
+curvedBaseSession.dispose();
 
 const slopedSession = makeSession('forest', 0xA11CE);
 const slopedGround = sampleRoadRelativeGroundPosition(slopedSession, 80, 180, {});
