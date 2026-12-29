@@ -413,7 +413,8 @@ assert.match(trackSource, /this\.horizon\.add\(this\.moon\)/,
 
 scenery.reset(0, 0);
 assert.equal(scenery.activeIndex, 0);
-assert.ok(scenery.props[0].z >= 0 && scenery.props[0].z < 100);
+assert.ok(scenery.props[0].z >= CONFIG.ROAD.FOG_FAR &&
+  scenery.props[0].z < CONFIG.ROAD.FOG_FAR + 100);
 scenery.dispose();
 
 console.log('Environment scenery checks passed: five unique prop sets, five distinct horizon profiles, instancing, switching, recycling and disposal.');
