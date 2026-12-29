@@ -24,7 +24,7 @@ export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
     },
     regions: [
       { id: 'urban-outskirts', start: 0, end: 0.24, blendIn: 0.08, blendOut: 0.12 },
-      { id: 'rural-countryside', start: 0.14, end: 0.5, blendIn: 0.12, blendOut: 0.12 },
+      { id: 'rural-countryside', start: 0.14, end: 0.66, blendIn: 0.12, blendOut: 0.12 },
       { id: 'warm-lowlands', start: 0.38, end: 0.76, blendIn: 0.12, blendOut: 0.12 },
       { id: 'coastal-headland', start: 0.68, end: 1, blendIn: 0.12, blendOut: 0.08 }
     ],
