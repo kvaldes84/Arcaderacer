@@ -40,6 +40,21 @@ assert.ok([
 const anchoredPosition = first.group.position.clone();
 const anchoredMeshPosition = first.group.children[0].position.clone();
 
+const landmarkKey = item => item.group.userData.transitionId + ':' + item.group.userData.landmarkId;
+const seenLandmarks = new Set([...landmarks.instances.values()].map(landmarkKey));
+session.advanceWindow(2500);
+landmarks.update(2500);
+for (const item of landmarks.instances.values()) seenLandmarks.add(landmarkKey(item));
+assert.equal(landmarks.instances.size, 3,
+  'all three City-to-Coast landmarks enter the active forward world window');
+const sameLandmark = [...landmarks.instances.values()].find(item =>
+  item.group.userData.landmarkId === 'city-skyline-receding');
+assert.ok(sameLandmark, 'the first landmark remains resident while it is ahead or near the player');
+assert.ok(sameLandmark.group.position.distanceTo(anchoredPosition) < 1e-6,
+  'landmark base remains fixed as the player advances');
+assert.ok(sameLandmark.group.children[0].position.distanceTo(anchoredMeshPosition) < 1e-6,
+  'each landmark mesh remains independently ground-anchored after creation');
+
 const cleanupScene = new THREE.Scene();
 const cleanupLandmarks = new GeographicLandmarkSystem(cleanupScene);
 cleanupLandmarks.setRouteSession(session);
@@ -59,21 +74,6 @@ cleanupLandmarks.update(cleanupInstance.station + 125);
 assert.ok(!cleanupLandmarks.instances.has(cleanupKey),
   'a landmark is removed at the same behind-camera threshold as roadside props');
 cleanupLandmarks.dispose();
-
-const landmarkKey = item => item.group.userData.transitionId + ':' + item.group.userData.landmarkId;
-const seenLandmarks = new Set([...landmarks.instances.values()].map(landmarkKey));
-session.advanceWindow(2500);
-landmarks.update(2500);
-for (const item of landmarks.instances.values()) seenLandmarks.add(landmarkKey(item));
-assert.equal(landmarks.instances.size, 3,
-  'all three City-to-Coast landmarks enter the active forward world window');
-const sameLandmark = [...landmarks.instances.values()].find(item =>
-  item.group.userData.landmarkId === 'city-skyline-receding');
-assert.ok(sameLandmark, 'the first landmark remains resident while it is ahead or near the player');
-assert.ok(sameLandmark.group.position.distanceTo(anchoredPosition) < 1e-6,
-  'landmark base remains fixed as the player advances');
-assert.ok(sameLandmark.group.children[0].position.distanceTo(anchoredMeshPosition) < 1e-6,
-  'each landmark mesh remains independently ground-anchored after creation');
 
 session.advanceWindow(6000);
 landmarks.update(6000);
