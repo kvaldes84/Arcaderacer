@@ -1,7 +1,11 @@
 # Forward Route Spine — Session API and Test Contracts
 
-**Status:** Target API contract for implementation; no source implementation is claimed.  
-**Authority:** Companion to `FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md` and `FORWARD_ROUTE_SPINE_CONSUMER_MAP.md`.
+**Status:** Historical pre-integration API proposal. The runtime implementation now exists; this document is not the current source-of-truth contract.  
+**Current authority:** `src/world/RoadRouteSession.js`, `src/road/RoadPatternEngine.js`, `FORWARD_ROUTE_SPINE_CONSUMER_MAP.md`, and `ENVIRONMENT_TRANSITIONS_LOG.md`.
+
+> **Current runtime summary (2026-12-29):** Cup creates one fixed-environment route session per heat. Endless uses a deterministic repeating five-segment cycle — City, Coast, Forest uphill, Snow, Forest downhill — with three-mile segments; a run may start at any segment. Geographic transition distance is 1,207 m. The active frame window is 600 m behind and 3,600 m ahead, with 64 m frame overlap; generator samples are spaced at 4 m and retained in a bounded buffer. Bump & Jump remains outside this route system.
+>
+> The proposal below contains superseded fields and provisional values, including version fields that are not part of the current runtime config and an earlier 1,800 m ahead window. Treat it as design history only; do not implement from it without reconciling against the current source and approved architecture.
 
 ## 1. Design intent
 
