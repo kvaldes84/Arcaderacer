@@ -369,7 +369,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of layer.slots) {
-        slot.z = distance + 60 + slot.slot * (this.ringLength / layer.stations);
+        slot.z = distance - 100 + slot.slot * (this.ringLength / layer.stations);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateLayerSlot(layer, slot);
       }
@@ -433,7 +433,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of this.mistSlots) {
-        slot.z = distance + 150 + slot.slot * 285;
+        slot.z = distance - 100 + slot.slot * (this.ringLength / this.mistSlots.length);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateMistSlot(slot);
       }
