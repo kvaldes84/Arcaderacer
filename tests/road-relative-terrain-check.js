@@ -55,7 +55,7 @@ for (const environmentId of ROAD_ENVIRONMENT_ORDER) {
   for (const side of [-1, 1]) {
     const surface = session.sampleRoadSurface(0, side * edge, {});
     const sideIndex = side < 0 ? 0 : 1;
-    const vertexIndex = sideIndex * (31 * 15) ;
+    const vertexIndex = sideIndex * (33 * 15) + 15;
     const vertex = worldVertex(first, vertexIndex);
     assert.ok(Math.hypot(vertex.x - surface.x, vertex.y - surface.y, vertex.z - surface.z) < 1e-4,
       environmentId + ' terrain begins exactly at the road-surface edge');
@@ -79,15 +79,24 @@ const segmentB = createRoadRelativeTerrainGeometry({
 });
 const rows = segmentA.userData.rows;
 const columns = segmentA.userData.columnsPerSide;
-const verticesPerSide = (rows + 1) * columns;
+const verticesPerSide = segmentA.userData.sampleRows * columns;
 for (let side = 0; side < 2; side++) {
   for (let column = 0; column < columns; column++) {
-    const endIndex = side * verticesPerSide + rows * columns + column;
-    const startIndex = side * verticesPerSide + column;
+    const endIndex = side * verticesPerSide + (rows + 1) * columns + column;
+    const startIndex = side * verticesPerSide + columns + column;
     const a = worldVertex(segmentA, endIndex);
     const b = worldVertex(segmentB, startIndex);
     assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-4,
       'adjacent terrain chunks share an exact world-space boundary vertex');
+    const normalA = segmentA.attributes.normal;
+    const normalB = segmentB.attributes.normal;
+    const normalDifference = Math.hypot(
+      normalA.getX(endIndex) - normalB.getX(startIndex),
+      normalA.getY(endIndex) - normalB.getY(startIndex),
+      normalA.getZ(endIndex) - normalB.getZ(startIndex)
+    );
+    assert.ok(normalDifference < 1e-4,
+      'adjacent terrain chunks share continuous seam normals');
   }
 }
 
