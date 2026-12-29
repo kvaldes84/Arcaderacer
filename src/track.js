@@ -1044,6 +1044,7 @@ export class Track {
         weatherMotion
       );
     } else {
+      this.environmentScenery?.clearTransition();
       this.applyTheme(environmentIndex);
       for (const segment of this.segments) {
         segment.snowOverlay.material.opacity = 0.86;
