@@ -262,6 +262,10 @@ export class RoadRouteSession {
     this.assertActive();
     if (!Number.isFinite(station)) throw new TypeError('Environment blend lookup requires a finite station.');
     const normalizedStation = Math.max(0, station);
+    out.transitionId = null;
+    out.transitionLength = 0;
+    out.progress = 0;
+    out.boundaryStation = null;
     const schedule = this.config.environmentSchedule;
     const transitionDistance = this.config.transitionDistance;
     if (schedule.length === 1) {
@@ -537,9 +541,23 @@ export class RoadRouteSession {
       this.getGeographicRegionAt(normalizedStation, this.geographicRegionScratch);
       this.cachedTerrainRegionStation = normalizedStation;
     }
-    return this.terrainFieldSampler.sampleRegionBlend(
+    const field = this.terrainFieldSampler.sampleRegionBlend(
       normalizedStation, lateral, this.geographicRegionScratch, out
     );
+    const flattenDistance = 180;
+    let boundaryEnvelope = smoothstep(normalizedStation / flattenDistance);
+    if (Number.isFinite(this.config.cycleLength) && !this.config.repeatEnvironmentSchedule) {
+      boundaryEnvelope = Math.min(boundaryEnvelope,
+        smoothstep((this.config.cycleLength - normalizedStation) / flattenDistance));
+    }
+    if (Number.isFinite(field.boundaryStation) && field.transitionLength > 0) {
+      const halfTransition = field.transitionLength * 0.5;
+      boundaryEnvelope = Math.min(boundaryEnvelope,
+        smoothstep(Math.abs(normalizedStation - field.boundaryStation) / halfTransition));
+    }
+    field.heightOffset *= boundaryEnvelope;
+    field.terrainBoundaryEnvelope = boundaryEnvelope;
+    return field;
   }
 
   ensureRange(startStation, endStation) {
