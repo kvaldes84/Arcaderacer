@@ -106,7 +106,9 @@ try {
       null, { timeout: 10000 });
   } catch (error) {
     await page.screenshot({ path: 'artifacts/browser-smoke-start-failure.png', fullPage: true }).catch(() => {});
-    throw new Error(error.message + '\\nBrowser diagnostics:\\n' + browserDiagnostics.join('\\n'));
+    throw new Error(error.message + '\\nBrowser page errors: ' +
+      (pageErrors.join(' | ') || '(none)') + '\\nBrowser console errors: ' +
+      (consoleErrors.join(' | ') || '(none)'));
   }
   await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
   assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
@@ -519,10 +521,24 @@ try {
   }
   assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
-  await page.waitForFunction(() =>
-    document.getElementById('cup-countdown')?.classList.contains('hidden') &&
-    document.getElementById('start')?.classList.contains('hidden'),
-    null, { timeout: 20000 });
+  try {
+    await page.waitForFunction(() =>
+      document.getElementById('cup-countdown')?.classList.contains('hidden') &&
+      document.getElementById('start')?.classList.contains('hidden'),
+      null, { timeout: 20000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      countdownClasses: document.getElementById('cup-countdown')?.className ?? null,
+      countdownValue: document.getElementById('countdown-value')?.textContent ?? null,
+      startClasses: document.getElementById('start')?.className ?? null,
+      pausedClasses: document.getElementById('paused')?.className ?? null,
+      visibilityState: document.visibilityState,
+      activeElement: document.activeElement?.id ?? null
+    })).catch(() => null);
+    throw new Error(error.message + '\\nCountdown state: ' + JSON.stringify(state) +
+      '\\nBrowser page errors: ' + (pageErrors.join(' | ') || '(none)') +
+      '\\nBrowser console errors: ' + (consoleErrors.join(' | ') || '(none)'));
+  }
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'artifacts/cup-road-terrain-preview.png' });
 
