@@ -1,3 +1,14 @@
+export const RACE_MUSIC_FILES = Object.freeze([
+  '80s Inspiration.mp3',
+  '80s Vice.mp3',
+  'Cyber Jump.mp3',
+  'Lady of the 80s.mp3',
+  'Night Synth.mp3',
+  'Outrun.mp3',
+  'Race music 2.mp3',
+  'Race music.mp3'
+]);
+
 export class AudioEngine {
   constructor() {
     this.context = null;
@@ -52,9 +63,8 @@ export class AudioEngine {
     if (this.filter) this.filter.frequency.setTargetAtTime(650 + intensity * 260, now, 0.12);
   }
 
-  // Background music uses the three supplied MP3 assets. The menu and race
-  // tracks share one playback path so transitions, pause volume and cleanup
-  // remain consistent across every mode.
+  // Menu music is kept separate from the complete eligible race playlist.
+  // The playlist is explicit so unrelated audio assets are never selected.
   startMusic() {
     return this.startRaceMusic();
   }
@@ -64,16 +74,16 @@ export class AudioEngine {
   }
 
   startRaceMusic() {
-    const index = Math.floor(Math.random() * 2);
-    const files = ['Race music.mp3', 'Race music 2.mp3'];
-    return this.requestMusic('race-' + (index + 1),
-      new URL('../assets/audio/' + files[index], import.meta.url));
+    const index = Math.floor(Math.random() * RACE_MUSIC_FILES.length);
+    const name = RACE_MUSIC_FILES[index];
+    return this.requestMusic('race-' + index,
+      new URL('../assets/audio/' + name, import.meta.url));
   }
 
   preloadRaceMusic() {
-    // Fetch both compressed files during the Cup countdown so the selected
-    // song is ready at GO, without decoding and retaining both large MP3s.
-    const files = ['Race music.mp3', 'Race music 2.mp3'];
+    // Fetch the complete compressed race playlist during the Cup countdown.
+    // Decoding remains lazy: only the randomly selected track is decoded. 
+    const files = RACE_MUSIC_FILES;
     return Promise.all(files.map(async name => {
       try {
         const url = new URL('../assets/audio/' + name, import.meta.url);

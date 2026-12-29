@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { statSync, readFileSync } from 'node:fs';
-import { AudioEngine } from '../src/audio.js';
+import { AudioEngine, RACE_MUSIC_FILES } from '../src/audio.js';
 
 const assets = [
   ['Menu background.mp3', 1000000],
-  ['Race music.mp3', 1000000],
-  ['Race music 2.mp3', 1000000]
+  ...RACE_MUSIC_FILES.map(name => [name, 1000000])
 ];
 for (const [name, minimumBytes] of assets) {
   const file = new URL('../assets/audio/' + encodeURIComponent(name), import.meta.url);
@@ -32,8 +31,8 @@ assert.ok(!resumeBlock.includes('startMusic'), 'Resuming must not restart the cu
 
 const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
 assert.ok(audioSource.includes("new URL('../assets/audio/Menu background.mp3'"), 'AudioEngine should reference the menu MP3');
-assert.ok(audioSource.includes("'Race music.mp3'"), 'AudioEngine should reference race track one');
-assert.ok(audioSource.includes("'Race music 2.mp3'"), 'AudioEngine should reference race track two');
+assert.equal(RACE_MUSIC_FILES.length, 8, 'All eight eligible race MP3 assets should be in the playlist');
+assert.ok(!RACE_MUSIC_FILES.includes('Menu background.mp3'), 'Menu music must be excluded from race selection');
 assert.ok(audioSource.includes('source.loop = true'), 'Background music should loop continuously');
 const preloadBlock = audioSource.slice(audioSource.indexOf('  preloadRaceMusic()'), audioSource.indexOf('  requestMusic('));
 assert.ok(preloadBlock.includes('await response.arrayBuffer()') && !preloadBlock.includes('loadMusicBuffer('), 'Cup countdown should cache compressed race tracks without decoding both into memory');
@@ -80,7 +79,7 @@ assert.ok(sources[0]?.startedAt>=12,'Menu track should be scheduled immediately'
 
 engine.startRaceMusic();
 await new Promise(resolve=>setImmediate(resolve));
-assert.match(engine.currentTrack?.key || '',/^race-[12]$/,'Race start should select one of the two race tracks');
+assert.match(engine.currentTrack?.key || '',/^race-[0-7]$/,'Race start should select from the complete race playlist');
 assert.ok(sources[0].stoppedAt>sources[0].startedAt,'Previous track should fade out before it is stopped');
 assert.equal(sources.at(-1)?.loop,true,'Race track should loop');
 
