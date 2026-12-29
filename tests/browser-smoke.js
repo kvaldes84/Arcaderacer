@@ -117,42 +117,81 @@ try {
   // deterministic Endless transition boundary without simulating opponents.
   const transitionSmoke = await page.evaluate(async () => {
     const THREE = await import('/vendor/three.module.js');
-    const { Track } = await import('/src/track.js');
-    const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
+    const { Track, getRoadCrossSectionProfile, setRoadFrameTable } = await import('/src/track.js');
+    const { RoadRouteSession } = await import('/src/world/RoadRouteSession.js');
+    const { activateRoadRouteSession, getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
     const { ROAD_ENVIRONMENT_ORDER } = await import('/src/road/RoadPatternCatalog.js');
     const { getGeographicTransitionProfile } = await import('/src/world/GeographicTransitionCatalog.js');
     const span = 3 * 1609.34;
-    if (!getActiveRoadPatternPath()) throw new Error('Endless road-pattern path should be active for transition smoke testing');
+    const originalSession = getActiveRoadPatternPath();
+    if (!originalSession?.frameTable) throw new Error('The live Endless route session should be active before transition smoke testing');
+    const session = new RoadRouteSession({
+      mode: 'ENDLESS',
+      seed: 0x51A7E,
+      environmentSchedule: ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+        startStation: index * span,
+        endStation: (index + 1) * span,
+        environmentId
+      })),
+      repeatEnvironmentSchedule: true,
+      transitionDistance: 1207,
+      activeBehindMeters: 600,
+      activeAheadMeters: 3600,
+      frameOverlapMeters: 64,
+      maxRetainedSamples: 8192,
+      crossSectionProfile: getRoadCrossSectionProfile()
+    });
+    session.ensureRange(0, 3600);
     const scene = new THREE.Scene();
     const track = new Track(scene);
-    track.setFixedEnvironment(null);
     const transitions = [];
-    for (let boundaryIndex = 1; boundaryIndex <= 5; boundaryIndex++) {
-      const boundary = boundaryIndex * span;
-      const fromIndex = (boundaryIndex - 1) % 5;
-      const toIndex = boundaryIndex % 5;
-      const profile = getGeographicTransitionProfile(
-        ROAD_ENVIRONMENT_ORDER[fromIndex], ROAD_ENVIRONMENT_ORDER[toIndex]
-      );
-      const halfLength = profile.lengthMeters / 2;
-      track.reset(boundary - halfLength);
-      track.update(boundary);
-      const middle = track.environmentScenery.transitionState;
-      const outgoingVisible = track.environmentScenery.getTransitionRoots(fromIndex).every(root => root.visible);
-      const incomingVisible = track.environmentScenery.getTransitionRoots(toIndex).every(root => root.visible);
-      if (!middle || middle.fromIndex !== fromIndex || middle.toIndex !== toIndex ||
-          Math.abs(middle.progress - 0.5) > 1e-6 || !outgoingVisible || !incomingVisible) {
-        throw new Error('Environment transition midpoint failed for ' + fromIndex + ' -> ' + toIndex);
+    try {
+      activateRoadRouteSession(session);
+      setRoadFrameTable(session.frameTable);
+      track.setRouteSession(session);
+      track.setFixedEnvironment(null);
+      for (let boundaryIndex = 1; boundaryIndex <= 5; boundaryIndex++) {
+        const boundary = boundaryIndex * span;
+        const fromIndex = (boundaryIndex - 1) % 5;
+        const toIndex = boundaryIndex % 5;
+        const profile = getGeographicTransitionProfile(
+          ROAD_ENVIRONMENT_ORDER[fromIndex], ROAD_ENVIRONMENT_ORDER[toIndex]
+        );
+        if (!profile) throw new Error('Missing geographic journey profile for ' + fromIndex + ' -> ' + toIndex);
+        const halfLength = Math.min(profile.lengthMeters / 2, session.config.transitionDistance);
+        const start = boundary - halfLength;
+        session.advanceWindow(start);
+        setRoadFrameTable(session.frameTable, { preserveGeometry: true });
+        track.reset(start);
+        session.advanceWindow(boundary);
+        setRoadFrameTable(session.frameTable, { preserveGeometry: true });
+        track.update(boundary);
+        const middle = track.environmentScenery.transitionState;
+        const region = session.getGeographicRegionAt(boundary, {});
+        if (!middle || middle.fromIndex !== fromIndex || middle.toIndex !== toIndex ||
+            Math.abs(middle.progress - 0.5) > 1e-6 || region.transitionId !== profile.id) {
+          throw new Error('Geographic journey midpoint failed for ' + fromIndex + ' -> ' + toIndex);
+        }
+        const completion = boundary + halfLength + 0.01;
+        session.advanceWindow(completion);
+        setRoadFrameTable(session.frameTable, { preserveGeometry: true });
+        track.update(completion);
+        const completedRegion = session.getGeographicRegionAt(completion, {});
+        if (track.environmentScenery.transitionState !== null ||
+            completedRegion.transitionId !== null ||
+            !track.environmentScenery.horizonProfiles[toIndex].visible ||
+            track.environmentScenery.horizonProfiles[fromIndex].visible) {
+          throw new Error('Geographic journey completion failed for ' + fromIndex + ' -> ' + toIndex);
+        }
+        transitions.push(fromIndex + '->' + toIndex);
       }
-      track.update(boundary + halfLength);
-      if (track.environmentScenery.transitionState !== null ||
-          track.environmentScenery.getTransitionRoots(fromIndex).some(root => root.visible) ||
-          track.environmentScenery.getTransitionRoots(toIndex).some(root => !root.visible)) {
-        throw new Error('Environment transition completion failed for ' + fromIndex + ' -> ' + toIndex);
-      }
-      transitions.push(fromIndex + '->' + toIndex);
+    } finally {
+      track.setRouteSession(null);
+      track.environmentScenery.dispose();
+      session.dispose();
+      activateRoadRouteSession(originalSession);
+      setRoadFrameTable(originalSession.frameTable);
     }
-    track.environmentScenery.dispose();
     return transitions;
   });
   assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->0'],
