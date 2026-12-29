@@ -179,14 +179,14 @@ async function boot() {
               ? Number(scenery.coastline.beach.geometry.getAttribute('position').count > 0) +
                 Number(scenery.coastline.ocean.geometry.getAttribute('position').count > 0) : 0,
             cityBuildingInstances: environmentIndex === 3
-              ? environment.cityBlocks.familyMeshes.reduce((sum, family) => sum + family.mesh.count, 0) : 0
+              ? environment.cityBlocks.familyMeshes.reduce((sum, family) => sum + family.mesh.count, 0) : 0,
+            buildingFamiliesVisible: environmentIndex === 3
+              ? environment.cityBlocks.familyMeshes.every(family => family.mesh.visible) : null
           });
         }
         const cityState = {
           ...environmentStates[3],
-          buildingInstances: environmentStates[3].cityBuildingInstances,
-          buildingFamiliesVisible: game.track.environmentScenery.environments[3]
-            .cityBlocks.familyMeshes.every(family => family.mesh.visible)
+          buildingInstances: environmentStates[3].cityBuildingInstances
         };
         game.endBumpJump('CRASH');
         game.returnToTitle();
