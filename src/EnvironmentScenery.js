@@ -611,7 +611,7 @@ export class EnvironmentScenery {
     if (session) {
       // Route-relative terrain owns the beach surface; retain only the separate sea-level ocean.
       this.coastline.beach.visible = false;
-      this.coastline.cliff.visible = false;
+      this.coastline.cliff.visible = true;
     } else {
       this.coastline.beach.visible = true;
       this.coastline.cliff.visible = true;
@@ -1160,7 +1160,7 @@ export class EnvironmentScenery {
     this.coastline.group.visible = nextIndex === 0;
     if (this.routeSession) {
       this.coastline.beach.visible = false;
-      this.coastline.cliff.visible = false;
+      this.coastline.cliff.visible = true;
       this.coastline.ocean.visible = nextIndex === 0;
     }
     this.forestComposition.group.visible = nextIndex === 2;
