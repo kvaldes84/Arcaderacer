@@ -29,12 +29,12 @@ function angleBetween(ax, ay, az, bx, by, bz) {
   const crossLength = Math.hypot(crossX, crossY, crossZ);
   return Math.atan2(crossLength, clamp(dot3(ax, ay, az, bx, by, bz), -1, 1));
 }
-function readPosition(samplePosition, station, loopLength, startStation, endStation, out) {
+function readPosition(samplePosition, station, loopLength, startStation, endStation, allowTangentPadding, out) {
   let providerStation = station;
   if (loopLength !== null && (station < 0 || station > loopLength)) {
     providerStation = positiveModulo(station, loopLength);
   } else if (loopLength === null) {
-    providerStation = clamp(station, 0, endStation);
+    providerStation = allowTangentPadding ? Math.max(0, station) : clamp(station, 0, endStation);
   }
   out.bankRadians = 0;
   samplePosition(providerStation, out);
@@ -288,6 +288,7 @@ export function buildRoadFrameTable(samplePosition, {
   startStation = 0,
   endStation,
   initialFrame = null,
+  allowTangentPadding = false,
   loopLength = null,
   seamPositionTolerance = 0.01,
   seamAngleTolerance = 0.0008726646259971648,
@@ -334,7 +335,7 @@ export function buildRoadFrameTable(samplePosition, {
   for (let i = 0; i < sampleCount; i++) {
     const station = i === intervalCount ? endStation : Math.min(endStation, startStation + i * sampleStep);
     stations[i] = station;
-    readPosition(samplePosition, station, loopLength, startStation, endStation, positionScratch);
+    readPosition(samplePosition, station, loopLength, startStation, endStation, allowTangentPadding, positionScratch);
     const offset = i * 3;
     positions[offset] = positionScratch.x;
     positions[offset + 1] = positionScratch.y;
@@ -356,8 +357,8 @@ export function buildRoadFrameTable(samplePosition, {
 
   for (let i = 0; i < sampleCount; i++) {
     const station = stations[i];
-    readPosition(samplePosition, station - tangentStep, loopLength, startStation, endStation, beforeScratch);
-    readPosition(samplePosition, station + tangentStep, loopLength, startStation, endStation, afterScratch);
+    readPosition(samplePosition, station - tangentStep, loopLength, startStation, endStation, allowTangentPadding, beforeScratch);
+    readPosition(samplePosition, station + tangentStep, loopLength, startStation, endStation, allowTangentPadding, afterScratch);
     normalize3(
       afterScratch.x - beforeScratch.x,
       afterScratch.y - beforeScratch.y,
