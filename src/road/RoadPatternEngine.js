@@ -98,6 +98,7 @@ export class RoadPatternEngine {
     this.x = new Float64Array(this.capacity);
     this.y = new Float64Array(this.capacity);
     this.heading = new Float64Array(this.capacity);
+    this.routeHeading = new Float64Array(this.capacity);
     this.grade = new Float64Array(this.capacity);
     this.curvature = new Float64Array(this.capacity);
     this.sequence = [];
@@ -106,6 +107,7 @@ export class RoadPatternEngine {
     this.x[0] = 0;
     this.y[0] = 0;
     this.heading[0] = 0;
+    this.routeHeading[0] = 0;
     this.grade[0] = 0;
     this.curvature[0] = 0;
   }
@@ -334,12 +336,9 @@ export class RoadPatternEngine {
       const previousHeading = this.getSample('heading', previousIndex);
       const nextHeading = clamp(previousHeading + requestedCurvature * ROAD_PATTERN_STEP,
         -ROAD_PATTERN_MAX_HEADING, ROAD_PATTERN_MAX_HEADING);
-      const previousStation = previousIndex * ROAD_PATTERN_STEP;
       const station = sampleIndex * ROAD_PATTERN_STEP;
-      const previousRouteIntent = this.routeIntentAt?.(previousStation);
+      const previousRouteHeading = this.getSample('routeHeading', previousIndex);
       const nextRouteIntent = this.routeIntentAt?.(station);
-      const previousRouteHeading = Number.isFinite(previousRouteIntent?.targetHeading)
-        ? previousRouteIntent.targetHeading : 0;
       const nextRouteHeading = Number.isFinite(nextRouteIntent?.targetHeading)
         ? nextRouteIntent.targetHeading : 0;
       const previousGlobalHeading = previousHeading + previousRouteHeading;
@@ -351,6 +350,7 @@ export class RoadPatternEngine {
         Math.tan((previousGlobalHeading + nextGlobalHeading) * 0.5) * ROAD_PATTERN_STEP;
       this.y[slot] = this.getSample('y', previousIndex) + grade * ROAD_PATTERN_STEP;
       this.heading[slot] = nextHeading;
+      this.routeHeading[slot] = nextRouteHeading;
       this.grade[slot] = grade;
       this.curvature[slot] = (nextGlobalHeading - previousGlobalHeading) / ROAD_PATTERN_STEP;
       this.count++;
@@ -379,9 +379,7 @@ export class RoadPatternEngine {
   sampleX(distance) { return this.sampleArray('x', distance); }
   sampleY(distance) { return this.sampleArray('y', distance); }
   sampleHeading(distance) {
-    const localHeading = this.sampleArray('heading', distance);
-    const routeIntent = this.routeIntentAt?.(Math.max(0, distance));
-    return localHeading + (Number.isFinite(routeIntent?.targetHeading) ? routeIntent.targetHeading : 0);
+    return this.sampleArray('heading', distance) + this.sampleArray('routeHeading', distance);
   }
   sampleGrade(distance) { return this.sampleArray('grade', distance); }
   sampleCurvature(distance) { return this.sampleArray('curvature', distance); }
