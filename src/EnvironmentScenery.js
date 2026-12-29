@@ -1288,6 +1288,7 @@ export class EnvironmentScenery {
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
     if (nextIndex === this.activeIndex && !this.routeSession) {
+      this.distance = distance;
       // Route mode may have hidden City child meshes while another region was
       // active. Restore them even when the fixed environment index is unchanged.
       const city = this.environments[3];
