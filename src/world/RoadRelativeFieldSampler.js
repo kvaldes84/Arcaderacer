@@ -153,6 +153,24 @@ export class RoadRelativeFieldSampler {
       return this.sample(station, lateral, fallback >= 0 ? fallback : 0, out);
     }
 
+    const regionWeights = region?.regionWeights || [];
+    const isIntermediateRegion = Boolean(region?.transitionId) &&
+      (regionWeights.length > 1 ||
+        (region?.region?.id && !region.region.id.endsWith('-core')));
+    if (!isIntermediateRegion) {
+      const sample = this.sample(station, lateral, dominantIndex, out);
+      sample.regionId = region?.regionId ?? null;
+      sample.transitionId = region?.transitionId ?? null;
+      sample.groundFamily = region?.groundFamily ?? region?.region?.groundFamily ?? 'default';
+      sample.vegetationFamily = region?.vegetationFamily ?? region?.region?.vegetationFamily ?? 'default';
+      sample.geologyFamily = region?.geologyFamily ?? region?.region?.geologyFamily ?? 'default';
+      sample.elevationMeters = region?.elevationMeters ?? region?.region?.elevationMeters ?? [0, 0];
+      sample.windExposure = region?.windExposure ?? 0.56;
+      sample.environmentAffinity = affinity;
+      sample.regionWeights = regionWeights;
+      return sample;
+    }
+
     let heightOffset = 0;
     let roughness = 0;
     let moisture = 0;
@@ -178,7 +196,6 @@ export class RoadRelativeFieldSampler {
     let alpineWeight = 0;
     let forestWeight = 0;
     let urbanWeight = 0;
-    const regionWeights = region?.regionWeights || [];
     const classifyRegion = (entry, weight) => {
       const item = entry?.region || entry;
       if (!item || weight <= 0) return;
