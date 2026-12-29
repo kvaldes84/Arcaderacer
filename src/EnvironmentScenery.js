@@ -1153,6 +1153,7 @@ export class EnvironmentScenery {
     this.transitionState = { fromIndex, toIndex, progress: blend };
     if (this.routeSession?.getGeographicRegionAt) {
       this.applyGeographicRegionVisibility(distance, weatherMotion);
+      if (blend >= 1 - 1e-6) this.clearTransition();
     } else {
       for (const root of [...this.getTransitionRoots(fromIndex), ...this.getTransitionRoots(toIndex)]) {
         if (root) root.visible = true;
