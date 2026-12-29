@@ -15,11 +15,21 @@ export class ChaseCamera {
     this.targetFrameScratch = {};
     this.cameraPoseScratch = {};
     this.normalFov = camera.fov;
+    this.routeSession = null;
+  }
+
+  setRouteSession(session = null) {
+    if (session !== null && (typeof session.sampleFrame !== 'function' ||
+        typeof session.getEnvironmentAt !== 'function')) {
+      throw new TypeError('ChaseCamera route session must expose frame and environment sampling.');
+    }
+    this.routeSession = session;
+    return this;
   }
 
   isForestMountainExperienceActive(distance) {
     if (getBumpJumpMountainPath()) return true;
-    const path = getActiveRoadPatternPath();
+    const path = this.routeSession || getActiveRoadPatternPath();
     if (!path || path.experienceProfiles?.forest !== 'forest-mountain-pass-v1') return false;
     const environment = path.environmentAt
       ? path.getEnvironmentAt(distance)
@@ -50,8 +60,12 @@ export class ChaseCamera {
       );
       this.camera.up.set(0, 1, 0);
     } else {
-      const frame = sampleRoadFrame(distance, this.frameScratch);
-      const targetFrame = sampleRoadFrame(distance + c.LOOK_AHEAD, this.targetFrameScratch);
+      const frame = this.routeSession
+        ? this.routeSession.sampleFrame(distance, this.frameScratch)
+        : sampleRoadFrame(distance, this.frameScratch);
+      const targetFrame = this.routeSession
+        ? this.routeSession.sampleFrame(distance + c.LOOK_AHEAD, this.targetFrameScratch)
+        : sampleRoadFrame(distance + c.LOOK_AHEAD, this.targetFrameScratch);
       const forestMountainActive = this.isForestMountainExperienceActive(distance);
       const targetLead = forestMountainActive
         ? THREE.MathUtils.clamp(targetFrame.y - frame.y, -8, 8) * 0.35
