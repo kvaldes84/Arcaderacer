@@ -73,21 +73,29 @@ async function boot() {
   // Cup result -> Next Heat -> new route-session lifecycle without simulating
   // NPC gameplay or exposing test controls in normal play.
   if (new URLSearchParams(location.search).get('qa') === '1') {
+    let qaRouteSession = null;
+    let qaRouteStation = 0;
     const advanceRouteWindowTo = station => {
       const session = game.routeSession;
       if (!session || !Number.isFinite(station) || station < 0) {
         throw new Error('Route QA probe requires an active route and non-negative station.');
       }
+      if (session !== qaRouteSession) {
+        qaRouteSession = session;
+        qaRouteStation = 0;
+      }
+      if (station < qaRouteStation) {
+        throw new Error('Route QA probes must advance in ascending station order.');
+      }
       const stepMeters = Math.max(100, Math.min(300, session.config.activeBehindMeters / 2));
-      let currentStation = Math.max(0, game.track.distance || 0);
       let guard = 0;
-      while (currentStation < station && guard++ < 1000) {
-        const nextStation = Math.min(station, currentStation + stepMeters);
+      while (qaRouteStation < station && guard++ < 1000) {
+        const nextStation = Math.min(station, qaRouteStation + stepMeters);
         game.advanceRouteWindow(nextStation);
         // Advance the actual track lifecycle too, so scenery pools recycle
         // before a theme change realigns them to the next frame window.
         game.track.update(nextStation);
-        currentStation = nextStation;
+        qaRouteStation = nextStation;
       }
       game.advanceRouteWindow(station);
       const targetEnd = station + session.config.activeAheadMeters;
@@ -96,6 +104,14 @@ async function boot() {
       }
     };
     window.__arcaderacerTest = {
+      beginRouteAudit() {
+        if (!game.routeSession) throw new Error('Route audit requires an active route session.');
+        // Freeze the simulation clock while QA advances the real track and
+        // scenery lifecycle in controlled, forward-only steps.
+        game.mode = 'paused';
+        qaRouteSession = game.routeSession;
+        qaRouteStation = Math.max(0, game.track.distance || 0);
+      },
       completeCupHeat() {
         if (game.activeMode !== 'ELIMINATION_CUP' || !game.cup) {
           throw new Error('Cup integration hook requires an active Cup.');
