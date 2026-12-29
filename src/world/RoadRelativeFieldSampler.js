@@ -65,6 +65,7 @@ export class RoadRelativeFieldSampler {
     });
     this.scratchA = {};
     this.scratchB = {};
+    this.regionScratch = ROAD_ENVIRONMENT_ORDER.map(() => ({}));
   }
 
   sample(station, lateral, environment, out = {}) {
@@ -127,6 +128,107 @@ export class RoadRelativeFieldSampler {
     out.terrainMask = terrainMask;
     out.broadNoise = broad;
     out.detailNoise = detail;
+    return out;
+  }
+
+  sampleRegionBlend(station, lateral, region, out = {}) {
+    if (!Number.isFinite(station) || !Number.isFinite(lateral)) {
+      throw new TypeError('Road-relative geographic terrain coordinates must be finite.');
+    }
+    const affinity = region?.environmentAffinity || {};
+    let totalWeight = 0;
+    let dominantIndex = 0;
+    let dominantWeight = -1;
+    for (let index = 0; index < ROAD_ENVIRONMENT_ORDER.length; index++) {
+      const weight = Math.max(0, Number(affinity[ROAD_ENVIRONMENT_ORDER[index]]) || 0);
+      totalWeight += weight;
+      if (weight > dominantWeight) {
+        dominantWeight = weight;
+        dominantIndex = index;
+      }
+    }
+    if (totalWeight <= 1e-8) {
+      const fallback = ROAD_ENVIRONMENT_ORDER.indexOf(region?.regionId?.split('-')[0]);
+      return this.sample(station, lateral, fallback >= 0 ? fallback : 0, out);
+    }
+
+    let heightOffset = 0;
+    let roughness = 0;
+    let moisture = 0;
+    let vegetationSuitability = 0;
+    let terrainMask = 0;
+    let broadNoise = 0;
+    let detailNoise = 0;
+    for (let index = 0; index < ROAD_ENVIRONMENT_ORDER.length; index++) {
+      const weight = Math.max(0, Number(affinity[ROAD_ENVIRONMENT_ORDER[index]]) || 0) / totalWeight;
+      if (weight <= 0) continue;
+      const sample = this.sample(station, lateral, index, this.regionScratch[index]);
+      heightOffset += sample.heightOffset * weight;
+      roughness += sample.roughness * weight;
+      moisture += sample.moisture * weight;
+      vegetationSuitability += sample.vegetationSuitability * weight;
+      terrainMask += sample.terrainMask * weight;
+      broadNoise += sample.broadNoise * weight;
+      detailNoise += sample.detailNoise * weight;
+    }
+
+    let coastalWeight = 0;
+    let aridWeight = 0;
+    let alpineWeight = 0;
+    let forestWeight = 0;
+    let urbanWeight = 0;
+    const regionWeights = region?.regionWeights || [];
+    const classifyRegion = (entry, weight) => {
+      const item = entry?.region || entry;
+      if (!item || weight <= 0) return;
+      const ground = item.groundFamily || '';
+      const vegetation = item.vegetationFamily || '';
+      const geology = item.geologyFamily || '';
+      if (/coastal|sandy/.test(ground) || /coastal/.test(geology)) coastalWeight += weight;
+      if (/arid|dry|mesa|stony/.test(ground) || /sandstone|weathered/.test(geology)) aridWeight += weight;
+      if (/mountain|alpine|snow|rock/.test(ground) || /mountain|alpine|rock/.test(geology)) alpineWeight += weight;
+      if (/forest|loam|grassland/.test(ground) || /conifer|grass|shelterbelt|scrub/.test(vegetation)) forestWeight += weight;
+      if (/urban|industrial/.test(ground) || /urban|industrial/.test(geology)) urbanWeight += weight;
+    };
+    if (regionWeights.length) {
+      for (const entry of regionWeights) classifyRegion(entry, entry.weight);
+    } else {
+      classifyRegion(region?.region, 1);
+    }
+
+    const heightScale = clamp(1 + alpineWeight * 0.14 + aridWeight * 0.04 - urbanWeight * 0.32, 0.55, 1.3);
+    const roughnessScale = clamp(1 + alpineWeight * 0.15 + aridWeight * 0.1 -
+      urbanWeight * 0.35 - coastalWeight * 0.06, 0.45, 1.45);
+    const moistureScale = clamp(1 + coastalWeight * 0.1 + forestWeight * 0.08 -
+      aridWeight * 0.16 - urbanWeight * 0.08, 0.5, 1.4);
+    const vegetationScale = clamp(1 + forestWeight * 0.14 + coastalWeight * 0.04 -
+      aridWeight * 0.24 - urbanWeight * 0.62, 0.2, 1.45);
+    const geologyRelief = centered(broadNoise) * terrainMask *
+      (alpineWeight * 2.1 + aridWeight * 1.2 + coastalWeight * 0.3);
+
+    out.station = Math.max(0, station);
+    out.lateral = lateral;
+    out.environmentIndex = dominantIndex;
+    out.environmentId = ROAD_ENVIRONMENT_ORDER[dominantIndex];
+    out.fromEnvironmentIndex = region?.fromEnvironmentIndex ?? dominantIndex;
+    out.toEnvironmentIndex = region?.toEnvironmentIndex ?? dominantIndex;
+    out.blend = region?.blend ?? 0;
+    out.heightOffset = heightOffset * heightScale + geologyRelief;
+    out.roughness = clamp(roughness * roughnessScale);
+    out.moisture = clamp(moisture * moistureScale);
+    out.vegetationSuitability = clamp(vegetationSuitability * vegetationScale);
+    out.terrainMask = terrainMask;
+    out.broadNoise = broadNoise;
+    out.detailNoise = detailNoise;
+    out.regionId = region?.regionId ?? null;
+    out.transitionId = region?.transitionId ?? null;
+    out.groundFamily = region?.groundFamily ?? region?.region?.groundFamily ?? 'default';
+    out.vegetationFamily = region?.vegetationFamily ?? region?.region?.vegetationFamily ?? 'default';
+    out.geologyFamily = region?.geologyFamily ?? region?.region?.geologyFamily ?? 'default';
+    out.elevationMeters = region?.elevationMeters ?? region?.region?.elevationMeters ?? [0, 0];
+    out.windExposure = region?.windExposure ?? 0.56;
+    out.environmentAffinity = affinity;
+    out.regionWeights = regionWeights;
     return out;
   }
 
