@@ -235,7 +235,7 @@ export class Game {
   advanceRouteWindow(station) {
     if (!this.routeSession) return false;
     const advanced = this.routeSession.advanceWindow(Math.max(0, station));
-    if (advanced) setRoadFrameTable(this.routeSession.frameTable);
+    if (advanced) setRoadFrameTable(this.routeSession.frameTable, { preserveGeometry: true });
     return advanced;
   }
 
