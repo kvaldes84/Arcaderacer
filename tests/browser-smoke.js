@@ -138,6 +138,7 @@ try {
       environmentSchedule: [
         { environmentId: 'city' },
         { environmentId: 'coast' },
+        { environmentId: 'desert' },
         { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
         { environmentId: 'snow' },
         { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
@@ -149,12 +150,12 @@ try {
       repeatEnvironmentSchedule: true,
       transitionDistance: 1207,
       activeBehindMeters: 600,
-      activeAheadMeters: 3600,
+      activeAheadMeters: 4650,
       frameOverlapMeters: 64,
       maxRetainedSamples: 8192,
       crossSectionProfile: getRoadCrossSectionProfile()
     });
-    session.ensureRange(0, 3600);
+    session.ensureRange(0, 4650);
     const scene = new THREE.Scene();
     const track = new Track(scene);
     const transitions = [];
@@ -172,7 +173,7 @@ try {
         throw new Error('Cup/Endless route session must provide a continuous start apron behind the starting grid');
       }
       track.setFixedEnvironment(null);
-      for (let boundaryIndex = 1; boundaryIndex <= 5; boundaryIndex++) {
+      for (let boundaryIndex = 1; boundaryIndex <= 6; boundaryIndex++) {
         const boundary = boundaryIndex * span;
         const journeyCycle = [
           { environmentId: 'city' },
