@@ -59,7 +59,9 @@ function assertFrameOverlap(previousTable, nextTable, scratchA = {}, scratchB = 
     const upError = vectorAngle(a, b, 'up');
     const bankError = Math.atan2(Math.sin(a.bankRadians - b.bankRadians),
       Math.cos(a.bankRadians - b.bankRadians));
-    if (positionError > 0.01 || tangentError > 0.001 ||
+    const finiteFrame = [a.x, a.y, a.z, b.x, b.y, b.z, a.bankRadians, b.bankRadians,
+      tangentError, lateralError, upError, bankError].every(Number.isFinite);
+    if (!finiteFrame || positionError > 0.01 || tangentError > 0.001 ||
         lateralError > 0.001 || upError > 0.001 || Math.abs(bankError) > 0.001) {
       throw new RangeError('Rolling road frame window failed its centerline/frame overlap continuity check.');
     }
