@@ -172,6 +172,13 @@ try {
             Math.abs(middle.progress - 0.5) > 1e-6 || region.transitionId !== profile.id) {
           throw new Error('Geographic journey midpoint failed for ' + fromIndex + ' -> ' + toIndex);
         }
+        const journeyLandmarks = [...track.environmentScenery.landmarkSystem.instances.values()]
+          .filter(item => item.group.userData.transitionId === profile.id);
+        if (journeyLandmarks.length !== profile.landmarks.length) {
+          throw new Error('Geographic journey did not stream all authored landmarks for ' + profile.id);
+        }
+        const anchoredLandmark = journeyLandmarks[0];
+        const anchoredPosition = anchoredLandmark.group.position.clone();
         const completion = boundary + halfLength + 0.01;
         session.advanceWindow(completion);
         setRoadFrameTable(session.frameTable, { preserveGeometry: true });
@@ -180,8 +187,10 @@ try {
         if (track.environmentScenery.transitionState !== null ||
             completedRegion.transitionId !== null ||
             !track.environmentScenery.horizonProfiles[toIndex].visible ||
-            track.environmentScenery.horizonProfiles[fromIndex].visible) {
-          throw new Error('Geographic journey completion failed for ' + fromIndex + ' -> ' + toIndex);
+            track.environmentScenery.horizonProfiles[fromIndex].visible ||
+            !track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) ||
+            anchoredLandmark.group.position.distanceTo(anchoredPosition) > 1e-6) {
+          throw new Error('Geographic journey completion or world-anchored landmark lifecycle failed for ' + profile.id);
         }
         transitions.push(fromIndex + '->' + toIndex);
       }
