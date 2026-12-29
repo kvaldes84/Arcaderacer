@@ -134,38 +134,41 @@ const FLAKE_FRAGMENT_SHADER = [
 ].join('\n');
 
 function makeGroundDriftTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const context = canvas.getContext('2d');
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  // Soft, irregular white streaks retain the windblown-snow look without a
-  // custom fragment shader. The alpha texture is stable across WebGL drivers.
-  for (let i = 0; i < 13; i++) {
-    const x = 16 + ((i * 73) % 224);
-    const y = 12 + ((i * 47) % 232);
-    const width = 18 + ((i * 29) % 74);
-    const height = 5 + ((i * 11) % 13);
-    const gradient = context.createRadialGradient(x, y, 1, x, y, width);
-    gradient.addColorStop(0, 'rgba(255,255,255,0.72)');
-    gradient.addColorStop(.42, 'rgba(255,255,255,0.38)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
-    context.save();
-    context.translate(x, y);
-    context.rotate(((i * 17) % 31 - 15) * Math.PI / 180);
-    context.fillStyle = gradient;
-    context.beginPath();
-    context.ellipse(0, 0, width, height, 0, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const streaks = Array.from({ length: 13 }, (_, index) => ({
+    x: 16 + ((index * 73) % 224),
+    y: 12 + ((index * 47) % 232),
+    width: 18 + ((index * 29) % 74),
+    height: 5 + ((index * 11) % 13),
+    angle: ((index * 17) % 31 - 15) * Math.PI / 180
+  }));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let alpha = 0;
+      for (const streak of streaks) {
+        const dx = x - streak.x;
+        const dy = y - streak.y;
+        const localX = dx * Math.cos(streak.angle) + dy * Math.sin(streak.angle);
+        const localY = -dx * Math.sin(streak.angle) + dy * Math.cos(streak.angle);
+        const radius = Math.hypot(localX / streak.width, localY / streak.height);
+        alpha = Math.max(alpha, clamp((1 - radius) * 2.8, 0, 1) * .72);
+      }
+      const offset = (y * size + x) * 4;
+      data[offset] = 255;
+      data[offset + 1] = 255;
+      data[offset + 2] = 255;
+      data[offset + 3] = Math.round(alpha * 255);
+    }
   }
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = true;
+  texture.needsUpdate = true;
   return texture;
 }
 
