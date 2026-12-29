@@ -102,7 +102,8 @@ async function boot() {
         return game.routeSession?.config?.environmentSchedule?.map(entry => ({
           startStation: entry.startStation,
           endStation: entry.endStation,
-          environmentId: entry.environmentId
+          environmentId: entry.environmentId,
+          experienceProfileId: entry.experienceProfileId ?? null
         })) ?? [];
       },
       async runBumpJumpModeSwitchCheck() {
