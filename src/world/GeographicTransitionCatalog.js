@@ -17,7 +17,11 @@ function defineTransition({ id, from, to, lengthMeters, routeIntent, regions, la
 export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
   'coast-to-desert': defineTransition({
     id: 'coast-to-desert', from: 'coast', to: 'desert', lengthMeters: 2012.3,
-    routeIntent: { character: 'broad-inland-sweep', geographicGoal: 'leave-shoreline', elevationChangeMeters: 45, climateTrend: 'warmer-and-drier' },
+    routeIntent: {
+      character: 'broad-inland-sweep', geographicGoal: 'leave-shoreline',
+      elevationChangeMeters: 45, climateTrend: 'warmer-and-drier',
+      roadDeparture: { peakHeadingRadians: 0.17, peakProgress: 0.42, settleProgress: 0.94 }
+    },
     regions: [
       { id: 'coast-core', start: 0, end: 0.28, blendIn: 0.08, blendOut: 0.12 },
       { id: 'inland-coastal-hills', start: 0.14, end: 0.58, blendIn: 0.12, blendOut: 0.12 },
@@ -63,7 +67,11 @@ export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
   }),
   'city-to-snow': defineTransition({
     id: 'city-to-snow', from: 'city', to: 'snow', lengthMeters: 2414,
-    routeIntent: { character: 'sustained-highland-ascent', geographicGoal: 'enter-alpine-region', elevationChangeMeters: 1050, climateTrend: 'colder-and-snowier' },
+    routeIntent: {
+      character: 'sustained-highland-ascent', geographicGoal: 'leave-urban-core-and-enter-alpine-region',
+      elevationChangeMeters: 1050, climateTrend: 'colder-and-snowier',
+      roadDeparture: { peakHeadingRadians: 0.14, peakProgress: 0.38, settleProgress: 0.9 }
+    },
     regions: [
       { id: 'urban-outskirts', start: 0, end: 0.24, blendIn: 0.08, blendOut: 0.12 },
       { id: 'industrial-outskirts', start: 0.14, end: 0.44, blendIn: 0.12, blendOut: 0.12 },
