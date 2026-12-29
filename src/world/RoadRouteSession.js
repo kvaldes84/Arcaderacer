@@ -181,9 +181,10 @@ export class RoadRouteSession {
 
   getEnvironmentIdAt(station) {
     this.assertActive();
-    if (!Number.isFinite(station) || station < 0) throw new TypeError('Environment lookup requires a non-negative finite station.');
+    if (!Number.isFinite(station)) throw new TypeError('Environment lookup requires a finite station.');
+    const normalizedStation = Math.max(0, station);
     const local = this.config.repeatEnvironmentSchedule
-      ? station % this.config.cycleLength : station;
+      ? normalizedStation % this.config.cycleLength : normalizedStation;
     const entry = this.config.environmentSchedule.find(item => local >= item.startStation && local < item.endStation) ||
       this.config.environmentSchedule[this.config.environmentSchedule.length - 1];
     return entry.environmentId;
