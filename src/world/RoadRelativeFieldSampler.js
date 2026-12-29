@@ -14,26 +14,31 @@ export const ROAD_RELATIVE_TERRAIN_PROFILES = Object.freeze({
   coast: Object.freeze({
     broadAmplitude: 13, mediumAmplitude: 6, detailAmplitude: 1.4,
     roughness: 0.24, moisture: 0.84, vegetation: 0.68,
+    innerColor: 0xd7c19d, outerColor: 0x6b9872, waterColor: 0x3c7895,
     waterDrop: 38, inlandRise: 12, ridgeAmplitude: 0, duneAmplitude: 0
   }),
   desert: Object.freeze({
     broadAmplitude: 9, mediumAmplitude: 7, detailAmplitude: 1.8,
     roughness: 0.62, moisture: 0.12, vegetation: 0.08,
+    innerColor: 0xc9a56d, outerColor: 0x8d6841, waterColor: 0x8d6841,
     waterDrop: 0, inlandRise: 0, ridgeAmplitude: 0, duneAmplitude: 13
   }),
   forest: Object.freeze({
     broadAmplitude: 17, mediumAmplitude: 10, detailAmplitude: 2.4,
     roughness: 0.54, moisture: 0.78, vegetation: 0.92,
+    innerColor: 0x4c704d, outerColor: 0x75806b, waterColor: 0x75806b,
     waterDrop: 0, inlandRise: 0, ridgeAmplitude: 13, duneAmplitude: 0
   }),
   city: Object.freeze({
     broadAmplitude: 2.4, mediumAmplitude: 1.1, detailAmplitude: 0.35,
     roughness: 0.16, moisture: 0.32, vegetation: 0.06,
+    innerColor: 0x777d83, outerColor: 0x5e666d, waterColor: 0x5e666d,
     waterDrop: 0, inlandRise: 0, ridgeAmplitude: 0, duneAmplitude: 0
   }),
   snow: Object.freeze({
     broadAmplitude: 28, mediumAmplitude: 17, detailAmplitude: 3.2,
     roughness: 0.72, moisture: 0.46, vegetation: 0.18,
+    innerColor: 0xdce8f1, outerColor: 0x8197ad, waterColor: 0x8197ad,
     waterDrop: 0, inlandRise: 0, ridgeAmplitude: 22, duneAmplitude: 0
   })
 });
@@ -112,6 +117,9 @@ export class RoadRelativeFieldSampler {
     out.lateral = d;
     out.environmentIndex = environmentIndex;
     out.environmentId = environmentId;
+    out.fromEnvironmentIndex = environmentIndex;
+    out.toEnvironmentIndex = environmentIndex;
+    out.blend = 0;
     out.heightOffset = heightOffset;
     out.roughness = roughness;
     out.moisture = moisture;
@@ -129,8 +137,20 @@ export class RoadRelativeFieldSampler {
       ? ENVIRONMENT_INDEX.get(fromEnvironment) : fromEnvironment;
     const toIndex = typeof toEnvironment === 'string'
       ? ENVIRONMENT_INDEX.get(toEnvironment) : toEnvironment;
-    if (fromIndex === toIndex || t <= 0) return this.sample(station, lateral, fromIndex, out);
-    if (t >= 1) return this.sample(station, lateral, toIndex, out);
+    if (fromIndex === toIndex || t <= 0) {
+      const sample = this.sample(station, lateral, fromIndex, out);
+      sample.fromEnvironmentIndex = fromIndex;
+      sample.toEnvironmentIndex = toIndex;
+      sample.blend = t;
+      return sample;
+    }
+    if (t >= 1) {
+      const sample = this.sample(station, lateral, toIndex, out);
+      sample.fromEnvironmentIndex = fromIndex;
+      sample.toEnvironmentIndex = toIndex;
+      sample.blend = t;
+      return sample;
+    }
     const a = this.sample(station, lateral, fromIndex, this.scratchA);
     const b = this.sample(station, lateral, toIndex, this.scratchB);
     out.station = a.station;
