@@ -149,7 +149,11 @@ try {
       activateRoadRouteSession(session);
       setRoadFrameTable(session.frameTable);
       track.setRouteSession(session);
+      const startApronSurface = track.startApronGroup?.children.find(
+        child => child.name === 'route-start-road-apron-surface'
+      );
       if (!track.startApronGroup ||
+          !startApronSurface?.geometry?.attributes?.position?.count ||
           track.startApronGroup.userData.startStation !== -180 ||
           track.startApronGroup.userData.endStation !== 0) {
         throw new Error('Cup/Endless route session must provide a continuous start apron behind the starting grid');
