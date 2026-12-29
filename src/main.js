@@ -95,6 +95,33 @@ async function boot() {
           heat: game.heatNumber,
           environmentId: game.routeSession?.config?.environmentSchedule?.[0]?.environmentId ?? null
         };
+      },
+      probeRouteGeometry(station) {
+        if (!game.routeSession || !Number.isFinite(station)) {
+          throw new Error('Route geometry probe requires an active route and finite station.');
+        }
+        game.advanceRouteWindow(station);
+        game.track.updateHorizonAnchor(station);
+        game.track.environmentScenery.updateCoastline(station, true);
+        const frame = game.routeSession.sampleFrame(station, {});
+        const q = game.track.horizon.quaternion;
+        const forward = {
+          x: 2 * (q.x * q.z + q.w * q.y),
+          y: 2 * (q.y * q.z - q.w * q.x),
+          z: 1 - 2 * (q.x * q.x + q.y * q.y)
+        };
+        const anchor = game.track.environmentScenery.coastline.worldAnchor;
+        const anchorFrame = anchor ? game.routeSession.sampleFrame(anchor.station, {}) : null;
+        const anchorDot = anchorFrame
+          ? anchor.tangentX * anchorFrame.tangentX + anchor.tangentZ * anchorFrame.tangentZ
+          : null;
+        return {
+          heading: frame.heading,
+          horizonAlignment: forward.x * frame.tangentX +
+            forward.y * frame.tangentY + forward.z * frame.tangentZ,
+          coastAnchorAlignment: anchorDot,
+          coastAnchorStation: anchor?.station ?? null
+        };
       }
     };
   }
