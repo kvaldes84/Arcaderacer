@@ -230,6 +230,10 @@ assert.ok(scenery.coastline.waterMaterial.userData.time > oceanTimeBefore,
   'ocean waves animate while the coast environment is active');
 
 const forestHorizon = scenery.horizonProfiles[2];
+assert.ok(forestHorizon.userData.horizonMaterials.length > 0 &&
+  forestHorizon.userData.horizonMaterials.every(material =>
+    material.transparent && material.depthWrite === false),
+  'environment horizon profiles support depth-safe opacity blending');
 for (const layer of forestHorizon.children) {
   const matrix = new THREE.Matrix4();
   layer.getMatrixAt(0, matrix);
