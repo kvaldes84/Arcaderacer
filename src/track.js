@@ -2,7 +2,6 @@ import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 import { EnvironmentScenery } from './EnvironmentScenery.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
-import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
 import { createRoadRelativeTerrainGeometry, sampleRoadRelativeGroundPosition } from './world/RoadRelativeTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
@@ -1028,12 +1027,22 @@ export class Track {
       }
     }
     this.updateHorizonAnchor(distance);
-    const transition = getEnvironmentTransition(
-      distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
-    );
-    const environmentIndex = transition.active ? transition.toIndex : transition.environmentIndex;
-    if (transition.active) {
-      this.applyGeographicTransition(transition.fromIndex, transition.toIndex, transition.progress, weatherMotion);
+    // The route session is the single authority for environment journeys.
+    // Cup schedules contain one fixed environment; Endless schedules repeat
+    // all five environments and expose the active spatial corridor here.
+    const journey = this.routeSession?.getEnvironmentBlendAt?.(distance, {}) ?? null;
+    const hasGeographicJourney = Boolean(journey &&
+      journey.fromEnvironmentIndex !== journey.toEnvironmentIndex);
+    const environmentIndex = hasGeographicJourney
+      ? journey.toEnvironmentIndex
+      : journey?.fromEnvironmentIndex ?? this.fixedEnvironmentIndex ?? this.theme;
+    if (hasGeographicJourney) {
+      this.applyGeographicTransition(
+        journey.fromEnvironmentIndex,
+        journey.toEnvironmentIndex,
+        journey.progress,
+        weatherMotion
+      );
     } else {
       this.applyTheme(environmentIndex);
       for (const segment of this.segments) {
