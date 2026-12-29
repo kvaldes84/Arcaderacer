@@ -90,7 +90,7 @@ async function boot() {
       if (session.frameTable.endStation < targetEnd) {
         throw new Error('Route QA probe could not advance the frame window to its target station.');
       }
-      advanceRouteWindowTo(station);
+      game.advanceRouteWindow(station);
     };
     window.__arcaderacerTest = {
       completeCupHeat() {
