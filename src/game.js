@@ -1271,7 +1271,7 @@ export class Game {
         environmentId
       })),
       repeatEnvironmentSchedule: true,
-      transitionDistance: 640,
+      transitionDistance: 1207,
       activeBehindMeters: 600,
       activeAheadMeters: 3000,
       frameOverlapMeters: 64,
