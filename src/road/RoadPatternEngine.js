@@ -96,6 +96,7 @@ export class RoadPatternEngine {
     this.baseIndex = 0;
     this.count = 1;
     this.x = new Float64Array(this.capacity);
+    this.z = new Float64Array(this.capacity);
     this.y = new Float64Array(this.capacity);
     this.heading = new Float64Array(this.capacity);
     this.routeHeading = new Float64Array(this.capacity);
@@ -105,6 +106,7 @@ export class RoadPatternEngine {
     this.history = [];
     this.currentPattern = null;
     this.x[0] = 0;
+    this.z[0] = 0;
     this.y[0] = 0;
     this.heading[0] = 0;
     this.routeHeading[0] = 0;
@@ -346,8 +348,11 @@ export class RoadPatternEngine {
       const grade = profileValue(definition.grade, t) * pattern.gradeScale;
 
       const slot = sampleIndex % this.capacity;
+      const averageGlobalHeading = (previousGlobalHeading + nextGlobalHeading) * 0.5;
       this.x[slot] = this.getSample('x', previousIndex) +
-        Math.tan((previousGlobalHeading + nextGlobalHeading) * 0.5) * ROAD_PATTERN_STEP;
+        Math.sin(averageGlobalHeading) * ROAD_PATTERN_STEP;
+      this.z[slot] = this.getSample('z', previousIndex) +
+        Math.cos(averageGlobalHeading) * ROAD_PATTERN_STEP;
       this.y[slot] = this.getSample('y', previousIndex) + grade * ROAD_PATTERN_STEP;
       this.heading[slot] = nextHeading;
       this.routeHeading[slot] = nextRouteHeading;
@@ -372,11 +377,12 @@ export class RoadPatternEngine {
     const station = Math.max(0, Number.isFinite(distance) ? distance : 0);
     out.x = this.sampleX(station);
     out.y = this.sampleY(station);
-    out.z = station;
+    out.z = this.sampleZ(station);
     return out;
   }
 
   sampleX(distance) { return this.sampleArray('x', distance); }
+  sampleZ(distance) { return this.sampleArray('z', distance); }
   sampleY(distance) { return this.sampleArray('y', distance); }
   sampleHeading(distance) {
     return this.sampleArray('heading', distance) + this.sampleArray('routeHeading', distance);
