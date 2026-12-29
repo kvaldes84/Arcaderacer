@@ -128,16 +128,19 @@ export class RoadRouteSession {
       : null;
     const environmentSpan = this.config.environmentSchedule[0].endStation -
       this.config.environmentSchedule[0].startStation;
+    this.fixedEnvironmentIndex = fixedEnvironmentIndex;
+    this.environmentAt = environmentAt;
+    this.experienceProfiles = this.config.environmentSchedule.reduce((profiles, entry) => {
+      profiles[entry.environmentId] = entry.experienceProfileId ?? ROAD_ENVIRONMENT_EXPERIENCES[entry.environmentId];
+      return profiles;
+    }, { ...ROAD_ENVIRONMENT_EXPERIENCES });
     this.engine = new RoadPatternEngine({
       seed: this.config.seed,
       environmentIndex: fixedEnvironmentIndex,
       environmentAt,
       environmentSpan: Number.isFinite(environmentSpan) ? environmentSpan : ROAD_PATTERN_ENVIRONMENT_SPAN,
       transitionDistance: this.config.transitionDistance,
-      experienceProfiles: this.config.environmentSchedule.reduce((profiles, entry) => {
-        profiles[entry.environmentId] = entry.experienceProfileId ?? ROAD_ENVIRONMENT_EXPERIENCES[entry.environmentId];
-        return profiles;
-      }, { ...ROAD_ENVIRONMENT_EXPERIENCES }),
+      experienceProfiles: this.experienceProfiles,
       maxRetainedSamples: this.config.maxRetainedSamples,
       maxRetainedPatterns: this.config.maxRetainedPatterns
     });
@@ -195,6 +198,26 @@ export class RoadRouteSession {
     this.assertActive();
     if (!Number.isFinite(station) || station < 0) throw new TypeError('Road position sampling requires a non-negative finite station.');
     return this.engine.samplePosition(station, out);
+  }
+
+  sampleX(station) {
+    this.assertActive();
+    return this.engine.sampleX(station);
+  }
+
+  sampleY(station) {
+    this.assertActive();
+    return this.engine.sampleY(station);
+  }
+
+  sampleGrade(station) {
+    this.assertActive();
+    return this.engine.sampleGrade(station);
+  }
+
+  sampleCurvature(station) {
+    this.assertActive();
+    return this.engine.sampleCurvature(station);
   }
 
   sampleFrame(station, out = {}) {
