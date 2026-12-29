@@ -185,6 +185,12 @@ scenery.setEnvironment(3, 0);
 assert.equal(scenery.forestComposition.group.visible, false,
   'layered forest geometry is hidden immediately when leaving the Forest environment');
 const city = scenery.environments[3];
+for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = false;
+city.cityBlocks.sidewalks.visible = false;
+scenery.setEnvironment(3, 0);
+assert.ok(city.cityBlocks.familyMeshes.every(family => family.mesh.visible) &&
+  city.cityBlocks.sidewalks.visible,
+  'Bump & Jump City restores buildings and sidewalks after a procedural route hid them');
 assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 384,
   'compact family meshes render exactly one active instance per building without hidden duplicates');
 assert.ok(city.cityBlocks.familyMeshes.every(family => family.mesh.count > 0),
