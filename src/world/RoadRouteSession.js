@@ -157,6 +157,7 @@ export class RoadRouteSession {
       ...this.config.terrainFieldOptions
     });
     this.frameScratch = {};
+    this.environmentBlendScratch = {};
     this.positionScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
     const firstEnvironment = this.config.environmentSchedule[0].environmentId;
     const fixedEnvironmentIndex = ENVIRONMENT_INDEX.get(firstEnvironment);
@@ -240,7 +241,7 @@ export class RoadRouteSession {
 
   sampleTerrainField(station, lateral, out = {}) {
     this.assertActive();
-    const blend = this.getEnvironmentBlendAt(station, this.frameScratch);
+    const blend = this.getEnvironmentBlendAt(station, this.environmentBlendScratch);
     return this.terrainFieldSampler.sampleBlend(
       Math.max(0, station),
       lateral,
@@ -420,6 +421,7 @@ export class RoadRouteSession {
     this.terrainFieldSampler = null;
     this.engine = null;
     this.frameScratch = null;
+    this.environmentBlendScratch = null;
     this.positionScratch = null;
   }
 }
