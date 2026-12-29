@@ -112,6 +112,7 @@ function normalizeConfig(config) {
 export class RoadRouteSession {
   constructor(config) {
     this.config = normalizeConfig(config);
+    this.seed = this.config.seed;
     this.disposed = false;
     this.frameTable = null;
     this.frameScratch = {};
@@ -218,6 +219,16 @@ export class RoadRouteSession {
   sampleCurvature(station) {
     this.assertActive();
     return this.engine.sampleCurvature(station);
+  }
+
+  getSequence() {
+    this.assertActive();
+    return this.engine.getSequence();
+  }
+
+  getGeneratedDistance() {
+    this.assertActive();
+    return this.engine.getGeneratedDistance();
   }
 
   sampleFrame(station, out = {}) {
