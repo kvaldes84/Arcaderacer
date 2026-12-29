@@ -222,6 +222,7 @@ export class RoadRouteSession {
         endStation: end,
         sampleStep: this.config.sampleStepMeters,
         tangentStep: this.config.tangentStepMeters,
+        allowTangentPadding: true,
         initialFrame
       }
     );
