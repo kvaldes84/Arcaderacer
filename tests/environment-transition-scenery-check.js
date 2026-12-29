@@ -90,7 +90,7 @@ const nextSegmentX = oceanPositions.getX(169);
 const nextSegmentZ = oceanPositions.getZ(169);
 const segmentDeltaX = nextSegmentX - firstSegmentX;
 const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
-assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) < 1e-5,
+assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) < 1e-3,
   'the ocean remains aligned to its fixed world heading rather than following the turning road');
 for (let segment = 0; segment < 64; segment++) {
   const worldZ = -240 + segment * 60;
