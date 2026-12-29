@@ -511,6 +511,7 @@ export class Track {
     this.scene = scene;
     this.routeSession = null;
     this.startApronGroup = null;
+    this.startApronSnowOverlay = null;
     this.distance = 0;
     // A selected environment overrides distance-based rotation for fixed-location modes.
     this.fixedEnvironmentIndex = null;
@@ -669,6 +670,7 @@ export class Track {
     this.scene.remove(this.startApronGroup);
     for (const geometry of this.startApronGroup.userData.ownedGeometries || []) geometry.dispose();
     this.startApronGroup = null;
+    this.startApronSnowOverlay = null;
   }
 
   refreshStartApron() {
@@ -719,6 +721,12 @@ export class Track {
     const roadMesh = new THREE.Mesh(roadGeometry, this.roadMaterials.road);
     roadMesh.frustumCulled = false;
     group.add(roadMesh);
+    const snowOverlay = new THREE.Mesh(roadGeometry, this.roadMaterials.snowOverlay);
+    snowOverlay.name = 'route-start-snow-road-surface-treatment';
+    snowOverlay.visible = this.theme === 4;
+    snowOverlay.frustumCulled = false;
+    group.add(snowOverlay);
+    this.startApronSnowOverlay = snowOverlay;
 
     const dashStations = [];
     for (let station = -START_APRON_LENGTH + 8; station <= -16; station += 16) {
@@ -933,6 +941,10 @@ export class Track {
     this.ground.material.color.set(theme.ground);
     for (const segment of this.segments) segment.roadMesh.material.color.set(theme.road);
     for (const segment of this.segments) segment.snowOverlay.visible = index === 4 && segment.roadMesh.visible;
+    if (this.startApronSnowOverlay) {
+      this.startApronSnowOverlay.visible = index === 4;
+      this.startApronSnowOverlay.material.opacity = 0.86;
+    }
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.updateHorizonAnchor(this.distance);
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
@@ -960,6 +972,13 @@ export class Track {
       const snowWeightTotal = Math.max(snowWeight, incomingSnowWeight);
       segment.snowOverlay.visible = snowWeightTotal > 0.001 && segment.roadMesh.visible;
       segment.snowOverlay.material.opacity = 0.86 * snowWeightTotal;
+    }
+    if (this.startApronSnowOverlay) {
+      const snowWeight = fromIndex === 4 ? 1 - progress : 0;
+      const incomingSnowWeight = toIndex === 4 ? progress : 0;
+      const snowWeightTotal = Math.max(snowWeight, incomingSnowWeight);
+      this.startApronSnowOverlay.visible = snowWeightTotal > 0.001;
+      this.startApronSnowOverlay.material.opacity = 0.86 * snowWeightTotal;
     }
     this.theme = toIndex;
     this.environmentScenery?.setGeographicTransition(fromIndex, toIndex, progress, this.distance, weatherMotion);
