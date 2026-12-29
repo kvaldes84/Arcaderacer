@@ -563,6 +563,9 @@ export class RaceSim {
       for (let j = i + 1; j < this.racers.length; j++) {
         const b = this.racers[j];
         if (!b.alive) continue;
+        // NPC pairs are governed by traffic/racing AI spacing, not physical contact.
+        // Preserve the player's collision response against every living opponent.
+        if (!a.isPlayer && !b.isPlayer) continue;
 
         // Resolve contact over the full fixed-step motion, not only at its endpoint.
         // This catches cars that cross between frames while avoiding contacts whose
