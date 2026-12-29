@@ -266,7 +266,8 @@ assert.equal(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading
 const citySnowHalf = getGeographicTransitionProfile('city', 'snow').lengthMeters / 2;
 const cityDeparture = endless.getRoadRouteIntentAt(span * 4);
 assert.ok(Math.abs(cityDeparture.targetHeading + 0.14) < 1e-6,
-  'City -> Snow reaches its authored departure heading to leave the urban corridor');
+  'City -> Snow reaches its authored departure heading to leave the urban corridor: ' +
+  JSON.stringify({ cityDeparture, cityBlend: endless.getEnvironmentBlendAt(span * 4) }));
 assert.equal(endless.getRoadRouteIntentAt(span * 4 + citySnowHalf)?.targetHeading, 0,
   'City -> Snow departure settles back toward a straight road after leaving the city');
 const departureProbe = new RoadRouteSession({
