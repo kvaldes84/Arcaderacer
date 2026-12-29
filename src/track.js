@@ -1040,7 +1040,7 @@ export class Track {
       this.applyGeographicTransition(
         journey.fromEnvironmentIndex,
         journey.toEnvironmentIndex,
-        journey.progress,
+        journey.blend,
         weatherMotion
       );
     } else {
