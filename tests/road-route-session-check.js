@@ -76,6 +76,13 @@ assert.equal(transitionTerrain.heightOffset, 0,
   'every environment transition boundary has zero terrain height offset');
 assert.equal(transitionTerrain.terrainBoundaryEnvelope, 0,
   'terrain relief tapers smoothly to zero at the transition boundary');
+for (let boundaryIndex = 2; boundaryIndex <= 5; boundaryIndex++) {
+  const boundaryField = terrainBoundarySession.sampleTerrainField(4828 * boundaryIndex, 120);
+  assert.equal(boundaryField.heightOffset, 0,
+    'each directed environment boundary is flat at boundary ' + boundaryIndex);
+  assert.equal(boundaryField.terrainBoundaryEnvelope, 0,
+    'each directed environment boundary applies the same zero-height envelope');
+}
 const boundaryBeachGround = sampleRoadRelativeGroundPosition(terrainBoundarySession, 4828, -30, {});
 const boundaryRoadSurface = terrainBoundarySession.sampleRoadSurface(4828, -30, {});
 assert.ok(Math.abs(boundaryBeachGround.y - boundaryRoadSurface.y) < 1e-6,
