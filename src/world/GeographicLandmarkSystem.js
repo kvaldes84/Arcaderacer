@@ -231,11 +231,14 @@ export class GeographicLandmarkSystem {
     this.lastUpdateStation = distance;
     const start = Math.max(0, distance - CLEANUP_BEHIND_METERS);
     const end = distance + LOOKAHEAD_METERS;
+    const sampleBehindLimit = (this.routeSession.config?.activeBehindMeters || 0) +
+      (this.routeSession.config?.frameOverlapMeters || 0);
     const journeys = this.routeSession.getGeographicJourneysInRange(start, end, this.journeyScratch);
     for (const journey of journeys) {
       for (const landmark of journey.landmarks) {
         const station = journey.startStation + landmark.at * journey.lengthMeters;
-        if (station < distance - CLEANUP_BEHIND_METERS || station > end) continue;
+        if (station < distance - CLEANUP_BEHIND_METERS ||
+            station < distance - sampleBehindLimit || station > end) continue;
         const key = journey.id + ':' + Math.round(journey.boundaryStation) + ':' + landmark.id;
         if (!this.instances.has(key)) {
           const instance = this.createLandmark(journey, landmark);
