@@ -253,6 +253,9 @@ assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternC
   'pattern metadata history remains bounded during long Endless runs');
 assert.equal(endless.getEnvironmentIdAt(4828.032 * 2 + 900), 'desert',
   'Desert is a real segment in the six-environment Endless cycle');
+const desertCoreRegion = endless.getGeographicRegionAt(4828.032 * 2 + 900);
+assert.equal(desertCoreRegion.compositionAffinity.desert, 1,
+  'the Desert core activates its own procedural scenery rather than only changing the route label');
 assert.equal(endless.getEnvironmentIdAt(4828.032 * 6), 'city',
   'Endless environment schedule wraps deterministically after all six environment segments');
 const span = 4828.032;
