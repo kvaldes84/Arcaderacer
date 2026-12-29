@@ -35,6 +35,8 @@ assert.equal(npcB.physics.speed, npcBSpeed, 'NPC B receives no collision speed p
 assert.equal(npcA.lockedInCollision, false, 'NPC A does not lose Locked In to NPC-only proximity');
 assert.equal(npcB.lockedInCollision, false, 'NPC B does not lose Locked In to NPC-only proximity');
 
+npcB.distance = npcA.distance + 100;
+npcB.previousDistance = npcB.distance;
 player.distance = npcA.distance;
 player.previousDistance = npcA.previousDistance;
 player.lateral = npcA.lateral;
