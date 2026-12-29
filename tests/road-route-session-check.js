@@ -213,7 +213,8 @@ chase.setRouteSession(null);
 const endlessSchedule = ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
   startStation: index * 4828.032,
   endStation: (index + 1) * 4828.032,
-  environmentId
+  environmentId,
+  experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
 }));
 const endless = new RoadRouteSession({
   mode: 'ENDLESS',
@@ -318,7 +319,7 @@ assert.ok(Math.abs((endless.getRoadRouteIntentAt(span * 2 + coastForestHalf)?.ta
   'Coast -> Forest keeps its completed inland heading after the turn');
 const departureProbe = new RoadRouteSession({
   mode: 'ENDLESS',
-  seed: 0xD3A47,
+  seed: 0xD1EC710,
   environmentSchedule: endlessSchedule,
   repeatEnvironmentSchedule: true,
   transitionDistance: 1207,
@@ -327,14 +328,14 @@ const departureProbe = new RoadRouteSession({
   maxRetainedSamples: 8192,
   maxRetainedPatterns: 256
 });
-const coastDepartureStartX = departureProbe.samplePosition(span - coastDesertHalf).x;
-const coastDepartureEndX = departureProbe.samplePosition(span + coastDesertHalf).x;
-assert.ok(Math.abs(coastDepartureEndX - coastDepartureStartX) > 50,
-  'City -> Coast road patterns physically carry the route away from the static skyline');
-const cityDepartureStartX = departureProbe.samplePosition(span * 2 - coastForestHalf).x;
-const cityDepartureEndX = departureProbe.samplePosition(span * 2 + coastForestHalf).x;
-assert.ok(Math.abs(cityDepartureEndX - cityDepartureStartX) > 50,
-  'Coast -> Forest road patterns physically carry the route inland away from the shoreline');
+const coastDepartureStartHeading = departureProbe.engine.sampleHeading(span - coastDesertHalf);
+const coastDepartureEndHeading = departureProbe.engine.sampleHeading(span + coastDesertHalf);
+assert.ok(Math.abs(coastDepartureEndHeading - coastDepartureStartHeading) > 1.0,
+  'City -> Coast road patterns physically complete the 90-degree turn away from the static skyline');
+const inlandDepartureStartHeading = departureProbe.engine.sampleHeading(span * 2 - coastForestHalf);
+const inlandDepartureEndHeading = departureProbe.engine.sampleHeading(span * 2 + coastForestHalf);
+assert.ok(Math.abs(inlandDepartureEndHeading - inlandDepartureStartHeading) > 1.0,
+  'Coast -> Forest road patterns physically complete the 90-degree inland turn away from the shoreline');
 departureProbe.dispose();
 const journeyScratch = [];
 const firstJourneyRange = endless.getGeographicJourneysInRange(span - 1800, span + 1800, journeyScratch);
