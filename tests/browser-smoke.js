@@ -256,7 +256,7 @@ try {
     }
     return transitions;
   });
-  assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->0'],
+  assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->5', '5->0'],
     'all six Endless environment handoffs should complete in the real browser');
 
   await page.keyboard.press('Escape');
