@@ -389,7 +389,7 @@ const directionalSession = new RoadRouteSession({
     startStation: index * directionalSpan,
     endStation: (index + 1) * directionalSpan,
     environmentId,
-    experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
+    experienceProfileId: index === 3 ? 'forest-uphill' : index === 5 ? 'forest-downhill' : undefined
   })),
   repeatEnvironmentSchedule: true,
   transitionDistance: 1207,
