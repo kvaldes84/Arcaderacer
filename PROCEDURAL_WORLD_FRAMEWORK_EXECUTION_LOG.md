@@ -502,3 +502,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Session disposal clears Track's route-session dependency; Bump & Jump continues using the original `ForestTerrain` generator and mountain path.
 - Added `tests/road-relative-terrain-check.js` to the full `npm test) suite for deterministic geometry, normals/indices, road-edge alignment, distinct environment signatures and seamless adjacent segment boundaries.
 - New terrain geometry is implemented but still needs real preview visual/performance acceptance. Scenery ecology density and weather have not yet been connected to field samples.
+
+
+## Current terrain integration validation — 2026-12-29
+
+- Latest source validation passed on `e7a7cd52c8dbe5cc9b70a1ad45a4a9b2486f3215`: JavaScript syntax, local module imports and headless self-check all successful.
+- Full `npm test) passed on the same commit, including the new road-relative terrain geometry suite.
+- Playwright real-browser smoke passed on the same commit with Cup, Endless, Bump & Jump and mobile title checks.
+- The terrain regression suite verifies deterministic positions/colors, finite normals, valid indices, exact road-edge alignment, environment-specific material signatures, shared adjacent-chunk boundary vertices and continuous seam normals.
+- The latest implementation remains on the draft PR branch. No production merge or deployment has occurred.
+- Remaining acceptance: hands-on playable preview driving and visual evaluation of road/terrain rhythm, environmental identity, visibility, handling and sustained Endless behavior. Playwright smoke is not a substitute for that review.
