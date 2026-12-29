@@ -24,39 +24,37 @@ scenery.setEnvironment(0, 0);
 const coastPropMaterial = scenery.environments[0].archetypes[0].material;
 const desertPropMaterial = scenery.environments[1].archetypes[0].material;
 const coastHorizonMaterial = scenery.horizonProfiles[0].children[0].material;
-const smooth = value => value * value * (3 - 2 * value);
-const horizonWeight = smooth(0.5 / 0.72);
-const landscapeWeight = smooth((0.5 - 0.12) / 0.76);
-const roadsideWeight = smooth((0.5 - 0.28) / 0.72);
-scenery.setTransition(0, 1, 0.5, 100);
+const coastOpacity = coastPropMaterial.opacity;
+const desertOpacity = desertPropMaterial.opacity;
+const coastHorizonOpacity = coastHorizonMaterial.opacity;
+const coastTransparent = coastPropMaterial.transparent;
+const coastDepthWrite = coastPropMaterial.depthWrite;
 
+scenery.setTransition(0, 1, 0.5, 100);
 assert.equal(scenery.activeIndex, 1, 'incoming environment owns the active procedural update');
-assert.equal(scenery.environments[0].group.visible, true, 'outgoing roadside composition remains visible');
-assert.equal(scenery.environments[1].group.visible, true, 'incoming roadside composition becomes visible');
+assert.equal(scenery.environments[0].group.visible, true, 'outgoing physical region remains present during the journey');
+assert.equal(scenery.environments[1].group.visible, true, 'incoming physical region is present during the journey');
 assert.equal(scenery.horizonProfiles[0].visible, true);
 assert.equal(scenery.horizonProfiles[1].visible, true);
-assert.ok(Math.abs(coastPropMaterial.opacity - (1 - roadsideWeight)) < 1e-6);
-assert.ok(Math.abs(desertPropMaterial.opacity - roadsideWeight) < 1e-6);
-assert.ok(Math.abs(coastHorizonMaterial.opacity - (1 - horizonWeight)) < 1e-6);
-assert.ok(horizonWeight > landscapeWeight && landscapeWeight > roadsideWeight,
-  'distant skyline transitions before landscape formations and roadside detail');
-assert.equal(coastPropMaterial.transparent, true);
-assert.equal(coastPropMaterial.depthWrite, false);
+assert.equal(coastPropMaterial.opacity, coastOpacity, 'outgoing scenery is never opacity-faded');
+assert.equal(desertPropMaterial.opacity, desertOpacity, 'incoming scenery is never opacity-faded');
+assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materials retain authored opacity');
+assert.equal(coastPropMaterial.transparent, coastTransparent, 'transition does not change transparency state');
+assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'transition does not disable depth writing');
 
 scenery.setTransition(0, 1, 0.75, 400);
-const laterRoadsideWeight = smooth((0.75 - 0.28) / 0.72);
-assert.ok(Math.abs(coastPropMaterial.opacity - (1 - laterRoadsideWeight)) < 1e-6);
-assert.ok(Math.abs(desertPropMaterial.opacity - laterRoadsideWeight) < 1e-6);
+assert.equal(coastPropMaterial.opacity, coastOpacity);
+assert.equal(desertPropMaterial.opacity, desertOpacity);
 
 scenery.setTransition(0, 1, 1, 740);
 assert.equal(scenery.environments[0].group.visible, false);
 assert.equal(scenery.horizonProfiles[0].visible, false);
 assert.equal(scenery.environments[1].group.visible, true);
 assert.equal(scenery.horizonProfiles[1].visible, true);
-assert.equal(coastPropMaterial.opacity, 1, 'outgoing material restores its authored opacity');
-assert.equal(desertPropMaterial.opacity, 1, 'incoming material restores its authored opacity');
-assert.equal(coastPropMaterial.transparent, false, 'outgoing material restores opaque rendering');
-assert.equal(coastPropMaterial.depthWrite, true, 'outgoing material restores depth writing');
+assert.equal(coastPropMaterial.opacity, coastOpacity);
+assert.equal(desertPropMaterial.opacity, desertOpacity);
+assert.equal(coastPropMaterial.transparent, coastTransparent);
+assert.equal(coastPropMaterial.depthWrite, coastDepthWrite);
 
 scenery.reset(0, 2);
 assert.equal(scenery.environments.filter(environment => environment.group.visible).length, 1,
@@ -68,17 +66,17 @@ for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   scenery.reset(0, fromIndex);
   scenery.setTransition(fromIndex, toIndex, 0.4, 100);
   for (const root of scenery.getTransitionRoots(fromIndex)) {
-    assert.equal(root.visible, true, 'outgoing environment layer remains visible during each directed handoff');
+    assert.equal(root.visible, true, 'outgoing geographic content remains visible during each directed journey');
   }
   for (const root of scenery.getTransitionRoots(toIndex)) {
-    assert.equal(root.visible, true, 'incoming environment layer appears during each directed handoff');
+    assert.equal(root.visible, true, 'incoming geographic content is visible during each directed journey');
   }
   scenery.setTransition(fromIndex, toIndex, 1, 1380);
   for (const root of scenery.getTransitionRoots(fromIndex)) {
-    assert.equal(root.visible, false, 'outgoing environment layer is removed at completion');
+    assert.equal(root.visible, false, 'outgoing geographic content recedes after the journey completes');
   }
   for (const root of scenery.getTransitionRoots(toIndex)) {
-    assert.equal(root.visible, true, 'incoming environment layer remains after completion');
+    assert.equal(root.visible, true, 'destination geographic content remains after completion');
   }
 }
 scenery.reset(0, 3);
@@ -98,10 +96,10 @@ const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.uni
 scenery.setTransition(4, 0, 0.5, 100, { camera: transitionCamera });
 assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(transitionCamera.position) < 1e-6,
   'outgoing Snow weather reanchors to the live camera before resuming after inactivity');
-assert.ok(Math.abs(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value - snowFlakeBaseOpacity * 0.5) < 1e-6,
-  'airborne snow shader fades with the Snow environment');
-assert.ok(Math.abs(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value - snowGroundBaseOpacity * 0.5) < 1e-6,
-  'ground drift shader fades with the Snow environment');
+assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
+  'airborne snow shader is not opacity-faded during a geographic journey');
+assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value, snowGroundBaseOpacity,
+  'ground drift shader is not opacity-faded during a geographic journey');
 scenery.setTransition(4, 0, 1, 1380);
 assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
   'airborne snow shader restores its pre-transition opacity');
