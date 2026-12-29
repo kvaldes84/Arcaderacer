@@ -1,37 +1,42 @@
-# CURRENT ARCHITECTURE AUTHORITY — 2026-12-29
+# CURRENT IMPLEMENTATION STATUS — 2026-12-29
 
-**Current implementation branch:** `architecture/forward-road-spine`  
-**Latest validated code checkpoint:** `193139a5d3783b73f77f4cc7b2206929cbbc111b`  
+**Implementation branch:** `architecture/forward-road-spine`  
+**Validated code head:** `3b5e026f4b0786d01a13c3871993cde020e600cf`  
 **Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
-**Status:** Grounding and spatial geographic-transition implementation complete in branch; source validation and full app/game/browser validation passed on the current head. Live visual acceptance remains outstanding.
+**Status:** Source validation and full Playwright browser validation pass on the current head. Production remains unchanged. User live visual acceptance is still required.
 
-## Current status
+## Current verified scope
 
-- Approved forward-generated route-spine architecture, specification, consumer map and session API: COMPLETE.
-- Bounded `RoadPatternEngine` storage and rolling `RoadFrameTable` windows: IMPLEMENTED.
-- Session-owned deterministic route lifecycle for Cup heats and Endless runs: IMPLEMENTED.
-- Cup/Endless road-relative terrain fields and recycled terrain geometry for Coast, Desert, Forest, City and Snow: IMPLEMENTED.
-- Terrain displacement follows the road-frame up vector; the legacy ground plane is hidden while route-relative terrain is authoritative.
-- Cup/Endless scenery and each component of geographic landmarks are grounded through the shared road-relative terrain sampler. Landmark instances retain fixed world positions as the player advances.
-- A 180 m route-start apron supplies continuous road pavement behind the Cup/Endless starting grid, with lane markings, edge lines and Snow road coating. It is removed when route sessions are cleared; Bump & Jump is unaffected.
-- Existing core environment terrain profiles are preserved outside intermediate geographic regions; region-specific geology/vegetation/elevation modifiers are applied inside the transition corridor.
-- Coast land ends at the shoreline. The ocean is a separate surface at fixed world elevation Y=0; coastline positioning uses the road-surface frame, not terrain displacement.
-- Replaced the rejected whole-environment opacity crossfade with spatial geographic journeys. Directed transition profiles define corridor lengths; the route session blends regional terrain/ecology fields; intermediate regions drive local scenery and climate; outgoing and incoming horizon silhouettes coexist where their spatial affinities overlap.
-- Fifteen authored geographic landmarks (three per directed handoff) are streamed and retained as world-anchored scenery. Browser smoke checks verify landmark presence and positional stability during the handoff.
-- Snow climate influence drives snowfall and alpine wind continuously; wind speed and strength return to zero outside the alpine climate region.
-- Cup keeps its fixed environment per heat. Bump & Jump remains on its isolated legacy road, hazard and terrain path.
-- Source validation run `52438097728`: PASSED on `193139a`.
-- Full app/game regression and Playwright browser smoke run `52438097745`: PASSED on `193139a`; the browser run validates all five geographic handoffs, landmark anchoring and start-apron geometry. The companion screenshot artifact from the immediately preceding code-equivalent run `52438068295` captures Cup and Endless after gameplay is underway.
-- These automated results establish functional and regression coverage, not subjective visual quality at racing speed. The preview still requires hands-on review for ground contact, shoreline stability, transition composition and sustained Endless continuity.
-- No merge to `main`, GitHub Pages production deployment or Cloudflare change has occurred.
+- Deterministic forward-generated route spine is active for Cup and Endless; Bump & Jump retains its isolated legacy road/gameplay path.
+- Endless uses the six-segment cycle: City → Coast → Desert → Forest uphill → Snow → Forest downhill → repeat. Seeded runs may begin at any segment.
+- Cup uses three unique environments across its three heats, with deterministic heat-specific road generation.
+- The real-browser Cup test now exercises Game → CupState → ScreenManager → beginHeat. It completes a controlled test heat, clicks the actual Next Heat button, and verifies Heat 2 enters countdown with a different selected environment.
+- The browser suite verifies all five environment cores have visible sky/horizon content, road-relative terrain, and their dedicated environment composition.
+- The City-to-Coast turn is checked for the intended heading change, horizon alignment, Coast ocean alignment, and contiguous road-tile seams with no hidden road tiles.
+- Coast water is anchored to the fixed world-space coastline. Its elevation is derived from the lowest road elevation across the Coast journey and transition corridor, with grade-aware clearance.
+- Ocean lateral width is `max(180 m, 2.5 × FOG_FAR)`. With the current 1,050 m visibility horizon, this is 2,625 m. Browser checks require at least twice the visibility horizon laterally and at least one visibility horizon of forward water coverage.
+- Route-session scenery pools use a 4,650 m active-ahead window, 64 m frame overlap, and 1,050 m visibility horizon, yielding a 3,664 m recycle interval. Initial objects are placed beginning at the visibility horizon; recycled instances re-enter about 3,564 m ahead of the player. City, Forest, Desert, and Snow composition pools share this route-session interval.
+- The suspected short-recycle-interval defect was checked against the actual Cup/Endless configuration and was not present in production sessions. No unnecessary pool rewrite was made. If live testing still shows pop-in, isolate environment activation/visibility and the affected composition rather than changing the shared recycle distance blindly.
+- Bump & Jump City browser coverage verifies building instances are populated and visible.
+- The cross-mode browser check exits Bump & Jump, starts Endless, exits again, then starts Cup and verifies active route/frame state.
+- Bump & Jump Coast retains the legacy path; its water height is derived from the ocean-facing road edge and local grade rather than a fixed visual offset.
 
-## Immediate next work
+## Latest validation
 
-1. Provide the current immutable branch preview for hands-on Cup, Endless and Bump & Jump visual acceptance.
-2. Review road/terrain contact, the start apron, static ocean placement, all five geographic journeys, landmarks and Snow climate transitions at normal racing speed.
-3. Fix any reported visual defects on this branch and rerun source validation plus full app/game/Playwright regression.
-4. After visual acceptance, complete sustained Endless and desktop/mobile performance QA.
-5. Merge and deploy through the normal GitHub Pages workflow only after acceptance criteria pass. Do not use Cloudflare for this game-world work.
+- Source validation run [52558967535](https://github.com/kvaldes84/Arcaderacer/actions/runs/52558967535): **PASSED** on `3b5e026f`.
+- App and game validation run [52558967429](https://github.com/kvaldes84/Arcaderacer/actions/runs/52558967429): **PASSED** on `3b5e026f`, including the real Chromium browser smoke and screenshot artifact upload.
+- Browser coverage includes actual Cup Next Heat progression, all six Endless experience segments, all five environment sky/terrain/composition probes, Coast ocean width and water clearance, City-to-Coast road seams and heading, Bump & Jump Forest/Snow checks, City building visibility, and cross-mode exit/re-entry.
+- These tests establish code-level and browser-renderer behavior. They do not replace live visual acceptance at normal racing speed on the user's device.
+- No merge to `main`, GitHub Pages production deployment, or Cloudflare change has occurred.
+
+## Remaining acceptance work
+
+1. Provide the immutable preview for live testing.
+2. Have the user verify Cup Next Heat in normal play, especially countdown and music handoff.
+3. Drive the full Endless sequence at normal speed. Focus on City-to-Coast road continuity, ocean/shore/land/sky composition, Forest and Snow ground contact and sky, and object pop-in at environment handoffs.
+4. Test Bump & Jump Coast, City buildings, and Bump & Jump → Endless/Cup navigation in the live game.
+5. Fix any observed visual defects on this branch and rerun source plus full browser validation.
+6. Only after live acceptance, complete final review and merge/deploy through GitHub Pages. Cloudflare remains reserved for leaderboard backend work.
 
 ## Current architecture authority
 
