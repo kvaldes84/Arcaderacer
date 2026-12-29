@@ -407,7 +407,7 @@ export class SnowWeatherSystem {
     this.gust = gust;
     const strength = exposure * gust * weatherWeight;
     this.strength = strength;
-    const windSpeed = weatherWeight <= 0.001 ? 0 : 2.2 + 13.5 * strength;
+    const windSpeed = weatherWeight <= 0.001 ? 0 : (2.2 + 13.5 * exposure * gust) * weatherWeight;
     const forwardSpeed = Number.isFinite(motion?.speed)
       ? Math.max(0, motion.speed)
       : (delta > 1e-5 ? distanceDelta / delta : 0);
