@@ -104,7 +104,7 @@ const flatRoutePlan = new NpcPlanner({
   risk: 0.4
 }).plan(curvedEncounter);
 const turningRoutePlan = new NpcPlanner({
-  roadXAt: station => station * 0.5,
+  roadXAt: station => station,
   config: { ...CONFIG.NPC, candidateCount: 3, lookaheadSteps: 2, lookaheadSeconds: 0.5 },
   risk: 0.4
 }).plan(curvedEncounter);
