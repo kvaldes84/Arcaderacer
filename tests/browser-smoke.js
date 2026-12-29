@@ -219,7 +219,7 @@ try {
             '; station=' + anchoredLandmark.station + '; player=' + boundary +
             '; displacement=' + anchoredLandmark.group.position.distanceTo(anchoredPosition));
         }
-        const completion = boundary + halfLength + 0.01;
+        const completion = boundary + session.config.transitionDistance + 0.01;
         session.advanceWindow(completion);
         setRoadFrameTable(session.frameTable, { preserveGeometry: true });
         track.update(completion);
