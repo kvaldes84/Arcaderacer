@@ -69,9 +69,11 @@ try {
   const context = await browser.newContext({ serviceWorkers: 'block', hasTouch: true });
   const page = await context.newPage();
   const pageErrors = [];
+  const consoleErrors = [];
   const snowShaderErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
     if (/THREE\.WebGLProgram: Shader Error|GLSL.*error|shader.*compile/i.test(message.text())) {
       snowShaderErrors.push(message.text());
     }
@@ -396,7 +398,13 @@ try {
   await page.locator('#start-button').click();
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
   await page.locator('#cup-route-start').click();
-  await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
+  try {
+    await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
+  } catch (error) {
+    throw new Error(error.message + '\nBrowser page errors: ' +
+      (pageErrors.join(' | ') || '(none)') + '\nBrowser console errors: ' +
+      (consoleErrors.join(' | ') || '(none)'));
+  }
   assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
 
