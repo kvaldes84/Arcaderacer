@@ -186,10 +186,12 @@ export class GeographicLandmarkSystem {
         const height = 72 + random01(seed, 1800 + index) * 105;
         const width = 20 + random01(seed, 1900 + index) * 18;
         const x = (index - 3) * 23;
-        this.addPeak(group, this.materials.snow, x, (random01(seed, 2000 + index) - 0.5) * 30,
-          width, height, width * 0.8);
-        this.addPeak(group, this.materials.snowCap, x, (random01(seed, 2000 + index) - 0.5) * 30,
-          width * 0.55, height * 0.35, width * 0.55);
+        const z = (random01(seed, 2000 + index) - 0.5) * 30;
+        const capHeight = height * 0.35;
+        this.addPeak(group, this.materials.snow, x, z, width, height, width * 0.8);
+        this.addMesh(group, this.geometries.rockPeak, this.materials.snowCap,
+          [x, height - capHeight * 0.5, z],
+          [width * 0.55, capHeight, width * 0.55]);
       }
     }
     return group;
