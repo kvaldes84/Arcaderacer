@@ -263,8 +263,19 @@ async function boot() {
           }
           let minRoadBottomY = Infinity;
           const sampleStep = Math.max(4, game.routeSession.config.sampleStepMeters);
-          for (let sampleStation = Math.max(0, minWaterStation);
-            sampleStation <= maxWaterStation; sampleStation += sampleStep) {
+          // Only compare water against the road span that is both visible and
+          // represented by the active frame table. The recycled ocean mesh can
+          // extend well beyond the current route window in either direction.
+          const visibleRoadStart = Math.max(
+            0, minWaterStation, station - CONFIG.ROAD.FOG_FAR,
+            game.routeSession.frameTable.startStation
+          );
+          const visibleRoadEnd = Math.min(
+            maxWaterStation, station + CONFIG.ROAD.FOG_FAR,
+            game.routeSession.frameTable.endStation
+          );
+          for (let sampleStation = visibleRoadStart;
+            sampleStation <= visibleRoadEnd; sampleStation += sampleStep) {
             const edge = game.routeSession.sampleRoadSurface(
               sampleStation, -profile.roadWidth / 2, {}
             );
