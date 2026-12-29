@@ -1232,11 +1232,12 @@ export class EnvironmentScenery {
   applyGeographicRegionVisibility(distance = this.distance, weatherMotion = null) {
     if (!this.routeSession?.getGeographicRegionAt) return null;
     const region = this.routeSession.getGeographicRegionAt(distance, this.geographicRegionScratch);
-    const compositionAffinity = region.compositionAffinity || region.environmentAffinity || {};
-    const active = id => (compositionAffinity[id] || 0) > 0.04;
+    const weightFor = id => region.compositionAffinity?.[id] ??
+      region.environmentAffinity?.[id] ?? 0;
+    const active = id => weightFor(id) > 0.04;
     for (let index = 0; index < this.environments.length; index++) {
       const id = ENVIRONMENT_DEFINITIONS[index].id;
-      const weight = Math.max(0, compositionAffinity[id] || 0);
+      const weight = Math.max(0, weightFor(id));
       // All route-relative prop pools remain resident; each instance is
       // assigned to the geographic region at its own route station.
       this.environments[index].group.visible = true;
