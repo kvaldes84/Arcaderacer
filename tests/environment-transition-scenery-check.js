@@ -125,6 +125,14 @@ assert.equal(coastPropMaterial.opacity, coastOpacity);
 assert.equal(desertPropMaterial.opacity, desertOpacity);
 assert.equal(coastPropMaterial.transparent, coastTransparent);
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite);
+const coastAnchorAfterExit = { ...scenery.coastline.worldAnchor };
+scenery.applyGeographicRegionVisibility(700);
+assert.equal(scenery.coastline.group.visible, true,
+  'the Coast ocean remains in world space after the road leaves the Coast region');
+assert.equal(scenery.coastline.ocean.visible, true,
+  'the ocean is not hidden while it can still remain visible in the distance');
+assert.deepEqual(scenery.coastline.worldAnchor, coastAnchorAfterExit,
+  'leaving Coast does not rotate or relocate the ocean with the road');
 
 for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   const toIndex = (fromIndex + 1) % 5;
