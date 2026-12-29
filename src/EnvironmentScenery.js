@@ -1375,7 +1375,7 @@ export class EnvironmentScenery {
 
     if (resetRing) {
       for (const prop of this.props) {
-        prop.z = distance + 50 + prop.slot * (this.ringLength / PROP_COUNT);
+        prop.z = distance - 100 + prop.slot * (this.ringLength / PROP_COUNT);
         prop.generation = Math.floor(distance / this.ringLength);
         this.updateProp(prop, environment);
       }
