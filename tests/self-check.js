@@ -845,12 +845,13 @@ function checkPickupAndFirstTouch() {
 }
 
 function checkRacerContactIsPhysical() {
-  const makePair = (aDistance, bDistance) => {
+  const makePair = (aDistance, bDistance, npcOnly = false) => {
     const sim = new RaceSim({ seed: 505 });
-    const [a, b, ...others] = sim.racers;
-    for (const racer of others) racer.alive = false;
-    a.alive = true;
-    b.alive = true;
+    const player = sim.racers.find(racer => racer.isPlayer);
+    const opponents = sim.racers.filter(racer => !racer.isPlayer);
+    const a = npcOnly ? opponents[0] : player;
+    const b = npcOnly ? opponents[1] : opponents[0];
+    for (const racer of sim.racers) racer.alive = racer === a || racer === b;
     a.distance = aDistance;
     b.distance = bDistance;
     a.previousDistance = aDistance;
@@ -905,6 +906,18 @@ function checkRacerContactIsPhysical() {
     'roster order does not penalize the leading car');
   assert.ok(reversedOrder.b.physics.speed < 60,
     'the trailing car is penalized even when it appears later in the roster');
+
+  const npcOnlyPair = makePair(100, 101, true);
+  let npcOnlyContact = null;
+  npcOnlyPair.sim.events.on('racerContact', event => { npcOnlyContact = event; });
+  const npcOnlySpeedA = npcOnlyPair.a.physics.speed;
+  const npcOnlySpeedB = npcOnlyPair.b.physics.speed;
+  npcOnlyPair.sim.resolveRacerContacts();
+  assert.equal(npcOnlyContact, null, 'NPC-only pairs do not emit physical contact events');
+  assert.equal(npcOnlyPair.a.physics.speed, npcOnlySpeedA);
+  assert.equal(npcOnlyPair.b.physics.speed, npcOnlySpeedB);
+  assert.equal(npcOnlyPair.a.lockedInCollision, false);
+  assert.equal(npcOnlyPair.b.lockedInCollision, false);
 
   const sideBySide = makePair(100, 100);
   sideBySide.sim.resolveRacerContacts();
