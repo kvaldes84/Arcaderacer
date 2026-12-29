@@ -713,7 +713,12 @@ export class EnvironmentScenery {
         ? this.routeSession.samplePosition(target, {}).y
         : this.getRoadSurfacePoint(target).y;
     };
-    const roadY = Number.isFinite(station) ? sample(station) : fallbackRoadY;
+    // buildCoastSurfaceGeometry supplies the road elevation at the same
+    // lateral position as each water vertex. Prefer it over centerline height
+    // so banking cannot leave water above the low or high edge of the road.
+    const roadY = Number.isFinite(fallbackRoadY)
+      ? fallbackRoadY
+      : Number.isFinite(station) ? sample(station) : 0;
     const beforeY = Number.isFinite(station) ? sample(station - 3) : roadY;
     const afterY = Number.isFinite(station) ? sample(station + 3) : roadY;
     const grade = Math.abs(afterY - beforeY) / 6;
