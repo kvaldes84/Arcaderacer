@@ -563,6 +563,7 @@ export class EnvironmentScenery {
 
   setRouteSession(session = null) {
     this.routeSession = session;
+    this.activeGeographicCompositions?.clear();
     if (session) {
       // Route-relative terrain owns the beach surface; retain only the separate sea-level ocean.
       this.coastline.beach.visible = false;
@@ -1217,6 +1218,7 @@ export class EnvironmentScenery {
 
   reset(distance, index) {
     this.clearTransition();
+    this.activeGeographicCompositions.clear();
     this.distance = distance;
     this.activeIndex = -1;
     this.setEnvironment(index, distance);
@@ -1257,7 +1259,10 @@ export class EnvironmentScenery {
     }
 
     if (changed) {
-      for (const entry of environment.archetypes) {
+      const entries = this.routeSession
+        ? this.environments.flatMap(item => item.archetypes)
+        : environment.archetypes;
+      for (const entry of entries) {
         entry.mesh.instanceMatrix.needsUpdate = true;
         if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
       }
