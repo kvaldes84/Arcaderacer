@@ -176,6 +176,8 @@ const routeCoast = {
   },
   sampleGrade() { return 0.0008; }
 };
+const originalRoadPointResolver = scenery.getRoadPoint;
+scenery.getRoadPoint = station => routeCoast.samplePosition(station);
 scenery.routeSession = routeCoast;
 scenery.coastline.worldAnchor = scenery.createCoastWorldAnchor(routeCoast);
 scenery.updateCoastline(60, true);
@@ -201,6 +203,7 @@ assert.ok(Math.abs(routeOceanPositions.getZ(routeOceanVertex) -
 assert.ok([...Array(routeOceanPositions.count)].every((_, index) =>
   Math.abs(routeOceanPositions.getY(index) - scenery.coastline.worldAnchor.waterY) < 1e-5));
 scenery.routeSession = null;
+scenery.getRoadPoint = originalRoadPointResolver;
 scenery.coastline.worldAnchor = null;
 scenery.updateCoastline(0, true);
 

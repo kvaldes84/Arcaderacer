@@ -814,7 +814,7 @@ export class EnvironmentScenery {
     const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
     let vertexOffset = 0;
     let indexOffset = 0;
-    const samplePosition = station => this.routeSession.samplePosition(station, {});
+    const samplePosition = station => this.getRoadPoint(station);
     for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
       const centerAlong = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
         COAST_SEGMENT_LENGTH / 2;
