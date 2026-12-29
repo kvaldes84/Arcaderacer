@@ -565,12 +565,13 @@ function makeHorizonProfile(id, parent) {
 }
 
 export class EnvironmentScenery {
-  constructor(scene, getRoadPoint, horizonParent) {
+  constructor(scene, getRoadPoint, horizonParent, getRoadSurfacePoint = getRoadPoint) {
     if (!scene || typeof getRoadPoint !== 'function' || !horizonParent) {
       throw new TypeError('EnvironmentScenery requires a scene, road-position resolver and horizon parent');
     }
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
+    this.getRoadSurfacePoint = getRoadSurfacePoint;
     this.horizonParent = horizonParent;
     this.ringLength = Math.max(
       CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
@@ -742,9 +743,9 @@ export class EnvironmentScenery {
       for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
         const worldZ = centerZ + templatePositions.getZ(vertex);
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
+        const point = this.getRoadSurfacePoint(worldZ);
+        const previous = this.getRoadSurfacePoint(worldZ - 3);
+        const next = this.getRoadSurfacePoint(worldZ + 3);
         const yaw = Math.atan2(next.x - previous.x, 6);
         const normalX = Math.cos(yaw);
         const normalZ = -Math.sin(yaw);
@@ -783,9 +784,9 @@ export class EnvironmentScenery {
       const rows = 12;
       for (let row = 0; row <= rows; row++) {
         const worldZ = centerZ - COAST_SEGMENT_LENGTH / 2 + COAST_SEGMENT_LENGTH * row / rows;
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
+        const point = this.getRoadSurfacePoint(worldZ);
+        const previous = this.getRoadSurfacePoint(worldZ - 3);
+        const next = this.getRoadSurfacePoint(worldZ + 3);
         const yaw = Math.atan2(next.x - previous.x, 6);
         const normalX = Math.cos(yaw);
         const normalZ = -Math.sin(yaw);
