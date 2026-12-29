@@ -399,7 +399,7 @@ const directionalSession = new RoadRouteSession({
   maxRetainedSamples: 8192,
   crossSectionProfile: getRoadCrossSectionProfile()
 });
-const uphillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 3 + 900);
+const uphillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 3 + 1800);
 const downhillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 5 + 1800);
 assert.equal(directionalSession.getExperienceProfileAtSegment(2, 5), 'forest-downhill',
   'the repeated Forest schedule entry identifies its downhill profile');
