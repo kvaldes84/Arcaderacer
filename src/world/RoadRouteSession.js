@@ -486,7 +486,7 @@ export class RoadRouteSession {
     out.regionWeights = regionWeights;
     out.transitionId = profile.id;
     out.progress = progress;
-    out.transitionLength = profile.lengthMeters;
+    out.transitionLength = Math.min(profile.lengthMeters, this.config.transitionDistance * 2);
     out.boundaryStation = blend.boundaryStation;
     const elevation = Array.isArray(out.elevationMeters) && !Object.isFrozen(out.elevationMeters)
       ? out.elevationMeters : [0, 0];
