@@ -9,6 +9,7 @@ const ENVIRONMENT_INDEX = new Map(ROAD_ENVIRONMENT_ORDER.map((id, index) => [id,
 const DEFAULT_FRAME_SAMPLE_STEP = 4;
 const DEFAULT_TANGENT_STEP = 2;
 const DEFAULT_FRAME_OVERLAP = 64;
+const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 
 function validateSchedule(schedule, repeat) {
   if (!Array.isArray(schedule) || schedule.length === 0) {
