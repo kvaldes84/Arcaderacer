@@ -118,7 +118,7 @@ The session owns:
 
 The current `buildRoadFrameTable()` API builds from station zero to a finite end station. It cannot be used unchanged as an ever-growing Endless table.
 
-Implementation must extend the frame-table construction path to support a finite `startStation` plus an initial transported frame state. A new window must inherit the prior window's final tangent/lateral/up/bank state and include a deliberate overlap interval. The overlap must produce matching centerline/frame samples before the old window is released.
+Implementation must extend the frame-table construction path to support a finite `startStation` plus an initial transported frame state. A new window must inherit the prior window's final tangent/lateral/up/bank state and include a deliberate overlap interval. The overlap must produce matching centerline/frame samples before the old window is released. The table builder samples before/after each station to estimate tangents, so the retained provider window must include tangent-step padding on both ends; the overlap must be wider than the tangent sampling support. The initial frame is seeded once from a stable world-up basis, then every later window inherits the prior window's terminal transported frame.
 
 Do not rebuild each window from an unrelated world-up basis: that can introduce frame twist or a visible roll discontinuity. Do not build one complete table for the entire Endless run.
 
