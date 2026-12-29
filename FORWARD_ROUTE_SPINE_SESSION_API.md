@@ -1,0 +1,275 @@
+# Forward Route Spine — Session API and Test Contracts
+
+**Status:** Target API contract for implementation; no source implementation is claimed.  
+**Authority:** Companion to `FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md` and `FORWARD_ROUTE_SPINE_CONSUMER_MAP.md`.
+
+## 1. Design intent
+
+The route session is the explicit owner of one Cup heat or one Endless run's generated road state. It composes the existing `RoadPatternEngine` with shared road-frame sampling and a bounded active route window.
+
+Do not add a generic world manager, map graph, second spline engine or global route registry. The session is a focused owner for route generation, frame sampling and streaming lifetime.
+
+## 2. Configuration contract
+
+A session is created with a validated immutable configuration:
+
+```js
+{
+  mode: 'CUP' | 'ENDLESS',
+  seed: 0,                         // unsigned 32-bit integer
+  generatorVersion: 'road-spine-v1',
+  patternCatalogVersion: 'road-patterns-v1',
+  environmentSchedule: [
+    {
+      startStation: 0,
+      endStation: Infinity,        // fixed heat profile, or finite/cyclic schedule rules
+      environmentId: 'coast',
+      experienceProfileId: null,
+      blendInMeters: 0,
+      blendOutMeters: 0
+    }
+  ],
+  sampleStepMeters: 4,             // provisional; validate against measured geometry error
+  chunkLengthMeters: 120,          // initial alignment with existing Track segment length; profile before locking
+  activeBehindMeters: 600,         // provisional active window, not a final device budget
+  activeAheadMeters: 1800          // provisional; reconcile with camera/fog and measured runtime needs
+}
+```
+
+The example values are starting integration values, not final performance budgets. The configuration validator must reject invalid seeds, unknown environment/profile IDs, overlapping or unordered schedule entries, invalid transition widths and nonpositive sample/chunk/window dimensions.
+
+For Endless, the existing three-mile environment span and 640 m blend remain the initial compatibility schedule. For Cup, each heat uses one fixed environment profile. Both schedules are explicit inputs rather than hidden callbacks into global mode state.
+
+## 3. Public session contract
+
+The target public surface is:
+
+```js
+const session = new RoadRouteSession(config);
+
+// Ensure the route and frame data needed by all current consumers exists.
+session.ensureRange(startStation, endStation);
+
+// Sample the authoritative centerline.
+session.samplePosition(station, out);
+
+// Sample the shared transported 3D frame.
+session.sampleFrame(station, out);
+
+// Sample a road-relative point or road surface.
+session.sampleRoadPoint(station, lateralOffset, verticalOffset, out);
+session.sampleRoadSurface(station, lateralOffset, out);
+
+// Read local generation metadata without exposing the entire history.
+session.getPatternAt(station, out);
+session.getEnvironmentAt(station);
+
+// Advance the retained route window and recycle data behind the player.
+session.advanceWindow(playerStation);
+
+// Release owned buffers and references at mode/session end.
+session.dispose();
+```
+
+### Method semantics
+
+| Method | Required behavior |
+|---|---|
+| `ensureRange(start,end)` | Validate finite ordered stations; generate forward through `end`; retain enough route/frame data to serve the requested active interval. The session may expand the active interval only within configured limits. |
+| `samplePosition(s,out)` | Return finite world `x,y,z` and authored bank metadata from the one centerline provider. No consumer-specific integration. |
+| `sampleFrame(s,out)` | Return center, tangent, lateral, up, heading, grade, curvature and bank using the active transported frame window. |
+| `sampleRoadPoint(s,d,h,out)` | Apply the frame contract `P + N*d + U*h`. |
+| `sampleRoadSurface(s,d,out)` | Apply the shared cross-section profile and return position plus surface orientation/slope data needed by vehicle and geometry consumers. |
+| `getPatternAt(s,out)` | Return the active pattern ID/family, pattern-local progress and relevant environment/profile IDs. Must not expose a growing sequence array. |
+| `getEnvironmentAt(s)` | Resolve the explicit session environment schedule at station `s`. |
+| `advanceWindow(playerStation)` | Maintain the configured behind/ahead range, advance generation and release obsolete samples/chunks/frame data. Generator boundary state is retained. |
+| `dispose()` | Idempotently release owned buffers and references. Sampling after disposal must fail clearly. |
+
+No public method returns the full generated route or an unbounded pattern history. Test-only sequence inspection must be bounded by a requested station interval.
+
+## 4. Internal responsibilities
+
+### 4.1 RoadPatternEngine
+
+Keep the engine responsible for:
+
+- Pattern selection and pattern profile evaluation.
+- Curvature/grade/bank state integration.
+- Deterministic route-domain random state.
+- Current pattern and bounded compatibility history.
+- Emitting continuous centerline samples in route-station order.
+- Capturing/restoring a compact generator boundary checkpoint.
+
+The engine must not own Track meshes, Three.js objects, terrain, environment scenery or mode lifecycle.
+
+### 4.2 RoadRouteSession
+
+The session owns:
+
+- Immutable mode/seed/version/environment configuration.
+- One RoadPatternEngine instance.
+- The active route sample/chunk window.
+- The active RoadFrameSampler and rolling RoadFrameTable window.
+- The shared road cross-section profile reference/version.
+- Generator checkpoint state at the current forward frontier.
+- Disposal and debug/test metadata.
+
+### 4.3 Rolling frame window
+
+The current `buildRoadFrameTable()` API builds from station zero to a finite end station. It cannot be used unchanged as an ever-growing Endless table.
+
+Implementation must extend the frame-table construction path to support a finite `startStation` plus an initial transported frame state. A new window must inherit the prior window's final tangent/lateral/up/bank state and include a deliberate overlap interval. The overlap must produce matching centerline/frame samples before the old window is released.
+
+Do not rebuild each window from an unrelated world-up basis: that can introduce frame twist or a visible roll discontinuity. Do not build one complete table for the entire Endless run.
+
+### 4.4 Bounded route samples
+
+Use fixed-size route chunks or an equivalent bounded ring. The session retains the active behind/ahead window and the current generator frontier. The generator's compact state survives recycling; old sample arrays and pattern history do not.
+
+A request older than the retained window is not silently approximated. Runtime consumers must request the active window; deterministic historical inspection/replay creates a fresh session and replays from its seed.
+
+### 4.5 Deterministic checkpoints
+
+A checkpoint contains the minimum state required to continue generation exactly:
+
+- Next route station / sample index.
+- Centerline position.
+- Heading, grade/elevation and bank state.
+- Current pattern identity, direction, length and progress.
+- Bounded recent pattern/family compatibility history.
+- Route-domain RNG state.
+- Generator/catalog version.
+
+Checkpoint restore must reject incompatible generator or catalog versions. The session does not persist checkpoints to local storage as part of this feature.
+
+## 5. Game integration contract
+
+### Game ownership
+
+`Game` owns at most one active Cup/Endless `RoadRouteSession` at a time.
+
+- Cup heat start creates a new session using a deterministic heat seed and fixed environment schedule.
+- Restarting the same heat recreates the same session and sequence.
+- Next heat disposes the previous session before creating the next.
+- Endless start creates one run session using the existing environment schedule.
+- Endless reset recreates the run session from its original run seed.
+- Return to title and mode switch dispose the current session.
+- Bump & Jump start does not create, clear or sample the Cup/Endless session.
+
+### Consumer injection
+
+Track and route-dependent presentation consumers receive the session/provider through explicit setters or constructor dependencies. Prefer one provider reference passed down from Game over imports of a module-global active path.
+
+A transitional compatibility facade may expose existing `roadX`/`roadY` helpers, but those helpers must resolve to the active Cup/Endless session only when the caller is in those modes. The dedicated Bump & Jump resolver remains separate.
+
+### Simulation/render boundary
+
+RaceSim, Physics, NPC lane decisions, traffic longitudinal state, marker progress and scoring remain route-local. Their state is not rewritten into world XYZ. Presentation transforms and any road-query operation that genuinely needs geometry are adapted through the session's shared route frame.
+
+## 6. Deterministic seed contract
+
+Derive seeds using a stable hash/mixer with explicit domain strings and numeric indices. Avoid a shared RNG across unrelated systems.
+
+Required domains:
+
+- `route-pattern-selection`
+- `route-pattern-variation`
+- `terrain-field`
+- `scenery-placement`
+- `landmark-placement`
+- `traffic-scheduling`
+- `encounter-variation`
+
+Cup:
+- One event seed is created for a new Cup.
+- The three distinct environment IDs are selected from that event seed.
+- Each heat seed is derived from the event seed plus heat index and generator version.
+- Heat restart reuses the same heat seed.
+
+Endless:
+- One run seed is created at run start.
+- Restart reuses the same seed only when the game's existing restart semantics mean restarting the same run; a new run may create a new seed.
+- Environment rotation is derived from route station and configured schedule, not random draws.
+
+The exact hash implementation can reuse the repository's existing deterministic seed utilities where their semantics are suitable. Do not duplicate a second inconsistent hash implementation.
+
+## 7. Required tests and acceptance assertions
+
+### 7.1 New focused unit tests
+
+| Test | Required assertion |
+|---|---|
+| Route-session configuration | Invalid mode, seed, schedule, profile, window and version inputs fail clearly. |
+| Session isolation | Two sessions with different seeds/configs do not share mutable generator, frame or buffer state. |
+| Determinism | Same generator version + seed + config produces identical pattern metadata and sampled centerline values. |
+| Seed variation | A controlled multi-seed set produces more than one valid sequence without violating safety limits. |
+| Arc-length integration | Measured polyline distance over sampled intervals matches route station within an explicit numerical tolerance. |
+| Pattern compatibility | Prohibited duplicate/family sequences and invalid entry/exit combinations are rejected by the composer. |
+| Pattern envelope | Sampled heading, grade, curvature, elevation and bank remain inside catalog-declared limits. |
+| Frame continuity | Tangent/lateral/up remain finite, normalized and mutually orthogonal across curves, grades and bank transitions. |
+| Frame-window shift | Old/new window overlap positions and frames match within defined tolerances; no roll/twist jump at the boundary. |
+| Deterministic replay | Recreating a session and replaying to a requested chunk/station reproduces the same chunk samples and pattern IDs. |
+| Domain separation | Additional scenery/traffic random draws do not alter route pattern output. |
+| Bounded memory | After a long synthetic forward run, active sample/chunk/frame counts stay within configured bounds and old chunks are released. |
+| Disposal | Disposed sessions release references and reject subsequent sampling; repeated disposal is safe. |
+| Cup environment selection | Three distinct environment IDs are derived from the event seed and remain stable on heat restart. |
+| Endless schedule | Existing three-mile environment order and 640 m blend are preserved; route station and generator state remain continuous. |
+
+Tests must report the actual configured tolerances and sample counts. Avoid arbitrary loose tolerances that conceal geometry defects.
+
+### 7.2 Integration tests
+
+- Track road mesh, shoulders, barriers, markings and segment transforms sample the same route/frame provider.
+- Player, Cup NPCs and traffic remain aligned to the road surface through curves, grades and bank.
+- Chase camera preserves established framing while following route tangent/grade.
+- Environment scenery and terrain use deterministic `(s,d)` fields and remain continuous across chunk boundaries.
+- Pickups/effects use the same route-frame transform.
+- Cup start/restart/next-heat lifecycle creates and disposes the correct session without changing elimination/scoring/results.
+- Endless start/reset/long run retains the same session semantics and bounded memory.
+- Bump & Jump road geometry, hazards, enemy scheduling, debris, jump, collision and camera regression tests remain unchanged and pass.
+
+### 7.3 Baseline and browser gates
+
+Before implementation:
+1. Run `npm test` on the clean current-main baseline.
+2. Run `npm run test:browser`.
+3. Record exact commit, workflow run IDs, failures and test environment.
+4. Separate pre-existing failures from feature failures.
+
+During implementation:
+- Run focused tests for every batch.
+- Run the complete suite after each integration stage.
+- Use Playwright browser smoke for functional integration.
+- Use actual user preview gameplay for road quality, visibility, handling feel and environmental identity.
+
+The Chromium/SwiftShader smoke test is not a physical-device performance benchmark. Do not claim desktop/mobile GPU or frame-time acceptance without measurements on those devices.
+
+## 8. Initial measurable budgets
+
+The first implementation should use conservative, configurable limits and report measurements rather than hard-code unsupported claims.
+
+Track these metrics:
+
+- Active route sample count and allocated bytes.
+- Active route chunk count and retained frame-table sample count.
+- Pattern history length.
+- Generation time per chunk and worst-case generation frame time.
+- Route sampling time per frame.
+- Geometry allocations/disposals and active object counts.
+- Heap usage over a sustained Endless run.
+- Frame-time distribution on Chromium smoke and real target devices when available.
+
+The existing road ring and frame-rate budget test are starting constraints, not proof that a particular terrain/scenery budget is safe. Final values must be set from measured renderer behavior.
+
+## 9. Implementation readiness gate
+
+The route-session architecture is ready for implementation only when:
+
+- This API is reconciled against the current Track/Game call graph.
+- The rolling frame-window extension is specified and testable.
+- The deterministic generator checkpoint state is fully enumerated.
+- The current-main `npm test` and browser baseline has completed and is recorded.
+- Every high-risk consumer has a migration batch and regression test.
+- Bump & Jump isolation has explicit before/after test coverage.
+
+No gameplay code changes are authorized by this document alone. Once the baseline and API gate pass, proceed to the route-session implementation stage without requiring routine approval.
