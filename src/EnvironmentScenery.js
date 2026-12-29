@@ -1131,7 +1131,7 @@ export class EnvironmentScenery {
     return region;
   }
 
-  setTransition(fromIndex, toIndex, progress, distance = this.distance, weatherMotion = null) {
+  setGeographicTransition(fromIndex, toIndex, progress, distance = this.distance, weatherMotion = null) {
     if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
         fromIndex < 0 || toIndex < 0 ||
         fromIndex >= this.environments.length || toIndex >= this.environments.length ||
