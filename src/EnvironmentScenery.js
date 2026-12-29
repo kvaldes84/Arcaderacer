@@ -48,7 +48,8 @@ const COAST_SHORE_OFFSET = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THIC
 const COAST_BEACH_WIDTH = 48;
 const COAST_SEA_LEVEL = 0;
 const COAST_CLIFF_THRESHOLD = 1.5;
-const COAST_OCEAN_WIDTH = 180;
+// Keep the sea edge well beyond the farthest visible world, including elevated viewpoints.
+const COAST_OCEAN_WIDTH = Math.max(180, CONFIG.ROAD.FOG_FAR * 2.5);
 const ENVIRONMENT_DEFINITIONS = Object.freeze([
   {
     id: 'coast',
@@ -974,13 +975,13 @@ export class EnvironmentScenery {
     if (anchor) {
       coast.cliff.visible = false;
       coast.ocean.geometry = this.buildStaticCoastSurfaceGeometry(
-        segmentStation, shoreOffset + beachWidth, 180, 12, 12,
+        segmentStation, shoreOffset + beachWidth, COAST_OCEAN_WIDTH, 12, 12,
         coastWaterHeightAt
       );
     } else {
       coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
       coast.ocean.geometry = this.buildCoastSurfaceGeometry(
-        distance, shoreOffset + beachWidth, 180, 12, 12,
+        distance, shoreOffset + beachWidth, COAST_OCEAN_WIDTH, 12, 12,
         (roadY, lateralT, station, oceanEdgeRoadY = roadY) => this.getCoastWaterElevation(oceanEdgeRoadY, station),
         -CONFIG.ROAD.HALF_WIDTH
       );
