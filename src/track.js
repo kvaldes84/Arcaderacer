@@ -756,7 +756,7 @@ export class Track {
     const edgeGeometry = new THREE.BoxGeometry(0.16, 0.05, START_APRON_LENGTH);
     const edges = new THREE.InstancedMesh(edgeGeometry, this.roadMaterials.edge, 2);
     for (let index = 0; index < 2; index++) {
-      const lateral = index ? halfWidth - 0.08 : -halfWidth + 0.08;
+      const lateral = index ? halfWidth : -halfWidth;
       const point = pointAt(-START_APRON_LENGTH / 2, lateral, halfThickness + 0.2);
       dummy.position.set(point.x, point.y, point.z);
       dummy.quaternion.setFromRotationMatrix(basis);
