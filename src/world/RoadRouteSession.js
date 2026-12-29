@@ -341,9 +341,7 @@ export class RoadRouteSession {
     const targetEnd = playerStation + this.config.activeAheadMeters;
     if (this.frameTable && this.frameTable.startStation <= targetStart &&
         this.frameTable.endStation >= targetEnd) return false;
-    const start = Math.max(0, targetStart - this.config.frameOverlapMeters);
-    const end = targetEnd + this.config.frameOverlapMeters;
-    this.ensureRange(start, end);
+    this.ensureRange(targetStart, targetEnd);
     return true;
   }
 
