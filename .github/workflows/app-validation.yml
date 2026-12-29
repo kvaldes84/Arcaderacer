@@ -38,7 +38,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: route-quality-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
-          path: route-quality-profile.log
+          path: |
+            route-quality-profile.log
+            route-quality-diagnostics.json
           if-no-files-found: ignore
           retention-days: 14
 
