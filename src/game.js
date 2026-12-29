@@ -163,6 +163,18 @@ export class Game {
     this.track.setNextMarker(1);
     this.track.update(0);
     this.updateHud();
+    this.installTitleAudioUnlock();
+  }
+
+  installTitleAudioUnlock() {
+    const unlock = () => {
+      if (this.mode !== 'start') return;
+      this.audio.start().catch(error => console.warn('Title audio could not be unlocked:', error));
+    };
+    // Capture the first title-screen gesture before the mode button's click handler
+    // can begin a race and fade out the still-pending menu track.
+    window.addEventListener('pointerdown', unlock, { capture: true, once: true });
+    window.addEventListener('keydown', unlock, { capture: true, once: true });
   }
 
   createPickupView() {
