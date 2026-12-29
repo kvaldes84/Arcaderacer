@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateWorldDescriptor } from '../src/world/ProceduralWorldGenerator.js';
 import { createWorldRoutePlannerConfig } from '../src/world/WorldRoutePlannerContracts.js';
-import { calculateWorldRouteTurnPenalty, isWorldRoutePortalHeadingCompatible, WorldRoutePlanningError, WorldRouteSearch } from '../src/world/WorldRouteSearch.js';
+import { calculateWorldRouteTurnPenalty, eraseRepeatedWorldRouteGridNodes, isWorldRoutePortalHeadingCompatible, WorldRoutePlanningError, WorldRouteSearch } from '../src/world/WorldRouteSearch.js';
 
 const straightTurnCost = calculateWorldRouteTurnPenalty(1, 1, 100, 0.2);
 const fortyFiveDegreeTurnCost = calculateWorldRouteTurnPenalty(1, 2, 100, 0.2);
@@ -11,6 +11,17 @@ assert.equal(straightTurnCost, 0);
 assert.ok(fortyFiveDegreeTurnCost > 0);
 assert.ok(ninetyDegreeTurnCost > fortyFiveDegreeTurnCost);
 assert.ok(reversalTurnCost > ninetyDegreeTurnCost);
+assert.deepEqual(eraseRepeatedWorldRouteGridNodes([0, 1, 2, 3, 2, 4]), [0, 1, 2, 4],
+  'loop erasure removes a repeated-node cycle while retaining the outgoing path');
+assert.deepEqual(eraseRepeatedWorldRouteGridNodes([0, 1, 2, 3, 1, 4, 5, 3, 6]),
+  [0, 1, 4, 5, 3, 6],
+  'loop erasure handles nested and later repeated nodes deterministically');
+assert.deepEqual(eraseRepeatedWorldRouteGridNodes([0, 1, 1, 2]), [0, 1, 2],
+  'loop erasure removes adjacent duplicate nodes');
+assert.deepEqual(eraseRepeatedWorldRouteGridNodes([0, 1, 2]), [0, 1, 2],
+  'loop erasure preserves already-simple paths');
+assert.throws(() => eraseRepeatedWorldRouteGridNodes([0, -1, 2]), /non-negative integer/);
+
 assert.throws(() => calculateWorldRouteTurnPenalty(-1, 1, 100, 0.2), /direction indices/);
 assert.throws(() => calculateWorldRouteTurnPenalty(1, 1, 100, -1), /distance and weight/);
 
@@ -91,6 +102,14 @@ assert.ok(corridor.search.totalExpandedNodes >=
 assert.ok(corridor.search.expandedGridNodes <= corridor.search.expandedHeadingStates);
 assert.ok(Number.isInteger(corridor.search.curvatureFeasibilityRejectedTransitions));
 assert.ok(corridor.search.viaIntentAffinity);
+assert.ok(corridor.search.loopErasure);
+assert.equal(corridor.search.loopErasure.removedNodeCount, corridor.search.loopErasedNodeCount);
+assert.equal(corridor.search.loopErasure.outputNodeCount, corridor.search.rawPathNodeCount);
+assert.equal(
+  corridor.search.originalPathNodeCount - corridor.search.rawPathNodeCount,
+  corridor.search.loopErasedNodeCount
+);
+
 assert.ok(corridor.search.searchedViaIntentAffinity);
 assert.ok(Number.isFinite(corridor.search.viaIntentAffinity.averageAffinity));
 assert.ok(corridor.search.viaIntentAffinity.averageAffinity >=
