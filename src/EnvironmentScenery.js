@@ -567,6 +567,7 @@ export class EnvironmentScenery {
   setRouteSession(session = null) {
     this.routeSession = session;
     this.coastline.worldAnchor = session ? this.createCoastWorldAnchor(session) : null;
+    this.coastline.segmentIndex = Number.NaN;
     this.landmarkSystem.setRouteSession(session);
     this.activeGeographicCompositions?.clear();
     if (session) {
