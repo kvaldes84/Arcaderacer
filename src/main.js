@@ -186,9 +186,26 @@ async function boot() {
         const scenery = game.track.environmentScenery;
         const region = game.routeSession.getGeographicRegionAt(station, {});
         let coastWaterClearance = null;
+        let coastOceanWidth = null;
+        let coastOceanAheadMeters = null;
         if (environmentId === 'coast') {
           const anchor = scenery.coastline.worldAnchor;
           const positions = scenery.coastline.ocean.geometry.getAttribute('position');
+          let minOceanLateral = Infinity;
+          let maxOceanLateral = -Infinity;
+          let maxOceanStation = -Infinity;
+          for (let vertex = 0; vertex < positions.count; vertex++) {
+            const x = positions.getX(vertex), z = positions.getZ(vertex);
+            const lateral = (x - anchor.x) * anchor.lateralX +
+              (z - anchor.z) * anchor.lateralZ;
+            const along = (x - anchor.x) * anchor.tangentX +
+              (z - anchor.z) * anchor.tangentZ;
+            minOceanLateral = Math.min(minOceanLateral, lateral);
+            maxOceanLateral = Math.max(maxOceanLateral, lateral);
+            maxOceanStation = Math.max(maxOceanStation, anchor.station + along);
+          }
+          coastOceanWidth = maxOceanLateral - minOceanLateral;
+          coastOceanAheadMeters = maxOceanStation - station;
           const profile = game.routeSession.config.crossSectionProfile;
           const coastEntry = game.routeSession.config.environmentSchedule.find(
             entry => entry.environmentId === 'coast'
@@ -228,6 +245,8 @@ async function boot() {
           environmentId,
           affinity: region.compositionAffinity?.[environmentId] ?? 0,
           coastWaterClearance,
+          coastOceanWidth,
+          coastOceanAheadMeters,
           horizonVisible: scenery.horizonProfiles[index]?.visible ?? false,
           horizonChildCount: scenery.horizonProfiles[index]?.children?.length ?? 0,
           themeIndex: game.track.theme,
