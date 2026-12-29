@@ -151,7 +151,7 @@ export class RoadRouteSession {
     if (this.disposed) throw new Error('RoadRouteSession has been disposed.');
   }
 
-  getEnvironmentAt(station) {
+  getEnvironmentIdAt(station) {
     this.assertActive();
     if (!Number.isFinite(station) || station < 0) throw new TypeError('Environment lookup requires a non-negative finite station.');
     const local = this.config.repeatEnvironmentSchedule
@@ -159,6 +159,10 @@ export class RoadRouteSession {
     const entry = this.config.environmentSchedule.find(item => local >= item.startStation && local < item.endStation) ||
       this.config.environmentSchedule[this.config.environmentSchedule.length - 1];
     return entry.environmentId;
+  }
+
+  getEnvironmentAt(station) {
+    return ENVIRONMENT_INDEX.get(this.getEnvironmentIdAt(station));
   }
 
   ensureRange(startStation, endStation) {
