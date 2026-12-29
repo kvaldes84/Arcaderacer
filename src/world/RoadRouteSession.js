@@ -12,6 +12,8 @@ const DEFAULT_FRAME_SAMPLE_STEP = 4;
 const DEFAULT_TANGENT_STEP = 2;
 const DEFAULT_FRAME_OVERLAP = 64;
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
+const smoothstep = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
+const WIND_EXPOSURE_WEIGHT = Object.freeze({ sheltered: 0.28, variable: 0.56, exposed: 0.82, 'highly-exposed': 1 });
 
 function validateSchedule(schedule, repeat) {
   if (!Array.isArray(schedule) || schedule.length === 0) {
@@ -160,6 +162,7 @@ export class RoadRouteSession {
     });
     this.frameScratch = {};
     this.environmentBlendScratch = {};
+    this.geographicRegionScratch = { environmentAffinity: {}, regionWeights: [] };
     this.positionScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
     const firstEnvironment = this.config.environmentSchedule[0].environmentId;
     const fixedEnvironmentIndex = ENVIRONMENT_INDEX.get(firstEnvironment);
@@ -336,65 +339,127 @@ export class RoadRouteSession {
 
   getGeographicRegionAt(station, out = {}) {
     this.assertActive();
-    const blend = this.getEnvironmentBlendAt(station, {});
+    const blend = this.getEnvironmentBlendAt(station, this.environmentBlendScratch);
     const fromId = ROAD_ENVIRONMENT_ORDER[blend.fromEnvironmentIndex];
     const toId = ROAD_ENVIRONMENT_ORDER[blend.toEnvironmentIndex];
-    if (fromId === toId) {
-      const region = getGeographicRegion(fromId + '-core');
-      out.regionId = region?.id ?? fromId + '-core';
+    const regionWeights = out.regionWeights || (out.regionWeights = []);
+    const affinity = out.environmentAffinity || (out.environmentAffinity = {});
+    const resetAffinity = () => {
+      for (const environmentId of ROAD_ENVIRONMENT_ORDER) affinity[environmentId] = 0;
+    };
+    const writeSingleRegion = (region, environmentId, progress, transitionId = null) => {
+      resetAffinity();
+      affinity[environmentId] = 1;
+      const entry = regionWeights[0] || (regionWeights[0] = { region: null, weight: 0 });
+      entry.region = region;
+      entry.weight = 1;
+      regionWeights.length = 1;
+      out.regionId = region?.id ?? environmentId + '-core';
       out.region = region;
-      out.environmentAffinity = region?.environmentAffinity ?? { [fromId]: 1 };
-      out.transitionId = null;
-      out.progress = 1;
+      out.environmentAffinity = affinity;
+      out.transitionId = transitionId;
+      out.progress = progress;
+      out.transitionLength = 0;
+      out.boundaryStation = blend.boundaryStation ?? null;
+      out.elevationMeters = region?.elevationMeters ?? [0, 0];
+      out.windExposureClass = region?.windExposure ?? 'sheltered';
+      out.windExposure = WIND_EXPOSURE_WEIGHT[out.windExposureClass] ?? 0.56;
+      out.groundFamily = region?.groundFamily ?? 'default';
+      out.vegetationFamily = region?.vegetationFamily ?? 'default';
+      out.geologyFamily = region?.geologyFamily ?? 'default';
+      out.fromEnvironmentIndex = blend.fromEnvironmentIndex;
+      out.toEnvironmentIndex = blend.toEnvironmentIndex;
+      out.blend = blend.blend;
       return out;
+    };
+
+    if (fromId === toId) {
+      return writeSingleRegion(getGeographicRegion(fromId + '-core'), fromId, 1);
     }
+
     const profile = getGeographicTransitionProfile(fromId, toId);
     if (!profile) {
       const dominantId = blend.blend < 0.5 ? fromId : toId;
-      const region = getGeographicRegion(dominantId + '-core');
-      out.regionId = region?.id ?? dominantId + '-core';
-      out.region = region;
-      out.environmentAffinity = region?.environmentAffinity ?? { [dominantId]: 1 };
-      out.transitionId = null;
-      out.progress = blend.blend;
-      return out;
+      return writeSingleRegion(getGeographicRegion(dominantId + '-core'), dominantId, blend.blend);
     }
+
     const progress = clamp(blend.blend);
-    let selected = null;
-    let selectedWeight = -1;
+    resetAffinity();
+    let count = 0;
+    let totalWeight = 0;
+    let dominantRegion = null;
+    let dominantWeight = -1;
+    let elevationMin = 0;
+    let elevationMax = 0;
+    let windExposure = 0;
+
     for (const entry of profile.regions) {
       if (progress < entry.start || progress > entry.end) continue;
       const region = getGeographicRegion(entry.id);
       if (!region) continue;
-      const enter = clamp((progress - entry.start) / entry.blendIn);
-      const leave = clamp((entry.end - progress) / entry.blendOut);
-      const weight = enter * enter * (3 - 2 * enter) * leave * leave * (3 - 2 * leave);
-      if (weight > selectedWeight) {
-        selected = region;
-        selectedWeight = weight;
-      }
+      const enter = smoothstep(clamp((progress - entry.start) / entry.blendIn));
+      const leave = smoothstep(clamp((entry.end - progress) / entry.blendOut));
+      const weight = enter * leave;
+      if (weight <= 1e-8) continue;
+      const weightedRegion = regionWeights[count] ||
+        (regionWeights[count] = { region: null, weight: 0 });
+      weightedRegion.region = region;
+      weightedRegion.weight = weight;
+      count++;
+      totalWeight += weight;
     }
-    selected ||= getGeographicRegion(profile.regions[0].id);
-    out.regionId = selected?.id ?? profile.regions[0].id;
-    out.region = selected;
-    out.environmentAffinity = selected?.environmentAffinity ?? { [fromId]: 1 - progress, [toId]: progress };
+
+    if (totalWeight <= 1e-8) {
+      const fallback = progress < 0.5
+        ? getGeographicRegion(profile.regions[0].id)
+        : getGeographicRegion(profile.regions[profile.regions.length - 1].id);
+      return writeSingleRegion(fallback, progress < 0.5 ? fromId : toId, progress, profile.id);
+    }
+
+    for (let index = 0; index < count; index++) {
+      const weightedRegion = regionWeights[index];
+      const region = weightedRegion.region;
+      const weight = weightedRegion.weight / totalWeight;
+      weightedRegion.weight = weight;
+      if (weight > dominantWeight) {
+        dominantWeight = weight;
+        dominantRegion = region;
+      }
+      for (const environmentId of ROAD_ENVIRONMENT_ORDER) {
+        affinity[environmentId] += (region.environmentAffinity[environmentId] || 0) * weight;
+      }
+      elevationMin += region.elevationMeters[0] * weight;
+      elevationMax += region.elevationMeters[1] * weight;
+      windExposure += (WIND_EXPOSURE_WEIGHT[region.windExposure] ?? 0.56) * weight;
+    }
+    regionWeights.length = count;
+    out.regionId = dominantRegion?.id ?? profile.regions[0].id;
+    out.region = dominantRegion;
+    out.environmentAffinity = affinity;
+    out.regionWeights = regionWeights;
     out.transitionId = profile.id;
     out.progress = progress;
     out.transitionLength = profile.lengthMeters;
     out.boundaryStation = blend.boundaryStation;
+    out.elevationMeters = out.elevationMeters || [0, 0];
+    out.elevationMeters[0] = elevationMin;
+    out.elevationMeters[1] = elevationMax;
+    out.windExposureClass = dominantRegion?.windExposure ?? 'variable';
+    out.windExposure = windExposure;
+    out.groundFamily = dominantRegion?.groundFamily ?? 'mixed';
+    out.vegetationFamily = dominantRegion?.vegetationFamily ?? 'mixed';
+    out.geologyFamily = dominantRegion?.geologyFamily ?? 'mixed';
+    out.fromEnvironmentIndex = blend.fromEnvironmentIndex;
+    out.toEnvironmentIndex = blend.toEnvironmentIndex;
+    out.blend = blend.blend;
     return out;
   }
 
   sampleTerrainField(station, lateral, out = {}) {
     this.assertActive();
-    const blend = this.getEnvironmentBlendAt(station, this.environmentBlendScratch);
-    return this.terrainFieldSampler.sampleBlend(
-      Math.max(0, station),
-      lateral,
-      blend.fromEnvironmentIndex,
-      blend.toEnvironmentIndex,
-      blend.blend,
-      out
+    const region = this.getGeographicRegionAt(station, this.geographicRegionScratch);
+    return this.terrainFieldSampler.sampleRegionBlend(
+      Math.max(0, station), lateral, region, out
     );
   }
 
