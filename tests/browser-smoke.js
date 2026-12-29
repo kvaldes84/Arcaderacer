@@ -632,6 +632,23 @@ try {
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
+  const routeSchedule = await page.evaluate(() => window.__arcaderacerTest.getRouteSchedule());
+  const citySegment = routeSchedule.find(entry => entry.environmentId === 'city');
+  assert.ok(citySegment && Number.isFinite(citySegment.endStation),
+    'the Endless route must contain a bounded City segment before its Coast handoff');
+  const beforeCoastTurn = await page.evaluate(() => window.__arcaderacerTest.probeRouteGeometry(0));
+  const afterCoastTurn = await page.evaluate(station =>
+    window.__arcaderacerTest.probeRouteGeometry(station), citySegment.endStation + 800);
+  const headingDelta = Math.atan2(
+    Math.sin(afterCoastTurn.heading - beforeCoastTurn.heading),
+    Math.cos(afterCoastTurn.heading - beforeCoastTurn.heading)
+  );
+  assert.ok(Math.abs(headingDelta) > 1.0,
+    'the actual Endless road must turn toward the Coast road instead of continuing straight');
+  assert.ok(afterCoastTurn.horizonAlignment > 0.999,
+    'the environment horizon and sky silhouettes must rotate into the road direction');
+  assert.ok(afterCoastTurn.coastAnchorAlignment > 0.99,
+    'the Coast ocean must be anchored parallel to the road it transitions into');
   await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
   // Exercise Bump & Jump at a desktop resolution with the Forest selected.
   // This makes the heaviest gameplay mode the integration check for the denser canopy.
