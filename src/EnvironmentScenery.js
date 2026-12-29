@@ -1076,9 +1076,9 @@ export class EnvironmentScenery {
       // All route-relative prop pools remain resident; each instance is
       // assigned to the geographic region at its own route station.
       this.environments[index].group.visible = true;
-      // Overlapping geographic regions keep only the active journey's weighted
-      // silhouettes resident; third-environment affinities are filtered upstream.
-      this.horizonProfiles[index].visible = Math.max(0, affinity[id] || 0) >= 0.28;
+      // Overlapping regions can contribute multiple distant silhouettes. Minor
+      // affinities still shape terrain and roadside content without cluttering the horizon.
+      this.horizonProfiles[index].visible = weight >= 0.28;
       for (const entry of this.environments[index].archetypes) {
         entry.mesh.visible = (index === 0 && active('coast')) ||
           (index === 3 && active('city'));
