@@ -1,0 +1,262 @@
+import { RoadPatternEngine } from '../road/RoadPatternEngine.js';
+import { ROAD_ENVIRONMENT_ORDER, ROAD_PATTERN_ENVIRONMENT_BLEND, ROAD_PATTERN_ENVIRONMENT_SPAN } from '../road/RoadPatternCatalog.js';
+import { ROAD_ENVIRONMENT_EXPERIENCES } from '../road/RoadExperienceCatalog.js';
+import { buildRoadFrameTable } from './RoadFrameTable.js';
+import { createFlatRoadCrossSectionProfile } from './RoadCrossSectionProfile.js';
+
+const ENVIRONMENT_INDEX = new Map(ROAD_ENVIRONMENT_ORDER.map((id, index) => [id, index]));
+const DEFAULT_FRAME_SAMPLE_STEP = 4;
+const DEFAULT_TANGENT_STEP = 2;
+const DEFAULT_FRAME_OVERLAP = 64;
+
+function validateSchedule(schedule, repeat) {
+  if (!Array.isArray(schedule) || schedule.length === 0) {
+    throw new TypeError('Road route session requires a non-empty environmentSchedule.');
+  }
+  let expectedStart = 0;
+  for (const entry of schedule) {
+    if (!entry || !Number.isFinite(entry.startStation) || entry.startStation !== expectedStart ||
+        !(Number.isFinite(entry.endStation) || entry.endStation === Infinity) ||
+        entry.endStation <= entry.startStation || !ENVIRONMENT_INDEX.has(entry.environmentId)) {
+      throw new RangeError('Road route environment schedule must be contiguous, ordered and use known environment IDs.');
+    }
+    if (entry.experienceProfileId != null && typeof entry.experienceProfileId !== 'string') {
+      throw new TypeError('Road route experienceProfileId must be a string or null.');
+    }
+    expectedStart = entry.endStation;
+  }
+  if (repeat && (!Number.isFinite(expectedStart) || expectedStart <= 0)) {
+    throw new RangeError('A repeating environment schedule must have a finite positive cycle length.');
+  }
+  return expectedStart;
+}
+
+function normalizeConfig(config) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new TypeError('RoadRouteSession requires a configuration object.');
+  }
+  if (config.mode !== 'CUP' && config.mode !== 'ENDLESS') {
+    throw new RangeError('Road route session mode must be CUP or ENDLESS.');
+  }
+  if (!Number.isFinite(config.seed)) throw new TypeError('Road route session seed must be finite.');
+  const repeatEnvironmentSchedule = config.repeatEnvironmentSchedule === true;
+  const cycleLength = validateSchedule(config.environmentSchedule, repeatEnvironmentSchedule);
+  if (config.mode === 'CUP' && repeatEnvironmentSchedule) {
+    throw new RangeError('Cup route environment schedules cannot repeat.');
+  }
+  const positive = (value, fallback, name) => {
+    const result = value ?? fallback;
+    if (!Number.isFinite(result) || result <= 0) throw new RangeError(name + ' must be positive and finite.');
+    return result;
+  };
+  const sampleStepMeters = positive(config.sampleStepMeters, DEFAULT_FRAME_SAMPLE_STEP, 'sampleStepMeters');
+  const tangentStepMeters = positive(config.tangentStepMeters, DEFAULT_TANGENT_STEP, 'tangentStepMeters');
+  const frameOverlapMeters = positive(config.frameOverlapMeters, DEFAULT_FRAME_OVERLAP, 'frameOverlapMeters');
+  const chunkLengthMeters = positive(config.chunkLengthMeters, 120, 'chunkLengthMeters');
+  const activeBehindMeters = positive(config.activeBehindMeters, 600, 'activeBehindMeters');
+  const activeAheadMeters = positive(config.activeAheadMeters, 1800, 'activeAheadMeters');
+  const maxRetainedSamples = config.maxRetainedSamples ?? 8192;
+  const maxRetainedPatterns = config.maxRetainedPatterns ?? 256;
+  if (!Number.isInteger(maxRetainedSamples) || maxRetainedSamples < 256 ||
+      maxRetainedSamples * 4 < activeBehindMeters + activeAheadMeters + frameOverlapMeters * 2 + tangentStepMeters * 2) {
+    throw new RangeError('maxRetainedSamples must provide a bounded window larger than the active route and frame overlap.');
+  }
+  if (!Number.isInteger(maxRetainedPatterns) || maxRetainedPatterns < 8) {
+    throw new RangeError('maxRetainedPatterns must be an integer of at least 8.');
+  }
+  const schedule = config.environmentSchedule.map(entry => Object.freeze({ ...entry }));
+  return Object.freeze({
+    mode: config.mode,
+    seed: config.seed >>> 0,
+    environmentSchedule: Object.freeze(schedule),
+    repeatEnvironmentSchedule,
+    cycleLength,
+    sampleStepMeters,
+    tangentStepMeters,
+    frameOverlapMeters,
+    chunkLengthMeters,
+    activeBehindMeters,
+    activeAheadMeters,
+    maxRetainedSamples,
+    maxRetainedPatterns,
+    transitionDistance: config.transitionDistance ?? ROAD_PATTERN_ENVIRONMENT_BLEND,
+    crossSectionProfile: config.crossSectionProfile || createFlatRoadCrossSectionProfile()
+  });
+}
+
+export class RoadRouteSession {
+  constructor(config) {
+    this.config = normalizeConfig(config);
+    this.disposed = false;
+    this.frameTable = null;
+    this.frameScratch = {};
+    this.positionScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
+    const firstEnvironment = this.config.environmentSchedule[0].environmentId;
+    const fixedEnvironmentIndex = ENVIRONMENT_INDEX.get(firstEnvironment);
+    const environmentAt = this.config.repeatEnvironmentSchedule
+      ? station => {
+          const local = ((Math.max(0, station) % this.config.cycleLength) + this.config.cycleLength) % this.config.cycleLength;
+          const entry = this.config.environmentSchedule.find(item => local >= item.startStation && local < item.endStation) ||
+            this.config.environmentSchedule[this.config.environmentSchedule.length - 1];
+          return ENVIRONMENT_INDEX.get(entry.environmentId);
+        }
+      : null;
+    const environmentSpan = this.config.environmentSchedule[0].endStation -
+      this.config.environmentSchedule[0].startStation;
+    this.engine = new RoadPatternEngine({
+      seed: this.config.seed,
+      environmentIndex: fixedEnvironmentIndex,
+      environmentAt,
+      environmentSpan: Number.isFinite(environmentSpan) ? environmentSpan : ROAD_PATTERN_ENVIRONMENT_SPAN,
+      transitionDistance: this.config.transitionDistance,
+      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES,
+      maxRetainedSamples: this.config.maxRetainedSamples,
+      maxRetainedPatterns: this.config.maxRetainedPatterns
+    });
+  }
+
+  assertActive() {
+    if (this.disposed) throw new Error('RoadRouteSession has been disposed.');
+  }
+
+  getEnvironmentAt(station) {
+    this.assertActive();
+    if (!Number.isFinite(station) || station < 0) throw new TypeError('Environment lookup requires a non-negative finite station.');
+    const local = this.config.repeatEnvironmentSchedule
+      ? station % this.config.cycleLength : station;
+    const entry = this.config.environmentSchedule.find(item => local >= item.startStation && local < item.endStation) ||
+      this.config.environmentSchedule[this.config.environmentSchedule.length - 1];
+    return entry.environmentId;
+  }
+
+  ensureRange(startStation, endStation) {
+    this.assertActive();
+    if (!Number.isFinite(startStation) || startStation < 0 ||
+        !Number.isFinite(endStation) || endStation <= startStation) {
+      throw new RangeError('Road route ensureRange requires finite ordered non-negative stations.');
+    }
+    this.engine.samplePosition(endStation + this.config.tangentStepMeters, this.positionScratch);
+    const covered = this.frameTable &&
+      this.frameTable.startStation <= startStation &&
+      this.frameTable.endStation >= endStation;
+    if (covered) return this.frameTable;
+    const start = Math.max(0, startStation - this.config.frameOverlapMeters);
+    const end = endStation + this.config.frameOverlapMeters;
+    let initialFrame = null;
+    if (this.frameTable) {
+      if (start < this.frameTable.startStation || start > this.frameTable.endStation) {
+        throw new RangeError('Requested route range does not overlap the active frame window; advance the session in smaller steps.');
+      }
+      initialFrame = this.frameTable.sample(start, this.frameScratch);
+    }
+    this.frameTable = buildRoadFrameTable(
+      (station, out) => this.engine.samplePosition(station, out),
+      {
+        startStation: start,
+        endStation: end,
+        sampleStep: this.config.sampleStepMeters,
+        tangentStep: this.config.tangentStepMeters,
+        initialFrame
+      }
+    );
+    return this.frameTable;
+  }
+
+  samplePosition(station, out = {}) {
+    this.assertActive();
+    if (!Number.isFinite(station) || station < 0) throw new TypeError('Road position sampling requires a non-negative finite station.');
+    return this.engine.samplePosition(station, out);
+  }
+
+  sampleFrame(station, out = {}) {
+    this.assertActive();
+    if (!this.frameTable || station < this.frameTable.startStation || station > this.frameTable.endStation) {
+      throw new RangeError('Requested road frame is outside the active route window; call advanceWindow first.');
+    }
+    return this.frameTable.sample(station, out);
+  }
+
+  sampleRoadPoint(station, lateralOffset = 0, verticalOffset = 0, out = {}) {
+    const frame = this.sampleFrame(station, out);
+    if (!Number.isFinite(lateralOffset) || !Number.isFinite(verticalOffset)) {
+      throw new TypeError('Road point offsets must be finite.');
+    }
+    frame.x += frame.lateralX * lateralOffset + frame.upX * verticalOffset;
+    frame.y += frame.lateralY * lateralOffset + frame.upY * verticalOffset;
+    frame.z += frame.lateralZ * lateralOffset + frame.upZ * verticalOffset;
+    return frame;
+  }
+
+  sampleRoadSurface(station, lateralOffset = 0, out = {}) {
+    const frame = this.sampleFrame(station, out);
+    const profile = this.config.crossSectionProfile;
+    const surfaceOffset = profile.sampleHeight(lateralOffset);
+    const surfaceSlope = profile.sampleSlope(lateralOffset);
+    const lateralX = frame.lateralX, lateralY = frame.lateralY, lateralZ = frame.lateralZ;
+    const upX = frame.upX, upY = frame.upY, upZ = frame.upZ;
+    frame.x += lateralX * lateralOffset + upX * surfaceOffset;
+    frame.y += lateralY * lateralOffset + upY * surfaceOffset;
+    frame.z += lateralZ * lateralOffset + upZ * surfaceOffset;
+    let sx = lateralX + upX * surfaceSlope;
+    let sy = lateralY + upY * surfaceSlope;
+    let sz = lateralZ + upZ * surfaceSlope;
+    const lateralLength = Math.hypot(sx, sy, sz) || 1;
+    sx /= lateralLength; sy /= lateralLength; sz /= lateralLength;
+    let ux = upX - lateralX * surfaceSlope;
+    let uy = upY - lateralY * surfaceSlope;
+    let uz = upZ - lateralZ * surfaceSlope;
+    const upLength = Math.hypot(ux, uy, uz) || 1;
+    ux /= upLength; uy /= upLength; uz /= upLength;
+    frame.lateralX = frame.normalX = sx;
+    frame.lateralY = frame.normalY = sy;
+    frame.lateralZ = frame.normalZ = sz;
+    frame.upX = ux; frame.upY = uy; frame.upZ = uz;
+    frame.surfaceOffset = surfaceOffset;
+    frame.surfaceSlope = surfaceSlope;
+    return frame;
+  }
+
+  getPatternAt(station, out = {}) {
+    this.assertActive();
+    if (!Number.isFinite(station) || station < 0) throw new TypeError('Pattern lookup requires a non-negative finite station.');
+    this.engine.sampleX(station);
+    return this.engine.getPatternAt(station, out);
+  }
+
+  getFrameWindow() {
+    this.assertActive();
+    return this.frameTable
+      ? { startStation: this.frameTable.startStation, endStation: this.frameTable.endStation,
+          sampleCount: this.frameTable.sampleCount }
+      : null;
+  }
+
+  advanceWindow(playerStation) {
+    this.assertActive();
+    if (!Number.isFinite(playerStation) || playerStation < 0) {
+      throw new TypeError('Road route window advancement requires a non-negative finite player station.');
+    }
+    const targetStart = Math.max(0, playerStation - this.config.activeBehindMeters);
+    const targetEnd = playerStation + this.config.activeAheadMeters;
+    if (this.frameTable && this.frameTable.startStation <= targetStart &&
+        this.frameTable.endStation >= targetEnd) return false;
+    const start = Math.max(0, targetStart - this.config.frameOverlapMeters);
+    const end = targetEnd + this.config.frameOverlapMeters;
+    this.ensureRange(start, end);
+    return true;
+  }
+
+  getGeneratorWindow() {
+    this.assertActive();
+    return this.engine.getRetainedRange();
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.frameTable = null;
+    this.engine = null;
+    this.frameScratch = null;
+    this.positionScratch = null;
+  }
+}
