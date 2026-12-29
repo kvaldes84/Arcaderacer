@@ -216,6 +216,24 @@ assert.equal(blendEnd.blend, 1, 'environment terrain transition completes at its
 const geographicRegion = endless.getGeographicRegionAt(span);
 assert.ok(geographicRegion.regionId && geographicRegion.transitionId === 'coast-to-desert',
   'the route exposes an authored geographic region at the environment boundary');
+const affinityTotal = Object.values(geographicRegion.environmentAffinity)
+  .reduce((sum, weight) => sum + weight, 0);
+assert.ok(Math.abs(affinityTotal - 1) < 1e-8,
+  'overlapping geographic regions normalize their environment affinities');
+assert.ok(geographicRegion.regionWeights.length >= 2 &&
+  geographicRegion.environmentAffinity.forest > 0,
+  'the boundary blends multiple authored intermediate regions instead of switching between two endpoint cards');
+assert.ok(geographicRegion.elevationMeters[0] < geographicRegion.elevationMeters[1] &&
+  geographicRegion.windExposure > 0,
+  'geographic region sampling exposes elevation and climate attributes');
+const geographicField = endless.sampleTerrainField(span, 80);
+assert.equal(geographicField.regionId, geographicRegion.regionId,
+  'terrain fields consume the same authoritative geographic region as scenery placement');
+assert.equal(geographicField.groundFamily, geographicRegion.groundFamily);
+assert.equal(geographicField.geologyFamily, geographicRegion.geologyFamily);
+assert.ok(geographicField.environmentAffinity.forest > 0,
+  'intermediate geology and terrain fields incorporate all blended region affinities');
+
 
 for (const [fromId, toId, boundaryStation] of [
   ['coast', 'desert', span],
