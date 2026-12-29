@@ -1080,6 +1080,7 @@ export class EnvironmentScenery {
     if (!this.routeSession?.getGeographicRegionAt) return null;
     const region = this.routeSession.getGeographicRegionAt(distance, {});
     const affinity = region.environmentAffinity || {};
+    const active = id => (affinity[id] || 0) > 0.04;
     let dominantIndex = this.activeIndex;
     let dominantWeight = -1;
     for (let index = 0; index < this.environments.length; index++) {
@@ -1101,7 +1102,6 @@ export class EnvironmentScenery {
       }
     }
 
-    const active = id => (affinity[id] || 0) > 0.04;
     const setComposition = (id, root, shouldShow, reset) => {
       const wasActive = this.activeGeographicCompositions.has(id);
       root.visible = shouldShow;
