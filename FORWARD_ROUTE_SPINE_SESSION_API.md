@@ -331,3 +331,13 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - Cup/Endless chase-camera frame sampling and Forest experience identity resolve directly from the injected session.
 - Bump & Jump continues through its dedicated legacy-frame branch with no Cup/Endless session attached.
 - The compatibility path remains for other existing route consumers; it is not yet removed.
+
+
+## 13. Rolling-window geometry invalidation
+
+- Rolling frame windows are aligned to the route's fixed sample grid, so overlapping station samples use the same centerline/frame interpolation intervals.
+- `RoadFrameSampler.version` tracks every frame-table replacement; a separate `geometryVersion` tracks only route-provider changes that require geometry rebuild.
+- Game marks same-session rolling frame-table replacement with `preserveGeometry: true`.
+- Track invalidates road/terrain geometry and refreshes scenery alignment only when the geometry revision changes, not on every rolling-window shift.
+- This avoids rebuilding all streamed road segments every time the player advances beyond the frame overlap threshold. New-session replacement and provider clearing still invalidate geometry.
+- Added regression coverage that verifies rolling table replacement advances the frame revision without advancing the geometry revision.
