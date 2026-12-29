@@ -69,6 +69,35 @@ async function boot() {
   const hud = new HUD();
   const input = new Input();
   const game = new Game(renderer, hud, input);
+  // A deliberately gated integration hook lets Playwright exercise the real
+  // Cup result -> Next Heat -> new route-session lifecycle without simulating
+  // NPC gameplay or exposing test controls in normal play.
+  if (new URLSearchParams(location.search).get('qa') === '1') {
+    window.__arcaderacerTest = {
+      completeCupHeat() {
+        if (game.activeMode !== 'ELIMINATION_CUP' || !game.cup) {
+          throw new Error('Cup integration hook requires an active Cup.');
+        }
+        const result = {
+          heat: game.heatNumber,
+          winnerId: 'player',
+          order: game.cup.racers.map((racer, index) => ({
+            id: racer.id, name: racer.name, place: index + 1,
+            cause: index === 0 ? 'WIN' : 'OUT', marker: 1
+          }))
+        };
+        game.recordHeatResult(result);
+        game.showHeatRanking();
+      },
+      getCupState() {
+        return {
+          mode: game.mode,
+          heat: game.heatNumber,
+          environmentId: game.routeSession?.config?.environmentSchedule?.[0]?.environmentId ?? null
+        };
+      }
+    };
+  }
   // Keep listening until the browser has unlocked audio. The first gesture can
   // occur on a non-title screen (or during a transition), so a one-shot listener
   // can otherwise be consumed before the menu soundtrack is allowed to start.
