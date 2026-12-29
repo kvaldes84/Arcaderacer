@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { ChaseCamera } from '../src/camera.js';
 import { getRoadCrossSectionProfile, sampleRoadSurfaceFrame, setRoadFrameTable } from '../src/track.js';
 import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
+import { getGeographicTransitionProfile } from '../src/world/GeographicTransitionCatalog.js';
 import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
 import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
 import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
@@ -204,13 +205,17 @@ assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternC
 assert.equal(endless.getEnvironmentIdAt(4828.032 * 5), 'coast',
   'Endless environment schedule wraps deterministically after all five environments');
 const span = 4828.032;
-const blendStart = endless.getEnvironmentBlendAt(span - 640);
+const coastDesertHalf = getGeographicTransitionProfile('coast', 'desert').lengthMeters / 2;
+const blendStart = endless.getEnvironmentBlendAt(span - coastDesertHalf);
 const blendMid = endless.getEnvironmentBlendAt(span);
-const blendEnd = endless.getEnvironmentBlendAt(span + 640);
+const blendEnd = endless.getEnvironmentBlendAt(span + coastDesertHalf);
 assert.equal(blendStart.blend, 0, 'environment terrain transition begins at zero weight');
 assert.ok(Math.abs(blendMid.blend - 0.5) < 1e-10,
   'environment terrain transition is centered on the three-mile boundary');
-assert.equal(blendEnd.blend, 1, 'environment terrain transition completes at its authored width');
+assert.equal(blendEnd.blend, 1, 'environment terrain transition completes at its geographic journey width');
+const geographicRegion = endless.getGeographicRegionAt(span);
+assert.ok(geographicRegion.regionId && geographicRegion.transitionId === 'coast-to-desert',
+  'the route exposes an authored geographic region at the environment boundary');
 const fieldBeforeBoundary = endless.sampleTerrainField(span - 1, 80);
 const fieldAfterBoundary = endless.sampleTerrainField(span + 1, 80);
 assert.ok(Math.abs(fieldBeforeBoundary.heightOffset - fieldAfterBoundary.heightOffset) < 1,
