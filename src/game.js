@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, RULESET, DIFFICULTY } from './config.js';
-import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint, setRoadFrameTable } from './track.js';
+import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint, setRoadFrameTable, getRoadCrossSectionProfile } from './track.js';
 import { createRoadFrameTransformScratch, setObjectOnRoadFrame } from './world/RoadFrameTransform.js';
 import { animateCar } from './vehicles.js';
 import {
@@ -378,7 +378,8 @@ export class Game {
       activeBehindMeters: 600,
       activeAheadMeters: 3000,
       frameOverlapMeters: 64,
-      maxRetainedSamples: 8192
+      maxRetainedSamples: 8192,
+      crossSectionProfile: getRoadCrossSectionProfile()
     });
     this.raceSim = new RaceSim({
       seed,
@@ -1271,7 +1272,8 @@ export class Game {
       activeBehindMeters: 600,
       activeAheadMeters: 3000,
       frameOverlapMeters: 64,
-      maxRetainedSamples: 8192
+      maxRetainedSamples: 8192,
+      crossSectionProfile: getRoadCrossSectionProfile()
     });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
