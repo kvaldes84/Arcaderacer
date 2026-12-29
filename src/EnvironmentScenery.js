@@ -693,9 +693,12 @@ export class EnvironmentScenery {
     const station = cycleOffset + (Number.isFinite(entry.endStation)
       ? entry.startStation + (entry.endStation - entry.startStation) * 0.5
       : entry.startStation + 300);
-    const center = this.getRoadPoint(station);
-    const previous = this.getRoadPoint(Math.max(0, station - 3));
-    const next = this.getRoadPoint(station + 3);
+    const samplePosition = typeof session.samplePosition === 'function'
+      ? sampleStation => session.samplePosition(sampleStation, {})
+      : sampleStation => this.getRoadPoint(sampleStation);
+    const center = samplePosition(station);
+    const previous = samplePosition(Math.max(0, station - 3));
+    const next = samplePosition(station + 3);
     const dx = next.x - previous.x;
     const dz = next.z - previous.z;
     const length = Math.hypot(dx, dz);
