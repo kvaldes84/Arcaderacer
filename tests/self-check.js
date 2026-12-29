@@ -631,8 +631,10 @@ function checkTrafficNpcBehaviorAndCollisions() {
     'legacy Endless traffic also uses the shared NPC driver');
   assert.match(source, /defensive: false/,
     'legacy Endless traffic does not enable defensive driving');
-  assert.match(source, /resolveTrafficContacts()/,
-    'legacy Endless traffic resolves vehicle-to-vehicle contact');
+  assert.match(source, /car\.driver\.update\(car\.simView/,
+    'legacy Endless traffic uses the shared predictive NPC driver');
+  assert.doesNotMatch(source, /resolveTrafficContacts\(\)/,
+    'legacy Endless NPCs do not use physical contact to claim occupied lane space');
 }
 
 function checkCloseCallAwardAndLockouts() {
