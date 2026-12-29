@@ -135,6 +135,32 @@ async function boot() {
         };
         return { cityState, endlessState, cupState };
       },
+      probeEnvironmentAt(station) {
+        if (!game.routeSession || !Number.isFinite(station)) {
+          throw new Error('Environment probe requires an active route and finite station.');
+        }
+        game.advanceRouteWindow(station);
+        game.track.update(station);
+        const environmentId = game.routeSession.getEnvironmentIdAt(station);
+        const index = { coast: 0, desert: 1, forest: 2, city: 3, snow: 4 }[environmentId];
+        const scenery = game.track.environmentScenery;
+        const region = game.routeSession.getGeographicRegionAt(station, {});
+        return {
+          environmentId,
+          affinity: region.compositionAffinity?.[environmentId] ?? 0,
+          horizonVisible: scenery.horizonProfiles[index]?.visible ?? false,
+          terrainVisible: game.track.segments.some(segment => segment.terrain?.visible),
+          compositionVisible: environmentId === 'desert'
+            ? scenery.desertComposition.group.visible
+            : environmentId === 'forest'
+              ? scenery.forestComposition.group.visible
+              : environmentId === 'snow'
+                ? scenery.snowComposition.group.visible
+                : environmentId === 'city'
+                  ? scenery.environments[3].cityBlocks.familyMeshes.some(family => family.mesh.visible)
+                  : scenery.coastline.ocean.visible
+        };
+      },
       probeRoadSeams(station) {
         if (!game.routeSession || !Number.isFinite(station)) {
           throw new Error('Road seam probe requires an active route and finite station.');
