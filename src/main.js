@@ -970,9 +970,11 @@ async function boot() {
     try { localStorage.setItem('neon-run-quality', quality); } catch {}
   });
 
-  $('start-button').addEventListener('click', openCupRoutePreview);
-  $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
-  $('bump-jump-button').addEventListener('click', () => openLocationSelection('BUMP_JUMP'));
+  // Use the same iOS-safe touch activation path as the other full-screen menu controls.
+  // preventDefault() in bindSettingsButton suppresses the follow-up synthetic click.
+  bindSettingsButton('start-button', openCupRoutePreview);
+  bindSettingsButton('endless-button', () => startGame($('endless-button'), 'ENDLESS'));
+  bindSettingsButton('bump-jump-button', () => openLocationSelection('BUMP_JUMP'));
   $('pause').addEventListener('click', () => {
     if (game.mode === 'running') {
       pauseNotice.textContent = '';
