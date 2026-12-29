@@ -59,7 +59,7 @@ export function sampleRoadRelativeGroundPosition(routeSession, station, lateral,
       : field.toEnvironmentIndex === 0 ? field.blend : 0;
   const terrainY = surface.y + surface.upY * field.heightOffset;
   let targetY = terrainY;
-  if (lateral < 0 && coastWeight > 0) {
+  if (lateral < 0 && coastWeight > 0 && distanceFromRoad <= COAST_BEACH_WIDTH) {
     const beachT = clamp(distanceFromRoad / COAST_BEACH_WIDTH);
     const beachY = surface.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
       ? COAST_SEA_LEVEL + 0.015
@@ -136,7 +136,14 @@ export function createRoadRelativeTerrainGeometry({
     }
 
     for (let row = 0; row < rows + 2; row++) {
+      const station = startStation + segmentLength * (row - 1) / rows;
+      const blend = routeSession.getEnvironmentBlendAt(station, {});
+      const coastWeight = blend.fromEnvironmentIndex === 0 && blend.toEnvironmentIndex === 0
+        ? 1
+        : blend.fromEnvironmentIndex === 0 ? 1 - blend.blend
+          : blend.toEnvironmentIndex === 0 ? blend.blend : 0;
       for (let column = 0; column < columns - 1; column++) {
+        if (sideIndex === 0 && coastWeight > 0.001 && column >= 10) continue;
         const a = vertexOffset + row * columns + column;
         const b = a + columns;
         fullIndices[indexOffset++] = a;
@@ -152,7 +159,7 @@ export function createRoadRelativeTerrainGeometry({
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.setIndex(new THREE.BufferAttribute(fullIndices, 1));
+  geometry.setIndex(new THREE.BufferAttribute(fullIndices.subarray(0, indexOffset), 1));
   // Include one hidden row on either side while computing normals so adjacent
   // streamed chunks use the same two-sided derivative at their shared seam.
   geometry.computeVertexNormals();
@@ -160,7 +167,14 @@ export function createRoadRelativeTerrainGeometry({
   for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     const vertexOffset = sideIndex * verticesPerSide;
     for (let row = 1; row <= rows; row++) {
+      const station = startStation + segmentLength * (row - 1) / rows;
+      const blend = routeSession.getEnvironmentBlendAt(station, {});
+      const coastWeight = blend.fromEnvironmentIndex === 0 && blend.toEnvironmentIndex === 0
+        ? 1
+        : blend.fromEnvironmentIndex === 0 ? 1 - blend.blend
+          : blend.toEnvironmentIndex === 0 ? blend.blend : 0;
       for (let column = 0; column < columns - 1; column++) {
+        if (sideIndex === 0 && coastWeight > 0.001 && column >= 10) continue;
         const a = vertexOffset + row * columns + column;
         const b = a + columns;
         visibleIndices[visibleOffset++] = a;
@@ -172,7 +186,7 @@ export function createRoadRelativeTerrainGeometry({
       }
     }
   }
-  geometry.setIndex(new THREE.BufferAttribute(visibleIndices, 1));
+  geometry.setIndex(new THREE.BufferAttribute(visibleIndices.subarray(0, visibleOffset), 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   geometry.userData.roadRelativeTerrain = true;
