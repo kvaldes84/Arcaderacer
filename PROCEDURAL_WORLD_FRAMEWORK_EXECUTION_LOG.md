@@ -512,3 +512,11 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The terrain regression suite verifies deterministic positions/colors, finite normals, valid indices, exact road-edge alignment, environment-specific material signatures, shared adjacent-chunk boundary vertices and continuous seam normals.
 - The latest implementation remains on the draft PR branch. No production merge or deployment has occurred.
 - Remaining acceptance: hands-on playable preview driving and visual evaluation of road/terrain rhythm, environmental identity, visibility, handling and sustained Endless behavior. Playwright smoke is not a substitute for that review.
+
+
+## Playwright visual snapshot review — 2026-12-29
+
+- Added a CI artifact containing Cup, Endless and Bump & Jump browser screenshots. The latest run `52424221692` completed successfully and uploaded the preview artifact.
+- Inspected the rendered snapshots: Cup's Snow heat shows the new mountain/terrain profile; Endless Coast retains its beach/ocean-side composition; Bump & Jump continues to render its separate forest terrain and road path.
+- No obvious terrain mesh gaps or missing environment surfaces were visible in these stills.
+- Still not claimed: subjective road rhythm/handling quality, long-session visual stability, real-device performance or full human gameplay acceptance. Screenshots are visual diagnostics, not a replacement for hands-on playtesting.
