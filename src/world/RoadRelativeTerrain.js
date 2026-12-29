@@ -53,10 +53,12 @@ export function sampleRoadRelativeGroundPosition(routeSession, station, lateral,
   const surface = routeSession.sampleRoadSurface(station, lateral, out);
   const field = routeSession.sampleTerrainField(station, lateral, {});
   const distanceFromRoad = Math.max(0, Math.abs(lateral) - routeSession.terrainFieldSampler.roadEdge);
-  const coastWeight = field.fromEnvironmentIndex === 0 && field.toEnvironmentIndex === 0
+  const terrainBoundaryEnvelope = Number.isFinite(field.terrainBoundaryEnvelope)
+    ? field.terrainBoundaryEnvelope : 1;
+  const coastWeight = (field.fromEnvironmentIndex === 0 && field.toEnvironmentIndex === 0
     ? 1
     : field.fromEnvironmentIndex === 0 ? 1 - field.blend
-      : field.toEnvironmentIndex === 0 ? field.blend : 0;
+      : field.toEnvironmentIndex === 0 ? field.blend : 0) * terrainBoundaryEnvelope;
   const terrainY = surface.y + surface.upY * field.heightOffset;
   let targetY = terrainY;
   if (lateral < 0 && coastWeight > 0 && distanceFromRoad <= COAST_BEACH_WIDTH) {
