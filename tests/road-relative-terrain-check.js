@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
+import { createRoadRelativeTerrainGeometry } from '../src/world/RoadRelativeTerrain.js';
+import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
+
+function makeSession(environmentId, seed = 0x72A11) {
+  const session = new RoadRouteSession({
+    mode: 'CUP',
+    seed,
+    environmentSchedule: [{ startStation: 0, endStation: Infinity, environmentId }],
+    activeBehindMeters: 64,
+    activeAheadMeters: 300,
+    frameOverlapMeters: 16,
+    sampleStepMeters: 4,
+    maxRetainedSamples: 512,
+    maxRetainedPatterns: 32
+  });
+  session.ensureRange(0, 300);
+  return session;
+}
+
+function worldVertex(geometry, vertexIndex) {
+  const position = geometry.attributes.position;
+  return {
+    x: position.getX(vertexIndex) + geometry.userData.centerX,
+    y: position.getY(vertexIndex) + geometry.userData.centerY,
+    z: position.getZ(vertexIndex) + geometry.userData.centerStation
+  };
+}
+
+const signatures = [];
+for (const environmentId of ROAD_ENVIRONMENT_ORDER) {
+  const session = makeSession(environmentId);
+  const first = createRoadRelativeTerrainGeometry({
+    routeSession: session, startStation: 0, segmentLength: 120
+  });
+  const repeat = createRoadRelativeTerrainGeometry({
+    routeSession: session, startStation: 0, segmentLength: 120
+  });
+  assert.deepEqual(first.attributes.position.array, repeat.attributes.position.array,
+    environmentId + ' terrain geometry is deterministic for the same seed and route');
+  assert.deepEqual(first.attributes.color.array, repeat.attributes.color.array,
+    environmentId + ' terrain color composition is deterministic');
+  assert.ok([...first.attributes.position.array].every(Number.isFinite),
+    environmentId + ' terrain vertices are finite');
+  assert.ok([...first.attributes.normal.array].every(Number.isFinite),
+    environmentId + ' terrain normals are finite');
+  assert.ok([...first.attributes.color.array].every(value => value >= 0 && value <= 1),
+    environmentId + ' terrain colors remain in the valid linear range');
+  const index = first.index.array;
+  assert.ok(index.length > 0 && Math.max(...index) < first.attributes.position.count,
+    environmentId + ' terrain indices remain inside the vertex buffer');
+
+  const edge = session.terrainFieldSampler.roadEdge;
+  for (const side of [-1, 1]) {
+    const surface = session.sampleRoadSurface(0, side * edge, {});
+    const sideIndex = side < 0 ? 0 : 1;
+    const vertexIndex = sideIndex * (31 * 15) ;
+    const vertex = worldVertex(first, vertexIndex);
+    assert.ok(Math.hypot(vertex.x - surface.x, vertex.y - surface.y, vertex.z - surface.z) < 1e-4,
+      environmentId + ' terrain begins exactly at the road-surface edge');
+  }
+
+  signatures.push(Array.from(first.attributes.color.array.slice(0, 90))
+    .map(value => value.toFixed(4)).join(','));
+  first.dispose();
+  repeat.dispose();
+  session.dispose();
+}
+assert.ok(new Set(signatures).size >= 4,
+  'environment terrain meshes have visibly distinct material signatures');
+
+const seamSession = makeSession('forest', 0x51EA);
+const segmentA = createRoadRelativeTerrainGeometry({
+  routeSession: seamSession, startStation: 0, segmentLength: 120
+});
+const segmentB = createRoadRelativeTerrainGeometry({
+  routeSession: seamSession, startStation: 120, segmentLength: 120
+});
+const rows = segmentA.userData.rows;
+const columns = segmentA.userData.columnsPerSide;
+const verticesPerSide = (rows + 1) * columns;
+for (let side = 0; side < 2; side++) {
+  for (let column = 0; column < columns; column++) {
+    const endIndex = side * verticesPerSide + rows * columns + column;
+    const startIndex = side * verticesPerSide + column;
+    const a = worldVertex(segmentA, endIndex);
+    const b = worldVertex(segmentB, startIndex);
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-4,
+      'adjacent terrain chunks share an exact world-space boundary vertex');
+  }
+}
+
+segmentA.dispose();
+segmentB.dispose();
+seamSession.dispose();
+console.log('Road-relative terrain checks passed: deterministic environment meshes, road-edge alignment, valid geometry and seamless adjacent chunks.');
