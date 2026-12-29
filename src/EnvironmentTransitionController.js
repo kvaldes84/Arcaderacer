@@ -5,6 +5,8 @@
 export const ENVIRONMENT_TRANSITION_SPAN = 3 * 1609.34;
 export const ENVIRONMENT_TRANSITION_HALF_LENGTH = 640;
 export const ENVIRONMENT_TRANSITION_LENGTH = ENVIRONMENT_TRANSITION_HALF_LENGTH * 2;
+import { ROAD_ENVIRONMENT_ORDER } from './road/RoadPatternCatalog.js';
+import { getGeographicTransitionProfile } from './world/GeographicTransitionCatalog.js';
 
 const smoothstep = value => {
   const t = Math.max(0, Math.min(1, value));
@@ -35,19 +37,25 @@ export function getEnvironmentTransition(distance, environmentCount, fixedEnviro
   const nearestBoundary = Math.round(currentDistance / ENVIRONMENT_TRANSITION_SPAN);
   const boundaryDistance = nearestBoundary * ENVIRONMENT_TRANSITION_SPAN;
   const offset = currentDistance - boundaryDistance;
-  if (nearestBoundary > 0 && Math.abs(offset) <= ENVIRONMENT_TRANSITION_HALF_LENGTH) {
-    const fromIndex = wrapIndex(nearestBoundary - 1, environmentCount);
-    const toIndex = wrapIndex(nearestBoundary, environmentCount);
-    const progress = smoothstep(
-      (offset + ENVIRONMENT_TRANSITION_HALF_LENGTH) / ENVIRONMENT_TRANSITION_LENGTH
-    );
+  const fromIndex = wrapIndex(nearestBoundary - 1, environmentCount);
+  const toIndex = wrapIndex(nearestBoundary, environmentCount);
+  const fromId = ROAD_ENVIRONMENT_ORDER[fromIndex];
+  const toId = ROAD_ENVIRONMENT_ORDER[toIndex];
+  const geographicProfile = nearestBoundary > 0
+    ? getGeographicTransitionProfile(fromId, toId) : null;
+  const transitionLength = geographicProfile?.lengthMeters ?? ENVIRONMENT_TRANSITION_LENGTH;
+  const halfLength = transitionLength / 2;
+  if (nearestBoundary > 0 && Math.abs(offset) <= halfLength) {
+    const progress = smoothstep((offset + halfLength) / transitionLength);
     return Object.freeze({
       active: true,
       fromIndex,
       toIndex,
       progress,
       environmentIndex: progress < 0.5 ? fromIndex : toIndex,
-      boundaryDistance
+      boundaryDistance,
+      transitionId: geographicProfile?.id ?? null,
+      transitionLength
     });
   }
 
