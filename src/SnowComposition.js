@@ -609,7 +609,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of this.bankSlots) {
-        slot.z = distance + 60 + slot.slot * this.ringLength / this.bankSlots.length;
+        slot.z = distance - 100 + slot.slot * this.ringLength / this.bankSlots.length;
         slot.generation = Math.floor(distance / this.ringLength);
         this.placeBankSlot(slot);
       }
