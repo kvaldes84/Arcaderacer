@@ -190,6 +190,15 @@ async function boot() {
           const anchor = scenery.coastline.worldAnchor;
           const positions = scenery.coastline.ocean.geometry.getAttribute('position');
           const profile = game.routeSession.config.crossSectionProfile;
+          const coastEntry = game.routeSession.config.environmentSchedule.find(
+            entry => entry.environmentId === 'coast'
+          );
+          const cycleOffset = game.routeSession.config.repeatEnvironmentSchedule
+            ? anchor.cycleIndex * game.routeSession.config.cycleLength : 0;
+          const coastStart = Math.max(0, cycleOffset + coastEntry.startStation -
+            game.routeSession.config.transitionDistance);
+          const coastEnd = cycleOffset + coastEntry.endStation +
+            game.routeSession.config.transitionDistance;
           let minWaterStation = Infinity;
           let maxWaterStation = -Infinity;
           let maxWaterY = -Infinity;
@@ -197,6 +206,7 @@ async function boot() {
             const x = positions.getX(vertex), y = positions.getY(vertex), z = positions.getZ(vertex);
             const along = (x - anchor.x) * anchor.tangentX + (z - anchor.z) * anchor.tangentZ;
             const waterStation = anchor.station + along;
+            if (waterStation < coastStart || waterStation > coastEnd) continue;
             minWaterStation = Math.min(minWaterStation, waterStation);
             maxWaterStation = Math.max(maxWaterStation, waterStation);
             maxWaterY = Math.max(maxWaterY, y);
