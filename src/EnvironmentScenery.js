@@ -540,6 +540,7 @@ export class EnvironmentScenery {
     this.activeIndex = -1;
     this.transitionState = null;
     this.routeSession = null;
+    this.activeGeographicCompositions = new Set();
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
@@ -1060,6 +1061,13 @@ export class EnvironmentScenery {
     return null;
   }
 
+  getTransitionRoots(index) {
+    const landscape = this.getLandscapeRoot(index);
+    return landscape
+      ? [this.environments[index]?.group, this.horizonProfiles[index], landscape]
+      : [this.environments[index]?.group, this.horizonProfiles[index]].filter(Boolean);
+  }
+
   clearTransition() {
     this.transitionState = null;
   }
@@ -1077,8 +1085,10 @@ export class EnvironmentScenery {
         dominantWeight = weight;
         dominantIndex = index;
       }
-      // All route-relative prop pools remain resident; individual instances
-      // are assigned to the geographic region at their own route station.
+    }
+    for (let index = 0; index < this.environments.length; index++) {
+      // All route-relative prop pools remain resident; each instance is
+      // assigned to the geographic region at its own route station.
       this.environments[index].group.visible = true;
       this.horizonProfiles[index].visible = index === dominantIndex;
       for (const entry of this.environments[index].archetypes) {
@@ -1087,24 +1097,32 @@ export class EnvironmentScenery {
     }
 
     const active = id => (affinity[id] || 0) > 0.04;
-    const setComposition = (root, shouldShow, reset) => {
-      const wasVisible = root.visible;
+    const setComposition = (id, root, shouldShow, reset) => {
+      const wasActive = this.activeGeographicCompositions.has(id);
       root.visible = shouldShow;
-      if (shouldShow && !wasVisible) reset?.();
+      if (shouldShow && !wasActive) reset?.();
+      if (shouldShow) this.activeGeographicCompositions.add(id);
+      else this.activeGeographicCompositions.delete(id);
     };
-    setComposition(this.coastline.group, active('coast'), () => this.updateCoastline(distance, true));
-    if (this.routeSession) {
-      this.coastline.beach.visible = false;
-      this.coastline.cliff.visible = true;
-      this.coastline.ocean.visible = active('coast');
-    }
-    setComposition(this.desertComposition.group, active('desert'), () => this.desertComposition.reset(distance));
-    setComposition(this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
-    setComposition(this.snowComposition.group, active('snow'), () => this.snowComposition.reset(distance, weatherMotion));
+    setComposition('coast', this.coastline.group, active('coast'), () => this.updateCoastline(distance, true));
+    this.coastline.beach.visible = false;
+    this.coastline.cliff.visible = true;
+    this.coastline.ocean.visible = active('coast');
+    setComposition('desert', this.desertComposition.group, active('desert'), () => this.desertComposition.reset(distance));
+    setComposition('forest', this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
+    setComposition('snow', this.snowComposition.group, active('snow'), () => this.snowComposition.reset(distance, weatherMotion));
     const city = this.environments[3];
-    const cityWasVisible = city.group.visible;
-    city.group.visible = true;
-    if (active('city') && !cityWasVisible) this.updateCityBlocks(city, distance, true);
+    setComposition('city', city.group, true, () => this.updateCityBlocks(city, distance, true));
+    if (city.cityBlocks) {
+      const cityActive = active('city');
+      for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = cityActive;
+      city.cityBlocks.sidewalks.visible = cityActive;
+      if (cityActive && !this.activeGeographicCompositions.has('city-instances')) {
+        this.updateCityBlocks(city, distance, true);
+        this.activeGeographicCompositions.add('city-instances');
+      }
+      if (!cityActive) this.activeGeographicCompositions.delete('city-instances');
+    }
     return region;
   }
 
@@ -1128,7 +1146,18 @@ export class EnvironmentScenery {
       this.setEnvironment(toIndex, distance, weatherMotion);
     }
     this.transitionState = { fromIndex, toIndex, progress: blend };
-    this.applyGeographicRegionVisibility(distance, weatherMotion);
+    if (this.routeSession?.getGeographicRegionAt) {
+      this.applyGeographicRegionVisibility(distance, weatherMotion);
+    } else {
+      for (const root of [...this.getTransitionRoots(fromIndex), ...this.getTransitionRoots(toIndex)]) {
+        if (root) root.visible = true;
+      }
+      if (blend >= 0.999) {
+        for (const root of this.getTransitionRoots(fromIndex)) if (root) root.visible = false;
+        for (const root of this.getTransitionRoots(toIndex)) if (root) root.visible = true;
+        this.transitionState = null;
+      }
+    }
   }
 
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
