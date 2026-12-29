@@ -163,6 +163,7 @@ try {
         session.advanceWindow(start);
         setRoadFrameTable(session.frameTable, { preserveGeometry: true });
         track.reset(start);
+        track.environmentScenery.landmarkSystem.update(start);
         session.advanceWindow(boundary);
         setRoadFrameTable(session.frameTable, { preserveGeometry: true });
         track.update(boundary);
