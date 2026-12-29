@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getGeographicTransitionProfile } from '../src/world/GeographicTransitionCatalog.js';
 import {
   ENVIRONMENT_TRANSITION_HALF_LENGTH,
   ENVIRONMENT_TRANSITION_LENGTH,
@@ -8,9 +9,11 @@ import {
 
 const count = 5;
 const boundary = ENVIRONMENT_TRANSITION_SPAN;
-const before = getEnvironmentTransition(boundary - ENVIRONMENT_TRANSITION_HALF_LENGTH, count);
+const coastDesertLength = getGeographicTransitionProfile('coast', 'desert').lengthMeters;
+const coastDesertHalf = coastDesertLength / 2;
+const before = getEnvironmentTransition(boundary - coastDesertHalf, count);
 const center = getEnvironmentTransition(boundary, count);
-const after = getEnvironmentTransition(boundary + ENVIRONMENT_TRANSITION_HALF_LENGTH, count);
+const after = getEnvironmentTransition(boundary + coastDesertHalf, count);
 assert.equal(before.active, true);
 assert.equal(before.fromIndex, 0);
 assert.equal(before.toIndex, 1);
@@ -20,13 +23,15 @@ assert.equal(after.active, true);
 assert.equal(after.progress, 1);
 assert.equal(after.environmentIndex, 1);
 
-const outsideBefore = getEnvironmentTransition(boundary - ENVIRONMENT_TRANSITION_HALF_LENGTH - 0.01, count);
-const outsideAfter = getEnvironmentTransition(boundary + ENVIRONMENT_TRANSITION_HALF_LENGTH + 0.01, count);
+const outsideBefore = getEnvironmentTransition(boundary - coastDesertHalf - 0.01, count);
+const outsideAfter = getEnvironmentTransition(boundary + coastDesertHalf + 0.01, count);
 assert.equal(outsideBefore.active, false);
 assert.equal(outsideBefore.environmentIndex, 0);
 assert.equal(outsideAfter.active, false);
 assert.equal(outsideAfter.environmentIndex, 1);
 assert.equal(ENVIRONMENT_TRANSITION_LENGTH, ENVIRONMENT_TRANSITION_HALF_LENGTH * 2);
+assert.equal(center.transitionLength, coastDesertLength);
+assert.equal(center.transitionId, 'coast-to-desert');
 
 const wrapped = getEnvironmentTransition(ENVIRONMENT_TRANSITION_SPAN * count, count);
 assert.equal(wrapped.fromIndex, 4);
