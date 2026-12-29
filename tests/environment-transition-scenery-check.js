@@ -61,6 +61,10 @@ const coastTransparent = coastPropMaterial.transparent;
 const coastDepthWrite = coastPropMaterial.depthWrite;
 
 scenery.setRouteSession(makeJourneySession(0, 1));
+assert.equal(scenery.desertComposition.environmentWeightAt(0), 0,
+  'Desert objects remain hidden at stations that still belong to Coast');
+assert.equal(scenery.desertComposition.environmentWeightAt(400), 1,
+  'Desert objects are pre-filtered at their own future route stations');
 assert.equal(scenery.ringLength, 3664,
   'route scenery allocates a ring just beyond its configured forward visibility window');
 scenery.reset(0, 0);
@@ -194,5 +198,15 @@ assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionO
   'airborne snow shader retains its authored opacity');
 assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value, snowGroundBaseOpacity,
   'ground drift shader retains its authored opacity');
+
+scenery.setRouteSession(makeJourneySession(0, 3));
+scenery.reset(0, 0);
+const city = scenery.environments[3].cityBlocks;
+assert.equal(city.props[0].instances, null,
+  'future City buildings stay hidden while their own stations are still in Coast');
+assert.ok(city.props.some(block => block.z >= 400 && block.instances?.length === 2),
+  'future City buildings are already generated at their correct route stations');
+assert.ok(scenery.environments[3].cityBlocks.familyMeshes.every(family => family.mesh.visible),
+  'the City building pool remains resident so distant City blocks can render before arrival');
 scenery.dispose();
 console.log('Environment scenery transition checks passed.');
