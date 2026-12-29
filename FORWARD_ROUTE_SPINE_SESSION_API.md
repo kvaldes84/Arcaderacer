@@ -349,3 +349,11 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - Game passes that exact profile instance into each Cup/Endless `RoadRouteSession`; the session no longer uses a separate default profile in gameplay.
 - Session road-surface sampling and Track road-surface sampling are covered by a direct equality regression test.
 - Road width and surface thickness remain governed by the existing Track profile and are not independently redefined by the session.
+
+
+## 15. Legacy diagnostics compatibility
+
+- `seed` exposes the normalized unsigned session seed.
+- `getSequence()` exposes only the bounded retained pattern metadata window; it is not a complete history.
+- `getGeneratedDistance()` exposes the absolute generator frontier.
+- `samplePosition`, `sampleFrame` and environment lookup clamp finite negative grid stations to station zero, matching the existing road-provider behavior for grid actors positioned just before the start line.
