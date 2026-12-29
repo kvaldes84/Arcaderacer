@@ -785,7 +785,9 @@ export class Track {
     this.routeSession = session;
     this.refreshStartApron();
     this.environmentScenery?.setRouteSession(session);
-    if (session) this.environmentScenery?.refreshRoadAlignment();
+    // Route-session installation is followed immediately by Track.reset().
+    // Do not align old pooled scenery against a new session's frame window:
+    // stale stations may lie outside that window (notably Cup heat 2/3).
     for (const segment of this.segments) segment.terrainGeometryStart = Number.NaN;
     return this;
   }
@@ -888,12 +890,17 @@ export class Track {
   }
 
   updateHorizonAnchor(distance) {
-    if (isBumpJumpRoadFrameActive()) {
-      this.horizon.position.set(0, 0, distance);
-      return;
-    }
     const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
     this.horizon.position.set(frame.x, frame.y, frame.z);
+    // Horizon profiles are authored in road-local coordinates. Rotate the
+    // entire horizon with the current road tangent so coast/city turns do not
+    // leave the sky silhouettes and cloud bands stranded on the old Z axis.
+    this.frameLateral.set(frame.lateralX, frame.lateralY, frame.lateralZ);
+    this.frameUp.set(frame.upX, frame.upY, frame.upZ);
+    this.frameTangent.set(frame.tangentX, frame.tangentY, frame.tangentZ);
+    this.frameMatrix.makeBasis(this.frameLateral, this.frameUp, this.frameTangent);
+    this.frameQuaternion.setFromRotationMatrix(this.frameMatrix);
+    this.horizon.quaternion.copy(this.frameQuaternion);
   }
 
   buildGate() {
