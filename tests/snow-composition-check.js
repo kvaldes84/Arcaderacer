@@ -75,6 +75,27 @@ assert.equal(composition.weather.sampleRoadPoint(120, 4, roadSampleTarget), road
 const transition = composition.getCompositionProfile(560 * .78);
 assert.ok(transition.blend > 0 && transition.blend < 1,
   'regional identities blend gradually instead of switching abruptly');
+composition.weather.reset(0, null);
+composition.weather.update(0, 1 / 60, null, 1);
+const fullFlakeCount = composition.weather.activeFlakeCount;
+const fullGroundCount = composition.weather.activeGroundCount;
+const fullWindStrength = composition.weather.strength;
+composition.weather.update(1, 1 / 60, null, 0.5);
+assert.ok(composition.weather.activeFlakeCount > 0 &&
+  composition.weather.activeFlakeCount < fullFlakeCount,
+  'incoming alpine weather increases particle density gradually with regional influence');
+assert.ok(composition.weather.activeGroundCount > 0 &&
+  composition.weather.activeGroundCount < fullGroundCount,
+  'ground drift density follows the same geographic climate influence');
+assert.ok(composition.weather.strength < fullWindStrength,
+  'wind gust strength follows the changing alpine climate influence');
+composition.weather.update(2, 1 / 60, null, 0);
+assert.equal(composition.weather.activeFlakeCount, 0,
+  'snowfall particles are inactive outside the alpine climate region');
+assert.equal(composition.weather.activeGroundCount, 0,
+  'ground drift particles are inactive outside the alpine climate region');
+assert.equal(composition.weather.strength, 0,
+  'alpine wind strength returns to zero outside the alpine climate region');
 
 const roadEdge = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
 const requiredClearance = roadEdge + 4.5;
