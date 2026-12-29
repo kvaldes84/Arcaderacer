@@ -844,7 +844,7 @@ export class EnvironmentScenery {
         const offset = startOffset + lateralT * width;
         const index = (segment * verticesPerSegment + vertex) * 3;
         positions[index] = point.x - normalX * offset;
-        positions[index + 1] = heightAt(oceanSideRoad.y, lateralT, worldZ);
+        positions[index + 1] = heightAt(point.y, lateralT, worldZ, oceanSideRoad.y);
         positions[index + 2] = worldZ - normalZ * offset;
       }
       for (let i = 0; i < templateIndices.length; i += 3) {
@@ -932,10 +932,10 @@ export class EnvironmentScenery {
     const oldCliff = coast.cliff.geometry;
     const oldOcean = coast.ocean.geometry;
     const waterHeightCache = new Map();
-    const coastWaterHeightAt = (roadY, lateralT, station) => {
+    const coastWaterHeightAt = (roadY, lateralT, station, oceanEdgeRoadY = roadY) => {
       const key = Math.round(station * 1000);
       if (!waterHeightCache.has(key)) {
-        waterHeightCache.set(key, this.getCoastWaterElevation(roadY, station));
+        waterHeightCache.set(key, this.getCoastWaterElevation(oceanEdgeRoadY, station));
       }
       return waterHeightCache.get(key);
     };
@@ -955,7 +955,7 @@ export class EnvironmentScenery {
       coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
       coast.ocean.geometry = this.buildCoastSurfaceGeometry(
         distance, shoreOffset + beachWidth, 180, 12, 12,
-        (roadY, lateralT, station) => this.getCoastWaterElevation(roadY, station)
+        (roadY, lateralT, station, oceanEdgeRoadY = roadY) => this.getCoastWaterElevation(oceanEdgeRoadY, station)
       );
       oldCliff.dispose();
     }
