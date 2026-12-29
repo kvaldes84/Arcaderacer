@@ -103,6 +103,36 @@ async function boot() {
           environmentId: entry.environmentId
         })) ?? [];
       },
+      async runBumpJumpModeSwitchCheck() {
+        game.setSelectedEnvironment(3);
+        await game.start('BUMP_JUMP');
+        const city = game.track.environmentScenery.environments[3];
+        const cityState = {
+          environmentIndex: game.track.environmentScenery.activeIndex,
+          groupVisible: city.group.visible,
+          buildingInstances: city.cityBlocks.familyMeshes.reduce((sum, family) => sum + family.mesh.count, 0),
+          buildingFamiliesVisible: city.cityBlocks.familyMeshes.every(family => family.mesh.visible)
+        };
+        game.endBumpJump('CRASH');
+        game.returnToTitle();
+        await game.start('ENDLESS');
+        const endlessState = {
+          activeMode: game.activeMode,
+          mode: game.mode,
+          routeSessionActive: !!game.routeSession,
+          frameTableActive: !!game.routeSession?.frameTable
+        };
+        game.returnToTitle();
+        await game.start('ELIMINATION_CUP');
+        const cupState = {
+          activeMode: game.activeMode,
+          mode: game.mode,
+          heat: game.heatNumber,
+          routeSessionActive: !!game.routeSession,
+          frameTableActive: !!game.routeSession?.frameTable
+        };
+        return { cityState, endlessState, cupState };
+      },
       probeRouteGeometry(station) {
         if (!game.routeSession || !Number.isFinite(station)) {
           throw new Error('Route geometry probe requires an active route and finite station.');
