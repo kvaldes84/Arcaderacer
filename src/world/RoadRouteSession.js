@@ -189,6 +189,7 @@ export class RoadRouteSession {
       environmentSpan: Number.isFinite(environmentSpan) ? environmentSpan : ROAD_PATTERN_ENVIRONMENT_SPAN,
       transitionDistance: this.config.transitionDistance,
       experienceProfiles: this.experienceProfiles,
+      routeIntentAt: station => this.getRoadRouteIntentAt(station),
       maxRetainedSamples: this.config.maxRetainedSamples,
       maxRetainedPatterns: this.config.maxRetainedPatterns
     });
@@ -211,6 +212,32 @@ export class RoadRouteSession {
 
   getEnvironmentAt(station) {
     return ENVIRONMENT_INDEX.get(this.getEnvironmentIdAt(station));
+  }
+
+  getRoadRouteIntentAt(station, out = {}) {
+    this.assertActive();
+    const blend = this.getEnvironmentBlendAt(station, {});
+    const fromId = ROAD_ENVIRONMENT_ORDER[blend.fromEnvironmentIndex];
+    const toId = ROAD_ENVIRONMENT_ORDER[blend.toEnvironmentIndex];
+    const profile = fromId === toId ? null : getGeographicTransitionProfile(fromId, toId);
+    const departure = profile?.routeIntent?.roadDeparture;
+    if (!departure) return null;
+    const progress = clamp(blend.progress ?? blend.blend);
+    const peakProgress = departure.peakProgress;
+    const settleProgress = departure.settleProgress;
+    const peakHeading = departure.peakHeadingRadians;
+    let weight;
+    if (progress <= peakProgress) {
+      const t = clamp(progress / Math.max(1e-6, peakProgress));
+      weight = t * t * (3 - 2 * t);
+    } else {
+      const t = clamp((progress - peakProgress) / Math.max(1e-6, settleProgress - peakProgress));
+      weight = 1 - t * t * (3 - 2 * t);
+    }
+    out.targetHeading = peakHeading * weight;
+    out.transitionId = profile.id;
+    out.progress = progress;
+    return out;
   }
 
   getEnvironmentBlendAt(station, out = {}) {
