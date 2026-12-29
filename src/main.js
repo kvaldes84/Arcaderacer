@@ -243,9 +243,18 @@ async function boot() {
           z: 1 - 2 * (q.x * q.x + q.y * q.y)
         };
         const anchor = game.track.environmentScenery.coastline.worldAnchor;
-        const anchorFrame = anchor ? game.routeSession.sampleFrame(anchor.station, {}) : null;
-        const anchorDot = anchorFrame
-          ? anchor.tangentX * anchorFrame.tangentX + anchor.tangentZ * anchorFrame.tangentZ
+        const anchorPrevious = anchor
+          ? game.routeSession.samplePosition(Math.max(0, anchor.station - 3), {}) : null;
+        const anchorNext = anchor
+          ? game.routeSession.samplePosition(anchor.station + 3, {}) : null;
+        const anchorDx = anchorNext && anchorPrevious
+          ? anchorNext.x - anchorPrevious.x : 0;
+        const anchorDz = anchorNext && anchorPrevious
+          ? anchorNext.z - anchorPrevious.z : 0;
+        const anchorLength = Math.hypot(anchorDx, anchorDz);
+        const anchorDot = anchor && anchorLength > 1e-6
+          ? anchor.tangentX * anchorDx / anchorLength +
+            anchor.tangentZ * anchorDz / anchorLength
           : null;
         return {
           heading: frame.heading,
