@@ -1207,6 +1207,15 @@ export class EnvironmentScenery {
 
   refreshRoadAlignment() {
     if (this.activeIndex < 0) return;
+    if (this.routeSession) {
+      this.applyGeographicRegionVisibility(this.distance);
+      for (const prop of this.props) this.updateProp(prop, this.environments[this.activeIndex]);
+      for (const entry of this.environments.flatMap(item => item.archetypes)) {
+        entry.mesh.instanceMatrix.needsUpdate = true;
+        if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+      }
+      return;
+    }
     const environment = this.environments[this.activeIndex];
     for (const prop of this.props) this.updateProp(prop, environment);
     for (const entry of environment.archetypes) {
