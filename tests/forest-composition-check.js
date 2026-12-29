@@ -200,7 +200,7 @@ assert.deepEqual(matrixAfterReset.elements, matrixBeforeReset.elements,
   'forest composition is deterministic when restarted with the same distance seed');
 
 const originalZ = firstTreeSlot.z;
-forest.update(200);
+forest.update(CONFIG.ROAD.FOG_FAR + 200);
 assert.ok(mockShader.uniforms.uForestWindTime.value > 0,
   'the forest update advances the foliage wind uniform without rebuilding instance geometry');
 assert.ok(firstTreeSlot.z > originalZ,
