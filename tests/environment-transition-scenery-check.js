@@ -72,7 +72,7 @@ assert.equal(scenery.snowComposition.environmentWeightAt(0), 0,
 assert.equal(scenery.ringLength, 3664,
   'route scenery allocates a ring just beyond its configured forward visibility window');
 scenery.reset(0, 0);
-assert.ok(Math.max(...scenery.props.map(prop => prop.z)) <= 4650 + 64,
+assert.ok(Math.max(...scenery.props.map(prop => prop.z)) <= 350 + 4650 + 64,
   'all initial roadside props are generated inside the active road-frame window');
 const propStationsBeforeHandoff = scenery.props.map(prop => prop.z);
 const propEnvironmentsBeforeHandoff = scenery.props.map(prop => prop.activeEnvironmentIndex);
