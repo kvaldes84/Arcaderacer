@@ -48,7 +48,7 @@ for (const item of landmarks.instances.values()) seenLandmarks.add(landmarkKey(i
 assert.equal(landmarks.instances.size, 3,
   'all three City-to-Coast landmarks enter the active forward world window');
 const sameLandmark = [...landmarks.instances.values()].find(item =>
-  item.group.userData.landmarkId === 'coastal-headland');
+  item.group.userData.landmarkId === 'coastal-ridge');
 assert.ok(sameLandmark, 'the first landmark remains resident while it is ahead or near the player');
 assert.ok(sameLandmark.group.position.distanceTo(anchoredPosition) < 1e-6,
   'landmark base remains fixed as the player advances');
