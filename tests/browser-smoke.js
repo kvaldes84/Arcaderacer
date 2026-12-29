@@ -255,7 +255,7 @@ try {
     return transitions;
   });
   assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->0'],
-    'all five Endless environment handoffs should complete in the real browser');
+    'all six Endless environment handoffs should complete in the real browser');
 
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
@@ -600,19 +600,19 @@ try {
       sequence: active?.getSequence() || [],
       first: active?.getEnvironmentIdAt(0),
       boundary: active?.getEnvironmentIdAt(span),
-      wrapped: active?.getEnvironmentIdAt(span * 5),
+      wrapped: active?.getEnvironmentIdAt(span * 6),
       x: track.roadX(800),
       y: track.roadY(800)
     };
   });
   assert.ok(Number.isInteger(endlessState.seed), 'Endless should activate its own seeded road-pattern session');
-  const endlessCycle = ['city', 'coast', 'forest', 'snow', 'forest'];
+  const endlessCycle = ['city', 'coast', 'desert', 'forest', 'snow', 'forest'];
   const firstCycleIndex = endlessCycle.indexOf(endlessState.first);
-  assert.notEqual(firstCycleIndex, -1, 'Endless should begin in one of the five approved journey segments');
+  assert.notEqual(firstCycleIndex, -1, 'Endless should begin in one of the six approved journey segments');
   assert.equal(endlessState.boundary, endlessCycle[(firstCycleIndex + 1) % endlessCycle.length],
     'Endless should advance to the next segment in the approved directed cycle after three miles');
   assert.equal(endlessState.wrapped, endlessState.first,
-    'Endless should return to its seeded starting segment after completing the five-segment cycle');
+    'Endless should return to its seeded starting segment after completing the six-segment cycle');
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
