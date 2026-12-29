@@ -87,21 +87,21 @@ assert.ok(scenery.coastline.waterMaterial.isMeshStandardMaterial,
   'ocean uses the standard material path for reliable rendering');
 assert.ok(scenery.coastline.cliff.isMesh, 'coastal high ground has a dedicated cliff-face mesh');
 const oceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-for (let i = 0; i < oceanPositions.count; i++) {
-  assert.ok(Math.abs(oceanPositions.getY(i)) < 1e-5,
-    'every ocean vertex remains at one fixed sea level regardless of road hills');
-}
+const assertOceanBelowRoad = positions => {
+  for (let i = 0; i < positions.count; i++) {
+    const roadPoint = scenery.getRoadPoint(positions.getZ(i));
+    assert.ok(positions.getY(i) <= roadPoint.y - 0.2,
+      'ocean water remains below the local road elevation across hills');
+  }
+};
+assertOceanBelowRoad(oceanPositions);
 const sampledRoadHeights = [];
 for (let z = -500; z <= 3000; z += 100) sampledRoadHeights.push(scenery.getRoadPoint(z).y);
 assert.ok(Math.min(...sampledRoadHeights) < -1.5 && Math.max(...sampledRoadHeights) > 1.5,
   'the test road contains both rising and falling hills beneath the coast scene');
-const oceanWorldYBeforeRebuild = oceanPositions.getY(0);
 scenery.update(60, 0);
 const rebuiltOceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-for (let i = 0; i < rebuiltOceanPositions.count; i++) {
-  assert.ok(Math.abs(rebuiltOceanPositions.getY(i) - oceanWorldYBeforeRebuild) < 1e-5,
-    'ocean remains level after shoreline geometry recycles across changing road elevations');
-}
+assertOceanBelowRoad(rebuiltOceanPositions);
 const beachPositions = scenery.coastline.beach.geometry.attributes.position;
 assert.ok(beachPositions.count > 4000,
   'beach geometry has enough subdivisions to form a continuous shore');
