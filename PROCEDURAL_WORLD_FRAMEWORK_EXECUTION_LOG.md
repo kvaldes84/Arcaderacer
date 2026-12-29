@@ -482,3 +482,13 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The run before that exposed the negative Cup grid station incompatibility; the clamp-to-origin fix removed that failure.
 - Follow-up compatibility changes for negative position/environment lookups passed source validation and `npm test`; their latest browser run is still in progress.
 - Hands-on preview driving and subjective road-quality acceptance are still outstanding; Playwright is a functional smoke gate, not a substitute for that review.
+
+
+## Road-relative environment field foundation — 2026-12-29
+
+- Extracted deterministic 2D lattice/value/fractal noise into `src/world/DeterministicNoise2D.js` and refactored the existing geographic `WorldFieldSampler` to reuse it.
+- Added `src/world/RoadRelativeFieldSampler.js` with road-relative `(s,d)` coordinates, independent broad/detail/feature seed namespaces, and five environment-specific landform/ecology profiles.
+- Attached the field sampler to each `RoadRouteSession`; exposed environment transition blend and terrain field sampling methods.
+- Preserved the existing Endless three-mile environment schedule and 640 m transition width in terrain-field blending.
+- Added regression tests for deterministic field samples, road-corridor height continuity, distinct environment signatures and smooth environment-boundary transitions.
+- Terrain mesh/chunk integration and scenery/weather consumer migration have not started. No Bump & Jump terrain code was changed.
