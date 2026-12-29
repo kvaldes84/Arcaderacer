@@ -68,6 +68,26 @@ assert.equal(desertPropMaterial.opacity, desertOpacity, 'incoming scenery is nev
 assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materials retain authored opacity');
 assert.equal(coastPropMaterial.transparent, coastTransparent, 'journeys do not change transparency state');
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'journeys do not disable depth writing');
+scenery.update(350, 1, 1 / 60);
+const oceanPositions = scenery.coastline.ocean.geometry.getAttribute('position');
+for (let segment = 0; segment < 64; segment++) {
+  const worldZ = -240 + segment * 60;
+  const roadPoint = road(worldZ);
+  const previousPoint = road(worldZ - 3);
+  const nextPoint = road(worldZ + 3);
+  const yaw = Math.atan2(nextPoint.x - previousPoint.x, 6);
+  const normalX = Math.cos(yaw);
+  const normalZ = -Math.sin(yaw);
+  const vertex = segment * 169;
+  const oceanX = oceanPositions.getX(vertex);
+  const oceanY = oceanPositions.getY(vertex);
+  const oceanZ = oceanPositions.getZ(vertex);
+  assert.ok(Math.abs(oceanY) < 1e-5,
+    'the ocean surface stays at fixed world sea level for every recycled segment');
+  const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - worldZ) * normalZ);
+  assert.ok(sideProjection > 0,
+    'the ocean remains on the same road-relative side through curved coastline segments');
+}
 
 scenery.setGeographicTransition(0, 1, 0.75, 400);
 assert.equal(coastPropMaterial.opacity, coastOpacity);
