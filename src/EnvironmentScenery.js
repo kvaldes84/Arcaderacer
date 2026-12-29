@@ -1454,14 +1454,14 @@ export class EnvironmentScenery {
     if (this.routeSession) {
       this.landmarkSystem.update(distance);
       const region = this.applyGeographicRegionVisibility(distance, weatherMotion);
-      const affinity = region?.environmentAffinity || {};
-      const compositionAffinity = region?.compositionAffinity || affinity;
-      if ((compositionAffinity.coast || 0) > 0.04) this.updateCoastline(distance);
-      if ((compositionAffinity.desert || 0) > 0.04) this.desertComposition.update(distance);
-      if ((compositionAffinity.forest || 0) > 0.04) this.forestComposition.update(distance);
-      if ((compositionAffinity.snow || 0) > 0.04) {
+      const compositionWeight = id => region?.compositionAffinity?.[id] ??
+        region?.environmentAffinity?.[id] ?? 0;
+      if (compositionWeight('coast') > 0.04) this.updateCoastline(distance);
+      if (compositionWeight('desert') > 0.04) this.desertComposition.update(distance);
+      if (compositionWeight('forest') > 0.04) this.forestComposition.update(distance);
+      if (compositionWeight('snow') > 0.04) {
         this.snowComposition.update(distance, deltaSeconds, weatherMotion,
-          compositionAffinity.snow, region.windExposure);
+          compositionWeight('snow'), region.windExposure);
       }
       this.updateCityBlocks(this.environments[3], distance, resetRing);
     } else {
