@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
+import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
+
+const cupConfig = {
+  mode: 'CUP',
+  seed: 0xA11CE,
+  environmentSchedule: [{ startStation: 0, endStation: Infinity, environmentId: 'forest' }],
+  activeBehindMeters: 600,
+  activeAheadMeters: 1800,
+  frameOverlapMeters: 64,
+  maxRetainedSamples: 4096,
+  maxRetainedPatterns: 256
+};
+
+const first = new RoadRouteSession(cupConfig);
+const repeat = new RoadRouteSession(cupConfig);
+first.ensureRange(0, 1800);
+repeat.ensureRange(0, 1800);
+
+const firstPosition = first.samplePosition(900);
+const repeatPosition = repeat.samplePosition(900);
+assert.deepEqual(firstPosition, repeatPosition,
+  'same seed and configuration reproduce identical centerline positions');
+const firstFrame = first.sampleFrame(900);
+const repeatFrame = repeat.sampleFrame(900);
+for (const field of ['x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ',
+  'lateralX', 'lateralY', 'lateralZ', 'upX', 'upY', 'upZ', 'heading', 'grade']) {
+  assert.ok(Math.abs(firstFrame[field] - repeatFrame[field]) < 1e-10,
+    'same seed reproduces the same frame field: ' + field);
+}
+
+const originalOverlapFrame = { ...first.sampleFrame(900) };
+assert.equal(first.advanceWindow(1200), true,
+  'advancing beyond the active ahead window builds a replacement frame window');
+const replacementOverlapFrame = first.sampleFrame(900);
+for (const field of ['x', 'y', 'z', 'tangentX', 'tangentY', 'tangentZ',
+  'lateralX', 'lateralY', 'lateralZ', 'upX', 'upY', 'upZ']) {
+  assert.ok(Math.abs(originalOverlapFrame[field] - replacementOverlapFrame[field]) < 1e-7,
+    'rolling frame overlap preserves continuity: ' + field);
+}
+assert.ok(first.getFrameWindow().startStation > 0,
+  'rolling frame windows release old route stations instead of growing from zero');
+
+const surface = first.sampleRoadSurface(900, 3.5);
+assert.ok([surface.x, surface.y, surface.z, surface.surfaceOffset, surface.surfaceSlope].every(Number.isFinite),
+  'road surface sampling uses the same frame and cross-section profile');
+assert.equal(first.getEnvironmentAt(900), 'forest',
+  'Cup session retains its fixed environment identity');
+assert.equal(first.getPatternAt(900).id, repeat.getPatternAt(900).id,
+  'pattern metadata remains deterministic');
+
+const endlessSchedule = ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+  startStation: index * 4828.032,
+  endStation: (index + 1) * 4828.032,
+  environmentId
+}));
+const endless = new RoadRouteSession({
+  mode: 'ENDLESS',
+  seed: 0xE11D1E55,
+  environmentSchedule: endlessSchedule,
+  repeatEnvironmentSchedule: true,
+  transitionDistance: 640,
+  activeBehindMeters: 128,
+  activeAheadMeters: 256,
+  frameOverlapMeters: 32,
+  maxRetainedSamples: 1024,
+  maxRetainedPatterns: 64
+});
+endless.advanceWindow(0);
+for (let station = 100; station <= 50000; station += 100) {
+  endless.advanceWindow(station);
+  const frame = endless.sampleFrame(station);
+  assert.ok(Number.isFinite(frame.x + frame.y + frame.z),
+    'long Endless route frames remain finite at station ' + station);
+}
+const retained = endless.getGeneratorWindow();
+assert.ok(retained.sampleCount <= retained.capacity && retained.capacity === 1024,
+  'long Endless generation retains a fixed-size sample ring');
+assert.ok(retained.startStation > 40000,
+  'old generator samples are recycled during long Endless runs');
+assert.ok(endless.engine.sequence.length <= 64,
+  'pattern metadata history remains bounded during long Endless runs');
+assert.equal(endless.getEnvironmentAt(4828.032 * 5), 'coast',
+  'Endless environment schedule wraps deterministically after all five environments');
+
+first.dispose();
+first.dispose();
+assert.throws(() => first.sampleFrame(900), /disposed/,
+  'disposed route sessions reject sampling and repeated disposal is safe');
+
+repeat.dispose();
+endless.dispose();
+
+console.log('Road route session checks passed: deterministic generation, rolling frame continuity, shared surface sampling, bounded long-run storage and disposal.');
