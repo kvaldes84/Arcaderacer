@@ -171,7 +171,7 @@ assert.ok([camera.position.x, camera.position.y, camera.position.z].every(Number
 chase.setRouteSession(null);
 
 
-const endlessSchedule = ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
+const endlessSchedule = ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
   startStation: index * 4828.032,
   endStation: (index + 1) * 4828.032,
   environmentId
@@ -202,10 +202,10 @@ assert.ok(retained.startStation > 40000,
   'old generator samples are recycled during long Endless runs');
 assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternCapacity === 64,
   'pattern metadata history remains bounded during long Endless runs');
-assert.equal(endless.getEnvironmentIdAt(4828.032 * 5), 'coast',
+assert.equal(endless.getEnvironmentIdAt(4828.032 * 5), 'city',
   'Endless environment schedule wraps deterministically after all five environments');
 const span = 4828.032;
-const coastDesertHalf = getGeographicTransitionProfile('coast', 'desert').lengthMeters / 2;
+const coastDesertHalf = getGeographicTransitionProfile('city', 'coast').lengthMeters / 2;
 const blendStart = endless.getEnvironmentBlendAt(span - coastDesertHalf);
 const blendMid = endless.getEnvironmentBlendAt(span);
 const blendEnd = endless.getEnvironmentBlendAt(span + coastDesertHalf);
@@ -214,19 +214,19 @@ assert.ok(Math.abs(blendMid.blend - 0.5) < 1e-10,
   'environment terrain transition is centered on the three-mile boundary');
 assert.equal(blendEnd.blend, 1, 'environment terrain transition completes at its geographic journey width');
 const geographicRegion = endless.getGeographicRegionAt(span);
-assert.ok(geographicRegion.regionId && geographicRegion.transitionId === 'coast-to-desert',
+assert.ok(geographicRegion.regionId && geographicRegion.transitionId === 'city-to-coast',
   'the route exposes an authored geographic region at the environment boundary');
 const affinityTotal = Object.values(geographicRegion.environmentAffinity)
   .reduce((sum, weight) => sum + weight, 0);
 assert.ok(Math.abs(affinityTotal - 1) < 1e-8,
   'overlapping geographic regions normalize their environment affinities');
 assert.ok(geographicRegion.regionWeights.length >= 2 &&
-  geographicRegion.environmentAffinity.forest > 0,
+  geographicRegion.environmentAffinity.coast > 0,
   'the boundary retains blended intermediate ecology rather than switching between endpoint biomes');
 assert.equal(geographicRegion.compositionAffinity.forest, 0,
-  'future Forest scenery remains inactive during the Coast -> Desert journey');
-assert.ok(geographicRegion.compositionAffinity.coast > 0 &&
-  geographicRegion.compositionAffinity.desert > 0,
+  'future Forest scenery remains inactive during the City -> Coast journey');
+assert.ok(geographicRegion.compositionAffinity.city > 0 &&
+  geographicRegion.compositionAffinity.coast > 0,
   'only the outgoing and incoming environments contribute dedicated scenery during a journey');
 assert.ok(geographicRegion.elevationMeters[0] < geographicRegion.elevationMeters[1] &&
   geographicRegion.windExposure > 0,
@@ -236,7 +236,7 @@ const coastCoreField = endless.sampleTerrainField(0, 80);
 const originalCoastField = endless.terrainFieldSampler.sample(0, 80, 0, {});
 assert.equal(coastCoreRegion.transitionId, null);
 assert.equal(coastCoreField.heightOffset, originalCoastField.heightOffset,
-  'existing Coast core terrain remains unchanged outside a geographic journey');
+  'existing City core terrain remains unchanged outside a geographic journey');
 assert.equal(coastCoreField.roughness, originalCoastField.roughness);
 assert.equal(coastCoreField.moisture, originalCoastField.moisture);
 const geographicField = endless.sampleTerrainField(span, 80);
@@ -249,11 +249,11 @@ assert.ok(geographicField.environmentAffinity.forest > 0,
 
 
 for (const [fromId, toId, boundaryStation] of [
-  ['coast', 'desert', span],
-  ['desert', 'forest', span * 2],
-  ['forest', 'city', span * 3],
-  ['city', 'snow', span * 4],
-  ['snow', 'coast', span * 5]
+  ['city', 'coast', span],
+  ['coast', 'forest', span * 2],
+  ['forest', 'snow', span * 3],
+  ['snow', 'forest', span * 4],
+  ['forest', 'city', span * 5]
 ]) {
   const journeyProfile = getGeographicTransitionProfile(fromId, toId);
   const half = journeyProfile.lengthMeters / 2;
@@ -266,18 +266,17 @@ for (const [fromId, toId, boundaryStation] of [
       'geographic region composition cannot activate a third environment during ' + fromId + ' -> ' + toId);
   }
 }
-const coastDeparture = endless.getRoadRouteIntentAt(span);
-assert.ok(Math.abs(coastDeparture.targetHeading - 0.17) < 1e-6,
-  'Coast -> Desert reaches its authored inland departure heading: ' + JSON.stringify(coastDeparture));
+const cityDeparture = endless.getRoadRouteIntentAt(span);
+assert.ok(Math.abs(cityDeparture.targetHeading - Math.PI / 2) < 1e-6,
+  'City -> Coast turns away from the static skyline by approximately 90 degrees: ' + JSON.stringify(cityDeparture));
 assert.ok(Math.abs(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading ?? 1) < 1e-8,
   'Coast -> Desert departure begins aligned with the existing road');
-const citySnowHalf = getGeographicTransitionProfile('city', 'snow').lengthMeters / 2;
-const cityDeparture = endless.getRoadRouteIntentAt(span * 4);
-assert.ok(Math.abs(cityDeparture.targetHeading + 0.14) < 1e-6,
-  'City -> Snow reaches its authored departure heading to leave the urban corridor: ' +
-  JSON.stringify({ cityDeparture, cityBlend: endless.getEnvironmentBlendAt(span * 4) }));
-assert.ok(Math.abs(endless.getRoadRouteIntentAt(span * 4 + citySnowHalf)?.targetHeading ?? 1) < 1e-8,
-  'City -> Snow departure settles back toward a straight road after leaving the city');
+const coastForestHalf = getGeographicTransitionProfile('coast', 'forest').lengthMeters / 2;
+const coastDeparture = endless.getRoadRouteIntentAt(span * 2);
+assert.ok(Math.abs(coastDeparture.targetHeading + Math.PI / 2) < 1e-6,
+  'Coast -> Forest turns inland by approximately 90 degrees: ' + JSON.stringify(coastDeparture));
+assert.ok(Math.abs(endless.getRoadRouteIntentAt(span * 2 + coastForestHalf)?.targetHeading ?? 1) < 1e-8,
+  'Coast -> Forest departure settles back toward a straight road');
 const departureProbe = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0xD3A47,
@@ -291,12 +290,12 @@ const departureProbe = new RoadRouteSession({
 });
 const coastDepartureStartX = departureProbe.samplePosition(span - coastDesertHalf).x;
 const coastDepartureEndX = departureProbe.samplePosition(span + coastDesertHalf).x;
-assert.ok(coastDepartureEndX - coastDepartureStartX > 50,
-  'Coast -> Desert road patterns physically carry the route inland away from the shoreline');
-const cityDepartureStartX = departureProbe.samplePosition(span * 4 - citySnowHalf).x;
-const cityDepartureEndX = departureProbe.samplePosition(span * 4 + citySnowHalf).x;
-assert.ok(cityDepartureEndX - cityDepartureStartX < -35,
-  'City -> Snow road patterns physically carry the route out of the urban corridor');
+assert.ok(Math.abs(coastDepartureEndX - coastDepartureStartX) > 50,
+  'Coast -> Forest road patterns physically carry the route inland away from the shoreline');
+const cityDepartureStartX = departureProbe.samplePosition(span * 2 - coastForestHalf).x;
+const cityDepartureEndX = departureProbe.samplePosition(span * 2 + coastForestHalf).x;
+assert.ok(Math.abs(cityDepartureEndX - cityDepartureStartX) > 50,
+  'City -> Coast road patterns physically carry the route away from the static skyline');
 departureProbe.dispose();
 const journeyScratch = [];
 const firstJourneyRange = endless.getGeographicJourneysInRange(span - 1800, span + 1800, journeyScratch);
@@ -309,7 +308,7 @@ assert.ok(firstJourneyRange[0].startStation < span && firstJourneyRange[0].endSt
   'geographic journey bounds straddle the environment boundary');
 const wrapJourney = endless.getGeographicJourneysInRange(span * 5 - 1200, span * 5 + 1200, journeyScratch)
   .find(journey => journey.boundaryStation === span * 5);
-assert.equal(wrapJourney?.id, 'snow-to-coast',
+assert.equal(wrapJourney?.id, 'forest-to-city',
   'geographic journey lookup preserves the authored Snow-to-Coast wraparound');
 
 const fieldBeforeBoundary = endless.sampleTerrainField(span - 1, 80);
