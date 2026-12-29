@@ -411,7 +411,7 @@ const coastHeading = directionalSession.engine.sampleHeading(directionalSpan + 1
 assert.ok(coastHeading > 1.0 && coastHeading < 2.1,
   'the City-to-Coast route produces a real approximately 90-degree global turn');
 const inlandHeading = directionalSession.engine.sampleHeading(directionalSpan * 2 + 1207);
-assert.ok(Math.abs(inlandHeading - Math.PI) < 0.55,
+assert.ok(Math.abs(Math.abs(inlandHeading) - Math.PI) < 0.55,
   'the Coast-to-Forest route produces a second approximately 90-degree turn inland');
 repeatedDirectionalSession.dispose();
 
