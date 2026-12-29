@@ -387,7 +387,7 @@ export class SnowWeatherSystem {
     this.update(distance, 0, motion);
   }
 
-  update(distance, deltaSeconds = 1 / 60, motion = null, climateWeight = 1) {
+  update(distance, deltaSeconds = 1 / 60, motion = null, climateWeight = 1, regionalWindExposure = null) {
     const delta = THREE.MathUtils.clamp(Number.isFinite(deltaSeconds) ? deltaSeconds : 0, 0, .05);
     if (distance < this.previousDistance) this.reset(distance, motion);
     const distanceDelta = Math.max(0, distance - this.previousDistance);
@@ -396,7 +396,9 @@ export class SnowWeatherSystem {
     this.time += delta;
 
     const weatherWeight = THREE.MathUtils.clamp(Number.isFinite(climateWeight) ? climateWeight : 1, 0, 1);
-    const exposure = THREE.MathUtils.clamp(this.getWindExposure(distance) ?? .5, .15, 1);
+    const exposureSource = Number.isFinite(regionalWindExposure)
+      ? regionalWindExposure : this.getWindExposure(distance) ?? .5;
+    const exposure = THREE.MathUtils.clamp(exposureSource, .15, 1);
     const cycle = Math.floor(Math.max(0, distance - this.origin) / PROFILE_CYCLE);
     this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
     const primary = Math.max(0, Math.sin(this.time * .58 + distance * .00125 + .9));
