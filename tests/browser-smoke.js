@@ -68,6 +68,11 @@ try {
   });
   const context = await browser.newContext({ serviceWorkers: 'block', hasTouch: true });
   const page = await context.newPage();
+  // SwiftShader is a software renderer in CI. Use the game's LOW preset so the
+  // fixed-step countdown is not artificially slowed by expensive headless draws.
+  await page.addInitScript(() => {
+    localStorage.setItem('neon-run-quality', 'LOW');
+  });
   const pageErrors = [];
   const consoleErrors = [];
   const snowShaderErrors = [];
@@ -525,7 +530,7 @@ try {
     await page.waitForFunction(() =>
       document.getElementById('cup-countdown')?.classList.contains('hidden') &&
       document.getElementById('start')?.classList.contains('hidden'),
-      null, { timeout: 20000 });
+      null, { timeout: 30000 });
   } catch (error) {
     const state = await page.evaluate(() => ({
       countdownClasses: document.getElementById('cup-countdown')?.className ?? null,
