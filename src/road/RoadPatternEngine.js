@@ -210,12 +210,9 @@ export class RoadPatternEngine {
 
   chooseDirection(definition, distance) {
     if (!definition.directional) return 0;
-    const routeIntent = this.routeIntentAt?.(distance);
-    const currentHeading = this.getSample('heading', this.count - 1);
-    const targetHeading = Number.isFinite(routeIntent?.targetHeading) ? routeIntent.targetHeading : 0;
-    const headingError = targetHeading - currentHeading;
-    if (Math.abs(headingError) > 0.004) return Math.sign(headingError);
-    const headingBias = clamp((currentHeading - targetHeading) / ROAD_PATTERN_MAX_HEADING, -1, 1);
+    const headingBias = clamp(
+      this.getSample('heading', this.count - 1) / ROAD_PATTERN_MAX_HEADING, -1, 1
+    );
     const positiveChance = clamp(0.5 - headingBias * 0.32, 0.16, 0.84);
     return this.random() < positiveChance ? 1 : -1;
   }
@@ -224,8 +221,6 @@ export class RoadPatternEngine {
     const startDistance = startIndex * ROAD_PATTERN_STEP;
     const weights = this.getWeightsAt(startDistance + 200);
     const recent = this.history.slice(-2);
-    const routeIntent = this.routeIntentAt?.(startDistance);
-    const targetHeading = Number.isFinite(routeIntent?.targetHeading) ? routeIntent.targetHeading : 0;
     const candidates = [];
 
     for (const definition of Object.values(ROAD_PATTERN_CATALOG)) {
@@ -252,26 +247,13 @@ export class RoadPatternEngine {
         definition.grade, length, definition.maxGrade
       );
       const currentHeading = this.getSample('heading', this.count - 1);
-      const localHeading = currentHeading - targetHeading;
-      const nextLocalMinimum = localHeading + headingRange.minimum;
-      const nextLocalMaximum = localHeading + headingRange.maximum;
       const currentElevation = this.getSample('y', this.count - 1);
 
-      // The 0.18-radian limit constrains ordinary curvature around the route's
-      // global heading. It must not cap a deliberate 90-degree geographic turn.
-      if (localHeading < -ROAD_PATTERN_MAX_HEADING) {
-        if (headingRange.maximum <= 0 ||
-            nextLocalMaximum > ROAD_PATTERN_MAX_HEADING) weight = 0;
-      } else if (localHeading > ROAD_PATTERN_MAX_HEADING) {
-        if (headingRange.minimum >= 0 ||
-            nextLocalMinimum < -ROAD_PATTERN_MAX_HEADING) weight = 0;
-      } else if (nextLocalMaximum > ROAD_PATTERN_MAX_HEADING ||
-          nextLocalMinimum < -ROAD_PATTERN_MAX_HEADING) {
-        weight = 0;
-      }
+      if (currentHeading + headingRange.maximum > ROAD_PATTERN_MAX_HEADING ||
+          currentHeading + headingRange.minimum < -ROAD_PATTERN_MAX_HEADING) weight = 0;
       if (currentElevation + elevationRange.maximum > ROAD_PATTERN_MAX_ELEVATION ||
           currentElevation + elevationRange.minimum < -ROAD_PATTERN_MAX_ELEVATION) weight = 0;
-      if (definition.directional && direction * localHeading > 0.07) {
+      if (definition.directional && direction * currentHeading > 0.07) {
         weight *= 0.58;
       }
       candidates.push({ definition, weight, steps, direction });
@@ -352,15 +334,25 @@ export class RoadPatternEngine {
       const previousHeading = this.getSample('heading', previousIndex);
       const nextHeading = clamp(previousHeading + requestedCurvature * ROAD_PATTERN_STEP,
         -ROAD_PATTERN_MAX_HEADING, ROAD_PATTERN_MAX_HEADING);
+      const previousStation = previousIndex * ROAD_PATTERN_STEP;
+      const station = sampleIndex * ROAD_PATTERN_STEP;
+      const previousRouteIntent = this.routeIntentAt?.(previousStation);
+      const nextRouteIntent = this.routeIntentAt?.(station);
+      const previousRouteHeading = Number.isFinite(previousRouteIntent?.targetHeading)
+        ? previousRouteIntent.targetHeading : 0;
+      const nextRouteHeading = Number.isFinite(nextRouteIntent?.targetHeading)
+        ? nextRouteIntent.targetHeading : 0;
+      const previousGlobalHeading = previousHeading + previousRouteHeading;
+      const nextGlobalHeading = nextHeading + nextRouteHeading;
       const grade = profileValue(definition.grade, t) * pattern.gradeScale;
 
       const slot = sampleIndex % this.capacity;
       this.x[slot] = this.getSample('x', previousIndex) +
-        Math.tan((previousHeading + nextHeading) * 0.5) * ROAD_PATTERN_STEP;
+        Math.tan((previousGlobalHeading + nextGlobalHeading) * 0.5) * ROAD_PATTERN_STEP;
       this.y[slot] = this.getSample('y', previousIndex) + grade * ROAD_PATTERN_STEP;
       this.heading[slot] = nextHeading;
       this.grade[slot] = grade;
-      this.curvature[slot] = (nextHeading - previousHeading) / ROAD_PATTERN_STEP;
+      this.curvature[slot] = (nextGlobalHeading - previousGlobalHeading) / ROAD_PATTERN_STEP;
       this.count++;
     }
   }
@@ -386,7 +378,11 @@ export class RoadPatternEngine {
 
   sampleX(distance) { return this.sampleArray('x', distance); }
   sampleY(distance) { return this.sampleArray('y', distance); }
-  sampleHeading(distance) { return this.sampleArray('heading', distance); }
+  sampleHeading(distance) {
+    const localHeading = this.sampleArray('heading', distance);
+    const routeIntent = this.routeIntentAt?.(Math.max(0, distance));
+    return localHeading + (Number.isFinite(routeIntent?.targetHeading) ? routeIntent.targetHeading : 0);
+  }
   sampleGrade(distance) { return this.sampleArray('grade', distance); }
   sampleCurvature(distance) { return this.sampleArray('curvature', distance); }
   getPatternAt(distance, out = {}) {
