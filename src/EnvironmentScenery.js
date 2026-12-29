@@ -565,8 +565,9 @@ export class EnvironmentScenery {
     const environmentWeightAt = environmentId => station => {
       if (!this.routeSession?.getGeographicRegionAt) return 1;
       const region = this.routeSession.getGeographicRegionAt(station, this.geographicRegionScratch);
-      const affinity = region.compositionAffinity || region.environmentAffinity || {};
-      return THREE.MathUtils.clamp(affinity[environmentId] || 0, 0, 1);
+      const weight = region.compositionAffinity?.[environmentId] ??
+        region.environmentAffinity?.[environmentId] ?? 0;
+      return THREE.MathUtils.clamp(weight, 0, 1);
     };
     this.forestComposition.environmentWeightAt = environmentWeightAt('forest');
     this.desertComposition.environmentWeightAt = environmentWeightAt('desert');
@@ -959,8 +960,9 @@ export class EnvironmentScenery {
     const region = this.routeSession?.getGeographicRegionAt
       ? this.routeSession.getGeographicRegionAt(block.z, this.geographicRegionScratch)
       : null;
-    const affinity = region?.compositionAffinity || region?.environmentAffinity || {};
-    if (this.routeSession && (affinity.city || 0) <= 0.04) {
+    const cityWeight = region?.compositionAffinity?.city ??
+      region?.environmentAffinity?.city ?? 0;
+    if (this.routeSession && cityWeight <= 0.04) {
       block.instances = null;
       for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
         this.dummy.position.set(0, 0, 0);
