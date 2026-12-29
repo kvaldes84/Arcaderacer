@@ -1,38 +1,34 @@
 # CURRENT ARCHITECTURE AUTHORITY — 2026-12-29
 
 **Current implementation branch:** `architecture/forward-road-spine`  
-**Current branch head:** `37178bb62ad073776b83fedcac6079f9ffb5c0bb`  
+**Current branch head:** `04c3045734fc25023e7521abfe624e4c3aa57e3f`  
 **Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
-**Status:** Grounding and geographic-transition repair implemented in the working branch; source and browser validation passed on the immediately preceding code checkpoint; latest performance refinement is under validation.
+**Status:** Grounding and spatial geographic-transition implementation complete in branch; source validation and full app/game/browser validation passed on the current head. Live visual acceptance remains outstanding.
 
 ## Current status
 
-- Approved architecture reset, route-spine specification, consumer map and session API: COMPLETE.
-- Bounded `RoadPatternEngine` sample/history storage: IMPLEMENTED.
-- Rolling `RoadFrameTable` windows with inherited frame orientation and overlap validation: IMPLEMENTED.
-- Session-owned deterministic `RoadRouteSession` lifecycle for Cup heats and Endless runs: IMPLEMENTED.
-- Direct route-session integration into Game, Track and ChaseCamera: IMPLEMENTED; a narrow compatibility seam remains for legacy road-coordinate consumers.
-- Road-relative deterministic terrain fields for Coast, Desert, Forest, City and Snow: IMPLEMENTED.
-- Recycled Cup/Endless terrain segment geometry with road-edge and adjacent-chunk seam tests: IMPLEMENTED.
-- Bump & Jump remains on its separate road/hazard path and original ForestTerrain path.
-- Repair: road-relative terrain displacement now follows the road-frame up vector; the legacy ground plane is hidden while route-relative terrain is authoritative.
-- Repair: Cup/Endless scenery placement now samples the same route-relative ground surface as terrain. City building bases use that surface directly.
-- Repair: Coast land terrain ends at the shoreline; the ocean remains a separate world-height surface at sea level 0. Coastline geometry uses the road surface frame rather than terrain displacement.
-- Repair: directed geographic transition profiles now determine journey lengths and region sampling. Endless terrain uses the authored corridor lengths; roadside prop assignment is sampled from the geographic region at each prop's route station.
-- Repair: removed the environment-package opacity/depth-write crossfade implementation. Track now calls `applyGeographicTransition`; EnvironmentScenery uses geographic region influence rather than fading whole environment roots. Sky/fog/road material changes remain continuous supporting presentation.
-- Bump & Jump remains outside the route-session terrain and geographic-transition path.
-- Source validation workflow `52432213134`: PASSED on code checkpoint `e17d932`.
-- App/game regression, real-browser startup and all five geographic transition smoke checks passed on code checkpoint `e17d932`; final artifact upload was still completing at last check.
-- Latest city-composition initialization refinement is on `37178bb`; its source and app/game workflows are RUNNING.
-- World-anchored landmark lifecycle, full atmospheric continuity and live visual acceptance remain outstanding. Automated checks do not establish that the transition looks correct at racing speed.
-- No merge to `main`, production deployment or Cloudflare change has occurred.
+- Approved forward-generated route-spine architecture, specification, consumer map and session API: COMPLETE.
+- Bounded `RoadPatternEngine` storage and rolling `RoadFrameTable` windows: IMPLEMENTED.
+- Session-owned deterministic route lifecycle for Cup heats and Endless runs: IMPLEMENTED.
+- Cup/Endless road-relative terrain fields and recycled terrain geometry for Coast, Desert, Forest, City and Snow: IMPLEMENTED.
+- Terrain displacement follows the road-frame up vector; the legacy ground plane is hidden while route-relative terrain is authoritative.
+- Cup/Endless scenery and each component of geographic landmarks are grounded through the shared road-relative terrain sampler. Landmark instances retain fixed world positions as the player advances.
+- Coast land ends at the shoreline. The ocean is a separate surface at fixed world elevation Y=0; coastline positioning uses the road-surface frame, not terrain displacement.
+- Replaced the rejected whole-environment opacity crossfade with spatial geographic journeys. Directed transition profiles define corridor lengths; the route session blends regional terrain/ecology fields; intermediate regions drive local scenery and climate; outgoing and incoming horizon silhouettes coexist where their spatial affinities overlap.
+- Fifteen authored geographic landmarks (three per directed handoff) are streamed and retained as world-anchored scenery. Browser smoke checks verify landmark presence and positional stability during the handoff.
+- Snow climate influence drives snowfall and alpine wind continuously; wind speed and strength return to zero outside the alpine climate region.
+- Cup keeps its fixed environment per heat. Bump & Jump remains on its isolated legacy road, hazard and terrain path.
+- Source validation run `52437146861`: PASSED on `04c3045`.
+- Full app/game regression and Playwright browser smoke run `52437146726`: PASSED on `04c3045`; the browser run captures Cup and Endless previews after gameplay is underway. Artifact: `arcaderacer-browser-previews-52437146726`.
+- These automated results establish functional and regression coverage, not subjective visual quality at racing speed. The preview still requires hands-on review for ground contact, shoreline stability, transition composition and sustained Endless continuity.
+- No merge to `main`, GitHub Pages production deployment or Cloudflare change has occurred.
 
 ## Immediate next work
 
-1. Complete the required hands-on preview gate for Cup and Endless, focusing on road rhythm/handling, terrain and environment identity, visibility, and sustained Endless continuity. Confirm Bump & Jump remains unchanged.
-2. Fix any reported defects and rerun focused tests plus the complete CI workflows.
-3. Complete the geographic journey implementation: region-specific scenery distribution, persistent world-anchored landmarks, and climate/weather continuity. Do not reintroduce environment-package fades.
-4. Complete holistic desktop/mobile QA and release checks before routine merge and GitHub Pages production deployment.
+1. Provide the current immutable branch preview for hands-on Cup and Endless visual acceptance.
+2. If visual defects remain, fix them on this branch and rerun both validation workflows.
+3. After visual acceptance, complete holistic desktop/mobile and sustained-session QA.
+4. Merge and deploy through the normal GitHub Pages workflow only after acceptance criteria pass. Do not use Cloudflare for this game-world work.
 
 ## Current architecture authority
 
