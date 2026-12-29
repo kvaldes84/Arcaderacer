@@ -442,6 +442,7 @@ repeatedDirectionalSession.dispose();
 const baseJourneyCycle = [
   { environmentId: 'city' },
   { environmentId: 'coast' },
+  { environmentId: 'desert' },
   { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
   { environmentId: 'snow' },
   { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
