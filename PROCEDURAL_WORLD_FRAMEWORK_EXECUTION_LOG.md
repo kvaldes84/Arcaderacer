@@ -630,3 +630,16 @@ The Stage 4 route geometry can still support the approved geographic-transition 
 - The current branch head includes the two acceptance/profile changes above. No test result is claimed for these commits yet. The route profile run on the earlier head does not validate the newer commits.
 - Vertical grade-change remains a measured-only metric. A vertical-curve/grade-rate acceptance limit and bounded smoothing implementation remain open; a defensible threshold must be derived from design speed and a stated vertical-acceleration envelope, then validated against route samples without relaxing terrain or earthwork constraints.
 - No gameplay route provider has been switched. No production merge or deployment has occurred. Stage 4D remains IN PROGRESS / BLOCKED.
+
+
+## Stage 4D self-intersection diagnosis and loop-erasure correction — 2026-12-29
+
+- Strict profile run `52409881953` produced the first complete raw/simplified/fitted path-stage diagnostics for the recurring Endless `city>snow` connector failure.
+- Across all 8 route-seed attempts, the same route geometry was returned (791,384 expanded heading states per attempt; 6,331,072 cumulative expansions for the rejected topology candidate).
+- The raw A* path and simplified path each had one non-adjacent touch at approximately `(31,000, 14,250)`. The clothoid-fitted path converted that touch into one actual crossing. This disproves the earlier assumption that the crossing was necessarily created by A* crossing segments; the source path revisits a physical location and the fitter turns that contact into a crossing.
+- Implemented deterministic repeated-grid-node loop erasure before simplification/fitting. The correction checks that loop removal preserves both portal headings and geographic via-intent affinity, audits the remaining raw path for non-adjacent contacts, and records removed-node diagnostics. Diagnostic mode now audits the pre-erasure, raw, simplified and fitted paths with open-corridor semantics.
+- Added unit coverage for repeated-node, nested-loop, adjacent-duplicate and already-simple paths, plus integration assertions for loop-erasure metrics.
+- Added complete structured failure JSON output and artifact retention so route diagnostics do not depend on potentially truncated GitHub Actions console output.
+- Relevant commits: `6e3b478cc3c2ca090b56c18dd4fd47bd0c8b451a` (loop erasure), `f413b035ca78e063c2c8401b39748326be505b0f` (tests), `3cbcfdd3a2873624a5214cdf0514be8e69c97976` (structured diagnostics), `c8275e14134085e58dd6a47103c8a69f1947c825` (artifact upload), and `4d2c3d9a2bf02fc2398fd9a90d778abf3aec06f3` (network diagnostic propagation).
+- These changes are committed but not yet validated by a complete latest-head workflow run. The route-profile label is temporarily absent while the combined changes are prepared; it will be restored for one final validation run.
+- No production merge, deployment or gameplay route-provider switch has occurred. Stage 4D remains IN PROGRESS / BLOCKED pending the latest-head strict profile and multi-seed acceptance.
