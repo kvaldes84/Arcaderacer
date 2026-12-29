@@ -51,6 +51,9 @@ function normalizeConfig(config) {
   if (config.environmentSchedule.length > 1 && !repeatEnvironmentSchedule) {
     throw new RangeError('Multi-environment route schedules must repeat as an explicit environment cycle.');
   }
+  if (repeatEnvironmentSchedule && config.environmentSchedule.length !== ROAD_ENVIRONMENT_ORDER.length) {
+    throw new RangeError('Repeating environment schedules must include all five canonical environments.');
+  }
   if (repeatEnvironmentSchedule && config.environmentSchedule.some((entry, index) =>
     entry.environmentId !== ROAD_ENVIRONMENT_ORDER[index])) {
     throw new RangeError('Repeating environment schedules must follow the canonical five-environment order.');
