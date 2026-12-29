@@ -460,3 +460,16 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Session creation failure now disposes the partially created session and clears compatibility state.
 - Direct injection into Track/Traffic/Camera remains a future cleanup; current Game integration is deliberately transitional.
 - No live preview acceptance, performance measurement or production deployment is claimed.
+
+
+## Rolling-frame and runtime integration hardening — 2026-12-29
+
+- Added a distinct `RoadFrameSampler.geometryVersion`: every frame-table replacement advances the frame revision, but only provider changes invalidate built road geometry.
+- Game marks same-session rolling frame swaps as geometry-preserving. Track no longer rebuilds every streamed road segment and scenery alignment on each frame-window shift.
+- Rolling windows are aligned to the fixed route sample grid. Their builder samples tangent padding beyond both window edges, and the session checks five points across the overlap before swapping tables.
+- Track exposes its authoritative cross-section profile; Game passes that exact instance to Cup/Endless sessions. A regression test compares session surface samples directly with Track surface samples.
+- ChaseCamera receives the Game-owned session directly. Remaining legacy road-coordinate consumers still use the temporary compatibility provider.
+- Browser smoke diagnostics identified the startup issue: Cup's grid places the player slightly before route station zero, and the session had rejected negative frame stations. `sampleFrame` now preserves the established clamp-to-origin behavior; a regression assertion covers it.
+- Track reset now records current provider revisions after it has already reset scenery and forced segment geometry rebuilds, avoiding a redundant full scenery realignment during mode/heat reset.
+- Source validation and the full Node regression suite passed on the immediately preceding implementation commits. The latest Playwright browser smoke is being rerun after the negative-station fix.
+- No production deployment or Cloudflare change.
