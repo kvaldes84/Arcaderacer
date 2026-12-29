@@ -116,6 +116,11 @@ function normalizeConfig(config) {
   if (!Number.isFinite(transitionDistance) || transitionDistance < 0) {
     throw new RangeError('transitionDistance must be finite and non-negative.');
   }
+  if (repeatEnvironmentSchedule &&
+      transitionDistance > (config.environmentSchedule[0].endStation -
+        config.environmentSchedule[0].startStation) / 2) {
+    throw new RangeError('Endless environment transition distance cannot exceed half an environment span.');
+  }
   const crossSectionProfile = config.crossSectionProfile || createFlatRoadCrossSectionProfile();
   if (!(crossSectionProfile instanceof RoadCrossSectionProfile)) {
     throw new TypeError('crossSectionProfile must be a RoadCrossSectionProfile.');
