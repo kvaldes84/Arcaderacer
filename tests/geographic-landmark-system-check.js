@@ -40,6 +40,26 @@ assert.ok([
 const anchoredPosition = first.group.position.clone();
 const anchoredMeshPosition = first.group.children[0].position.clone();
 
+const cleanupScene = new THREE.Scene();
+const cleanupLandmarks = new GeographicLandmarkSystem(cleanupScene);
+cleanupLandmarks.setRouteSession(session);
+const cleanupStart = first.station - 100;
+session.advanceWindow(cleanupStart);
+cleanupLandmarks.update(cleanupStart);
+const cleanupKey = [...cleanupLandmarks.instances.entries()].find(([, item]) =>
+  item.group.userData.landmarkId === 'city-skyline-receding')?.[0];
+assert.ok(cleanupKey, 'cleanup regression creates the same first landmark');
+const cleanupInstance = cleanupLandmarks.instances.get(cleanupKey);
+session.advanceWindow(cleanupInstance.station + 99);
+cleanupLandmarks.update(cleanupInstance.station + 99);
+assert.ok(cleanupLandmarks.instances.has(cleanupKey),
+  'a landmark remains until it has passed 100 metres behind the player');
+session.advanceWindow(cleanupInstance.station + 125);
+cleanupLandmarks.update(cleanupInstance.station + 125);
+assert.ok(!cleanupLandmarks.instances.has(cleanupKey),
+  'a landmark is removed at the same behind-camera threshold as roadside props');
+cleanupLandmarks.dispose();
+
 const landmarkKey = item => item.group.userData.transitionId + ':' + item.group.userData.landmarkId;
 const seenLandmarks = new Set([...landmarks.instances.values()].map(landmarkKey));
 session.advanceWindow(2500);
