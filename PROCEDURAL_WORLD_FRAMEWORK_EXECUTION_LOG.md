@@ -1,3 +1,26 @@
+# CURRENT ARCHITECTURE AUTHORITY — 2026-12-28
+
+**The previous geography-first execution direction is superseded.** The current approved architecture is `FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md`. Historical entries below document the rejected/retired planning direction and must not be treated as current implementation instructions.
+
+## Current status
+- Architecture direction reset: COMPLETE.
+- Forward-generated route-spine architecture specification: CREATED.
+- Gameplay implementation under the new architecture: NOT STARTED.
+- No gameplay code, Bump & Jump code, production branch or deployment was changed by this architecture reset.
+- Working branch: `architecture/procedural-world-framework`.
+
+## Current authority
+- `RoadPatternEngine` remains the single authoritative route-topology generator for Cup and Endless.
+- The target is a deterministic forward-generated road spine, shared `RoadFrameTable` / sampler, road-relative environment fields and bounded streaming.
+- Cup and Endless share the route foundation but retain existing mode rules.
+- Bump & Jump remains isolated on its dedicated road and gameplay systems.
+- Previous geography-first / A* route-network, persistent map, closed-loop Endless and Cup transfer-leg proposals are no longer approved.
+
+## Immediate next work
+Complete the exact source consumer map and implementation contracts against the current repository, then establish the test baseline. No gameplay implementation starts before those contracts and baseline are recorded.
+
+---
+
 # Procedural World Framework — Stage Ledger
 
 ## Current status
