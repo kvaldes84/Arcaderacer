@@ -7,20 +7,20 @@ const UPDATE_INTERVAL_METERS = 24;
 
 const LANDMARK_ARCHETYPES = Object.freeze({
   'coastal-headland': { kind: 'rock-ridge', side: -1, offset: 224, scale: 1.22, palette: 'coast' },
-  'inland-ridge': { kind: 'rock-ridge', side: 1, offset: 246, scale: 1.18, palette: 'earth' },
-  'desert-mesa-field': { kind: 'mesa-field', side: 1, offset: 232, scale: 1.3, palette: 'desert' },
-  'weathered-mesa': { kind: 'mesa-field', side: -1, offset: 238, scale: 1.12, palette: 'desert' },
-  'wooded-ridge': { kind: 'forest-ridge', side: 1, offset: 226, scale: 1.12, palette: 'forest' },
+  'inland-ridge': { kind: 'rock-ridge', side: 1, offset: 200, scale: 1.18, palette: 'earth' },
+  'desert-mesa-field': { kind: 'mesa-field', side: 1, offset: 200, scale: 1.3, palette: 'desert' },
+  'weathered-mesa': { kind: 'mesa-field', side: -1, offset: 200, scale: 1.12, palette: 'desert' },
+  'wooded-ridge': { kind: 'forest-ridge', side: 1, offset: 195, scale: 1.12, palette: 'forest' },
   'forest-canopy-line': { kind: 'tree-line', side: 1, offset: 194, scale: 1.02, palette: 'forest' },
   'forest-edge-clearance': { kind: 'tree-line', side: -1, offset: 188, scale: 0.96, palette: 'forest' },
-  'distant-city-skyline': { kind: 'skyline', side: 1, offset: 252, scale: 1.24, palette: 'city' },
+  'distant-city-skyline': { kind: 'skyline', side: 1, offset: 185, scale: 1.24, palette: 'city' },
   'urban-entry-structure': { kind: 'urban-gate', side: -1, offset: 172, scale: 1.02, palette: 'city' },
-  'city-skyline-receding': { kind: 'skyline', side: 1, offset: 248, scale: 1.18, palette: 'city' },
-  'distant-snow-peaks': { kind: 'alpine-ridge', side: 1, offset: 260, scale: 1.38, palette: 'snow' },
+  'city-skyline-receding': { kind: 'skyline', side: 1, offset: 185, scale: 1.18, palette: 'city' },
+  'distant-snow-peaks': { kind: 'alpine-ridge', side: 1, offset: 160, scale: 1.38, palette: 'snow' },
   'alpine-pass-marker': { kind: 'pass-marker', side: 1, offset: 150, scale: 1.0, palette: 'snow' },
-  'alpine-summit': { kind: 'alpine-ridge', side: -1, offset: 258, scale: 1.34, palette: 'snow' },
-  'forest-valley': { kind: 'forest-ridge', side: -1, offset: 232, scale: 1.06, palette: 'forest' },
-  'coastal-waterline': { kind: 'coastal-ridge', side: -1, offset: 248, scale: 1.18, palette: 'coast' }
+  'alpine-summit': { kind: 'alpine-ridge', side: -1, offset: 160, scale: 1.34, palette: 'snow' },
+  'forest-valley': { kind: 'forest-ridge', side: -1, offset: 190, scale: 1.06, palette: 'forest' },
+  'coastal-waterline': { kind: 'coastal-ridge', side: -1, offset: 190, scale: 1.18, palette: 'coast' }
 });
 
 const hashString = value => {
@@ -120,7 +120,7 @@ export class GeographicLandmarkSystem {
     group.userData.landmarkId = landmark.id;
     group.userData.lifecycle = landmark.lifecycle;
     const scale = definition.scale * (0.92 + random01(seed, 3) * 0.16);
-    group.scale.setScalar(scale);
+    group.userData.landmarkScale = scale;
     const rockMaterial = this.materials[definition.palette] || this.materials.earth;
 
     if (definition.kind === 'rock-ridge' || definition.kind === 'coastal-ridge') {
@@ -211,8 +211,27 @@ export class GeographicLandmarkSystem {
     const anchor = sampleRoadRelativeGroundPosition(
       this.routeSession, station, lateral, this.groundScratch
     );
-    group.position.set(anchor.x, anchor.y, anchor.z);
-    group.rotation.y = Number.isFinite(anchor.heading) ? anchor.heading : 0;
+    const base = { x: anchor.x, y: anchor.y, z: anchor.z, heading: anchor.heading || 0 };
+    const landmarkScale = group.userData.landmarkScale || 1;
+    group.position.set(base.x, base.y, base.z);
+    group.rotation.y = 0;
+    for (const child of group.children) {
+      const localX = child.position.x * landmarkScale;
+      const localY = child.position.y * landmarkScale;
+      const localZ = child.position.z * landmarkScale;
+      const localRotationY = child.rotation.y;
+      const childAnchor = sampleRoadRelativeGroundPosition(
+        this.routeSession, station + localZ, lateral + localX, this.groundScratch
+      );
+      child.position.set(
+        childAnchor.x - base.x,
+        childAnchor.y - base.y + localY,
+        childAnchor.z - base.z
+      );
+      child.scale.multiplyScalar(landmarkScale);
+      child.rotation.y = (Number.isFinite(childAnchor.heading) ? childAnchor.heading : base.heading) +
+        localRotationY;
+    }
     group.userData.routeStation = station;
     group.userData.transitionId = journey.id;
     group.userData.boundaryStation = journey.boundaryStation;
