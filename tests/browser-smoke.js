@@ -84,7 +84,7 @@ try {
     }
   });
 
-  await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'domcontentloaded' });
+  await page.goto('http://127.0.0.1:' + address.port + '/?qa=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
@@ -546,6 +546,22 @@ try {
   }
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'artifacts/cup-road-terrain-preview.png' });
+
+  // Exercise the actual Game -> CupState -> ScreenManager -> beginHeat path.
+  // The hook supplies a valid completed heat result; it does not simulate play.
+  const heatOne = await page.evaluate(() => window.__arcaderacerTest.getCupState());
+  assert.equal(heatOne.heat, 1);
+  await page.evaluate(() => window.__arcaderacerTest.completeCupHeat());
+  await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
+  await page.locator('#cup-screen-next').click();
+  await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 10000 });
+  const heatTwo = await page.evaluate(() => window.__arcaderacerTest.getCupState());
+  assert.equal(heatTwo.heat, 2,
+    'Next Heat must create the second real Cup heat rather than only changing the results screen');
+  assert.equal(heatTwo.mode, 'countdown',
+    'Next Heat must enter the next heat countdown');
+  assert.notEqual(heatTwo.environmentId, heatOne.environmentId,
+    'each Cup heat must activate its own distinct selected environment');
 
   const state = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track] = await Promise.all([
