@@ -307,3 +307,15 @@ Do not weaken existing tests or delete Bump & Jump coverage to simplify the rout
 - Added `road-route-session-check.js` and wired it into `npm test`. It covers seed determinism, rolling-frame overlap continuity, surface sampling, five-environment schedule wrapping, long-run bounded storage and disposal.
 - The initial test pass exposed a compatibility constraint: the existing road-pattern test deliberately samples the full first 18 km after generation. The default ring was increased from 4,096 to 8,192 samples (32.8 km at the current 4 m generator step) so existing diagnostics remain valid while long Endless runs still have fixed memory. Small configured rings remain available for focused bounded-memory tests.
 - Current stage is still **session foundation only**. Game/Track/traffic/camera/terrain consumers have not yet been migrated to explicit session injection; do not claim live gameplay is using the new session yet.
+
+
+## 11. Cup and Endless lifecycle integration — initial migration
+
+- `Game` now creates one `RoadRouteSession` for each Cup heat and one for each Endless run.
+- Cup heat seeds remain derived from the Cup event seed and heat index; heat restarts therefore recreate the same route.
+- Endless creates an explicit five-environment repeating schedule using the established three-mile environment span and 640 m pattern-profile transition.
+- Game owns and disposes the session on heat replacement, mode switch, Bump & Jump entry and return to title.
+- Game advances the rolling frame window as the player progresses and installs each replacement table into the shared frame sampler before road/vehicle/camera consumers update.
+- Existing `roadX`/`roadY` consumers and the chase camera temporarily resolve the Game-owned session through the narrow `RoadPatternPath` compatibility seam. This is transitional; direct consumer injection remains a later migration.
+- Bump & Jump clears the session and frame table before activating its independent road path. No Bump & Jump route logic was redirected.
+- Actual gameplay preview acceptance has not yet been performed. CI browser smoke is not a substitute for road-feel and long-session preview testing.
