@@ -8,7 +8,7 @@ const span = 3 * 1609.344;
 const session = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0x1A2B3C4D,
-  environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+  environmentSchedule: ['city', 'coast', 'desert', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
     startStation: index * span,
     endStation: (index + 1) * span,
     environmentId
