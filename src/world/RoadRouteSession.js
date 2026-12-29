@@ -242,7 +242,6 @@ export class RoadRouteSession {
     if (!departure) return null;
     const progress = clamp(blend.progress ?? blend.blend);
     const peakProgress = departure.peakProgress;
-    const settleProgress = departure.settleProgress;
     const initialEnvironment = this.config.environmentSchedule[0].environmentId;
     let peakHeading = departure.peakHeadingRadians;
     if (profile.id === 'city-to-coast') {
