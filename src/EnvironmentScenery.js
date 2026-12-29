@@ -820,7 +820,8 @@ export class EnvironmentScenery {
         COAST_SEGMENT_LENGTH / 2;
       for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
-        const station = anchor.station + centerAlong + templatePositions.getZ(vertex);
+        const station = Math.max(0,
+          anchor.station + centerAlong + templatePositions.getZ(vertex));
         const center = samplePosition(station);
         const previous = samplePosition(Math.max(0, station - 3));
         const next = samplePosition(station + 3);
