@@ -21,6 +21,7 @@ export class AudioEngine {
     this.musicBuffers = new Map();
     this.musicRequestToken = 0;
     this.pendingMusic = null;
+    this.musicActivationPromise = null;
     this.currentTrack = null;
     this.masterVolume = 0.24;
     this.paused = false;
@@ -30,7 +31,7 @@ export class AudioEngine {
   async start() {
     if (this.context) {
       if (this.context.state === 'suspended') await this.context.resume();
-      this.activatePendingMusic();
+      await this.activatePendingMusic();
       return;
     }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -51,7 +52,7 @@ export class AudioEngine {
     filter.connect(this.gain);
     this.gain.connect(this.master);
     this.osc.start();
-    this.activatePendingMusic();
+    await this.activatePendingMusic();
   }
 
   engine(speed, lockedInBonusPP = 0) {
@@ -120,9 +121,20 @@ export class AudioEngine {
   }
 
   async activatePendingMusic() {
+    if (this.musicActivationPromise) return this.musicActivationPromise;
     const pending = this.pendingMusic;
     if (!pending || !this.context) return;
     this.pendingMusic = null;
+    const activation = this.activatePendingMusicRequest(pending);
+    this.musicActivationPromise = activation;
+    try {
+      await activation;
+    } finally {
+      if (this.musicActivationPromise === activation) this.musicActivationPromise = null;
+    }
+  }
+
+  async activatePendingMusicRequest(pending) {
     try {
       const buffer = await this.loadMusicBuffer(pending.url);
       if (pending.token !== this.musicRequestToken || !this.context) return;
