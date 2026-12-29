@@ -40,6 +40,7 @@ const cupConfig = {
   environmentSchedule: [{ startStation: 0, endStation: Infinity, environmentId: 'forest' }],
   activeBehindMeters: 600,
   activeAheadMeters: 1800,
+  sampleStepMeters: 4,
   frameOverlapMeters: 64,
   maxRetainedSamples: 4096,
   maxRetainedPatterns: 256
