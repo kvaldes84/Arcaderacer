@@ -90,7 +90,7 @@ slopedSession.dispose();
 
 const coastSession = makeSession('coast', 0xC0A57);
 const coastLateral = -coastSession.terrainFieldSampler.roadEdge - 48;
-const coastGround = sampleRoadRelativeGroundPosition(coastSession, 80, coastLateral, {});
+const coastGround = sampleRoadRelativeGroundPosition(coastSession, 300, coastLateral, {});
 assert.ok(Math.abs(coastGround.y - 0) < 1e-3,
   'the Coast beach reaches fixed sea level independently of road elevation');
 coastSession.dispose();
