@@ -1,3 +1,6 @@
+> **ARCHITECTURE SUPERSESSION — 2026-12-28**  
+> This file's earlier geography-first / A* route-network plan is no longer the approved implementation direction. It is retained as historical design context only. The authoritative architecture is [FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md](./FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md): evolve the existing `RoadPatternEngine` as the sole route-topology generator, use a deterministic forward-generated route spine and shared road-frame authority, keep Cup and Endless on that foundation, and keep Bump & Jump isolated. Do not implement geographic map topology, A* route planning, a closed-loop Endless route, Cup geographic connector legs, or a competing spline generator from the sections below.  
+>
 # Procedural World Framework
 ## Master architecture and staged execution plan
 
