@@ -1,3 +1,18 @@
+> **Current design authority — December 29, 2026:** The staged opacity crossfade described in the historical sections below is rejected and removed from the active implementation. Current Endless journeys use `GeographicTransitionCatalog` and `GeographicRegionCatalog` as spatial profiles along the deterministic forward-generated `RoadRouteSession`. These catalogs describe transition regions; they do not replace `RoadPatternEngine` as the route-topology authority.
+
+## Current implementation status
+
+- Transition lengths are selected from the directed geographic profiles (2,012.3 m or 2,414 m), centered on the existing three-mile environment boundaries.
+- `RoadRouteSession.getEnvironmentBlendAt()` blends terrain fields over the corresponding profile corridor, bounded by the configured maximum half-length.
+- `RoadRouteSession.getGeographicRegionAt()` resolves the active intermediate region and its environment affinities at a route station.
+- Roadside prop instances are assigned using the geographic region at each prop's own station. Dedicated landscape compositions are activated by regional affinity; horizon presentation currently selects the dominant region profile.
+- `EnvironmentScenery.setGeographicTransition()` does not change environment material opacity, transparency or depth-write state. The former `setTransitionOpacity` path and `Track.applyThemeTransition()` entry point have been removed/renamed.
+- Terrain, coastline, roadside props and dedicated environment content share the route-session spatial frame. Coast sea level remains fixed at world Y = 0.
+- Cup keeps its fixed environment per heat. Bump & Jump remains on its isolated legacy road/terrain path.
+- This is an implementation foundation, not visual acceptance. Persistent landmark approach/passage/recession, complete climate/weather continuity, and live visual verification at racing speed remain outstanding.
+
+---
+
 # Endless Environment Transitions
 
 ## Product intent
