@@ -978,7 +978,7 @@ export class EnvironmentScenery {
   updateProp(prop, environment) {
     let environmentIndex = this.activeIndex;
     const region = this.routeSession?.getGeographicRegionAt?.(prop.z, {});
-    const affinity = region?.environmentAffinity;
+    const affinity = region?.compositionAffinity || region?.environmentAffinity;
     if (affinity) {
       const total = Object.values(affinity).reduce((sum, weight) => sum + Math.max(0, weight), 0);
       let roll = hash01(prop.slot * 977 + prop.generation * 7919 + this.activeIndex * 104729 + 83) * total;
@@ -1068,7 +1068,7 @@ export class EnvironmentScenery {
   applyGeographicRegionVisibility(distance = this.distance, weatherMotion = null) {
     if (!this.routeSession?.getGeographicRegionAt) return null;
     const region = this.routeSession.getGeographicRegionAt(distance, this.geographicRegionScratch);
-    const affinity = region.environmentAffinity || {};
+    const affinity = region.compositionAffinity || region.environmentAffinity || {};
     const active = id => (affinity[id] || 0) > 0.04;
     for (let index = 0; index < this.environments.length; index++) {
       const id = ENVIRONMENT_DEFINITIONS[index].id;
