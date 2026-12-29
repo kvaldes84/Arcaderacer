@@ -117,9 +117,9 @@ assert.ok(scenery.coastline.cliff.geometry.index.count > 0,
   'the coastline generates cliff faces where land rises above the cliff threshold');
 const coastPropsOnShoreSide = scenery.props.filter(prop => prop.side === -1);
 const coastPropsOnInlandSide = scenery.props.filter(prop => prop.side === 1);
-assert.equal(coastPropsOnShoreSide.length, 90,
+assert.equal(coastPropsOnShoreSide.length, 96,
   'coast props are balanced between shoreline and inland sides');
-assert.equal(coastPropsOnInlandSide.length, 90,
+assert.equal(coastPropsOnInlandSide.length, 96,
   'the inland side receives the same number of props as the shoreline side');
 for (const prop of scenery.props) {
   const archetype = scenery.environments[0].archetypes[prop.archetypeIndex];
