@@ -117,7 +117,7 @@ for (let segment = 0; segment < 80; segment++) {
   const along = (oceanX - anchor.x) * anchor.tangentX +
     (oceanZ - anchor.z) * anchor.tangentZ;
   const worldStation = anchor.station + along;
-  const sampledStation = Math.max(0, worldStation);
+  const sampledStation = Math.max(anchor.station, worldStation);
   const roadPoint = road(sampledStation);
   const previousPoint = road(Math.max(0, sampledStation - 3));
   const nextPoint = road(sampledStation + 3);
