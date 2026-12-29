@@ -464,6 +464,22 @@ export class RoadRouteSession {
       windExposure += (WIND_EXPOSURE_WEIGHT[region.windExposure] ?? 0.56) * weight;
     }
     regionWeights.length = count;
+    // Intermediate landform regions may carry ecological affinities for a
+    // later biome (for example alpine forest carrying a trace of snow).
+    // A journey may only activate its authored outgoing and incoming
+    // environment compositions; third-environment props/roots wait for
+    // their own geographic journey.
+    const fromWeight = Math.max(0, affinity[fromId] || 0);
+    const toWeight = Math.max(0, affinity[toId] || 0);
+    const pairTotal = fromWeight + toWeight;
+    resetAffinity();
+    if (pairTotal > 1e-8) {
+      affinity[fromId] = fromWeight / pairTotal;
+      affinity[toId] = toWeight / pairTotal;
+    } else {
+      affinity[fromId] = 1 - progress;
+      affinity[toId] = progress;
+    }
     out.regionId = dominantRegion?.id ?? profile.regions[0].id;
     out.region = dominantRegion;
     out.environmentAffinity = affinity;
