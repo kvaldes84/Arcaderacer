@@ -1,9 +1,9 @@
 # CURRENT ARCHITECTURE AUTHORITY — 2026-12-29
 
 **Current implementation branch:** `architecture/forward-road-spine`  
-**Current branch head:** `ab7fa8332a2ae738eb9b51bcc06a1e1752c241f0`  
+**Current branch head:** `8452df5365d7f4e1a7c8b512d5dc0d4804a2e0da`  
 **Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
-**Status:** Implementation foundation integrated; awaiting required hands-on preview acceptance.
+**Status:** Grounding and geographic-transition repair implemented in the working branch; source validation passed, browser validation pending.
 
 ## Current status
 
@@ -15,16 +15,22 @@
 - Road-relative deterministic terrain fields for Coast, Desert, Forest, City and Snow: IMPLEMENTED.
 - Recycled Cup/Endless terrain segment geometry with road-edge and adjacent-chunk seam tests: IMPLEMENTED.
 - Bump & Jump remains on its separate road/hazard path and original ForestTerrain path.
-- Latest source validation workflow `52424890870`: PASSED.
-- Latest full app/game regression and Playwright browser smoke workflow `52424890879`: PASSED. Cup, Endless, Bump & Jump and mobile title checks completed; browser screenshots uploaded as artifact `arcaderacer-browser-previews-52424890879`.
-- Hands-on preview driving, subjective road/terrain quality, sustained Endless behavior and physical mobile-device testing: PENDING.
+- Repair: road-relative terrain displacement now follows the road-frame up vector; the legacy ground plane is hidden while route-relative terrain is authoritative.
+- Repair: Cup/Endless scenery placement now samples the same route-relative ground surface as terrain. City building bases use that surface directly.
+- Repair: Coast land terrain ends at the shoreline; the ocean remains a separate world-height surface at sea level 0. Coastline geometry uses the road surface frame rather than terrain displacement.
+- Repair: directed geographic transition profiles now determine journey lengths and region sampling. Endless terrain uses the authored corridor lengths; roadside prop assignment is sampled from the geographic region at each prop's route station.
+- Repair: removed the environment-package opacity/depth-write crossfade implementation. Track now calls `applyGeographicTransition`; EnvironmentScenery uses geographic region influence rather than fading whole environment roots. Sky/fog/road material changes remain continuous supporting presentation.
+- Bump & Jump remains outside the route-session terrain and geographic-transition path.
+- Source validation workflow `52431540253`: PASSED on branch head `8452df5`.
+- App/game regression and Playwright workflow `52431540246`: RUNNING at last check; no pass claimed yet.
+- World-anchored landmark lifecycle, full atmospheric continuity and live visual acceptance remain outstanding. Automated checks do not establish that the transition looks correct at racing speed.
 - No merge to `main`, production deployment or Cloudflare change has occurred.
 
 ## Immediate next work
 
 1. Complete the required hands-on preview gate for Cup and Endless, focusing on road rhythm/handling, terrain and environment identity, visibility, and sustained Endless continuity. Confirm Bump & Jump remains unchanged.
 2. Fix any reported defects and rerun focused tests plus the complete CI workflows.
-3. Continue remaining world-consumer integration, beginning with field-driven scenery placement/density and weather/ambient presentation where justified by the current field contract.
+3. Complete the geographic journey implementation: region-specific scenery distribution, persistent world-anchored landmarks, and climate/weather continuity. Do not reintroduce environment-package fades.
 4. Complete holistic desktop/mobile QA and release checks before routine merge and GitHub Pages production deployment.
 
 ## Current architecture authority
