@@ -387,7 +387,7 @@ export class SnowWeatherSystem {
     this.update(distance, 0, motion);
   }
 
-  update(distance, deltaSeconds = 1 / 60, motion = null) {
+  update(distance, deltaSeconds = 1 / 60, motion = null, climateWeight = 1) {
     const delta = THREE.MathUtils.clamp(Number.isFinite(deltaSeconds) ? deltaSeconds : 0, 0, .05);
     if (distance < this.previousDistance) this.reset(distance, motion);
     const distanceDelta = Math.max(0, distance - this.previousDistance);
@@ -395,6 +395,7 @@ export class SnowWeatherSystem {
     this.distance = distance;
     this.time += delta;
 
+    const weatherWeight = THREE.MathUtils.clamp(Number.isFinite(climateWeight) ? climateWeight : 1, 0, 1);
     const exposure = THREE.MathUtils.clamp(this.getWindExposure(distance) ?? .5, .15, 1);
     const cycle = Math.floor(Math.max(0, distance - this.origin) / PROFILE_CYCLE);
     this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
@@ -402,9 +403,9 @@ export class SnowWeatherSystem {
     const secondary = Math.max(0, Math.sin(this.time * .31 + distance * .00057 + 2.1));
     const gust = .16 + .84 * Math.pow(primary, 2.6) * (.78 + .22 * secondary);
     this.gust = gust;
-    const strength = exposure * gust;
+    const strength = exposure * gust * weatherWeight;
     this.strength = strength;
-    const windSpeed = 2.2 + 13.5 * strength;
+    const windSpeed = weatherWeight <= 0.001 ? 0 : 2.2 + 13.5 * strength;
     const forwardSpeed = Number.isFinite(motion?.speed)
       ? Math.max(0, motion.speed)
       : (delta > 1e-5 ? distanceDelta / delta : 0);
@@ -419,8 +420,8 @@ export class SnowWeatherSystem {
     const qualityDensity = motion?.qualityMode === 'LOW' ? .68
       : motion?.qualityMode === 'HIGH' ? 1
       : clamp(.5 + renderScale * .5, .65, 1);
-    const nextGroundCount = Math.max(16, Math.round(GROUND_DRIFT_COUNT * qualityDensity));
-    const nextFlakeCount = Math.max(90, Math.round(FLAKE_COUNT * qualityDensity));
+    const nextGroundCount = Math.round(GROUND_DRIFT_COUNT * qualityDensity * weatherWeight);
+    const nextFlakeCount = Math.round(FLAKE_COUNT * qualityDensity * weatherWeight);
     if (nextGroundCount > this.activeGroundCount) {
       for (let i = this.activeGroundCount; i < nextGroundCount; i++) {
         this.respawnGround(this.groundStates[i], distance);
