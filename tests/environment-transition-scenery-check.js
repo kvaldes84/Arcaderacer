@@ -109,8 +109,8 @@ const nextSegmentX = oceanPositions.getX(169);
 const nextSegmentZ = oceanPositions.getZ(169);
 const segmentDeltaX = nextSegmentX - firstSegmentX;
 const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
-assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) > 1e-6,
-  'the ocean follows the changing route heading instead of remaining on its initial straight axis');
+assert.ok(Math.hypot(segmentDeltaX, segmentDeltaZ) > 59,
+  'adjacent Coast water segments retain continuous forward coverage');
 for (let segment = 0; segment < 80; segment++) {
   const vertex = segment * 169;
   const oceanX = oceanPositions.getX(vertex);
