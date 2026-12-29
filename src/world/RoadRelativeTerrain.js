@@ -59,11 +59,13 @@ export function createRoadRelativeTerrainGeometry({
   const centerX = centerSurface.x;
   const centerY = centerSurface.y;
   const rows = Math.max(8, Math.ceil(segmentLength / sampleStep));
+  const sampleRows = rows + 3;
   const columns = TERRAIN_COLUMNS.length;
-  const verticesPerSide = (rows + 1) * columns;
+  const verticesPerSide = sampleRows * columns;
   const positions = new Float32Array(verticesPerSide * 2 * 3);
   const colors = new Float32Array(verticesPerSide * 2 * 3);
-  const indices = new Uint32Array(rows * (columns - 1) * 6 * 2);
+  const fullIndices = new Uint32Array((rows + 2) * (columns - 1) * 6 * 2);
+  const visibleIndices = new Uint32Array(rows * (columns - 1) * 6 * 2);
   const fieldScratch = {};
   const surfaceScratch = {};
   const fromColor = new THREE.Color();
@@ -75,8 +77,8 @@ export function createRoadRelativeTerrainGeometry({
   for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
     const side = sideIndex === 0 ? -1 : 1;
     const vertexOffset = sideIndex * verticesPerSide;
-    for (let row = 0; row <= rows; row++) {
-      const station = startStation + segmentLength * row / rows;
+    for (let row = 0; row < sampleRows; row++) {
+      const station = startStation + segmentLength * (row - 1) / rows;
       for (let column = 0; column < columns; column++) {
         const offset = TERRAIN_COLUMNS[column];
         const lateral = side * (roadEdge + offset);
@@ -98,16 +100,16 @@ export function createRoadRelativeTerrainGeometry({
       }
     }
 
-    for (let row = 0; row < rows; row++) {
+    for (let row = 0; row < rows + 2; row++) {
       for (let column = 0; column < columns - 1; column++) {
         const a = vertexOffset + row * columns + column;
         const b = a + columns;
-        indices[indexOffset++] = a;
-        indices[indexOffset++] = b;
-        indices[indexOffset++] = a + 1;
-        indices[indexOffset++] = a + 1;
-        indices[indexOffset++] = b;
-        indices[indexOffset++] = b + 1;
+        fullIndices[indexOffset++] = a;
+        fullIndices[indexOffset++] = b;
+        fullIndices[indexOffset++] = a + 1;
+        fullIndices[indexOffset++] = a + 1;
+        fullIndices[indexOffset++] = b;
+        fullIndices[indexOffset++] = b + 1;
       }
     }
   }
@@ -115,8 +117,27 @@ export function createRoadRelativeTerrainGeometry({
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.setIndex(new THREE.BufferAttribute(fullIndices, 1));
+  // Include one hidden row on either side while computing normals so adjacent
+  // streamed chunks use the same two-sided derivative at their shared seam.
   geometry.computeVertexNormals();
+  let visibleOffset = 0;
+  for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+    const vertexOffset = sideIndex * verticesPerSide;
+    for (let row = 1; row <= rows; row++) {
+      for (let column = 0; column < columns - 1; column++) {
+        const a = vertexOffset + row * columns + column;
+        const b = a + columns;
+        visibleIndices[visibleOffset++] = a;
+        visibleIndices[visibleOffset++] = b;
+        visibleIndices[visibleOffset++] = a + 1;
+        visibleIndices[visibleOffset++] = a + 1;
+        visibleIndices[visibleOffset++] = b;
+        visibleIndices[visibleOffset++] = b + 1;
+      }
+    }
+  }
+  geometry.setIndex(new THREE.BufferAttribute(visibleIndices, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   geometry.userData.roadRelativeTerrain = true;
@@ -126,6 +147,7 @@ export function createRoadRelativeTerrainGeometry({
   geometry.userData.centerY = centerY;
   geometry.userData.centerStation = centerStation;
   geometry.userData.rows = rows;
+  geometry.userData.sampleRows = sampleRows;
   geometry.userData.columnsPerSide = columns;
   return geometry;
 }
