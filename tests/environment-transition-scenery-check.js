@@ -131,6 +131,9 @@ assert.equal(scenery.coastline.group.visible, true,
   'the Coast ocean remains in world space after the road leaves the Coast region');
 assert.equal(scenery.coastline.ocean.visible, true,
   'the ocean is not hidden while it can still remain visible in the distance');
+assert.ok(scenery.environments.every(environment =>
+  environment.archetypes.every(entry => entry.mesh.visible)),
+  'pooled environment scenery meshes remain resident through geographic handoffs');
 assert.deepEqual(scenery.coastline.worldAnchor, coastAnchorAfterExit,
   'leaving Coast does not rotate or relocate the ocean with the road');
 
