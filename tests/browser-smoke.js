@@ -650,6 +650,7 @@ try {
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
   const routeSchedule = await page.evaluate(() => window.__arcaderacerTest.getRouteSchedule());
+  await page.evaluate(() => window.__arcaderacerTest.beginRouteAudit());
   const orderedEntries = [...routeSchedule].sort((a, b) => a.startStation - b.startStation);
   assert.equal(orderedEntries.length, 6,
     'the Endless route must expose all six scheduled experience segments');
