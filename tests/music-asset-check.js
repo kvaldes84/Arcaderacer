@@ -36,6 +36,7 @@ assert.ok(!RACE_MUSIC_FILES.includes('Menu background.mp3'), 'Menu music must be
 assert.ok(audioSource.includes('source.loop = true'), 'Background music should loop continuously');
 const preloadBlock = audioSource.slice(audioSource.indexOf('  preloadRaceMusic()'), audioSource.indexOf('  requestMusic('));
 assert.ok(preloadBlock.includes('await response.arrayBuffer()') && !preloadBlock.includes('loadMusicBuffer('), 'Cup countdown should cache compressed race tracks without decoding both into memory');
+assert.ok(audioSource.includes('await this.activatePendingMusic()') && audioSource.includes('musicActivationPromise'), 'Audio unlock should wait for the pending menu track and deduplicate concurrent activation');
 assert.ok(audioSource.includes('setPaused(value)'), 'AudioEngine should expose non-interrupting pause attenuation');
 assert.ok(audioSource.includes('this.paused ? 0.5 : 1'), 'Pause should reduce the complete master mix by exactly 50%');
 
@@ -72,7 +73,7 @@ const engine=new AudioEngine();
 engine.context=fakeContext;
 engine.master=new FakeGain();
 engine.startMenuMusic();
-await new Promise(resolve=>setImmediate(resolve));
+await engine.start();
 assert.equal(engine.currentTrack?.key,'menu','Title menu should start the menu track');
 assert.equal(sources[0]?.loop,true,'Menu track should loop');
 assert.ok(sources[0]?.startedAt>=12,'Menu track should be scheduled immediately');
