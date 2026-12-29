@@ -39,6 +39,7 @@ assert.ok([
   first.group.userData.routeStation, first.group.userData.lateral
 ].every(Number.isFinite), 'landmark anchors are finite road-relative world coordinates');
 const anchoredPosition = first.group.position.clone();
+const anchoredMeshPosition = first.group.children[0].position.clone();
 
 const seenLandmarks = new Set([...landmarks.instances.values()].map(item => item.group.userData.landmarkId));
 session.advanceWindow(2500);
@@ -50,7 +51,9 @@ const sameLandmark = [...landmarks.instances.values()].find(item =>
   item.group.userData.landmarkId === 'coastal-headland');
 assert.ok(sameLandmark, 'the first landmark remains resident while it is ahead or near the player');
 assert.ok(sameLandmark.group.position.distanceTo(anchoredPosition) < 1e-6,
-  'landmark world position remains fixed as the player advances');
+  'landmark base remains fixed as the player advances');
+assert.ok(sameLandmark.group.children[0].position.distanceTo(anchoredMeshPosition) < 1e-6,
+  'each landmark mesh remains independently ground-anchored after creation');
 
 session.advanceWindow(6000);
 landmarks.update(6000);
