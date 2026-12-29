@@ -903,7 +903,9 @@ export class EnvironmentScenery {
       const buildingPoint = this.getRoadPoint(block.z, side * offset);
       const buildingX = buildingPoint.x;
       const buildingZ = buildingPoint.z;
-      const buildingGroundY = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+      const buildingGroundY = this.routeSession
+        ? buildingPoint.y
+        : buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
       const color = new THREE.Color(
         district.palette[Math.floor(hash01(instanceSeed + 5) * district.palette.length)]
       );
