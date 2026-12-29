@@ -441,11 +441,11 @@ export class ForestComposition {
       let processed = 0;
       while (processed < this.mistSlots.length) {
         const slot = this.mistSlots[this.mistNextIndex];
-        if (slot.z >= distance - 120) break;
+        if (slot.z >= distance - 100) break;
         do {
           slot.z += this.ringLength;
           slot.generation++;
-        } while (slot.z < distance - 120);
+        } while (slot.z < distance - 100);
         this.updateMistSlot(slot);
         this.mistNextIndex = (this.mistNextIndex + 1) % this.mistSlots.length;
         processed++;
