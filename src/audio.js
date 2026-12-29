@@ -121,7 +121,11 @@ export class AudioEngine {
   }
 
   async activatePendingMusic() {
-    if (this.musicActivationPromise) return this.musicActivationPromise;
+    if (this.musicActivationPromise) {
+      await this.musicActivationPromise;
+      if (this.pendingMusic && this.context?.state === 'running') return this.activatePendingMusic();
+      return;
+    }
     const pending = this.pendingMusic;
     if (!pending || !this.context) return;
     this.pendingMusic = null;
