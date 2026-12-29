@@ -9,7 +9,12 @@ const PROP_COUNT = 192;
 const PROP_SPACING = 19;
 const HIDDEN_SCALE = 0.001;
 const COAST_SEGMENT_LENGTH = 60;
-const COAST_SEGMENT_COUNT = 80;
+// Keep at least two visibility horizons ahead of the player, plus the ten
+// trailing segments used by the rolling geometry window.
+const COAST_SEGMENT_COUNT = Math.max(
+  80,
+  Math.ceil(CONFIG.ROAD.FOG_FAR * 2 / COAST_SEGMENT_LENGTH) + 12
+);
 const CITY_BLOCK_COUNT = 192;
 const CITY_DISTRICT_LENGTH = 480;
 const CITY_SIDEWALK_WIDTH = 3.2;
