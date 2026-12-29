@@ -293,3 +293,17 @@ During migration:
 
 Do not weaken existing tests or delete Bump & Jump coverage to simplify the route refactor.
 
+
+
+## 10. First implementation batch — bounded generator and rolling frame window
+
+**Implemented on the architecture branch; integration into live Cup/Endless consumers remains pending.**
+
+- `RoadPatternEngine` now uses a fixed-capacity sample ring instead of growing typed arrays indefinitely. It retains an absolute sample index and rejects historical reads once they fall outside the retained window.
+- Pattern metadata history is capped by `maxRetainedPatterns`; current and nearby pattern lookups use bounded metadata.
+- `RoadFrameTable` now supports non-zero `startStation` windows and accepts an inherited initial frame. Tangent estimation retains provider-side padding beyond the table boundary.
+- Initial frame orientation is anchored at station zero. Subsequent rolling windows de-bank the inherited frame before continuing parallel transport, then reapply authored banking once.
+- Added `RoadRouteSession` with immutable validated configuration, deterministic environment scheduling, generator ownership, bounded rolling frame windows, shared cross-section sampling and idempotent disposal.
+- Added `road-route-session-check.js` and wired it into `npm test`. It covers seed determinism, rolling-frame overlap continuity, surface sampling, five-environment schedule wrapping, long-run bounded storage and disposal.
+- The initial test pass exposed a compatibility constraint: the existing road-pattern test deliberately samples the full first 18 km after generation. The default ring was increased from 4,096 to 8,192 samples (32.8 km at the current 4 m generator step) so existing diagnostics remain valid while long Endless runs still have fixed memory. Small configured rings remain available for focused bounded-memory tests.
+- Current stage is still **session foundation only**. Game/Track/traffic/camera/terrain consumers have not yet been migrated to explicit session injection; do not claim live gameplay is using the new session yet.
