@@ -249,7 +249,9 @@ export class GeographicLandmarkSystem {
         distance - this.lastUpdateStation < UPDATE_INTERVAL_METERS) return;
     this.lastUpdateStation = distance;
     const start = Math.max(0, distance - CLEANUP_BEHIND_METERS);
-    const end = distance + LOOKAHEAD_METERS;
+    const lookahead = Math.min(LOOKAHEAD_METERS,
+      this.routeSession.config?.activeAheadMeters ?? LOOKAHEAD_METERS);
+    const end = distance + lookahead;
     const sampleBehindLimit = (this.routeSession.config?.activeBehindMeters || 0) +
       (this.routeSession.config?.frameOverlapMeters || 0);
     const journeys = this.routeSession.getGeographicJourneysInRange(start, end, this.journeyScratch);
