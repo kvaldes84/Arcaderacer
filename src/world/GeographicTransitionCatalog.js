@@ -70,7 +70,7 @@ export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
     routeIntent: {
       character: 'sustained-highland-ascent', geographicGoal: 'leave-urban-core-and-enter-alpine-region',
       elevationChangeMeters: 1050, climateTrend: 'colder-and-snowier',
-      roadDeparture: { peakHeadingRadians: 0.14, peakProgress: 0.5, settleProgress: 0.9 }
+      roadDeparture: { peakHeadingRadians: -0.14, peakProgress: 0.5, settleProgress: 0.9 }
     },
     regions: [
       { id: 'urban-outskirts', start: 0, end: 0.24, blendIn: 0.08, blendOut: 0.12 },
