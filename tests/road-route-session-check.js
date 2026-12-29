@@ -337,13 +337,15 @@ const directionalSession = new RoadRouteSession({
   crossSectionProfile: getRoadCrossSectionProfile()
 });
 const uphillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 2 + 900);
-const downhillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 4 + 900);
+const downhillWeights = directionalSession.engine.getWeightsAt(directionalSpan * 4 + 1800);
+assert.equal(directionalSession.getExperienceProfileAtSegment(2, 4), 'forest-downhill',
+  'the repeated Forest schedule entry identifies its downhill profile');
 assert.ok(uphillWeights['mountain-ascent'] > 0 &&
   uphillWeights['mountain-descent'] === 0,
   'the first Forest segment resolves its own uphill road-experience profile');
 assert.ok(downhillWeights['mountain-descent'] > 0 &&
   downhillWeights['mountain-ascent'] === 0,
-  'the repeated Forest segment resolves its distinct downhill road-experience profile');
+  'the repeated Forest segment resolves its distinct downhill road-experience profile: ' + JSON.stringify({ ascent: downhillWeights['mountain-ascent'], descent: downhillWeights['mountain-descent'] }));
 const repeatedDirectionalSession = new RoadRouteSession({
   mode: 'ENDLESS',
   seed: 0xD1EC710,
