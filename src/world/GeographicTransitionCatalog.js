@@ -88,7 +88,7 @@ export const GEOGRAPHIC_TRANSITION_CATALOG = Object.freeze({
     routeIntent: {
       character: 'broad-inland-sweep', geographicGoal: 'leave-shoreline',
       elevationChangeMeters: 45, climateTrend: 'warmer-and-drier',
-      roadDeparture: { peakHeadingRadians: 0.17, peakProgress: 0.5, settleProgress: 0.94 }
+      roadDeparture: { peakHeadingRadians: 3.14159265359, peakProgress: 0.5, settleProgress: 0.94 }
     },
     regions: [
       { id: 'coast-core', start: 0, end: 0.28, blendIn: 0.08, blendOut: 0.12 },
