@@ -127,7 +127,7 @@ forest.group.visible = true;
 forest.reset(0);
 assert.ok(forest.group.visible);
 const firstTreeSlot = forest.layers.trees.slots[0];
-assert.equal(firstTreeSlot.z, 10, 'tree ring starts just ahead of the player within the active frame window');
+assert.equal(firstTreeSlot.z, CONFIG.ROAD.FOG_FAR, 'tree ring starts at the far draw horizon');
 for (const [name, layer] of Object.entries(forest.layers)) {
   let activeInstances = 0;
   for (const slot of layer.slots) {
