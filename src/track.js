@@ -4,7 +4,7 @@ import { EnvironmentScenery } from './EnvironmentScenery.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
 import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
-import { createRoadRelativeTerrainGeometry } from './world/RoadRelativeTerrain.js';
+import { createRoadRelativeTerrainGeometry, sampleRoadRelativeGroundPosition } from './world/RoadRelativeTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 import { RoadFrameSampler } from './world/RoadFrameSampler.js';
 import { LegacyRoadFrameSampler } from './world/LegacyRoadFrameSampler.js';
@@ -535,6 +535,9 @@ export class Track {
     this.environmentScenery = new EnvironmentScenery(
       scene,
       (z, lateral = 0, target = null) => {
+        if (this.routeSession) {
+          return sampleRoadRelativeGroundPosition(this.routeSession, z, lateral, target || {});
+        }
         const point = sampleRoadSurfacePoint(z, lateral, -roadCrossSectionProfile.surfaceThickness / 2, target || {});
         const terrainBlend = this.forestTerrainBlend || 0;
         point.y += sampleForestTerrainOffset(lateral, z) * terrainBlend;
@@ -656,6 +659,7 @@ export class Track {
     }
     if (session === this.routeSession) return this;
     this.routeSession = session;
+    this.environmentScenery?.setRouteSession(session);
     for (const segment of this.segments) segment.terrainGeometryStart = Number.NaN;
     return this;
   }
@@ -704,7 +708,8 @@ export class Track {
     const terrainBlend = roadRelativeTerrainActive
       ? 1 : THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
     const terrainActive = roadRelativeTerrainActive || this.isForestMountainTerrainActive();
-    this.ground.visible = roadRelativeTerrainActive || terrainBlend < 0.999;
+    // Route-relative terrain is authoritative in Cup/Endless; the legacy plane must not intersect it.
+    this.ground.visible = !roadRelativeTerrainActive && terrainBlend < 0.999;
     const terrainMaterial = this.roadMaterials?.terrain;
     if (terrainMaterial) {
       const transparent = terrainBlend < 0.999;
