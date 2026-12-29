@@ -537,7 +537,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of this.lakeSlots) {
-        slot.z = distance + 60 + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
+        slot.z = distance - 100 + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
         slot.generation = Math.floor(distance / this.ringLength);
         this.placeLakeSlot(slot);
       }
