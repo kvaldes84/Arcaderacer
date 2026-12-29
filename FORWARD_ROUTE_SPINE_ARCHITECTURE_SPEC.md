@@ -483,4 +483,4 @@ The architecture stage passes when:
 - All previous geography-first instructions are clearly marked as superseded.
 - No gameplay code has been changed prematurely.
 
-**Current implementation status:** not started under this architecture. This document does not claim the new system is implemented, tested, visually accepted or deployed.
+**Current implementation status (2026-12-29):** the bounded route-session foundation and initial Cup/Endless lifecycle integration are implemented on `architecture/forward-road-spine`. Automated source validation, full Node regression and Playwright browser smoke have passed on implementation commits. A deterministic road-relative terrain-field sampler is now attached to sessions, but terrain mesh integration is not yet implemented. Hands-on preview acceptance, sustained Endless gameplay evaluation and production deployment remain pending.
