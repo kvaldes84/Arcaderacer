@@ -177,8 +177,9 @@ export class RoadRouteSession {
       this.frameTable.endStation >= endStation;
     if (covered) return this.frameTable;
     const start = this.frameTable
-      ? Math.max(0, startStation - this.config.frameOverlapMeters) : 0;
-    const end = endStation + this.config.frameOverlapMeters;
+      ? Math.max(0, Math.floor((startStation - this.config.frameOverlapMeters) / this.config.sampleStepMeters) * this.config.sampleStepMeters)
+      : 0;
+    const end = Math.ceil((endStation + this.config.frameOverlapMeters) / this.config.sampleStepMeters) * this.config.sampleStepMeters;
     let initialFrame = null;
     if (this.frameTable) {
       if (start < this.frameTable.startStation || start > this.frameTable.endStation) {
