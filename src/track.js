@@ -700,7 +700,7 @@ export class Track {
       const station = -START_APRON_LENGTH + START_APRON_LENGTH * row / START_APRON_ROWS;
       for (let side = 0; side < 2; side++) {
         const lateral = side ? halfWidth : -halfWidth;
-        const point = pointAt(station, lateral, halfThickness + 0.006);
+        const point = pointAt(station, lateral, halfThickness);
         const vertex = row * 2 + side;
         positions.set([point.x, point.y, point.z], vertex * 3);
         uvs.set([side, (station + START_APRON_LENGTH) / 20], vertex * 2);
