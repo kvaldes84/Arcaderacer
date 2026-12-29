@@ -542,6 +542,7 @@ export class EnvironmentScenery {
     this.transitionState = null;
     this.routeSession = null;
     this.activeGeographicCompositions = new Set();
+    this.geographicRegionScratch = { environmentAffinity: {}, regionWeights: [] };
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
       slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
