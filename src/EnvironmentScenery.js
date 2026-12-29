@@ -1305,6 +1305,12 @@ export class EnvironmentScenery {
       this.forestComposition.group.visible = nextIndex === 2;
       this.desertComposition.group.visible = nextIndex === 1;
       this.snowComposition.group.visible = nextIndex === 4;
+      const city = this.environments[3];
+      if (city.cityBlocks) {
+        const cityActive = nextIndex === 3;
+        for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = cityActive;
+        city.cityBlocks.sidewalks.visible = cityActive;
+      }
     }
     // Once route-relative prop stations are initialized, environment handoffs must
     // not regenerate objects that are still ahead of or beside the camera. Their
