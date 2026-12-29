@@ -981,7 +981,7 @@ export class EnvironmentScenery {
     const affinity = region?.compositionAffinity || region?.environmentAffinity;
     if (affinity) {
       const total = Object.values(affinity).reduce((sum, weight) => sum + Math.max(0, weight), 0);
-      let roll = hash01(prop.slot * 977 + prop.generation * 7919 + this.activeIndex * 104729 + 83) * total;
+      let roll = hash01(prop.slot * 977 + prop.generation * 7919 + 83) * total;
       for (const [id, weight] of Object.entries(affinity)) {
         roll -= Math.max(0, weight);
         if (roll <= 0) {
@@ -1144,6 +1144,7 @@ export class EnvironmentScenery {
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
     if (nextIndex === this.activeIndex && !this.routeSession) return;
+    const previousIndex = this.activeIndex;
     this.activeIndex = nextIndex;
     this.distance = distance;
     if (this.routeSession) {
@@ -1161,6 +1162,10 @@ export class EnvironmentScenery {
       this.desertComposition.group.visible = nextIndex === 1;
       this.snowComposition.group.visible = nextIndex === 4;
     }
+    // Once route-relative prop stations are initialized, environment handoffs must
+    // not regenerate objects that are still ahead of or beside the camera. Their
+    // existing world stations remain authoritative until each prop passes behind.
+    if (this.routeSession && previousIndex >= 0) return;
     const environment = this.environments[nextIndex];
     for (const prop of this.props) {
       prop.z = distance + 50 + prop.slot * PROP_SPACING;
