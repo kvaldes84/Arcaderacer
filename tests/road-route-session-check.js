@@ -18,8 +18,8 @@ const cupConfig = {
 const first = new RoadRouteSession(cupConfig);
 const repeat = new RoadRouteSession(cupConfig);
 assert.equal(first.seed, cupConfig.seed >>> 0, 'route sessions expose their normalized deterministic seed');
-assert.equal(first.getSequence()[0]?.id, 'straight', 'route session preserves the designed opening road pattern');
 first.ensureRange(0, 1800);
+assert.equal(first.getSequence()[0]?.id, 'straight', 'route session preserves the designed opening road pattern');
 repeat.ensureRange(0, 1800);
 
 const firstPosition = first.samplePosition(900);
