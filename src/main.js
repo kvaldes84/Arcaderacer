@@ -156,10 +156,10 @@ async function boot() {
             let active = 0;
             group.traverse(object => {
               if (!object.isInstancedMesh || !object.visible) return;
-              const matrix = new THREE.Matrix4();
+              const matrices = object.instanceMatrix.array;
               for (let index = 0; index < object.count; index++) {
-                object.getMatrixAt(index, matrix);
-                if (Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2]) > 0.01) active++;
+                const offset = index * 16;
+                if (Math.hypot(matrices[offset], matrices[offset + 1], matrices[offset + 2]) > 0.01) active++;
               }
             });
             return active;
