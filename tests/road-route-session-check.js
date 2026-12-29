@@ -79,7 +79,7 @@ assert.ok(retained.sampleCount <= retained.capacity && retained.capacity === 102
   'long Endless generation retains a fixed-size sample ring');
 assert.ok(retained.startStation > 40000,
   'old generator samples are recycled during long Endless runs');
-assert.ok(endless.engine.sequence.length <= 64,
+assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternCapacity === 64,
   'pattern metadata history remains bounded during long Endless runs');
 assert.equal(endless.getEnvironmentAt(4828.032 * 5), 'coast',
   'Endless environment schedule wraps deterministically after all five environments');
