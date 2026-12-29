@@ -1270,19 +1270,29 @@ export class Game {
   }
 
   startEndless() {
-    // Endless keeps its established three-mile environment rotation. The pattern
-    // engine blends the adjacent environment profiles across each boundary.
+    // Endless starts at a seeded environment in the fixed five-segment cycle. The
+    // journey then follows the same directed cycle without random mid-run swaps.
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
+    const journeyCycle = [
+      { environmentId: 'city' },
+      { environmentId: 'coast' },
+      { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
+      { environmentId: 'snow' },
+      { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
+    ];
+    const startEnvironmentIndex = seed % journeyCycle.length;
+    const environmentSchedule = journeyCycle.map((_, offset) =>
+      journeyCycle[(startEnvironmentIndex + offset) % journeyCycle.length]
+    ).map((entry, index) => ({
+      startStation: index * environmentSpan,
+      endStation: (index + 1) * environmentSpan,
+      ...entry
+    }));
     this.createRouteSession({
       mode: 'ENDLESS',
       seed,
-      environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
-        startStation: index * environmentSpan,
-        endStation: (index + 1) * environmentSpan,
-        environmentId,
-        experienceProfileId: index === 2 ? 'forest-uphill' : index === 4 ? 'forest-downhill' : undefined
-      })),
+      environmentSchedule,
       repeatEnvironmentSchedule: true,
       transitionDistance: 1207,
       activeBehindMeters: 600,
