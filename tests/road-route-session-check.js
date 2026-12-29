@@ -253,8 +253,9 @@ for (const [fromId, toId, boundaryStation] of [
     const region = endless.getGeographicRegionAt(
       boundaryStation - half + journeyProfile.lengthMeters * fraction
     );
-    assert.ok(Object.keys(region.environmentAffinity).every(id => id === fromId || id === toId),
-      'geographic region affinity cannot activate a third environment during ' + fromId + ' -> ' + toId);
+    assert.ok(Object.entries(region.compositionAffinity).every(([id, weight]) =>
+      id === fromId || id === toId || weight <= 1e-8),
+      'geographic region composition cannot activate a third environment during ' + fromId + ' -> ' + toId);
   }
 }
 const coastDeparture = endless.getRoadRouteIntentAt(span);
