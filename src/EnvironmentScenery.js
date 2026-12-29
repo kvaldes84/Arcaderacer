@@ -546,7 +546,7 @@ export class EnvironmentScenery {
     this.geographicRegionScratch = { environmentAffinity: {}, regionWeights: [] };
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
-      slot, generation: 0, z: -100 + slot * (this.ringLength / PROP_COUNT), side: slot % 2 ? 1 : -1, offset: 24
+      slot, generation: 0, z: 10 + slot * (this.ringLength / PROP_COUNT), side: slot % 2 ? 1 : -1, offset: 24
     }));
     if (CONFIG.ENVIRONMENTS.length !== ENVIRONMENT_DEFINITIONS.length ||
       ENVIRONMENT_DEFINITIONS.some((definition, index) =>
@@ -568,12 +568,11 @@ export class EnvironmentScenery {
   setRouteSession(session = null) {
     this.routeSession = session;
     const activeAhead = Number(session?.config?.activeAheadMeters) || 0;
-    const activeBehind = Number(session?.config?.activeBehindMeters) || 0;
     // A recycled instance must travel beyond the entire active window before
     // it can return to view. The extra two prop intervals prevent edge popping.
     this.ringLength = Math.max(
       this.baseRingLength,
-      activeAhead + 100
+      activeAhead + (Number(session?.config?.frameOverlapMeters) || 64)
     );
     for (const composition of [this.forestComposition, this.desertComposition, this.snowComposition]) {
       if (composition) composition.ringLength = this.ringLength;
@@ -1076,7 +1075,7 @@ export class EnvironmentScenery {
     let changed = false;
     if (force) {
       for (const block of city.props) {
-        block.z = distance - 100 + block.slot * spacing;
+        block.z = distance + 10 + block.slot * spacing;
         block.generation = Math.floor(distance / this.ringLength);
         this.updateCityBlock(block, city);
       }
@@ -1312,7 +1311,7 @@ export class EnvironmentScenery {
     if (this.routeSession && previousIndex >= 0) return;
     const environment = this.environments[nextIndex];
     for (const prop of this.props) {
-      prop.z = distance - 100 + prop.slot * (this.ringLength / PROP_COUNT);
+      prop.z = distance + 10 + prop.slot * (this.ringLength / PROP_COUNT);
       prop.generation = Math.floor(distance / this.ringLength);
       this.updateProp(prop, environment);
     }
