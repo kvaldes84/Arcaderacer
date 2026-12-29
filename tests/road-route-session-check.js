@@ -269,14 +269,26 @@ assert.ok(Math.abs(cityDeparture.targetHeading - 0.14) < 1e-6,
   'City -> Snow reaches its authored departure heading to leave the urban corridor');
 assert.equal(endless.getRoadRouteIntentAt(span * 4 + citySnowHalf)?.targetHeading, 0,
   'City -> Snow departure settles back toward a straight road after leaving the city');
-const coastDepartureStartX = endless.samplePosition(span - coastDesertHalf).x;
-const coastDepartureEndX = endless.samplePosition(span + coastDesertHalf).x;
+const departureProbe = new RoadRouteSession({
+  mode: 'ENDLESS',
+  seed: 0xD3A47,
+  environmentSchedule: endlessSchedule,
+  repeatEnvironmentSchedule: true,
+  transitionDistance: 1207,
+  activeBehindMeters: 128,
+  activeAheadMeters: 256,
+  maxRetainedSamples: 8192,
+  maxRetainedPatterns: 256
+});
+const coastDepartureStartX = departureProbe.samplePosition(span - coastDesertHalf).x;
+const coastDepartureEndX = departureProbe.samplePosition(span + coastDesertHalf).x;
 assert.ok(coastDepartureEndX - coastDepartureStartX > 50,
   'Coast -> Desert road patterns physically carry the route inland away from the shoreline');
-const cityDepartureStartX = endless.samplePosition(span * 4 - citySnowHalf).x;
-const cityDepartureEndX = endless.samplePosition(span * 4 + citySnowHalf).x;
+const cityDepartureStartX = departureProbe.samplePosition(span * 4 - citySnowHalf).x;
+const cityDepartureEndX = departureProbe.samplePosition(span * 4 + citySnowHalf).x;
 assert.ok(cityDepartureEndX - cityDepartureStartX > 35,
   'City -> Snow road patterns physically carry the route out of the urban corridor');
+departureProbe.dispose();
 const journeyScratch = [];
 const firstJourneyRange = endless.getGeographicJourneysInRange(span - 1800, span + 1800, journeyScratch);
 assert.equal(firstJourneyRange.length, 1,
