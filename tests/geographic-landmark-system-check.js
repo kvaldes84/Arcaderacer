@@ -95,8 +95,8 @@ for (let station = 10000; station <= 50000; station += 3000) {
 assert.ok([...landmarks.instances.values()].every(item =>
   Number.isFinite(item.group.position.x + item.group.position.y + item.group.position.z)),
   'all active landmarks remain anchored to finite world positions');
-assert.equal(seenLandmarks.size, 15,
-  'all fifteen transition-specific landmarks have world-anchored procedural archetypes');
+assert.equal(seenLandmarks.size, 18,
+  'all eighteen transition-specific landmarks in the six-segment cycle have world-anchored procedural archetypes');
 
 landmarks.dispose();
 assert.equal(scene.children.length, 0, 'landmark disposal removes all world-anchored landmark groups');
