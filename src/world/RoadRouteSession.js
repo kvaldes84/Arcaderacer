@@ -38,6 +38,34 @@ function validateSchedule(schedule, repeat) {
   return expectedStart;
 }
 
+function vectorAngle(a, b, prefix) {
+  const ax = a[prefix + 'X'], ay = a[prefix + 'Y'], az = a[prefix + 'Z'];
+  const bx = b[prefix + 'X'], by = b[prefix + 'Y'], bz = b[prefix + 'Z'];
+  const dot = Math.max(-1, Math.min(1, ax * bx + ay * by + az * bz));
+  return Math.acos(dot);
+}
+
+function assertFrameOverlap(previousTable, nextTable, scratchA = {}, scratchB = {}) {
+  const start = Math.max(previousTable.startStation, nextTable.startStation);
+  const end = Math.min(previousTable.endStation, nextTable.endStation);
+  if (end - start < 8) throw new RangeError('Rolling road frame windows require a meaningful overlap.');
+  for (let i = 0; i <= 4; i++) {
+    const station = start + (end - start) * i / 4;
+    const a = previousTable.sample(station, scratchA);
+    const b = nextTable.sample(station, scratchB);
+    const positionError = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    const tangentError = vectorAngle(a, b, 'tangent');
+    const lateralError = vectorAngle(a, b, 'lateral');
+    const upError = vectorAngle(a, b, 'up');
+    const bankError = Math.atan2(Math.sin(a.bankRadians - b.bankRadians),
+      Math.cos(a.bankRadians - b.bankRadians));
+    if (positionError > 0.01 || tangentError > 0.001 ||
+        lateralError > 0.001 || upError > 0.001 || Math.abs(bankError) > 0.001) {
+      throw new RangeError('Rolling road frame window failed its centerline/frame overlap continuity check.');
+    }
+  }
+}
+
 function normalizeConfig(config) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new TypeError('RoadRouteSession requires a configuration object.');
@@ -187,7 +215,7 @@ export class RoadRouteSession {
       }
       initialFrame = this.frameTable.sample(start, this.frameScratch);
     }
-    this.frameTable = buildRoadFrameTable(
+    const nextFrameTable = buildRoadFrameTable(
       (station, out) => this.engine.samplePosition(station, out),
       {
         startStation: start,
@@ -197,6 +225,10 @@ export class RoadRouteSession {
         initialFrame
       }
     );
+    if (this.frameTable) {
+      assertFrameOverlap(this.frameTable, nextFrameTable, this.frameScratch, {});
+    }
+    this.frameTable = nextFrameTable;
     return this.frameTable;
   }
 
