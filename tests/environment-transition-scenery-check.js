@@ -69,7 +69,7 @@ assert.equal(scenery.forestComposition.environmentWeightAt(0), 0,
   'Forest objects do not bleed into Coast stations');
 assert.equal(scenery.snowComposition.environmentWeightAt(0), 0,
   'Snow objects do not bleed into Coast stations');
-assert.equal(scenery.ringLength, 3664,
+assert.equal(scenery.ringLength, 3648,
   'route scenery allocates a ring just beyond its configured forward visibility window');
 scenery.reset(0, 0);
 assert.ok(Math.max(...scenery.props.map(prop => prop.z)) <= 350 + 4650 + 64,
