@@ -446,6 +446,21 @@ for (let startIndex = 0; startIndex < baseJourneyCycle.length; startIndex++) {
         'Forest uphill/downhill identity survives every valid cycle rotation');
     }
   }
+  for (let boundaryIndex = 1; boundaryIndex <= rotated.length; boundaryIndex++) {
+    const fromId = rotated[(boundaryIndex - 1) % rotated.length].environmentId;
+    const toId = rotated[boundaryIndex % rotated.length].environmentId;
+    let expectedHeading = null;
+    if (fromId === 'city' && toId === 'coast') {
+      expectedHeading = rotated[0].environmentId === 'coast' ? 0 : Math.PI / 2;
+    } else if (fromId === 'coast' && toId === 'forest') {
+      expectedHeading = rotated[0].environmentId === 'coast' ? -Math.PI / 2 : 0;
+    }
+    if (expectedHeading !== null) {
+      const intent = rotatedSession.getRoadRouteIntentAt(boundaryIndex * directionalSpan + 1207);
+      assert.ok(intent && Math.abs(intent.targetHeading - expectedHeading) < 1e-6,
+        'each completed Coast/City turn retains its 90-degree global heading');
+    }
+  }
   rotatedSession.dispose();
 }
 directionalSession.dispose();
