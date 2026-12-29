@@ -619,18 +619,33 @@ try {
       first: active?.getEnvironmentIdAt(0),
       boundary: active?.getEnvironmentIdAt(span),
       wrapped: active?.getEnvironmentIdAt(span * 6),
+      schedule: active?.config?.environmentSchedule?.map(entry => ({
+        environmentId: entry.environmentId,
+        experienceProfileId: entry.experienceProfileId ?? null
+      })) ?? [],
       x: track.roadX(800),
       y: track.roadY(800)
     };
   });
   assert.ok(Number.isInteger(endlessState.seed), 'Endless should activate its own seeded road-pattern session');
-  const endlessCycle = ['city', 'coast', 'desert', 'forest', 'snow', 'forest'];
-  const firstCycleIndex = endlessCycle.indexOf(endlessState.first);
-  assert.notEqual(firstCycleIndex, -1, 'Endless should begin in one of the six approved journey segments');
-  assert.equal(endlessState.boundary, endlessCycle[(firstCycleIndex + 1) % endlessCycle.length],
-    'Endless should advance to the next segment in the approved directed cycle after three miles');
+  const endlessCycle = [
+    ['city', null], ['coast', null], ['desert', null],
+    ['forest', 'forest-uphill'], ['snow', null], ['forest', 'forest-downhill']
+  ];
+  const scheduleIsRotation = endlessCycle.some((_, offset) =>
+    endlessState.schedule.length === endlessCycle.length &&
+    endlessState.schedule.every((entry, index) => {
+      const expected = endlessCycle[(index + offset) % endlessCycle.length];
+      return entry.environmentId === expected[0] &&
+        entry.experienceProfileId === expected[1];
+    })
+  );
+  assert.ok(scheduleIsRotation,
+    'Endless must use a seeded rotation of the six approved environment experience segments');
+  assert.equal(endlessState.boundary, endlessState.schedule[1].environmentId,
+    'Endless should advance to the next scheduled experience after three miles');
   assert.equal(endlessState.wrapped, endlessState.first,
-    'Endless should return to its seeded starting segment after completing the six-segment cycle');
+    'Endless should return to its seeded starting environment after completing the six-segment cycle');
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
