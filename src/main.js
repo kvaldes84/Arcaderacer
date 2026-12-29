@@ -89,7 +89,7 @@ async function boot() {
             }))
         };
         game.recordHeatResult(result);
-        game.showHeatRanking();
+        game.showWin();
       },
       getCupState() {
         return {
