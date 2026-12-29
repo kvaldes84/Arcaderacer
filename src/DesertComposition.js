@@ -276,12 +276,13 @@ export class DesertComposition {
     let fallbackYawResolved=false;
     const weights=profile[layer.key];
     const density=profile[layer.key+'Density'];
+     const environmentWeight=THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1,0,1);
 
     for(let sideIndex=0;sideIndex<2;sideIndex++) {
       const side=sideIndex?1:-1;
       const randomSeed=seed+sideIndex*104729;
       const cluster=.62+.52*(Math.sin((slot.z+side*83)*.008+layer.seed*.0001)+1)*.5;
-      const active=hash(randomSeed+11)<density*cluster;
+      const active=hash(randomSeed+11)<density*cluster*environmentWeight;
       const variantIndex=this.choose(weights,hash(randomSeed+23));
       const variant=layer.variants[variantIndex];
       const size=variantSize(layer,variant,randomSeed,profile.scale);
