@@ -409,13 +409,15 @@ function makeCityBuildingMaterial(familyIndex) {
 
 function makeHorizonProfile(id, parent) {
   const group = new THREE.Group();
+  group.userData.horizonMaterials = [];
   parent.add(group);
   const addInstances = (geometry, color, count, configure) => {
-    const mesh = new THREE.InstancedMesh(
-      geometry,
-      new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
-      count
-    );
+    const material = new THREE.MeshStandardMaterial({
+      color, roughness: 1, flatShading: true,
+      transparent: true, opacity: 1, depthWrite: false
+    });
+    group.userData.horizonMaterials.push(material);
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.frustumCulled = false;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
@@ -1319,7 +1321,12 @@ export class EnvironmentScenery {
       this.environments[index].group.visible = true;
       // Overlapping regions can contribute multiple distant silhouettes. Minor
       // affinities still shape terrain and roadside content without cluttering the horizon.
-      this.horizonProfiles[index].visible = weight >= 0.28;
+      const horizon = this.horizonProfiles[index];
+      const horizonWeight = THREE.MathUtils.clamp(weight, 0, 1);
+      horizon.visible = horizonWeight > 0.015;
+      for (const material of horizon.userData.horizonMaterials || []) {
+        material.opacity = horizonWeight;
+      }
       for (const entry of this.environments[index].archetypes) {
         // Keep every pooled instance mesh resident. Instances are assigned by
         // their own route station and are recycled only after passing behind.
@@ -1334,14 +1341,15 @@ export class EnvironmentScenery {
       if (shouldShow) this.activeGeographicCompositions.add(id);
       else this.activeGeographicCompositions.delete(id);
     };
-    const hasCoastSegment = Boolean(this.routeSession?.config?.environmentSchedule?.some(
-      entry => entry.environmentId === 'coast'
-    ));
-    setComposition('coast', this.coastline.group, hasCoastSegment || active('coast'),
+    // Coast water belongs to the current geographic region and its blend
+    // corridor only. A future Coast segment in the repeating route schedule
+    // must never keep today's ocean visible in another environment.
+    const coastWeight = THREE.MathUtils.clamp(weightFor('coast'), 0, 1);
+    setComposition('coast', this.coastline.group, coastWeight > 0.015,
       () => this.updateCoastline(distance, true));
     this.coastline.beach.visible = false;
     this.coastline.cliff.visible = false;
-    this.coastline.ocean.visible = hasCoastSegment || active('coast');
+    this.coastline.ocean.visible = coastWeight > 0.015;
     setComposition('desert', this.desertComposition.group, active('desert'), () => this.desertComposition.reset(distance));
     setComposition('forest', this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
     setComposition('snow', this.snowComposition.group, active('snow'), () => this.snowComposition.reset(distance, weatherMotion));
@@ -1398,7 +1406,10 @@ export class EnvironmentScenery {
     } else {
       for (let i = 0; i < this.environments.length; i++) {
         this.environments[i].group.visible = i === nextIndex;
-        this.horizonProfiles[i].visible = i === nextIndex;
+        const horizon = this.horizonProfiles[i];
+        const horizonActive = i === nextIndex;
+        horizon.visible = horizonActive;
+        for (const material of horizon.userData.horizonMaterials || []) material.opacity = horizonActive ? 1 : 0;
         for (const entry of this.environments[i].archetypes) {
           entry.mesh.visible = i !== 1 && i !== 2 && i !== 4;
         }
