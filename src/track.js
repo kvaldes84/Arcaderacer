@@ -200,6 +200,10 @@ export function setRoadFrameTable(frameTable = null, options = {}) {
   return frameTable;
 }
 
+export function getRoadCrossSectionProfile() {
+  return roadCrossSectionProfile;
+}
+
 export function setRoadCrossSectionProfile(profile) {
   if (!(profile instanceof RoadCrossSectionProfile)) {
     throw new TypeError('Road cross-section must be a RoadCrossSectionProfile.');
