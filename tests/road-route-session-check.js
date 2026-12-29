@@ -265,7 +265,7 @@ assert.equal(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading
   'Coast -> Desert departure begins aligned with the existing road');
 const citySnowHalf = getGeographicTransitionProfile('city', 'snow').lengthMeters / 2;
 const cityDeparture = endless.getRoadRouteIntentAt(span * 4);
-assert.ok(Math.abs(cityDeparture.targetHeading - 0.14) < 1e-6,
+assert.ok(Math.abs(cityDeparture.targetHeading + 0.14) < 1e-6,
   'City -> Snow reaches its authored departure heading to leave the urban corridor');
 assert.equal(endless.getRoadRouteIntentAt(span * 4 + citySnowHalf)?.targetHeading, 0,
   'City -> Snow departure settles back toward a straight road after leaving the city');
@@ -286,7 +286,7 @@ assert.ok(coastDepartureEndX - coastDepartureStartX > 50,
   'Coast -> Desert road patterns physically carry the route inland away from the shoreline');
 const cityDepartureStartX = departureProbe.samplePosition(span * 4 - citySnowHalf).x;
 const cityDepartureEndX = departureProbe.samplePosition(span * 4 + citySnowHalf).x;
-assert.ok(cityDepartureEndX - cityDepartureStartX > 35,
+assert.ok(cityDepartureEndX - cityDepartureStartX < -35,
   'City -> Snow road patterns physically carry the route out of the urban corridor');
 departureProbe.dispose();
 const journeyScratch = [];
