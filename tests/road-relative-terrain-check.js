@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
-import { createRoadRelativeTerrainGeometry } from '../src/world/RoadRelativeTerrain.js';
+import { createRoadRelativeTerrainGeometry, sampleRoadRelativeGroundPosition } from '../src/world/RoadRelativeTerrain.js';
 import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
 
 function makeSession(environmentId, seed = 0x72A11) {
@@ -69,6 +69,31 @@ for (const environmentId of ROAD_ENVIRONMENT_ORDER) {
 }
 assert.ok(new Set(signatures).size >= 4,
   'environment terrain meshes have visibly distinct material signatures');
+
+const slopedSession = makeSession('forest', 0xA11CE);
+const slopedGround = sampleRoadRelativeGroundPosition(slopedSession, 80, 180, {});
+const slopedSurface = slopedSession.sampleRoadSurface(80, 180, {});
+const displacement = [
+  slopedGround.x - slopedSurface.x,
+  slopedGround.y - slopedSurface.y,
+  slopedGround.z - slopedSurface.z
+];
+const upDot = displacement[0] * slopedSurface.upX +
+  displacement[1] * slopedSurface.upY + displacement[2] * slopedSurface.upZ;
+const lateralDot = displacement[0] * slopedSurface.normalX +
+  displacement[1] * slopedSurface.normalY + displacement[2] * slopedSurface.normalZ;
+assert.ok(Math.abs(upDot - Math.hypot(...displacement)) < 1e-5,
+  'terrain elevation is applied along the road-frame up axis');
+assert.ok(Math.abs(lateralDot) < 1e-5,
+  'terrain elevation never displaces the ground laterally');
+slopedSession.dispose();
+
+const coastSession = makeSession('coast', 0xC0A57);
+const coastLateral = -coastSession.terrainFieldSampler.roadEdge - 48;
+const coastGround = sampleRoadRelativeGroundPosition(coastSession, 80, coastLateral, {});
+assert.ok(Math.abs(coastGround.y - 0.015) < 1e-3,
+  'the Coast beach reaches fixed sea level independently of road elevation');
+coastSession.dispose();
 
 const seamSession = makeSession('forest', 0x51EA);
 const segmentA = createRoadRelativeTerrainGeometry({
