@@ -834,8 +834,6 @@ export class Track {
   applyGeographicTransition(fromIndex, toIndex, progress, weatherMotion = null) {
     const from = CONFIG.ENVIRONMENTS[fromIndex];
     const to = CONFIG.ENVIRONMENTS[toIndex];
-    this.forestTerrainBlend = fromIndex === 2 ? 1 - progress : toIndex === 2 ? progress : 0;
-    this.coastGroundBlend = fromIndex === 0 ? 1 - progress : toIndex === 0 ? progress : 0;
     const blendColor = (a, b) => this.transitionColorA.set(a).lerp(this.transitionColorB.set(b), progress);
     const sky = blendColor(from.sky, to.sky);
     const horizon = blendColor(from.horizon, to.horizon);
@@ -847,7 +845,6 @@ export class Track {
     this.skyCtx.fillRect(0, 0, 2, 256);
     this.skyTexture.needsUpdate = true;
     this.scene.fog.color.copy(blendColor(from.fog, to.fog));
-    this.ground.material.color.copy(blendColor(from.ground, to.ground));
     const roadColor = blendColor(from.road, to.road);
     for (const segment of this.segments) {
       segment.roadMesh.material.color.copy(roadColor);
