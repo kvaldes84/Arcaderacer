@@ -163,6 +163,7 @@ export class RoadRouteSession {
     this.frameScratch = {};
     this.environmentBlendScratch = {};
     this.geographicRegionScratch = { environmentAffinity: {}, regionWeights: [] };
+    this.cachedTerrainRegionStation = Number.NaN;
     this.positionScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
     const firstEnvironment = this.config.environmentSchedule[0].environmentId;
     const fixedEnvironmentIndex = ENVIRONMENT_INDEX.get(firstEnvironment);
@@ -512,9 +513,13 @@ export class RoadRouteSession {
 
   sampleTerrainField(station, lateral, out = {}) {
     this.assertActive();
-    const region = this.getGeographicRegionAt(station, this.geographicRegionScratch);
+    const normalizedStation = Math.max(0, station);
+    if (normalizedStation !== this.cachedTerrainRegionStation) {
+      this.getGeographicRegionAt(normalizedStation, this.geographicRegionScratch);
+      this.cachedTerrainRegionStation = normalizedStation;
+    }
     return this.terrainFieldSampler.sampleRegionBlend(
-      Math.max(0, station), lateral, region, out
+      normalizedStation, lateral, this.geographicRegionScratch, out
     );
   }
 
