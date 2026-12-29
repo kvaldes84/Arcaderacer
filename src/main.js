@@ -106,6 +106,7 @@ async function boot() {
         })) ?? [];
       },
       async runBumpJumpModeSwitchCheck() {
+        game.returnToTitle();
         game.setSelectedEnvironment(3);
         await game.start('BUMP_JUMP');
         const city = game.track.environmentScenery.environments[3];
