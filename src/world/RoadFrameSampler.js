@@ -40,10 +40,11 @@ export class RoadFrameSampler {
       throw new TypeError('RoadFrameSampler frameTable must expose sample(distance, out).');
     }
     if (frameTable === this.frameTable) return this;
+    const canPreserveGeometry = preserveGeometry && this.frameTable !== null && frameTable !== null;
     this.frameTable = frameTable;
     this.loopLength = frameTable?.loopLength ?? null;
     this.version = (this.version + 1) >>> 0;
-    if (!preserveGeometry) this.geometryVersion = (this.geometryVersion + 1) >>> 0;
+    if (!canPreserveGeometry) this.geometryVersion = (this.geometryVersion + 1) >>> 0;
     return this;
   }
 
