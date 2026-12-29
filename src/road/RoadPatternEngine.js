@@ -349,11 +349,16 @@ export class RoadPatternEngine {
 
       const slot = sampleIndex % this.capacity;
       const averageGlobalHeading = (previousGlobalHeading + nextGlobalHeading) * 0.5;
+      // Route station is true 3D centerline distance. Grade is dy per
+      // horizontal metre, so normalize the horizontal/vertical step before
+      // integrating to keep every generated interval equal to ROAD_PATTERN_STEP.
+      const horizontalStep = ROAD_PATTERN_STEP / Math.hypot(1, grade);
+      const verticalStep = grade * horizontalStep;
       this.x[slot] = this.getSample('x', previousIndex) +
-        Math.sin(averageGlobalHeading) * ROAD_PATTERN_STEP;
+        Math.sin(averageGlobalHeading) * horizontalStep;
       this.z[slot] = this.getSample('z', previousIndex) +
-        Math.cos(averageGlobalHeading) * ROAD_PATTERN_STEP;
-      this.y[slot] = this.getSample('y', previousIndex) + grade * ROAD_PATTERN_STEP;
+        Math.cos(averageGlobalHeading) * horizontalStep;
+      this.y[slot] = this.getSample('y', previousIndex) + verticalStep;
       this.heading[slot] = nextHeading;
       this.routeHeading[slot] = nextRouteHeading;
       this.grade[slot] = grade;
