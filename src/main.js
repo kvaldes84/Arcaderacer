@@ -81,10 +81,12 @@ async function boot() {
         const result = {
           heat: game.heatNumber,
           winnerId: 'player',
-          order: game.cup.racers.map((racer, index) => ({
-            id: racer.id, name: racer.name, place: index + 1,
-            cause: index === 0 ? 'WIN' : 'OUT', marker: 1
-          }))
+          order: [...game.cup.racers]
+            .sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer))
+            .map((racer, index) => ({
+              id: racer.id, name: racer.name, place: index + 1,
+              cause: index === 0 ? 'WIN' : 'OUT', marker: 1
+            }))
         };
         game.recordHeatResult(result);
         game.showHeatRanking();
