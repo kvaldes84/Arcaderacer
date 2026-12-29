@@ -34,8 +34,13 @@ function colorForField(field, side, edgeBlend, fromColor, toColor, mixedColor) {
   const toPalette = ENVIRONMENT_COLORS[toId];
   const fromOuter = fromPalette.outer;
   const toOuter = toPalette.outer;
-  fromColor.copy(fromPalette.inner).lerp(fromOuter, edgeBlend);
-  toColor.copy(toPalette.inner).lerp(toOuter, edgeBlend);
+  // Coast sand belongs only on the ocean-facing side. The inland side
+  // stays grassy right up to the road instead of inheriting the beach's
+  // sand-colored inner band.
+  const fromEdgeBlend = side === 1 && fromId === 'coast' ? 1 : edgeBlend;
+  const toEdgeBlend = side === 1 && toId === 'coast' ? 1 : edgeBlend;
+  fromColor.copy(fromPalette.inner).lerp(fromOuter, fromEdgeBlend);
+  toColor.copy(toPalette.inner).lerp(toOuter, toEdgeBlend);
   mixedColor.copy(fromColor).lerp(toColor, field.blend);
   const shade = (field.detailNoise - 0.5) * 0.045;
   mixedColor.r = clamp(mixedColor.r + shade);
