@@ -27,9 +27,7 @@ const makeJourneySession = (fromIndex, toIndex) => ({
   terrainFieldSampler: { roadEdge: 10 },
   getGeographicJourneysInRange(start, end, out = []) { out.length = 0; return out; },
   sampleRoadSurface(station, lateral, out = {}) {
-    out.x = lateral; out.y = 0; out.z = station; out.heading = 0;
-    out.upX = 0; out.upY = 1; out.upZ = 0;
-    return out;
+    return road(station, lateral, out);
   },
   sampleTerrainField() { return { heightOffset: 0 }; },
   getGeographicRegionAt(station) {
@@ -47,6 +45,10 @@ const makeJourneySession = (fromIndex, toIndex) => ({
 });
 const ENVIRONMENT_IDS = ['coast', 'desert', 'forest', 'city', 'snow'];
 const scenery = new EnvironmentScenery(scene, road, horizon);
+scenery.getRoadPoint = (station, lateral = 0, target = {}) =>
+  scenery.routeSession?.sampleRoadSurface
+    ? scenery.routeSession.sampleRoadSurface(station, lateral, target)
+    : road(station, lateral, target);
 scenery.setEnvironment(0, 0);
 assert.throws(() => scenery.setGeographicTransition(0, 1, 0.5, 250),
   /require a route session/,
@@ -107,38 +109,26 @@ const nextSegmentX = oceanPositions.getX(169);
 const nextSegmentZ = oceanPositions.getZ(169);
 const segmentDeltaX = nextSegmentX - firstSegmentX;
 const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
-assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) < 1e-3,
-  'the ocean remains aligned to its fixed world heading rather than following the turning road');
+assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) > 1e-6,
+  'the ocean follows the changing route heading instead of remaining on its initial straight axis');
 for (let segment = 0; segment < 80; segment++) {
   const vertex = segment * 169;
   const oceanX = oceanPositions.getX(vertex);
   const oceanY = oceanPositions.getY(vertex);
   const oceanZ = oceanPositions.getZ(vertex);
-  const along = (oceanX - anchor.x) * anchor.tangentX +
-    (oceanZ - anchor.z) * anchor.tangentZ;
-  const worldStation = anchor.station + along;
-  const coastEntry = scenery.routeSession.config.environmentSchedule.find(
-    entry => entry.environmentId === 'coast'
-  );
-  const coastVisibleStart = Math.max(0, coastEntry.startStation -
-    scenery.routeSession.config.transitionDistance);
-  const coastVisibleEnd = coastEntry.endStation +
-    scenery.routeSession.config.transitionDistance;
-  if (worldStation < coastVisibleStart || worldStation > coastVisibleEnd) continue;
-  const sampledStation = Math.max(anchor.station, worldStation);
-  const roadPoint = road(sampledStation);
-  const previousPoint = road(Math.max(0, sampledStation - 3));
-  const nextPoint = road(sampledStation + 3);
-  const yaw = Math.atan2(nextPoint.x - previousPoint.x, 6);
+  const segmentIndex = Math.floor((1600 - anchor.station) / 60);
+  const worldStation = anchor.station + (segmentIndex + segment - 10) * 60;
+  const roadPoint = road(worldStation);
+  const previousPoint = road(Math.max(0, worldStation - 3));
+  const nextPoint = road(worldStation + 3);
+  const yaw = Math.atan2(nextPoint.x - previousPoint.x, nextPoint.z - previousPoint.z);
   const normalX = Math.cos(yaw);
   const normalZ = -Math.sin(yaw);
-  assert.ok(Number.isFinite(oceanY),
-    'the Coast water surface remains finite across every recycled segment');
+  assert.ok(Number.isFinite(oceanY) && Math.abs(oceanY - anchor.waterY) < 1e-5,
+    'the Coast water surface remains finite and level across every recycled segment');
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - roadPoint.z) * normalZ);
-  if (worldStation >= 0 && Math.abs(worldStation - anchor.station) <= 1200) {
-    assert.ok(sideProjection > 0,
-      'the ocean remains on the same road-relative side through curved coastline segments');
-  }
+  assert.ok(sideProjection > 0,
+    'the ocean remains attached to the same road-relative shoreline through curved segments');
 }
 
 scenery.setGeographicTransition(0, 1, 0.75, 350);
