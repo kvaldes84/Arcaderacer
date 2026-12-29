@@ -1,7 +1,7 @@
 # CURRENT ARCHITECTURE AUTHORITY — 2026-12-29
 
 **Current implementation branch:** `architecture/forward-road-spine`  
-**Latest validated code checkpoint:** `04c3045734fc25023e7521abfe624e4c3aa57e3f` (subsequent commits update project records only)  
+**Latest validated code checkpoint:** `193139a5d3783b73f77f4cc7b2206929cbbc111b`  
 **Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
 **Status:** Grounding and spatial geographic-transition implementation complete in branch; source validation and full app/game/browser validation passed on the current head. Live visual acceptance remains outstanding.
 
@@ -13,22 +13,25 @@
 - Cup/Endless road-relative terrain fields and recycled terrain geometry for Coast, Desert, Forest, City and Snow: IMPLEMENTED.
 - Terrain displacement follows the road-frame up vector; the legacy ground plane is hidden while route-relative terrain is authoritative.
 - Cup/Endless scenery and each component of geographic landmarks are grounded through the shared road-relative terrain sampler. Landmark instances retain fixed world positions as the player advances.
+- A 180 m route-start apron supplies continuous road pavement behind the Cup/Endless starting grid, with lane markings, edge lines and Snow road coating. It is removed when route sessions are cleared; Bump & Jump is unaffected.
+- Existing core environment terrain profiles are preserved outside intermediate geographic regions; region-specific geology/vegetation/elevation modifiers are applied inside the transition corridor.
 - Coast land ends at the shoreline. The ocean is a separate surface at fixed world elevation Y=0; coastline positioning uses the road-surface frame, not terrain displacement.
 - Replaced the rejected whole-environment opacity crossfade with spatial geographic journeys. Directed transition profiles define corridor lengths; the route session blends regional terrain/ecology fields; intermediate regions drive local scenery and climate; outgoing and incoming horizon silhouettes coexist where their spatial affinities overlap.
 - Fifteen authored geographic landmarks (three per directed handoff) are streamed and retained as world-anchored scenery. Browser smoke checks verify landmark presence and positional stability during the handoff.
 - Snow climate influence drives snowfall and alpine wind continuously; wind speed and strength return to zero outside the alpine climate region.
 - Cup keeps its fixed environment per heat. Bump & Jump remains on its isolated legacy road, hazard and terrain path.
-- Source validation run `52437146861`: PASSED on `04c3045`.
-- Full app/game regression and Playwright browser smoke run `52437146726`: PASSED on `04c3045`; the browser run captures Cup and Endless previews after gameplay is underway. Artifact: `arcaderacer-browser-previews-52437146726`.
+- Source validation run `52438097728`: PASSED on `193139a`.
+- Full app/game regression and Playwright browser smoke run `52438097745`: PASSED on `193139a`; the browser run validates all five geographic handoffs, landmark anchoring and start-apron geometry. The companion screenshot artifact from the immediately preceding code-equivalent run `52438068295` captures Cup and Endless after gameplay is underway.
 - These automated results establish functional and regression coverage, not subjective visual quality at racing speed. The preview still requires hands-on review for ground contact, shoreline stability, transition composition and sustained Endless continuity.
 - No merge to `main`, GitHub Pages production deployment or Cloudflare change has occurred.
 
 ## Immediate next work
 
-1. Provide the current immutable branch preview for hands-on Cup and Endless visual acceptance.
-2. If visual defects remain, fix them on this branch and rerun both validation workflows.
-3. After visual acceptance, complete holistic desktop/mobile and sustained-session QA.
-4. Merge and deploy through the normal GitHub Pages workflow only after acceptance criteria pass. Do not use Cloudflare for this game-world work.
+1. Provide the current immutable branch preview for hands-on Cup, Endless and Bump & Jump visual acceptance.
+2. Review road/terrain contact, the start apron, static ocean placement, all five geographic journeys, landmarks and Snow climate transitions at normal racing speed.
+3. Fix any reported visual defects on this branch and rerun source validation plus full app/game/Playwright regression.
+4. After visual acceptance, complete sustained Endless and desktop/mobile performance QA.
+5. Merge and deploy through the normal GitHub Pages workflow only after acceptance criteria pass. Do not use Cloudflare for this game-world work.
 
 ## Current architecture authority
 
