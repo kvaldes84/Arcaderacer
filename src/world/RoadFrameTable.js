@@ -377,6 +377,15 @@ export function buildRoadFrameTable(samplePosition, {
     x: tangents[0], y: tangents[1], z: tangents[2]
   };
   if (initialFrame) {
+    const inheritedTangentAngle = angleBetween(
+      initialFrame.tangentX, initialFrame.tangentY, initialFrame.tangentZ,
+      firstTangent.x, firstTangent.y, firstTangent.z
+    );
+    if (inheritedTangentAngle > 0.02) {
+      throw new RangeError('Inherited road frame tangent does not match the new rolling window boundary.');
+    }
+  }
+  if (initialFrame) {
     const bank = Number.isFinite(initialFrame.bankRadians) ? initialFrame.bankRadians : 0;
     const cos = Math.cos(bank), sin = Math.sin(bank);
     const baseLateral = {
