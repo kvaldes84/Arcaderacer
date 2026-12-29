@@ -1117,7 +1117,7 @@ export class EnvironmentScenery {
     setComposition('forest', this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
     setComposition('snow', this.snowComposition.group, active('snow'), () => this.snowComposition.reset(distance, weatherMotion));
     const city = this.environments[3];
-    setComposition('city', city.group, true, () => this.updateCityBlocks(city, distance, true));
+    setComposition('city-group', city.group, true, null);
     if (city.cityBlocks) {
       const cityActive = active('city');
       for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = cityActive;
