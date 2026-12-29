@@ -181,7 +181,7 @@ const endless = new RoadRouteSession({
   seed: 0xE11D1E55,
   environmentSchedule: endlessSchedule,
   repeatEnvironmentSchedule: true,
-  transitionDistance: 640,
+  transitionDistance: 1207,
   activeBehindMeters: 128,
   activeAheadMeters: 256,
   frameOverlapMeters: 32,
