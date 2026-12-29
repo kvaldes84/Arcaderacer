@@ -561,3 +561,24 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Expanded browser QA to verify authored sky/horizon content and theme selection for Desert, Forest and Snow; Cup heat completion → actual Next Heat button → next heat; Bump & Jump City building instances; and Bump & Jump → Endless/Cup mode switching.
 - Source validation and the full game/app regression suite passed. Playwright Chromium browser smoke passed on commit a8f353261e0069080e5b66c4f3412bcf5d965c76 (workflow run 52555035928), including the six-transition route audit, Cup Next Heat interaction and cross-mode checks. CI uploaded refreshed Cup, Endless and Bump & Jump screenshots.
 - PR #206 remains draft/open and unmerged. No GitHub Pages production deployment or Cloudflare leaderboard change was made. Human live-preview acceptance remains outstanding.
+
+## Stage 2 — Coast lifecycle and distant horizon correction
+
+**Reviewed code checkpoint:** `069df8f296231b2be8038ccbb3e7865c7a5e7b4b`  
+**Implementation commits:** `e7496e282059a80a299059beacb71da066fa30a9`, `3a850f85d72ebb0ab458e09d40096349a73e2496`, `41db948f49657e4c0c9a1d1a2af61425eab2f172`, `64e91068ab86887b4e645f707aedf84ccac78a98`.
+
+### Implemented
+- Removed the Coast visibility dependency on whether any Coast segment exists anywhere in the repeating route schedule. Coast composition and ocean visibility now follow the current geographic Coast affinity and its transition corridor.
+- Changed the distant environment horizon layer from attenuated translation/heading parallax to a route-frame-relative backdrop. It follows full route X/Z translation and heading, while retaining damped vertical response. Its authored depth bands therefore remain at a constant offset from the player instead of eventually being passed.
+- Added transparent, depth-write-disabled materials to horizon profile instances and apply regional weights to their opacity, so outgoing and incoming horizon profiles blend with the geographic transition.
+- Updated environment regression coverage for Coast schedule leakage, Coast reactivation during a transition, and horizon material/anchor behavior.
+
+### Snow black-plane investigation
+- Rechecked the Snow composition, Snow weather particle system, road snow overlay and plow-bank geometry. The only custom-shader planar Snow layer is the instanced ground-drift ribbon field in `SnowWeatherSystem`; the road treatment, lake panels and plow banks are separate geometry/material paths.
+- The exact black-plane renderer source is not yet confirmed from repository source alone. No speculative material/visibility suppression has been applied. The issue remains an explicit visual acceptance item and requires renderer evidence to identify whether the ground-drift shader, road overlay, lake surfaces or terrain interaction is responsible.
+
+### Validation and release safety
+- Regression tests were expanded but have not yet run on these commits; CI results are pending.
+- Existing screenshots from run `52438097745` predate this correction and do not establish current visual acceptance.
+- PR #206 remains draft/open/unmerged. No production Pages deployment, main-branch change, or Cloudflare operation was performed.
+- Live desktop/mobile driving validation remains required, especially for horizon continuity through large turns, Coast-to-Desert cleanup, and Snow rendering.
