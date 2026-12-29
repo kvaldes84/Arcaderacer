@@ -45,7 +45,7 @@ export function getEnvironmentTransition(distance, environmentCount, fixedEnviro
     ? getGeographicTransitionProfile(fromId, toId) : null;
   const transitionLength = geographicProfile?.lengthMeters ?? ENVIRONMENT_TRANSITION_LENGTH;
   const halfLength = transitionLength / 2;
-  if (nearestBoundary > 0 && Math.abs(offset) <= halfLength) {
+  if (nearestBoundary > 0 && Math.abs(offset) <= halfLength + 1e-6) {
     const progress = smoothstep((offset + halfLength) / transitionLength);
     return Object.freeze({
       active: true,
