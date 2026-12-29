@@ -459,7 +459,7 @@ for (let startIndex = 0; startIndex < baseJourneyCycle.length; startIndex++) {
     if (fromId === 'city' && toId === 'coast') {
       expectedHeading = rotated[0].environmentId === 'coast' ? 0 : Math.PI / 2;
     } else if (fromId === 'coast' && toId === 'forest') {
-      expectedHeading = rotated[0].environmentId === 'coast' ? -Math.PI / 2 : 0;
+      expectedHeading = rotated[0].environmentId === 'coast' ? Math.PI / 2 : Math.PI;
     }
     if (expectedHeading !== null) {
       const intent = rotatedSession.getRoadRouteIntentAt(boundaryIndex * directionalSpan + 1207);
