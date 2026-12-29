@@ -121,6 +121,35 @@ assert.ok(Number.isFinite(forestField.heightOffset) &&
   forestField.vegetationSuitability >= 0 && forestField.vegetationSuitability <= 1,
   'road-relative terrain fields return finite heights and bounded ecology attributes');
 
+const finiteSchedule = new RoadRouteSession({
+  mode: 'ENDLESS',
+  seed: 0xF1E1D,
+  environmentSchedule: [
+    { startStation: 0, endStation: 1000, environmentId: 'coast' },
+    { startStation: 1000, endStation: 2000, environmentId: 'desert' }
+  ],
+  transitionDistance: 100,
+  activeBehindMeters: 64,
+  activeAheadMeters: 200,
+  frameOverlapMeters: 16,
+  sampleStepMeters: 4,
+  maxRetainedSamples: 512,
+  maxRetainedPatterns: 32
+});
+assert.equal(finiteSchedule.getEnvironmentIdAt(1500), 'desert',
+  'finite multi-environment schedules resolve the current environment');
+assert.equal(finiteSchedule.getEnvironmentBlendAt(900).blend, 0,
+  'finite schedule transition starts at zero');
+assert.equal(finiteSchedule.getEnvironmentBlendAt(1000).blend, 0.5,
+  'finite schedule transition is centered on its boundary');
+assert.equal(finiteSchedule.getEnvironmentBlendAt(1100).blend, 1,
+  'finite schedule transition completes at its authored width');
+const finiteFieldBefore = finiteSchedule.sampleTerrainField(999, 80);
+const finiteFieldAfter = finiteSchedule.sampleTerrainField(1001, 80);
+assert.ok(Math.abs(finiteFieldBefore.heightOffset - finiteFieldAfter.heightOffset) < 1,
+  'finite schedule terrain field remains continuous at environment boundaries');
+finiteSchedule.dispose();
+
 const fieldSampler = new RoadRelativeFieldSampler({ seed: 0xF13D });
 const environmentFieldHeights = ROAD_ENVIRONMENT_ORDER.map(environmentId =>
   fieldSampler.sample(900, 80, environmentId).heightOffset);
