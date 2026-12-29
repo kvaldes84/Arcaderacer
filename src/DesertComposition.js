@@ -328,7 +328,7 @@ export class DesertComposition {
     let changed=false;
     if(force) {
       for(const slot of layer.slots) {
-        slot.z=distance-100+slot.slot*this.ringLength/layer.stations;
+        slot.z=distance+10+slot.slot*this.ringLength/layer.stations;
         slot.generation=Math.floor(distance/this.ringLength);
         this.place(layer,slot);
       }
