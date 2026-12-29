@@ -685,12 +685,14 @@ export class EnvironmentScenery {
     };
   }
 
-  createCoastWorldAnchor(session) {
+  createCoastWorldAnchor(session, cycleIndex = 0) {
     const entry = session?.config?.environmentSchedule?.find(item => item.environmentId === 'coast');
     if (!entry) return null;
-    const station = Number.isFinite(entry.endStation)
+    const cycleOffset = session.config.repeatEnvironmentSchedule
+      ? cycleIndex * session.config.cycleLength : 0;
+    const station = cycleOffset + (Number.isFinite(entry.endStation)
       ? entry.startStation + (entry.endStation - entry.startStation) * 0.5
-      : entry.startStation + 300;
+      : entry.startStation + 300);
     const center = this.getRoadPoint(station);
     const previous = this.getRoadPoint(Math.max(0, station - 3));
     const next = this.getRoadPoint(station + 3);
@@ -704,6 +706,7 @@ export class EnvironmentScenery {
     const tangentZ = dz / length;
     return {
       station,
+      cycleIndex,
       x: center.x,
       y: center.y,
       z: center.z,
@@ -855,6 +858,13 @@ export class EnvironmentScenery {
     coast.waterMaterial.userData.time = coast.time;
     if (coast.waterMaterial.userData.shader) {
       coast.waterMaterial.userData.shader.uniforms.uTime.value = coast.time;
+    }
+    if (this.routeSession) {
+      const cycleIndex = this.routeSession.config?.repeatEnvironmentSchedule
+        ? Math.floor(Math.max(0, distance) / this.routeSession.config.cycleLength) : 0;
+      if (!coast.worldAnchor || coast.worldAnchor.cycleIndex !== cycleIndex) {
+        coast.worldAnchor = this.createCoastWorldAnchor(this.routeSession, cycleIndex);
+      }
     }
     const anchor = this.routeSession ? coast.worldAnchor : null;
     const segmentStation = anchor ? distance - anchor.station : distance;
@@ -1178,10 +1188,14 @@ export class EnvironmentScenery {
       if (shouldShow) this.activeGeographicCompositions.add(id);
       else this.activeGeographicCompositions.delete(id);
     };
-    setComposition('coast', this.coastline.group, active('coast'), () => this.updateCoastline(distance, true));
+    const hasCoastSegment = Boolean(this.routeSession?.config?.environmentSchedule?.some(
+      entry => entry.environmentId === 'coast'
+    ));
+    setComposition('coast', this.coastline.group, hasCoastSegment || active('coast'),
+      () => this.updateCoastline(distance, true));
     this.coastline.beach.visible = false;
     this.coastline.cliff.visible = false;
-    this.coastline.ocean.visible = active('coast');
+    this.coastline.ocean.visible = hasCoastSegment || active('coast');
     setComposition('desert', this.desertComposition.group, active('desert'), () => this.desertComposition.reset(distance));
     setComposition('forest', this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
     setComposition('snow', this.snowComposition.group, active('snow'), () => this.snowComposition.reset(distance, weatherMotion));
