@@ -149,6 +149,8 @@ async function boot() {
           environmentId,
           affinity: region.compositionAffinity?.[environmentId] ?? 0,
           horizonVisible: scenery.horizonProfiles[index]?.visible ?? false,
+          horizonChildCount: scenery.horizonProfiles[index]?.children?.length ?? 0,
+          themeIndex: game.track.theme,
           terrainVisible: game.track.segments.some(segment => segment.terrain?.visible),
           compositionVisible: environmentId === 'desert'
             ? scenery.desertComposition.group.visible
