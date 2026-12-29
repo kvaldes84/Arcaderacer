@@ -99,8 +99,9 @@ const segmentDeltaX = nextSegmentX - firstSegmentX;
 const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
 assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) < 1e-3,
   'the ocean remains aligned to its fixed world heading rather than following the turning road');
+const oceanSegmentIndex = Math.floor((350 - anchor.station) / 60);
 for (let segment = 0; segment < 80; segment++) {
-  const worldStation = anchor.station - 600 + segment * 60;
+  const worldStation = anchor.station + (oceanSegmentIndex + segment - 10) * 60;
   const roadPoint = road(worldStation);
   const previousPoint = road(worldStation - 3);
   const nextPoint = road(worldStation + 3);
