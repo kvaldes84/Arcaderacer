@@ -193,7 +193,8 @@ export class RoadRouteSession {
       transitionDistance: this.config.transitionDistance,
       experienceProfiles: this.experienceProfiles,
       experienceProfileAt: (environmentIndex, segmentIndex) => this.getExperienceProfileAtSegment(environmentIndex, segmentIndex),
-      routeIntentAt: station => this.getRoadRouteIntentAt(station),
+      routeIntentAt: this.config.environmentSchedule.length > 1
+        ? station => this.getRoadRouteIntentAt(station) : null,
       maxRetainedSamples: this.config.maxRetainedSamples,
       maxRetainedPatterns: this.config.maxRetainedPatterns
     });
