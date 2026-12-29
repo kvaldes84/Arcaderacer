@@ -2,6 +2,7 @@ import { RoadPatternEngine } from '../road/RoadPatternEngine.js';
 import { ROAD_ENVIRONMENT_ORDER, ROAD_PATTERN_ENVIRONMENT_BLEND, ROAD_PATTERN_ENVIRONMENT_SPAN, ROAD_PATTERN_STEP } from '../road/RoadPatternCatalog.js';
 import { ROAD_ENVIRONMENT_EXPERIENCES } from '../road/RoadExperienceCatalog.js';
 import { buildRoadFrameTable } from './RoadFrameTable.js';
+import { RoadRelativeFieldSampler } from './RoadRelativeFieldSampler.js';
 import { RoadCrossSectionProfile, createFlatRoadCrossSectionProfile } from './RoadCrossSectionProfile.js';
 
 const ENVIRONMENT_INDEX = new Map(ROAD_ENVIRONMENT_ORDER.map((id, index) => [id, index]));
@@ -135,6 +136,7 @@ function normalizeConfig(config) {
     maxRetainedSamples,
     maxRetainedPatterns,
     transitionDistance,
+    terrainFieldOptions: Object.freeze({ ...(config.terrainFieldOptions || {}) }),
     crossSectionProfile
   });
 }
@@ -145,6 +147,10 @@ export class RoadRouteSession {
     this.seed = this.config.seed;
     this.disposed = false;
     this.frameTable = null;
+    this.terrainFieldSampler = new RoadRelativeFieldSampler({
+      seed: this.config.seed,
+      ...this.config.terrainFieldOptions
+    });
     this.frameScratch = {};
     this.positionScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
     const firstEnvironment = this.config.environmentSchedule[0].environmentId;
@@ -194,6 +200,50 @@ export class RoadRouteSession {
 
   getEnvironmentAt(station) {
     return ENVIRONMENT_INDEX.get(this.getEnvironmentIdAt(station));
+  }
+
+  getEnvironmentBlendAt(station, out = {}) {
+    this.assertActive();
+    if (!Number.isFinite(station)) throw new TypeError('Environment blend lookup requires a finite station.');
+    const normalizedStation = Math.max(0, station);
+    if (!this.config.repeatEnvironmentSchedule) {
+      const index = ENVIRONMENT_INDEX.get(this.config.environmentSchedule[0].environmentId);
+      out.fromEnvironmentIndex = index;
+      out.toEnvironmentIndex = index;
+      out.blend = 0;
+      return out;
+    }
+    const span = this.config.environmentSchedule[0].endStation -
+      this.config.environmentSchedule[0].startStation;
+    const boundaryIndex = Math.round(normalizedStation / span);
+    const delta = normalizedStation - boundaryIndex * span;
+    if (this.config.transitionDistance > 0 && boundaryIndex > 0 &&
+        Math.abs(delta) <= this.config.transitionDistance) {
+      const t = clamp((delta + this.config.transitionDistance) /
+        (2 * this.config.transitionDistance));
+      out.fromEnvironmentIndex = (boundaryIndex - 1) % ROAD_ENVIRONMENT_ORDER.length;
+      out.toEnvironmentIndex = boundaryIndex % ROAD_ENVIRONMENT_ORDER.length;
+      out.blend = t * t * (3 - 2 * t);
+      return out;
+    }
+    const index = Math.floor(normalizedStation / span) % ROAD_ENVIRONMENT_ORDER.length;
+    out.fromEnvironmentIndex = index;
+    out.toEnvironmentIndex = index;
+    out.blend = 0;
+    return out;
+  }
+
+  sampleTerrainField(station, lateral, out = {}) {
+    this.assertActive();
+    const blend = this.getEnvironmentBlendAt(station, this.frameScratch);
+    return this.terrainFieldSampler.sampleBlend(
+      Math.max(0, station),
+      lateral,
+      blend.fromEnvironmentIndex,
+      blend.toEnvironmentIndex,
+      blend.blend,
+      out
+    );
   }
 
   ensureRange(startStation, endStation) {
@@ -362,6 +412,7 @@ export class RoadRouteSession {
     if (this.disposed) return;
     this.disposed = true;
     this.frameTable = null;
+    this.terrainFieldSampler = null;
     this.engine = null;
     this.frameScratch = null;
     this.positionScratch = null;
