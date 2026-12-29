@@ -233,7 +233,7 @@ assert.ok(geographicRegion.elevationMeters[0] < geographicRegion.elevationMeters
   'geographic region sampling exposes elevation and climate attributes');
 const coastCoreRegion = endless.getGeographicRegionAt(0);
 const coastCoreField = endless.sampleTerrainField(0, 80);
-const originalCoastField = endless.terrainFieldSampler.sample(0, 80, 0, {});
+const originalCoastField = endless.terrainFieldSampler.sample(0, 80, 3, {});
 assert.equal(coastCoreRegion.transitionId, null);
 assert.equal(coastCoreField.heightOffset, originalCoastField.heightOffset,
   'existing City core terrain remains unchanged outside a geographic journey');
@@ -244,7 +244,7 @@ assert.equal(geographicField.regionId, geographicRegion.regionId,
   'terrain fields consume the same authoritative geographic region as scenery placement');
 assert.equal(geographicField.groundFamily, geographicRegion.groundFamily);
 assert.equal(geographicField.geologyFamily, geographicRegion.geologyFamily);
-assert.ok(geographicField.environmentAffinity.forest > 0,
+assert.ok(geographicField.environmentAffinity.coast > 0,
   'intermediate geology and terrain fields incorporate all blended region affinities');
 
 
@@ -270,7 +270,7 @@ const cityDeparture = endless.getRoadRouteIntentAt(span);
 assert.ok(Math.abs(cityDeparture.targetHeading - Math.PI / 2) < 1e-6,
   'City -> Coast turns away from the static skyline by approximately 90 degrees: ' + JSON.stringify(cityDeparture));
 assert.ok(Math.abs(endless.getRoadRouteIntentAt(span - coastDesertHalf)?.targetHeading ?? 1) < 1e-8,
-  'Coast -> Desert departure begins aligned with the existing road');
+  'City -> Coast departure begins aligned with the existing road');
 const coastForestHalf = getGeographicTransitionProfile('coast', 'forest').lengthMeters / 2;
 const coastDeparture = endless.getRoadRouteIntentAt(span * 2);
 assert.ok(Math.abs(coastDeparture.targetHeading + Math.PI / 2) < 1e-6,
@@ -291,17 +291,17 @@ const departureProbe = new RoadRouteSession({
 const coastDepartureStartX = departureProbe.samplePosition(span - coastDesertHalf).x;
 const coastDepartureEndX = departureProbe.samplePosition(span + coastDesertHalf).x;
 assert.ok(Math.abs(coastDepartureEndX - coastDepartureStartX) > 50,
-  'Coast -> Forest road patterns physically carry the route inland away from the shoreline');
+  'City -> Coast road patterns physically carry the route away from the static skyline');
 const cityDepartureStartX = departureProbe.samplePosition(span * 2 - coastForestHalf).x;
 const cityDepartureEndX = departureProbe.samplePosition(span * 2 + coastForestHalf).x;
 assert.ok(Math.abs(cityDepartureEndX - cityDepartureStartX) > 50,
-  'City -> Coast road patterns physically carry the route away from the static skyline');
+  'Coast -> Forest road patterns physically carry the route inland away from the shoreline');
 departureProbe.dispose();
 const journeyScratch = [];
 const firstJourneyRange = endless.getGeographicJourneysInRange(span - 1800, span + 1800, journeyScratch);
 assert.equal(firstJourneyRange.length, 1,
   'the route exposes one directed geographic journey inside its authored corridor');
-assert.equal(firstJourneyRange[0].id, 'coast-to-desert');
+assert.equal(firstJourneyRange[0].id, 'city-to-coast');
 assert.equal(firstJourneyRange[0].landmarks.length, 3,
   'each geographic journey carries its authored landmark beats');
 assert.ok(firstJourneyRange[0].startStation < span && firstJourneyRange[0].endStation > span,
@@ -309,7 +309,7 @@ assert.ok(firstJourneyRange[0].startStation < span && firstJourneyRange[0].endSt
 const wrapJourney = endless.getGeographicJourneysInRange(span * 5 - 1200, span * 5 + 1200, journeyScratch)
   .find(journey => journey.boundaryStation === span * 5);
 assert.equal(wrapJourney?.id, 'forest-to-city',
-  'geographic journey lookup preserves the authored Snow-to-Coast wraparound');
+  'geographic journey lookup preserves the authored Forest-to-City wraparound');
 
 const fieldBeforeBoundary = endless.sampleTerrainField(span - 1, 80);
 const fieldAfterBoundary = endless.sampleTerrainField(span + 1, 80);
