@@ -58,6 +58,7 @@ export class RoadPatternEngine {
     environmentSpan = ROAD_PATTERN_ENVIRONMENT_SPAN,
     transitionDistance = ROAD_PATTERN_ENVIRONMENT_BLEND,
     experienceProfiles = {},
+    routeIntentAt = null,
     maxRetainedSamples = 8192,
     maxRetainedPatterns = 256
   } = {}) {
@@ -65,10 +66,14 @@ export class RoadPatternEngine {
     if (environmentAt !== null && typeof environmentAt !== 'function') {
       throw new TypeError('environmentAt must be a function when supplied.');
     }
+    if (routeIntentAt !== null && typeof routeIntentAt !== 'function') {
+      throw new TypeError('routeIntentAt must be a function when supplied.');
+    }
     this.seed = seed >>> 0;
     this.random = createRng(this.seed);
     this.fixedEnvironmentIndex = environmentIndex(fixedEnvironmentIndex);
     this.environmentAt = environmentAt;
+    this.routeIntentAt = routeIntentAt;
     this.environmentSpan = Math.max(1, environmentSpan);
     this.transitionDistance = Math.max(0, transitionDistance);
     if (!experienceProfiles || typeof experienceProfiles !== 'object' || Array.isArray(experienceProfiles)) {
@@ -192,8 +197,13 @@ export class RoadPatternEngine {
       patternCount: this.sequence.length, patternCapacity: this.maxRetainedPatterns };
   }
 
-  chooseDirection(definition) {
+  chooseDirection(definition, distance) {
     if (!definition.directional) return 0;
+    const routeIntent = this.routeIntentAt?.(distance);
+    if (Number.isFinite(routeIntent?.targetHeading)) {
+      const headingError = routeIntent.targetHeading - this.getSample('heading', this.count - 1);
+      if (Math.abs(headingError) > 0.004) return Math.sign(headingError);
+    }
     const headingBias = clamp(this.getSample('heading', this.count - 1) / ROAD_PATTERN_MAX_HEADING, -1, 1);
     const positiveChance = clamp(0.5 - headingBias * 0.32, 0.16, 0.84);
     return this.random() < positiveChance ? 1 : -1;
@@ -217,7 +227,7 @@ export class RoadPatternEngine {
       const maximumSteps = Math.floor(maximum / ROAD_PATTERN_STEP);
       const steps = minimumSteps + Math.floor(this.random() * (maximumSteps - minimumSteps + 1));
       const length = steps * ROAD_PATTERN_STEP;
-      const direction = this.chooseDirection(definition);
+      const direction = this.chooseDirection(definition, startDistance);
       const headingRange = profileDisplacementRange(
         definition.curve, length, definition.maxCurvature * direction
       );
