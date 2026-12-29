@@ -234,36 +234,79 @@ export class RoadRouteSession {
     return ENVIRONMENT_INDEX.get(this.getEnvironmentIdAt(station));
   }
 
+  getRouteHeadingTargetForProfile(profile) {
+    if (!profile?.routeIntent?.roadDeparture) return null;
+    const initialEnvironment = this.config.environmentSchedule[0].environmentId;
+    if (profile.id === 'city-to-coast') {
+      return initialEnvironment === 'coast' ? 0 : Math.PI / 2;
+    }
+    if (profile.id === 'coast-to-forest') {
+      return initialEnvironment === 'coast' ? -Math.PI / 2 : 0;
+    }
+    return profile.routeIntent.roadDeparture.peakHeadingRadians;
+  }
+
+  getLastRouteHeadingTarget(boundaryIndex) {
+    const schedule = this.config.environmentSchedule;
+    const repeat = this.config.repeatEnvironmentSchedule;
+    const minimumBoundary = repeat
+      ? Math.max(1, boundaryIndex - schedule.length)
+      : 1;
+    for (let index = boundaryIndex; index >= minimumBoundary; index--) {
+      const fromEntry = schedule[(index - 1) % schedule.length];
+      const toEntry = schedule[index % schedule.length];
+      const profile = getGeographicTransitionProfile(fromEntry.environmentId, toEntry.environmentId);
+      const target = this.getRouteHeadingTargetForProfile(profile);
+      if (target !== null) return { targetHeading: target, transitionId: profile.id };
+    }
+    return null;
+  }
+
   getRoadRouteIntentAt(station, out = {}) {
     this.assertActive();
     const blend = this.getEnvironmentBlendAt(station, {});
-    const fromId = ROAD_ENVIRONMENT_ORDER[blend.fromEnvironmentIndex];
-    const toId = ROAD_ENVIRONMENT_ORDER[blend.toEnvironmentIndex];
-    const profile = fromId === toId ? null : getGeographicTransitionProfile(fromId, toId);
-    const departure = profile?.routeIntent?.roadDeparture;
-    if (!departure) return null;
-    const progress = clamp(blend.progress ?? blend.blend);
-    const peakProgress = departure.peakProgress;
-    const initialEnvironment = this.config.environmentSchedule[0].environmentId;
-    let peakHeading = departure.peakHeadingRadians;
-    if (profile.id === 'city-to-coast') {
-      peakHeading = initialEnvironment === 'coast' ? 0 : Math.PI / 2;
-    } else if (profile.id === 'coast-to-forest') {
-      peakHeading = initialEnvironment === 'coast' ? -Math.PI / 2 : 0;
+    const schedule = this.config.environmentSchedule;
+    const span = schedule[0].endStation - schedule[0].startStation;
+    const inTransition = Number.isFinite(blend.boundaryStation) && blend.transitionId;
+    if (inTransition) {
+      const profile = getGeographicTransitionProfile(
+        ROAD_ENVIRONMENT_ORDER[blend.fromEnvironmentIndex],
+        ROAD_ENVIRONMENT_ORDER[blend.toEnvironmentIndex]
+      );
+      const targetHeading = this.getRouteHeadingTargetForProfile(profile);
+      if (targetHeading !== null) {
+        const boundaryIndex = Math.max(1, Math.round(blend.boundaryStation / span));
+        const previous = this.getLastRouteHeadingTarget(boundaryIndex - 1);
+        const previousHeading = previous?.targetHeading ?? 0;
+        const progress = clamp(blend.progress ?? blend.blend);
+        const peakProgress = profile.routeIntent.roadDeparture.peakProgress;
+        const t = clamp(progress / Math.max(1e-6, peakProgress));
+        const weight = progress <= peakProgress ? t * t * (3 - 2 * t) : 1;
+        out.targetHeading = previousHeading + (targetHeading - previousHeading) * weight;
+        out.transitionId = profile.id;
+        out.progress = progress;
+        return out;
+      }
+      const boundaryIndex = Math.max(1, Math.round(blend.boundaryStation / span));
+      const previous = this.getLastRouteHeadingTarget(boundaryIndex - 1);
+      if (previous) {
+        out.targetHeading = previous.targetHeading;
+        out.transitionId = previous.transitionId;
+        out.progress = 1;
+        return out;
+      }
+      return null;
     }
-    let weight;
-    if (progress <= peakProgress) {
-      const t = clamp(progress / Math.max(1e-6, peakProgress));
-      weight = t * t * (3 - 2 * t);
-    } else {
-      // A completed geographic turn changes the route's global heading.
-      // Hold that heading until the next authored turn instead of steering
-      // back toward the original direction at the end of the transition.
-      weight = 1;
-    }
-    out.targetHeading = peakHeading * weight;
-    out.transitionId = profile.id;
-    out.progress = progress;
+
+    const lastBoundaryIndex = this.config.repeatEnvironmentSchedule
+      ? Math.floor(Math.max(0, station) / span)
+      : schedule.reduce((latest, entry, index) =>
+        index > 0 && entry.startStation <= station ? index : latest, 0);
+    const previous = this.getLastRouteHeadingTarget(lastBoundaryIndex);
+    if (!previous) return null;
+    out.targetHeading = previous.targetHeading;
+    out.transitionId = previous.transitionId;
+    out.progress = 1;
     return out;
   }
 
