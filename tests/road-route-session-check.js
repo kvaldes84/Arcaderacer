@@ -50,6 +50,32 @@ const cupConfig = {
   crossSectionProfile: getRoadCrossSectionProfile()
 };
 
+const terrainBoundarySession = new RoadRouteSession({
+  mode: 'ENDLESS',
+  seed: 0xF1A7,
+  environmentSchedule: ['city', 'coast', 'forest', 'snow', 'forest'].map((environmentId, index) => ({
+    startStation: index * 4828,
+    endStation: (index + 1) * 4828,
+    environmentId
+  })),
+  repeatEnvironmentSchedule: true,
+  transitionDistance: 1207,
+  activeBehindMeters: 600,
+  activeAheadMeters: 3600,
+  frameOverlapMeters: 64,
+  maxRetainedSamples: 8192,
+  crossSectionProfile: getRoadCrossSectionProfile()
+});
+const startTerrain = terrainBoundarySession.sampleTerrainField(0, 120);
+const transitionTerrain = terrainBoundarySession.sampleTerrainField(4828, 120);
+assert.equal(startTerrain.heightOffset, 0,
+  'the route start begins with flat road-relative terrain');
+assert.equal(transitionTerrain.heightOffset, 0,
+  'every environment transition boundary has zero terrain height offset');
+assert.equal(transitionTerrain.terrainBoundaryEnvelope, 0,
+  'terrain relief tapers smoothly to zero at the transition boundary');
+terrainBoundarySession.dispose();
+
 const first = new RoadRouteSession(cupConfig);
 const repeat = new RoadRouteSession(cupConfig);
 assert.equal(first.seed, cupConfig.seed >>> 0, 'route sessions expose their normalized deterministic seed');
