@@ -87,21 +87,28 @@ assert.ok(scenery.coastline.waterMaterial.isMeshStandardMaterial,
   'ocean uses the standard material path for reliable rendering');
 assert.ok(scenery.coastline.cliff.isMesh, 'coastal high ground has a dedicated cliff-face mesh');
 const oceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-const assertOceanBelowRoad = positions => {
-  for (let i = 0; i < positions.count; i++) {
-    const roadPoint = scenery.getRoadPoint(positions.getZ(i));
-    assert.ok(positions.getY(i) <= roadPoint.y - 0.2,
-      'ocean water remains below the local road elevation across hills');
+const assertOceanBelowRoad = (positions, distance) => {
+  const segmentIndex = Math.floor(distance / 60);
+  for (let segment = 0; segment < 80; segment++) {
+    for (let row = 0; row <= 12; row++) {
+      const worldZ = (segmentIndex + segment - 10) * 60 + 60 - row * 5;
+      const roadY = scenery.getRoadPoint(worldZ).y;
+      for (let column = 0; column <= 12; column++) {
+        const vertex = segment * 169 + row * 13 + column;
+        assert.ok(positions.getY(vertex) <= roadY - 0.2,
+          'ocean water remains below the local road elevation across hills');
+      }
+    }
   }
 };
-assertOceanBelowRoad(oceanPositions);
+assertOceanBelowRoad(oceanPositions, 0);
 const sampledRoadHeights = [];
 for (let z = -500; z <= 3000; z += 100) sampledRoadHeights.push(scenery.getRoadPoint(z).y);
 assert.ok(Math.min(...sampledRoadHeights) < -1.5 && Math.max(...sampledRoadHeights) > 1.5,
   'the test road contains both rising and falling hills beneath the coast scene');
 scenery.update(60, 0);
 const rebuiltOceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-assertOceanBelowRoad(rebuiltOceanPositions);
+assertOceanBelowRoad(rebuiltOceanPositions, 60);
 const beachPositions = scenery.coastline.beach.geometry.attributes.position;
 assert.ok(beachPositions.count > 4000,
   'beach geometry has enough subdivisions to form a continuous shore');
