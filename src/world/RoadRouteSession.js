@@ -80,9 +80,6 @@ function normalizeConfig(config) {
   if (!Number.isFinite(config.seed)) throw new TypeError('Road route session seed must be finite.');
   const repeatEnvironmentSchedule = config.repeatEnvironmentSchedule === true;
   const cycleLength = validateSchedule(config.environmentSchedule, repeatEnvironmentSchedule);
-  if (config.environmentSchedule.length > 1 && !repeatEnvironmentSchedule) {
-    throw new RangeError('Multi-environment route schedules must repeat as an explicit environment cycle.');
-  }
   if (repeatEnvironmentSchedule && config.environmentSchedule.length !== ROAD_ENVIRONMENT_ORDER.length) {
     throw new RangeError('Repeating environment schedules must include all five canonical environments.');
   }
