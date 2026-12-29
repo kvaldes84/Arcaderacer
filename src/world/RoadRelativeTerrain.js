@@ -7,6 +7,9 @@ const TERRAIN_COLUMNS = Object.freeze([
   115.2, 147.2, 187.2, 237.2, 287.2
 ]);
 const TERRAIN_REACH = TERRAIN_COLUMNS[TERRAIN_COLUMNS.length - 1];
+const COAST_BEACH_WIDTH = 48;
+const COAST_SEA_LEVEL = 0;
+const COAST_CLIFF_THRESHOLD = 1.5;
 const ENVIRONMENT_COLORS = Object.freeze(Object.fromEntries(
   ROAD_ENVIRONMENT_ORDER.map(id => {
     const profile = ROAD_RELATIVE_TERRAIN_PROFILES[id];
@@ -29,8 +32,8 @@ function colorForField(field, side, edgeBlend, fromColor, toColor, mixedColor) {
   const toId = ROAD_ENVIRONMENT_ORDER[field.toEnvironmentIndex];
   const fromPalette = ENVIRONMENT_COLORS[fromId];
   const toPalette = ENVIRONMENT_COLORS[toId];
-  const fromOuter = side < 0 && fromId === 'coast' ? fromPalette.water : fromPalette.outer;
-  const toOuter = side < 0 && toId === 'coast' ? toPalette.water : toPalette.outer;
+  const fromOuter = fromPalette.outer;
+  const toOuter = toPalette.outer;
   fromColor.copy(fromPalette.inner).lerp(fromOuter, edgeBlend);
   toColor.copy(toPalette.inner).lerp(toOuter, edgeBlend);
   mixedColor.copy(fromColor).lerp(toColor, field.blend);
@@ -39,6 +42,39 @@ function colorForField(field, side, edgeBlend, fromColor, toColor, mixedColor) {
   mixedColor.g = clamp(mixedColor.g + shade);
   mixedColor.b = clamp(mixedColor.b + shade);
   return mixedColor;
+}
+
+export function sampleRoadRelativeGroundPosition(routeSession, station, lateral, out = {}) {
+  if (!routeSession || typeof routeSession.sampleRoadSurface !== 'function' ||
+      typeof routeSession.sampleTerrainField !== 'function' ||
+      !Number.isFinite(station) || !Number.isFinite(lateral)) {
+    throw new TypeError('Road-relative ground sampling requires a live route session and finite coordinates.');
+  }
+  const surface = routeSession.sampleRoadSurface(station, lateral, out);
+  const field = routeSession.sampleTerrainField(station, lateral, {});
+  const distanceFromRoad = Math.max(0, Math.abs(lateral) - routeSession.terrainFieldSampler.roadEdge);
+  const coastWeight = field.fromEnvironmentIndex === 0 && field.toEnvironmentIndex === 0
+    ? 1
+    : field.fromEnvironmentIndex === 0 ? 1 - field.blend
+      : field.toEnvironmentIndex === 0 ? field.blend : 0;
+  const terrainY = surface.y + surface.upY * field.heightOffset;
+  let targetY = terrainY;
+  if (lateral < 0 && coastWeight > 0) {
+    const beachT = clamp(distanceFromRoad / COAST_BEACH_WIDTH);
+    const beachY = surface.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
+      ? COAST_SEA_LEVEL + 0.015
+      : surface.y + (COAST_SEA_LEVEL - surface.y) * beachT + 0.015;
+    targetY = terrainY + (beachY - terrainY) * coastWeight;
+  }
+  const verticalOffset = Math.abs(surface.upY) > 1e-4
+    ? (targetY - surface.y) / surface.upY
+    : field.heightOffset;
+  surface.x += surface.upX * verticalOffset;
+  surface.y += surface.upY * verticalOffset;
+  surface.z += surface.upZ * verticalOffset;
+  surface.groundHeight = surface.y;
+  surface.terrainField = field;
+  return surface;
 }
 
 export function createRoadRelativeTerrainGeometry({
@@ -66,7 +102,6 @@ export function createRoadRelativeTerrainGeometry({
   const colors = new Float32Array(verticesPerSide * 2 * 3);
   const fullIndices = new Uint32Array((rows + 2) * (columns - 1) * 6 * 2);
   const visibleIndices = new Uint32Array(rows * (columns - 1) * 6 * 2);
-  const fieldScratch = {};
   const surfaceScratch = {};
   const fromColor = new THREE.Color();
   const toColor = new THREE.Color();
@@ -82,11 +117,11 @@ export function createRoadRelativeTerrainGeometry({
       for (let column = 0; column < columns; column++) {
         const offset = TERRAIN_COLUMNS[column];
         const lateral = side * (roadEdge + offset);
-        const field = routeSession.sampleTerrainField(station, lateral, fieldScratch);
-        const surface = routeSession.sampleRoadSurface(station, lateral, surfaceScratch);
-        const worldX = surface.x + surface.normalX * field.heightOffset;
-        const worldY = surface.y + surface.normalY * field.heightOffset;
-        const worldZ = surface.z + surface.normalZ * field.heightOffset;
+        const surface = sampleRoadRelativeGroundPosition(routeSession, station, lateral, surfaceScratch);
+        const field = surface.terrainField;
+        const worldX = surface.x;
+        const worldY = surface.y;
+        const worldZ = surface.z;
         const vertexIndex = vertexOffset + row * columns + column;
         positions.set([
           worldX - centerX,
