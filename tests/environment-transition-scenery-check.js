@@ -19,6 +19,10 @@ const road = (z, lateral = 0, target = null) => {
   return point;
 };
 const makeJourneySession = (fromIndex, toIndex) => ({
+  config: { environmentSchedule: [
+    { startStation: 0, endStation: 400, environmentId: ENVIRONMENT_IDS[fromIndex] },
+    { startStation: 400, endStation: 800, environmentId: ENVIRONMENT_IDS[toIndex] }
+  ] },
   terrainFieldSampler: { roadEdge: 10 },
   getGeographicJourneysInRange(start, end, out = []) { out.length = 0; return out; },
   sampleRoadSurface(station, lateral, out = {}) {
@@ -76,7 +80,18 @@ assert.equal(coastHorizonMaterial.opacity, coastHorizonOpacity, 'horizon materia
 assert.equal(coastPropMaterial.transparent, coastTransparent, 'journeys do not change transparency state');
 assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'journeys do not disable depth writing');
 scenery.update(350, 1, 1 / 60);
+assert.ok(scenery.coastline.worldAnchor,
+  'the Coast ocean captures a world-space anchor from the Coast route segment');
 const oceanPositions = scenery.coastline.ocean.geometry.getAttribute('position');
+const anchor = scenery.coastline.worldAnchor;
+const firstSegmentX = oceanPositions.getX(0);
+const firstSegmentZ = oceanPositions.getZ(0);
+const nextSegmentX = oceanPositions.getX(169);
+const nextSegmentZ = oceanPositions.getZ(169);
+const segmentDeltaX = nextSegmentX - firstSegmentX;
+const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
+assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) < 1e-5,
+  'the ocean remains aligned to its fixed world heading rather than following the turning road');
 for (let segment = 0; segment < 64; segment++) {
   const worldZ = -240 + segment * 60;
   const roadPoint = road(worldZ);
