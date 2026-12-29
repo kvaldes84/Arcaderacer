@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { ChaseCamera } from '../src/camera.js';
 import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
 import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
 
@@ -15,6 +17,8 @@ const cupConfig = {
 
 const first = new RoadRouteSession(cupConfig);
 const repeat = new RoadRouteSession(cupConfig);
+assert.equal(first.seed, cupConfig.seed >>> 0, 'route sessions expose their normalized deterministic seed');
+assert.equal(first.getSequence()[0]?.id, 'straight', 'route session preserves the designed opening road pattern');
 first.ensureRange(0, 1800);
 repeat.ensureRange(0, 1800);
 
@@ -49,6 +53,17 @@ assert.equal(first.getEnvironmentIdAt(900), 'forest',
   'Cup session retains its fixed environment identity');
 assert.equal(first.getPatternAt(900).id, repeat.getPatternAt(900).id,
   'pattern metadata remains deterministic');
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 2000);
+const chase = new ChaseCamera(camera);
+chase.setRouteSession(first);
+assert.equal(chase.isForestMountainExperienceActive(900), true,
+  'chase camera reads the active environment profile from its injected route session');
+chase.update(1 / 60, 900, 0, 0, 20);
+assert.ok([camera.position.x, camera.position.y, camera.position.z].every(Number.isFinite),
+  'chase camera samples finite positions through the injected rolling frame window');
+chase.setRouteSession(null);
+
 
 const endlessSchedule = ROAD_ENVIRONMENT_ORDER.map((environmentId, index) => ({
   startStation: index * 4828.032,
