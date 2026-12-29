@@ -542,3 +542,16 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Inspected the rendered snapshots: Cup's Snow heat shows the new mountain/terrain profile; Endless Coast retains its beach/ocean-side composition; Bump & Jump continues to render its separate forest terrain and road path.
 - No obvious terrain mesh gaps or missing environment surfaces were visible in these stills.
 - Still not claimed: subjective road rhythm/handling quality, long-session visual stability, real-device performance or full human gameplay acceptance. Screenshots are visual diagnostics, not a replacement for hands-on playtesting.
+
+## Issue-driven battle test and environment repair — 2026-12-29
+
+- Restored the approved Endless six-segment cycle: City → Coast → Desert → Forest uphill → Snow → Forest downhill → repeat. Each segment remains three miles; runs may begin at any segment. Updated route, landmark and browser fixtures to validate all six segments and both directional Forest profiles.
+- Coast route alignment now anchors the ocean plane to the road frame at the Coast handoff. Browser route checks exercise all six geographic transitions, including the City-to-Coast heading change, road-tile continuity, horizon alignment and world-anchored landmark lifecycle.
+- Scenery pools now seed at the configured draw horizon (CONFIG.ROAD.FOG_FAR) rather than beside the player. Cup and Endless generate an additional draw-horizon margin in the forward frame window; pool recycling remains bounded by that window. This applies consistently to generic props, City blocks, Forest trees/mist, Desert objects and Snow banks/lakes.
+- Removed the legacy global road-alignment refresh from route-session scenery. Route-mode objects are anchored to immutable route stations and realigned when generated or recycled; the old global refresh could sample recycled stations outside the rolling frame window during environment changes.
+- Corrected Coast terrain coloring so the ocean-facing side retains sand while the inland side remains grassy beside the road.
+- Coast water height now uses the local lateral road-surface elevation and sampled grade. It remains at or below the sea datum when safe and is lowered dynamically when required to maintain clearance below the road surface; no fixed world-height adjustment is used.
+- Corrected same-environment scenery resets so a new Bump & Jump session rebuilds its selected environment rather than retaining stale City/prop state.
+- Expanded browser QA to verify authored sky/horizon content and theme selection for Desert, Forest and Snow; Cup heat completion → actual Next Heat button → next heat; Bump & Jump City building instances; and Bump & Jump → Endless/Cup mode switching.
+- Source validation and the full game/app regression suite passed. Playwright Chromium browser smoke passed on commit a8f353261e0069080e5b66c4f3412bcf5d965c76 (workflow run 52555035928), including the six-transition route audit, Cup Next Heat interaction and cross-mode checks. CI uploaded refreshed Cup, Endless and Bump & Jump screenshots.
+- PR #206 remains draft/open and unmerged. No GitHub Pages production deployment or Cloudflare leaderboard change was made. Human live-preview acceptance remains outstanding.
