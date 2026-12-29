@@ -682,8 +682,8 @@ try {
       assert.ok(environmentProbe.coastOceanWidth >= visibilityHorizon * 2,
         'the Coast ocean must extend at least twice the configured visibility horizon laterally: ' +
           environmentProbe.coastOceanWidth);
-      assert.ok(environmentProbe.coastOceanAheadMeters >= visibilityHorizon,
-        'the Coast ocean must extend beyond the configured visibility horizon ahead of the player: ' +
+      assert.ok(environmentProbe.coastOceanAheadMeters >= visibilityHorizon * 2,
+        'the Coast ocean must extend at least two configured visibility horizons ahead of the player: ' +
           environmentProbe.coastOceanAheadMeters);
     }
     verifiedEnvironments.add(entry.environmentId);
