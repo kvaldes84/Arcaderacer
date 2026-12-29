@@ -96,7 +96,8 @@ const assertOceanBelowRoad = (positions, distance) => {
       for (let column = 0; column <= 12; column++) {
         const vertex = segment * 169 + row * 13 + column;
         assert.ok(positions.getY(vertex) <= roadY - 0.2,
-          'ocean water remains below the local road elevation across hills');
+          'ocean water remains below the local road elevation across hills: ' +
+            JSON.stringify({ segment, row, column, worldZ, waterY: positions.getY(vertex), roadY }));
       }
     }
   }
