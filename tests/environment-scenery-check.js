@@ -103,6 +103,10 @@ const assertOceanBelowRoad = (positions, distance) => {
   }
 };
 assertOceanBelowRoad(oceanPositions, 0);
+assert.ok(scenery.getCoastWaterElevation(1.5, 100) <= 1.3,
+  'Coast water remains below the raised lateral road edge');
+assert.ok(scenery.getCoastWaterElevation(-1.5, 100) <= -1.7,
+  'Coast water remains below the lowered lateral road edge');
 const sampledRoadHeights = [];
 for (let z = -500; z <= 3000; z += 100) sampledRoadHeights.push(scenery.getRoadPoint(z).y);
 assert.ok(Math.min(...sampledRoadHeights) < -1.5 && Math.max(...sampledRoadHeights) > 1.5,
