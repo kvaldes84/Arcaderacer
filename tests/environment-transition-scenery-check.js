@@ -57,7 +57,14 @@ const coastTransparent = coastPropMaterial.transparent;
 const coastDepthWrite = coastPropMaterial.depthWrite;
 
 scenery.setRouteSession(makeJourneySession(0, 1));
+scenery.reset(0, 0);
+const propStationsBeforeHandoff = scenery.props.map(prop => prop.z);
+const propEnvironmentsBeforeHandoff = scenery.props.map(prop => prop.activeEnvironmentIndex);
 scenery.setGeographicTransition(0, 1, 0.5, 250);
+assert.deepEqual(scenery.props.map(prop => prop.z), propStationsBeforeHandoff,
+  'geographic handoffs do not reposition props that have not passed behind the camera');
+assert.deepEqual(scenery.props.map(prop => prop.activeEnvironmentIndex), propEnvironmentsBeforeHandoff,
+  'geographic handoffs do not replace visible prop identities in place');
 assert.equal(scenery.activeIndex, 1, 'destination environment owns procedural recycling during the journey');
 assert.equal(scenery.environments[0].group.visible, true, 'environment pools remain resident rather than being swapped as cards');
 assert.equal(scenery.environments[1].group.visible, true, 'destination environment pool remains resident');
