@@ -812,7 +812,7 @@ export class EnvironmentScenery {
     return geometry;
   }
 
-  buildCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt) {
+  buildCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt, roadEdgeLateral = null) {
     const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
     template.rotateX(-Math.PI / 2);
     const templatePositions = template.getAttribute('position');
@@ -833,9 +833,9 @@ export class EnvironmentScenery {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
         const worldZ = centerZ + templatePositions.getZ(vertex);
         const point = this.getRoadSurfacePoint(worldZ);
-        const oceanSideRoad = this.getRoadSurfacePoint(
-          worldZ, -CONFIG.ROAD.HALF_WIDTH
-        );
+        const oceanSideRoad = roadEdgeLateral === null
+          ? point
+          : this.getRoadSurfacePoint(worldZ, roadEdgeLateral);
         const previous = this.getRoadSurfacePoint(worldZ - 3);
         const next = this.getRoadSurfacePoint(worldZ + 3);
         const yaw = Math.atan2(next.x - previous.x, 6);
@@ -955,7 +955,8 @@ export class EnvironmentScenery {
       coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
       coast.ocean.geometry = this.buildCoastSurfaceGeometry(
         distance, shoreOffset + beachWidth, 180, 12, 12,
-        (roadY, lateralT, station, oceanEdgeRoadY = roadY) => this.getCoastWaterElevation(oceanEdgeRoadY, station)
+        (roadY, lateralT, station, oceanEdgeRoadY = roadY) => this.getCoastWaterElevation(oceanEdgeRoadY, station),
+        -CONFIG.ROAD.HALF_WIDTH
       );
       oldCliff.dispose();
     }
