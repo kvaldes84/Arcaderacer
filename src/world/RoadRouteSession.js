@@ -1,8 +1,8 @@
 import { RoadPatternEngine } from '../road/RoadPatternEngine.js';
-import { ROAD_ENVIRONMENT_ORDER, ROAD_PATTERN_ENVIRONMENT_BLEND, ROAD_PATTERN_ENVIRONMENT_SPAN } from '../road/RoadPatternCatalog.js';
+import { ROAD_ENVIRONMENT_ORDER, ROAD_PATTERN_ENVIRONMENT_BLEND, ROAD_PATTERN_ENVIRONMENT_SPAN, ROAD_PATTERN_STEP } from '../road/RoadPatternCatalog.js';
 import { ROAD_ENVIRONMENT_EXPERIENCES } from '../road/RoadExperienceCatalog.js';
 import { buildRoadFrameTable } from './RoadFrameTable.js';
-import { createFlatRoadCrossSectionProfile } from './RoadCrossSectionProfile.js';
+import { RoadCrossSectionProfile, createFlatRoadCrossSectionProfile } from './RoadCrossSectionProfile.js';
 
 const ENVIRONMENT_INDEX = new Map(ROAD_ENVIRONMENT_ORDER.map((id, index) => [id, index]));
 const DEFAULT_FRAME_SAMPLE_STEP = 4;
@@ -24,6 +24,13 @@ function validateSchedule(schedule, repeat) {
       throw new TypeError('Road route experienceProfileId must be a string or null.');
     }
     expectedStart = entry.endStation;
+  }
+  if (schedule.length > 1) {
+    const span = schedule[0].endStation - schedule[0].startStation;
+    if (!Number.isFinite(span) || schedule.some(entry =>
+      Math.abs((entry.endStation - entry.startStation) - span) > 1e-6)) {
+      throw new RangeError('Multi-environment route schedules must use equal-length environment spans.');
+    }
   }
   if (repeat && (!Number.isFinite(expectedStart) || expectedStart <= 0)) {
     throw new RangeError('A repeating environment schedule must have a finite positive cycle length.');
@@ -58,11 +65,19 @@ function normalizeConfig(config) {
   const maxRetainedSamples = config.maxRetainedSamples ?? 8192;
   const maxRetainedPatterns = config.maxRetainedPatterns ?? 256;
   if (!Number.isInteger(maxRetainedSamples) || maxRetainedSamples < 256 ||
-      maxRetainedSamples * 4 < activeBehindMeters + activeAheadMeters + frameOverlapMeters * 2 + tangentStepMeters * 2) {
+      maxRetainedSamples * ROAD_PATTERN_STEP < activeBehindMeters + activeAheadMeters + frameOverlapMeters * 2 + tangentStepMeters * 2) {
     throw new RangeError('maxRetainedSamples must provide a bounded window larger than the active route and frame overlap.');
   }
   if (!Number.isInteger(maxRetainedPatterns) || maxRetainedPatterns < 8) {
     throw new RangeError('maxRetainedPatterns must be an integer of at least 8.');
+  }
+  const transitionDistance = config.transitionDistance ?? ROAD_PATTERN_ENVIRONMENT_BLEND;
+  if (!Number.isFinite(transitionDistance) || transitionDistance < 0) {
+    throw new RangeError('transitionDistance must be finite and non-negative.');
+  }
+  const crossSectionProfile = config.crossSectionProfile || createFlatRoadCrossSectionProfile();
+  if (!(crossSectionProfile instanceof RoadCrossSectionProfile)) {
+    throw new TypeError('crossSectionProfile must be a RoadCrossSectionProfile.');
   }
   const schedule = config.environmentSchedule.map(entry => Object.freeze({ ...entry }));
   return Object.freeze({
@@ -79,8 +94,8 @@ function normalizeConfig(config) {
     activeAheadMeters,
     maxRetainedSamples,
     maxRetainedPatterns,
-    transitionDistance: config.transitionDistance ?? ROAD_PATTERN_ENVIRONMENT_BLEND,
-    crossSectionProfile: config.crossSectionProfile || createFlatRoadCrossSectionProfile()
+    transitionDistance,
+    crossSectionProfile
   });
 }
 
@@ -93,7 +108,7 @@ export class RoadRouteSession {
     this.positionScratch = { x: 0, y: 0, z: 0, bankRadians: 0 };
     const firstEnvironment = this.config.environmentSchedule[0].environmentId;
     const fixedEnvironmentIndex = ENVIRONMENT_INDEX.get(firstEnvironment);
-    const environmentAt = this.config.repeatEnvironmentSchedule
+    const environmentAt = this.config.environmentSchedule.length > 1
       ? station => {
           const local = ((Math.max(0, station) % this.config.cycleLength) + this.config.cycleLength) % this.config.cycleLength;
           const entry = this.config.environmentSchedule.find(item => local >= item.startStation && local < item.endStation) ||
@@ -109,7 +124,10 @@ export class RoadRouteSession {
       environmentAt,
       environmentSpan: Number.isFinite(environmentSpan) ? environmentSpan : ROAD_PATTERN_ENVIRONMENT_SPAN,
       transitionDistance: this.config.transitionDistance,
-      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES,
+      experienceProfiles: this.config.environmentSchedule.reduce((profiles, entry) => {
+        profiles[entry.environmentId] = entry.experienceProfileId ?? ROAD_ENVIRONMENT_EXPERIENCES[entry.environmentId];
+        return profiles;
+      }, { ...ROAD_ENVIRONMENT_EXPERIENCES }),
       maxRetainedSamples: this.config.maxRetainedSamples,
       maxRetainedPatterns: this.config.maxRetainedPatterns
     });
