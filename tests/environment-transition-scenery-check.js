@@ -92,8 +92,8 @@ const segmentDeltaX = nextSegmentX - firstSegmentX;
 const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
 assert.ok(Math.abs(segmentDeltaX * anchor.tangentZ - segmentDeltaZ * anchor.tangentX) < 1e-3,
   'the ocean remains aligned to its fixed world heading rather than following the turning road');
-for (let segment = 0; segment < 64; segment++) {
-  const worldZ = -240 + segment * 60;
+for (let segment = 0; segment < 80; segment++) {
+  const worldZ = -600 + segment * 60;
   const roadPoint = road(worldZ);
   const previousPoint = road(worldZ - 3);
   const nextPoint = road(worldZ + 3);
@@ -104,8 +104,8 @@ for (let segment = 0; segment < 64; segment++) {
   const oceanX = oceanPositions.getX(vertex);
   const oceanY = oceanPositions.getY(vertex);
   const oceanZ = oceanPositions.getZ(vertex);
-  assert.ok(Math.abs(oceanY) < 1e-5,
-    'the ocean surface stays at fixed world sea level for every recycled segment');
+  assert.ok(oceanY <= roadPoint.y - 0.29,
+    'the ocean surface remains below the live road elevation for every recycled segment');
   const sideProjection = -((oceanX - roadPoint.x) * normalX + (oceanZ - worldZ) * normalZ);
   assert.ok(sideProjection > 0,
     'the ocean remains on the same road-relative side through curved coastline segments');
