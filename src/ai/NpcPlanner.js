@@ -320,9 +320,12 @@ export class NpcPlanner {
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
-    const chosen = bestSafe || bestAny;
+    // Never trade an unsafe lane change for forward progress. If every
+    // candidate conflicts with occupied space or an unsafe time-to-contact,
+    // hold the current lane and brake until a safe corridor opens.
+    const chosen = bestSafe || { targetOffset: current, minTtc: bestAny?.minTtc ?? 0 };
     return {
-      targetOffset: chosen ? chosen.targetOffset : current,
+      targetOffset: chosen.targetOffset,
       brake: !bestSafe,
       minTtc: chosen?.minTtc ?? Infinity,
       passTargetId: passTarget?.id ?? null,
