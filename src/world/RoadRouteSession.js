@@ -241,7 +241,7 @@ export class RoadRouteSession {
       return initialEnvironment === 'coast' ? 0 : Math.PI / 2;
     }
     if (profile.id === 'coast-to-forest') {
-      return initialEnvironment === 'coast' ? -Math.PI / 2 : 0;
+      return initialEnvironment === 'coast' ? Math.PI / 2 : Math.PI;
     }
     return profile.routeIntent.roadDeparture.peakHeadingRadians;
   }
