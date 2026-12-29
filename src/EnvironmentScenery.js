@@ -990,8 +990,11 @@ export class EnvironmentScenery {
     environment = this.environments[environmentIndex];
     const seed = prop.slot * 977 + prop.generation * 7919 + environmentIndex * 104729;
     const previousIndex = prop.activeEnvironmentIndex;
-    if (Number.isInteger(previousIndex) && this.environments[previousIndex]) {
-      for (const entry of this.environments[previousIndex].archetypes) {
+    const previousEnvironments = Number.isInteger(previousIndex) && this.environments[previousIndex]
+      ? [this.environments[previousIndex]]
+      : this.environments;
+    for (const previousEnvironment of previousEnvironments) {
+      for (const entry of previousEnvironment.archetypes) {
         this.dummy.scale.setScalar(HIDDEN_SCALE);
         this.dummy.position.set(0, -10000, 0);
         this.dummy.updateMatrix();
