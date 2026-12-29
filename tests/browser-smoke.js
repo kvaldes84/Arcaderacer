@@ -961,7 +961,8 @@ try {
   assert.equal(modeSwitch.cityState.groupVisible, true);
   assert.ok(modeSwitch.cityState.buildingInstances > 0 &&
     modeSwitch.cityState.buildingFamiliesVisible,
-    'Bump & Jump City must populate and display its building instances');
+    'Bump & Jump City must populate and display its building instances: ' +
+    JSON.stringify(modeSwitch.cityState));
   assert.equal(modeSwitch.endlessState.activeMode, 'ENDLESS');
   assert.equal(modeSwitch.endlessState.mode, 'running');
   assert.equal(modeSwitch.endlessState.routeSessionActive, true);
