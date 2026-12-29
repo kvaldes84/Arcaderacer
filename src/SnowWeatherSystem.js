@@ -481,8 +481,8 @@ export class SnowWeatherSystem {
       this.groundMesh.setMatrixAt(particle.index, this.dummy.matrix);
     }
     this.groundMesh.instanceMatrix.needsUpdate = true;
-    this.groundMaterial.opacity = .12 + strength * .24;
-    this.groundTexture.offset.x = (this.time * (.012 + strength * .025)) % 1;
+    this.groundMaterial.opacity = .12 + strength * .24 + wakeStrength * .12;
+    this.groundTexture.offset.x = (this.time * (.012 + strength * .025 + wakeStrength * .08)) % 1;
     this.groundTexture.offset.y = (this.time * .004) % 1;
 
     const relativeSpeed = Math.max(this.relativeVelocity.length(), forwardSpeed);
