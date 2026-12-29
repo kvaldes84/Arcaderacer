@@ -6,6 +6,7 @@ import { RoadRouteSession } from '../src/world/RoadRouteSession.js';
 import { RoadFrameSampler } from '../src/world/RoadFrameSampler.js';
 import { buildRoadFrameTable } from '../src/world/RoadFrameTable.js';
 import { ROAD_ENVIRONMENT_ORDER } from '../src/road/RoadPatternCatalog.js';
+import { RoadRelativeFieldSampler } from '../src/world/RoadRelativeFieldSampler.js';
 
 const frameProvider = (station, out = {}) => {
   out.x = 0.00008 * station * station;
@@ -109,6 +110,23 @@ for (const field of ['x', 'y', 'z', 'lateralX', 'lateralY', 'lateralZ', 'upX', '
 
 assert.equal(first.getEnvironmentIdAt(900), 'forest',
   'Cup session retains its fixed environment identity');
+const roadCorridorField = first.sampleTerrainField(900, 0);
+assert.equal(roadCorridorField.heightOffset, 0,
+  'road-relative terrain fields meet the road corridor at zero offset');
+const forestField = first.sampleTerrainField(900, 80);
+const repeatedForestField = repeat.sampleTerrainField(900, 80);
+assert.deepEqual(forestField, repeatedForestField,
+  'road-relative terrain fields reproduce exactly from the same seed and environment');
+assert.ok(Number.isFinite(forestField.heightOffset) &&
+  forestField.vegetationSuitability >= 0 && forestField.vegetationSuitability <= 1,
+  'road-relative terrain fields return finite heights and bounded ecology attributes');
+
+const fieldSampler = new RoadRelativeFieldSampler({ seed: 0xF13D });
+const environmentFieldHeights = ROAD_ENVIRONMENT_ORDER.map(environmentId =>
+  fieldSampler.sample(900, 80, environmentId).heightOffset);
+assert.ok(new Set(environmentFieldHeights.map(value => value.toFixed(3))).size >= 4,
+  'the five environment field profiles create materially distinct landform signatures');
+
 assert.equal(first.getPatternAt(900).id, repeat.getPatternAt(900).id,
   'pattern metadata remains deterministic');
 
@@ -156,6 +174,19 @@ assert.ok(retained.patternCount <= retained.patternCapacity && retained.patternC
   'pattern metadata history remains bounded during long Endless runs');
 assert.equal(endless.getEnvironmentIdAt(4828.032 * 5), 'coast',
   'Endless environment schedule wraps deterministically after all five environments');
+const span = 4828.032;
+const blendStart = endless.getEnvironmentBlendAt(span - 640);
+const blendMid = endless.getEnvironmentBlendAt(span);
+const blendEnd = endless.getEnvironmentBlendAt(span + 640);
+assert.equal(blendStart.blend, 0, 'environment terrain transition begins at zero weight');
+assert.ok(Math.abs(blendMid.blend - 0.5) < 1e-10,
+  'environment terrain transition is centered on the three-mile boundary');
+assert.equal(blendEnd.blend, 1, 'environment terrain transition completes at its authored width');
+const fieldBeforeBoundary = endless.sampleTerrainField(span - 1, 80);
+const fieldAfterBoundary = endless.sampleTerrainField(span + 1, 80);
+assert.ok(Math.abs(fieldBeforeBoundary.heightOffset - fieldAfterBoundary.heightOffset) < 1,
+  'road-relative terrain height remains continuous across an environment boundary');
+
 
 first.dispose();
 first.dispose();
