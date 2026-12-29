@@ -91,7 +91,7 @@ const assertOceanBelowRoad = (positions, distance) => {
   const segmentIndex = Math.floor(distance / 60);
   for (let segment = 0; segment < 80; segment++) {
     for (let row = 0; row <= 12; row++) {
-      const worldZ = Math.max(0, (segmentIndex + segment - 10) * 60 + 60 - row * 5);
+      const worldZ = Math.max(0, (segmentIndex + segment - 10) * 60 + row * 5);
       const roadY = scenery.getRoadPoint(worldZ).y;
       for (let column = 0; column <= 12; column++) {
         const vertex = segment * 169 + row * 13 + column;
