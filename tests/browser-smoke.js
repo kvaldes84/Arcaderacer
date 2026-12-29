@@ -673,6 +673,11 @@ try {
       entry.environmentId + ' core should own its full geographic composition affinity');
     assert.equal(environmentProbe.horizonVisible, true,
       entry.environmentId + ' must display its authored horizon and sky scene');
+    assert.ok(environmentProbe.horizonChildCount > 0,
+      entry.environmentId + ' horizon scene must contain its authored sky and background objects');
+    const expectedTheme = { desert: 1, forest: 2, snow: 4 }[entry.environmentId];
+    assert.equal(environmentProbe.themeIndex, expectedTheme,
+      entry.environmentId + ' must use its own sky and ground theme');
     assert.equal(environmentProbe.terrainVisible, true,
       entry.environmentId + ' must render the shared road-relative land surface');
     assert.equal(environmentProbe.compositionVisible, true,
