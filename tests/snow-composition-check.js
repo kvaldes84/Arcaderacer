@@ -223,7 +223,13 @@ for (const slot of composition.bankSlots) {
 }
 assert.ok(activeBanks > 200, 'both shoulders receive continuous, varied plow-created snowbanks');
 assert.equal(composition.weather.groundMesh.count, 36, 'ground drift uses a bounded instanced ribbon pool');
-assert.ok(composition.weather.groundMaterial.isShaderMaterial, 'ground drift uses a procedural breakup shader');
+assert.ok(composition.weather.groundMaterial.isMeshBasicMaterial &&
+  composition.weather.groundMaterial.transparent &&
+  composition.weather.groundMaterial.alphaTest > 0 &&
+  composition.weather.groundMaterial.toneMapped === false,
+  'ground drift uses a stable alpha-textured material without a custom fragment shader');
+assert.equal(composition.weather.groundTexture.image.width, 256,
+  'ground drift uses a generated alpha texture rather than shader-only plane rendering');
 assert.equal(composition.weather.flakeMesh.count, 180, 'airborne snow uses a bounded instanced flake pool');
 assert.ok(composition.weather.flakeMaterial.isShaderMaterial, 'airborne flakes use a custom silhouette shader');
 assert.equal(composition.weather.flakeAtlas.image.width, 256, 'four distinct procedural snow silhouettes are packed into the atlas');
@@ -352,7 +358,8 @@ composition.weather.flakeMesh.getMatrixAt(testFlakeIndex, stationaryFlakeMatrix)
 const stationaryFlakeScale = Math.hypot(
   stationaryFlakeMatrix.elements[0], stationaryFlakeMatrix.elements[1], stationaryFlakeMatrix.elements[2]
 );
-const stationaryGroundGust = composition.weather.groundMaterial.uniforms.uGust.value;
+const stationaryGroundOpacity = composition.weather.groundMaterial.opacity;
+const stationaryGroundTextureOffset = composition.weather.groundTexture.offset.x;
 composition.weather.reset(0, { camera: weatherCamera });
 composition.weather.update(0, 1 / 60, {
   speed: 72, lateralVelocity: 4.5, steer: .8, camera: weatherCamera
@@ -364,8 +371,9 @@ const movingFlakeScale = Math.hypot(
 );
 assert.ok(movingFlakeScale > stationaryFlakeScale,
   'airborne flakes gain restrained velocity stretch at racing speed');
-assert.ok(composition.weather.groundMaterial.uniforms.uGust.value > stationaryGroundGust,
-  'vehicle lateral movement and steering add restrained turbulence to nearby snow wisps');
+assert.ok(composition.weather.groundMaterial.opacity > stationaryGroundOpacity &&
+  composition.weather.groundTexture.offset.x !== stationaryGroundTextureOffset,
+  'vehicle movement strengthens and advects nearby snow wisps through stable texture animation');
 weatherCamera.position.x += .5;
 weatherCamera.position.z += 1;
 weatherCamera.lookAt(0, 3, 46);
@@ -374,8 +382,10 @@ composition.weather.update(0, 1 / 60, {
 });
 assert.ok(composition.weather.relativeVelocity.length() > 10,
   'camera translation and orientation contribute to apparent vehicle-relative snow motion');
-assert.ok(Number.isFinite(composition.weather.groundMaterial.uniforms.uGust.value),
-  'ground-drift shader receives finite gust strength');
+assert.ok(Number.isFinite(composition.weather.groundMaterial.opacity) &&
+  Number.isFinite(composition.weather.groundTexture.offset.x) &&
+  Number.isFinite(composition.weather.groundTexture.offset.y),
+  'ground-drift texture animation and opacity remain finite');
 
 composition.weather.update(0, 1 / 60, {
   speed: 72, lateralVelocity: 0, steer: 0, camera: weatherCamera,
