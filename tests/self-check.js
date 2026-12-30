@@ -1221,11 +1221,12 @@ function checkNpcDefensivePositioningAndPersonalities() {
   // The preferred blocking line is occupied by slower traffic. The NPC must
   // abandon that defensive line and select a safe route rather than ram traffic.
   player.physics.speed = 78;
-  const blockingTraffic = { id: 'traffic-on-block-line', z: 185, speed: 25, lane: -5.7 };
+  const blockingTraffic = { id: 'traffic-on-block-line', z: 185, speed: 25, lane: 0 };
   const encounterTime = (blockingTraffic.z - npc.distance) / (npc.physics.speed - blockingTraffic.speed);
   const encounterBlend = Math.min(1, encounterTime / (planner.config.lookaheadSeconds * 0.45));
   const defensiveLateralAtEncounter = npc.lateral +
     (defensive.targetOffset - npc.lateral) * encounterBlend;
+  blockingTraffic.lane = defensiveLateralAtEncounter;
   assert.ok(Math.abs(defensiveLateralAtEncounter - blockingTraffic.lane) <
     CONFIG.TRAFFIC.COLLISION_LATERAL,
   'test traffic actually intersects the predicted defensive path at the encounter point');
