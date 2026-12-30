@@ -1,13 +1,11 @@
-export const RACE_MUSIC_FILES = Object.freeze([
-  '80s Inspiration.mp3',
-  '80s Vice.mp3',
-  'Cyber Jump.mp3',
-  'Lady of the 80s.mp3',
-  'Night Synth.mp3',
-  'Outrun.mp3',
-  'Race music 2.mp3',
-  'Race music.mp3'
-]);
+import { AUDIO_ASSETS, RACE_MUSIC_FILES } from './assets/AssetManifest.js';
+
+const nowMs = () => globalThis.performance?.now?.() ?? Date.now();
+const abortError = () => {
+  const error = new Error('Audio asset preparation was cancelled');
+  error.name = 'AbortError';
+  return error;
+};
 
 export class AudioEngine {
   constructor() {
@@ -19,42 +17,65 @@ export class AudioEngine {
     this.muted = false;
     this.musicActive = false;
     this.musicBuffers = new Map();
+    this.musicLoadControllers = new Map();
+    this.decodedMusicBytes = new Map();
     this.musicRequestToken = 0;
     this.pendingMusic = null;
     this.musicActivationPromise = null;
+    this.musicActivationRequest = null;
+    this.musicActivationKey = null;
     this.currentTrack = null;
+    this.audioUnlocked = false;
+    this.preparedRaceTrack = null;
+    this.racePreparationToken = 0;
+    this.lastRacePreparation = null;
+    this.menuPrefetchTimer = null;
+    this.menuPrefetchController = null;
+    this.menuPrefetchPromise = null;
+    this.prefetchedMenuArrayBuffer = null;
     this.masterVolume = 0.24;
     this.paused = false;
     this.musicFadeSeconds = 0.75;
     this.preparedRaceTrack = null;
   }
 
+  ensureContext() {
+    if (this.context) return true;
+    const AudioContextClass = typeof window !== 'undefined'
+      ? window.AudioContext || window.webkitAudioContext
+      : null;
+    if (!AudioContextClass) return false;
+
+    this.context = new AudioContextClass();
+    this.master = this.context.createGain();
+    this.master.gain.value = this.muted ? 0 : this.masterVolume * (this.paused ? 0.5 : 1);
+    this.master.connect(this.context.destination);
+    this.osc = this.context.createOscillator();
+    this.osc.type = 'sawtooth';
+    this.gain = this.context.createGain();
+    this.gain.gain.value = 0.001;
+    this.filter = this.context.createBiquadFilter();
+    this.filter.type = 'lowpass';
+    this.filter.frequency.value = 650;
+    this.osc.connect(this.filter);
+    this.filter.connect(this.gain);
+    this.gain.connect(this.master);
+    this.osc.start();
+    return true;
+  }
+
   async start() {
-    if (!this.context) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      this.context = new AudioContextClass();
-      this.master = this.context.createGain();
-      this.master.gain.value = this.muted ? 0 : this.masterVolume * (this.paused ? 0.5 : 1);
-      this.master.connect(this.context.destination);
-      this.osc = this.context.createOscillator();
-      this.osc.type = 'sawtooth';
-      this.gain = this.context.createGain();
-      this.gain.gain.value = 0.001;
-      this.filter = this.context.createBiquadFilter();
-      this.filter.type = 'lowpass';
-      this.filter.frequency.value = 650;
-      this.osc.connect(this.filter);
-      this.filter.connect(this.gain);
-      this.gain.connect(this.master);
-      this.osc.start();
-    }
+    if (!this.ensureContext()) return false;
     if (this.context.state === 'suspended') await this.context.resume();
+    this.audioUnlocked = this.context.state === 'running';
 
     // Audio readiness must not hold up gameplay initialization. Buffer fetch and
     // decoding continue asynchronously after the user gesture has unlocked audio.
-    void this.activatePendingMusic().catch(error =>
-      console.warn('Pending music activation failed:', error));
+    if (this.audioUnlocked) {
+      void this.activatePendingMusic().catch(error =>
+        console.warn('Pending music activation failed:', error));
+    }
+    return this.audioUnlocked;
   }
 
   engine(speed, lockedInBonusPP = 0) {
@@ -73,78 +94,302 @@ export class AudioEngine {
   }
 
   startMenuMusic() {
-    this.cancelPreparedRaceMusic();
-    return this.requestMusic('menu', new URL('../assets/audio/Menu background.mp3', import.meta.url));
+    const asset = AUDIO_ASSETS.menuMusic;
+    if (this.currentTrack?.key === 'menu' ||
+        this.pendingMusic?.key === 'menu' ||
+        this.musicActivationKey === 'menu') return true;
+    return this.requestMusic('menu', asset.url);
   }
 
   startRaceMusic() {
     const prepared = this.preparedRaceTrack;
+    if (!prepared || prepared.status !== 'ready' || !prepared.buffer) return false;
     this.preparedRaceTrack = null;
-    if (prepared?.failed || (prepared && !prepared.ready)) {
-      // A failed preparation must not silently trigger a fresh network request
-      // after gameplay has started. The race continues without music instead.
-      return false;
+    if (this.lastRacePreparation) {
+      this.lastRacePreparation.playbackRequestedAt = nowMs();
     }
-    const index = prepared?.index ?? Math.floor(Math.random() * RACE_MUSIC_FILES.length);
-    const name = RACE_MUSIC_FILES[index];
-    return this.requestMusic('race-' + index,
-      new URL('../assets/audio/' + name, import.meta.url));
+    return this.requestMusic('race-' + prepared.index, prepared.url, prepared.buffer);
   }
 
-  preloadRaceMusic() {
-    // Select and decode only the one track this heat will use. Repeated callers
-    // share the same preparation rather than selecting or downloading twice.
-    if (this.preparedRaceTrack?.failed) this.preparedRaceTrack = null;
-    if (this.preparedRaceTrack) return this.preparedRaceTrack.promise;
-    const index = Math.floor(Math.random() * RACE_MUSIC_FILES.length);
-    const name = RACE_MUSIC_FILES[index];
-    const url = new URL('../assets/audio/' + name, import.meta.url);
-    const prepared = { index, url, ready: false, failed: false, promise: null };
-    this.preparedRaceTrack = prepared;
-    const cacheKey = url.href;
-    prepared.promise = this.loadMusicBuffer(url).then(buffer => {
-      if (this.preparedRaceTrack !== prepared) {
-        if (this.currentTrack?.key !== 'race-' + index) this.musicBuffers.delete(cacheKey);
-        return null;
+  preloadRaceMusic(options = {}) {
+    return this.prepareRaceMusic(options);
+  }
+
+  async prepareRaceMusic({ onProgress } = {}) {
+    if (this.preparedRaceTrack?.status === 'ready') {
+      return {
+        status: 'ready',
+        index: this.preparedRaceTrack.index,
+        filename: this.preparedRaceTrack.filename,
+        decodedPcmBytes: this.preparedRaceTrack.decodedPcmBytes
+      };
+    }
+    if (this.preparedRaceTrack?.promise) return this.preparedRaceTrack.promise;
+    if (!this.ensureContext()) {
+      this.lastRacePreparation = { status: 'failed', reason: 'audio-unavailable' };
+      onProgress?.({ stage: 'audio-failed', reason: 'audio-unavailable' });
+      return this.lastRacePreparation;
+    }
+
+    this.cancelRaceMusicPreparation();
+    this.cancelMenuPrefetch();
+    this.cancelPendingMenuMusic();
+    const token = ++this.racePreparationToken;
+    const firstIndex = Math.floor(Math.random() * RACE_MUSIC_FILES.length);
+    const retryOffset = 1 + Math.floor(Math.random() * (RACE_MUSIC_FILES.length - 1));
+    const candidates = [
+      firstIndex,
+      (firstIndex + retryOffset) % RACE_MUSIC_FILES.length
+    ];
+    let lastError = null;
+
+    for (let attempt = 0; attempt < candidates.length; attempt++) {
+      const index = candidates[attempt];
+      const asset = AUDIO_ASSETS.raceMusic[index];
+      const controller = new AbortController();
+      const record = {
+        index,
+        filename: asset.filename,
+        url: asset.url,
+        status: 'loading',
+        controller,
+        buffer: null,
+        decodedPcmBytes: 0,
+        promise: null
+      };
+      this.preparedRaceTrack = record;
+      onProgress?.({
+        stage: 'audio-download',
+        filename: asset.filename,
+        attempt: attempt + 1,
+        attempts: candidates.length
+      });
+
+      const pending = this.loadMusicBuffer(asset.url, {
+        controller,
+        onProgress: progress => onProgress?.({
+          ...progress,
+          filename: asset.filename,
+          attempt: attempt + 1,
+          attempts: candidates.length
+        })
+      });
+      record.promise = pending;
+
+      try {
+        const buffer = await pending;
+        if (token !== this.racePreparationToken || this.preparedRaceTrack !== record) {
+          return { status: 'cancelled' };
+        }
+        const decodedPcmBytes = (buffer?.length || 0) * (buffer?.numberOfChannels || 0) * 4;
+        record.buffer = buffer;
+        record.decodedPcmBytes = decodedPcmBytes;
+        record.status = 'ready';
+        record.readyAt = nowMs();
+        this.lastRacePreparation = {
+          status: 'ready',
+          index,
+          filename: asset.filename,
+          readyAt: record.readyAt,
+          playbackRequestedAt: null,
+          decodedPcmBytes
+        };
+        onProgress?.({
+          stage: 'audio-ready',
+          filename: asset.filename,
+          decodedPcmBytes
+        });
+        return this.lastRacePreparation;
+      } catch (error) {
+        lastError = error;
+        if (token !== this.racePreparationToken || error?.name === 'AbortError') {
+          return { status: 'cancelled' };
+        }
+        this.cancelMusicLoad(asset.url);
+        onProgress?.({
+          stage: 'audio-retry',
+          filename: asset.filename,
+          attempt: attempt + 1,
+          error: error?.message || 'Audio could not be prepared'
+        });
       }
-      prepared.ready = true;
-      prepared.buffer = buffer;
-      return buffer;
-    }).catch(error => {
-      prepared.failed = true;
-      console.warn('Selected race music preload failed for ' + name + ':', error);
-      return null;
-    });
-    return prepared.promise;
-  }
-
-  cancelPreparedRaceMusic() {
-    const prepared = this.preparedRaceTrack;
-    if (!prepared) return;
-    this.preparedRaceTrack = null;
-    this.racePreparationToken++;
-    if (prepared.ready && this.currentTrack?.key !== 'race-' + prepared.index) {
-      this.musicBuffers.delete(prepared.url.href);
     }
+
+    if (token === this.racePreparationToken) this.preparedRaceTrack = null;
+    this.lastRacePreparation = {
+      status: 'failed',
+      reason: lastError?.message || 'race-audio-unavailable'
+    };
+    onProgress?.({ stage: 'audio-failed', error: this.lastRacePreparation.reason });
+    return this.lastRacePreparation;
   }
 
-  requestMusic(key, url) {
-    if (this.currentTrack?.key === key && !this.pendingMusic) return;
+  cancelRaceMusicPreparation() {
+    const prepared = this.preparedRaceTrack;
+    this.preparedRaceTrack = null;
+    ++this.racePreparationToken;
+    if (prepared?.url) this.cancelMusicLoad(prepared.url);
+    if (prepared) prepared.buffer = null;
+  }
+
+  scheduleMenuPrefetch(delayMs = 2200) {
+    if (this.menuPrefetchTimer || this.menuPrefetchPromise || this.prefetchedMenuArrayBuffer) return;
+    const connection = globalThis.navigator?.connection;
+    if (connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType)) return;
+    this.menuPrefetchTimer = setTimeout(() => {
+      this.menuPrefetchTimer = null;
+      void this.prefetchMenuMusic();
+    }, Math.max(0, delayMs));
+  }
+
+  async prefetchMenuMusic() {
+    if (this.prefetchedMenuArrayBuffer) return { status: 'ready', cached: true };
+    if (this.menuPrefetchPromise) return this.menuPrefetchPromise;
+    const controller = new AbortController();
+    this.menuPrefetchController = controller;
+    let pending;
+    pending = (async () => {
+      const response = await fetch(AUDIO_ASSETS.menuMusic.url, { signal: controller.signal });
+      if (!response.ok) throw new Error('Menu music asset could not be fetched');
+      const bytes = await response.arrayBuffer();
+      if (controller.signal.aborted) throw abortError();
+      this.prefetchedMenuArrayBuffer = bytes;
+      return { status: 'ready', bytes: bytes.byteLength };
+    })().catch(error => {
+      if (error?.name === 'AbortError') return { status: 'cancelled' };
+      console.warn('Menu music prefetch failed:', error);
+      return { status: 'failed', error: error?.message || 'menu-music-unavailable' };
+    }).finally(() => {
+      if (this.menuPrefetchController === controller) this.menuPrefetchController = null;
+      if (this.menuPrefetchPromise === pending) this.menuPrefetchPromise = null;
+    });
+    this.menuPrefetchPromise = pending;
+    return pending;
+  }
+
+  cancelMenuPrefetch() {
+    if (this.menuPrefetchTimer) clearTimeout(this.menuPrefetchTimer);
+    this.menuPrefetchTimer = null;
+    this.menuPrefetchController?.abort();
+    this.menuPrefetchController = null;
+    this.prefetchedMenuArrayBuffer = null;
+  }
+
+  cancelPendingMenuMusic() {
+    if (this.currentTrack?.key === 'menu') return false;
+    const pendingMenu = this.pendingMusic?.key === 'menu';
+    const activatingMenu = this.musicActivationRequest?.key === 'menu';
+    if (!pendingMenu && !activatingMenu) return false;
+    ++this.musicRequestToken;
+    if (pendingMenu) this.pendingMusic = null;
+    this.cancelMusicLoad(AUDIO_ASSETS.menuMusic.url);
+    return true;
+  }
+
+  requestMusic(key, url, buffer = null) {
+    if (this.currentTrack?.key === key && !this.pendingMusic) return true;
+    if (this.pendingMusic?.key === key || this.musicActivationKey === key) return true;
     const token = ++this.musicRequestToken;
-    this.pendingMusic = { key, url, token };
+    this.pendingMusic = { key, url, token, buffer };
+    // The menu soundtrack is queued at startup but is not downloaded or decoded
+    // until a real user gesture unlocks audio. This keeps it off the boot path.
+    if (key === 'menu' && !this.audioUnlocked) return true;
     this.start().catch(error => console.warn('Audio could not be started:', error));
+    return true;
   }
 
-  async loadMusicBuffer(url) {
+  cancelMusicLoad(url) {
+    const cacheKey = url?.href || String(url);
+    this.musicLoadControllers.get(cacheKey)?.abort();
+    this.musicLoadControllers.delete(cacheKey);
+    this.musicBuffers.delete(cacheKey);
+    this.decodedMusicBytes.delete(cacheKey);
+  }
+
+  async readAudioResponse(response, signal, onProgress) {
+    const total = Number(response.headers?.get?.('content-length')) || 0;
+    if (!response.body?.getReader) {
+      const bytes = await response.arrayBuffer();
+      onProgress?.({
+        stage: 'audio-download',
+        loaded: bytes.byteLength,
+        total: total || bytes.byteLength,
+        ratio: 1
+      });
+      return bytes;
+    }
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    try {
+      while (true) {
+        if (signal?.aborted) throw abortError();
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.byteLength;
+        onProgress?.({
+          stage: 'audio-download',
+          loaded,
+          total,
+          ratio: total ? loaded / total : null
+        });
+      }
+    } catch (error) {
+      try { await reader.cancel(); } catch {}
+      throw error;
+    }
+
+    const bytes = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes.buffer;
+  }
+
+  async loadMusicBuffer(url, { controller, onProgress } = {}) {
     const cacheKey = url.href || String(url);
     if (!this.musicBuffers.has(cacheKey)) {
-      const pending = (async () => {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Music asset could not be fetched: ' + cacheKey);
-        return this.context.decodeAudioData(await response.arrayBuffer());
+      const requestController = controller || new AbortController();
+      this.musicLoadControllers.set(cacheKey, requestController);
+      let pending;
+      pending = (async () => {
+        let encodedBytes = null;
+        if (cacheKey === AUDIO_ASSETS.menuMusic.url.href && this.menuPrefetchPromise) {
+          await this.menuPrefetchPromise;
+        }
+        if (cacheKey === AUDIO_ASSETS.menuMusic.url.href && this.prefetchedMenuArrayBuffer) {
+          encodedBytes = this.prefetchedMenuArrayBuffer;
+          this.prefetchedMenuArrayBuffer = null;
+        } else {
+          const response = await fetch(url, { signal: requestController.signal });
+          if (!response.ok) throw new Error('Music asset could not be fetched: ' + cacheKey);
+          encodedBytes = await this.readAudioResponse(response, requestController.signal, onProgress);
+        }
+        if (requestController.signal.aborted) throw abortError();
+        onProgress?.({ stage: 'audio-decode', loaded: encodedBytes.byteLength });
+        const buffer = await this.context.decodeAudioData(encodedBytes);
+        if (requestController.signal.aborted) throw abortError();
+        this.decodedMusicBytes.set(
+          cacheKey,
+          (buffer?.length || 0) * (buffer?.numberOfChannels || 0) * 4
+        );
+        onProgress?.({
+          stage: 'audio-decoded',
+          decodedPcmBytes: this.decodedMusicBytes.get(cacheKey)
+        });
+        return buffer;
       })().catch(error => {
-        this.musicBuffers.delete(cacheKey);
+        if (this.musicBuffers.get(cacheKey) === pending) this.musicBuffers.delete(cacheKey);
+        this.decodedMusicBytes.delete(cacheKey);
         throw error;
+      }).finally(() => {
+        if (this.musicLoadControllers.get(cacheKey) === requestController) {
+          this.musicLoadControllers.delete(cacheKey);
+        }
       });
       this.musicBuffers.set(cacheKey, pending);
     }
@@ -160,16 +405,24 @@ export class AudioEngine {
     // tokens prevent stale completions from taking over the active soundtrack.
     const activation = this.activatePendingMusicRequest(pending);
     this.musicActivationPromise = activation;
+    this.musicActivationRequest = pending;
+    this.musicActivationKey = pending.key;
     try {
       await activation;
     } finally {
-      if (this.musicActivationPromise === activation) this.musicActivationPromise = null;
+      if (this.musicActivationPromise === activation) {
+        this.musicActivationPromise = null;
+        this.musicActivationRequest = null;
+        this.musicActivationKey = null;
+      }
     }
   }
 
   async activatePendingMusicRequest(pending) {
     try {
-      const buffer = await this.loadMusicBuffer(pending.url);
+      const buffer = pending.buffer || await this.loadMusicBuffer(pending.url, {
+        controller: pending.controller
+      });
       if (pending.token !== this.musicRequestToken || !this.context) return;
       if (this.context.state !== 'running') {
         this.pendingMusic = pending;
@@ -178,9 +431,8 @@ export class AudioEngine {
       // Retain only the active decoded track. During a transition, the old
       // source itself keeps its buffer alive until its fade completes.
       const activeCacheKey = pending.url.href || String(pending.url);
-      const preparedKey = this.preparedRaceTrack?.url?.href;
-      for (const cacheKey of this.musicBuffers.keys()) {
-        if (cacheKey !== activeCacheKey && cacheKey !== preparedKey) this.musicBuffers.delete(cacheKey);
+      for (const cacheKey of [...this.musicBuffers.keys()]) {
+        if (cacheKey !== activeCacheKey) this.cancelMusicLoad(cacheKey);
       }
 
       const now = this.context.currentTime;
@@ -202,7 +454,7 @@ export class AudioEngine {
       bus.gain.linearRampToValueAtTime(0.34, startAt + this.musicFadeSeconds);
       source.connect(bus);
       bus.connect(this.master);
-      const track = { key: pending.key, source, bus, cacheKey: activeCacheKey };
+      const track = { key: pending.key, source, bus, url: pending.url, buffer };
       this.currentTrack = track;
       this.musicActive = true;
       source.addEventListener('ended', () => {
@@ -212,21 +464,27 @@ export class AudioEngine {
           this.currentTrack = null;
           this.musicActive = false;
         }
-        if (this.currentTrack?.cacheKey !== track.cacheKey &&
-            this.preparedRaceTrack?.url?.href !== track.cacheKey) {
-          this.musicBuffers.delete(track.cacheKey);
-        }
       }, { once: true });
       source.start(startAt);
     } catch (error) {
-      console.warn('Background music could not be loaded:', error);
+      if (error?.name !== 'AbortError') {
+        console.warn('Background music could not be loaded:', error);
+      }
       if (pending.token === this.musicRequestToken) this.musicActive = false;
     }
   }
 
   fadeOutMusic(duration = this.musicFadeSeconds) {
     ++this.musicRequestToken;
+    const pending = this.pendingMusic;
     this.pendingMusic = null;
+    if (pending?.url && pending.key !== this.currentTrack?.key) {
+      this.cancelMusicLoad(pending.url);
+    }
+    const activating = this.musicActivationRequest;
+    if (activating?.url && activating.key !== this.currentTrack?.key) {
+      this.cancelMusicLoad(activating.url);
+    }
     const track = this.currentTrack;
     this.currentTrack = null;
     this.musicActive = false;
@@ -237,6 +495,20 @@ export class AudioEngine {
     track.bus.gain.setValueAtTime(0.34, now);
     track.bus.gain.linearRampToValueAtTime(0.0001, fadeEnd);
     try { track.source.stop(fadeEnd + 0.04); } catch {}
+  }
+
+  getResourceStats() {
+    return {
+      decodedBufferCount: this.decodedMusicBytes.size,
+      decodedPcmBytes: [...this.decodedMusicBytes.values()].reduce((sum, bytes) => sum + bytes, 0),
+      preparedRaceTrack: this.preparedRaceTrack ? {
+        filename: this.preparedRaceTrack.filename,
+        status: this.preparedRaceTrack.status,
+        decodedPcmBytes: this.preparedRaceTrack.decodedPcmBytes
+      } : null,
+      lastRacePreparation: this.lastRacePreparation ? { ...this.lastRacePreparation } : null,
+      pendingMusicKey: this.pendingMusic?.key || this.musicActivationKey || null
+    };
   }
 
   stopMusic() {
