@@ -82,9 +82,13 @@ export class NpcPlanner {
           Number(!!b.isPlayer) - Number(!!a.isPlayer))[0] ?? null
       : null;
     const defending = !!challenger;
+    const defenseSeparation = challenger
+      ? Math.max(this.config.defenseOffset,
+        ownHalfWidth + vehicleHalfWidth(challenger) + 0.65)
+      : this.config.defenseOffset;
     const defenseTarget = defending
       ? clamp(challenger.lateral +
-        (challenger.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset),
+        (challenger.lateral >= current ? -defenseSeparation : defenseSeparation),
       -half, half)
       : null;
     const committedCandidate = state.driver.passTargetId
