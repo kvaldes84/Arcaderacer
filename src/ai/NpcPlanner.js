@@ -331,10 +331,13 @@ export class NpcPlanner {
               side < collisionLateral + 2.2) {
             cost += (collisionLateral + 2.2 - side) * this.risk * 5;
           }
-          if (longitudinal > 0 && side < collisionLateral + ttcLateralMargin) {
-            const closing = state.racer.physics.speed - obstacle.speed;
-            const surfaceGap = Math.max(0, longitudinal - collisionDistance);
-            if (closing > 0) minTtc = Math.min(minTtc, time + surfaceGap / closing);
+          const closing = longitudinal >= 0
+            ? state.racer.physics.speed - obstacle.speed
+            : obstacle.speed - state.racer.physics.speed;
+          const surfaceGap = Math.abs(longitudinal) - collisionDistance;
+          if (surfaceGap > 0 && closing > 0 &&
+              side < collisionLateral + ttcLateralMargin) {
+            minTtc = Math.min(minTtc, time + surfaceGap / closing);
           }
         }
         for (const obstacle of frame.racers) {
@@ -356,11 +359,13 @@ export class NpcPlanner {
                 side > collisionLateral + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
             cost += this.config.racerSoftPenalty * 0.15;
           }
-          if (longitudinal > 0 &&
+          const closing = longitudinal >= 0
+            ? state.racer.physics.speed - obstacle.speed
+            : obstacle.speed - state.racer.physics.speed;
+          const surfaceGap = Math.abs(longitudinal) - collisionDistance;
+          if (surfaceGap > 0 && closing > 0 &&
               side < collisionLateral + ttcLateralMargin) {
-            const closing = state.racer.physics.speed - obstacle.speed;
-            const surfaceGap = Math.max(0, longitudinal - collisionDistance);
-            if (closing > 0) minTtc = Math.min(minTtc, time + surfaceGap / closing);
+            minTtc = Math.min(minTtc, time + surfaceGap / closing);
           }
         }
         if (previous) {
