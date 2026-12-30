@@ -226,6 +226,7 @@ export class NpcPlanner {
       addCandidate(current);
       addCandidate(preferred);
       addCandidate(state.driver.targetOffset);
+      if (defending && Number.isFinite(defenseTarget)) addCandidate(defenseTarget);
       for (let i = 0; i < this.config.candidateCount; i++) {
         addCandidate(-half + (2 * half * i) / (this.config.candidateCount - 1));
       }
