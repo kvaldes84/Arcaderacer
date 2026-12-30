@@ -44,7 +44,7 @@ An open-access study demonstrated prediction of multiple opponents' trajectories
 - No changes to player controls, scoring, elimination, race pacing, RoadPatternEngine, route-spine generation, Cloudflare, or Bump & Jump behavior.
 
 ## Validation results
-<badge color="success">All automated checks passed</badge>
+**All automated checks passed.**
 
 Validated code commit: `0d07a3a9ddb607dd67ee60be527b942df2d57035`.
 - Source validation run `52861010590`: JavaScript syntax, local imports, and full `npm test` suite passed.
