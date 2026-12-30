@@ -21,7 +21,9 @@ jobs:
       - name: Install Playwright Chromium for real-browser smoke testing
         run: |
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps --only-shell
+        env:
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: 120000
       - name: Run real-browser Cup smoke test
         run: npm run test:browser
       - name: Measure asset lifecycle baseline
