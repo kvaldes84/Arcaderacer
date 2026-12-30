@@ -237,7 +237,7 @@ export class NpcPlanner {
         for (const obstacle of [...frame.traffic, ...frame.racers]) {
           const relevantRange = obstacle.halfLength + ownHalfLength + this.config.proximityWindow;
           if (obstacle.longitudinal < -relevantRange ||
-              obstacle.longitudinal > this.config.passLookahead) continue;
+              obstacle.longitudinal > passLookahead) continue;
           const clearance = ownHalfWidth + obstacle.halfWidth + corridorMargin;
           occupied.push([
             clamp(obstacle.lateral - clearance, -half, half),
