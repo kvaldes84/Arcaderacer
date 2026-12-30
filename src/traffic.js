@@ -142,9 +142,12 @@ export class Traffic {
       car.planningPassTargetId = car.driver.passTargetId ?? null;
       car.planningPassOffset = Number.isFinite(car.driver.passOffset)
         ? car.driver.passOffset : null;
+      car.planningTargetOffset = car.driver.targetOffset ?? car.lane;
+      car.planningReactionGain = car.driver.profile?.reactionGain ??
+        car.aiProfile?.reactionGain ?? 0.22;
     }
 
-    for (const car of this.cars) {
+    for (const car of this.cars) {}
       car.driver.update(car.simView, car, dt, car.cruiseSpeed, car.cruiseSpeed);
     }
 
@@ -152,9 +155,12 @@ export class Traffic {
       car.planningPassTargetId = car.driver.passTargetId ?? null;
       car.planningPassOffset = Number.isFinite(car.driver.passOffset)
         ? car.driver.passOffset : null;
+      car.planningTargetOffset = car.driver.targetOffset ?? car.lane;
+      car.planningReactionGain = car.driver.profile?.reactionGain ??
+        car.aiProfile?.reactionGain ?? 0.22;
     }
 
-    for (const car of this.cars) {
+    for (const car of this.cars) {}
       car.physics.update(dt, car.controls);
       car.speed = car.physics.speed;
       car.lane = car.physics.lateral;
