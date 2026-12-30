@@ -815,7 +815,8 @@ async function boot() {
     try {
       if (mode !== 'ENDLESS') game.setDifficulty($('difficulty').value);
       if (mode === 'BUMP_JUMP') game.setSelectedEnvironment(selectedLocationIndex);
-      await game.start(mode);
+      const started = await game.start(mode);
+      if (started === false) return;
       $('location-screen').classList.add('hidden');
       $('location-screen').classList.remove('cup-route-preview-active');
       last = performance.now();
@@ -999,11 +1000,8 @@ async function boot() {
     $('start').classList.add('hidden');
     $('vehicle-showcase').classList.remove('hidden');
     $('game').classList.add('vehicle-showcase-active');
-    const hint = $('showcase-hint-open');
-    if (hint) hint.textContent = 'PREPARING GARAGE…';
     ensureShowcase().then(instance => {
       instance.show();
-      if (hint) hint.textContent = 'SHOW CONTROLS';
     }).catch(error => {
       console.error('Vehicle showroom could not be prepared:', error);
       $('vehicle-showcase').classList.add('hidden');
