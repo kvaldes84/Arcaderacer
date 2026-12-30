@@ -14,7 +14,9 @@
     "dist:win": "electron-builder --win nsis",
     "dist:mac": "electron-builder --mac dmg",
     "test:browser": "node tests/browser-smoke.js",
-    "test:world": "node tests/world-generation-check.js && node tests/world-plan-check.js"
+    "test:world": "node tests/world-generation-check.js && node tests/world-plan-check.js",
+    "test:npc-headless": "node tests/npc-training-headless-check.js",
+    "benchmark:npc-headless": "node training/npc-headless/benchmark.js"
   },
   "devDependencies": {
     "electron": "45.8.2",
