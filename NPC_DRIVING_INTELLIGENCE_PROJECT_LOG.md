@@ -99,6 +99,7 @@ Automated tests validate decision logic and regression safety; they do not estab
 - Passing commitments now require a safe, adequately clear corridor. Existing commitments are reassessed when the target changes speed or the committed corridor becomes blocked; the stored pass offset follows the newly selected corridor.
 - Cup racing NPCs now use one reusable pre-movement racer snapshot per fixed simulation step, avoiding sequential update-order observations.
 - Added data-driven cautious, balanced, aggressive, defensive, technical and opportunistic profiles. Profiles alter passing thresholds, clearance preference, line stability and defensive weighting, not speed ceilings.
-- Defensive awareness now considers any faster rival closing from behind, and uses a vehicle-width-aware separation target.
-- Added deterministic tests for narrow corridor discovery, blocked-pass rejection, graduated braking, passing reassessment, profile behavior, rival defense, vehicle-width road limits, repeatability and shared Cup snapshots.
+- Defensive awareness now considers any faster rival closing from behind, scales defensive intent by race position, and uses a vehicle-width-aware separation target.
+- Vehicle-specific widths and lengths are used in road-boundary limits, racer/traffic collision envelopes and surface-gap TTC prediction.
+- Added deterministic tests for narrow corridor discovery, blocked-pass rejection, graduated braking, passing reassessment, profile behavior, rival defense, vehicle-width road limits and collision envelopes, repeatability and shared Cup snapshots.
 - Automated validation is in progress. No live player test has been performed yet.
