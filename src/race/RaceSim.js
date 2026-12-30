@@ -131,7 +131,7 @@ export class RaceSim {
       const reactionDelay = seededRange(profileRng, 0.15, 0.35);
       const skillOffset = seededRange(profileRng, this.difficultySettings.skillMin, this.difficultySettings.skillMax);
       const risk = clamp(this.difficultySettings.npcRisk + seededRange(profileRng, -0.07, 0.07), 0.2, 0.6);
-      const personalities = ['cautious', 'balanced', 'aggressive', 'defensive'];
+      const personalities = ['cautious', 'balanced', 'aggressive', 'defensive', 'technical', 'opportunistic'];
       const personality = personalities[seededInt(profileRng, 0, personalities.length - 1)];
       const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0);
       const vehicleModelId = isPlayer ? this.playerVehicleId : (entry.vehicleModelId || NPC_RACER_VEHICLE_IDS[seededInt(profileRng, 0, NPC_RACER_VEHICLE_IDS.length - 1)]);
