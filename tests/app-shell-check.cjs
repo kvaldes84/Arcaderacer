@@ -83,6 +83,14 @@ assert.ok(html.includes('id="cup-screen-menu"') && read('src/ui/ScreenManager.js
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
 assert.ok(!/^import .*from ['\"]\.\/bump-jump\//m.test(game) && game.includes("import('./bump-jump/EnemyField.js')") && game.includes('async ensureBumpJumpSystems()'), 'Bump & Jump-only modules should be dynamically loaded only when that mode is selected');
+const bumpPreparation = game.slice(game.indexOf('  prepareBumpJump() {'), game.indexOf('  async ensureBumpJumpSystems() {'));
+const bumpModeStart = game.slice(game.indexOf("    if (this.activeMode === 'BUMP_JUMP') {", game.indexOf('  async start(')), game.indexOf("    if (this.activeMode === 'ENDLESS') {", game.indexOf('  async start(')));
+const bumpLocationOpen = entry.slice(entry.indexOf('  function openLocationSelection(mode) {'), entry.indexOf('  function closeLocationSelection() {'));
+assert.ok(bumpPreparation.includes('this.ensureBumpJumpSystems()') && bumpPreparation.includes('this.audio.preloadRaceMusic()'), 'Bump & Jump systems and race audio should share one preparation task');
+assert.ok(bumpModeStart.includes('await this.prepareBumpJump()') && !bumpModeStart.includes('this.audio.preloadRaceMusic()'), 'Bump & Jump start should reuse preparation instead of starting a second audio preload');
+assert.ok(bumpLocationOpen.includes("pendingLocationMode === 'BUMP_JUMP'") && bumpLocationOpen.includes('game.prepareBumpJump()'), 'Bump & Jump preparation should begin on entry to its location-selection screen');
+assert.ok(!bumpLocationOpen.includes('game.prepareBumpJump()') || !bumpLocationOpen.includes("pendingLocationMode === 'ELIMINATION_CUP'"), 'Cup location selection must not trigger Bump & Jump preparation');
+
 assert.ok(game.includes("new DriverBubbleController(document.getElementById('game'))"), 'driver bubble is owned by Bump & Jump');
 assert.ok(game.includes('recordNpcBump') && game.includes('recordNpcDestruction') && game.includes('checkMileMarkers'), 'three driver-bubble trigger counters are isolated');
 assert.ok(entry.includes('game.updateRealTime(now)'), 'driver bubble lifecycle uses real elapsed time');
