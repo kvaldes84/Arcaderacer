@@ -1081,9 +1081,9 @@ async function boot() {
       renderer.adapt(raw * 1000, raw);
       renderer.render();
     }
+    if (startupTimings && !window.__arcaderacerReady) window.__arcaderacerReady = true;
   }
   requestAnimationFrame(frame);
-  if (startupTimings) window.__arcaderacerReady = true;
   if (typeof game.prepareBackgroundResources === 'function') {
     requestAnimationFrame(() => {
       if (game.mode === 'start') {
