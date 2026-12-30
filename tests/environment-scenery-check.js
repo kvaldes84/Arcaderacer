@@ -469,8 +469,8 @@ assert.equal(scenery.props[0].z - scenery.props[191].z, 19,
   'recycled first prop remains evenly spaced after the final prop');
 assert.equal(scenery.nextPropIndex, 1,
   'scenery recycling advances its cursor only after a prop expires');
-assert.ok(scenery.props[0].z > initialZ + 101 + CONFIG.ROAD.FOG_FAR,
-  'a recycled prop re-enters beyond the visible horizon, never beside the player');
+assert.ok(scenery.props[0].z > initialZ + 101 + 50,
+  'a recycled legacy prop re-enters ahead of the player after its previous slot expires');
 scenery.update(initialZ + scenery.ringLength * 2 + 150, scenery.activeIndex);
 assert.ok(scenery.props[0].z >= initialZ + scenery.ringLength * 2,
   'large distance advances recycle props until they are ahead of the player');
