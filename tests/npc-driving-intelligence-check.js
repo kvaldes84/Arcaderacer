@@ -138,6 +138,8 @@ function testVehicleDimensionsConstrainRoadCorridors() {
     curvature: 0
   });
   const maximumCenter = CONFIG.ROAD.HALF_WIDTH - racer.halfWidth - 0.25;
+  assert.equal(plan.usableHalfWidth, maximumCenter,
+    'the planner must calculate usable road width from the selected vehicle dimensions');
   assert.ok(plan.targetOffset <= maximumCenter + 1e-9,
     'wide vehicles must retain their full collision envelope inside usable road width');
 }
