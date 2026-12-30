@@ -153,7 +153,18 @@ assert.deepEqual(scenery.coastline.worldAnchor, coastAnchorAfterExit,
 for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   const toIndex = (fromIndex + 1) % 5;
   scenery.setRouteSession(null);
+  assert.equal(scenery.ringLength, scenery.baseRingLength,
+    'leaving a route session restores the full legacy scenery pool span for Bump & Jump');
+  assert.equal(scenery.forestComposition.ringLength, scenery.baseRingLength,
+    'Forest composition restores its full pool span outside Cup/Endless');
+  assert.equal(scenery.desertComposition.ringLength, scenery.baseRingLength,
+    'Desert composition restores its full pool span outside Cup/Endless');
+  assert.equal(scenery.snowComposition.ringLength, scenery.baseRingLength,
+    'Snow composition restores its full pool span outside Cup/Endless');
   scenery.reset(0, fromIndex);
+  const propStations = scenery.props.map(prop => prop.z);
+  assert.ok(Math.max(...propStations) - Math.min(...propStations) > scenery.baseRingLength * 0.9,
+    'Bump & Jump roadside props must repopulate the full forward scenery span after a route-mode exit');
   scenery.setRouteSession(makeJourneySession(fromIndex, toIndex));
   const incomingCamera = new THREE.PerspectiveCamera();
   incomingCamera.position.set(-11, 8, 920 + fromIndex);
