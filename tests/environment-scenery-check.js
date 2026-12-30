@@ -493,8 +493,8 @@ assert.match(trackSource, /setFromAxisAngle/,
 
 scenery.reset(0, 0);
 assert.equal(scenery.activeIndex, 0);
-assert.ok(scenery.props[0].z >= CONFIG.ROAD.FOG_FAR &&
-  scenery.props[0].z < CONFIG.ROAD.FOG_FAR + 100);
+assert.equal(scenery.props[0].z, 50,
+  'legacy non-route scenery seeds close to the player instead of beyond the fog horizon');
 scenery.dispose();
 
 console.log('Environment scenery checks passed: five unique prop sets, five distinct horizon profiles, instancing, switching, recycling and disposal.');
