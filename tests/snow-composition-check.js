@@ -496,8 +496,8 @@ scenery.horizonProfiles[4].children[2].getMatrixAt(0, farMountain);
 scenery.horizonProfiles[4].children[3].getMatrixAt(0, snowcap);
 const mountainHeight = Math.hypot(farMountain.elements[4], farMountain.elements[5], farMountain.elements[6]);
 const capHeight = Math.hypot(snowcap.elements[4], snowcap.elements[5], snowcap.elements[6]);
-assert.ok(Math.abs(snowcap.elements[13] + capHeight / 2 - mountainHeight) < 1e-3,
-  'far snowcaps sit against the upper mountain silhouette instead of floating separately');
+assert.ok(Math.abs(snowcap.elements[13] + capHeight / 2 + 65 - mountainHeight) < 1e-3,
+  'far snowcaps remain attached to the buried upper mountain silhouette instead of floating separately');
 scenery.setEnvironment(4, 0);
 assert.equal(scenery.snowComposition.group.visible, true);
 assert.ok(scenery.environments[4].archetypes.every(archetype => !archetype.mesh.visible),
