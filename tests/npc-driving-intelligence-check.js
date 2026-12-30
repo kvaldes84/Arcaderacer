@@ -320,6 +320,25 @@ function testPredictsCommittedTrafficLaneChange() {
     'the selected trajectory should not intersect the predicted lane-changing vehicle envelope');
 }
 
+
+function testSideBySideLaneChangeDoesNotGetIgnored() {
+  const racer = makeRacer('racing-driver', 100, 0);
+  const adjacentChanger = makeTraffic('adjacent-lane-changer', 2.8, {
+    z: 100, speed: 50, targetOffset: 0, reactionGain: 0.3,
+    steer: -0.4, lateralVelocity: -1.1
+  });
+  const plan = makePlanner().plan({
+    racer, driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [adjacentChanger], racers: [racer], curvature: 0
+  });
+  assert.ok(plan.targetOffset < -2,
+    'an opponent already alongside a lane-changing vehicle should choose the open side before lateral envelopes overlap');
+  assert.equal(plan.brake, false,
+    'the adjacent conflict should be handled by the viable lateral corridor rather than avoidable braking');
+  assert.equal(plan.collisionTime, Infinity,
+    'the selected side-by-side trajectory should remain outside the predicted collision envelope');
+}
+
 function testPlayerLateralMovementDoesNotPullDefensiveLine() {
   const makePlan = playerLateral => {
     const racer = makeRacer('defender', 140, 0);
@@ -374,6 +393,7 @@ testDriverUsesPlannerBrakeMagnitude();
 testPassCoordinationUsesFrozenIntent();
 testRacingNpcsShareOnePreMovementSnapshot();
 testPredictsCommittedTrafficLaneChange();
+testSideBySideLaneChangeDoesNotGetIgnored();
 testPlayerLateralMovementDoesNotPullDefensiveLine();
 testUrgentReplanForNearbyLaneChange();
 
