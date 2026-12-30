@@ -160,7 +160,7 @@ try {
       modePreparationMs: modeReady - clickStartedAt,
       raceAudioReadyAt: audioReadyAt,
       raceAudioReadyMs: audioReadyAt === null ? null : audioReadyAt - clickStartedAt,
-      raceAudioRequests: resources.filter(entry => raceTrackPattern.test(entry.name)),
+      raceAudioRequests: resources.filter(entry => entry.name.toLowerCase().endsWith('.mp3') && !entry.name.toLowerCase().includes('menu background')),
       sameOriginRequestsStartedDuringGameplay: resources.filter(entry => entry.startTime >= runStart),
       longTasks,
       longTasksDuringGameplay: longTasks.filter(entry => entry.startTime >= runStart),
