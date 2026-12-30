@@ -596,7 +596,9 @@ export class EnvironmentScenery {
       ? Math.max(1, Math.min(this.baseRingLength, availablePoolSpan))
       : this.baseRingLength;
     for (const composition of [this.forestComposition, this.desertComposition, this.snowComposition]) {
-      if (composition) composition.ringLength = this.ringLength;
+      if (!composition) continue;
+      composition.ringLength = this.ringLength;
+      composition.routeSessionActive = Boolean(session);
     }
     this.coastline.worldAnchor = session ? this.createCoastWorldAnchor(session) : null;
     this.coastline.segmentIndex = Number.NaN;
@@ -1424,8 +1426,10 @@ export class EnvironmentScenery {
     // existing world stations remain authoritative until each prop passes behind.
     if (this.routeSession && previousIndex >= 0) return;
     const environment = this.environments[nextIndex];
+    const firstPropOffset = this.routeSession ? CONFIG.ROAD.FOG_FAR : 50;
+    const propSpacing = this.routeSession ? this.ringLength / PROP_COUNT : PROP_SPACING;
     for (const prop of this.props) {
-      prop.z = distance + CONFIG.ROAD.FOG_FAR + prop.slot * (this.ringLength / PROP_COUNT);
+      prop.z = distance + firstPropOffset + prop.slot * propSpacing;
       prop.generation = Math.floor(distance / this.ringLength);
       this.updateProp(prop, environment);
     }
@@ -1482,8 +1486,10 @@ export class EnvironmentScenery {
     let changed = false;
 
     if (resetRing) {
+      const firstPropOffset = this.routeSession ? CONFIG.ROAD.FOG_FAR : 50;
+      const propSpacing = this.routeSession ? this.ringLength / PROP_COUNT : PROP_SPACING;
       for (const prop of this.props) {
-        prop.z = distance + CONFIG.ROAD.FOG_FAR + prop.slot * (this.ringLength / PROP_COUNT);
+        prop.z = distance + firstPropOffset + prop.slot * propSpacing;
         prop.generation = Math.floor(distance / this.ringLength);
         this.updateProp(prop, environment);
       }
