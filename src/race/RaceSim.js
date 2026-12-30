@@ -80,6 +80,8 @@ export class RaceSim {
       halfLength: vehicleHalfLength(racer),
       planningPassTargetId: racer.driver?.passTargetId ?? null,
       planningPassOffset: Number.isFinite(racer.driver?.passOffset) ? racer.driver.passOffset : null,
+      planningTargetOffset: racer.driver?.targetOffset ?? racer.lateral,
+      planningReactionGain: racer.driver?.profile?.reactionGain ?? racer.aiProfile?.reactionGain ?? 0.22,
       aiProfile: racer.aiProfile,
       physics: {
         speed: racer.physics.speed,
@@ -253,6 +255,9 @@ export class RaceSim {
       snapshot.planningPassTargetId = racer.driver?.passTargetId ?? null;
       snapshot.planningPassOffset = Number.isFinite(racer.driver?.passOffset)
         ? racer.driver.passOffset : null;
+      snapshot.planningTargetOffset = racer.driver?.targetOffset ?? racer.lateral;
+      snapshot.planningReactionGain = racer.driver?.profile?.reactionGain ??
+        racer.aiProfile?.reactionGain ?? 0.22;
       snapshot.physics.speed = racer.physics.speed;
       snapshot.physics.steer = racer.physics.steer;
       snapshot.physics.lateralVelocity = racer.physics.lateralVelocity;
@@ -376,6 +381,9 @@ export class RaceSim {
       traffic.planningPassTargetId = traffic.driver?.passTargetId ?? null;
       traffic.planningPassOffset = Number.isFinite(traffic.driver?.passOffset)
         ? traffic.driver.passOffset : null;
+      traffic.planningTargetOffset = traffic.driver?.targetOffset ?? traffic.lane;
+      traffic.planningReactionGain = traffic.driver?.profile?.reactionGain ??
+        traffic.aiProfile?.reactionGain ?? 0.22;
     }
 
     const controls = new Map();
@@ -396,6 +404,9 @@ export class RaceSim {
       traffic.planningPassTargetId = traffic.driver?.passTargetId ?? null;
       traffic.planningPassOffset = Number.isFinite(traffic.driver?.passOffset)
         ? traffic.driver.passOffset : null;
+      traffic.planningTargetOffset = traffic.driver?.targetOffset ?? traffic.lane;
+      traffic.planningReactionGain = traffic.driver?.profile?.reactionGain ??
+        traffic.aiProfile?.reactionGain ?? 0.22;
     }
 
     for (const traffic of this.traffic) {
