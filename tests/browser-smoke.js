@@ -836,9 +836,16 @@ try {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
   }, null, { timeout: 20000 });
+  const desktopBumpPreparationStartedAt = performance.now();
   await page.locator('#bump-jump-button').click();
   await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
   await page.locator('#location-forest').click();
+  await page.waitForFunction(() => {
+    const start = document.getElementById('location-start');
+    return start && !start.disabled && start.textContent === 'START BUMP & JUMP';
+  }, null, { timeout: 15000 });
+  console.log('Bump & Jump preparation before Start: ' +
+    (performance.now() - desktopBumpPreparationStartedAt).toFixed(1) + ' ms at 1920x1080.');
   assert.equal(await page.locator('#location-vehicle-name').textContent(), 'IROC',
     'Bump & Jump preparation should use the same selected vehicle');
   assert.equal(await page.locator('#difficulty').inputValue(), 'NORMAL',
@@ -923,6 +930,7 @@ try {
     'mobile title content should fit without requiring menu scrolling');
 
   // Touch-first mobile pass through preparation, location selection, and Cup route review.
+  const mobileBumpPreparationStartedAt = performance.now();
   await page.locator('#bump-jump-button').tap();
   await page.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
   const mobileLocation = await page.evaluate(() => ({
@@ -934,6 +942,13 @@ try {
   await page.locator('#location-snow').tap();
   assert.equal(await page.locator('#location-snow').getAttribute('aria-pressed'), 'true',
     'touch selection should update the selected environment state');
+  await page.waitForFunction(() => {
+    const start = document.getElementById('location-start');
+    return start && !start.disabled && start.textContent === 'START BUMP & JUMP';
+  }, null, { timeout: 15000 });
+  console.log('Bump & Jump preparation before Start: ' +
+    (performance.now() - mobileBumpPreparationStartedAt).toFixed(1) + ' ms at ' +
+    await page.evaluate(() => window.innerWidth + 'x' + window.innerHeight) + '.');
   const bumpJumpModeStartAt = performance.now();
   await page.locator('#location-start').tap();
   await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 10000 });
