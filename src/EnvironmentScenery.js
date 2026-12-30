@@ -767,12 +767,31 @@ export class EnvironmentScenery {
     if (![center.x, center.y, center.z, dx, dz, length].every(Number.isFinite) || length < 1e-6) {
       return null;
     }
-    // The route-relative terrain's beach profile reaches sea level at the
-    // outer edge of its 48 m sand band. Keep the ocean on that same fixed
-    // elevation (with the same small rendering lift as the legacy beach mesh)
-    // so the two surfaces meet instead of leaving a visible vertical gap.
-    // The shoreline offset already places water beyond the beach and road edge.
-    const waterY = COAST_SEA_LEVEL + 0.015;
+    // The Coast route can sit below the global sea datum after accumulated
+    // rolling elevation. A fixed sea plane at Y=0 would then cut through the
+    // road. Find a conservative route-wide minimum and keep one level ocean
+    // below the full Coast corridor, including its transition shoulders.
+    const transition = Math.max(0, Number(session.config.transitionDistance) || 0);
+    const coastStart = Math.max(0, cycleOffset + entry.startStation - transition);
+    const coastEnd = cycleOffset + entry.endStation + transition;
+    const roadWidth = Number(session.config.crossSectionProfile?.roadWidth) || CONFIG.ROAD.HALF_WIDTH * 2;
+    const surfaceThickness = Number(session.config.crossSectionProfile?.surfaceThickness) ||
+      CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2;
+    const sampleStep = Math.max(4, Math.min(24, Number(session.config.sampleStepMeters) || 12));
+    let minimumRoadCenterY = Infinity;
+    if (session.engine && Number.isFinite(coastEnd) && coastEnd >= coastStart) {
+      for (let sampleStation = coastStart; sampleStation <= coastEnd; sampleStation += sampleStep) {
+        minimumRoadCenterY = Math.min(minimumRoadCenterY, session.engine.sampleY(sampleStation));
+      }
+      minimumRoadCenterY = Math.min(minimumRoadCenterY, session.engine.sampleY(coastEnd));
+    }
+    if (!Number.isFinite(minimumRoadCenterY)) minimumRoadCenterY = center.y;
+    // The lateral allowance covers banking/crossfall at the ocean-facing road
+    // edge; the extra clearance prevents z-fighting or contact at the lowest
+    // sampled point. This is a single horizontal plane for the whole Coast.
+    const edgeAllowance = roadWidth * 0.25 + surfaceThickness * 0.5;
+    const waterY = minimumRoadCenterY - edgeAllowance - 0.08;
+    session.coastWaterLevel = waterY;
     const tangentX = dx / length;
     const tangentZ = dz / length;
     return {
