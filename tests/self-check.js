@@ -2371,7 +2371,10 @@ function checkBumpJumpLandingInteractions() {
   assert.equal(semiLanding.speedLoss, 0,
     'landing on a semi does not receive the clear-road landing penalty');
   const integration = readFileSync('src/game.js', 'utf8');
-  assert.match(integration, /new BumpJumpInteractions\(\)/);
+  assert.match(integration, /import\('\.\/bump-jump\/JumpInteractions\.js'\)/,
+    'Bump & Jump interaction code is loaded only when its mode is prepared');
+  assert.match(integration, /new interactions\.BumpJumpInteractions\(\)/,
+    'Bump & Jump interaction controller is created during mode preparation');
   assert.match(integration, /bumpJumpInteractions\.update\(/);
   assert.match(integration, /jumpInteractions\.debrisCrash/);
 }
