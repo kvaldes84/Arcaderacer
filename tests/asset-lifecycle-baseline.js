@@ -202,8 +202,19 @@ try {
     localStorage.setItem('neon-run-quality', 'LOW');
   });
   try {
+    const serviceWorkerNavigationStart = Date.now();
     await offlinePage.goto(baseUrl + '/?qa=1', { waitUntil: 'domcontentloaded' });
-    await offlinePage.waitForSelector('#start-button:visible', { timeout: 30000 });
+    await offlinePage.waitForFunction(() => {
+      const loading = document.getElementById('loading');
+      return loading && getComputedStyle(loading).display === 'none';
+    }, null, { timeout: 30000 });
+    await offlinePage.waitForSelector('#start-button:visible', { timeout: 15000 });
+    report.offline.initialOnlineStartup = await offlinePage.evaluate(() => ({
+      menuInteractiveMs: performance.now(),
+      jsHeapUsedBytes: performance.memory?.usedJSHeapSize ?? null,
+      resourceCount: performance.getEntriesByType('resource').length
+    }));
+    report.offline.initialOnlineStartup.wallClockMs = Date.now() - serviceWorkerNavigationStart;
     await offlinePage.locator('#endless-button').click();
     await offlinePage.waitForFunction(() =>
       window.__arcaderacerTest?.getCupState?.().mode === 'running',
