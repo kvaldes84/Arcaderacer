@@ -271,12 +271,16 @@ export class NpcPlanner {
       // This discourages converging on the same gap without reserving normal lines.
       const otherDrivers = [...otherRacers, ...state.traffic.filter(item => item.driver)];
       for (const rival of otherDrivers) {
-        const rivalDriver = rival.driver;
-        if (!rivalDriver?.passTargetId || !Number.isFinite(rivalDriver.passOffset)) continue;
+        const hasPassSnapshot = Object.prototype.hasOwnProperty.call(rival, 'planningPassTargetId');
+        const rivalPassTargetId = hasPassSnapshot
+          ? rival.planningPassTargetId : rival.driver?.passTargetId;
+        const rivalPassOffset = hasPassSnapshot
+          ? rival.planningPassOffset : rival.driver?.passOffset;
+        if (!rivalPassTargetId || !Number.isFinite(rivalPassOffset)) continue;
         const rivalDistance = Number.isFinite(rival.distance) ? rival.distance : rival.z;
         const longitudinalGap = rivalDistance - state.racer.distance;
         if (Math.abs(longitudinalGap) > passLookahead) continue;
-        const lateralGap = Math.abs(target - rivalDriver.passOffset);
+        const lateralGap = Math.abs(target - rivalPassOffset);
         if (lateralGap < passClearance) {
           const proximity = 1 - lateralGap / passClearance;
           const distanceWeight = 1 - Math.abs(longitudinalGap) / passLookahead;
