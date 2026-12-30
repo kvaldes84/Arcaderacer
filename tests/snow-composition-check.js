@@ -487,8 +487,8 @@ for (const mountain of scenery.horizonProfiles[4].children.slice(0, 3)) {
   const matrix = new THREE.Matrix4();
   mountain.getMatrixAt(0, matrix);
   const height = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  assert.ok(Math.abs(matrix.elements[13] - height / 2) < 1e-4,
-    'each alpine mountain band is grounded on the horizon baseline');
+  assert.ok(Math.abs(matrix.elements[13] - height / 2 + 65) < 1e-4,
+    'each alpine mountain band buries its flat base below the visible horizon');
 }
 const farMountain = new THREE.Matrix4();
 const snowcap = new THREE.Matrix4();
