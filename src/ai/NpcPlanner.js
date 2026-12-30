@@ -184,7 +184,8 @@ export class NpcPlanner {
           const next = nextItems[index];
           if (!prior || !next) continue;
           const collisionDistance = racerObstacles
-            ? this.config.collisionWindow : ownHalfLength + prior.halfLength;
+            ? Math.max(this.config.collisionWindow, ownHalfLength + prior.halfLength)
+            : ownHalfLength + prior.halfLength;
           const collisionLateral = ownHalfWidth + prior.halfWidth;
           const longitudinalRange = intervalWithin(
             prior.longitudinal, next.longitudinal, collisionDistance
@@ -330,12 +331,15 @@ export class NpcPlanner {
           const { longitudinal } = obstacle;
           const side = Math.abs(obstacle.lateral - lateral);
           const collisionLateral = ownHalfWidth + obstacle.halfWidth;
-          if (Math.abs(longitudinal) < this.config.collisionWindow &&
+          const collisionDistance = Math.max(
+            this.config.collisionWindow, ownHalfLength + obstacle.halfLength
+          );
+          if (Math.abs(longitudinal) < collisionDistance &&
               side < collisionLateral) {
             collision = true;
             collisionTime = Math.min(collisionTime, time);
             cost += this.config.trafficCollisionPenalty *
-              (1 - Math.abs(longitudinal) / this.config.collisionWindow);
+              (1 - Math.abs(longitudinal) / collisionDistance);
           } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
               side < collisionLateral + 2 &&
               (!state.racer.isTrafficVehicle ||
@@ -345,7 +349,8 @@ export class NpcPlanner {
           if (longitudinal > 0 &&
               side < collisionLateral + ttcLateralMargin) {
             const closing = state.racer.physics.speed - obstacle.speed;
-            if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
+            const surfaceGap = Math.max(0, longitudinal - collisionDistance);
+            if (closing > 0) minTtc = Math.min(minTtc, time + surfaceGap / closing);
           }
         }
         if (previous) {
