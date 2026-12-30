@@ -391,6 +391,13 @@ export class RaceSim {
       );
     }
 
+    // Publish the completed traffic plans as one snapshot for racing NPCs.
+    for (const traffic of this.traffic) {
+      traffic.planningPassTargetId = traffic.driver?.passTargetId ?? null;
+      traffic.planningPassOffset = Number.isFinite(traffic.driver?.passOffset)
+        ? traffic.driver.passOffset : null;
+    }
+
     for (const traffic of this.traffic) {
       const barrierImpactSerial = traffic.physics.barrierImpactSerial;
       traffic.physics.update(dt, {
