@@ -107,6 +107,9 @@ try {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
   }, null, { timeout: 20000 });
+  // Keep the touch-test tab foregrounded so browser visibility throttling cannot
+  // freeze the game's fixed-step countdown between synthetic touch events.
+  await touchPage.bringToFront();
   const tapControl = async selector => {
     const bounds = await touchPage.locator(selector).boundingBox();
     assert.ok(bounds, 'touch target should be visible: ' + selector);
