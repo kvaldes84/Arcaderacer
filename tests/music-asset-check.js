@@ -122,5 +122,43 @@ releaseSlowFetch();
 await pendingActivation;
 assert.equal(slowEngine.currentTrack?.key,'slow-menu','Background music should activate after the delayed decode completes');
 
+// A newer race-track request must not wait for an older menu-track decode.
+let releaseOldMenu, releaseNewRace;
+globalThis.fetch=url=>new Promise(resolve=>{
+  const finish=()=>resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});
+  if (String(url).includes('old-menu')) releaseOldMenu=finish;
+  else releaseNewRace=finish;
+});
+const concurrentEngine=new AudioEngine();
+concurrentEngine.context={...fakeContext};
+concurrentEngine.master=new FakeGain();
+concurrentEngine.musicRequestToken=1;
+concurrentEngine.pendingMusic={
+  key:'old-menu',
+  url:new URL('https://example.test/old-menu.mp3'),
+  token:1
+};
+await concurrentEngine.start();
+const oldActivation=concurrentEngine.musicActivationPromise;
+concurrentEngine.musicRequestToken=2;
+concurrentEngine.pendingMusic={
+  key:'race-2',
+  url:new URL('https://example.test/race-2.mp3'),
+  token:2
+};
+await concurrentEngine.start();
+const raceActivation=concurrentEngine.musicActivationPromise;
+assert.equal(typeof releaseOldMenu,'function');
+assert.equal(typeof releaseNewRace,'function',
+  'new race music should begin decoding while the old menu track is still loading');
+releaseNewRace();
+await raceActivation;
+assert.equal(concurrentEngine.currentTrack?.key,'race-2',
+  'the latest race track should become active without waiting for the menu track');
+releaseOldMenu();
+await oldActivation;
+assert.equal(concurrentEngine.currentTrack?.key,'race-2',
+  'a late menu decode must not replace the newer race soundtrack');
+
 globalThis.fetch=originalFetch;
 console.log('Music checks passed: MP3 assets, title/race selection, transitions, looping and pause attenuation.');
