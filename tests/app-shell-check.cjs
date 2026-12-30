@@ -82,7 +82,7 @@ assert.ok(html.includes('id="results-high-scores"') && html.includes('id="result
 assert.ok(html.includes('id="cup-screen-menu"') && read('src/ui/ScreenManager.js').includes('cupMenuHandler'), 'Cup heat and points result screens should offer a direct Main Menu action');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
-assert.ok(game.includes("new DriverBubbleController(document.getElementById('game'))"), 'driver bubble is owned by Bump & Jump');
+assert.ok(game.includes("new driverBubble.DriverBubbleController(document.getElementById('game'))"), 'driver bubble is created during isolated Bump & Jump preparation');
 assert.ok(game.includes('recordNpcBump') && game.includes('recordNpcDestruction') && game.includes('checkMileMarkers'), 'three driver-bubble trigger counters are isolated');
 assert.ok(entry.includes('game.updateRealTime(now)'), 'driver bubble lifecycle uses real elapsed time');
 assert.ok(read('src/bump-jump/DriverBubble.js').includes('BUMP_COOLDOWN_MS = 10000') && read('src/bump-jump/DriverBubble.js').includes('DESTROY_WAIT_MS = 3000'), 'bubble timing eligibility is explicit');
@@ -133,7 +133,7 @@ assert.ok(entry.includes("renderer.setQuality(savedQuality)"), 'Saved graphics q
 assert.ok(entry.includes("localStorage.setItem('neon-run-quality', quality)"), 'Graphics quality choice should persist');
 assert.ok(entry.includes("navigator.serviceWorker.register('./service-worker.js', {"), 'Game should register its service worker with explicit update behavior');
 assert.ok(entry.includes("updateViaCache: 'none'"), 'Service worker script updates should bypass the HTTP cache');
-assert.ok(entry.includes('await registration.update()'), 'Game should explicitly check for a new service worker version');
+assert.ok(!entry.includes('await registration.update()') && entry.includes('register('./service-worker.js''), 'Service worker update checks must not block application startup');
 assert.ok(entry.includes('await navigator.serviceWorker.ready'), 'Game should wait for worker control before importing modules');
 assert.ok(entry.includes("import('./renderer.js')"), 'Game modules should load after the service worker can cache them');
 assert.ok(renderer.includes("this.qualityMode === 'LOW' ? 0.72 : 1"), 'Low quality should use a reduced render scale');
