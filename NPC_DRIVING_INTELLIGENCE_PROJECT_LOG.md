@@ -84,3 +84,21 @@ Automated tests validate decision logic and regression safety; they do not estab
 - Do not change Bump & Jump enemy/hazard behavior.
 - Do not change RoadPatternEngine or the deterministic forward-generated road spine.
 - Do not use Cloudflare for this work. Ordinary game deployment uses GitHub Pages.
+
+## Road geometry and elevation decision
+
+- NPC path planning operates in route-station and road-lateral coordinates. Those coordinates remain valid through horizontal curves and elevation changes.
+- NPC vehicle models are positioned through `sampleRoadSurfaceFrame` and `setObjectOnRoadFrame`, which use the full 3D road frame, including grade and curvature. Road elevation therefore remains part of vehicle/world alignment.
+- The planner uses horizontal road curvature to bias its preferred racing line and now calculates the usable lateral boundary from each vehicle's actual half-width.
+- The current vehicle physics does not model grade-dependent gravity or traction. Adding an arbitrary uphill/downhill speed multiplier would create a new AI-only handling rule and could make NPCs unfairly slower than the player. No such multiplier is introduced. Grade-aware speed control should be reconsidered only alongside a validated grade-aware physics or visibility model.
+
+## Implementation increment — current branch
+
+- Added predicted obstacle-envelope corridor centers alongside the existing broad candidate search.
+- Preserved the current lane when every candidate path predicts an actual collision; when all paths are collision-free but marginal in TTC, select the least-risk path and scale braking across a 2.2-second conflict horizon.
+- Passing commitments now require a safe, adequately clear corridor. Existing commitments are reassessed when the target changes speed or the committed corridor becomes blocked; the stored pass offset follows the newly selected corridor.
+- Cup racing NPCs now use one reusable pre-movement racer snapshot per fixed simulation step, avoiding sequential update-order observations.
+- Added data-driven cautious, balanced, aggressive, defensive, technical and opportunistic profiles. Profiles alter passing thresholds, clearance preference, line stability and defensive weighting, not speed ceilings.
+- Defensive awareness now considers any faster rival closing from behind, and uses a vehicle-width-aware separation target.
+- Added deterministic tests for narrow corridor discovery, blocked-pass rejection, graduated braking, passing reassessment, profile behavior, rival defense, vehicle-width road limits, repeatability and shared Cup snapshots.
+- Automated validation is in progress. No live player test has been performed yet.
