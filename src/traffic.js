@@ -142,6 +142,9 @@ export class Traffic {
       car.planningPassTargetId = car.driver.passTargetId ?? null;
       car.planningPassOffset = Number.isFinite(car.driver.passOffset)
         ? car.driver.passOffset : null;
+      car.planningTargetOffset = car.driver.targetOffset ?? car.lane;
+      car.planningReactionGain = car.driver.profile?.reactionGain ??
+        car.aiProfile?.reactionGain ?? 0.22;
     }
 
     for (const car of this.cars) {
@@ -152,6 +155,9 @@ export class Traffic {
       car.planningPassTargetId = car.driver.passTargetId ?? null;
       car.planningPassOffset = Number.isFinite(car.driver.passOffset)
         ? car.driver.passOffset : null;
+      car.planningTargetOffset = car.driver.targetOffset ?? car.lane;
+      car.planningReactionGain = car.driver.profile?.reactionGain ??
+        car.aiProfile?.reactionGain ?? 0.22;
     }
 
     for (const car of this.cars) {

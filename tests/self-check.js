@@ -981,6 +981,14 @@ function checkNpcPlannerAndBrakeController() {
   traffic.z = 130;
   traffic.speed = 20;
   traffic.lane = 0;
+  traffic.lateral = 0;
+  traffic.physics.speed = 20;
+  traffic.physics.lateral = 0;
+  traffic.physics.steer = 0;
+  traffic.physics.lateralVelocity = 0;
+  traffic.driver.targetOffset = 0;
+  traffic.planningTargetOffset = 0;
+  traffic.planningReactionGain = traffic.driver.profile.reactionGain;
   const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
   const plan = planner.plan({
     racer, driver: { targetOffset: 4 }, traffic: [traffic],
@@ -1206,8 +1214,8 @@ function checkNpcDefensivePositioningAndPersonalities() {
   const defensive = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
   assert.equal(defensive.defending, true,
     'NPC recognizes a faster player closing from behind inside its defensive lookback');
-  assert.ok(defensive.targetOffset < 0,
-    'defensive NPC shades toward the player line to discourage an easy pass');
+  assert.ok(Math.abs(defensive.targetOffset) < 1,
+    'defensive NPC holds its own road-relative line instead of mirroring the player position');
   player.distance = 40;
   const distant = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
   assert.equal(distant.defending, false,

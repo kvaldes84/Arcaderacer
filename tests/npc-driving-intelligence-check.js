@@ -16,7 +16,17 @@ const makeTraffic = (id, lane, options = {}) => ({
   z: options.z ?? 155, speed: options.speed ?? 20, lane,
   halfWidth: options.halfWidth ?? 1.39,
   halfLength: options.halfLength ?? 2.94,
-  physics: { speed: options.speed ?? 20, steer: 0, lateralVelocity: 0, spin: 0 }
+  planningTargetOffset: options.targetOffset,
+  planningReactionGain: options.reactionGain ?? 0.22,
+  aiProfile: { reactionGain: options.reactionGain ?? 0.22 },
+  driver: Number.isFinite(options.targetOffset) ? {
+    targetOffset: options.targetOffset,
+    profile: { reactionGain: options.reactionGain ?? 0.22 }
+  } : null,
+  physics: {
+    speed: options.speed ?? 20, steer: options.steer ?? 0,
+    lateralVelocity: options.lateralVelocity ?? 0, spin: 0
+  }
 });
 
 function makePlanner() {
@@ -127,8 +137,8 @@ function testDefendsAgainstClosingRivals() {
     'competitive awareness should derive the NPC current race position from the shared snapshot');
   assert.equal(plan.maneuver, 'defend',
     'the planner should expose a defensive tactical decision');
-  assert.ok(plan.targetOffset < 0,
-    'the NPC should position toward the rival line without seeking contact');
+  assert.ok(Math.abs(plan.targetOffset) < 1,
+    'defensive awareness should preserve the NPC own racing line instead of mirroring the challenger lateral position');
 }
 
 function testVehicleDimensionsConstrainRoadCorridors() {
@@ -291,6 +301,85 @@ function testRacingNpcsShareOnePreMovementSnapshot() {
   sim.dispose?.();
 }
 
+
+function testPredictsCommittedTrafficLaneChange() {
+  const racer = makeRacer('racing-driver', 100, 0);
+  const laneChanger = makeTraffic('lane-changer', 5, {
+    z: 110, speed: 50, targetOffset: 0, reactionGain: 0.3,
+    steer: -0.4, lateralVelocity: -1.1
+  });
+  const plan = makePlanner().plan({
+    racer, driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [laneChanger], racers: [racer], curvature: 0
+  });
+  assert.ok(plan.targetOffset < -2,
+    'the opponent should select a path away from traffic committed to cross its lane');
+  assert.equal(plan.brake, false,
+    'a viable evasive corridor should be preferred over braking for a predictable lane change');
+  assert.equal(plan.collisionTime, Infinity,
+    'the selected trajectory should not intersect the predicted lane-changing vehicle envelope');
+}
+
+
+function testSideBySideLaneChangeDoesNotGetIgnored() {
+  const racer = makeRacer('racing-driver', 100, 0);
+  const adjacentChanger = makeTraffic('adjacent-lane-changer', 2.8, {
+    z: 100, speed: 50, targetOffset: 0, reactionGain: 0.3,
+    steer: -0.4, lateralVelocity: -1.1
+  });
+  const plan = makePlanner().plan({
+    racer, driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [adjacentChanger], racers: [racer], curvature: 0
+  });
+  assert.ok(plan.targetOffset < -2,
+    'an opponent already alongside a lane-changing vehicle should choose the open side before lateral envelopes overlap');
+  assert.equal(plan.brake, false,
+    'the adjacent conflict should be handled by the viable lateral corridor rather than avoidable braking');
+  assert.equal(plan.collisionTime, Infinity,
+    'the selected side-by-side trajectory should remain outside the predicted collision envelope');
+}
+
+function testPlayerLateralMovementDoesNotPullDefensiveLine() {
+  const makePlan = playerLateral => {
+    const racer = makeRacer('defender', 140, 0);
+    racer.aiProfile.personality = 'defensive';
+    const player = makeRacer('player', 100, playerLateral);
+    player.isPlayer = true;
+    player.aiProfile = null;
+    player.physics.speed = 53;
+    return makePlanner().plan({
+      racer, driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+      traffic: [], racers: [racer, player], curvature: 0
+    });
+  };
+  const leftPlayer = makePlan(-6.5);
+  const rightPlayer = makePlan(6.5);
+  assert.equal(leftPlayer.defending, true);
+  assert.equal(rightPlayer.defending, true);
+  assert.equal(leftPlayer.targetOffset, rightPlayer.targetOffset,
+    'rapid player lane changes must not drag an opponent between defensive target lanes');
+}
+
+function testUrgentReplanForNearbyLaneChange() {
+  const profile = { reactionGain: 0.22, speedGain: 1.8, defensive: false };
+  const driver = new NpcDriver(profile, () => 0, 10, 0);
+  let planCalls = 0;
+  driver.planner.plan = () => {
+    planCalls++;
+    return { targetOffset: -3, brake: false, brakeAmount: 0, passTargetId: null, passOffset: null };
+  };
+  const racer = makeRacer('racing-driver', 100, 0);
+  const laneChanger = makeTraffic('lane-changer', 3.2, {
+    z: 103, speed: 49, targetOffset: 0, reactionGain: 0.3, lateralVelocity: -1.0
+  });
+  driver.update({ traffic: [laneChanger], racers: [racer], roadXAt: () => 0 },
+    racer, 1 / 60, 50, CONFIG.CAR.MAX_SPEED);
+  assert.equal(planCalls, 1,
+    'a nearby committed lane change should trigger an immediate replan before the normal planning timer expires');
+  assert.ok(driver.urgentReplanTimer > 0,
+    'urgent replanning should use a short cooldown rather than running the full planner every render frame');
+}
+
 testFindsNarrowUsableCorridor();
 testDoesNotCommitToBlockedPass();
 testBrakingScalesWithConflictHorizon();
@@ -303,5 +392,9 @@ testIdenticalInputsProduceIdenticalDecisions();
 testDriverUsesPlannerBrakeMagnitude();
 testPassCoordinationUsesFrozenIntent();
 testRacingNpcsShareOnePreMovementSnapshot();
+testPredictsCommittedTrafficLaneChange();
+testSideBySideLaneChangeDoesNotGetIgnored();
+testPlayerLateralMovementDoesNotPullDefensiveLine();
+testUrgentReplanForNearbyLaneChange();
 
-console.log('Adaptive NPC driving checks passed: corridor discovery, viable pass commitment, graduated braking and synchronized planning.');
+console.log('Adaptive NPC driving checks passed: predictive lane-change awareness, player-independent defensive lines, urgent replanning, corridor discovery, passing and synchronized planning.');
