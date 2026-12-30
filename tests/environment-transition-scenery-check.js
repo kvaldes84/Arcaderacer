@@ -80,6 +80,8 @@ assert.ok(Math.max(...scenery.props.map(prop => prop.z)) <= 350 + 4650 + 64,
 const propStationsBeforeHandoff = scenery.props.map(prop => prop.z);
 const propEnvironmentsBeforeHandoff = scenery.props.map(prop => prop.activeEnvironmentIndex);
 scenery.setGeographicTransition(0, 1, 0.5, 250);
+assert.ok(Math.abs(scenery.coastline.waterMaterial.opacity - 0.5) < 1e-6,
+  'Coast ocean fades with the same regional affinity as the route-relative beach during handoff');
 assert.deepEqual(scenery.props.map(prop => prop.z), propStationsBeforeHandoff,
   'geographic handoffs do not reposition props that have not passed behind the camera');
 assert.deepEqual(scenery.props.map(prop => prop.activeEnvironmentIndex), propEnvironmentsBeforeHandoff,
