@@ -26,6 +26,8 @@ export class AudioEngine {
     this.masterVolume = 0.24;
     this.paused = false;
     this.musicFadeSeconds = 0.75;
+    this.preparedRaceTrack = null;
+    this.racePreparationToken = 0;
   }
 
   async start() {
@@ -72,12 +74,18 @@ export class AudioEngine {
   }
 
   startMenuMusic() {
+    this.cancelPreparedRaceMusic();
     return this.requestMusic('menu', new URL('../assets/audio/Menu background.mp3', import.meta.url));
   }
 
   startRaceMusic() {
     const prepared = this.preparedRaceTrack;
     this.preparedRaceTrack = null;
+    if (prepared?.failed || (prepared && !prepared.ready)) {
+      // A failed preparation must not silently trigger a fresh network request
+      // after gameplay has started. The race continues without music instead.
+      return false;
+    }
     const index = prepared?.index ?? Math.floor(Math.random() * RACE_MUSIC_FILES.length);
     const name = RACE_MUSIC_FILES[index];
     return this.requestMusic('race-' + index,
@@ -85,18 +93,39 @@ export class AudioEngine {
   }
 
   preloadRaceMusic() {
-    // Select and decode only the one track this heat will use. Fetching the
-    // entire playlist competes with road/scenery work on bandwidth-constrained
-    // mobile devices and needlessly retains no useful decoded audio.
+    // Select and decode only the one track this heat will use. Repeated callers
+    // share the same preparation rather than selecting or downloading twice.
+    if (this.preparedRaceTrack) return this.preparedRaceTrack.promise;
     const index = Math.floor(Math.random() * RACE_MUSIC_FILES.length);
     const name = RACE_MUSIC_FILES[index];
     const url = new URL('../assets/audio/' + name, import.meta.url);
-    this.preparedRaceTrack = { index, url };
-    return this.loadMusicBuffer(url).catch(error => {
+    const prepared = { index, url, ready: false, failed: false, promise: null };
+    this.preparedRaceTrack = prepared;
+    const cacheKey = url.href;
+    prepared.promise = this.loadMusicBuffer(url).then(buffer => {
+      if (this.preparedRaceTrack !== prepared) {
+        if (this.currentTrack?.key !== 'race-' + index) this.musicBuffers.delete(cacheKey);
+        return null;
+      }
+      prepared.ready = true;
+      prepared.buffer = buffer;
+      return buffer;
+    }).catch(error => {
+      prepared.failed = true;
       console.warn('Selected race music preload failed for ' + name + ':', error);
-      if (this.preparedRaceTrack?.index === index) this.preparedRaceTrack = null;
       return null;
     });
+    return prepared.promise;
+  }
+
+  cancelPreparedRaceMusic() {
+    const prepared = this.preparedRaceTrack;
+    if (!prepared) return;
+    this.preparedRaceTrack = null;
+    this.racePreparationToken++;
+    if (prepared.ready && this.currentTrack?.key !== 'race-' + prepared.index) {
+      this.musicBuffers.delete(prepared.url.href);
+    }
   }
 
   requestMusic(key, url) {
@@ -149,8 +178,9 @@ export class AudioEngine {
       // Retain only the active decoded track. During a transition, the old
       // source itself keeps its buffer alive until its fade completes.
       const activeCacheKey = pending.url.href || String(pending.url);
+      const preparedKey = this.preparedRaceTrack?.url?.href;
       for (const cacheKey of this.musicBuffers.keys()) {
-        if (cacheKey !== activeCacheKey) this.musicBuffers.delete(cacheKey);
+        if (cacheKey !== activeCacheKey && cacheKey !== preparedKey) this.musicBuffers.delete(cacheKey);
       }
 
       const now = this.context.currentTime;
