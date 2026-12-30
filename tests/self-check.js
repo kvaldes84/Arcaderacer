@@ -2651,7 +2651,8 @@ function checkBumpJumpSemiDebrisField() {
     'reset removes all warning and debris models from the scene');
 
   const integration = readFileSync('src/game.js', 'utf8');
-  assert.match(integration, /new SemiDebrisField\(this\.scene\)/);
+  assert.match(integration, /new debris\.SemiDebrisField\(this\.scene\)/,
+    'semi debris resources are created during Bump & Jump preparation');
   assert.match(integration, /bumpJumpDebris\.update\(dt, this\.distance, enemies, bumpJumpDifficulty\)/);
   assert.match(integration, /this\.bumpJumpDebris\.reset\(\)/);
 }
