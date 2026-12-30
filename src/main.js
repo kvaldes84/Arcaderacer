@@ -34,32 +34,21 @@ async function boot() {
       const registration = await navigator.serviceWorker.register('./service-worker.js', {
         updateViaCache: 'none'
       });
-      await registration.update();
-      const updatedWorker = registration.installing || registration.waiting;
-      if (updatedWorker) {
-        await new Promise(resolve => {
-          if (updatedWorker.state === 'activated' || updatedWorker.state === 'redundant') {
-            resolve();
-            return;
-          }
-          updatedWorker.addEventListener('statechange', () => {
-            if (updatedWorker.state === 'activated' || updatedWorker.state === 'redundant') resolve();
-          });
-        });
-      }
+      // register() performs the browser's update check. Wait only for the first
+      // active worker needed for offline control; an update to an already-running
+      // installation must not hold up the menu or module startup.
       await navigator.serviceWorker.ready;
     } catch (error) {
       console.warn('Offline cache unavailable:', error);
     }
   }
 
-  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }, { VehicleShowcase }, { HighScoresController }, vehicleCatalog] = await Promise.all([
+  const [{ GameRenderer }, { Input }, { HUD }, { Game }, { CONFIG }, { HighScoresController }, vehicleCatalog] = await Promise.all([
     import('./renderer.js'),
     import('./input.js'),
     import('./hud.js'),
     import('./game.js'),
     import('./config.js'),
-    import('./ui/VehicleShowcase.js'),
     import('./high-scores/HighScoresController.js'),
     import('./vehicles/VehicleCatalog.js')
   ]);
@@ -471,13 +460,25 @@ async function boot() {
     $('location-vehicle-name').textContent = vehicle.name;
     $('location-vehicle-paint').textContent = paint.name;
   }
-  showcase = measureStartup('vehicleShowcase', () => new VehicleShowcase(renderer, (id, paintIndex) => {
-    const applied = game.setPlayerVehicle(id, paintIndex);
-    if (applied !== false) updateVehicleSummary();
-    return applied;
-  }));
   updateVehicleSummary();
-  renderer.setShowcase(showcase);
+  let showcasePreparation = null;
+  function ensureShowcase() {
+    if (showcase) return Promise.resolve(showcase);
+    if (showcasePreparation) return showcasePreparation;
+    showcasePreparation = import('./ui/VehicleShowcase.js').then(({ VehicleShowcase }) => {
+      showcase = measureStartup('vehicleShowcase', () => new VehicleShowcase(renderer, (id, paintIndex) => {
+        const applied = game.setPlayerVehicle(id, paintIndex);
+        if (applied !== false) updateVehicleSummary();
+        return applied;
+      }));
+      renderer.setShowcase(showcase);
+      return showcase;
+    }).catch(error => {
+      showcasePreparation = null;
+      throw error;
+    });
+    return showcasePreparation;
+  }
   const qualitySelect = $('graphics-quality');
   const qualityDescription = $('quality-description');
   const qualityDescriptions = {
@@ -809,12 +810,14 @@ async function boot() {
     // controller button or keyboard activation can launch a run.
     if (!input.userGestureReady) return;
     button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = 'PREPARING…';
     try {
       if (mode !== 'ENDLESS') game.setDifficulty($('difficulty').value);
       if (mode === 'BUMP_JUMP') game.setSelectedEnvironment(selectedLocationIndex);
+      await game.start(mode);
       $('location-screen').classList.add('hidden');
       $('location-screen').classList.remove('cup-route-preview-active');
-      await game.start(mode);
       last = performance.now();
       accumulator = 0;
     } catch (error) {
@@ -840,6 +843,7 @@ async function boot() {
         }
       }
     } finally {
+      button.textContent = originalLabel;
       button.disabled = false;
     }
   }
@@ -990,10 +994,20 @@ async function boot() {
     $('start').classList.add('hidden');
     $('vehicle-showcase').classList.remove('hidden');
     $('game').classList.add('vehicle-showcase-active');
-    showcase.show();
+    const hint = $('showcase-hint-open');
+    if (hint) hint.textContent = 'PREPARING GARAGE…';
+    ensureShowcase().then(instance => {
+      instance.show();
+      if (hint) hint.textContent = 'SHOW CONTROLS';
+    }).catch(error => {
+      console.error('Vehicle showroom could not be prepared:', error);
+      $('vehicle-showcase').classList.add('hidden');
+      $('game').classList.remove('vehicle-showcase-active');
+      $('start').classList.remove('hidden');
+    });
   }
   function closeVehicleSelection() {
-    showcase.hide();
+    showcase?.hide?.();
     $('game').classList.remove('vehicle-showcase-active');
     $('vehicle-showcase').classList.add('hidden');
     $('start').classList.remove('hidden');
