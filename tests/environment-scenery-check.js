@@ -168,7 +168,8 @@ const routeCoast = {
   config: {
     environmentSchedule: [{ environmentId: 'coast', startStation: 0, endStation: 3000 }],
     transitionDistance: 200, activeAheadMeters: 4650, sampleStepMeters: 4,
-    cycleLength: 10000, repeatEnvironmentSchedule: true
+    cycleLength: 10000, repeatEnvironmentSchedule: true,
+    crossSectionProfile: { roadWidth: CONFIG.ROAD.HALF_WIDTH * 2, surfaceThickness: CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 }
   },
   region: { compositionAffinity: { coast: 0, desert: 1, forest: 0, city: 0, snow: 0 } },
   getGeographicRegionAt() { return this.region; },
@@ -176,6 +177,7 @@ const routeCoast = {
     const s = Math.max(0, station);
     return { x: 0.00022 * s * s, y: 8 + 0.0008 * s, z: s };
   },
+  engine: { sampleY(station) { return 8 + 0.0008 * station; } },
   sampleGrade() { return 0.0008; }
 };
 const originalRoadPointResolver = scenery.getRoadPoint;
@@ -187,8 +189,10 @@ const routeOceanGeometry = scenery.coastline.ocean.geometry;
 const routeOceanPositions = routeOceanGeometry.getAttribute('position');
 assert.equal(routeOceanGeometry.userData.routeFollowingShoreline, true);
 assert.equal(routeOceanGeometry.userData.fixedWaterElevation, scenery.coastline.worldAnchor.waterY);
-assert.ok(Math.abs(scenery.coastline.worldAnchor.waterY - 0.015) < 1e-9,
-  'route ocean meets the route-relative beach at the shared sea-level edge instead of sitting below it');
+assert.ok(scenery.coastline.worldAnchor.waterY < routeCoast.engine.sampleY(0) - CONFIG.ROAD.HALF_WIDTH * 0.5,
+  'route ocean uses a fixed level below the lowest Coast road corridor instead of cutting through the road');
+assert.equal(routeCoast.coastWaterLevel, scenery.coastline.worldAnchor.waterY,
+  'route-relative beach terrain and the fixed ocean share the same route-specific water level');
 const routeOceanVertex = 10 * 169 + 6 * 13;
 const routeOceanStation = scenery.coastline.worldAnchor.station + 30;
 const routeOceanCenter = routeCoast.samplePosition(routeOceanStation);
