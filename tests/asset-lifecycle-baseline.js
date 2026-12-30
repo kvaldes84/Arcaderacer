@@ -109,7 +109,7 @@ try {
     const resources = performance.getEntriesByType('resource')
       .filter(entry => entry.name.startsWith(origin))
       .map(entry => ({
-        name: new URL(entry.name).pathname,
+        name: entry.name.slice(origin.length).split('?')[0],
         startTime: entry.startTime,
         duration: entry.duration,
         encodedBodySize: entry.encodedBodySize || 0,
@@ -146,7 +146,7 @@ try {
     const resources = performance.getEntriesByType('resource')
       .filter(entry => entry.name.startsWith(origin))
       .map(entry => ({
-        name: new URL(entry.name).pathname,
+        name: entry.name.slice(origin.length).split('?')[0],
         startTime: entry.startTime,
         duration: entry.duration,
         encodedBodySize: entry.encodedBodySize || 0,
@@ -162,7 +162,7 @@ try {
       raceAudioReadyAt: audioReadyAt,
       raceAudioReadyMs: audioReadyAt === null ? null : audioReadyAt - clickStartedAt,
       raceAudioRequests: resources.filter(entry => {
-        const pathname = decodeURIComponent(new URL(entry.name).pathname).toLowerCase();
+        const pathname = decodeURIComponent(entry.name.slice(origin.length).split('?')[0]).toLowerCase();
         return pathname.endsWith('.mp3') && !pathname.endsWith('/menu background.mp3');
       }),
       sameOriginRequestsStartedDuringGameplay: resources.filter(entry => entry.startTime >= runStart),
@@ -252,7 +252,7 @@ try {
       const resources = performance.getEntriesByType('resource')
         .filter(entry => entry.name.startsWith(origin))
         .map(entry => ({
-          name: new URL(entry.name).pathname,
+          name: entry.name.slice(origin.length).split('?')[0],
           encodedBodySize: entry.encodedBodySize || 0,
           transferSize: entry.transferSize || 0
         }));
