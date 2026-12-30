@@ -110,7 +110,7 @@ function testDefendsAgainstClosingRivals() {
   const racer = makeRacer('defender', 140, 0);
   racer.aiProfile.personality = 'defensive';
   const rival = makeRacer('rival', 100, -6.5);
-  rival.physics.speed = 62;
+  rival.physics.speed = 53;
   const plan = makePlanner().plan({
     racer,
     driver: { targetOffset: 0, passTargetId: null, passOffset: null },
