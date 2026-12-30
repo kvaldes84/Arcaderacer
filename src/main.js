@@ -210,10 +210,14 @@ async function boot() {
           ...environmentStates[3],
           buildingInstances: environmentStates[3].cityBuildingInstances
         };
-        const readRendererMemory = () => ({
-          geometries: renderer.info.memory.geometries,
-          textures: renderer.info.memory.textures
-        });
+        const readRendererMemory = () => {
+          const memory = renderer.renderer?.info?.memory;
+          if (!memory) throw new Error('Three.js renderer memory statistics are unavailable.');
+          return {
+            geometries: memory.geometries,
+            textures: memory.textures
+          };
+        };
         const waitForRenderedFrames = async () => {
           await Promise.race([
             new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
