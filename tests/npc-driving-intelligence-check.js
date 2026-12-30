@@ -127,6 +127,40 @@ function testDefendsAgainstClosingRivals() {
     'the NPC should position toward the rival line without seeking contact');
 }
 
+function testVehicleDimensionsConstrainRoadCorridors() {
+  const racer = makeRacer('wide-npc', 100, 9.6);
+  racer.halfWidth = 1.4;
+  const plan = makePlanner().plan({
+    racer,
+    driver: { targetOffset: 9.6, passTargetId: null, passOffset: null },
+    traffic: [],
+    racers: [racer],
+    curvature: 0
+  });
+  const maximumCenter = CONFIG.ROAD.HALF_WIDTH - racer.halfWidth - 0.25;
+  assert.ok(plan.targetOffset <= maximumCenter + 1e-9,
+    'wide vehicles must retain their full collision envelope inside usable road width');
+}
+
+function testIdenticalInputsProduceIdenticalDecisions() {
+  const racer = makeRacer();
+  const traffic = [
+    makeTraffic('slow-left', 0),
+    makeTraffic('slow-right', 7.2)
+  ];
+  const state = {
+    racer,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic,
+    racers: [racer],
+    curvature: 0
+  };
+  const first = makePlanner().plan(state);
+  const second = makePlanner().plan(state);
+  assert.deepEqual(second, first,
+    'the same perception snapshot must produce the same NPC decision');
+}
+
 function testDriverUsesPlannerBrakeMagnitude() {
   const profile = { reactionGain: 0.2, speedGain: 1.8 };
   const driver = new NpcDriver(profile, () => 0);
@@ -178,6 +212,8 @@ testDoesNotCommitToBlockedPass();
 testBrakingScalesWithConflictHorizon();
 testPersonalityProfilesChangePassingIntent();
 testDefendsAgainstClosingRivals();
+testVehicleDimensionsConstrainRoadCorridors();
+testIdenticalInputsProduceIdenticalDecisions();
 testDriverUsesPlannerBrakeMagnitude();
 testRacingNpcsShareOnePreMovementSnapshot();
 
