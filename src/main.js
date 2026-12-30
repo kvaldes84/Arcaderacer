@@ -948,6 +948,11 @@ async function boot() {
 
   function openLocationSelection(mode) {
     pendingLocationMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : 'ELIMINATION_CUP';
+    if (pendingLocationMode === 'BUMP_JUMP') {
+      // Warm the isolated mode systems while the player chooses a location.
+      void game.prepareBumpJumpSystems().catch(error =>
+        console.warn('Bump & Jump preparation failed:', error));
+    }
     $('location-screen').classList.remove('cup-route-preview-active');
     $('cup-route-preview').classList.add('hidden');
     $('location-index').classList.remove('hidden');
