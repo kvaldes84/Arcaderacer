@@ -124,6 +124,7 @@ for (const layer of Object.values(forest.layers)) {
 }
 
 forest.group.visible = true;
+forest.routeSessionActive = true;
 forest.reset(0);
 assert.ok(forest.group.visible);
 const firstTreeSlot = forest.layers.trees.slots[0];
