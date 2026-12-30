@@ -877,6 +877,9 @@ export class Game {
     this.hud.hideScreens();
     this.hud.setMode('BUMP_JUMP');
     this.audio.startRaceMusic();
+    // The selected track has now been consumed; a later run should predecode
+    // a fresh randomized track during its next location-selection screen.
+    this.bumpJumpPreparationPromise = null;
   }
 
   resetBumpJump() {
