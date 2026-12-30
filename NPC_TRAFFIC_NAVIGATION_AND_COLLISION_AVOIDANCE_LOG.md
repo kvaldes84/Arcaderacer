@@ -40,12 +40,20 @@ An open-access study demonstrated prediction of multiple opponents' trajectories
 - Defensive pressure now reinforces the opponent's own road-relative preferred line. The player remains a predicted obstacle for collision avoidance, but the opponent no longer mirrors the player's lateral position as its defensive target.
 - Added an event-triggered replan when a nearby vehicle's committed lateral movement approaches the opponent's current corridor. A short cooldown caps this urgent path at approximately 16.7 Hz rather than invoking the full planner every simulation frame.
 - Urgent hazard checks avoid allocating a combined traffic/racer array each frame.
+- Future lateral projections advance incrementally between forecast samples, avoiding repeated integration from time zero while preserving the same short-step physics model.
 - No changes to player controls, scoring, elimination, race pacing, RoadPatternEngine, route-spine generation, Cloudflare, or Bump & Jump behavior.
 
-## Validation plan
-- Deterministic tests cover committed traffic lane-change prediction, evasive corridor selection, player-lateral independence, and urgent replanning.
-- Existing NPC, racer-contact, Cup/Endless, Bump & Jump, and browser smoke checks remain required.
-- Automated checks validate planner decisions, not the quality of live driving. Human gameplay validation remains required for abrupt traffic lane changes, side-by-side traffic, and player feints.
+## Validation results
+<badge color="success">All automated checks passed</badge>
+
+Validated code commit: `0d07a3a9ddb607dd67ee60be527b942df2d57035`.
+- Source validation run `52861010590`: JavaScript syntax, local imports, and full `npm test` suite passed.
+- App/game validation run `52861025752`: dependency install, syntax, full game/app regression suite, real-browser Cup/Endless/Bump & Jump smoke test, and asset-lifecycle baseline passed.
+- The NPC-specific suite includes committed lane-change prediction, side-by-side lane-change avoidance, player-lateral independence, and urgent replanning.
+- No AI gameplay simulation was used as a substitute for player testing.
+
+## Remaining acceptance test
+Human gameplay validation is still required for abrupt traffic lane changes, side-by-side traffic, and player feints. Automated tests validate controlled planner outcomes, not realistic driving quality.
 
 ## Known boundaries
 - The predictor assumes nearby vehicles continue following their current committed lateral target and approximately maintain current longitudinal speed over the short forecast. Sudden unannounced steering changes and large speed changes remain uncertain; the urgent replan path and repeated forecast updates reduce but do not eliminate that uncertainty.
