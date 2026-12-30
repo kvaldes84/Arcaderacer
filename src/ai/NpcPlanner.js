@@ -10,6 +10,17 @@ const intervalWithin = (start, end, limit) => {
   return low < high ? [low, high] : null;
 };
 
+const firstBandEntry = (start, end, limit) => {
+  if (Math.abs(start) < limit) return 0;
+  const delta = end - start;
+  if (Math.abs(delta) < 1e-9) return null;
+  const a = (-limit - start) / delta;
+  const b = (limit - start) / delta;
+  const low = Math.max(0, Math.min(a, b));
+  const high = Math.min(1, Math.max(a, b));
+  return low < high ? low : null;
+};
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 const relativeLateralAtTime = (
@@ -403,10 +414,10 @@ export class NpcPlanner {
                 segment, reactionDelay, previous.time, segmentDuration,
                 current, target, reactionDelay, transitionDuration
               );
-              const sideRange = intervalWithin(previousSide, nextSide, segment.collisionLateral);
-              if (sideRange) {
+              const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
+              if (sideEntry !== null) {
                 lateralCollisionTime = Math.min(lateralCollisionTime,
-                  previousSampleTime + (reactionDelay - previousSampleTime) * sideRange[0]);
+                  previousSampleTime + (reactionDelay - previousSampleTime) * sideEntry);
               }
               previousSampleTime = reactionDelay;
               previousSide = nextSide;
@@ -417,10 +428,10 @@ export class NpcPlanner {
                 segment, transitionEnd, previous.time, segmentDuration,
                 current, target, reactionDelay, transitionDuration
               );
-              const sideRange = intervalWithin(previousSide, nextSide, segment.collisionLateral);
-              if (sideRange) {
+              const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
+              if (sideEntry !== null) {
                 lateralCollisionTime = Math.min(lateralCollisionTime,
-                  previousSampleTime + (transitionEnd - previousSampleTime) * sideRange[0]);
+                  previousSampleTime + (transitionEnd - previousSampleTime) * sideEntry);
               }
               previousSampleTime = transitionEnd;
               previousSide = nextSide;
@@ -430,10 +441,10 @@ export class NpcPlanner {
               segment, collisionEndTime, previous.time, segmentDuration,
               current, target, reactionDelay, transitionDuration
             );
-            const sideRange = intervalWithin(previousSide, endSide, segment.collisionLateral);
-            if (sideRange) {
+            const sideEntry = firstBandEntry(previousSide, endSide, segment.collisionLateral);
+            if (sideEntry !== null) {
               lateralCollisionTime = Math.min(lateralCollisionTime,
-                previousSampleTime + (collisionEndTime - previousSampleTime) * sideRange[0]);
+                previousSampleTime + (collisionEndTime - previousSampleTime) * sideEntry);
             }
 
             if (Number.isFinite(lateralCollisionTime)) {
