@@ -159,7 +159,14 @@ async function boot() {
               const matrices = object.instanceMatrix.array;
               for (let index = 0; index < object.count; index++) {
                 const offset = index * 16;
-                if (Math.hypot(matrices[offset], matrices[offset + 1], matrices[offset + 2]) > 0.01) active++;
+                // Pooled instances use a tiny scale and a far-below-world Y
+                // sentinel when hidden. Counting translation magnitude alone
+                // falsely reports those hidden slots as loaded scenery.
+                const scaleX = Math.hypot(matrices[offset], matrices[offset + 1], matrices[offset + 2]);
+                const scaleY = Math.hypot(matrices[offset + 4], matrices[offset + 5], matrices[offset + 6]);
+                const scaleZ = Math.hypot(matrices[offset + 8], matrices[offset + 9], matrices[offset + 10]);
+                if (matrices[offset + 13] > -5000 &&
+                    Math.max(scaleX, scaleY, scaleZ) > 0.01) active++;
               }
             });
             return active;
