@@ -172,6 +172,29 @@ function testRacerCollisionEnvelopeUsesVehicleDimensions() {
     'a wider vehicle must recognize overlap with the same nearby rival');
 }
 
+function testNoBrakingForSafeSideBySideTraffic() {
+  const planForWidth = ownHalfWidth => {
+    const racer = makeRacer('traffic-driver', 100, 0);
+    racer.isTrafficVehicle = true;
+    racer.halfWidth = ownHalfWidth;
+    const adjacent = makeTraffic('adjacent-vehicle', 2.6, { z: 106, speed: 40 });
+    return makePlanner().plan({
+      racer,
+      driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+      traffic: [adjacent],
+      racers: [],
+      curvature: 0
+    });
+  };
+  const narrowPlan = planForWidth(1.075);
+  const widePlan = planForWidth(1.4);
+
+  assert.equal(narrowPlan.brake, false,
+    'a vehicle with a clear lateral envelope should not brake merely because longitudinal centers are close');
+  assert.equal(widePlan.brake, true,
+    'a wider vehicle should still brake when the same adjacent vehicle overlaps its collision envelope');
+}
+
 function testIdenticalInputsProduceIdenticalDecisions() {
   const racer = makeRacer();
   const traffic = [
@@ -275,6 +298,7 @@ testPersonalityProfilesChangePassingIntent();
 testDefendsAgainstClosingRivals();
 testVehicleDimensionsConstrainRoadCorridors();
 testRacerCollisionEnvelopeUsesVehicleDimensions();
+testNoBrakingForSafeSideBySideTraffic();
 testIdenticalInputsProduceIdenticalDecisions();
 testDriverUsesPlannerBrakeMagnitude();
 testPassCoordinationUsesFrozenIntent();
