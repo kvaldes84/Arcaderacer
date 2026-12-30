@@ -10,13 +10,13 @@ const hasUrgentLateralThreat = (sim, racer) => {
   const ownHalfLength = vehicleHalfLength(racer);
   const longitudinalWindow = CONFIG.NPC.urgentReplanLongitudinal ?? 14;
   const lateralMargin = CONFIG.NPC.urgentReplanLateralMargin ?? 2.4;
-  for (const other of [...traffic, ...racers]) {
-    if (!other || other.id === racer.id || other.alive === false || other.active === false) continue;
+  const threatensCurrentPath = other => {
+    if (!other || other.id === racer.id || other.alive === false || other.active === false) return false;
     const otherDistance = Number.isFinite(other.distance) ? other.distance : other.z;
     const otherLateral = Number.isFinite(other.lateral) ? other.lateral : other.lane;
-    if (!Number.isFinite(otherDistance) || !Number.isFinite(otherLateral)) continue;
+    if (!Number.isFinite(otherDistance) || !Number.isFinite(otherLateral)) return false;
     const longitudinalGap = Math.abs(otherDistance - racer.distance);
-    if (longitudinalGap > ownHalfLength + vehicleHalfLength(other) + longitudinalWindow) continue;
+    if (longitudinalGap > ownHalfLength + vehicleHalfLength(other) + longitudinalWindow) return false;
     const targetOffset = Number.isFinite(other.planningTargetOffset)
       ? other.planningTargetOffset
       : Number.isFinite(other.driver?.targetOffset) ? other.driver.targetOffset : null;
@@ -24,13 +24,17 @@ const hasUrgentLateralThreat = (sim, racer) => {
     const hasCommittedLaneChange = Number.isFinite(targetOffset) &&
       Math.abs(targetOffset - otherLateral) > 0.65;
     const hasLateralMomentum = Math.abs(lateralVelocity) > 0.8;
-    if (!hasCommittedLaneChange && !hasLateralMomentum) continue;
+    if (!hasCommittedLaneChange && !hasLateralMomentum) return false;
     const predictedLateral = Number.isFinite(targetOffset)
       ? targetOffset : otherLateral + lateralVelocity * 0.5;
     const currentGap = Math.abs(otherLateral - racer.lateral);
     const futureGap = Math.abs(predictedLateral - racer.lateral);
-    if (Math.min(currentGap, futureGap) <
-        ownHalfWidth + vehicleHalfWidth(other) + lateralMargin) return true;
+    return Math.min(currentGap, futureGap) <
+      ownHalfWidth + vehicleHalfWidth(other) + lateralMargin;
+  };
+  for (const other of traffic) if (threatensCurrentPath(other)) return true;
+  if (!racer.isTrafficVehicle) {
+    for (const other of racers) if (threatensCurrentPath(other)) return true;
   }
   return false;
 };
