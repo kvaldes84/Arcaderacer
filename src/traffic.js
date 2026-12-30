@@ -147,7 +147,7 @@ export class Traffic {
         car.aiProfile?.reactionGain ?? 0.22;
     }
 
-    for (const car of this.cars) {}
+    for (const car of this.cars) {
       car.driver.update(car.simView, car, dt, car.cruiseSpeed, car.cruiseSpeed);
     }
 
@@ -160,7 +160,7 @@ export class Traffic {
         car.aiProfile?.reactionGain ?? 0.22;
     }
 
-    for (const car of this.cars) {}
+    for (const car of this.cars) {
       car.physics.update(dt, car.controls);
       car.speed = car.physics.speed;
       car.lane = car.physics.lateral;
