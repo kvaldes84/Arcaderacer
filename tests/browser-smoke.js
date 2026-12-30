@@ -1092,6 +1092,14 @@ try {
     modeSwitch.cityState.buildingFamiliesVisible,
     'Bump & Jump City must populate and display its building instances: ' +
     JSON.stringify(modeSwitch.cityState));
+  assert.ok(modeSwitch.resourceMemory, 'Mode switching should report renderer resource counts.');
+  assert.ok(modeSwitch.resourceMemory.repeatGrowth.geometries <= 2,
+    'A warmed Bump & Jump repeat should not keep allocating geometries: ' +
+    JSON.stringify(modeSwitch.resourceMemory));
+  assert.ok(modeSwitch.resourceMemory.repeatGrowth.textures <= 2,
+    'A warmed Bump & Jump repeat should not keep allocating textures: ' +
+    JSON.stringify(modeSwitch.resourceMemory));
+  console.log('Renderer resource memory after mode sweep/repeat:', JSON.stringify(modeSwitch.resourceMemory));
   assert.equal(modeSwitch.endlessState.activeMode, 'ENDLESS');
   assert.equal(modeSwitch.endlessState.mode, 'running');
   assert.equal(modeSwitch.endlessState.routeSessionActive, true);
