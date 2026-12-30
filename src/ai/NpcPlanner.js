@@ -75,9 +75,13 @@ export class NpcPlanner {
     const defenseTarget = defending
       ? clamp(player.lateral + (player.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset), -half, half)
       : null;
-    const committed = state.driver.passTargetId
+    const committedCandidate = state.driver.passTargetId
       ? obstacles.find(item => item.id === state.driver.passTargetId)
       : null;
+    const committed = committedCandidate &&
+      (committedCandidate.distance < state.racer.distance ||
+        state.racer.physics.speed - committedCandidate.speed > passSpeedDelta * 0.5)
+      ? committedCandidate : null;
     // Road traffic changes lanes only when an obstacle materially blocks its
     // current path. A close-but-safe pass remains acceptable and preserves the
     // game's close-call reward; racing NPCs retain their wider pass trigger.
@@ -409,10 +413,7 @@ export class NpcPlanner {
       collisionTime: chosen.collisionTime,
       passTargetId: committedPass?.id ?? null,
       defending,
-      passOffset: committedPass
-        ? (committed && Number.isFinite(state.driver.passOffset)
-          ? state.driver.passOffset : chosen.targetOffset)
-        : null
+      passOffset: committedPass ? chosen.targetOffset : null
     };
   }
 }
