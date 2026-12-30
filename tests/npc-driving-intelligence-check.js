@@ -174,11 +174,10 @@ function testRacerCollisionEnvelopeUsesVehicleDimensions() {
 
 function testNoBrakingForSafeSideBySideTraffic() {
   const planForWidth = ownHalfWidth => {
-    const racer = makeRacer('traffic-driver', 100, 0);
-    racer.isTrafficVehicle = true;
+    const racer = makeRacer('racing-driver', 100, 0);
     racer.aiProfile.reactionDelay = 0.25;
     racer.halfWidth = ownHalfWidth;
-    const adjacent = makeTraffic('adjacent-vehicle', 2.6, { z: 106, speed: 40 });
+    const adjacent = makeTraffic('adjacent-vehicle', 2.6, { z: 103, speed: 49 });
     return makePlanner().plan({
       racer,
       driver: { targetOffset: 0, passTargetId: null, passOffset: null },
