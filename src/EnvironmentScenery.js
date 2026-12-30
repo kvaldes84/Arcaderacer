@@ -53,6 +53,9 @@ const COAST_SHORE_OFFSET = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THIC
 const COAST_BEACH_WIDTH = 48;
 const COAST_SEA_LEVEL = 0;
 const COAST_CLIFF_THRESHOLD = 1.5;
+// Horizon silhouettes are intentionally buried below the visible horizon line.
+// Their authored bases otherwise expose flat bottom faces against the sky.
+const HORIZON_BASELINE_SINK = 65;
 // Keep the sea edge well beyond the farthest visible world, including elevated viewpoints.
 const COAST_OCEAN_WIDTH = Math.max(180, CONFIG.ROAD.FOG_FAR * 2.5);
 const ENVIRONMENT_DEFINITIONS = Object.freeze([
@@ -422,7 +425,8 @@ function makeHorizonProfile(id, parent) {
     const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
       const spec = configure(i);
-      dummy.position.set(spec.x, spec.y, spec.z);
+      const baselineSink = id === 'islands' ? 0 : HORIZON_BASELINE_SINK;
+      dummy.position.set(spec.x, spec.y - baselineSink, spec.z);
       dummy.rotation.set(spec.rx || 0, spec.ry || 0, spec.rz || 0);
       dummy.scale.set(spec.sx, spec.sy, spec.sz);
       dummy.updateMatrix();
@@ -599,6 +603,7 @@ export class EnvironmentScenery {
       if (!composition) continue;
       composition.ringLength = this.ringLength;
       composition.routeSessionActive = Boolean(session);
+      if (composition.weather) composition.weather.routeSessionActive = Boolean(session);
     }
     this.coastline.worldAnchor = session ? this.createCoastWorldAnchor(session) : null;
     this.coastline.segmentIndex = Number.NaN;
@@ -1008,8 +1013,11 @@ export class EnvironmentScenery {
     );
     if (anchor) {
       coast.cliff.visible = false;
+      const terrainRoadEdge = Number(this.routeSession?.terrainFieldSampler?.roadEdge);
+      const oceanStartOffset = (Number.isFinite(terrainRoadEdge) ? terrainRoadEdge : shoreOffset) +
+        beachWidth - 1.25; // Deliberately overlap the sand edge to prevent shoreline cracks.
       coast.ocean.geometry = this.buildStaticCoastSurfaceGeometry(
-        segmentStation, shoreOffset + beachWidth, COAST_OCEAN_WIDTH, 12, 12,
+        segmentStation, oceanStartOffset, COAST_OCEAN_WIDTH, 12, 12,
         coastWaterHeightAt
       );
     } else {
@@ -1353,7 +1361,16 @@ export class EnvironmentScenery {
     // Coast water belongs to the current geographic region and its blend
     // corridor only. A future Coast segment in the repeating route schedule
     // must never keep today's ocean visible in another environment.
-    const coastWeight = THREE.MathUtils.clamp(weightFor('coast'), 0, 1);
+    const environmentBlend = this.routeSession.getEnvironmentBlendAt?.(distance, {}) ?? null;
+    const scheduledCoastWeight = environmentBlend
+      ? environmentBlend.fromEnvironmentIndex === 0 && environmentBlend.toEnvironmentIndex === 0
+        ? 1
+        : environmentBlend.fromEnvironmentIndex === 0 ? 1 - environmentBlend.blend
+          : environmentBlend.toEnvironmentIndex === 0 ? environmentBlend.blend : 0
+      : weightFor('coast');
+    // Ocean visibility follows the actual environment schedule, not the wider
+    // geographic composition affinity, so Coast water cannot linger into Desert.
+    const coastWeight = THREE.MathUtils.clamp(scheduledCoastWeight, 0, 1);
     setComposition('coast', this.coastline.group, coastWeight > 0.015,
       () => this.updateCoastline(distance, true));
     this.coastline.beach.visible = false;
