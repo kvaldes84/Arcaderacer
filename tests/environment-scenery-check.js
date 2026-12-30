@@ -72,6 +72,14 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
 
 scenery.setEnvironment(0, 0);
 const coastHorizon = scenery.horizonProfiles[0];
+for (const index of [1, 2, 3, 4]) {
+  const firstLayer = scenery.horizonProfiles[index].children[0];
+  const matrix = new THREE.Matrix4();
+  firstLayer.getMatrixAt(0, matrix);
+  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  assert.ok(matrix.elements[13] - scaleY / 2 <= -60,
+    'non-Coast horizon silhouettes extend below the visible horizon to hide exposed asset bottoms');
+}
 assert.equal(coastHorizon.children[0].count, 6,
   'coast distance scene contains six sparse cloud clusters');
 const cloudGeometry = coastHorizon.children[0].geometry;
@@ -177,6 +185,9 @@ const routeCoast = {
     const s = Math.max(0, station);
     return { x: 0.00022 * s * s, y: 8 + 0.0008 * s, z: s };
   },
+  terrainFieldSampler: { roadEdge: CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.25 },
+  environmentBlend: { fromEnvironmentIndex: 1, toEnvironmentIndex: 1, blend: 0 },
+  getEnvironmentBlendAt() { return this.environmentBlend; },
   engine: { sampleY(station) { return 8 + 0.0008 * station; } },
   sampleGrade() { return 0.0008; }
 };
@@ -203,7 +214,7 @@ const routeTangentLength = Math.hypot(
 );
 const routeLateralX = (routeOceanAfter.z - routeOceanBefore.z) / routeTangentLength;
 const routeLateralZ = -(routeOceanAfter.x - routeOceanBefore.x) / routeTangentLength;
-const routeShoreOffset = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.12 + 48;
+const routeShoreOffset = routeCoast.terrainFieldSampler.roadEdge + 48 - 1.25;
 assert.ok(Math.abs(routeOceanPositions.getX(routeOceanVertex) -
   (routeOceanCenter.x - routeLateralX * routeShoreOffset)) < 1);
 assert.ok(Math.abs(routeOceanPositions.getZ(routeOceanVertex) -
@@ -220,11 +231,20 @@ assert.equal(scenery.horizonProfiles[1].visible, true,
 assert.equal(scenery.horizonProfiles[1].userData.horizonMaterials[0].opacity, 1,
   'the active horizon profile receives full geographic blend weight');
 scenery.routeSession.region = { compositionAffinity: { coast: 0.65, desert: 0.35 } };
+scenery.routeSession.environmentBlend = { fromEnvironmentIndex: 0, toEnvironmentIndex: 1, blend: 0.35 };
 scenery.applyGeographicRegionVisibility(1400);
 assert.equal(scenery.coastline.ocean.visible, true,
-  'Coast ocean returns only inside the Coast transition influence');
+  'Coast ocean remains visible while the scheduled Coast-to-Desert transition is active');
+assert.ok(Math.abs(scenery.coastline.waterMaterial.opacity - 0.65) < 1e-6,
+  'Coast ocean opacity follows the scheduled Coast-to-Desert blend rather than broad regional affinity');
 assert.equal(scenery.horizonProfiles[0].userData.horizonMaterials[0].opacity, 0.65,
   'outgoing and incoming horizon silhouettes blend with geographic region weights');
+scenery.routeSession.environmentBlend = { fromEnvironmentIndex: 0, toEnvironmentIndex: 1, blend: 1 };
+scenery.applyGeographicRegionVisibility(1600);
+assert.equal(scenery.coastline.group.visible, false,
+  'Coast ocean and shoreline root are hidden when the scheduled transition reaches Desert');
+assert.equal(scenery.coastline.ocean.visible, false,
+  'Coast water cannot carry through after the Coast-to-Desert transition ends');
 scenery.routeSession = null;
 scenery.getRoadPoint = originalRoadPointResolver;
 scenery.coastline.worldAnchor = null;
@@ -244,8 +264,8 @@ for (const layer of forestHorizon.children) {
   const matrix = new THREE.Matrix4();
   layer.getMatrixAt(0, matrix);
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  assert.ok(Math.abs(matrix.elements[13] - scaleY / 2) < 1e-4,
-    'forest mountain and distant tree silhouettes sit on the horizon ground line');
+  assert.ok(Math.abs(matrix.elements[13] - scaleY / 2 + 65) < 1e-4,
+    'forest mountain and distant tree silhouettes bury their flat bases below the visible horizon');
 }
 
 scenery.setEnvironment(2, 2000);
@@ -287,8 +307,8 @@ cityHorizon.getMatrixAt(0, cityBuildingMatrix);
 const cityBuildingHeight = Math.hypot(
   cityBuildingMatrix.elements[4], cityBuildingMatrix.elements[5], cityBuildingMatrix.elements[6]
 );
-assert.ok(Math.abs(cityBuildingMatrix.elements[13] - cityBuildingHeight / 2) < 1e-4,
-  'distant city buildings are grounded instead of floating above the skyline base');
+assert.ok(Math.abs(cityBuildingMatrix.elements[13] - cityBuildingHeight / 2 + 65) < 1e-4,
+  'distant city buildings bury their flat bases below the visible skyline line');
 const firstCityBlock = city.cityBlocks.props[0];
 const firstCityBlockZ = firstCityBlock.z;
 const citySpacing = scenery.ringLength / city.cityBlocks.props.length;
