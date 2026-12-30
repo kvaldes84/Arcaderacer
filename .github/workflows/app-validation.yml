@@ -24,12 +24,14 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run real-browser Cup smoke test
         run: npm run test:browser
+      - name: Measure asset lifecycle baseline
+        run: node tests/asset-lifecycle-baseline.js
 
       - name: Upload browser preview screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: arcaderacer-browser-previews-${{ github.run_id }}
-          path: artifacts/*.png
+          path: artifacts/*
           if-no-files-found: ignore
           retention-days: 7
