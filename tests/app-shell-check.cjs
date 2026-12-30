@@ -133,7 +133,7 @@ assert.ok(entry.includes("renderer.setQuality(savedQuality)"), 'Saved graphics q
 assert.ok(entry.includes("localStorage.setItem('neon-run-quality', quality)"), 'Graphics quality choice should persist');
 assert.ok(entry.includes("navigator.serviceWorker.register('./service-worker.js', {"), 'Game should register its service worker with explicit update behavior');
 assert.ok(entry.includes("updateViaCache: 'none'"), 'Service worker script updates should bypass the HTTP cache');
-assert.ok(!entry.includes('await registration.update()') && entry.includes('register('./service-worker.js''), 'Service worker update checks must not block application startup');
+assert.ok(!entry.includes('await registration.update()') && entry.includes("navigator.serviceWorker.register('./service-worker.js'"), 'Service worker update checks must not block application startup');
 assert.ok(entry.includes('await navigator.serviceWorker.ready'), 'Game should wait for worker control before importing modules');
 assert.ok(entry.includes("import('./renderer.js')"), 'Game modules should load after the service worker can cache them');
 assert.ok(renderer.includes("this.qualityMode === 'LOW' ? 0.72 : 1"), 'Low quality should use a reduced render scale');
