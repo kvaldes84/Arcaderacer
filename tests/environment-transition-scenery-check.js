@@ -192,7 +192,6 @@ for (const localRoadY of [-2, 0, 2]) {
   assert.ok(localWaterY <= localRoadY - 0.25,
     'Coast water remains at least 25 cm below each local road-edge elevation');
 }
-const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.opacity;
 scenery.setRouteSession(makeJourneySession(4, 0));
 scenery.setGeographicTransition(4, 0, 0.5, 350, { camera: transitionCamera });
 assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
