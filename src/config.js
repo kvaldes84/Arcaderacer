@@ -258,6 +258,15 @@ export const CONFIG = Object.freeze({
     minimumRiskBrake: 0.08, // Mild speed correction when every corridor is marginal but conflict is not imminent.
     brakeTtcFloor: 0.15, // TTC at or below this value reaches the emergency-braking ceiling.
     corridorMargin: 0.25, // Extra clearance used when deriving candidate corridor centers.
+    passOpportunityReward: 8, // Rewards a safe, viable passing corridor without changing vehicle speed.
+    personalities: {
+      cautious: { passLookaheadScale: 0.85, passSpeedDeltaScale: 1.2, passClearanceScale: 1.15, minTtcScale: 1.15, lateralChangeScale: 1.2, linePreferenceScale: 1.1, passBias: 0.7, defenseStrength: 0.35 },
+      balanced: { passLookaheadScale: 1.0, passSpeedDeltaScale: 1.0, passClearanceScale: 1.0, minTtcScale: 1.0, lateralChangeScale: 1.0, linePreferenceScale: 1.0, passBias: 1.0, defenseStrength: 0.65 },
+      aggressive: { passLookaheadScale: 1.2, passSpeedDeltaScale: 0.9, passClearanceScale: 0.9, minTtcScale: 0.9, lateralChangeScale: 0.85, linePreferenceScale: 0.85, passBias: 1.25, defenseStrength: 0.9 },
+      defensive: { passLookaheadScale: 0.9, passSpeedDeltaScale: 1.2, passClearanceScale: 1.2, minTtcScale: 1.15, lateralChangeScale: 1.2, linePreferenceScale: 1.1, passBias: 0.65, defenseStrength: 1.25 },
+      technical: { passLookaheadScale: 1.0, passSpeedDeltaScale: 1.0, passClearanceScale: 1.05, minTtcScale: 1.05, lateralChangeScale: 1.35, linePreferenceScale: 1.35, passBias: 0.9, defenseStrength: 0.7 },
+      opportunistic: { passLookaheadScale: 1.3, passSpeedDeltaScale: 0.85, passClearanceScale: 0.9, minTtcScale: 0.95, lateralChangeScale: 0.8, linePreferenceScale: 0.9, passBias: 1.4, defenseStrength: 0.6 }
+    },
     racerContactCooldown: 0.3, // Per-pair soft-contact cooldown.
     racerContactNudge: 2.5, // Maximum lateral separation impulse in m/s.
     passLookahead: 58, // Detect slower traffic early enough to complete a pass.
