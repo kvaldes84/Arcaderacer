@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { CONFIG } from '../src/config.js';
+import { NpcPlanner } from '../src/ai/NpcPlanner.js';
+import { NpcDriver } from '../src/ai/NpcDriver.js';
+import { RaceSim } from '../src/race/RaceSim.js';
+
+const makeRacer = (id = 'npc', distance = 100, lateral = 0) => ({
+  id, alive: true, isPlayer: false, isTrafficVehicle: false,
+  distance, lateral, halfWidth: 1.075, halfLength: 2.1,
+  aiProfile: { reactionDelay: 0, personality: 'balanced' },
+  physics: { speed: 50, steer: 0, lateralVelocity: 0, spin: 0 }
+});
+
+const makeTraffic = (id, lane, options = {}) => ({
+  id, isTrafficVehicle: true,
+  z: options.z ?? 155, speed: options.speed ?? 20, lane,
+  halfWidth: options.halfWidth ?? 1.39,
+  halfLength: options.halfLength ?? 2.94,
+  physics: { speed: options.speed ?? 20, steer: 0, lateralVelocity: 0, spin: 0 }
+});
+
+function makePlanner() {
+  return new NpcPlanner({ risk: 0.4 });
+}
+
+function testFindsNarrowUsableCorridor() {
+  const racer = makeRacer();
+  const blocker = makeTraffic('slow-blocker', 0);
+  const rightBlocker = makeTraffic('right-blocker', 7.2);
+  const plan = makePlanner().plan({
+    racer,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [blocker, rightBlocker],
+    racers: [racer],
+    curvature: 0
+  });
+
+  assert.equal(plan.brake, false,
+    'a viable narrow corridor should prevent unnecessary braking');
+  assert.ok(Math.abs(plan.targetOffset - 3.6) < 0.35,
+    'the planner should discover the opening between obstacle-derived corridor boundaries');
+  assert.equal(plan.passTargetId, blocker.id,
+    'the planner should commit to the pass only after selecting a clear corridor');
+}
+
+function testDoesNotCommitToBlockedPass() {
+  const racer = makeRacer();
+  const traffic = [
+    makeTraffic('left-blocker', -8),
+    makeTraffic('pass-target', 0),
+    makeTraffic('right-blocker', 8)
+  ];
+  const plan = makePlanner().plan({
+    racer,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic,
+    racers: [racer],
+    curvature: 0
+  });
+
+  assert.equal(plan.passTargetId, null,
+    'an obstacle must not become a passing commitment when no adequately clear pass corridor exists');
+  assert.equal(plan.passOffset, null,
+    'an invalid pass must not reserve the current lane as its passing offset');
+}
+
+function testBrakingScalesWithConflictHorizon() {
+  const racer = makeRacer();
+  const traffic = [-8, -4, 0, 4, 8].map((lane, index) =>
+    makeTraffic('blocked-' + index, lane));
+  const plan = makePlanner().plan({
+    racer,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic,
+    racers: [racer],
+    curvature: 0
+  });
+
+  assert.equal(plan.brake, true,
+    'the planner must brake when all predicted driving corridors are occupied');
+  assert.ok(plan.brakeAmount >= CONFIG.NPC.minimumRiskBrake,
+    'a blocked situation must produce a nonzero braking response');
+  assert.ok(plan.brakeAmount < CONFIG.NPC.panicBrake,
+    'a conflict that is still distant must not immediately trigger panic braking');
+}
+
+function testDriverUsesPlannerBrakeMagnitude() {
+  const profile = { reactionGain: 0.2, speedGain: 1.8 };
+  const driver = new NpcDriver(profile, () => 0);
+  driver.planTimer = 0;
+  driver.planner.plan = () => ({
+    targetOffset: 0, brake: true, brakeAmount: 0.12,
+    passTargetId: null, passOffset: null
+  });
+  const racer = makeRacer();
+  const controls = driver.update(
+    { traffic: [], racers: [racer], roadXAt: () => 0 },
+    racer, 1 / 60, 60, CONFIG.CAR.MAX_SPEED
+  );
+
+  assert.equal(controls.throttle, 0,
+    'a braking decision must override throttle');
+  assert.ok(Math.abs(controls.brake - 0.12) < 1e-9,
+    'the driver must apply the planner-selected braking magnitude');
+}
+
+function testRacingNpcsShareOnePreMovementSnapshot() {
+  const sim = new RaceSim({ seed: 0xA17E11 });
+  sim.start();
+  const observations = [];
+  for (const racer of sim.racers.filter(item => !item.isPlayer)) {
+    racer.driver.planTimer = 0;
+    const originalPlan = racer.driver.planner.plan.bind(racer.driver.planner);
+    racer.driver.planner.plan = state => {
+      observations.push(state.racers.map(item => ({
+        id: item.id, distance: item.distance, lateral: item.lateral,
+        speed: item.physics.speed
+      })));
+      return originalPlan(state);
+    };
+  }
+
+  sim.step(1 / 60, {});
+  assert.ok(observations.length > 1,
+    'multiple racing NPCs should plan during the same fixed step');
+  for (const snapshot of observations.slice(1)) {
+    assert.deepEqual(snapshot, observations[0],
+      'every racing NPC must evaluate the same pre-movement racer snapshot');
+  }
+  sim.dispose?.();
+}
+
+testFindsNarrowUsableCorridor();
+testDoesNotCommitToBlockedPass();
+testBrakingScalesWithConflictHorizon();
+testDriverUsesPlannerBrakeMagnitude();
+testRacingNpcsShareOnePreMovementSnapshot();
+
+console.log('Adaptive NPC driving checks passed: corridor discovery, viable pass commitment, graduated braking and synchronized planning.');
