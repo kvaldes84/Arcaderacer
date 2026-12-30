@@ -210,6 +210,27 @@ async function boot() {
           ...environmentStates[3],
           buildingInstances: environmentStates[3].cityBuildingInstances
         };
+        const readRendererMemory = () => ({
+          geometries: renderer.info.memory.geometries,
+          textures: renderer.info.memory.textures
+        });
+        const waitForRenderedFrames = async () => {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        };
+        await waitForRenderedFrames();
+        const afterEnvironmentSweep = readRendererMemory();
+        game.endBumpJump('CRASH');
+        game.returnToTitle();
+        await waitForRenderedFrames();
+        game.setSelectedEnvironment(0);
+        await game.start('BUMP_JUMP');
+        await waitForRenderedFrames();
+        const afterWarmRepeat = readRendererMemory();
+        const repeatGrowth = {
+          geometries: afterWarmRepeat.geometries - afterEnvironmentSweep.geometries,
+          textures: afterWarmRepeat.textures - afterEnvironmentSweep.textures
+        };
         game.endBumpJump('CRASH');
         game.returnToTitle();
         await game.start('ENDLESS');
@@ -228,7 +249,7 @@ async function boot() {
           routeSessionActive: !!game.routeSession,
           frameTableActive: !!game.routeSession?.frameTable
         };
-        return { environmentStates, cityState, endlessState, cupState };
+        return { environmentStates, cityState, endlessState, cupState, resourceMemory: { afterEnvironmentSweep, afterWarmRepeat, repeatGrowth } };
       },
       probeEnvironmentAt(station) {
         if (!game.routeSession || !Number.isFinite(station)) {
