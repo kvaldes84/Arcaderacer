@@ -388,6 +388,7 @@ async function boot() {
           : null;
         return {
           heading: frame.heading,
+          horizonHeading: Math.atan2(forward.x, forward.z),
           horizonAlignment: forward.x * frame.tangentX +
             forward.y * frame.tangentY + forward.z * frame.tangentZ,
           coastAnchorAlignment: anchorDot,
