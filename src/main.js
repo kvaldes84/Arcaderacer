@@ -215,8 +215,10 @@ async function boot() {
           textures: renderer.info.memory.textures
         });
         const waitForRenderedFrames = async () => {
-          await new Promise(resolve => requestAnimationFrame(resolve));
-          await new Promise(resolve => requestAnimationFrame(resolve));
+          await Promise.race([
+            new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+            new Promise(resolve => setTimeout(resolve, 250))
+          ]);
         };
         await waitForRenderedFrames();
         const afterEnvironmentSweep = readRendererMemory();
