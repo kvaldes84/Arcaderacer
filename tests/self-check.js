@@ -1741,8 +1741,8 @@ function checkControlMappingTrackResetAndTrafficVisibility() {
   assert.match(track, /reset\(distance = 0\)/);
   assert.match(track, /this\.segments\[i\]\.start = cycleStart \+ i \* C\.SEGMENT_LENGTH/);
   assert.match(track, /this\.environmentScenery\.reset\(distance, environmentIndex\)/);
-  assert.match(scenery, /const firstPropOffset = this\.routeSession \? CONFIG\.ROAD\.FOG_FAR : 50/);
-  assert.match(scenery, /const propSpacing = this\.routeSession \? this\.ringLength \/ PROP_COUNT : PROP_SPACING/);
+  assert.ok(scenery.includes('const firstPropOffset = this.routeSession ? CONFIG.ROAD.FOG_FAR : 50'));
+  assert.ok(scenery.includes('const propSpacing = this.routeSession ? this.ringLength / PROP_COUNT : PROP_SPACING'));
   assert.match(game, /this\.track\.reset\(Math\.max\(0, this\.distance\)\)/,
     'each new heat explicitly resets the road and scenery ring');
   assert.match(game, /this\.track\.reset\(0\)/,
