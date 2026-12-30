@@ -64,6 +64,8 @@ The game is not asset-free. It uses a hybrid approach:
 - Procedurally constructed 3D vehicles, road geometry, terrain, environment scenery and effects.
 - Locally hosted MP3 audio under `assets/audio/`: one menu track and eight race tracks.
 - Web Audio for synthesized engine sound and audio mixing/transitions.
+
+Race music is randomly selected when a run starts and prepared before playback. Cup prepares its selected track during the countdown; Endless and Bump & Jump display a preparation status while the selected track is downloaded and decoded. Bump & Jump's heavier mode-specific gameplay modules are also loaded on demand for that run.
 - Locally vendored Three.js r180 under `vendor/`.
 
 There are currently no imported third-party 3D model, texture-pack or image libraries in the runtime asset set. The game's visual identity is built primarily through procedural geometry, materials, lighting, scenery composition and effects. No external font, model, texture or image downloads are required to play.
