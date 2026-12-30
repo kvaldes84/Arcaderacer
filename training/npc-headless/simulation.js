@@ -27,7 +27,9 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
   }
   sim.start();
   const dt = CONFIG.GAME.FIXED_STEP;
+  let stepsExecuted = 0;
   for (let step = 0, count = Math.ceil(seconds / dt); step < count && !sim.finished; step++) {
+    stepsExecuted++;
     sim.step(dt, {});
     for (const racer of drivers) {
       const previous = barrierSerials.get(racer.id) ?? 0;
@@ -44,7 +46,7 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
   }
   const distanceKm = m.npcDistance / 1000;
   return {
-    seed, difficulty, requestedSeconds: seconds, simulatedSeconds: Number((Math.ceil(seconds / dt) * dt).toFixed(4)),
+    seed, difficulty, requestedSeconds: seconds, simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
     finishedEarly: sim.finished, activeNpcCount: drivers.filter(racer => racer.alive).length,
     metrics: { npcSamples: m.npcSamples, brakeSampleRate: m.npcSamples ? Number((m.brakeSamples / m.npcSamples).toFixed(6)) : 0,
       offroadSampleRate: m.npcSamples ? Number((m.offroadSamples / m.npcSamples).toFixed(6)) : 0,
