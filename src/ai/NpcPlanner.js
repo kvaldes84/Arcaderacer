@@ -105,15 +105,10 @@ export class NpcPlanner {
           Number(!!b.isPlayer) - Number(!!a.isPlayer))[0] ?? null
       : null;
     const defending = !!challenger;
-    const defenseSeparation = challenger
-      ? Math.max(this.config.defenseOffset,
-        ownHalfWidth + vehicleHalfWidth(challenger) + 0.65)
-      : this.config.defenseOffset;
-    const defenseTarget = defending
-      ? clamp(challenger.lateral +
-        (challenger.lateral >= current ? -defenseSeparation : defenseSeparation),
-      -half, half)
-      : null;
+    // Competitive pressure should affect tactics, not make the opponent mirror
+    // the player's lateral position. Defend by holding the NPC's own road-relative
+    // line; the player remains a predicted obstacle in the safety evaluation.
+    const defenseTarget = defending ? preferred : null;
     const committedCandidate = state.driver.passTargetId
       ? obstacles.find(item => item.id === state.driver.passTargetId)
       : null;
@@ -141,24 +136,40 @@ export class NpcPlanner {
     const projectRacerLateral = (item, time) => {
       const physics = item.physics;
       const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
-      // Hold the rival's current filtered steering demand over the short forecast.
-      // Integrating the same damped lateral-velocity response used by Physics is
-      // materially better than freezing its lane during an active lane change.
-      const targetVelocity = clamp(
-        (physics.steer || 0) * CONFIG.CAR.STEERING *
-          (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
-        -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
-      );
       const response = CONFIG.CAR.LATERAL_RESPONSE;
-      const velocityDecay = Math.exp(-response * time);
-      const spinDecay = Math.exp(-3.5 * time);
-      const lateral = item.lateral + targetVelocity * time +
-        ((physics.lateralVelocity || 0) - targetVelocity) * (1 - velocityDecay) / response +
-        (physics.spin || 0) * (1 - spinDecay) / 3.5;
+      const targetOffset = Number.isFinite(item.planningTargetOffset)
+        ? item.planningTargetOffset
+        : Number.isFinite(item.driver?.targetOffset) ? item.driver.targetOffset : null;
+      const reactionGain = item.planningReactionGain ??
+        item.aiProfile?.reactionGain ?? item.driver?.profile?.reactionGain ?? 0.22;
+      const steps = Math.max(1, Math.ceil(time / 0.08));
+      const step = time / steps;
+      let lateral = item.lateral;
+      let steer = physics.steer || 0;
+      let lateralVelocity = physics.lateralVelocity || 0;
+      let spin = physics.spin || 0;
       const lateralLimit = Number.isFinite(item.halfWidth)
         ? CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth(item)
         : CONFIG.ROAD.BARRIER_LIMIT;
-      return clamp(lateral, -lateralLimit, lateralLimit);
+      // Forecast the committed maneuver, not just the steering command from the
+      // last physics frame. This anticipates a lane change before it is visually
+      // obvious and uses the same damped response as Physics.update().
+      for (let index = 0; index < steps; index++) {
+        const steeringTarget = Number.isFinite(targetOffset)
+          ? clamp((targetOffset - lateral) * reactionGain, -1, 1) : steer;
+        steer += (steeringTarget - steer) * (1 - Math.exp(-8 * step));
+        const targetVelocity = clamp(
+          steer * CONFIG.CAR.STEERING *
+            (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
+          -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
+        );
+        lateralVelocity += (targetVelocity - lateralVelocity) *
+          (1 - Math.exp(-response * step));
+        spin *= Math.exp(-3.5 * step);
+        lateral = clamp(lateral + (lateralVelocity + spin) * step,
+          -lateralLimit, lateralLimit);
+      }
+      return lateral;
     };
     const projectFrame = time => {
       const ownDistance = state.racer.distance + state.racer.physics.speed * time;
@@ -166,14 +177,18 @@ export class NpcPlanner {
         const otherZ = item.z + item.speed * time;
         const lateral = item.physics
           ? projectRacerLateral({
-            lateral: item.lane, physics: item.physics, halfWidth: vehicleHalfWidth(item)
+            ...item,
+            lateral: Number.isFinite(item.lateral) ? item.lateral : item.lane,
+            planningTargetOffset: Number.isFinite(item.planningTargetOffset)
+              ? item.planningTargetOffset : item.driver?.targetOffset,
+            planningReactionGain: item.planningReactionGain ??
+              item.aiProfile?.reactionGain ?? item.driver?.profile?.reactionGain
           }, time)
           : item.lane;
         return {
           longitudinal: otherZ - ownDistance,
           lateral,
           speed: item.speed,
-          lateral,
           halfLength: vehicleHalfLength(item),
           halfWidth: vehicleHalfWidth(item)
         };
@@ -185,7 +200,6 @@ export class NpcPlanner {
           longitudinal: otherZ - ownDistance,
           lateral,
           speed: item.physics.speed,
-          lateral,
           halfLength: vehicleHalfLength(item),
           halfWidth: vehicleHalfWidth(item)
         };
@@ -253,9 +267,10 @@ export class NpcPlanner {
       for (let i = 0; i < this.config.candidateCount; i++) {
         addCandidate(-half + (2 * half * i) / (this.config.candidateCount - 1));
       }
-      const corridorFrames = sweptFrames.slice(0, Math.min(4, sweptFrames.length));
+      // Consider gaps that appear later in the forecast too. Every selected
+      // trajectory is still checked against all frames before it can be used.
       const corridorMargin = this.config.corridorMargin ?? 0.25;
-      for (const frame of corridorFrames) {
+      for (const frame of sweptFrames) {
         const occupied = [];
         for (const obstacle of [...frame.traffic, ...frame.racers]) {
           const relevantRange = obstacle.halfLength + ownHalfLength + this.config.proximityWindow;
