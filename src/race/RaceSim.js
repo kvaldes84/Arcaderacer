@@ -78,7 +78,8 @@ export class RaceSim {
       lateral: racer.lateral,
       halfWidth: vehicleHalfWidth(racer),
       halfLength: vehicleHalfLength(racer),
-      driver: racer.driver,
+      planningPassTargetId: racer.driver?.passTargetId ?? null,
+      planningPassOffset: Number.isFinite(racer.driver?.passOffset) ? racer.driver.passOffset : null,
       aiProfile: racer.aiProfile,
       physics: {
         speed: racer.physics.speed,
@@ -249,6 +250,9 @@ export class RaceSim {
       snapshot.lateral = racer.lateral;
       snapshot.halfWidth = vehicleHalfWidth(racer);
       snapshot.halfLength = vehicleHalfLength(racer);
+      snapshot.planningPassTargetId = racer.driver?.passTargetId ?? null;
+      snapshot.planningPassOffset = Number.isFinite(racer.driver?.passOffset)
+        ? racer.driver.passOffset : null;
       snapshot.physics.speed = racer.physics.speed;
       snapshot.physics.steer = racer.physics.steer;
       snapshot.physics.lateralVelocity = racer.physics.lateralVelocity;
@@ -369,6 +373,9 @@ export class RaceSim {
       // z/lane/speed remain the public simulation fields; Physics owns movement.
       traffic.physics.speed = traffic.speed;
       traffic.physics.lateral = traffic.lane;
+      traffic.planningPassTargetId = traffic.driver?.passTargetId ?? null;
+      traffic.planningPassOffset = Number.isFinite(traffic.driver?.passOffset)
+        ? traffic.driver.passOffset : null;
     }
 
     const controls = new Map();
