@@ -213,6 +213,11 @@ export class Game {
     this.beginNewCup();
   }
 
+  cancelModePreparation() {
+    this.modePreparationGeneration++;
+    this.audio.cancelPreparedRaceMusic();
+  }
+
   async prepareMode(mode = this.activeMode) {
     const normalizedMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' :
       mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
@@ -823,8 +828,7 @@ export class Game {
   }
 
   returnToTitle() {
-    this.modePreparationGeneration++;
-    this.audio.cancelPreparedRaceMusic();
+    this.cancelModePreparation();
     this.disposeRouteSession();
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
