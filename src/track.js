@@ -891,18 +891,12 @@ export class Track {
 
   updateHorizonAnchor(distance) {
     const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
-    // Horizon scenery is distant world scenery, not an extension of the road.
-    // It follows only a fraction of route translation and heading: this keeps
-    // the backdrop from being driven through while allowing it to lag behind
-    // a turn, as a genuinely distant coastline or skyline would.
-    const HORIZON_POSITION_PARALLAX = 0.18;
+    // Keep the horizon at its full route-relative distance so the player
+    // cannot drive through it. Apply parallax to orientation only: distant
+    // coastlines and skylines lag the road's turn without losing their depth.
     const HORIZON_HEADING_PARALLAX = 0.30;
     const HORIZON_ELEVATION_PARALLAX = 0.08;
-    this.horizon.position.set(
-      frame.x * HORIZON_POSITION_PARALLAX,
-      frame.y * HORIZON_ELEVATION_PARALLAX,
-      frame.z * HORIZON_POSITION_PARALLAX
-    );
+    this.horizon.position.set(frame.x, frame.y * HORIZON_ELEVATION_PARALLAX, frame.z);
     const routeHeading = Math.atan2(frame.tangentX, frame.tangentZ);
     this.horizon.quaternion.setFromAxisAngle(
       this.frameUp.set(0, 1, 0),
