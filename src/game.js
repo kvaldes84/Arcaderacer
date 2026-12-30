@@ -215,7 +215,7 @@ export class Game {
 
   cancelModePreparation() {
     this.modePreparationGeneration++;
-    this.audio.cancelPreparedRaceMusic();
+    this.audio.cancelRaceMusicPreparation();
   }
 
   async prepareMode(mode = this.activeMode) {
