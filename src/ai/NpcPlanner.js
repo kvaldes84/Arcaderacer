@@ -57,9 +57,6 @@ export class NpcPlanner {
           halfLength: vehicleHalfLength(item), halfWidth: vehicleHalfWidth(item)
         }))
     ];
-    const player = planningRacers.find(item => item.isPlayer && item.alive);
-    const playerGap = player ? state.racer.distance - player.distance : Infinity;
-    const playerClosing = player ? player.physics.speed - state.racer.physics.speed : 0;
     const personality = state.racer.aiProfile?.personality || 'balanced';
     const behavior = this.config.personalities?.[personality] ??
       this.config.personalities?.balanced ?? {};
@@ -68,12 +65,27 @@ export class NpcPlanner {
     const passTriggerRange = this.config.passTriggerRange * (behavior.passTriggerRangeScale ?? 1);
     const passClearance = this.config.passClearance * (behavior.passClearanceScale ?? 1);
     const effectiveMinTtc = this.config.minTtc * (behavior.minTtcScale ?? 1);
-    const defenseStrength = behavior.defenseStrength ??
-      ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] ?? 0.65;
-    const defending = this.allowDefense && !!player && playerGap > 0 &&
-      playerGap < this.config.defenseLookback && playerClosing > this.config.defenseClosingSpeed;
+    const aliveRacers = planningRacers.filter(item => item.alive);
+    const positionRank = 1 + aliveRacers.filter(item => item.distance > state.racer.distance).length;
+    const positionDefenseScale = positionRank <= 2 ? 1.1 :
+      positionRank >= aliveRacers.length - 1 ? 0.9 : 1;
+    const defenseStrength = (behavior.defenseStrength ??
+      ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] ?? 0.65) *
+      positionDefenseScale;
+    const challenger = this.allowDefense
+      ? planningRacers.filter(item => item.alive && item.id !== state.racer.id &&
+        state.racer.distance > item.distance &&
+        state.racer.distance - item.distance < this.config.defenseLookback &&
+        item.physics.speed - state.racer.physics.speed > this.config.defenseClosingSpeed)
+        .sort((a, b) => (state.racer.distance - a.distance) -
+          (state.racer.distance - b.distance) ||
+          Number(!!b.isPlayer) - Number(!!a.isPlayer))[0] ?? null
+      : null;
+    const defending = !!challenger;
     const defenseTarget = defending
-      ? clamp(player.lateral + (player.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset), -half, half)
+      ? clamp(challenger.lateral +
+        (challenger.lateral >= current ? -this.config.defenseOffset : this.config.defenseOffset),
+      -half, half)
       : null;
     const committedCandidate = state.driver.passTargetId
       ? obstacles.find(item => item.id === state.driver.passTargetId)
@@ -414,6 +426,9 @@ export class NpcPlanner {
       collisionTime: chosen.collisionTime,
       passTargetId: committedPass?.id ?? null,
       defending,
+      defenseTargetId: challenger?.id ?? null,
+      positionRank,
+      maneuver: committedPass ? 'pass' : defending ? 'defend' : bestSafe ? 'follow' : 'yield',
       passOffset: committedPass ? chosen.targetOffset : null
     };
   }
