@@ -1242,7 +1242,8 @@ function checkNpcDefensivePositioningAndPersonalities() {
   assert.ok(sim.racers.filter(item => !item.isPlayer).every(item => item.distance > sim.getPlayer().distance),
     'every NPC starts ahead of the player');
   const profiles = sim.racers.filter(item => !item.isPlayer).map(item => item.aiProfile.personality);
-  assert.ok(profiles.every(name => ['cautious', 'balanced', 'aggressive', 'defensive'].includes(name)),
+  assert.ok(profiles.every(name =>
+    ['cautious', 'balanced', 'aggressive', 'defensive', 'technical', 'opportunistic'].includes(name)),
     'each NPC receives a recognized personality profile');
   const nextHeat = new RaceSim({ seed: 404, roster: cup.racers });
   for (const item of sim.racers.filter(item => !item.isPlayer)) {
