@@ -297,7 +297,7 @@ export class Game {
     }
     this.cupEnvironmentPrepared = false;
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
-    this.bumpJumpRoad.clear();
+    this.bumpJumpRoad?.clear();
     this.track.clearBumpJumpRoadZones();
     this.cup = new CupState(seed, RULESET);
     this.ensureNpcModels();
@@ -763,7 +763,7 @@ export class Game {
 
   returnToTitle() {
     this.disposeRouteSession();
-    this.bumpJumpRoad.clear();
+    this.bumpJumpRoad?.clear();
     this.track.clearBumpJumpRoadZones();
     this.bumpJumpDestruction?.reset();
     this.bumpJumpDestructionLastTime = null;
@@ -1352,7 +1352,7 @@ export class Game {
       crossSectionProfile: getRoadCrossSectionProfile()
     });
     this.track.setFixedEnvironment(null);
-    this.bumpJumpRoad.clear();
+    this.bumpJumpRoad?.clear();
     this.track.clearBumpJumpRoadZones();
     this.activeMode = 'ENDLESS';
     this.cup = null;
