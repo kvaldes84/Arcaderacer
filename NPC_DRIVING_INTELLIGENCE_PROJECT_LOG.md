@@ -100,6 +100,8 @@ Automated tests validate decision logic and regression safety; they do not estab
 - Cup racing NPCs and Endless traffic now freeze peer passing commitments before planning. All drivers coordinate against the same pre-movement positions and passing-intent snapshot, avoiding sequential update-order observations.
 - Added data-driven cautious, balanced, aggressive, defensive, technical and opportunistic profiles. Profiles alter passing thresholds, clearance preference, line stability and defensive weighting, not speed ceilings.
 - Defensive awareness now considers any faster rival closing from behind, scales defensive intent by race position, and uses a vehicle-width-aware separation target.
-- Vehicle-specific widths and lengths are used in road-boundary limits, racer/traffic collision envelopes and surface-gap TTC prediction.
-- Added deterministic tests for narrow corridor discovery, blocked-pass rejection, graduated braking, passing reassessment, profile behavior, rival defense, vehicle-width road limits and collision envelopes, repeatability and shared Cup snapshots.
+- Vehicle-specific widths and lengths are used in road-boundary limits, racer/traffic collision envelopes and front/rear surface-gap TTC prediction.
+- Swept collision checks honor NPC reaction-delay and lane-change transition breakpoints, so predicted steering cannot take effect before the driver's reaction window.
+- Safe side-by-side vehicles do not trigger braking solely because their longitudinal centers are close when their lateral collision envelopes remain separated.
+- Added deterministic tests for narrow corridor discovery, blocked-pass rejection, graduated braking, safe side-by-side traffic, passing reassessment, profile behavior, rival defense, vehicle-width road limits and collision envelopes, repeatability and shared Cup/Endless passing-intent snapshots.
 - Automated validation is in progress. No live player test has been performed yet.
