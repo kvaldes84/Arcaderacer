@@ -101,7 +101,7 @@ try {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
   }, null, { timeout: 30000 });
-  await page.waitForFunction(() => !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__arcaderacerReady === true && !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
   await page.waitForSelector('#start-button:visible', { timeout: 15000 });
 
   const menuInteractiveWallClockMs = Date.now() - navigationStart;
@@ -214,7 +214,7 @@ try {
       const loading = document.getElementById('loading');
       return loading && getComputedStyle(loading).display === 'none';
     }, null, { timeout: 30000 });
-    await offlinePage.waitForFunction(() => !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
+    await offlinePage.waitForFunction(() => window.__arcaderacerReady === true && !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
     await offlinePage.waitForSelector('#start-button:visible', { timeout: 15000 });
     report.offline.initialOnlineStartup = await offlinePage.evaluate(() => ({
       menuInteractiveMs: performance.now(),
@@ -254,7 +254,7 @@ try {
       const loading = document.getElementById('loading');
       return loading && getComputedStyle(loading).display === 'none';
     }, null, { timeout: 30000 });
-    await offlinePage.waitForFunction(() => !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
+    await offlinePage.waitForFunction(() => window.__arcaderacerReady === true && !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
     report.offline.repeatVisit = await offlinePage.evaluate(() => {
       const origin = location.origin;
       const resources = performance.getEntriesByType('resource')
