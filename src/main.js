@@ -64,11 +64,18 @@ async function boot() {
     import('./vehicles/VehicleCatalog.js')
   ]);
 
+  const startupTimings = new URLSearchParams(location.search).get('qa') === '1' ? {} : null;
+  const measureStartup = (key, create) => {
+    const startedAt = performance.now();
+    const value = create();
+    if (startupTimings) startupTimings[key] = performance.now() - startedAt;
+    return value;
+  };
   const container = document.getElementById('game');
-  const renderer = new GameRenderer(container);
-  const hud = new HUD();
-  const input = new Input();
-  const game = new Game(renderer, hud, input);
+  const renderer = measureStartup('renderer', () => new GameRenderer(container));
+  const hud = measureStartup('hud', () => new HUD());
+  const input = measureStartup('input', () => new Input());
+  const game = measureStartup('game', () => new Game(renderer, hud, input));
   // A deliberately gated integration hook lets Playwright exercise the real
   // Cup result -> Next Heat -> new route-session lifecycle without simulating
   // NPC gameplay or exposing test controls in normal play.
@@ -104,6 +111,30 @@ async function boot() {
       }
     };
     window.__arcaderacerTest = {
+      getStartupState() {
+        const scenery = game.track.environmentScenery;
+        const gpu = renderer.renderer.info.memory;
+        return {
+          timings: { ...startupTimings },
+          gpuMemory: { geometries: gpu.geometries, textures: gpu.textures },
+          environmentPackages: scenery.environments.filter(Boolean).length,
+          environmentMeshes: scenery.environments.reduce((sum, environment) =>
+            sum + (environment?.group?.children?.length || 0), 0),
+          showcaseVehicles: showcase.vehicles.length,
+          playerVehicleModels: game.playerVehicleModels.size,
+          bumpJumpInitialized: !!game.bumpJumpRoad
+        };
+      },
+      async getResourceState() {
+        const buffers = await Promise.all([...game.audio.musicBuffers.values()]);
+        const gpu = renderer.renderer.info.memory;
+        return {
+          decodedBufferCount: buffers.length,
+          decodedPcmBytes: buffers.reduce((total, buffer) =>
+            total + (buffer?.length || 0) * (buffer?.numberOfChannels || 0) * 4, 0),
+          gpuMemory: { geometries: gpu.geometries, textures: gpu.textures }
+        };
+      },
       beginRouteAudit() {
         if (!game.routeSession) throw new Error('Route audit requires an active route session.');
         // Freeze the simulation clock while QA advances the real track and
@@ -439,11 +470,11 @@ async function boot() {
     $('location-vehicle-name').textContent = vehicle.name;
     $('location-vehicle-paint').textContent = paint.name;
   }
-  const showcase = new VehicleShowcase(renderer, (id, paintIndex) => {
+  const showcase = measureStartup('vehicleShowcase', () => new VehicleShowcase(renderer, (id, paintIndex) => {
     const applied = game.setPlayerVehicle(id, paintIndex);
     if (applied !== false) updateVehicleSummary();
     return applied;
-  });
+  }));
   updateVehicleSummary();
   renderer.setShowcase(showcase);
   const qualitySelect = $('graphics-quality');
