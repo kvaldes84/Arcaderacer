@@ -133,7 +133,7 @@ export class NpcPlanner {
     const projectedRacers = [];
     const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
     const otherRacers = planningRacers.filter(item => item.alive && item.id !== state.racer.id);
-    const projectRacerLateral = (item, time) => {
+    const createRacerLateralProjector = item => {
       const physics = item.physics;
       const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
       const response = CONFIG.CAR.LATERAL_RESPONSE;
@@ -142,8 +142,7 @@ export class NpcPlanner {
         : Number.isFinite(item.driver?.targetOffset) ? item.driver.targetOffset : null;
       const reactionGain = item.planningReactionGain ??
         item.aiProfile?.reactionGain ?? item.driver?.profile?.reactionGain ?? 0.22;
-      const steps = Math.max(1, Math.ceil(time / 0.08));
-      const step = time / steps;
+      let elapsed = 0;
       let lateral = item.lateral;
       let steer = physics.steer || 0;
       let lateralVelocity = physics.lateralVelocity || 0;
@@ -151,40 +150,49 @@ export class NpcPlanner {
       const lateralLimit = Number.isFinite(item.halfWidth)
         ? CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth(item)
         : CONFIG.ROAD.BARRIER_LIMIT;
-      // Forecast the committed maneuver, not just the steering command from the
-      // last physics frame. This anticipates a lane change before it is visually
-      // obvious and uses the same damped response as Physics.update().
-      for (let index = 0; index < steps; index++) {
-        const steeringTarget = Number.isFinite(targetOffset)
-          ? clamp((targetOffset - lateral) * reactionGain, -1, 1) : steer;
-        steer += (steeringTarget - steer) * (1 - Math.exp(-8 * step));
-        const targetVelocity = clamp(
-          steer * CONFIG.CAR.STEERING *
-            (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
-          -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
-        );
-        lateralVelocity += (targetVelocity - lateralVelocity) *
-          (1 - Math.exp(-response * step));
-        spin *= Math.exp(-3.5 * step);
-        lateral = clamp(lateral + (lateralVelocity + spin) * step,
-          -lateralLimit, lateralLimit);
-      }
-      return lateral;
+
+      // Advance only the newly exposed forecast interval. This avoids
+      // re-integrating each vehicle from time zero for every horizon sample.
+      return time => {
+        while (elapsed < time - 1e-9) {
+          const step = Math.min(0.08, time - elapsed);
+          const steeringTarget = Number.isFinite(targetOffset)
+            ? clamp((targetOffset - lateral) * reactionGain, -1, 1) : steer;
+          steer += (steeringTarget - steer) * (1 - Math.exp(-8 * step));
+          const targetVelocity = clamp(
+            steer * CONFIG.CAR.STEERING *
+              (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
+            -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
+          );
+          lateralVelocity += (targetVelocity - lateralVelocity) *
+            (1 - Math.exp(-response * step));
+          spin *= Math.exp(-3.5 * step);
+          lateral = clamp(lateral + (lateralVelocity + spin) * step,
+            -lateralLimit, lateralLimit);
+          elapsed += step;
+        }
+        return lateral;
+      };
     };
+    const trafficProjectors = state.traffic.map(item => {
+      const projectionState = {
+        ...item,
+        lateral: Number.isFinite(item.lateral) ? item.lateral : item.lane,
+        planningTargetOffset: Number.isFinite(item.planningTargetOffset)
+          ? item.planningTargetOffset : item.driver?.targetOffset,
+        planningReactionGain: item.planningReactionGain ??
+          item.aiProfile?.reactionGain ?? item.driver?.profile?.reactionGain
+      };
+      return { item, predict: item.physics ? createRacerLateralProjector(projectionState) : null };
+    });
+    const racerProjectors = otherRacers.map(item => ({
+      item, predict: createRacerLateralProjector(item)
+    }));
     const projectFrame = time => {
       const ownDistance = state.racer.distance + state.racer.physics.speed * time;
-      const trafficFrame = state.traffic.map(item => {
+      const trafficFrame = trafficProjectors.map(({ item, predict }) => {
         const otherZ = item.z + item.speed * time;
-        const lateral = item.physics
-          ? projectRacerLateral({
-            ...item,
-            lateral: Number.isFinite(item.lateral) ? item.lateral : item.lane,
-            planningTargetOffset: Number.isFinite(item.planningTargetOffset)
-              ? item.planningTargetOffset : item.driver?.targetOffset,
-            planningReactionGain: item.planningReactionGain ??
-              item.aiProfile?.reactionGain ?? item.driver?.profile?.reactionGain
-          }, time)
-          : item.lane;
+        const lateral = predict ? predict(time) : item.lane;
         return {
           longitudinal: otherZ - ownDistance,
           lateral,
@@ -193,9 +201,9 @@ export class NpcPlanner {
           halfWidth: vehicleHalfWidth(item)
         };
       });
-      const racerFrame = otherRacers.map(item => {
+      const racerFrame = racerProjectors.map(({ item, predict }) => {
         const otherZ = item.distance + item.physics.speed * time;
-        const lateral = projectRacerLateral(item, time);
+        const lateral = predict(time);
         return {
           longitudinal: otherZ - ownDistance,
           lateral,
