@@ -595,3 +595,17 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Restored each scenery pool to its full legacy ring length when no route session is active. Added regression assertions that all composition pools recover their full span and roadside props repopulate the forward field after leaving Cup/Endless.
 - Updated horizon source assertions and browser smoke handling for mode-intro timing. Source validation and the complete headless self-check passed on commit c232437b8ea58fafefb4b5e66797c427f0d033c8; app syntax and game/app regression checks also passed on that commit. Playwright Chromium installation and real-browser smoke remain in progress.
 - Preview validation is still required for the revised distant-horizon parallax and Bump & Jump environment object visibility. PR #206 remains draft/open/unmerged; production is unchanged.
+
+
+## Stage 2 — regression corrections and full browser validation (2026-12-30)
+
+- Corrected horizon depth anchoring: restored full route-relative X/Z position so horizon silhouettes remain at their authored distance rather than being translated toward the player. Retained fractional heading parallax (0.30) and damped elevation response (0.08).
+- Restored Bump & Jump's legacy near-player scenery seeding when a route session is absent. Cup/Endless continue using their far-horizon rolling pool placement. Applied the same route/legacy distinction to Desert, Forest and Snow composition pools.
+- Corrected active-instance diagnostics to exclude hidden pooled instances based on their instance transform scale, rather than treating hidden sentinel positions as active.
+- Corrected the Endless City-to-Coast shoreline gap by deriving one fixed Coast ocean level below the minimum sampled route road corridor, including transition shoulders and crossfall allowance. Route beach terrain interpolates to that same water level. Bump & Jump's legacy Coast path remains unchanged.
+- The first browser smoke run on commit `0d9384b5818a06b1ced9c5cac673e338bbb09354` failed at the horizon-alignment assertion. A test-only diagnostic was added to report the road-heading and alignment values if the assertion fails; no game implementation or assertion threshold was changed for that diagnostic.
+- On diagnostic commit `41324678000e93dd2167284b309c6a9657d2f59d`, both validation workflows passed: source validation run `52650440225`; full app/game validation and Playwright Chromium browser smoke run `52650440202`.
+- The successful browser smoke reported: renderer initialized; full Cup progression; Coast turn; all six Endless segments; Bump & Jump City scenery; and cross-mode exits. Screenshots were uploaded as artifact `arcaderacer-browser-previews-52650440202`.
+- The previous horizon assertion failure did not reproduce on the full rerun. Since the diagnostic only adds failure context and leaves the threshold and game code unchanged, the rerun provides evidence of a non-reproducible/transient failure, not proof that the horizon issue is visually accepted.
+- CI install reported 8 dependency audit findings (7 moderate, 1 high); these are recorded for a separate dependency-maintenance review and were not changed as part of this route/scenery task.
+- PR #206 remains draft/open/unmerged. No main-branch change, GitHub Pages deployment or Cloudflare operation occurred. Human live-preview acceptance remains outstanding.
