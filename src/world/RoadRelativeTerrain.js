@@ -68,11 +68,13 @@ export function sampleRoadRelativeGroundPosition(routeSession, station, lateral,
   let targetY = terrainY;
   if (lateral < 0 && coastWeight > 0 && distanceFromRoad <= COAST_BEACH_WIDTH) {
     const beachT = clamp(distanceFromRoad / COAST_BEACH_WIDTH);
+    const coastWaterLevel = Number.isFinite(routeSession.coastWaterLevel)
+      ? routeSession.coastWaterLevel : COAST_SEA_LEVEL;
     const beachY = distanceFromRoad <= 1e-4
       ? surface.y
-      : surface.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
-        ? COAST_SEA_LEVEL
-        : surface.y + (COAST_SEA_LEVEL - surface.y) * beachT;
+      : surface.y > coastWaterLevel + COAST_CLIFF_THRESHOLD
+        ? coastWaterLevel
+        : surface.y + (coastWaterLevel - surface.y) * beachT;
     targetY = terrainY + (beachY - terrainY) * coastWeight;
   }
   const verticalOffset = Math.abs(surface.upY) > 1e-4
