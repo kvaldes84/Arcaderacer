@@ -588,10 +588,13 @@ export class EnvironmentScenery {
     const activeAhead = Number(session?.config?.activeAheadMeters) || 0;
     const frameOverlap = Number(session?.config?.frameOverlapMeters) || 64;
     const drawHorizon = Math.max(0, Number(CONFIG.ROAD.FOG_FAR) || 0);
-    // Pools begin at the draw horizon; their far edge must remain inside the
-    // generated frame window while recycled instances re-enter beyond view.
+    // Route-mode pools must fit inside the rolling frame window. When leaving
+    // Cup/Endless, restore the full legacy pool span used by Bump & Jump; a
+    // null session has no rolling-window limit and must never collapse pools.
     const availablePoolSpan = activeAhead + frameOverlap - drawHorizon;
-    this.ringLength = Math.max(1, Math.min(this.baseRingLength, availablePoolSpan));
+    this.ringLength = session
+      ? Math.max(1, Math.min(this.baseRingLength, availablePoolSpan))
+      : this.baseRingLength;
     for (const composition of [this.forestComposition, this.desertComposition, this.snowComposition]) {
       if (composition) composition.ringLength = this.ringLength;
     }
