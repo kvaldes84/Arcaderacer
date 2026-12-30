@@ -80,7 +80,7 @@ export class RaceSim {
       halfLength: vehicleHalfLength(racer),
       planningPassTargetId: racer.driver?.passTargetId ?? null,
       planningPassOffset: Number.isFinite(racer.driver?.passOffset) ? racer.driver.passOffset : null,
-      planningTargetOffset: racer.driver?.targetOffset ?? racer.lateral,
+      planningTargetOffset: racer.driver?.targetOffset ?? null,
       planningReactionGain: racer.driver?.profile?.reactionGain ?? racer.aiProfile?.reactionGain ?? 0.22,
       aiProfile: racer.aiProfile,
       physics: {
@@ -255,7 +255,7 @@ export class RaceSim {
       snapshot.planningPassTargetId = racer.driver?.passTargetId ?? null;
       snapshot.planningPassOffset = Number.isFinite(racer.driver?.passOffset)
         ? racer.driver.passOffset : null;
-      snapshot.planningTargetOffset = racer.driver?.targetOffset ?? racer.lateral;
+      snapshot.planningTargetOffset = racer.driver?.targetOffset ?? null;
       snapshot.planningReactionGain = racer.driver?.profile?.reactionGain ??
         racer.aiProfile?.reactionGain ?? 0.22;
       snapshot.physics.speed = racer.physics.speed;
