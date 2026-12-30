@@ -210,6 +210,7 @@ for (const slot of composition.lakeSlots) {
 assert.ok(routeModeLakePanels >= 4, 'route-mode frozen-lake panels remain populated after switching anchor space');
 composition.routeSessionActive = false;
 composition.weather.routeSessionActive = false;
+composition.updateLake(0, true); // Restore legacy placement before deterministic reset comparisons.
 
 assert.equal(composition.bankMesh.count, 320, 'plow-created roadside snowbanks use a fixed, bounded two-sided instance pool');
 assert.equal(composition.bankSlots.length, 160);
