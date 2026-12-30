@@ -1099,8 +1099,12 @@ function checkNpcPassingCommitment() {
   const committed = planner.plan({ racer, driver, traffic: [traffic], racers: [racer], curvature: 0 });
   assert.equal(committed.passTargetId, traffic.id,
     'planner retains the same target throughout the maneuver');
-  assert.equal(committed.passOffset, first.passOffset,
-    'planner preserves the selected passing side rather than oscillating');
+  assert.notEqual(committed.passOffset, first.passOffset,
+    'planner reassesses and changes the passing side when traffic occupies the committed corridor');
+  assert.equal(committed.passOffset, committed.targetOffset,
+    'the stored passing commitment follows the newly selected safe corridor');
+  assert.ok(Math.abs(committed.targetOffset - traffic.lane) >= CONFIG.NPC.passClearance,
+    'the reassessed passing line clears the vehicle that moved into the original corridor');
   traffic.z = 70;
   const clear = planner.plan({ racer, driver: { targetOffset: driver.targetOffset,
     passTargetId: null, passOffset: null }, traffic: [traffic], racers: [racer], curvature: 0 });
