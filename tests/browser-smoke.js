@@ -592,6 +592,7 @@ try {
   // Keep this assertion deterministic even if an earlier Cup entry in the same
   // browser session already consumed the one-time championship introduction.
   await page.evaluate(() => localStorage.removeItem('neon-run-mode-intro-elimination_cup-v1'));
+  const cupModeStartAt = performance.now();
   await page.locator('#cup-route-start').click();
   try {
     await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
@@ -600,6 +601,9 @@ try {
       (pageErrors.join(' | ') || '(none)') + '\nBrowser console errors: ' +
       (consoleErrors.join(' | ') || '(none)'));
   }
+  console.log('Cup mode initialization to countdown: ' +
+    (performance.now() - cupModeStartAt).toFixed(1) + ' ms at ' +
+    await page.evaluate(() => window.innerWidth + 'x' + window.innerHeight) + '.');
   assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
   try {
@@ -920,8 +924,12 @@ try {
   await page.locator('#location-snow').tap();
   assert.equal(await page.locator('#location-snow').getAttribute('aria-pressed'), 'true',
     'touch selection should update the selected environment state');
+  const bumpJumpModeStartAt = performance.now();
   await page.locator('#location-start').tap();
   await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 10000 });
+  console.log('Bump & Jump mode initialization to tutorial: ' +
+    (performance.now() - bumpJumpModeStartAt).toFixed(1) + ' ms at ' +
+    await page.evaluate(() => window.innerWidth + 'x' + window.innerHeight) + '.');
   await page.waitForFunction(() => {
     const audio = window.__arcaderacerTest.getAudioState();
     return audio.contextState === 'running' && audio.musicActive;
