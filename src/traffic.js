@@ -149,6 +149,12 @@ export class Traffic {
     }
 
     for (const car of this.cars) {
+      car.planningPassTargetId = car.driver.passTargetId ?? null;
+      car.planningPassOffset = Number.isFinite(car.driver.passOffset)
+        ? car.driver.passOffset : null;
+    }
+
+    for (const car of this.cars) {
       car.physics.update(dt, car.controls);
       car.speed = car.physics.speed;
       car.lane = car.physics.lateral;
