@@ -1223,7 +1223,9 @@ function checkNpcDefensivePositioningAndPersonalities() {
   player.physics.speed = 78;
   const blockingTraffic = { id: 'traffic-on-block-line', z: 185, speed: 25, lane: 0 };
   const encounterTime = (blockingTraffic.z - npc.distance) / (npc.physics.speed - blockingTraffic.speed);
-  const encounterBlend = Math.min(1, encounterTime / (planner.config.lookaheadSeconds * 0.45));
+  const encounterBlend = Math.min(1, Math.max(0,
+    (encounterTime - (npc.aiProfile?.reactionDelay ?? 0)) /
+    (planner.config.lookaheadSeconds * 0.45)));
   const defensiveLateralAtEncounter = npc.lateral +
     (defensive.targetOffset - npc.lateral) * encounterBlend;
   blockingTraffic.lane = defensiveLateralAtEncounter;
