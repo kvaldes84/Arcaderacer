@@ -137,8 +137,21 @@ export class Traffic {
       car.physics.lateral = car.lane;
     }
 
+    // Freeze peer passing intent before any driver changes its own commitment.
+    for (const car of this.cars) {
+      car.planningPassTargetId = car.driver.passTargetId ?? null;
+      car.planningPassOffset = Number.isFinite(car.driver.passOffset)
+        ? car.driver.passOffset : null;
+    }
+
     for (const car of this.cars) {
       car.driver.update(car.simView, car, dt, car.cruiseSpeed, car.cruiseSpeed);
+    }
+
+    for (const car of this.cars) {
+      car.planningPassTargetId = car.driver.passTargetId ?? null;
+      car.planningPassOffset = Number.isFinite(car.driver.passOffset)
+        ? car.driver.passOffset : null;
     }
 
     for (const car of this.cars) {

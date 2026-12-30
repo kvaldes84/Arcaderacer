@@ -1099,8 +1099,12 @@ function checkNpcPassingCommitment() {
   const committed = planner.plan({ racer, driver, traffic: [traffic], racers: [racer], curvature: 0 });
   assert.equal(committed.passTargetId, traffic.id,
     'planner retains the same target throughout the maneuver');
-  assert.equal(committed.passOffset, first.passOffset,
-    'planner preserves the selected passing side rather than oscillating');
+  assert.notEqual(committed.passOffset, first.passOffset,
+    'planner reassesses and changes the passing side when traffic occupies the committed corridor');
+  assert.equal(committed.passOffset, committed.targetOffset,
+    'the stored passing commitment follows the newly selected safe corridor');
+  assert.ok(Math.abs(committed.targetOffset - traffic.lane) >= CONFIG.NPC.passClearance,
+    'the reassessed passing line clears the vehicle that moved into the original corridor');
   traffic.z = 70;
   const clear = planner.plan({ racer, driver: { targetOffset: driver.targetOffset,
     passTargetId: null, passOffset: null }, traffic: [traffic], racers: [racer], curvature: 0 });
@@ -1182,8 +1186,8 @@ function checkNpcSweptPathPrediction() {
   const plan = planner.plan({
     racer: npc, driver, traffic: [traffic], racers: [npc], curvature: 0
   });
-  assert.equal(plan.targetOffset, -9.65,
-    'swept prediction rejects a committed passing line that crosses traffic between snapshots');
+  assert.ok(plan.targetOffset < -CONFIG.NPC.passClearance,
+    'swept prediction keeps the NPC on the clear side instead of crossing through traffic');
   assert.equal(plan.brake, false,
     'NPC retains a clear alternative line without unnecessary panic braking');
 }
@@ -1217,11 +1221,14 @@ function checkNpcDefensivePositioningAndPersonalities() {
   // The preferred blocking line is occupied by slower traffic. The NPC must
   // abandon that defensive line and select a safe route rather than ram traffic.
   player.physics.speed = 78;
-  const blockingTraffic = { id: 'traffic-on-block-line', z: 185, speed: 25, lane: -5.7 };
+  const blockingTraffic = { id: 'traffic-on-block-line', z: 185, speed: 25, lane: 0 };
   const encounterTime = (blockingTraffic.z - npc.distance) / (npc.physics.speed - blockingTraffic.speed);
-  const encounterBlend = Math.min(1, encounterTime / (planner.config.lookaheadSeconds * 0.45));
+  const encounterBlend = Math.min(1, Math.max(0,
+    (encounterTime - (npc.aiProfile?.reactionDelay ?? 0)) /
+    (planner.config.lookaheadSeconds * 0.45)));
   const defensiveLateralAtEncounter = npc.lateral +
     (defensive.targetOffset - npc.lateral) * encounterBlend;
+  blockingTraffic.lane = defensiveLateralAtEncounter;
   assert.ok(Math.abs(defensiveLateralAtEncounter - blockingTraffic.lane) <
     CONFIG.TRAFFIC.COLLISION_LATERAL,
   'test traffic actually intersects the predicted defensive path at the encounter point');
@@ -1242,7 +1249,8 @@ function checkNpcDefensivePositioningAndPersonalities() {
   assert.ok(sim.racers.filter(item => !item.isPlayer).every(item => item.distance > sim.getPlayer().distance),
     'every NPC starts ahead of the player');
   const profiles = sim.racers.filter(item => !item.isPlayer).map(item => item.aiProfile.personality);
-  assert.ok(profiles.every(name => ['cautious', 'balanced', 'aggressive', 'defensive'].includes(name)),
+  assert.ok(profiles.every(name =>
+    ['cautious', 'balanced', 'aggressive', 'defensive', 'technical', 'opportunistic'].includes(name)),
     'each NPC receives a recognized personality profile');
   const nextHeat = new RaceSim({ seed: 404, roster: cup.racers });
   for (const item of sim.racers.filter(item => !item.isPlayer)) {

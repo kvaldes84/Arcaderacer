@@ -68,6 +68,31 @@ export class RaceSim {
     this.governorTargets = new Map();
     this.racers = this.createRacers(roster);
     this.traffic = this.createTraffic();
+    // Reusable pre-movement snapshots keep every racing NPC planning against
+    // the same fixed-step state instead of observing update-order-dependent data.
+    this.racerPlanningSnapshot = this.racers.map(racer => ({
+      id: racer.id,
+      alive: racer.alive,
+      isPlayer: racer.isPlayer,
+      distance: racer.distance,
+      lateral: racer.lateral,
+      halfWidth: vehicleHalfWidth(racer),
+      halfLength: vehicleHalfLength(racer),
+      planningPassTargetId: racer.driver?.passTargetId ?? null,
+      planningPassOffset: Number.isFinite(racer.driver?.passOffset) ? racer.driver.passOffset : null,
+      aiProfile: racer.aiProfile,
+      physics: {
+        speed: racer.physics.speed,
+        steer: racer.physics.steer,
+        lateralVelocity: racer.physics.lateralVelocity,
+        spin: racer.physics.spin
+      }
+    }));
+    this.npcPlanningView = {
+      traffic: this.traffic,
+      racers: this.racerPlanningSnapshot,
+      roadXAt: this.roadXAt
+    };
     const pacingConfig = {
       ...CONFIG.RACE_PACING,
       behindBonus: this.difficultySettings.pacingCatchup,
@@ -107,7 +132,7 @@ export class RaceSim {
       const reactionDelay = seededRange(profileRng, 0.15, 0.35);
       const skillOffset = seededRange(profileRng, this.difficultySettings.skillMin, this.difficultySettings.skillMax);
       const risk = clamp(this.difficultySettings.npcRisk + seededRange(profileRng, -0.07, 0.07), 0.2, 0.6);
-      const personalities = ['cautious', 'balanced', 'aggressive', 'defensive'];
+      const personalities = ['cautious', 'balanced', 'aggressive', 'defensive', 'technical', 'opportunistic'];
       const personality = personalities[seededInt(profileRng, 0, personalities.length - 1)];
       const distance = -Math.floor(slot / 2) * 9 - (slot % 2 ? 3 : 0);
       const vehicleModelId = isPlayer ? this.playerVehicleId : (entry.vehicleModelId || NPC_RACER_VEHICLE_IDS[seededInt(profileRng, 0, NPC_RACER_VEHICLE_IDS.length - 1)]);
@@ -215,6 +240,25 @@ export class RaceSim {
     });
   }
 
+
+  refreshNpcPlanningSnapshot() {
+    for (let index = 0; index < this.racers.length; index++) {
+      const racer = this.racers[index];
+      const snapshot = this.racerPlanningSnapshot[index];
+      snapshot.alive = racer.alive;
+      snapshot.distance = racer.distance;
+      snapshot.lateral = racer.lateral;
+      snapshot.halfWidth = vehicleHalfWidth(racer);
+      snapshot.halfLength = vehicleHalfLength(racer);
+      snapshot.planningPassTargetId = racer.driver?.passTargetId ?? null;
+      snapshot.planningPassOffset = Number.isFinite(racer.driver?.passOffset)
+        ? racer.driver.passOffset : null;
+      snapshot.physics.speed = racer.physics.speed;
+      snapshot.physics.steer = racer.physics.steer;
+      snapshot.physics.lateralVelocity = racer.physics.lateralVelocity;
+      snapshot.physics.spin = racer.physics.spin;
+    }
+  }
 
   start() {
     if (this.started) return;
@@ -329,6 +373,9 @@ export class RaceSim {
       // z/lane/speed remain the public simulation fields; Physics owns movement.
       traffic.physics.speed = traffic.speed;
       traffic.physics.lateral = traffic.lane;
+      traffic.planningPassTargetId = traffic.driver?.passTargetId ?? null;
+      traffic.planningPassOffset = Number.isFinite(traffic.driver?.passOffset)
+        ? traffic.driver.passOffset : null;
     }
 
     const controls = new Map();
@@ -342,6 +389,13 @@ export class RaceSim {
         traffic.id,
         traffic.driver.update(trafficView, traffic, dt, traffic.cruiseSpeed, traffic.cruiseSpeed)
       );
+    }
+
+    // Publish the completed traffic plans as one snapshot for racing NPCs.
+    for (const traffic of this.traffic) {
+      traffic.planningPassTargetId = traffic.driver?.passTargetId ?? null;
+      traffic.planningPassOffset = Number.isFinite(traffic.driver?.passOffset)
+        ? traffic.driver.passOffset : null;
     }
 
     for (const traffic of this.traffic) {
@@ -656,6 +710,7 @@ export class RaceSim {
     }
 
     this.updateTraffic(dt);
+    this.refreshNpcPlanningSnapshot();
     this.pickupCandidates.length = 0;
     for (const racer of this.racers) {
       if (this.finished) break;
@@ -683,7 +738,7 @@ export class RaceSim {
         const target = this.lockedInEnabled
           ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
           : legacyTarget;
-        controls = racer.driver.update(this, racer, dt, target, speedLimit);
+        controls = racer.driver.update(this.npcPlanningView, racer, dt, target, speedLimit);
       } else if (this.lockedInEnabled) {
         const playerControlsTarget = this.playerLockedInControls;
         playerControlsTarget.left = !!playerControls.left;
