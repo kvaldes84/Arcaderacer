@@ -103,7 +103,8 @@ try {
   }, null, { timeout: 30000 });
   await page.waitForSelector('#start-button:visible', { timeout: 15000 });
 
-  const menuInteractiveWallClockMs = Date.now() - navigationStart;\n  const menuSnapshot = await page.evaluate(() => {
+  const menuInteractiveWallClockMs = Date.now() - navigationStart;
+  const menuSnapshot = await page.evaluate(() => {
     const origin = location.origin;
     const resources = performance.getEntriesByType('resource')
       .filter(entry => entry.name.startsWith(origin))
@@ -123,7 +124,9 @@ try {
     };
   });
 
-  const startupState = await page.evaluate(() => window.__arcaderacerTest?.getStartupState?.() ?? null);\n\n  const clickStartedAt = await page.evaluate(() => performance.now());
+  const startupState = await page.evaluate(() => window.__arcaderacerTest?.getStartupState?.() ?? null);
+
+  const clickStartedAt = await page.evaluate(() => performance.now());
   await page.locator('#endless-button').click();
   await page.waitForFunction(() =>
     window.__arcaderacerTest?.getCupState?.().mode === 'running',
@@ -158,7 +161,10 @@ try {
       modePreparationMs: modeReady - clickStartedAt,
       raceAudioReadyAt: audioReadyAt,
       raceAudioReadyMs: audioReadyAt === null ? null : audioReadyAt - clickStartedAt,
-      raceAudioRequests: resources.filter(entry => {\n        const pathname = decodeURIComponent(new URL(entry.name).pathname).toLowerCase();\n        return pathname.endsWith('.mp3') && !pathname.endsWith('/menu background.mp3');\n      }),
+      raceAudioRequests: resources.filter(entry => {
+        const pathname = decodeURIComponent(new URL(entry.name).pathname).toLowerCase();
+        return pathname.endsWith('.mp3') && !pathname.endsWith('/menu background.mp3');
+      }),
       sameOriginRequestsStartedDuringGameplay: resources.filter(entry => entry.startTime >= runStart),
       longTasks,
       longTasksDuringGameplay: longTasks.filter(entry => entry.startTime >= runStart),
