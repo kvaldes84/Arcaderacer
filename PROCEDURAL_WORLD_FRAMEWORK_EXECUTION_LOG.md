@@ -623,3 +623,19 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Browser screenshots are available in artifact `arcaderacer-browser-previews-52656875269` (artifact ID `18201921806`).
 - Earlier intermediate runs exposed test expectation/state issues and a brittle horizon alignment assertion; these were corrected. The final source and full app/browser runs above passed.
 - PR #206 remains draft/open/unmerged. Production remains unchanged; no GitHub Pages deployment or Cloudflare operation occurred. Hands-on visual acceptance of the updated preview remains outstanding.
+
+
+## Stage 2 — Cup/Bump & Jump startup and audio follow-up (2026-12-30)
+
+- Preserved the accepted Endless implementation. No road, environment, scenery, transition, traffic, scoring or gameplay behavior was changed for this follow-up.
+- Changed audio startup so mode initialization waits only for the audio context to resume, not for background music network fetch/decode. Music activation continues asynchronously, allowing sound effects to use the running audio context immediately.
+- Removed serialized music decoding. A newer requested track can load while an older menu track is still decoding; request tokens prevent late/stale tracks from replacing the newest requested soundtrack.
+- Cup now selects and preloads only the one race track it will use for the heat, rather than fetching the complete eight-track playlist during the countdown. The selected track is reused at GO.
+- Bump & Jump location preparation now skips a redundant full track/scenery reset when the same environment is already selected and its preview is current.
+- Added regression coverage for non-blocking audio startup, concurrent latest-track activation, one-track Cup preloading, and the same-environment preview reset guard.
+- Added browser smoke assertions that Cup and Bump & Jump both have a running Web Audio context, active race music and an available sound-effect output after startup.
+- Added browser startup timing measurements for Cup initialization and mobile-viewport Bump & Jump initialization. The mobile viewport is Chromium emulation, not a physical iPhone/Safari performance certification.
+- A prior browser smoke failure was isolated to an over-strict horizon forward-alignment test threshold. The actual horizon-turn ratio remained within its authored 0.30 parallax envelope; only the test tolerance was relaxed. No horizon implementation or Endless visual behavior was changed.
+- Source validation passed on code commit `30448a23ce0f75a06eb4903ada5eb31667d07343` (run `52679356293`). Full game/app regression and Playwright browser smoke passed on the same commit (run `52679356320`), including the new Cup and Bump & Jump audio checks.
+- Follow-up test-only commit `0b9ff7398eb0bae870e3f9e67cd236a80d61c44f` adds startup timing output and broadens the horizon smoke tolerance. Source validation passed on run `52679780364`; final app/browser timing run `52679780354` is pending.
+- PR #206 remains draft/open/unmerged. Production remains unchanged; no GitHub Pages deployment or Cloudflare operation occurred.
