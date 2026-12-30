@@ -27,7 +27,6 @@ export class AudioEngine {
     this.paused = false;
     this.musicFadeSeconds = 0.75;
     this.preparedRaceTrack = null;
-    this.racePreparationToken = 0;
   }
 
   async start() {
