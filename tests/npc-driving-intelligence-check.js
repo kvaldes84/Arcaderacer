@@ -89,7 +89,7 @@ function testPersonalityProfilesChangePassingIntent() {
     return makePlanner().plan({
       racer,
       driver: { targetOffset: 0, passTargetId: null, passOffset: null },
-      traffic: [makeTraffic('slow-traffic', 0)],
+      traffic: [makeTraffic('slow-traffic', 0, { z: 165 })],
       racers: [racer],
       curvature: 0
     });
