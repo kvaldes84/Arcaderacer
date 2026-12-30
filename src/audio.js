@@ -123,14 +123,12 @@ export class AudioEngine {
   }
 
   async activatePendingMusic() {
-    if (this.musicActivationPromise) {
-      await this.musicActivationPromise;
-      if (this.pendingMusic && this.context?.state === 'running') return this.activatePendingMusic();
-      return;
-    }
     const pending = this.pendingMusic;
     if (!pending || !this.context) return;
     this.pendingMusic = null;
+
+    // New requests may decode while an older track is still loading. Request
+    // tokens prevent stale completions from taking over the active soundtrack.
     const activation = this.activatePendingMusicRequest(pending);
     this.musicActivationPromise = activation;
     try {
