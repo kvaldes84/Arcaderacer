@@ -111,6 +111,12 @@ try {
     document.getElementById('start')?.classList.contains('hidden') &&
     document.getElementById('paused')?.classList.contains('hidden'),
     null, { timeout: 10000 });
+  // The mode-intro card briefly overlays a newly started Endless run. Wait
+  // until it clears so Escape is tested against the live running state.
+  await touchPage.waitForSelector('#mode-intro.show', { timeout: 5000 });
+  await touchPage.waitForFunction(() =>
+    document.getElementById('mode-intro')?.classList.contains('hidden'),
+    null, { timeout: 10000 });
   await touchPage.keyboard.press('Escape');
   await touchPage.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   await tapControl('#quit-to-main-menu');
@@ -119,6 +125,11 @@ try {
   await touchPage.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
   await tapControl('#cup-route-start');
   await touchPage.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 15000 });
+  // Escape pauses an active race, not the pre-race countdown. Let the
+  // countdown complete before checking the shared pause behavior.
+  await touchPage.waitForFunction(() =>
+    document.getElementById('cup-countdown')?.classList.contains('hidden'),
+    null, { timeout: 15000 });
   await touchPage.keyboard.press('Escape');
   await touchPage.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   await tapControl('#quit-to-main-menu');
