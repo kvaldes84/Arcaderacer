@@ -154,7 +154,7 @@ try {
   await page.waitForSelector('#start-button:visible', { timeout: 30000 });
   report.offline.repeatVisitMenuReadyMs = await page.evaluate(() => performance.now());
   const repeatVisitRequests = serverRequests.slice(repeatVisitRequestStart);
-  const revalidatedScripts = repeatVisitRequests.filter(item => item.status === 304 && /\\.m?js$/i.test(item.path) && !item.path.endsWith('/service-worker.js'));
+  const revalidatedScripts = repeatVisitRequests.filter(item => item.status === 304 && /\.m?js$/i.test(item.path) && !item.path.endsWith('/service-worker.js'));
   const revalidatedNavigation = repeatVisitRequests.some(item => item.status === 304 && item.path === '/index.html');
   report.offline.httpCacheRevalidation = {
     requestCount: repeatVisitRequests.length,
