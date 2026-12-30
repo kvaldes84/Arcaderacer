@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 const root = process.cwd();
 const artifacts = path.join(root, 'artifacts');
 fs.mkdirSync(artifacts, { recursive: true });
+const serverRequests = [];
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -24,8 +25,21 @@ const server = http.createServer((req, res) => {
     res.writeHead(403).end(); return;
   }
   fs.stat(file, (error, stat) => {
-    if (error || !stat.isFile()) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'Content-Type': mime[path.extname(file).toLowerCase()] || 'application/octet-stream' });
+    if (error || !stat.isFile()) { serverRequests.push({ path: pathname, status: 404, bodyBytes: 0, representationBytes: 0 }); res.writeHead(404).end(); return; }
+    const etag = '"' + stat.size.toString(16) + '-' + Math.trunc(stat.mtimeMs).toString(16) + '"';
+    const headers = {
+      ETag: etag,
+      'Last-Modified': stat.mtime.toUTCString(),
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+      'Content-Type': mime[path.extname(file).toLowerCase()] || 'application/octet-stream'
+    };
+    if (req.headers['if-none-match'] === etag) {
+      serverRequests.push({ path: pathname, status: 304, bodyBytes: 0, representationBytes: stat.size });
+      res.writeHead(304, headers).end();
+      return;
+    }
+    serverRequests.push({ path: pathname, status: 200, bodyBytes: stat.size, representationBytes: stat.size });
+    res.writeHead(200, headers);
     fs.createReadStream(file).pipe(res);
   });
 });
@@ -135,9 +149,22 @@ try {
   // Verify repeat-visit and offline shell behavior as a hard acceptance check.
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  const repeatVisitRequestStart = serverRequests.length;
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#start-button:visible', { timeout: 30000 });
   report.offline.repeatVisitMenuReadyMs = await page.evaluate(() => performance.now());
+  const repeatVisitRequests = serverRequests.slice(repeatVisitRequestStart);
+  const revalidatedScripts = repeatVisitRequests.filter(item => item.status === 304 && /\.m?js$/i.test(item.path) && !item.path.endsWith('/service-worker.js'));
+  const revalidatedNavigation = repeatVisitRequests.some(item => item.status === 304 && item.path === '/index.html');
+  report.offline.httpCacheRevalidation = {
+    requestCount: repeatVisitRequests.length,
+    revalidatedScriptCount: revalidatedScripts.length,
+    revalidatedNavigation,
+    responseBodyBytes: repeatVisitRequests.reduce((sum, item) => sum + item.bodyBytes, 0),
+    validatedRepresentationBytes: repeatVisitRequests.filter(item => item.status === 304).reduce((sum, item) => sum + item.representationBytes, 0)
+  };
+  assert.ok(revalidatedScripts.length > 0, 'Repeat visit should revalidate JavaScript through HTTP validators instead of downloading full module bodies.');
+  assert.ok(revalidatedNavigation, 'Repeat navigation should revalidate the HTML document through its HTTP validator.');
   const cacheNames = await page.evaluate(() => caches.keys());
   report.offline.cacheNames = cacheNames;
   await context.setOffline(true);

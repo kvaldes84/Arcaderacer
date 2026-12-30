@@ -26,18 +26,20 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Revalidate the HTML shell on every navigation while allowing unchanged
+  // responses to reuse their browser HTTP-cache body when the host supports validators.
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request, { cache: 'no-store' }).then(response => {
+    event.respondWith(fetch(request, { cache: 'no-cache' }).then(response => {
       if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put('./index.html', response.clone()));
       return response;
     }).catch(() => caches.match('./index.html')));
     return;
   }
 
-  // JavaScript modules must refresh after a Pages deployment. Keep an offline
-  // copy, but prefer the network so an unchanged cache name cannot pin old game code.
+  // JavaScript modules must be checked after a Pages deployment. no-cache
+  // forces validation but can reuse unchanged bodies through ETag/Last-Modified.
   if (request.destination === 'script') {
-    event.respondWith(fetch(request, { cache: 'no-store' }).then(response => {
+    event.respondWith(fetch(request, { cache: 'no-cache' }).then(response => {
       if (response.ok && response.type === 'basic') {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));

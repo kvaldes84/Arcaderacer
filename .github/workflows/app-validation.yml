@@ -18,10 +18,12 @@ jobs:
         run: find src tests electron -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
       - name: Run game and app-shell regression checks
         run: npm test
-      - name: Install Playwright Chromium for real-browser smoke testing
-        run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
+      - name: Install Playwright dependency
+        run: npm install --no-save playwright
+      - name: Install Playwright headless Chromium shell
+        run: npx playwright install --with-deps --only-shell
+        env:
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: 120000
       - name: Run real-browser Cup smoke test
         run: npm run test:browser
       - name: Measure asset lifecycle baseline
