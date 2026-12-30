@@ -580,7 +580,9 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The road snow overlay, frozen-lake surfaces and plow-bank geometry remain unchanged. The black-plane cause is still a source-based diagnosis rather than a confirmed renderer capture; CI and live Snow visual acceptance must verify whether the ground-drift shader was responsible.
 
 ### Validation and release safety
-- Regression tests were expanded but have not yet run on these commits; CI results are pending.
+- Source validation passed on commit `512b3132aa102abfecd9c962100fbb49cf4e108b` (workflow run `52642015798`), including JavaScript syntax, local import resolution and the complete headless regression suite.
+- The app-validation workflow's syntax and full game/app regression steps also passed on the same commit (workflow run `52642015815`). Its real-browser Cup smoke step is still running; browser-level validation is therefore not yet recorded as passed.
+- Live visual acceptance remains required for Coast-to-Desert cleanup, Snow black-plane removal, and horizon continuity through long drives and sharp geographic turns.
 - Existing screenshots from run `52438097745` predate this correction and do not establish current visual acceptance.
 - PR #206 remains draft/open/unmerged. No production Pages deployment, main-branch change, or Cloudflare operation was performed.
 - Live desktop/mobile driving validation remains required, especially for horizon continuity through large turns, Coast-to-Desert cleanup, and Snow rendering.
