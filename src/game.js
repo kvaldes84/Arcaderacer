@@ -36,6 +36,7 @@ export class Game {
     // Bump & Jump systems are loaded only when that mode is selected. Cup and
     // Endless avoid parsing, constructing, and retaining its dedicated systems.
     this.bumpJumpSystemsPromise = null;
+    this.bumpJumpPreparationPromise = null;
     this.bumpJumpRoad = null;
     this.playerVehicleId = getSelectedVehicleId();
     this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
@@ -196,12 +197,9 @@ export class Game {
     this.audio.ui();
     this.activeMode = modeOverride === 'BUMP_JUMP' ? 'BUMP_JUMP' : modeOverride === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
     if (this.activeMode === 'BUMP_JUMP') {
-      // Prepare the mode-specific systems and selected soundtrack together.
-      // The run starts only after its race track has been downloaded and decoded.
-      await Promise.all([
-        this.ensureBumpJumpSystems(),
-        this.audio.preloadRaceMusic()
-      ]);
+      // Preparation begins when the player opens Bump & Jump location selection.
+      // Reuse that work here so mode entry waits only for anything still pending.
+      await this.prepareBumpJump();
       await this.startBumpJump();
       return;
     }
@@ -794,6 +792,21 @@ export class Game {
     this.activeMode = CONFIG.MODE;
     this.hud.setMode('DEFAULT');
     this.hud.showStart();
+  }
+
+  prepareBumpJump() {
+    if (this.bumpJumpPreparationPromise) return this.bumpJumpPreparationPromise;
+    // Import and construct Bump & Jump-only systems, unlock audio, and decode
+    // the selected race track while the player is choosing an environment.
+    // Cup and Endless never call this preparation path.
+    this.bumpJumpPreparationPromise = Promise.all([
+      this.ensureBumpJumpSystems(),
+      this.audio.start().then(() => this.audio.preloadRaceMusic())
+    ]).then(() => true).catch(error => {
+      this.bumpJumpPreparationPromise = null;
+      throw error;
+    });
+    return this.bumpJumpPreparationPromise;
   }
 
   async ensureBumpJumpSystems() {

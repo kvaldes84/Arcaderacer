@@ -871,6 +871,7 @@ async function boot() {
   ];
   let pendingLocationMode = 'BUMP_JUMP';
   let selectedLocationIndex = game.selectedEnvironmentIndex;
+  let bumpJumpPreparationReady = false;
   // Cup route preview waits for an explicit Start or Back action.
 
   function updateLocationSelection(index) {
@@ -899,7 +900,11 @@ async function boot() {
     $('location-run-rule').textContent = isBumpJump
       ? 'This location stays active for the entire run. One crash ends the run.'
       : 'The selected location stays active for all three heats.';
-    $('location-start').textContent = isBumpJump ? 'START BUMP & JUMP' : 'START CUP';
+    const locationStart = $('location-start');
+    locationStart.textContent = isBumpJump && !bumpJumpPreparationReady
+      ? 'PREPARING BUMP & JUMP...'
+      : isBumpJump ? 'START BUMP & JUMP' : 'START CUP';
+    locationStart.disabled = isBumpJump && !bumpJumpPreparationReady;
     $('location-error').classList.add('hidden');
     $('location-error').textContent = '';
   }
@@ -953,6 +958,28 @@ async function boot() {
 
   function openLocationSelection(mode) {
     pendingLocationMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : 'ELIMINATION_CUP';
+    if (pendingLocationMode === 'BUMP_JUMP') {
+      // Start mode-only downloads and audio decoding while the player chooses
+      // a location. Keep Start disabled until that work is actually complete.
+      bumpJumpPreparationReady = false;
+      void game.prepareBumpJump().then(() => {
+        bumpJumpPreparationReady = true;
+        if (pendingLocationMode === 'BUMP_JUMP' &&
+            !$('location-screen').classList.contains('hidden')) {
+          updateLocationSelection(selectedLocationIndex);
+        }
+      }).catch(error => {
+        console.warn('Bump & Jump preparation failed:', error);
+        // Keep Start available so its normal start path can retry a failed import.
+        bumpJumpPreparationReady = true;
+        if (pendingLocationMode === 'BUMP_JUMP' &&
+            !$('location-screen').classList.contains('hidden')) {
+          updateLocationSelection(selectedLocationIndex);
+        }
+      });
+    } else {
+      bumpJumpPreparationReady = true;
+    }
     $('location-screen').classList.remove('cup-route-preview-active');
     $('cup-route-preview').classList.add('hidden');
     $('location-index').classList.remove('hidden');
