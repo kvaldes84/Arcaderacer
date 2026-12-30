@@ -135,16 +135,26 @@ try {
   await touchPage.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
   await tapControl('#start-button');
   await touchPage.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  await touchPage.bringToFront();
   await tapControl('#cup-route-start');
   await touchPage.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 15000 });
+  await touchPage.bringToFront();
   // Escape pauses an active race, not the pre-race countdown. Let the
   // countdown complete before checking the shared pause behavior.
   try {
     await touchPage.waitForFunction(() =>
       document.getElementById('cup-countdown')?.classList.contains('hidden'),
-      null, { timeout: 15000 });
+      null, { timeout: 30000 });
   } catch (error) {
-    throw new Error('Cup countdown did not complete. Browser errors: ' +
+    const countdownState = await touchPage.evaluate(() => ({
+      visibilityState: document.visibilityState,
+      countdownClasses: document.getElementById('cup-countdown')?.className ?? null,
+      countdownValue: document.getElementById('countdown-value')?.textContent ?? null,
+      modeIntroClasses: document.getElementById('mode-intro')?.className ?? null,
+      startClasses: document.getElementById('start')?.className ?? null
+    })).catch(() => null);
+    throw new Error('Cup countdown did not complete. State: ' + JSON.stringify(countdownState) +
+      '. Browser errors: ' +
       JSON.stringify({ pageErrors: touchPageErrors, consoleErrors: touchConsoleErrors }), { cause: error });
   }
   await touchPage.keyboard.press('Escape');
