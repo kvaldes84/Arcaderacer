@@ -425,6 +425,7 @@ export class NpcPlanner {
     const committedPass = passCorridorClear ? passTarget : null;
     return {
       targetOffset: chosen.targetOffset,
+      usableHalfWidth: half,
       brake: brakeAmount > 0.001,
       brakeAmount,
       minTtc: chosen.minTtc,
