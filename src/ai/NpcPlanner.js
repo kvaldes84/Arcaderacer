@@ -185,8 +185,7 @@ export class NpcPlanner {
           if (!prior || !next) continue;
           const collisionDistance = racerObstacles
             ? this.config.collisionWindow : ownHalfLength + prior.halfLength;
-          const collisionLateral = racerObstacles
-            ? CONFIG.TRAFFIC.COLLISION_LATERAL : ownHalfWidth + prior.halfWidth;
+          const collisionLateral = ownHalfWidth + prior.halfWidth;
           const longitudinalRange = intervalWithin(
             prior.longitudinal, next.longitudinal, collisionDistance
           );
@@ -330,22 +329,21 @@ export class NpcPlanner {
         for (const obstacle of frame.racers) {
           const { longitudinal } = obstacle;
           const side = Math.abs(obstacle.lateral - lateral);
-          // Racing NPCs retain their existing interaction envelope; only the
-          // civilian traffic obstacle set uses per-vehicle body dimensions.
+          const collisionLateral = ownHalfWidth + obstacle.halfWidth;
           if (Math.abs(longitudinal) < this.config.collisionWindow &&
-              side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
+              side < collisionLateral) {
             collision = true;
             collisionTime = Math.min(collisionTime, time);
             cost += this.config.trafficCollisionPenalty *
               (1 - Math.abs(longitudinal) / this.config.collisionWindow);
           } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
-              side < CONFIG.TRAFFIC.COLLISION_LATERAL + 2 &&
+              side < collisionLateral + 2 &&
               (!state.racer.isTrafficVehicle ||
-                side > CONFIG.TRAFFIC.COLLISION_LATERAL + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
+                side > collisionLateral + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
             cost += this.config.racerSoftPenalty * 0.15;
           }
           if (longitudinal > 0 &&
-              side < CONFIG.TRAFFIC.COLLISION_LATERAL + ttcLateralMargin) {
+              side < collisionLateral + ttcLateralMargin) {
             const closing = state.racer.physics.speed - obstacle.speed;
             if (closing > 0) minTtc = Math.min(minTtc, time + longitudinal / closing);
           }
