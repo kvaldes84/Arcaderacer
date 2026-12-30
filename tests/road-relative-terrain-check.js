@@ -133,6 +133,19 @@ assert.ok(beachNearRoad[0] > beachNearRoad[1],
   'the ocean-facing Coast side retains its sand-colored beach');
 assert.ok(inlandNearRoad[1] > inlandNearRoad[0],
   'the land-facing Coast side remains grassy beside the road');
+const coastVertexCountPerSide = coastGeometry.userData.sampleRows * coastColumns;
+const coastIndices = coastGeometry.index.array;
+let coastBeachEdgeTriangles = 0;
+for (let triangle = 0; triangle < coastIndices.length; triangle += 3) {
+  const a = coastIndices[triangle], b = coastIndices[triangle + 1], c = coastIndices[triangle + 2];
+  if (a >= coastVertexCountPerSide || b >= coastVertexCountPerSide || c >= coastVertexCountPerSide) continue;
+  const maximumColumn = Math.max(a % coastColumns, b % coastColumns, c % coastColumns);
+  assert.ok(maximumColumn <= 8,
+    'Coast-facing terrain stops at the exact 48 m beach boundary instead of exposing a non-sand strip beside the ocean');
+  if (maximumColumn === 8) coastBeachEdgeTriangles++;
+}
+assert.ok(coastBeachEdgeTriangles > 0,
+  'Coast-facing terrain retains a continuous final sand strip up to the shoreline boundary');
 coastGeometry.dispose();
 const coastLateral = -coastSession.terrainFieldSampler.roadEdge - 48;
 const coastGround = sampleRoadRelativeGroundPosition(coastSession, 300, coastLateral, {});
