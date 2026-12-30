@@ -509,9 +509,13 @@ export class SnowComposition {
     const visibleWidth = width * density;
     const visible = density > .015;
     const surfaceIndex = slot.slot;
+    // Legacy road samples are taken from the road's lower face; route-mode
+    // samples already return the actual terrain ground. Do not subtract the
+    // road slab thickness a second time in Cup/Endless.
+    const legacyRoadBottomOffset = this.routeSessionActive ? 0 : CONFIG.ROAD.SURFACE_HALF_THICKNESS;
 
     this.dummy.position.set(visible ? point.x : 0,
-      visible ? point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS - .006 : 0,
+      visible ? point.y - legacyRoadBottomOffset - .006 : 0,
       visible ? point.z : 0);
     this.dummy.rotation.set(0, roadYaw, 0);
     this.dummy.scale.set(visible ? visibleWidth : HIDDEN_SCALE, 1, visible ? length : HIDDEN_SCALE);
@@ -525,7 +529,7 @@ export class SnowComposition {
 
     const shorePoint = this.getRoadPoint(slot.z, side * (offset - visibleWidth / 2 + 1.2));
     this.dummy.position.set(visible ? shorePoint.x : 0,
-      visible ? shorePoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + .19 : 0,
+      visible ? shorePoint.y - legacyRoadBottomOffset + .19 : 0,
       visible ? shorePoint.z : 0);
     this.dummy.rotation.set(0, roadYaw, 0);
     this.dummy.scale.set(1, 1, visible ? length : HIDDEN_SCALE);
