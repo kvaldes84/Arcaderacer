@@ -45,11 +45,8 @@ function testFindsNarrowUsableCorridor() {
 
 function testDoesNotCommitToBlockedPass() {
   const racer = makeRacer();
-  const traffic = [
-    makeTraffic('left-blocker', -8),
-    makeTraffic('pass-target', 0),
-    makeTraffic('right-blocker', 8)
-  ];
+  const traffic = [-7, -3.5, 0, 3.5, 7].map((lane, index) =>
+    makeTraffic(index === 2 ? 'pass-target' : 'blocking-' + index, lane));
   const plan = makePlanner().plan({
     racer,
     driver: { targetOffset: 0, passTargetId: null, passOffset: null },
@@ -82,6 +79,30 @@ function testBrakingScalesWithConflictHorizon() {
     'a blocked situation must produce a nonzero braking response');
   assert.ok(plan.brakeAmount < CONFIG.NPC.panicBrake,
     'a conflict that is still distant must not immediately trigger panic braking');
+}
+
+function testPersonalityProfilesChangePassingIntent() {
+  const makePersonalityPlan = personality => {
+    const racer = makeRacer();
+    racer.aiProfile.personality = personality;
+    return makePlanner().plan({
+      racer,
+      driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+      traffic: [makeTraffic('slow-traffic', 0)],
+      racers: [racer],
+      curvature: 0
+    });
+  };
+  const aggressive = makePersonalityPlan('aggressive');
+  const defensive = makePersonalityPlan('defensive');
+  const opportunistic = makePersonalityPlan('opportunistic');
+
+  assert.equal(aggressive.passTargetId, 'slow-traffic',
+    'aggressive drivers recognize a viable pass earlier');
+  assert.equal(opportunistic.passTargetId, 'slow-traffic',
+    'opportunistic drivers recognize earlier openings');
+  assert.equal(defensive.passTargetId, null,
+    'defensive drivers retain a larger approach margin before committing');
 }
 
 function testDriverUsesPlannerBrakeMagnitude() {
@@ -133,6 +154,7 @@ function testRacingNpcsShareOnePreMovementSnapshot() {
 testFindsNarrowUsableCorridor();
 testDoesNotCommitToBlockedPass();
 testBrakingScalesWithConflictHorizon();
+testPersonalityProfilesChangePassingIntent();
 testDriverUsesPlannerBrakeMagnitude();
 testRacingNpcsShareOnePreMovementSnapshot();
 
