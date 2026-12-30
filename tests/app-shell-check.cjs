@@ -90,6 +90,10 @@ assert.ok(bumpPreparation.includes('this.ensureBumpJumpSystems()') && bumpPrepar
 assert.ok(bumpModeStart.includes('await this.prepareBumpJump()') && !bumpModeStart.includes('this.audio.preloadRaceMusic()'), 'Bump & Jump start should reuse preparation instead of starting a second audio preload');
 assert.ok(bumpLocationOpen.includes("pendingLocationMode === 'BUMP_JUMP'") && bumpLocationOpen.includes('game.prepareBumpJump()'), 'Bump & Jump preparation should begin on entry to its location-selection screen');
 assert.ok(bumpLocationOpen.indexOf("pendingLocationMode === 'BUMP_JUMP'") < bumpLocationOpen.indexOf('game.prepareBumpJump()'), 'Only the Bump & Jump location-selection branch should trigger its preparation');
+assert.ok(bumpLocationOpen.includes("locationStart.disabled = isBumpJump && !bumpJumpPreparationReady"), 'Bump & Jump Start should remain disabled until mode preparation finishes, while Cup stays immediately available');
+assert.ok(bumpLocationOpen.includes("locationStart.textContent = isBumpJump && !bumpJumpPreparationReady"), 'Bump & Jump location selection should clearly show its preparation state');
+assert.ok(bumpLocationOpen.includes('bumpJumpPreparationReady = true') && bumpLocationOpen.includes('updateLocationSelection(selectedLocationIndex)'), 'Bump & Jump Start should become available as soon as preparation completes');
+
 
 assert.ok(game.includes("new DriverBubbleController(document.getElementById('game'))"), 'driver bubble is owned by Bump & Jump');
 assert.ok(game.includes('recordNpcBump') && game.includes('recordNpcDestruction') && game.includes('checkMileMarkers'), 'three driver-bubble trigger counters are isolated');
