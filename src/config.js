@@ -256,6 +256,7 @@ export const CONFIG = Object.freeze({
     racerSoftPenalty: 24,
     panicBrake: 0.45, // Upper emergency-braking command for an imminent conflict.
     minimumRiskBrake: 0.08, // Mild speed correction when every corridor is marginal but conflict is not imminent.
+    brakeLookaheadSeconds: 2.2, // Begin increasing braking before the minimum safe TTC is reached.
     brakeTtcFloor: 0.15, // TTC at or below this value reaches the emergency-braking ceiling.
     corridorMargin: 0.25, // Extra clearance used when deriving candidate corridor centers.
     passOpportunityReward: 8, // Rewards a safe, viable passing corridor without changing vehicle speed.
