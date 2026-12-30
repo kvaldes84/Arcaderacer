@@ -101,6 +101,7 @@ try {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
   }, null, { timeout: 30000 });
+  await page.waitForFunction(() => !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
   await page.waitForSelector('#start-button:visible', { timeout: 15000 });
 
   const menuInteractiveWallClockMs = Date.now() - navigationStart;
@@ -119,6 +120,9 @@ try {
     return {
       menuInteractiveMs: performance.now(),
       resources,
+      totalEncodedResourceBytes: resources.reduce((sum, entry) => sum + entry.encodedBodySize, 0),
+      javascriptEncodedBytes: resources.filter(entry => entry.name.endsWith('.js')).reduce((sum, entry) => sum + entry.encodedBodySize, 0),
+      stylesheetEncodedBytes: resources.filter(entry => entry.name.endsWith('.css')).reduce((sum, entry) => sum + entry.encodedBodySize, 0),
       jsHeapUsedBytes: performance.memory?.usedJSHeapSize ?? null,
       jsHeapTotalBytes: performance.memory?.totalJSHeapSize ?? null
     };
@@ -140,6 +144,7 @@ try {
     audioReadyAt = await page.evaluate(() => performance.now());
   } catch {}
   await page.waitForTimeout(3000);
+  const resourceState = await page.evaluate(async () =>\n    await window.__arcaderacerTest?.getResourceState?.() ?? null);
 
   const runtimeSnapshot = await page.evaluate(({ clickStartedAt, modeReady, audioReadyAt }) => {
     const origin = location.origin;
@@ -182,8 +187,8 @@ try {
     }));
   report.measurements = {
     navigationToMenuWallClockMs: menuInteractiveWallClockMs,
-    menu: menuSnapshot,
-    mode: runtimeSnapshot,
+    menu: { ...menuSnapshot, startupState },
+    mode: { ...runtimeSnapshot, resourceState },
     audioInventory: {
       files: audioFiles,
       totalBytes: audioFiles.reduce((sum, item) => sum + item.bytes, 0)
@@ -208,6 +213,7 @@ try {
       const loading = document.getElementById('loading');
       return loading && getComputedStyle(loading).display === 'none';
     }, null, { timeout: 30000 });
+    await offlinePage.waitForFunction(() => !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
     await offlinePage.waitForSelector('#start-button:visible', { timeout: 15000 });
     report.offline.initialOnlineStartup = await offlinePage.evaluate(() => ({
       menuInteractiveMs: performance.now(),
@@ -247,6 +253,7 @@ try {
       const loading = document.getElementById('loading');
       return loading && getComputedStyle(loading).display === 'none';
     }, null, { timeout: 30000 });
+    await offlinePage.waitForFunction(() => !!window.__arcaderacerTest?.getStartupState && !!window.__arcaderacerTest?.getCupState, null, { timeout: 30000 });
     report.offline.repeatVisit = await offlinePage.evaluate(() => {
       const origin = location.origin;
       const resources = performance.getEntriesByType('resource')
