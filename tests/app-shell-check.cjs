@@ -150,7 +150,7 @@ assert.ok(worker.includes("neon-run-shell-v55"), 'A new cache version should inv
 assert.ok(!worker.includes("./assets/audio/Menu background.mp3") && !worker.includes("./assets/audio/Race music.mp3") && !worker.includes("./assets/audio/Race music 2.mp3"), 'Large music tracks must not block service-worker installation or first launch');
 assert.ok(entry.includes("window.addEventListener('pointerdown', unlockTitleMusic, { capture: true })") && entry.includes("window.addEventListener('keydown', unlockTitleMusic, { capture: true })") && !entry.includes("unlockTitleMusic, { capture: true, once: true }"), 'Title music unlock must remain available after an early gesture until audio can be started');
 assert.ok(worker.includes("request.destination === 'script'"), 'JavaScript modules should use network-first caching');
-assert.ok(worker.includes("fetch(request, { cache: 'no-store' })"), 'HTML navigations and JavaScript modules must bypass the browser HTTP cache after a deployment while retaining offline fallbacks');
+assert.ok(worker.includes("fetch(request, { cache: 'no-cache' })"), 'HTML navigations and JavaScript modules must revalidate with the server before reuse while retaining offline fallbacks');
 assert.ok(desktop.includes('fullscreen: true'), 'Desktop window should launch fullscreen');
 assert.ok(desktop.includes("mainWindow.loadFile"), 'Desktop app should load the packaged local game');
 assert.equal(packageJson.main, 'electron/main.cjs', 'Electron entry point should be configured');
