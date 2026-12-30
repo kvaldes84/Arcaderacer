@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -49,7 +48,6 @@ const server = http.createServer((request, response) => {
   });
 });
 
-const raceTrackPattern = /\/(?:80s%20Inspiration|80s%20Vice|Cyber%20Jump|Lady%20of%20the%2080s|Night%20Synth|Outrun|Race%20music%202|Race%20music)\.mp3(?:\?|$)/i;
 let browser;
 const report = {
   generatedAt: new Date().toISOString(),
