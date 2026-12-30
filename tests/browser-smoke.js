@@ -96,6 +96,12 @@ try {
   // Exercise the real touch event path independently of Playwright's mouse clicks.
   // This catches iOS-style controls that respond to click automation but not touchend.
   const touchPage = await context.newPage();
+  const touchPageErrors = [];
+  const touchConsoleErrors = [];
+  touchPage.on('pageerror', error => touchPageErrors.push(error.message));
+  touchPage.on('console', message => {
+    if (message.type() === 'error') touchConsoleErrors.push(message.text());
+  });
   await touchPage.goto('http://127.0.0.1:' + address.port + '/?qa=1&touch-smoke=1', { waitUntil: 'domcontentloaded' });
   await touchPage.waitForFunction(() => {
     const loading = document.getElementById('loading');
@@ -130,9 +136,14 @@ try {
   await touchPage.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 15000 });
   // Escape pauses an active race, not the pre-race countdown. Let the
   // countdown complete before checking the shared pause behavior.
-  await touchPage.waitForFunction(() =>
-    document.getElementById('cup-countdown')?.classList.contains('hidden'),
-    null, { timeout: 15000 });
+  try {
+    await touchPage.waitForFunction(() =>
+      document.getElementById('cup-countdown')?.classList.contains('hidden'),
+      null, { timeout: 15000 });
+  } catch (error) {
+    throw new Error('Cup countdown did not complete. Browser errors: ' +
+      JSON.stringify({ pageErrors: touchPageErrors, consoleErrors: touchConsoleErrors }), { cause: error });
+  }
   await touchPage.keyboard.press('Escape');
   await touchPage.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
   await tapControl('#quit-to-main-menu');
