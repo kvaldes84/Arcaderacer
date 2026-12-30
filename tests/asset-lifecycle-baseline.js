@@ -123,7 +123,7 @@ try {
     };
   });
 
-  const clickStartedAt = await page.evaluate(() => performance.now());
+  const startupState = await page.evaluate(() => window.__arcaderacerTest?.getStartupState?.() ?? null);\n\n  const clickStartedAt = await page.evaluate(() => performance.now());
   await page.locator('#endless-button').click();
   await page.waitForFunction(() =>
     window.__arcaderacerTest?.getCupState?.().mode === 'running',
