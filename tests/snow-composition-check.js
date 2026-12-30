@@ -208,6 +208,8 @@ for (const slot of composition.lakeSlots) {
     'route-mode lake rim is anchored to terrain instead of the legacy road-bottom datum');
 }
 assert.ok(routeModeLakePanels >= 4, 'route-mode frozen-lake panels remain populated after switching anchor space');
+composition.routeSessionActive = false;
+composition.weather.routeSessionActive = false;
 
 assert.equal(composition.bankMesh.count, 320, 'plow-created roadside snowbanks use a fixed, bounded two-sided instance pool');
 assert.equal(composition.bankSlots.length, 160);
