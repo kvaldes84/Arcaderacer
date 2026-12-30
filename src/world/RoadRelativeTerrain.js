@@ -155,7 +155,7 @@ export function createRoadRelativeTerrainGeometry({
         : blend.fromEnvironmentIndex === 0 ? 1 - blend.blend
           : blend.toEnvironmentIndex === 0 ? blend.blend : 0;
       for (let column = 0; column < columns - 1; column++) {
-        if (sideIndex === 0 && coastWeight > 0.001 && column >= 11) continue;
+        if (sideIndex === 0 && coastWeight > 0.001 && column >= 9) continue;
         const a = vertexOffset + row * columns + column;
         const b = a + columns;
         fullIndices[indexOffset++] = a;
@@ -186,7 +186,7 @@ export function createRoadRelativeTerrainGeometry({
         : blend.fromEnvironmentIndex === 0 ? 1 - blend.blend
           : blend.toEnvironmentIndex === 0 ? blend.blend : 0;
       for (let column = 0; column < columns - 1; column++) {
-        if (sideIndex === 0 && coastWeight > 0.001 && column >= 10) continue;
+        if (sideIndex === 0 && coastWeight > 0.001 && column >= 8) continue;
         const a = vertexOffset + row * columns + column;
         const b = a + columns;
         visibleIndices[visibleOffset++] = a;
