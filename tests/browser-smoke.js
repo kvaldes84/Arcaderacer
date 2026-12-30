@@ -620,6 +620,20 @@ try {
       '\\nBrowser page errors: ' + (pageErrors.join(' | ') || '(none)') +
       '\\nBrowser console errors: ' + (consoleErrors.join(' | ') || '(none)'));
   }
+  await page.waitForFunction(() => {
+    const audio = window.__arcaderacerTest.getAudioState();
+    return audio.contextState === 'running' && audio.musicActive;
+  }, null, { timeout: 15000 });
+  const cupAudio = await page.evaluate(() => ({
+    music: window.__arcaderacerTest.getAudioState(),
+    effect: window.__arcaderacerTest.triggerSoundEffect()
+  }));
+  assert.equal(cupAudio.music.contextState, 'running',
+    'Cup should keep Web Audio running after the countdown');
+  assert.equal(cupAudio.music.musicActive, true,
+    'Cup should start its race soundtrack when the countdown ends');
+  assert.equal(cupAudio.effect.masterAvailable, true,
+    'Cup sound effects should have an active audio output');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'artifacts/cup-road-terrain-preview.png' });
 
