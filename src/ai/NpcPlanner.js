@@ -61,7 +61,15 @@ export class NpcPlanner {
     const playerGap = player ? state.racer.distance - player.distance : Infinity;
     const playerClosing = player ? player.physics.speed - state.racer.physics.speed : 0;
     const personality = state.racer.aiProfile?.personality || 'balanced';
-    const defenseStrength = ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] || 0.65;
+    const behavior = this.config.personalities?.[personality] ??
+      this.config.personalities?.balanced ?? {};
+    const passLookahead = this.config.passLookahead * (behavior.passLookaheadScale ?? 1);
+    const passSpeedDelta = this.config.passSpeedDelta * (behavior.passSpeedDeltaScale ?? 1);
+    const passTriggerRange = this.config.passTriggerRange * (behavior.passTriggerRangeScale ?? 1);
+    const passClearance = this.config.passClearance * (behavior.passClearanceScale ?? 1);
+    const effectiveMinTtc = this.config.minTtc * (behavior.minTtcScale ?? 1);
+    const defenseStrength = behavior.defenseStrength ??
+      ({ cautious: 0.35, balanced: 0.65, aggressive: 0.9, defensive: 1.25 })[personality] ?? 0.65;
     const defending = this.allowDefense && !!player && playerGap > 0 &&
       playerGap < this.config.defenseLookback && playerClosing > this.config.defenseClosingSpeed;
     const defenseTarget = defending
@@ -75,11 +83,11 @@ export class NpcPlanner {
     // game's close-call reward; racing NPCs retain their wider pass trigger.
     const passTarget = committed || obstacles
       .filter(item => item.distance > state.racer.distance &&
-        item.distance - state.racer.distance < this.config.passLookahead &&
-        state.racer.physics.speed - item.speed > this.config.passSpeedDelta &&
+        item.distance - state.racer.distance < passLookahead &&
+        state.racer.physics.speed - item.speed > passSpeedDelta &&
         Math.abs(item.lateral - current) < (trafficVehicle
           ? Math.max(1.4, ownHalfWidth + item.halfWidth - 0.1)
-          : this.config.passTriggerRange))
+          : passTriggerRange))
       .sort((a, b) => a.distance - b.distance)[0] || null;
     // Project obstacle positions once per prediction step, not once per candidate.
     // This keeps the denser search affordable when the full field is active.
@@ -226,9 +234,12 @@ export class NpcPlanner {
     }
     const candidateTargets = [...candidateOffsets];
     for (const target of candidateTargets) {
-      let cost = Math.abs(target - current) * this.config.lateralPenalty;
-      cost += Math.abs(target - state.driver.targetOffset) * this.config.hysteresis;
-      cost += Math.abs(target - preferred) * linePreferencePenalty;
+      let cost = Math.abs(target - current) *
+        this.config.lateralPenalty * (behavior.lateralChangeScale ?? 1);
+      cost += Math.abs(target - state.driver.targetOffset) *
+        this.config.hysteresis * (behavior.lateralChangeScale ?? 1);
+      cost += Math.abs(target - preferred) *
+        linePreferencePenalty * (behavior.linePreferenceScale ?? 1);
       if (defending && Number.isFinite(defenseTarget)) {
         cost += Math.abs(target - defenseTarget) * this.config.defensePenalty * defenseStrength;
       }
@@ -243,21 +254,25 @@ export class NpcPlanner {
         if (!rivalDriver?.passTargetId || !Number.isFinite(rivalDriver.passOffset)) continue;
         const rivalDistance = Number.isFinite(rival.distance) ? rival.distance : rival.z;
         const longitudinalGap = rivalDistance - state.racer.distance;
-        if (Math.abs(longitudinalGap) > this.config.passLookahead) continue;
+        if (Math.abs(longitudinalGap) > passLookahead) continue;
         const lateralGap = Math.abs(target - rivalDriver.passOffset);
-        if (lateralGap < this.config.passClearance) {
-          const proximity = 1 - lateralGap / this.config.passClearance;
-          const distanceWeight = 1 - Math.abs(longitudinalGap) / this.config.passLookahead;
+        if (lateralGap < passClearance) {
+          const proximity = 1 - lateralGap / passClearance;
+          const distanceWeight = 1 - Math.abs(longitudinalGap) / passLookahead;
           cost += this.config.passCoordinationPenalty * proximity * distanceWeight;
         }
       }
       if (passTarget && passTarget.distance > state.racer.distance &&
-          passTarget.distance - state.racer.distance < this.config.passLookahead) {
+          passTarget.distance - state.racer.distance < passLookahead) {
         const requiredPassClearance = Math.max(
-          this.config.passClearance, ownHalfWidth + passTarget.halfWidth + 0.35
+          passClearance, ownHalfWidth + passTarget.halfWidth + 0.35
         );
         const passClear = Math.abs(target - passTarget.lateral) >= requiredPassClearance;
-        if (!passClear) cost += this.config.trafficCollisionPenalty * 0.35;
+        if (!passClear) {
+          cost += this.config.trafficCollisionPenalty * 0.35;
+        } else {
+          cost -= (this.config.passOpportunityReward ?? 0) * (behavior.passBias ?? 1);
+        }
       }
       let minTtc = Infinity;
       let collisionTime = Infinity;
@@ -356,7 +371,7 @@ export class NpcPlanner {
         previous = frame;
         frameIndex++;
       }
-      const safe = !collision && minTtc >= this.config.minTtc;
+      const safe = !collision && minTtc >= effectiveMinTtc;
       const candidate = { targetOffset: target, cost, minTtc, collision, collisionTime };
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
@@ -378,7 +393,7 @@ export class NpcPlanner {
     const brakeAmount = bestSafe ? 0 :
       minimumRiskBrake + (panicBrake - minimumRiskBrake) * urgency;
     const requiredPassClearance = passTarget
-      ? Math.max(this.config.passClearance, ownHalfWidth + passTarget.halfWidth + 0.35)
+      ? Math.max(passClearance, ownHalfWidth + passTarget.halfWidth + 0.35)
       : Infinity;
     const passCorridorClear = !!bestSafe && !!passTarget &&
       Math.abs(chosen.targetOffset - passTarget.lateral) >= requiredPassClearance;
