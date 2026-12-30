@@ -26,9 +26,8 @@ export class NpcPlanner {
     const trafficVehicle = state.racer.isTrafficVehicle === true;
     const ownHalfWidth = vehicleHalfWidth(state.racer);
     const ownHalfLength = vehicleHalfLength(state.racer);
-    const half = trafficVehicle
-      ? CONFIG.ROAD.HALF_WIDTH - ownHalfWidth - 0.25
-      : CONFIG.ROAD.HALF_WIDTH - 1.35;
+    // Every vehicle uses its measured half-width when calculating usable road space.
+    const half = CONFIG.ROAD.HALF_WIDTH - ownHalfWidth - 0.25;
     const current = state.racer.lateral;
     // Civilian traffic should follow its current lane, not hunt for the NPC
     // racing line as road curvature changes. During an active pass, preserve
@@ -185,13 +184,48 @@ export class NpcPlanner {
     });
     let bestAny = null;
     let bestSafe = null;
-    // Traffic has no discretionary lane changes: only open the lane-choice
-    // search when a slower traffic vehicle ahead creates an actual pass target.
-    const candidateCount = trafficVehicle && !passTarget ? 1 : this.config.candidateCount;
-    for (let i = 0; i < candidateCount; i++) {
-      const target = trafficVehicle && !passTarget
-        ? current
-        : -half + (2 * half * i) / (this.config.candidateCount - 1);
+    // Preserve the broad search, then add centers of usable corridors derived
+    // from predicted vehicle envelopes. This catches openings between fixed samples.
+    const candidateOffsets = new Set();
+    const addCandidate = value => {
+      if (!Number.isFinite(value)) return;
+      const bounded = clamp(value, -half, half);
+      candidateOffsets.add(Math.round(bounded * 100) / 100);
+    };
+    if (trafficVehicle && !passTarget) {
+      addCandidate(current);
+    } else {
+      addCandidate(current);
+      addCandidate(preferred);
+      addCandidate(state.driver.targetOffset);
+      for (let i = 0; i < this.config.candidateCount; i++) {
+        addCandidate(-half + (2 * half * i) / (this.config.candidateCount - 1));
+      }
+      const corridorFrames = sweptFrames.slice(0, Math.min(4, sweptFrames.length));
+      const corridorMargin = this.config.corridorMargin ?? 0.25;
+      for (const frame of corridorFrames) {
+        const occupied = [];
+        for (const obstacle of [...frame.traffic, ...frame.racers]) {
+          const relevantRange = obstacle.halfLength + ownHalfLength + this.config.proximityWindow;
+          if (obstacle.longitudinal < -relevantRange ||
+              obstacle.longitudinal > this.config.passLookahead) continue;
+          const clearance = ownHalfWidth + obstacle.halfWidth + corridorMargin;
+          occupied.push([
+            clamp(obstacle.lateral - clearance, -half, half),
+            clamp(obstacle.lateral + clearance, -half, half)
+          ]);
+        }
+        occupied.sort((a, b) => a[0] - b[0]);
+        let cursor = -half;
+        for (const interval of occupied) {
+          if (interval[0] - cursor > 0.2) addCandidate((cursor + interval[0]) * 0.5);
+          cursor = Math.max(cursor, interval[1]);
+        }
+        if (half - cursor > 0.2) addCandidate((cursor + half) * 0.5);
+      }
+    }
+    const candidateTargets = [...candidateOffsets];
+    for (const target of candidateTargets) {
       let cost = Math.abs(target - current) * this.config.lateralPenalty;
       cost += Math.abs(target - state.driver.targetOffset) * this.config.hysteresis;
       cost += Math.abs(target - preferred) * linePreferencePenalty;
@@ -226,6 +260,7 @@ export class NpcPlanner {
         if (!passClear) cost += this.config.trafficCollisionPenalty * 0.35;
       }
       let minTtc = Infinity;
+      let collisionTime = Infinity;
       let collision = false;
       let previous = initialFrame;
       let frameIndex = 0;
@@ -243,6 +278,7 @@ export class NpcPlanner {
           const collisionLateral = ownHalfWidth + obstacle.halfWidth;
           if (Math.abs(longitudinal) < collisionDistance && side < collisionLateral) {
             collision = true;
+            collisionTime = Math.min(collisionTime, time);
             cost += this.config.trafficCollisionPenalty *
               (1 - Math.abs(longitudinal) / Math.max(0.1, collisionDistance));
           } else if (Math.abs(longitudinal) < collisionDistance + this.config.proximityWindow &&
@@ -263,6 +299,7 @@ export class NpcPlanner {
           if (Math.abs(longitudinal) < this.config.collisionWindow &&
               side < CONFIG.TRAFFIC.COLLISION_LATERAL) {
             collision = true;
+            collisionTime = Math.min(collisionTime, time);
             cost += this.config.trafficCollisionPenalty *
               (1 - Math.abs(longitudinal) / this.config.collisionWindow);
           } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
@@ -294,6 +331,10 @@ export class NpcPlanner {
             if (minSide < segment.collisionLateral &&
                 maxSide > -segment.collisionLateral) {
               collision = true;
+              collisionTime = Math.min(
+                collisionTime,
+                previous.time + (time - previous.time) * longLow
+              );
               const longAtLow = segment.priorLongitudinal +
                 (segment.nextLongitudinal - segment.priorLongitudinal) * longLow;
               const longAtHigh = segment.priorLongitudinal +
@@ -316,22 +357,44 @@ export class NpcPlanner {
         frameIndex++;
       }
       const safe = !collision && minTtc >= this.config.minTtc;
-      const candidate = { targetOffset: target, cost, minTtc };
+      const candidate = { targetOffset: target, cost, minTtc, collision, collisionTime };
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
-    // Never trade an unsafe lane change for forward progress. If every
-    // candidate conflicts with occupied space or an unsafe time-to-contact,
-    // hold the current lane and brake until a safe corridor opens.
-    const chosen = bestSafe || { targetOffset: current, minTtc: bestAny?.minTtc ?? 0 };
+    // Prefer the least-risk evaluated corridor when none meets the full safety
+    // threshold. Brake proportionally to the predicted conflict horizon rather
+    // than applying the same panic response to every marginal TTC shortfall.
+    const chosen = bestSafe || bestAny || {
+      targetOffset: current, minTtc: Infinity, collision: false, collisionTime: Infinity
+    };
+    const riskTime = Math.min(chosen.minTtc, chosen.collisionTime);
+    const panicBrake = this.config.panicBrake ?? CONFIG.NPC.panicBrake;
+    const minimumRiskBrake = this.config.minimumRiskBrake ?? 0.08;
+    const brakeTtcFloor = this.config.brakeTtcFloor ?? 0.15;
+    const urgency = Number.isFinite(riskTime)
+      ? clamp((this.config.minTtc - riskTime) /
+        Math.max(0.01, this.config.minTtc - brakeTtcFloor), 0, 1)
+      : 0;
+    const brakeAmount = bestSafe ? 0 :
+      minimumRiskBrake + (panicBrake - minimumRiskBrake) * urgency;
+    const requiredPassClearance = passTarget
+      ? Math.max(this.config.passClearance, ownHalfWidth + passTarget.halfWidth + 0.35)
+      : Infinity;
+    const passCorridorClear = !!bestSafe && !!passTarget &&
+      Math.abs(chosen.targetOffset - passTarget.lateral) >= requiredPassClearance;
+    const committedPass = passCorridorClear ? passTarget : null;
     return {
       targetOffset: chosen.targetOffset,
-      brake: !bestSafe,
-      minTtc: chosen?.minTtc ?? Infinity,
-      passTargetId: passTarget?.id ?? null,
+      brake: brakeAmount > 0.001,
+      brakeAmount,
+      minTtc: chosen.minTtc,
+      collisionTime: chosen.collisionTime,
+      passTargetId: committedPass?.id ?? null,
       defending,
-      passOffset: passTarget ? (committed && Number.isFinite(state.driver.passOffset)
-        ? state.driver.passOffset : chosen?.targetOffset ?? current) : null
+      passOffset: committedPass
+        ? (committed && Number.isFinite(state.driver.passOffset)
+          ? state.driver.passOffset : chosen.targetOffset)
+        : null
     };
   }
 }
