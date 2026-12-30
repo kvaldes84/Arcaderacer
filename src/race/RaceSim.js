@@ -68,6 +68,30 @@ export class RaceSim {
     this.governorTargets = new Map();
     this.racers = this.createRacers(roster);
     this.traffic = this.createTraffic();
+    // Reusable pre-movement snapshots keep every racing NPC planning against
+    // the same fixed-step state instead of observing update-order-dependent data.
+    this.racerPlanningSnapshot = this.racers.map(racer => ({
+      id: racer.id,
+      alive: racer.alive,
+      isPlayer: racer.isPlayer,
+      distance: racer.distance,
+      lateral: racer.lateral,
+      halfWidth: vehicleHalfWidth(racer),
+      halfLength: vehicleHalfLength(racer),
+      driver: racer.driver,
+      aiProfile: racer.aiProfile,
+      physics: {
+        speed: racer.physics.speed,
+        steer: racer.physics.steer,
+        lateralVelocity: racer.physics.lateralVelocity,
+        spin: racer.physics.spin
+      }
+    }));
+    this.npcPlanningView = {
+      traffic: this.traffic,
+      racers: this.racerPlanningSnapshot,
+      roadXAt: this.roadXAt
+    };
     const pacingConfig = {
       ...CONFIG.RACE_PACING,
       behindBonus: this.difficultySettings.pacingCatchup,
@@ -215,6 +239,22 @@ export class RaceSim {
     });
   }
 
+
+  refreshNpcPlanningSnapshot() {
+    for (let index = 0; index < this.racers.length; index++) {
+      const racer = this.racers[index];
+      const snapshot = this.racerPlanningSnapshot[index];
+      snapshot.alive = racer.alive;
+      snapshot.distance = racer.distance;
+      snapshot.lateral = racer.lateral;
+      snapshot.halfWidth = vehicleHalfWidth(racer);
+      snapshot.halfLength = vehicleHalfLength(racer);
+      snapshot.physics.speed = racer.physics.speed;
+      snapshot.physics.steer = racer.physics.steer;
+      snapshot.physics.lateralVelocity = racer.physics.lateralVelocity;
+      snapshot.physics.spin = racer.physics.spin;
+    }
+  }
 
   start() {
     if (this.started) return;
@@ -656,6 +696,7 @@ export class RaceSim {
     }
 
     this.updateTraffic(dt);
+    this.refreshNpcPlanningSnapshot();
     this.pickupCandidates.length = 0;
     for (const racer of this.racers) {
       if (this.finished) break;
@@ -683,7 +724,7 @@ export class RaceSim {
         const target = this.lockedInEnabled
           ? Math.min(speedLimit, legacyTarget + CONFIG.CAR.MAX_SPEED * bonusPP / 100)
           : legacyTarget;
-        controls = racer.driver.update(this, racer, dt, target, speedLimit);
+        controls = racer.driver.update(this.npcPlanningView, racer, dt, target, speedLimit);
       } else if (this.lockedInEnabled) {
         const playerControlsTarget = this.playerLockedInControls;
         playerControlsTarget.left = !!playerControls.left;
