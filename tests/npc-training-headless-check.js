@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { runNpcHeadlessScenario } from '../training/npc-headless/simulation.js';
+const first = runNpcHeadlessScenario({ seed: 481516, seconds: 8 });
+const second = runNpcHeadlessScenario({ seed: 481516, seconds: 8 });
+assert.deepEqual(second, first, 'same seed and duration must reproduce metrics and the full simulation snapshot');
+assert.ok(first.metrics.npcSamples > 0, 'production NPC decisions must execute');
+assert.ok(Number.isFinite(first.metrics.meanSpeed), 'mean speed must be finite');
+assert.ok(first.metrics.brakeSampleRate >= 0 && first.metrics.brakeSampleRate <= 1);
+assert.ok(first.metrics.offroadSampleRate >= 0 && first.metrics.offroadSampleRate <= 1);
+assert.equal(first.seed, 481516);
+assert.ok(first.simulatedSeconds > 0);
+console.log('NPC headless baseline checks passed.');
