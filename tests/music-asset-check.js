@@ -108,6 +108,7 @@ globalThis.fetch=()=>new Promise(resolve=>{releaseSlowFetch=()=>resolve({
 const slowEngine=new AudioEngine();
 slowEngine.context={...fakeContext};
 slowEngine.master=new FakeGain();
+slowEngine.musicRequestToken=1;
 slowEngine.pendingMusic={
   key:'slow-menu',
   url:new URL('https://example.test/slow-menu.mp3'),
