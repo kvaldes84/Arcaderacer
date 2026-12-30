@@ -117,9 +117,9 @@ slowEngine.pendingMusic={
 await slowEngine.start();
 assert.equal(typeof releaseSlowFetch,'function','Pending music activation should begin in the background');
 assert.equal(slowEngine.currentTrack,null,'Audio start should return before slow music decoding finishes');
+const pendingActivation=slowEngine.musicActivationPromise;
 releaseSlowFetch();
-await new Promise(resolve=>setImmediate(resolve));
-await new Promise(resolve=>setImmediate(resolve));
+await pendingActivation;
 assert.equal(slowEngine.currentTrack?.key,'slow-menu','Background music should activate after the delayed decode completes');
 
 globalThis.fetch=originalFetch;
