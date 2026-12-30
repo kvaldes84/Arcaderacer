@@ -97,7 +97,7 @@ Automated tests validate decision logic and regression safety; they do not estab
 - Added predicted obstacle-envelope corridor centers alongside the existing broad candidate search.
 - Preserved the current lane when every candidate path predicts an actual collision; when all paths are collision-free but marginal in TTC, select the least-risk path and scale braking across a 2.2-second conflict horizon.
 - Passing commitments now require a safe, adequately clear corridor. Existing commitments are reassessed when the target changes speed or the committed corridor becomes blocked; the stored pass offset follows the newly selected corridor.
-- Cup racing NPCs now use one reusable pre-movement racer snapshot per fixed simulation step, avoiding sequential update-order observations.
+- Cup racing NPCs and Endless traffic now freeze peer passing commitments before planning. All drivers coordinate against the same pre-movement positions and passing-intent snapshot, avoiding sequential update-order observations.
 - Added data-driven cautious, balanced, aggressive, defensive, technical and opportunistic profiles. Profiles alter passing thresholds, clearance preference, line stability and defensive weighting, not speed ceilings.
 - Defensive awareness now considers any faster rival closing from behind, scales defensive intent by race position, and uses a vehicle-width-aware separation target.
 - Vehicle-specific widths and lengths are used in road-boundary limits, racer/traffic collision envelopes and surface-gap TTC prediction.
