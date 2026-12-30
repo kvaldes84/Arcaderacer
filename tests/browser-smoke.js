@@ -908,6 +908,20 @@ try {
     'touch selection should update the selected environment state');
   await page.locator('#location-start').tap();
   await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 10000 });
+  await page.waitForFunction(() => {
+    const audio = window.__arcaderacerTest.getAudioState();
+    return audio.contextState === 'running' && audio.musicActive;
+  }, null, { timeout: 15000 });
+  const bumpJumpAudio = await page.evaluate(() => ({
+    music: window.__arcaderacerTest.getAudioState(),
+    effect: window.__arcaderacerTest.triggerSoundEffect()
+  }));
+  assert.equal(bumpJumpAudio.music.contextState, 'running',
+    'Bump & Jump should keep Web Audio running after the mode starts');
+  assert.equal(bumpJumpAudio.music.musicActive, true,
+    'Bump & Jump should start its race soundtrack');
+  assert.equal(bumpJumpAudio.effect.masterAvailable, true,
+    'Bump & Jump sound effects should have an active audio output');
   const snowMountainState = await page.evaluate(async () => {
     const track = await import('/src/track.js');
     return {
