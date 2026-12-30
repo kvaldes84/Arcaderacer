@@ -891,15 +891,23 @@ export class Track {
 
   updateHorizonAnchor(distance) {
     const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
-    // The horizon is a camera-relative distant backdrop, not finite roadside
-    // geometry. Keep its authored depth bands at a constant offset from the
-    // moving route frame so the player can never drive through or past them.
-    // Follow route heading fully for geographic turns, but damp vertical motion
-    // so road crests and banking do not make the skyline bounce with the car.
+    // Horizon scenery is distant world scenery, not an extension of the road.
+    // It follows only a fraction of route translation and heading: this keeps
+    // the backdrop from being driven through while allowing it to lag behind
+    // a turn, as a genuinely distant coastline or skyline would.
+    const HORIZON_POSITION_PARALLAX = 0.18;
+    const HORIZON_HEADING_PARALLAX = 0.30;
     const HORIZON_ELEVATION_PARALLAX = 0.08;
-    this.horizon.position.set(frame.x, frame.y * HORIZON_ELEVATION_PARALLAX, frame.z);
-    const heading = Math.atan2(frame.tangentX, frame.tangentZ);
-    this.horizon.quaternion.setFromAxisAngle(this.frameUp.set(0, 1, 0), heading);
+    this.horizon.position.set(
+      frame.x * HORIZON_POSITION_PARALLAX,
+      frame.y * HORIZON_ELEVATION_PARALLAX,
+      frame.z * HORIZON_POSITION_PARALLAX
+    );
+    const routeHeading = Math.atan2(frame.tangentX, frame.tangentZ);
+    this.horizon.quaternion.setFromAxisAngle(
+      this.frameUp.set(0, 1, 0),
+      routeHeading * HORIZON_HEADING_PARALLAX
+    );
   }
 
   buildGate() {
