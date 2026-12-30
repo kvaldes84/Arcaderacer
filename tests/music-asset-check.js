@@ -32,12 +32,16 @@ assert.ok(resumeBlock.includes('this.audio.setPaused(false)'), 'Resuming should 
 assert.ok(!resumeBlock.includes('startMusic'), 'Resuming must not restart the current song');
 
 const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
-assert.ok(audioSource.includes("new URL('../assets/audio/Menu background.mp3'"), 'AudioEngine should reference the menu MP3');
+assert.ok(audioSource.includes("import { AUDIO_ASSETS, RACE_MUSIC_FILES } from './assets/AssetManifest.js'"), 'AudioEngine should use the central local audio manifest');
+assert.ok(audioSource.includes('AUDIO_ASSETS.menuMusic.url'), 'Menu playback should use the manifest entry');
 assert.equal(RACE_MUSIC_FILES.length, 8, 'All eight eligible race MP3 assets should be in the playlist');
 assert.ok(!RACE_MUSIC_FILES.includes('Menu background.mp3'), 'Menu music must be excluded from race selection');
 assert.ok(audioSource.includes('source.loop = true'), 'Background music should loop continuously');
-const preloadBlock = audioSource.slice(audioSource.indexOf('  preloadRaceMusic()'), audioSource.indexOf('  requestMusic('));
-assert.ok(preloadBlock.includes('this.loadMusicBuffer(url)') && !preloadBlock.includes('Promise.all(files.map'), 'Cup countdown should preload only its selected race track');
+const preloadBlock = audioSource.slice(audioSource.indexOf('  async prepareRaceMusic('), audioSource.indexOf('  cancelRaceMusicPreparation('));
+assert.ok(preloadBlock.includes('await pending') && preloadBlock.includes('this.loadMusicBuffer(asset.url'), 'Race music must be downloaded and decoded during preparation');
+const startRaceBlock = audioSource.slice(audioSource.indexOf('  startRaceMusic()'), audioSource.indexOf('  preloadRaceMusic('));
+assert.ok(startRaceBlock.includes("prepared.status !== 'ready'") && !startRaceBlock.includes('Math.random'), 'Race playback must consume a prepared track and never select or download one at race start');
+assert.ok(audioSource.includes('scheduleMenuPrefetch') && audioSource.includes('cancelMenuPrefetch'), 'Menu audio prefetch should run in the background and be cancellable when race preparation begins');
 assert.ok(audioSource.includes('void this.activatePendingMusic()') && audioSource.includes('musicActivationPromise'), 'Audio startup should not block gameplay on pending music decode');
 assert.ok(audioSource.includes('setPaused(value)'), 'AudioEngine should expose non-interrupting pause attenuation');
 assert.ok(audioSource.includes('this.paused ? 0.5 : 1'), 'Pause should reduce the complete master mix by exactly 50%');
@@ -75,9 +79,10 @@ const engine=new AudioEngine();
 engine.context=fakeContext;
 engine.master=new FakeGain();
 engine.startMenuMusic();
+assert.equal(engine.musicBuffers.size, 0, 'Menu music must not download during initial application startup');
 await engine.start();
 await new Promise(resolve=>setImmediate(resolve));
-assert.equal(engine.currentTrack?.key,'menu','Title menu should start the menu track');
+assert.equal(engine.currentTrack?.key,'menu','Title menu should start the menu track after audio unlock');
 assert.equal(sources[0]?.loop,true,'Menu track should loop');
 assert.ok(sources[0]?.startedAt>=12,'Menu track should be scheduled immediately');
 
@@ -91,7 +96,8 @@ assert.equal(raceFetchCount,1,'Repeated preparation requests must not duplicate 
 const preparedRaceIndex = engine.preparedRaceTrack?.index;
 engine.startRaceMusic();
 await new Promise(resolve=>setImmediate(resolve));
-assert.equal(engine.currentTrack?.key,'race-' + preparedRaceIndex,'Race start should use the track selected during the Cup countdown');
+assert.equal(engine.currentTrack?.key,'race-' + preparedRaceIndex,'Race start should use the track selected and decoded during preparation');
+assert.ok(engine.lastRacePreparation?.readyAt <= engine.lastRacePreparation?.playbackRequestedAt, 'Race audio must be decoded before playback is requested');
 assert.ok(sources[0].stoppedAt>sources[0].startedAt,'Previous track should fade out before it is stopped');
 assert.equal(sources.at(-1)?.loop,true,'Race track should loop');
 assert.equal(raceFetchCount,1,'Starting race playback must reuse the decoded buffer without another network request');
@@ -110,6 +116,15 @@ const cancelledTrackUrl = engine.preparedRaceTrack.url.href;
 engine.cancelPreparedRaceMusic();
 assert.equal(engine.preparedRaceTrack,null,'Returning to the menu should cancel an unused prepared race track');
 assert.equal(engine.musicBuffers.has(cancelledTrackUrl),false,'Cancelling a decoded, unused track should release its memory cache entry');
+
+// Race playback without a prepared buffer must not trigger a late download.
+let unpreparedFetchCount = 0;
+globalThis.fetch = async () => { unpreparedFetchCount++; return { ok:true, arrayBuffer:async()=>new ArrayBuffer(8) }; };
+const unpreparedEngine = new AudioEngine();
+unpreparedEngine.context = { ...fakeContext };
+unpreparedEngine.master = new FakeGain();
+assert.equal(unpreparedEngine.startRaceMusic(), false, 'Race music should remain silent rather than start an unprepared download');
+assert.equal(unpreparedFetchCount, 0, 'No race audio request may begin at playback time');
 
 // A pending music decode must never hold up a mode-start request.
 let releaseSlowFetch;
