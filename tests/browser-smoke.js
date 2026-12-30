@@ -575,6 +575,9 @@ try {
 
   await page.locator('#start-button').click();
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  // Keep this assertion deterministic even if an earlier Cup entry in the same
+  // browser session already consumed the one-time championship introduction.
+  await page.evaluate(() => localStorage.removeItem('neon-run-mode-intro-elimination_cup-v1'));
   await page.locator('#cup-route-start').click();
   try {
     await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
