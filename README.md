@@ -135,7 +135,7 @@ The GitHub Actions workflows check JavaScript syntax, local module imports, auto
 
 ## Installable app and desktop releases
 
-- **PWA:** open the GitHub Pages game over HTTPS and install/add it to the home screen. The app uses standalone/fullscreen display modes and a service worker to cache same-origin game files for repeat/offline launches.
+- **PWA:** open the GitHub Pages game over HTTPS and install/add it to the home screen. The app uses standalone/fullscreen display modes and a service worker to cache same-origin game files for repeat/offline launches. The service worker revalidates HTML and JavaScript on each request, reusing unchanged browser-cache bodies when the host provides validators, while keeping Cache API copies for offline fallback.
 - **Windows desktop:** download the `.exe` installer from the GitHub Releases page.
 - **macOS desktop:** download the `.dmg` from GitHub Releases. Release builds target Intel and Apple Silicon.
 - Desktop builds package the game locally and launch in full-screen mode. Press **F11** (or **Esc**) to toggle desktop full-screen.
