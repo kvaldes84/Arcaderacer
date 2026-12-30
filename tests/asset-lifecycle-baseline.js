@@ -62,9 +62,6 @@ try {
     };
     install();
   });
-  page.on('request', request => {
-    if (/\.mp3(?:\?|$)/i.test(request.url())) report.measurements.audioRequestStarted?.push?.(request.url());
-  });
   const navigationStartedAt = Date.now();
   await page.goto(baseUrl + '/?qa=1&asset-baseline=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
@@ -73,6 +70,7 @@ try {
   }, null, { timeout: 30000 });
   await page.waitForSelector('#start-button:visible', { timeout: 15000 });
   const menuReadyAt = await page.evaluate(() => performance.now());
+  const menuReadyWallClockMs = Date.now() - navigationStartedAt;
   const menuResources = await page.evaluate(() => performance.getEntriesByType('resource').map(item => ({
     name: new URL(item.name).pathname, startTime: item.startTime, duration: item.duration,
     transferSize: item.transferSize || 0, encodedBodySize: item.encodedBodySize || 0, initiatorType: item.initiatorType
@@ -102,7 +100,8 @@ try {
       heapTotalBytes: performance.memory?.totalJSHeapSize ?? null };
   });
   report.measurements = {
-    navigationToMenuWallClockMs: Date.now() - navigationStartedAt,
+    navigationToMenuWallClockMs: menuReadyWallClockMs,
+    navigationToRaceStartWallClockMs: Date.now() - navigationStartedAt,
     menuInteractiveMs: menuReadyAt,
     menuAudioState,
     menuResources,
@@ -111,9 +110,12 @@ try {
     cupPreparationToRaceStartMs: raceStartedAt - countdownVisibleAt,
     ...runtime,
     audioDecodedBeforeRaceStart: runtime.audioDecode.some(item => item.readyAt <= raceStartedAt && item.readyAt >= countdownVisibleAt),
+    bumpJumpModuleRequestsDuringCup: runtime.resources.filter(item => item.name.startsWith('/src/bump-jump/') && !item.name.endsWith('/BumpJumpMountainPath.js')).map(item => item.name),
     pageErrors
   };
   assert.equal(pageErrors.length, 0, 'Browser baseline must not complete with uncaught page errors: ' + pageErrors.join('; '));
+  assert.ok(report.measurements.audioDecodedBeforeRaceStart, 'Selected race music must finish decoding before the race starts.');
+  assert.deepEqual(report.measurements.bumpJumpModuleRequestsDuringCup, [], 'Cup startup must not download Bump & Jump-only modules.');
 
   // Verify repeat-visit and offline shell behavior as a hard acceptance check.
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -131,6 +133,7 @@ try {
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 15000 });
   report.offline.menuInteractionPassed = true;
   report.offline.pageErrors = pageErrors;
+  assert.equal(pageErrors.length, 0, 'Offline startup and menu interaction must not produce uncaught page errors: ' + pageErrors.join('; '));
   await context.setOffline(false);
   await context.close();
 
