@@ -164,6 +164,19 @@ for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   assert.equal(scenery.snowComposition.ringLength, scenery.baseRingLength,
     'Snow composition restores its full pool span outside Cup/Endless');
   scenery.reset(0, fromIndex);
+  assert.equal(scenery.desertComposition.routeSessionActive, false);
+  assert.equal(scenery.forestComposition.routeSessionActive, false);
+  assert.equal(scenery.snowComposition.routeSessionActive, false);
+  assert.ok(scenery.props[0].z < CONFIG.ROAD.FOG_FAR,
+    'legacy Bump & Jump roadside props seed near the player rather than beyond the fog horizon');
+  const selectedComposition = fromIndex === 1 ? scenery.desertComposition
+    : fromIndex === 2 ? scenery.forestComposition
+      : fromIndex === 4 ? scenery.snowComposition : null;
+  if (selectedComposition) {
+    const firstLayerSlot = Object.values(selectedComposition.layers)[0].slots[0];
+    assert.ok(firstLayerSlot.z < CONFIG.ROAD.FOG_FAR,
+      'legacy Bump & Jump composition seeds visible objects near the player for environment ' + fromIndex);
+  }
   const propStations = scenery.props.map(prop => prop.z);
   assert.ok(Math.max(...propStations) - Math.min(...propStations) > scenery.baseRingLength * 0.9,
     'Bump & Jump roadside props must repopulate the full forward scenery span after a route-mode exit');
