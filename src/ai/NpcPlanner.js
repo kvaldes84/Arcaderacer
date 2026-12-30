@@ -378,17 +378,39 @@ export class NpcPlanner {
             const sideEnd = segment.nextLateral - lateral;
             const longLow = segment.longitudinalRange[0];
             const longHigh = segment.longitudinalRange[1];
-            const sideAtLow = sideStart + (sideEnd - sideStart) * longLow;
-            const sideAtHigh = sideStart + (sideEnd - sideStart) * longHigh;
-            const minSide = Math.min(sideAtLow, sideAtHigh);
-            const maxSide = Math.max(sideAtLow, sideAtHigh);
-            if (minSide < segment.collisionLateral &&
-                maxSide > -segment.collisionLateral) {
+            const segmentStartTime = previous.time;
+            const segmentDuration = time - segmentStartTime;
+            const collisionStartTime = segmentStartTime + segmentDuration * longLow;
+            const collisionEndTime = segmentStartTime + segmentDuration * longHigh;
+            const sideAtTime = sampleTime => {
+              const fraction = segmentDuration > 0
+                ? (sampleTime - segmentStartTime) / segmentDuration : 0;
+              const obstacleLateral = segment.priorLateral +
+                (segment.nextLateral - segment.priorLateral) * fraction;
+              const sampleBlend = Math.min(1, Math.max(0,
+                (sampleTime - reactionDelay) / (this.config.lookaheadSeconds * 0.45)));
+              const npcLateral = current + (target - current) * sampleBlend;
+              return obstacleLateral - npcLateral;
+            };
+            let previousSampleTime = collisionStartTime;
+            let previousSide = sideAtTime(previousSampleTime);
+            let lateralCollisionTime = Math.abs(previousSide) < segment.collisionLateral
+              ? previousSampleTime : Infinity;
+            const transitionEnd = reactionDelay + this.config.lookaheadSeconds * 0.45;
+            for (const breakpoint of [reactionDelay, transitionEnd, collisionEndTime]) {
+              if (breakpoint <= previousSampleTime || breakpoint > collisionEndTime) continue;
+              const nextSide = sideAtTime(breakpoint);
+              const sideRange = intervalWithin(previousSide, nextSide, segment.collisionLateral);
+              if (sideRange) {
+                lateralCollisionTime = Math.min(lateralCollisionTime,
+                  previousSampleTime + (breakpoint - previousSampleTime) * sideRange[0]);
+              }
+              previousSampleTime = breakpoint;
+              previousSide = nextSide;
+            }
+            if (Number.isFinite(lateralCollisionTime)) {
               collision = true;
-              collisionTime = Math.min(
-                collisionTime,
-                previous.time + (time - previous.time) * longLow
-              );
+              collisionTime = Math.min(collisionTime, lateralCollisionTime);
               const longAtLow = segment.priorLongitudinal +
                 (segment.nextLongitudinal - segment.priorLongitudinal) * longLow;
               const longAtHigh = segment.priorLongitudinal +
