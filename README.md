@@ -88,7 +88,7 @@ The game uses:
 
 The road/world architecture is organized around reusable modules, including `src/road/RoadPatternEngine.js`, `src/road/RoadPatternCatalog.js`, `src/road/RoadExperienceCatalog.js` and `src/world/RoadRouteSession.js`. Bump & Jump remains separated from the Cup/Endless route spine.
 
-Bump & Jump's heavier mode-specific gameplay modules are loaded on demand when that mode is selected. Cup and Endless therefore avoid requesting and initializing those systems during their startup path; the loaded Bump & Jump systems are retained for subsequent runs.
+Bump & Jump's heavier mode-specific gameplay modules are loaded on demand when a Bump & Jump run is started. Cup and Endless therefore avoid requesting and initializing those systems during their startup path; the loaded Bump & Jump systems are retained for subsequent runs.
 
 Performance depends on the device, browser and graphics hardware. Automated budget checks help prevent known regressions, but they do not guarantee a particular frame rate. Physical-device profiling remains the appropriate way to verify sustained mobile performance.
 
