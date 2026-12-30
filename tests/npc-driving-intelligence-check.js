@@ -123,6 +123,10 @@ function testDefendsAgainstClosingRivals() {
     'defensive awareness should recognize a faster rival closing from behind');
   assert.equal(plan.defenseTargetId, rival.id,
     'the plan should identify the rival influencing its defensive position');
+  assert.equal(plan.positionRank, 1,
+    'competitive awareness should derive the NPC current race position from the shared snapshot');
+  assert.equal(plan.maneuver, 'defend',
+    'the planner should expose a defensive tactical decision');
   assert.ok(plan.targetOffset < 0,
     'the NPC should position toward the rival line without seeking contact');
 }
