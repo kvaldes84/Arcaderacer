@@ -166,7 +166,7 @@ for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
     scenery.routeSession.getGeographicRegionAt(350).environmentAffinity[ENVIRONMENT_IDS[fromIndex]];
   assert.ok(Math.abs(scenery.horizonProfiles[fromIndex].userData.horizonMaterials[0].opacity -
     expectedOutgoingWeight) < 1e-6,
-    'outgoing horizon opacity follows the route's sampled regional affinity');
+    'outgoing horizon opacity follows the sampled regional affinity');
   if (toIndex === 4) {
     assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingCamera.position) < 1e-6,
       'incoming Snow weather initializes against the live camera');
