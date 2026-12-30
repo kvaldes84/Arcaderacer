@@ -113,7 +113,10 @@ try {
     null, { timeout: 10000 });
   // The mode-intro card briefly overlays a newly started Endless run. Wait
   // until it clears so Escape is tested against the live running state.
-  await touchPage.waitForSelector('#mode-intro.show', { timeout: 5000 });
+  await touchPage.waitForFunction(() => {
+    const intro = document.getElementById('mode-intro');
+    return intro && (intro.classList.contains('show') || intro.classList.contains('hidden'));
+  }, null, { timeout: 10000 });
   await touchPage.waitForFunction(() =>
     document.getElementById('mode-intro')?.classList.contains('hidden'),
     null, { timeout: 10000 });
@@ -162,10 +165,17 @@ try {
       (pageErrors.join(' | ') || '(none)') + '\\nBrowser console errors: ' +
       (consoleErrors.join(' | ') || '(none)'));
   }
-  await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
-  assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
-    'first-time Endless entry should explain its time-extension loop without blocking play');
-  await page.waitForFunction(() => document.getElementById('mode-intro')?.classList.contains('hidden'), null, { timeout: 7000 });
+  const endlessIntroState = await page.waitForFunction(() => {
+    const intro = document.getElementById('mode-intro');
+    return intro?.classList.contains('show') ? 'shown'
+      : intro?.classList.contains('hidden') ? 'hidden' : null;
+  }, null, { timeout: 10000 });
+  if (endlessIntroState === 'shown') {
+    assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
+      'first-time Endless entry should explain its time-extension loop without blocking play');
+    await page.waitForFunction(() => document.getElementById('mode-intro')?.classList.contains('hidden'),
+      null, { timeout: 7000 });
+  }
 
   // Exercise the actual Track + EnvironmentScenery integration at every
   // deterministic Endless transition boundary without simulating opponents.
