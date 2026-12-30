@@ -16,16 +16,6 @@ import { RaceSim } from './race/RaceSim.js';
 import { CupState } from './scoring/CupState.js';
 import { recordPersonalBest } from './scoring/PersonalRecords.js';
 import { chooseCupEnvironments } from './scoring/CupEnvironmentRotation.js';
-import { BumpJumpEnemies } from './bump-jump/EnemyField.js';
-import { BumpJumpDestructionController } from './bump-jump/BumpJumpDestructionController.js';
-import { BumpJumpCollisionSystem } from './bump-jump/CollisionSystem.js';
-import { BumpJumpController } from './bump-jump/JumpController.js';
-import { BumpJumpCamera } from './bump-jump/JumpCamera.js';
-import { BumpJumpInteractions } from './bump-jump/JumpInteractions.js';
-import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
-import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
-import { DriverBubbleController } from './bump-jump/DriverBubble.js';
-import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
 import { activateRoadRouteSession, clearRoadPatternPath } from './road/RoadPatternPath.js';
 import { ROAD_ENVIRONMENT_ORDER } from './road/RoadPatternCatalog.js';
 import { RoadRouteSession } from './world/RoadRouteSession.js';
@@ -43,7 +33,31 @@ export class Game {
     this.roadFrameScratch = {};
     this.roadPointScratch = {};
     this.roadTransformScratch = createRoadFrameTransformScratch();
-    this.bumpJumpRoad = new BumpJumpRoadSystem(this.scene);
+    // Bump & Jump is prepared on demand when the player selects that mode.
+    // Its dedicated systems and model pools are not needed by Cup or Endless.
+    this.bumpJumpSystemsPromise = null;
+    this.bumpJumpSystemsReady = false;
+    this.bumpJumpRoad = null;
+    this.bumpJumpEnemies = null;
+    this.bumpJumpDestruction = null;
+    this.bumpJumpCollisions = null;
+    this.bumpJumpJump = null;
+    this.bumpJumpCamera = null;
+    this.bumpJumpInteractions = null;
+    this.bumpJumpDebris = null;
+    this.bumpJumpHazards = null;
+    this.bumpJumpDriverBubble = null;
+    this.bumpJumpScreenPoint = null;
+    this.bumpJumpTutorial = null;
+    this.getBumpJumpDifficulty = null;
+    this.bumpJumpDifficultyElement = document.getElementById('bump-jump-difficulty');
+    this.bumpJumpTutorialElement = document.getElementById('bump-jump-tutorial');
+    this.bumpJumpRearWarningElement = document.getElementById('bump-jump-rear-warning');
+    this.bumpJumpDestructionLastTime = null;
+    this.bumpJumpCrashCamera = null;
+    this.bumpJumpPreviousHeight = 0;
+    this.bumpJumpLastPhase = 'ground';
+    this.modePreparationGeneration = 0;
     this.playerVehicleId = getSelectedVehicleId();
     this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
     this.playerVehicleModels = new Map();
@@ -54,23 +68,6 @@ export class Game {
     this.traffic.setPlayerBounds(this.player.userData.vehicleBounds);
     // Bump & Jump owns a separate opponent pool so its spawned rivals never
     // enter the ordinary traffic list used by Cup and Endless modes.
-    this.bumpJumpEnemies = new BumpJumpEnemies([], this.scene);
-    this.bumpJumpDestruction = new BumpJumpDestructionController(this.scene);
-    this.bumpJumpDestructionLastTime = null;
-    this.bumpJumpCrashCamera = null;
-    this.bumpJumpCollisions = new BumpJumpCollisionSystem();
-    this.bumpJumpJump = new BumpJumpController();
-    this.bumpJumpCamera = new BumpJumpCamera(this.camera);
-    this.bumpJumpInteractions = new BumpJumpInteractions();
-    this.bumpJumpDebris = new SemiDebrisField(this.scene);
-    this.bumpJumpHazards = this.bumpJumpDebris.hazards;
-    this.bumpJumpDriverBubble = new DriverBubbleController(document.getElementById('game'));
-    this.bumpJumpPreviousHeight = 0;
-    this.bumpJumpScreenPoint = new THREE.Vector3();
-    this.bumpJumpDifficultyElement = document.getElementById('bump-jump-difficulty');
-    this.bumpJumpTutorialElement = document.getElementById('bump-jump-tutorial');
-    this.bumpJumpTutorial = new FirstMileTutorial();
-    this.bumpJumpRearWarningElement = document.getElementById('bump-jump-rear-warning');
     this.physics = new Physics();
     this.chase = new ChaseCamera(this.camera);
     this.effects = new Effects(this.scene);
@@ -199,9 +196,12 @@ export class Game {
   }
 
   async start(modeOverride = this.activeMode) {
-    await this.audio.start();
+    const mode = modeOverride === 'BUMP_JUMP' ? 'BUMP_JUMP' :
+      modeOverride === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+    const ready = await this.prepareMode(mode);
+    if (!ready) return false;
     this.audio.ui();
-    this.activeMode = modeOverride === 'BUMP_JUMP' ? 'BUMP_JUMP' : modeOverride === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+    this.activeMode = mode;
     if (this.activeMode === 'BUMP_JUMP') {
       this.startBumpJump();
       return;
@@ -211,6 +211,57 @@ export class Game {
       return;
     }
     this.beginNewCup();
+  }
+
+  async prepareMode(mode = this.activeMode) {
+    const normalizedMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' :
+      mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
+    const generation = ++this.modePreparationGeneration;
+    await this.audio.start();
+    const preparation = [this.audio.preloadRaceMusic()];
+    if (normalizedMode === 'BUMP_JUMP') preparation.push(this.prepareBumpJumpSystems());
+    await Promise.all(preparation);
+    return generation === this.modePreparationGeneration;
+  }
+
+  prepareBumpJumpSystems() {
+    if (this.bumpJumpSystemsReady) return Promise.resolve(true);
+    if (this.bumpJumpSystemsPromise) return this.bumpJumpSystemsPromise;
+    this.bumpJumpSystemsPromise = Promise.all([
+      import('./bump-jump/EnemyField.js'),
+      import('./bump-jump/BumpJumpDestructionController.js'),
+      import('./bump-jump/CollisionSystem.js'),
+      import('./bump-jump/JumpController.js'),
+      import('./bump-jump/JumpCamera.js'),
+      import('./bump-jump/JumpInteractions.js'),
+      import('./bump-jump/SemiDebrisField.js'),
+      import('./bump-jump/DifficultyCurve.js'),
+      import('./bump-jump/DriverBubble.js'),
+      import('./bump-jump/BumpJumpRoadSystem.js')
+    ]).then(([
+      enemies, destruction, collisions, jump, camera, interactions,
+      debris, difficulty, driverBubble, road
+    ]) => {
+      this.bumpJumpEnemies = new enemies.BumpJumpEnemies([], this.scene);
+      this.bumpJumpDestruction = new destruction.BumpJumpDestructionController(this.scene);
+      this.bumpJumpCollisions = new collisions.BumpJumpCollisionSystem();
+      this.bumpJumpJump = new jump.BumpJumpController();
+      this.bumpJumpCamera = new camera.BumpJumpCamera(this.camera);
+      this.bumpJumpInteractions = new interactions.BumpJumpInteractions();
+      this.bumpJumpDebris = new debris.SemiDebrisField(this.scene);
+      this.bumpJumpHazards = this.bumpJumpDebris.hazards;
+      this.bumpJumpDriverBubble = new driverBubble.DriverBubbleController(document.getElementById('game'));
+      this.bumpJumpRoad = new road.BumpJumpRoadSystem(this.scene);
+      this.getBumpJumpDifficulty = difficulty.getBumpJumpDifficulty;
+      this.bumpJumpScreenPoint = new THREE.Vector3();
+      this.bumpJumpTutorial = new FirstMileTutorial();
+      this.bumpJumpSystemsReady = true;
+      return true;
+    }).catch(error => {
+      this.bumpJumpSystemsPromise = null;
+      throw error;
+    });
+    return this.bumpJumpSystemsPromise;
   }
 
   setMode(mode) {
@@ -278,7 +329,7 @@ export class Game {
     this.selectedEnvironmentIndex = next;
     try { localStorage.setItem('neon-run-location', String(next)); } catch {}
     // Also use the real 3D track as the location-screen preview.
-    this.bumpJumpRoad.clear();
+    this.bumpJumpRoad?.clear();
     this.track.clearBumpJumpRoadZones();
     this.track.setFixedEnvironment(next);
     this.track.setNextMarker(1);
@@ -431,7 +482,6 @@ export class Game {
     this.syncRacerModels(0);
     this.chase.update(1 / 60, this.distance, this.physics.lateral, 0, 0);
     this.audio.fadeOutMusic();
-    this.audio.preloadRaceMusic();
     this.countdownRemaining = CONFIG.GAME.COUNTDOWN_SECONDS;
     this.mode = 'countdown';
     const intro = heat === 1 ? consumeModeIntro('ELIMINATION_CUP') : '';
@@ -723,10 +773,14 @@ export class Game {
     if (!this.lastHeatResult) return;
     this.mode = 'heat-ranking';
     this.hud.showHeatRanking(this.lastHeatResult, this.cup.getStandings(), () => this.afterHeatResult(), () => this.onResultsMainMenu?.());
+    if (this.cup.heats.length < RULESET.heats) void this.audio.preloadRaceMusic();
   }
 
-  afterHeatResult() {
+  async afterHeatResult() {
     if (this.cup.heats.length < RULESET.heats) {
+      const resultMode = this.mode;
+      await this.audio.preloadRaceMusic();
+      if (this.mode !== resultMode || this.mode !== 'heat-ranking') return;
       this.beginHeat(this.cup.heats.length + 1);
       return;
     }
@@ -769,13 +823,15 @@ export class Game {
   }
 
   returnToTitle() {
+    this.modePreparationGeneration++;
+    this.audio.cancelPreparedRaceMusic();
     this.disposeRouteSession();
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
-    this.bumpJumpDestruction.reset();
+    this.bumpJumpDestruction?.reset();
     this.bumpJumpDestructionLastTime = null;
     this.bumpJumpCrashCamera = null;
-    this.bumpJumpDriverBubble.clear();
+    this.bumpJumpDriverBubble?.clear();
     this.audio.setPaused(false);
     this.audio.startMenuMusic();
     this.input.clear();
@@ -916,7 +972,7 @@ export class Game {
     }, this.bumpJumpHazards, this.bumpJumpRoad.getNpcHazards());
     this.recordBumpJumpDestroyedEnemies(performance.now());
     let enemies = this.bumpJumpEnemies.getActive();
-    const bumpJumpDifficulty = getBumpJumpDifficulty(this.distance);
+    const bumpJumpDifficulty = this.getBumpJumpDifficulty(this.distance);
     const warningsBefore = this.bumpJumpDebris.warnings.length;
     this.bumpJumpDebris.update(dt, this.distance, enemies, bumpJumpDifficulty);
     if (this.bumpJumpDebris.warnings.length > warningsBefore) this.audio.semiDrop();
@@ -1077,7 +1133,7 @@ export class Game {
     const previous = this.bumpJumpDestructionLastTime;
     this.bumpJumpDestructionLastTime = current;
     const dt = previous == null ? 0 : Math.min(0.05, Math.max(0, (current - previous) / 1000));
-    this.bumpJumpDestruction.update(this.mode === 'paused' ? 0 : dt);
+    this.bumpJumpDestruction?.update(this.mode === 'paused' ? 0 : dt);
     const crashCamera = this.bumpJumpCrashCamera;
     if (crashCamera && this.mode === 'over') {
       crashCamera.elapsed += dt;
@@ -1094,7 +1150,7 @@ export class Game {
         this.bumpJumpCrashCamera = null;
       }
     }
-    this.bumpJumpDriverBubble.updateRealTime(now, this);
+    this.bumpJumpDriverBubble?.updateRealTime(now, this);
   }
 
   updateBumpJumpTutorial(dt, enemies, jumpMotion) {
