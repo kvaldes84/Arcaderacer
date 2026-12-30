@@ -393,9 +393,10 @@ export class NpcPlanner {
     const panicBrake = this.config.panicBrake ?? CONFIG.NPC.panicBrake;
     const minimumRiskBrake = this.config.minimumRiskBrake ?? 0.08;
     const brakeTtcFloor = this.config.brakeTtcFloor ?? 0.15;
+    const brakeLookahead = this.config.brakeLookaheadSeconds ?? this.config.minTtc;
     const urgency = Number.isFinite(riskTime)
-      ? clamp((this.config.minTtc - riskTime) /
-        Math.max(0.01, this.config.minTtc - brakeTtcFloor), 0, 1)
+      ? clamp((brakeLookahead - riskTime) /
+        Math.max(0.01, brakeLookahead - brakeTtcFloor), 0, 1)
       : 0;
     const brakeAmount = bestSafe ? 0 :
       minimumRiskBrake + (panicBrake - minimumRiskBrake) * urgency;
