@@ -204,6 +204,7 @@ export class ForestComposition {
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
     this.ringLength = Math.max(1, ringLength);
+    this.routeSessionActive = false;
     this.group = new THREE.Group();
     this.group.name = 'forest-ecology-composition';
     this.group.visible = false;
@@ -370,7 +371,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of layer.slots) {
-        slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * (this.ringLength / layer.stations);
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * (this.ringLength / layer.stations);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateLayerSlot(layer, slot);
       }
@@ -434,7 +435,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of this.mistSlots) {
-        slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * (this.ringLength / this.mistSlots.length);
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 150) + slot.slot * (this.routeSessionActive ? this.ringLength / this.mistSlots.length : 285);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateMistSlot(slot);
       }
