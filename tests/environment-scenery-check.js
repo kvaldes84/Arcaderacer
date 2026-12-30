@@ -187,6 +187,8 @@ const routeOceanGeometry = scenery.coastline.ocean.geometry;
 const routeOceanPositions = routeOceanGeometry.getAttribute('position');
 assert.equal(routeOceanGeometry.userData.routeFollowingShoreline, true);
 assert.equal(routeOceanGeometry.userData.fixedWaterElevation, scenery.coastline.worldAnchor.waterY);
+assert.ok(Math.abs(scenery.coastline.worldAnchor.waterY - 0.015) < 1e-9,
+  'route ocean meets the route-relative beach at the shared sea-level edge instead of sitting below it');
 const routeOceanVertex = 10 * 169 + 6 * 13;
 const routeOceanStation = scenery.coastline.worldAnchor.station + 30;
 const routeOceanCenter = routeCoast.samplePosition(routeOceanStation);
