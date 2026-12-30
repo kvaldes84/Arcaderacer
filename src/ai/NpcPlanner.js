@@ -379,9 +379,12 @@ export class NpcPlanner {
     // Prefer the least-risk evaluated corridor when none meets the full safety
     // threshold. Brake proportionally to the predicted conflict horizon rather
     // than applying the same panic response to every marginal TTC shortfall.
-    const chosen = bestSafe || bestAny || {
-      targetOffset: current, minTtc: Infinity, collision: false, collisionTime: Infinity
-    };
+    const chosen = bestSafe || (bestAny && !bestAny.collision ? bestAny : {
+      targetOffset: current,
+      minTtc: bestAny?.minTtc ?? Infinity,
+      collision: !!bestAny?.collision,
+      collisionTime: bestAny?.collisionTime ?? Infinity
+    });
     const riskTime = Math.min(chosen.minTtc, chosen.collisionTime);
     const panicBrake = this.config.panicBrake ?? CONFIG.NPC.panicBrake;
     const minimumRiskBrake = this.config.minimumRiskBrake ?? 0.08;
