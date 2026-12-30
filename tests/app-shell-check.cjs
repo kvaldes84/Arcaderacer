@@ -86,12 +86,13 @@ assert.ok(!/^import .*from ['\"]\.\/bump-jump\//m.test(game) && game.includes("i
 const bumpPreparation = game.slice(game.indexOf('  prepareBumpJump() {'), game.indexOf('  async ensureBumpJumpSystems() {'));
 const bumpModeStart = game.slice(game.indexOf("    if (this.activeMode === 'BUMP_JUMP') {", game.indexOf('  async start(')), game.indexOf("    if (this.activeMode === 'ENDLESS') {", game.indexOf('  async start(')));
 const bumpLocationOpen = entry.slice(entry.indexOf('  function openLocationSelection(mode) {'), entry.indexOf('  function closeLocationSelection() {'));
+const locationSelectionUpdate = entry.slice(entry.indexOf('  function updateLocationSelection(index) {'), entry.indexOf('  function openCupRoutePreview() {'));
 assert.ok(bumpPreparation.includes('this.ensureBumpJumpSystems()') && bumpPreparation.includes('this.audio.preloadRaceMusic()'), 'Bump & Jump systems and race audio should share one preparation task');
 assert.ok(bumpModeStart.includes('await this.prepareBumpJump()') && !bumpModeStart.includes('this.audio.preloadRaceMusic()'), 'Bump & Jump start should reuse preparation instead of starting a second audio preload');
 assert.ok(bumpLocationOpen.includes("pendingLocationMode === 'BUMP_JUMP'") && bumpLocationOpen.includes('game.prepareBumpJump()'), 'Bump & Jump preparation should begin on entry to its location-selection screen');
 assert.ok(bumpLocationOpen.indexOf("pendingLocationMode === 'BUMP_JUMP'") < bumpLocationOpen.indexOf('game.prepareBumpJump()'), 'Only the Bump & Jump location-selection branch should trigger its preparation');
-assert.ok(bumpLocationOpen.includes("locationStart.disabled = isBumpJump && !bumpJumpPreparationReady"), 'Bump & Jump Start should remain disabled until mode preparation finishes, while Cup stays immediately available');
-assert.ok(bumpLocationOpen.includes("locationStart.textContent = isBumpJump && !bumpJumpPreparationReady"), 'Bump & Jump location selection should clearly show its preparation state');
+assert.ok(locationSelectionUpdate.includes("locationStart.disabled = isBumpJump && !bumpJumpPreparationReady"), 'Bump & Jump Start should remain disabled until mode preparation finishes, while Cup stays immediately available');
+assert.ok(locationSelectionUpdate.includes("locationStart.textContent = isBumpJump && !bumpJumpPreparationReady"), 'Bump & Jump location selection should clearly show its preparation state');
 assert.ok(bumpLocationOpen.includes('bumpJumpPreparationReady = true') && bumpLocationOpen.includes('updateLocationSelection(selectedLocationIndex)'), 'Bump & Jump Start should become available as soon as preparation completes');
 
 
