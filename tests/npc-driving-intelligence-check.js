@@ -76,8 +76,8 @@ function testBrakingScalesWithConflictHorizon() {
 
   assert.equal(plan.brake, true,
     'the planner must brake when all predicted driving corridors are occupied');
-  assert.ok(plan.brakeAmount >= CONFIG.NPC.minimumRiskBrake,
-    'a blocked situation must produce a nonzero braking response');
+  assert.ok(plan.brakeAmount > CONFIG.NPC.minimumRiskBrake,
+    'braking should increase above the minimum as the predicted conflict approaches');
   assert.ok(plan.brakeAmount < CONFIG.NPC.panicBrake,
     'a conflict that is still distant must not immediately trigger panic braking');
 }
