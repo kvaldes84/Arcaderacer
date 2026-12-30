@@ -609,3 +609,17 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - The previous horizon assertion failure did not reproduce on the full rerun. Since the diagnostic only adds failure context and leaves the threshold and game code unchanged, the rerun provides evidence of a non-reproducible/transient failure, not proof that the horizon issue is visually accepted.
 - CI install reported 8 dependency audit findings (7 moderate, 1 high); these are recorded for a separate dependency-maintenance review and were not changed as part of this route/scenery task.
 - PR #206 remains draft/open/unmerged. No main-branch change, GitHub Pages deployment or Cloudflare operation occurred. Human live-preview acceptance remains outstanding.
+
+## Stage 2 — horizon, shoreline and terrain-anchor follow-up (2026-12-30)
+
+- Buried the flat bases of the non-Coast horizon silhouettes 65 world units below their authored horizon line. Coast cloud clusters remain unchanged. This removes exposed underside/base faces without moving the horizon's world-space depth or changing its 0.30 heading parallax.
+- Tightened the Coast-facing terrain mesh to terminate at the exact 48 m beach boundary. The route ocean now begins 1.25 m inside that sand boundary, using the route terrain sampler's road edge as the shared datum; the overlap intentionally prevents small shoreline cracks.
+- Changed Coast ocean visibility/opacity to follow the scheduled environment blend rather than the wider geographic composition affinity. During Coast → Desert, the ocean fades with the Coast schedule and is hidden when the transition reaches Desert.
+- Corrected route-mode Snow anchors. Frozen lake surfaces and rims no longer subtract the legacy road-slab thickness from terrain-ground samples. Snow drift ribbons now use a terrain-ground lift in route mode while retaining the legacy road-surface offset outside Cup/Endless.
+- Added regression coverage for buried horizon bases, exact Coast beach topology, scheduled Coast → Desert ocean fade, and route-mode lake/rim ground contact.
+- Updated the browser smoke probe to measure horizon heading change across the City → Coast turn. The prior assertion compared only final absolute heading alignment and incorrectly failed when the route heading had nearly wrapped back to zero despite the horizon correctly following 30% of the total turn. The revised check validates the relative horizon-turn ratio. The touch smoke page is also explicitly foregrounded to avoid browser visibility throttling of its countdown.
+- Final code head: `687b80da9631cf72114effdc3f0b5fb635bad44b`.
+- Source validation passed on run `52656875273`. Full app/game regression and Playwright Chromium browser smoke passed on run `52656875269`.
+- Browser screenshots are available in artifact `arcaderacer-browser-previews-52656875269` (artifact ID `18201921806`).
+- Earlier intermediate runs exposed test expectation/state issues and a brittle horizon alignment assertion; these were corrected. The final source and full app/browser runs above passed.
+- PR #206 remains draft/open/unmerged. Production remains unchanged; no GitHub Pages deployment or Cloudflare operation occurred. Hands-on visual acceptance of the updated preview remains outstanding.
