@@ -185,6 +185,30 @@ for (const slot of composition.lakeSlots) {
 }
 assert.ok(activeLakePanels >= 4, 'frozen-lake profile creates a continuous sequence of overlapping ice panels');
 
+// Cup/Endless road-point callbacks already return terrain-ground positions;
+// the legacy road slab correction must not be applied a second time.
+composition.routeSessionActive = true;
+composition.weather.routeSessionActive = true;
+composition.updateLake(0, true);
+let routeModeLakePanels = 0;
+for (const slot of composition.lakeSlots) {
+  const matrix = new THREE.Matrix4();
+  composition.lakeMesh.getMatrixAt(slot.slot, matrix);
+  const position = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  matrix.decompose(position, new THREE.Quaternion(), scale);
+  if (scale.x <= .01) continue;
+  routeModeLakePanels++;
+  const groundPoint = road(slot.z);
+  assert.ok(Math.abs(position.y - (groundPoint.y - .006)) < 1e-4,
+    'route-mode lake surface is anchored just above terrain instead of being lowered by road slab thickness');
+  const rim = new THREE.Matrix4();
+  composition.lakeRimMesh.getMatrixAt(slot.slot, rim);
+  assert.ok(Math.abs(rim.elements[13] - (groundPoint.y + .19)) < 1e-4,
+    'route-mode lake rim is anchored to terrain instead of the legacy road-bottom datum');
+}
+assert.ok(routeModeLakePanels >= 4, 'route-mode frozen-lake panels remain populated after switching anchor space');
+
 assert.equal(composition.bankMesh.count, 320, 'plow-created roadside snowbanks use a fixed, bounded two-sided instance pool');
 assert.equal(composition.bankSlots.length, 160);
 assert.ok(composition.bankGeometry.userData.baseAtZero, 'plow banks have a grounded base plane');
