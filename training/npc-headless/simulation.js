@@ -1,0 +1,57 @@
+import { RaceSim } from '../../src/race/RaceSim.js';
+import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
+import { CONFIG } from '../../src/config.js';
+
+const DEFAULT_SECONDS = 30;
+
+/** Renderer-free evaluation adapter over production Cup simulation and physics. */
+export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, difficulty = 'NORMAL' } = {}) {
+  if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
+  const road = new RoadPatternEngine({ seed, environmentIndex: 0 });
+  const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
+  const m = { npcSamples: 0, brakeSamples: 0, offroadSamples: 0, barrierImpacts: 0, trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0, speedSum: 0, speedMin: Infinity, speedMax: -Infinity };
+  sim.events.on('trafficCollision', event => { const racer = sim.racers.find(item => item.id === event.racerId); if (racer && !racer.isPlayer) m.trafficCollisions++; });
+  sim.events.on('trafficVehicleContact', () => { m.trafficVehicleContacts++; });
+  const drivers = sim.racers.filter(racer => !racer.isPlayer);
+  const barrierSerials = new Map(drivers.map(racer => [racer.id, racer.physics.barrierImpactSerial]));
+  for (const racer of drivers) {
+    const originalUpdate = racer.driver.update.bind(racer.driver);
+    racer.driver.update = (...args) => {
+      const controls = originalUpdate(...args);
+      m.npcSamples++;
+      const brake = typeof controls?.brake === 'number' ? controls.brake > 0.001 : !!controls?.brake;
+      if (brake) m.brakeSamples++;
+      return controls;
+    };
+  }
+  sim.start();
+  const dt = CONFIG.GAME.FIXED_STEP;
+  for (let step = 0, count = Math.ceil(seconds / dt); step < count && !sim.finished; step++) {
+    sim.step(dt, {});
+    for (const racer of drivers) {
+      const previous = barrierSerials.get(racer.id) ?? 0;
+      const current = racer.physics.barrierImpactSerial;
+      if (current > previous) m.barrierImpacts += current - previous;
+      barrierSerials.set(racer.id, current);
+      if (!racer.alive) continue;
+      m.npcDistance += racer.physics.speed * dt;
+      m.speedSum += racer.physics.speed;
+      m.speedMin = Math.min(m.speedMin, racer.physics.speed);
+      m.speedMax = Math.max(m.speedMax, racer.physics.speed);
+      if (racer.physics.result.offroad) m.offroadSamples++;
+    }
+  }
+  const distanceKm = m.npcDistance / 1000;
+  return {
+    seed, difficulty, requestedSeconds: seconds, simulatedSeconds: Number((Math.ceil(seconds / dt) * dt).toFixed(4)),
+    finishedEarly: sim.finished, activeNpcCount: drivers.filter(racer => racer.alive).length,
+    metrics: { npcSamples: m.npcSamples, brakeSampleRate: m.npcSamples ? Number((m.brakeSamples / m.npcSamples).toFixed(6)) : 0,
+      offroadSampleRate: m.npcSamples ? Number((m.offroadSamples / m.npcSamples).toFixed(6)) : 0,
+      barrierImpacts: m.barrierImpacts, trafficCollisions: m.trafficCollisions, trafficVehicleContacts: m.trafficVehicleContacts,
+      distanceKm: Number(distanceKm.toFixed(4)), meanSpeed: m.npcSamples ? Number((m.speedSum / m.npcSamples).toFixed(4)) : 0,
+      minSpeed: Number.isFinite(m.speedMin) ? Number(m.speedMin.toFixed(4)) : 0, maxSpeed: Number.isFinite(m.speedMax) ? Number(m.speedMax.toFixed(4)) : 0,
+      trafficCollisionsPer1000NpcKm: distanceKm > 0 ? Number((m.trafficCollisions / distanceKm).toFixed(4)) : 0 },
+    determinismSnapshot: sim.determinismSnapshot()
+  };
+}
