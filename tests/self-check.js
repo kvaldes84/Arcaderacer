@@ -3194,10 +3194,12 @@ function checkUiMarkupAndMobileRules() {
   assert.match(css, /pointer-events:auto/);
   assert.match(html, /data-control="jump"/,
     'mobile controls include a dedicated jump button');
-  assert.match(game, /new BumpJumpEnemies\(\[\], this\.scene\)/,
+  assert.match(game, /import\('\.\/bump-jump\/EnemyField\.js'\)/,
+    'Bump & Jump opponent code is deferred until mode preparation');
+  assert.match(game, /new enemies\.BumpJumpEnemies\(\[\], this\.scene\)/,
     'Bump & Jump opponents use an isolated pool separate from shared traffic');
-  assert.match(game, /new BumpJumpController\(\)/,
-    'the jump controller is created specifically for Bump & Jump');
+  assert.match(game, /new jump\.BumpJumpController\(\)/,
+    'the jump controller is created specifically for Bump & Jump during preparation');
   assert.ok(css.includes('#game.bump-jump-mode #bump-jump-driver-bubble'));
   assert.match(css, /driver-bubble-pop-in/);
   assert.ok(css.includes('reduced-motion #bump-jump-driver-bubble.is-entering'));
@@ -3208,8 +3210,8 @@ function checkUiMarkupAndMobileRules() {
     'vehicle model animation accepts a separate optional jump pose');
   assert.match(game, /animateCar\(this\.player, this\.physics\.speed, this\.physics\.steer, dt, jumpMotion\.pose\)/,
     'only the Bump & Jump player receives the dedicated jump pose');
-  assert.match(game, /new BumpJumpCamera\(this\.camera\)/,
-    'the jump camera is instantiated only in the game Bump & Jump path');
+  assert.match(game, /new camera\.BumpJumpCamera\(this\.camera\)/,
+    'the jump camera is instantiated only during Bump & Jump preparation');
   const physics = readFileSync('src/physics.js', 'utf8');
   assert.doesNotMatch(physics, /BumpJump|jumpController/i,
     'core jump implementation does not modify shared vehicle physics');
