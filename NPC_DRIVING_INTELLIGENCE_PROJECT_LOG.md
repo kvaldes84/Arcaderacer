@@ -105,3 +105,7 @@ Automated tests validate decision logic and regression safety; they do not estab
 - Safe side-by-side vehicles do not trigger braking solely because their longitudinal centers are close when their lateral collision envelopes remain separated.
 - Added deterministic tests for narrow corridor discovery, blocked-pass rejection, graduated braking, safe side-by-side traffic, passing reassessment, profile behavior, rival defense, vehicle-width road limits and collision envelopes, repeatability and shared Cup/Endless passing-intent snapshots.
 - Automated validation is in progress. No live player test has been performed yet.
+
+## Measurement limitation
+
+The baseline repository did not expose runtime counters for NPC braking duration, lost speed while a clear corridor existed, pass abandonment, or contradictory plan changes. Historical live-frequency reductions therefore cannot be calculated reliably from the repository. The new deterministic tests measure repeatable decision outcomes (clear-gap pass/no-brake, blocked-path brake, pass reassessment, rival defense, vehicle-envelope safety, and snapshot consistency). These are logic checks, not proof of realistic driving quality; live player validation remains required.
