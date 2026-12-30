@@ -586,3 +586,12 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Existing screenshots from run `52438097745` predate this correction and do not establish current visual acceptance.
 - PR #206 remains draft/open/unmerged. No production Pages deployment, main-branch change, or Cloudflare operation was performed.
 - Live desktop/mobile driving validation remains required, especially for horizon continuity through large turns, Coast-to-Desert cleanup, and Snow rendering.
+
+## Stage 2 — horizon parallax and Bump & Jump scenery pool restoration (2026-12-30)
+
+- User visual review confirmed the Coast-to-Desert ocean handoff and removal of Snow black planes. The remaining horizon issue was traced to the backdrop inheriting full route translation and heading, which made distant scenery rotate with the road.
+- Replaced rigid horizon anchoring with fractional route translation parallax (0.18) and heading parallax (0.30), retaining damped vertical response (0.08). Distant coastlines and skylines now lag the road turn instead of following it as if attached to the road.
+- Traced the recurring Bump & Jump missing-scene regression to EnvironmentScenery.setRouteSession(null): the rolling-window pool calculation was still applied after route-session disposal, collapsing generic props and Forest/Desert/Snow composition rings to a one-unit span.
+- Restored each scenery pool to its full legacy ring length when no route session is active. Added regression assertions that all composition pools recover their full span and roadside props repopulate the forward field after leaving Cup/Endless.
+- Updated horizon source assertions and browser smoke handling for mode-intro timing. Source validation and the complete headless self-check passed on commit c232437b8ea58fafefb4b5e66797c427f0d033c8; app syntax and game/app regression checks also passed on that commit. Playwright Chromium installation and real-browser smoke remain in progress.
+- Preview validation is still required for the revised distant-horizon parallax and Bump & Jump environment object visibility. PR #206 remains draft/open/unmerged; production is unchanged.
