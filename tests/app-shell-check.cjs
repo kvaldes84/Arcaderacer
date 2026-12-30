@@ -21,7 +21,7 @@ assert.ok(html.includes('apple-mobile-web-app-capable'), 'HTML should include iO
 assert.ok(html.includes('id="settings"'), 'HTML should include a dedicated settings screen');
 assert.ok(html.includes('id="quit-to-main-menu"') && html.includes('QUIT TO MAIN MENU'), 'The shared pause screen should expose a quit-to-main-menu action in every mode');
 assert.ok(entry.includes("bindSettingsButton('quit-to-main-menu', quitToMainMenu)"), 'Quit-to-menu should use the existing mobile-safe menu-button activation path');
-const returnToTitleBlock = game.slice(game.indexOf('  returnToTitle() {'), game.indexOf('  startBumpJump() {'));
+const returnToTitleBlock = game.slice(game.indexOf('  returnToTitle() {'), game.indexOf('  async ensureBumpJumpSystems() {'));
 assert.ok(returnToTitleBlock.includes("this.mode = 'start'") && returnToTitleBlock.includes('this.audio.startMenuMusic()') && returnToTitleBlock.includes('this.input.clear()') && returnToTitleBlock.includes('this.hud.showStart()'), 'Quitting a paused run should stop the mode, clear active input, and restore the main menu');
 assert.ok(returnToTitleBlock.includes('for (const car of this.bumpJumpEnemies?.pool || [])') && returnToTitleBlock.includes('for (const car of this.traffic.cars)'), 'Returning to the title must hide both Bump & Jump opponents and Endless traffic regardless of the previous mode');
 const sharedPauseBlock = game.slice(game.indexOf('  pause() {'), game.indexOf('  resume() {'));
@@ -82,6 +82,7 @@ assert.ok(html.includes('id="results-high-scores"') && html.includes('id="result
 assert.ok(html.includes('id="cup-screen-menu"') && read('src/ui/ScreenManager.js').includes('cupMenuHandler'), 'Cup heat and points result screens should offer a direct Main Menu action');
 assert.ok(game.includes("modeOverride === 'BUMP_JUMP'"), 'Bump & Jump must have an independent mode identifier');
 assert.ok(game.includes('updateBumpJump(dt)'), 'Bump & Jump must use its own update path');
+assert.ok(!/^import .*from ['\"]\.\/bump-jump\//m.test(game) && game.includes("import('./bump-jump/EnemyField.js')") && game.includes('async ensureBumpJumpSystems()'), 'Bump & Jump-only modules should be dynamically loaded only when that mode is selected');
 assert.ok(game.includes("new DriverBubbleController(document.getElementById('game'))"), 'driver bubble is owned by Bump & Jump');
 assert.ok(game.includes('recordNpcBump') && game.includes('recordNpcDestruction') && game.includes('checkMileMarkers'), 'three driver-bubble trigger counters are isolated');
 assert.ok(entry.includes('game.updateRealTime(now)'), 'driver bubble lifecycle uses real elapsed time');
@@ -190,7 +191,7 @@ assert.ok(audio.includes('bus.connect(this.master)'), 'Music should use the exis
 assert.ok(game.includes('this.audio.startMenuMusic();') && game.includes('this.audio.startRaceMusic();'), 'Every game mode should switch between the menu and randomized race soundtrack');
 const countdownStart = game.slice(game.indexOf("if (this.mode === 'countdown')"), game.indexOf("if (this.mode === 'running')"));
 const endlessStart = game.slice(game.indexOf('  startEndless()'), game.indexOf('  resetEndless()'));
-const bumpJumpStart = game.slice(game.indexOf('  startBumpJump()'), game.indexOf('  resetBumpJump()'));
+const bumpJumpStart = game.slice(game.indexOf('  async startBumpJump()'), game.indexOf('  resetBumpJump()'));
 const pauseBlock = game.slice(game.indexOf('  pause()'), game.indexOf('  end()'));
 const resumeBlock = game.slice(game.indexOf('  resume()'), game.indexOf('  end()'));
 assert.ok(countdownStart.includes('this.audio.startRaceMusic()'), 'Elimination Cup should start race music only when the countdown reaches GO');
