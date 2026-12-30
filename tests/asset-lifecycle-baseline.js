@@ -159,7 +159,11 @@ try {
     modePage.on('pageerror', error => modeErrors.push(error.message));
     await installAudioProbe(modePage);
     await modePage.goto(baseUrl + '/?qa=1&asset-baseline=1&mode=' + mode.toLowerCase(), { waitUntil: 'domcontentloaded' });
-    await modePage.waitForSelector('#start-button:visible', { timeout: 30000 });
+    await modePage.waitForFunction(() => {
+      const loading = document.getElementById('loading');
+      return loading && getComputedStyle(loading).display === 'none';
+    }, null, { timeout: 30000 });
+    await modePage.waitForSelector('#start-button:visible', { timeout: 15000 });
     let startRequestedAt;
     if (mode === 'BUMP_JUMP') {
       await modePage.locator('#bump-jump-button').click();
