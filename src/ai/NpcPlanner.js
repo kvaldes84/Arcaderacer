@@ -12,6 +12,18 @@ const intervalWithin = (start, end, limit) => {
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+const relativeLateralAtTime = (
+  segment, sampleTime, segmentStartTime, segmentDuration,
+  current, target, reactionDelay, transitionDuration
+) => {
+  const fraction = segmentDuration > 0
+    ? (sampleTime - segmentStartTime) / segmentDuration : 0;
+  const obstacleLateral = segment.priorLateral +
+    (segment.nextLateral - segment.priorLateral) * fraction;
+  const blend = clamp((sampleTime - reactionDelay) / transitionDuration, 0, 1);
+  return obstacleLateral - (current + (target - current) * blend);
+};
+
 export class NpcPlanner {
   constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
     // roadXAt remains accepted for caller compatibility. Planning is performed
@@ -369,45 +381,61 @@ export class NpcPlanner {
           }
         }
         if (previous) {
-          const previousBlend = Math.min(1, Math.max(0, previous.time - reactionDelay) /
-            (this.config.lookaheadSeconds * 0.45));
-          const previousLateral = current + (target - current) * previousBlend;
           const segments = sweptSegmentsByFrame[frameIndex];
+          const segmentDuration = time - previous.time;
+          const transitionDuration = this.config.lookaheadSeconds * 0.45;
+          const transitionEnd = reactionDelay + transitionDuration;
           for (const segment of segments) {
-            const sideStart = segment.priorLateral - previousLateral;
-            const sideEnd = segment.nextLateral - lateral;
             const longLow = segment.longitudinalRange[0];
             const longHigh = segment.longitudinalRange[1];
-            const segmentStartTime = previous.time;
-            const segmentDuration = time - segmentStartTime;
-            const collisionStartTime = segmentStartTime + segmentDuration * longLow;
-            const collisionEndTime = segmentStartTime + segmentDuration * longHigh;
-            const sideAtTime = sampleTime => {
-              const fraction = segmentDuration > 0
-                ? (sampleTime - segmentStartTime) / segmentDuration : 0;
-              const obstacleLateral = segment.priorLateral +
-                (segment.nextLateral - segment.priorLateral) * fraction;
-              const sampleBlend = Math.min(1, Math.max(0,
-                (sampleTime - reactionDelay) / (this.config.lookaheadSeconds * 0.45)));
-              const npcLateral = current + (target - current) * sampleBlend;
-              return obstacleLateral - npcLateral;
-            };
+            const collisionStartTime = previous.time + segmentDuration * longLow;
+            const collisionEndTime = previous.time + segmentDuration * longHigh;
             let previousSampleTime = collisionStartTime;
-            let previousSide = sideAtTime(previousSampleTime);
+            let previousSide = relativeLateralAtTime(
+              segment, previousSampleTime, previous.time, segmentDuration,
+              current, target, reactionDelay, transitionDuration
+            );
             let lateralCollisionTime = Math.abs(previousSide) < segment.collisionLateral
               ? previousSampleTime : Infinity;
-            const transitionEnd = reactionDelay + this.config.lookaheadSeconds * 0.45;
-            for (const breakpoint of [reactionDelay, transitionEnd, collisionEndTime]) {
-              if (breakpoint <= previousSampleTime || breakpoint > collisionEndTime) continue;
-              const nextSide = sideAtTime(breakpoint);
+
+            if (reactionDelay > previousSampleTime && reactionDelay < collisionEndTime) {
+              const nextSide = relativeLateralAtTime(
+                segment, reactionDelay, previous.time, segmentDuration,
+                current, target, reactionDelay, transitionDuration
+              );
               const sideRange = intervalWithin(previousSide, nextSide, segment.collisionLateral);
               if (sideRange) {
                 lateralCollisionTime = Math.min(lateralCollisionTime,
-                  previousSampleTime + (breakpoint - previousSampleTime) * sideRange[0]);
+                  previousSampleTime + (reactionDelay - previousSampleTime) * sideRange[0]);
               }
-              previousSampleTime = breakpoint;
+              previousSampleTime = reactionDelay;
               previousSide = nextSide;
             }
+
+            if (transitionEnd > previousSampleTime && transitionEnd < collisionEndTime) {
+              const nextSide = relativeLateralAtTime(
+                segment, transitionEnd, previous.time, segmentDuration,
+                current, target, reactionDelay, transitionDuration
+              );
+              const sideRange = intervalWithin(previousSide, nextSide, segment.collisionLateral);
+              if (sideRange) {
+                lateralCollisionTime = Math.min(lateralCollisionTime,
+                  previousSampleTime + (transitionEnd - previousSampleTime) * sideRange[0]);
+              }
+              previousSampleTime = transitionEnd;
+              previousSide = nextSide;
+            }
+
+            const endSide = relativeLateralAtTime(
+              segment, collisionEndTime, previous.time, segmentDuration,
+              current, target, reactionDelay, transitionDuration
+            );
+            const sideRange = intervalWithin(previousSide, endSide, segment.collisionLateral);
+            if (sideRange) {
+              lateralCollisionTime = Math.min(lateralCollisionTime,
+                previousSampleTime + (collisionEndTime - previousSampleTime) * sideRange[0]);
+            }
+
             if (Number.isFinite(lateralCollisionTime)) {
               collision = true;
               collisionTime = Math.min(collisionTime, lateralCollisionTime);
@@ -420,10 +448,14 @@ export class NpcPlanner {
               cost += this.config.trafficCollisionPenalty *
                 (1 - Math.min(1, closestLongitudinal / Math.max(0.1, segment.collisionDistance)));
             }
+
             if (segment.crossing !== null) {
-              const sideAtCrossing = sideStart + (sideEnd - sideStart) * segment.crossing;
+              const crossingTime = previous.time + segmentDuration * segment.crossing;
+              const sideAtCrossing = relativeLateralAtTime(
+                segment, crossingTime, previous.time, segmentDuration,
+                current, target, reactionDelay, transitionDuration
+              );
               if (Math.abs(sideAtCrossing) < segment.collisionLateral + ttcLateralMargin) {
-                const crossingTime = previous.time + (time - previous.time) * segment.crossing;
                 minTtc = Math.min(minTtc, crossingTime);
               }
             }
