@@ -253,6 +253,22 @@ export class NpcPlanner {
         if (half - cursor > 0.2) addCandidate((cursor + half) * 0.5);
       }
     }
+    const otherPassCommitments = [];
+    const otherDrivers = [...otherRacers, ...state.traffic.filter(item => item.driver)];
+    for (const rival of otherDrivers) {
+      const hasPassSnapshot = Object.prototype.hasOwnProperty.call(rival, 'planningPassTargetId');
+      const rivalPassTargetId = hasPassSnapshot
+        ? rival.planningPassTargetId : rival.driver?.passTargetId;
+      const rivalPassOffset = hasPassSnapshot
+        ? rival.planningPassOffset : rival.driver?.passOffset;
+      const rivalDistance = Number.isFinite(rival.distance) ? rival.distance : rival.z;
+      if (!rivalPassTargetId || !Number.isFinite(rivalPassOffset) ||
+          !Number.isFinite(rivalDistance)) continue;
+      const longitudinalGap = rivalDistance - state.racer.distance;
+      if (Math.abs(longitudinalGap) > passLookahead) continue;
+      otherPassCommitments.push({ longitudinalGap, passOffset: rivalPassOffset });
+    }
+
     const candidateTargets = [...candidateOffsets];
     for (const target of candidateTargets) {
       let cost = Math.abs(target - current) *
@@ -267,23 +283,13 @@ export class NpcPlanner {
       if (committed && Number.isFinite(state.driver.passOffset)) {
         cost += Math.abs(target - state.driver.passOffset) * this.config.passCommitPenalty;
       }
-      // A nearby NPC that has committed to a pass owns that corridor briefly.
-      // This discourages converging on the same gap without reserving normal lines.
-      const otherDrivers = [...otherRacers, ...state.traffic.filter(item => item.driver)];
-      for (const rival of otherDrivers) {
-        const hasPassSnapshot = Object.prototype.hasOwnProperty.call(rival, 'planningPassTargetId');
-        const rivalPassTargetId = hasPassSnapshot
-          ? rival.planningPassTargetId : rival.driver?.passTargetId;
-        const rivalPassOffset = hasPassSnapshot
-          ? rival.planningPassOffset : rival.driver?.passOffset;
-        if (!rivalPassTargetId || !Number.isFinite(rivalPassOffset)) continue;
-        const rivalDistance = Number.isFinite(rival.distance) ? rival.distance : rival.z;
-        const longitudinalGap = rivalDistance - state.racer.distance;
-        if (Math.abs(longitudinalGap) > passLookahead) continue;
-        const lateralGap = Math.abs(target - rivalPassOffset);
+      // Nearby committed passing corridors are shared as a precomputed snapshot.
+      // This avoids both update-order bias and repeated per-candidate object allocation.
+      for (const commitment of otherPassCommitments) {
+        const lateralGap = Math.abs(target - commitment.passOffset);
         if (lateralGap < passClearance) {
           const proximity = 1 - lateralGap / passClearance;
-          const distanceWeight = 1 - Math.abs(longitudinalGap) / passLookahead;
+          const distanceWeight = 1 - Math.abs(commitment.longitudinalGap) / passLookahead;
           cost += this.config.passCoordinationPenalty * proximity * distanceWeight;
         }
       }
