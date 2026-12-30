@@ -18,7 +18,9 @@ const pauseBlock = gameSource.slice(gameSource.indexOf('  pause()'), gameSource.
 const resumeBlock = gameSource.slice(gameSource.indexOf('  resume()'), gameSource.indexOf('  end()'));
 assert.ok(countdownStart.includes('this.audio.startRaceMusic()'), 'Cup race music should start only when the countdown reaches GO');
 assert.ok(cupHeat.includes('this.audio.fadeOutMusic()'), 'Cup menu music should fade out as the next heat countdown begins');
-assert.ok(cupHeat.includes('this.audio.preloadRaceMusic()'), 'Race tracks should preload during the countdown without starting playback');
+assert.ok(gameSource.slice(gameSource.indexOf('  async prepareMode('), gameSource.indexOf('  prepareBumpJumpSystems(')).includes('this.audio.preloadRaceMusic()'), 'The selected race track should download and decode during mode preparation before gameplay');
+assert.ok(gameSource.slice(gameSource.indexOf('  async afterHeatResult('), gameSource.indexOf('  finalCupResult(') > 0 ? gameSource.indexOf('  finalCupResult(') : gameSource.length).includes('await this.audio.preloadRaceMusic()'), 'The next Cup heat track should be prepared while the player reviews the previous heat');
+assert.ok(!cupHeat.includes('this.audio.preloadRaceMusic()'), 'Cup countdown must not start race-track downloads or decoding');
 assert.ok(gameSource.slice(gameSource.indexOf('  startEndless()'), gameSource.indexOf('  resetEndless()')).includes('this.audio.startRaceMusic()'), 'Endless music should start when the run begins');
 assert.ok(gameSource.slice(gameSource.indexOf('  startBumpJump()'), gameSource.indexOf('  resetBumpJump()')).includes('this.audio.startRaceMusic()'), 'Bump & Jump music should start when the run begins');
 assert.ok(gameSource.includes('this.audio.startMenuMusic();'), 'Menu music should be restored for menu and Cup result states');
@@ -82,13 +84,17 @@ assert.ok(sources[0]?.startedAt>=12,'Menu track should be scheduled immediately'
 let raceFetchCount = 0;
 globalThis.fetch=async()=>{raceFetchCount++;return {ok:true,arrayBuffer:async()=>new ArrayBuffer(8)};};
 await engine.preloadRaceMusic();
-assert.equal(raceFetchCount,1,'Cup should fetch only its selected race track, not the full playlist');
+assert.equal(raceFetchCount,1,'Mode preparation should fetch only its selected race track, not the full playlist');
+const sharedPreparation = engine.preloadRaceMusic();
+assert.equal(sharedPreparation, engine.preparedRaceTrack.promise, 'Repeated preparation requests should share the same pending/ready track');
+assert.equal(raceFetchCount,1,'Repeated preparation requests must not duplicate the selected track download');
 const preparedRaceIndex = engine.preparedRaceTrack?.index;
 engine.startRaceMusic();
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(engine.currentTrack?.key,'race-' + preparedRaceIndex,'Race start should use the track selected during the Cup countdown');
 assert.ok(sources[0].stoppedAt>sources[0].startedAt,'Previous track should fade out before it is stopped');
 assert.equal(sources.at(-1)?.loop,true,'Race track should loop');
+assert.equal(raceFetchCount,1,'Starting race playback must reuse the decoded buffer without another network request');
 
 engine.setPaused(true);
 assert.equal(engine.paused,true,'Pause state should be retained');
@@ -99,6 +105,11 @@ assert.equal(engine.master.gain.events.at(-1)[1],0.24,'Resume should restore the
 
 engine.fadeOutMusic();
 assert.equal(engine.currentTrack,null,'Explicit fade should release the active track');
+await engine.preloadRaceMusic();
+const cancelledTrackUrl = engine.preparedRaceTrack.url.href;
+engine.cancelPreparedRaceMusic();
+assert.equal(engine.preparedRaceTrack,null,'Returning to the menu should cancel an unused prepared race track');
+assert.equal(engine.musicBuffers.has(cancelledTrackUrl),false,'Cancelling a decoded, unused track should release its memory cache entry');
 
 // A pending music decode must never hold up a mode-start request.
 let releaseSlowFetch;
