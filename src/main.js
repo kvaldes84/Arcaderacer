@@ -210,6 +210,33 @@ async function boot() {
           ...environmentStates[3],
           buildingInstances: environmentStates[3].cityBuildingInstances
         };
+        const readRendererMemory = () => {
+          const memory = renderer.renderer?.info?.memory;
+          if (!memory) throw new Error('Three.js renderer memory statistics are unavailable.');
+          return {
+            geometries: memory.geometries,
+            textures: memory.textures
+          };
+        };
+        const waitForRenderedFrames = async () => {
+          await Promise.race([
+            new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+            new Promise(resolve => setTimeout(resolve, 250))
+          ]);
+        };
+        await waitForRenderedFrames();
+        const afterEnvironmentSweep = readRendererMemory();
+        game.endBumpJump('CRASH');
+        game.returnToTitle();
+        await waitForRenderedFrames();
+        game.setSelectedEnvironment(0);
+        await game.start('BUMP_JUMP');
+        await waitForRenderedFrames();
+        const afterWarmRepeat = readRendererMemory();
+        const repeatGrowth = {
+          geometries: afterWarmRepeat.geometries - afterEnvironmentSweep.geometries,
+          textures: afterWarmRepeat.textures - afterEnvironmentSweep.textures
+        };
         game.endBumpJump('CRASH');
         game.returnToTitle();
         await game.start('ENDLESS');
@@ -228,7 +255,7 @@ async function boot() {
           routeSessionActive: !!game.routeSession,
           frameTableActive: !!game.routeSession?.frameTable
         };
-        return { environmentStates, cityState, endlessState, cupState };
+        return { environmentStates, cityState, endlessState, cupState, resourceMemory: { afterEnvironmentSweep, afterWarmRepeat, repeatGrowth } };
       },
       probeEnvironmentAt(station) {
         if (!game.routeSession || !Number.isFinite(station)) {

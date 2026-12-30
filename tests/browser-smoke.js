@@ -1074,9 +1074,13 @@ try {
   assert.equal(await page.locator('#results-high-scores').isVisible(), true,
     'mobile players should be able to reach the final results actions');
 
-  const modeSwitch = await page.evaluate(() =>
-    window.__arcaderacerTest.runBumpJumpModeSwitchCheck()
-  );
+  const modeSwitch = await page.evaluate(() => Promise.race([
+    window.__arcaderacerTest.runBumpJumpModeSwitchCheck(),
+    new Promise((_, reject) => setTimeout(
+      () => reject(new Error('Bump & Jump mode-switch QA exceeded its 60-second limit.')),
+      60000
+    ))
+  ]));
   assert.equal(modeSwitch.environmentStates.length, 5,
     'Bump & Jump must initialize all five selectable environment compositions');
   for (const state of modeSwitch.environmentStates) {
@@ -1092,6 +1096,14 @@ try {
     modeSwitch.cityState.buildingFamiliesVisible,
     'Bump & Jump City must populate and display its building instances: ' +
     JSON.stringify(modeSwitch.cityState));
+  assert.ok(modeSwitch.resourceMemory, 'Mode switching should report renderer resource counts.');
+  assert.ok(modeSwitch.resourceMemory.repeatGrowth.geometries <= 2,
+    'A warmed Bump & Jump repeat should not keep allocating geometries: ' +
+    JSON.stringify(modeSwitch.resourceMemory));
+  assert.ok(modeSwitch.resourceMemory.repeatGrowth.textures <= 2,
+    'A warmed Bump & Jump repeat should not keep allocating textures: ' +
+    JSON.stringify(modeSwitch.resourceMemory));
+  console.log('Renderer resource memory after mode sweep/repeat:', JSON.stringify(modeSwitch.resourceMemory));
   assert.equal(modeSwitch.endlessState.activeMode, 'ENDLESS');
   assert.equal(modeSwitch.endlessState.mode, 'running');
   assert.equal(modeSwitch.endlessState.routeSessionActive, true);
