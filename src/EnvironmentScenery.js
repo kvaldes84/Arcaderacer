@@ -609,6 +609,9 @@ export class EnvironmentScenery {
     } else {
       this.coastline.beach.visible = true;
       this.coastline.cliff.visible = true;
+      this.coastline.waterMaterial.transparent = false;
+      this.coastline.waterMaterial.opacity = 1;
+      this.coastline.waterMaterial.depthWrite = true;
     }
   }
 
@@ -1334,6 +1337,12 @@ export class EnvironmentScenery {
       () => this.updateCoastline(distance, true));
     this.coastline.beach.visible = false;
     this.coastline.cliff.visible = false;
+    // The route-relative terrain blends its sand band with Coast affinity.
+    // Fade the ocean with the same weight so it cannot appear fully formed
+    // before the beach reaches the shoreline during City -> Coast handoff.
+    this.coastline.waterMaterial.transparent = coastWeight < 0.999;
+    this.coastline.waterMaterial.opacity = coastWeight;
+    this.coastline.waterMaterial.depthWrite = coastWeight >= 0.999;
     this.coastline.ocean.visible = coastWeight > 0.015;
     setComposition('desert', this.desertComposition.group, active('desert'), () => this.desertComposition.reset(distance));
     setComposition('forest', this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
