@@ -129,6 +129,21 @@ async function boot() {
         game.recordHeatResult(result);
         game.showWin();
       },
+      getAudioState() {
+        return {
+          contextState: game.audio.context?.state ?? null,
+          musicActive: game.audio.musicActive,
+          currentTrackKey: game.audio.currentTrack?.key ?? null,
+          muted: game.audio.muted
+        };
+      },
+      triggerSoundEffect() {
+        game.audio.ui();
+        return {
+          contextState: game.audio.context?.state ?? null,
+          masterAvailable: !!game.audio.master
+        };
+      },
       getCupState() {
         return {
           mode: game.mode,
