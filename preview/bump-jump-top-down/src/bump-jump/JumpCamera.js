@@ -70,7 +70,25 @@ export class BumpJumpCamera {
       this.active = airborne;
       this.recoveryStart = null;
       this.recoveryElapsed = 0;
+      if (airborne) {
+        // Keep the camera within 10 ft of the car roof at jump apex. Blend
+        // from the normal overhead height during ascent so the approach is smooth.
+        const groundY = player.position.y - (jumpState.height || 0);
+        const roofClearance = feet(10);
+        const targetCameraY = player.position.y +
+          CONFIG.BUMP_JUMP.COLLISIONS.PLAYER_HEIGHT + roofClearance;
+        this.camera.position.y = lerp(
+          groundY + 68,
+          targetCameraY,
+          smoothstep(heightRatio)
+        );
+      }
       this.camera.up.set(0, 0, 1);
+      this.camera.lookAt(
+        this.camera.position.x,
+        player.position.y - (jumpState.height || 0),
+        this.camera.position.z
+      );
       this.camera.updateProjectionMatrix();
       return {
         phase: jumpState?.phase || 'none',
