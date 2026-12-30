@@ -176,6 +176,7 @@ function testNoBrakingForSafeSideBySideTraffic() {
   const planForWidth = ownHalfWidth => {
     const racer = makeRacer('traffic-driver', 100, 0);
     racer.isTrafficVehicle = true;
+    racer.aiProfile.reactionDelay = 0.25;
     racer.halfWidth = ownHalfWidth;
     const adjacent = makeTraffic('adjacent-vehicle', 2.6, { z: 106, speed: 40 });
     return makePlanner().plan({
