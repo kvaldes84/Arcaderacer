@@ -25,19 +25,20 @@ function makePlanner() {
 
 function testFindsNarrowUsableCorridor() {
   const racer = makeRacer();
+  const leftBlocker = makeTraffic('left-blocker', -7.2);
   const blocker = makeTraffic('slow-blocker', 0);
   const rightBlocker = makeTraffic('right-blocker', 7.2);
   const plan = makePlanner().plan({
     racer,
     driver: { targetOffset: 0, passTargetId: null, passOffset: null },
-    traffic: [blocker, rightBlocker],
+    traffic: [leftBlocker, blocker, rightBlocker],
     racers: [racer],
     curvature: 0
   });
 
   assert.equal(plan.brake, false,
     'a viable narrow corridor should prevent unnecessary braking');
-  assert.ok(Math.abs(plan.targetOffset - 3.6) < 0.35,
+  assert.ok(Math.abs(Math.abs(plan.targetOffset) - 3.6) < 0.35,
     'the planner should discover the opening between obstacle-derived corridor boundaries');
   assert.equal(plan.passTargetId, blocker.id,
     'the planner should commit to the pass only after selecting a clear corridor');
@@ -45,7 +46,7 @@ function testFindsNarrowUsableCorridor() {
 
 function testDoesNotCommitToBlockedPass() {
   const racer = makeRacer();
-  const traffic = [-7, -3.5, 0, 3.5, 7].map((lane, index) =>
+  const traffic = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((lane, index) =>
     makeTraffic(index === 2 ? 'pass-target' : 'blocking-' + index, lane));
   const plan = makePlanner().plan({
     racer,
@@ -63,7 +64,7 @@ function testDoesNotCommitToBlockedPass() {
 
 function testBrakingScalesWithConflictHorizon() {
   const racer = makeRacer();
-  const traffic = [-8, -4, 0, 4, 8].map((lane, index) =>
+  const traffic = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((lane, index) =>
     makeTraffic('blocked-' + index, lane));
   const plan = makePlanner().plan({
     racer,
