@@ -953,6 +953,12 @@ async function boot() {
 
   function openLocationSelection(mode) {
     pendingLocationMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : 'ELIMINATION_CUP';
+    if (pendingLocationMode === 'BUMP_JUMP') {
+      // Start mode-only downloads and audio decoding while the player chooses
+      // a location, rather than making the Start button wait for preparation.
+      void game.prepareBumpJump().catch(error =>
+        console.warn('Bump & Jump preparation failed:', error));
+    }
     $('location-screen').classList.remove('cup-route-preview-active');
     $('cup-route-preview').classList.add('hidden');
     $('location-index').classList.remove('hidden');
