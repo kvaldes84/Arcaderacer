@@ -50,6 +50,8 @@ assert.match(game, /localStorage\.setItem\('neon-run-location'/,
   'the selected destination is saved on the same device');
 assert.match(game, /this\.track\.setFixedEnvironment\(this\.selectedEnvironmentIndex\)/,
   'Bump & Jump applies the selected fixed environment');
+assert.match(game, /this\.mode === 'start' && next === this\.selectedEnvironmentIndex &&/,
+  'reopening the location screen with the same selected environment skips a redundant full track reset');
 assert.match(game, /chooseCupEnvironments\(CONFIG\.ENVIRONMENTS\.length, random\)/,
   'Cup chooses three distinct registered environments without replacement');
 assert.match(game, /this\.track\.setFixedEnvironment\(environmentIndex\)/,
