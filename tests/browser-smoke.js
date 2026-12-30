@@ -169,7 +169,7 @@ try {
     const intro = document.getElementById('mode-intro');
     return intro?.classList.contains('show') ? 'shown'
       : intro?.classList.contains('hidden') ? 'hidden' : null;
-  }, null, { timeout: 10000 });
+  }, null, { timeout: 10000 }).then(handle => handle.jsonValue());
   if (endlessIntroState === 'shown') {
     assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
       'first-time Endless entry should explain its time-extension loop without blocking play');
