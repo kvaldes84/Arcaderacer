@@ -288,6 +288,7 @@ export class SnowComposition {
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
     this.ringLength = Math.max(1, ringLength);
+    this.routeSessionActive = false;
     this.group = new THREE.Group();
     this.group.name = 'snow-regional-composition';
     this.group.visible = false;
@@ -435,7 +436,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of layer.slots) {
-        slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * this.ringLength / layer.stations;
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / layer.stations;
         slot.generation = Math.floor(distance / this.ringLength);
         this.place(layer, slot);
       }
@@ -469,13 +470,13 @@ export class SnowComposition {
     this.origin = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, true);
     for (const slot of this.lakeSlots) {
-      slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
+      slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
       slot.generation = Math.floor(distance / this.ringLength);
       this.placeLakeSlot(slot);
     }
     this.nextLakeIndex = 0;
     for (const slot of this.bankSlots) {
-      slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * this.ringLength / this.bankSlots.length;
+      slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / this.bankSlots.length;
       slot.generation = Math.floor(distance / this.ringLength);
       this.placeBankSlot(slot);
     }
@@ -537,7 +538,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of this.lakeSlots) {
-        slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
         slot.generation = Math.floor(distance / this.ringLength);
         this.placeLakeSlot(slot);
       }
@@ -609,7 +610,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of this.bankSlots) {
-        slot.z = distance + CONFIG.ROAD.FOG_FAR + slot.slot * this.ringLength / this.bankSlots.length;
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / this.bankSlots.length;
         slot.generation = Math.floor(distance / this.ringLength);
         this.placeBankSlot(slot);
       }
