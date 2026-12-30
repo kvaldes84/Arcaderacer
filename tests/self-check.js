@@ -1214,8 +1214,8 @@ function checkNpcDefensivePositioningAndPersonalities() {
   const defensive = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
   assert.equal(defensive.defending, true,
     'NPC recognizes a faster player closing from behind inside its defensive lookback');
-  assert.ok(defensive.targetOffset < 0,
-    'defensive NPC shades toward the player line to discourage an easy pass');
+  assert.ok(Math.abs(defensive.targetOffset) < 1,
+    'defensive NPC holds its own road-relative line instead of mirroring the player position');
   player.distance = 40;
   const distant = planner.plan({ racer: npc, driver, traffic: [], racers: [npc, player], curvature: 0 });
   assert.equal(distant.defending, false,
