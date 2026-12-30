@@ -970,12 +970,11 @@ async function boot() {
         }
       }).catch(error => {
         console.warn('Bump & Jump preparation failed:', error);
+        // Keep Start available so its normal start path can retry a failed import.
+        bumpJumpPreparationReady = true;
         if (pendingLocationMode === 'BUMP_JUMP' &&
             !$('location-screen').classList.contains('hidden')) {
-          bumpJumpPreparationReady = false;
-          const start = $('location-start');
-          start.disabled = false;
-          start.textContent = 'START BUMP & JUMP';
+          updateLocationSelection(selectedLocationIndex);
         }
       });
     } else {
