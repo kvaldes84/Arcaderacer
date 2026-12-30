@@ -94,6 +94,7 @@ export class AudioEngine {
   preloadRaceMusic() {
     // Select and decode only the one track this heat will use. Repeated callers
     // share the same preparation rather than selecting or downloading twice.
+    if (this.preparedRaceTrack?.failed) this.preparedRaceTrack = null;
     if (this.preparedRaceTrack) return this.preparedRaceTrack.promise;
     const index = Math.floor(Math.random() * RACE_MUSIC_FILES.length);
     const name = RACE_MUSIC_FILES[index];
@@ -201,7 +202,7 @@ export class AudioEngine {
       bus.gain.linearRampToValueAtTime(0.34, startAt + this.musicFadeSeconds);
       source.connect(bus);
       bus.connect(this.master);
-      const track = { key: pending.key, source, bus };
+      const track = { key: pending.key, source, bus, cacheKey: activeCacheKey };
       this.currentTrack = track;
       this.musicActive = true;
       source.addEventListener('ended', () => {
@@ -210,6 +211,10 @@ export class AudioEngine {
         if (this.currentTrack === track) {
           this.currentTrack = null;
           this.musicActive = false;
+        }
+        if (this.currentTrack?.cacheKey !== track.cacheKey &&
+            this.preparedRaceTrack?.url?.href !== track.cacheKey) {
+          this.musicBuffers.delete(track.cacheKey);
         }
       }, { once: true });
       source.start(startAt);
