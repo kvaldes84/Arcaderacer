@@ -211,6 +211,27 @@ function testDriverUsesPlannerBrakeMagnitude() {
     'the driver must apply the planner-selected braking magnitude');
 }
 
+function testPassCoordinationUsesFrozenIntent() {
+  const racer = makeRacer();
+  const rival = makeTraffic('committed-rival', 4.0, { z: 150 });
+  rival.driver = { passTargetId: 'target-ahead', passOffset: 4.0 };
+  rival.planningPassTargetId = 'target-ahead';
+  rival.planningPassOffset = 4.0;
+  const state = {
+    racer,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [rival],
+    racers: [racer],
+    curvature: 0
+  };
+  const first = makePlanner().plan(state);
+  rival.driver.passOffset = -4.0;
+  const second = makePlanner().plan(state);
+
+  assert.deepEqual(second, first,
+    'NPC corridor coordination must use the frozen peer commitment, not a driver mutated earlier in the update loop');
+}
+
 function testRacingNpcsShareOnePreMovementSnapshot() {
   const sim = new RaceSim({ seed: 0xA17E11 });
   sim.start();
@@ -256,6 +277,7 @@ testVehicleDimensionsConstrainRoadCorridors();
 testRacerCollisionEnvelopeUsesVehicleDimensions();
 testIdenticalInputsProduceIdenticalDecisions();
 testDriverUsesPlannerBrakeMagnitude();
+testPassCoordinationUsesFrozenIntent();
 testRacingNpcsShareOnePreMovementSnapshot();
 
 console.log('Adaptive NPC driving checks passed: corridor discovery, viable pass commitment, graduated braking and synchronized planning.');
