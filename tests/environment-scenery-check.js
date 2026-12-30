@@ -480,13 +480,13 @@ assert.match(trackSource, /this\.moon\.position\.set\(0, 90, 1600\)/,
   'moon is placed behind the farthest environment horizon geometry');
 assert.match(trackSource, /this\.horizon\.add\(this\.moon\)/,
   'moon remains part of the shared background scene');
-assert.match(trackSource, /this\\.horizon\\.position\\.set\\([\\s\\S]*frame\\.x \\* HORIZON_POSITION_PARALLAX[\\s\\S]*frame\\.z \\* HORIZON_POSITION_PARALLAX/,
+assert.match(trackSource, /this\.horizon\.position\.set\([\s\S]*frame\.x \* HORIZON_POSITION_PARALLAX[\s\S]*frame\.z \* HORIZON_POSITION_PARALLAX/,
   'distant horizon follows route translation only fractionally, retaining distant-scene parallax');
-assert.match(trackSource, /routeHeading \\* HORIZON_HEADING_PARALLAX/,
+assert.match(trackSource, /routeHeading \* HORIZON_HEADING_PARALLAX/,
   'distant horizon lags route heading so coastlines and skylines shift across the view through turns');
-assert.match(trackSource, /HORIZON_POSITION_PARALLAX = 0\\.18/);
-assert.match(trackSource, /HORIZON_HEADING_PARALLAX = 0\\.30/);
-assert.match(trackSource, /HORIZON_ELEVATION_PARALLAX = 0\\.08/);
+assert.match(trackSource, /HORIZON_POSITION_PARALLAX = 0\.18/);
+assert.match(trackSource, /HORIZON_HEADING_PARALLAX = 0\.30/);
+assert.match(trackSource, /HORIZON_ELEVATION_PARALLAX = 0\.08/);
 assert.match(trackSource, /setFromAxisAngle/,
   'distant scenery remains level instead of inheriting road pitch and banking');
 
