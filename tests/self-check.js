@@ -981,6 +981,14 @@ function checkNpcPlannerAndBrakeController() {
   traffic.z = 130;
   traffic.speed = 20;
   traffic.lane = 0;
+  traffic.lateral = 0;
+  traffic.physics.speed = 20;
+  traffic.physics.lateral = 0;
+  traffic.physics.steer = 0;
+  traffic.physics.lateralVelocity = 0;
+  traffic.driver.targetOffset = 0;
+  traffic.planningTargetOffset = 0;
+  traffic.planningReactionGain = traffic.driver.profile.reactionGain;
   const planner = new NpcPlanner({ roadXAt: () => 0, risk: 0.4 });
   const plan = planner.plan({
     racer, driver: { targetOffset: 4 }, traffic: [traffic],
