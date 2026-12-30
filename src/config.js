@@ -240,6 +240,9 @@ export const CONFIG = Object.freeze({
   },
   NPC: {
     replanHz: 10,
+    urgentReplanInterval: 0.06,
+    urgentReplanLongitudinal: 14,
+    urgentReplanLateralMargin: 2.4,
     candidateCount: 9,
     lookaheadSeconds: 2.8,
     lookaheadSteps: 8,
