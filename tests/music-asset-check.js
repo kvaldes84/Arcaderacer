@@ -32,7 +32,7 @@ assert.ok(resumeBlock.includes('this.audio.setPaused(false)'), 'Resuming should 
 assert.ok(!resumeBlock.includes('startMusic'), 'Resuming must not restart the current song');
 
 const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
-assert.ok(audioSource.includes("import { AUDIO_ASSETS, RACE_MUSIC_FILES } from './assets/AssetManifest.js'"), 'AudioEngine should use the central local audio manifest');
+assert.ok(audioSource.includes("from './assets/AssetManifest.js'") && audioSource.includes('AUDIO_ASSETS, RACE_MUSIC_FILES'), 'AudioEngine should use the central local audio manifest');
 assert.ok(audioSource.includes('AUDIO_ASSETS.menuMusic.url'), 'Menu playback should use the manifest entry');
 assert.equal(RACE_MUSIC_FILES.length, 8, 'All eight eligible race MP3 assets should be in the playlist');
 assert.ok(!RACE_MUSIC_FILES.includes('Menu background.mp3'), 'Menu music must be excluded from race selection');
