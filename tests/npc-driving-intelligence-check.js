@@ -215,13 +215,18 @@ function testRacingNpcsShareOnePreMovementSnapshot() {
   const sim = new RaceSim({ seed: 0xA17E11 });
   sim.start();
   const observations = [];
+  const intentProbe = sim.racers.find(item => !item.isPlayer);
+  intentProbe.driver.passTargetId = 'snapshot-intent-probe';
+  intentProbe.driver.passOffset = 4.25;
   for (const racer of sim.racers.filter(item => !item.isPlayer)) {
     racer.driver.planTimer = 0;
     const originalPlan = racer.driver.planner.plan.bind(racer.driver.planner);
     racer.driver.planner.plan = state => {
       observations.push(state.racers.map(item => ({
         id: item.id, distance: item.distance, lateral: item.lateral,
-        speed: item.physics.speed
+        speed: item.physics.speed,
+        passTargetId: item.planningPassTargetId,
+        passOffset: item.planningPassOffset
       })));
       return originalPlan(state);
     };
@@ -232,8 +237,13 @@ function testRacingNpcsShareOnePreMovementSnapshot() {
     'multiple racing NPCs should plan during the same fixed step');
   for (const snapshot of observations.slice(1)) {
     assert.deepEqual(snapshot, observations[0],
-      'every racing NPC must evaluate the same pre-movement racer snapshot');
+      'every racing NPC must evaluate the same pre-movement racer and passing-intent snapshot');
   }
+  const probeSnapshot = observations[0].find(item => item.id === intentProbe.id);
+  assert.equal(probeSnapshot.passTargetId, 'snapshot-intent-probe',
+    'the shared snapshot retains a passing intent even if an earlier update clears the live driver state');
+  assert.equal(probeSnapshot.passOffset, 4.25,
+    'all NPCs use the same pre-movement passing corridor commitment');
   sim.dispose?.();
 }
 
