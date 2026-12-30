@@ -103,7 +103,7 @@ try {
   }, null, { timeout: 30000 });
   await page.waitForSelector('#start-button:visible', { timeout: 15000 });
 
-  const menuSnapshot = await page.evaluate(() => {
+  const menuInteractiveWallClockMs = Date.now() - navigationStart;\n  const menuSnapshot = await page.evaluate(() => {
     const origin = location.origin;
     const resources = performance.getEntriesByType('resource')
       .filter(entry => entry.name.startsWith(origin))
@@ -158,7 +158,7 @@ try {
       modePreparationMs: modeReady - clickStartedAt,
       raceAudioReadyAt: audioReadyAt,
       raceAudioReadyMs: audioReadyAt === null ? null : audioReadyAt - clickStartedAt,
-      raceAudioRequests: resources.filter(entry => entry.name.toLowerCase().endsWith('.mp3') && !entry.name.toLowerCase().includes('menu background')),
+      raceAudioRequests: resources.filter(entry => {\n        const pathname = decodeURIComponent(new URL(entry.name).pathname).toLowerCase();\n        return pathname.endsWith('.mp3') && !pathname.endsWith('/menu background.mp3');\n      }),
       sameOriginRequestsStartedDuringGameplay: resources.filter(entry => entry.startTime >= runStart),
       longTasks,
       longTasksDuringGameplay: longTasks.filter(entry => entry.startTime >= runStart),
@@ -175,7 +175,7 @@ try {
       bytes: fs.statSync(path.join(root, 'assets/audio', name)).size
     }));
   report.measurements = {
-    navigationToMenuWallClockMs: Date.now() - navigationStart,
+    navigationToMenuWallClockMs: menuInteractiveWallClockMs,
     menu: menuSnapshot,
     mode: runtimeSnapshot,
     audioInventory: {
