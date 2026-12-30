@@ -271,6 +271,10 @@ export class Game {
     this.disposeRouteSession();
     const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
       ? index : 0;
+    if (this.mode === 'start' && next === this.selectedEnvironmentIndex &&
+        this.track.fixedEnvironmentIndex === next && !this.routeSession) {
+      return next;
+    }
     this.selectedEnvironmentIndex = next;
     try { localStorage.setItem('neon-run-location', String(next)); } catch {}
     // Also use the real 3D track as the location-screen preview.
