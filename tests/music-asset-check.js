@@ -35,8 +35,8 @@ assert.equal(RACE_MUSIC_FILES.length, 8, 'All eight eligible race MP3 assets sho
 assert.ok(!RACE_MUSIC_FILES.includes('Menu background.mp3'), 'Menu music must be excluded from race selection');
 assert.ok(audioSource.includes('source.loop = true'), 'Background music should loop continuously');
 const preloadBlock = audioSource.slice(audioSource.indexOf('  preloadRaceMusic()'), audioSource.indexOf('  requestMusic('));
-assert.ok(preloadBlock.includes('await response.arrayBuffer()') && !preloadBlock.includes('loadMusicBuffer('), 'Cup countdown should cache compressed race tracks without decoding both into memory');
-assert.ok(audioSource.includes('await this.activatePendingMusic()') && audioSource.includes('musicActivationPromise'), 'Audio unlock should wait for the pending menu track and deduplicate concurrent activation');
+assert.ok(preloadBlock.includes('this.loadMusicBuffer(url)') && !preloadBlock.includes('Promise.all(files.map'), 'Cup countdown should preload only its selected race track');
+assert.ok(audioSource.includes('void this.activatePendingMusic()') && audioSource.includes('musicActivationPromise'), 'Audio startup should not block gameplay on pending music decode');
 assert.ok(audioSource.includes('setPaused(value)'), 'AudioEngine should expose non-interrupting pause attenuation');
 assert.ok(audioSource.includes('this.paused ? 0.5 : 1'), 'Pause should reduce the complete master mix by exactly 50%');
 
@@ -74,13 +74,19 @@ engine.context=fakeContext;
 engine.master=new FakeGain();
 engine.startMenuMusic();
 await engine.start();
+await new Promise(resolve=>setImmediate(resolve));
 assert.equal(engine.currentTrack?.key,'menu','Title menu should start the menu track');
 assert.equal(sources[0]?.loop,true,'Menu track should loop');
 assert.ok(sources[0]?.startedAt>=12,'Menu track should be scheduled immediately');
 
+let raceFetchCount = 0;
+globalThis.fetch=async()=>{raceFetchCount++;return {ok:true,arrayBuffer:async()=>new ArrayBuffer(8)};};
+await engine.preloadRaceMusic();
+assert.equal(raceFetchCount,1,'Cup should fetch only its selected race track, not the full playlist');
+const preparedRaceIndex = engine.preparedRaceTrack?.index;
 engine.startRaceMusic();
 await new Promise(resolve=>setImmediate(resolve));
-assert.match(engine.currentTrack?.key || '',/^race-[0-7]$/,'Race start should select from the complete race playlist');
+assert.equal(engine.currentTrack?.key,'race-' + preparedRaceIndex,'Race start should use the track selected during the Cup countdown');
 assert.ok(sources[0].stoppedAt>sources[0].startedAt,'Previous track should fade out before it is stopped');
 assert.equal(sources.at(-1)?.loop,true,'Race track should loop');
 
@@ -93,5 +99,27 @@ assert.equal(engine.master.gain.events.at(-1)[1],0.24,'Resume should restore the
 
 engine.fadeOutMusic();
 assert.equal(engine.currentTrack,null,'Explicit fade should release the active track');
+
+// A pending music decode must never hold up a mode-start request.
+let releaseSlowFetch;
+globalThis.fetch=()=>new Promise(resolve=>{releaseSlowFetch=()=>resolve({
+  ok:true,arrayBuffer:async()=>new ArrayBuffer(8)
+});});
+const slowEngine=new AudioEngine();
+slowEngine.context={...fakeContext};
+slowEngine.master=new FakeGain();
+slowEngine.pendingMusic={
+  key:'slow-menu',
+  url:new URL('https://example.test/slow-menu.mp3'),
+  token:1
+};
+await slowEngine.start();
+assert.equal(typeof releaseSlowFetch,'function','Pending music activation should begin in the background');
+assert.equal(slowEngine.currentTrack,null,'Audio start should return before slow music decoding finishes');
+releaseSlowFetch();
+await new Promise(resolve=>setImmediate(resolve));
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(slowEngine.currentTrack?.key,'slow-menu','Background music should activate after the delayed decode completes');
+
 globalThis.fetch=originalFetch;
 console.log('Music checks passed: MP3 assets, title/race selection, transitions, looping and pause attenuation.');
