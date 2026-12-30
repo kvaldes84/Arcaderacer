@@ -770,11 +770,18 @@ try {
       );
       assert.ok(Math.abs(headingDelta) > 1.0,
         'the actual Endless road must turn toward the Coast road instead of continuing straight');
-      assert.ok(afterCoastTurn.horizonAlignment > 0.4 &&
-        afterCoastTurn.horizonAlignment < 0.999,
-        'distant horizon silhouettes must turn meaningfully without inheriting full road rotation; ' +
-          JSON.stringify({ beforeHeading: beforeCoastTurn.heading, afterHeading: afterCoastTurn.heading,
-            headingDelta, horizonAlignment: afterCoastTurn.horizonAlignment }));
+      const horizonHeadingDelta = Math.atan2(
+        Math.sin(afterCoastTurn.horizonHeading - beforeCoastTurn.horizonHeading),
+        Math.cos(afterCoastTurn.horizonHeading - beforeCoastTurn.horizonHeading)
+      );
+      const horizonTurnRatio = Math.abs(horizonHeadingDelta / headingDelta);
+      assert.ok(horizonTurnRatio > 0.15 && horizonTurnRatio < 0.45,
+        'distant horizon follows a meaningful fraction of the geographic turn without inheriting full road rotation; ' +
+          JSON.stringify({ headingDelta, horizonHeadingDelta, horizonTurnRatio }));
+      assert.ok(afterCoastTurn.horizonAlignment > 0.4 && afterCoastTurn.horizonAlignment <= 1.000001,
+        'distant horizon forward remains oriented toward the route through the turn; ' +
+          JSON.stringify({ afterHeading: afterCoastTurn.heading,
+            horizonHeading: afterCoastTurn.horizonHeading, horizonAlignment: afterCoastTurn.horizonAlignment }));
       assert.ok(afterCoastTurn.coastAnchorAlignment > 0.99,
         'the Coast ocean must be anchored parallel to the road it transitions into');
       const roadSeams = await page.evaluate(value =>
