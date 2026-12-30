@@ -188,6 +188,7 @@ export class SnowWeatherSystem {
     this.parent = parent;
     this.getRoadPoint = getRoadPoint;
     this.getWindExposure = getWindExposure;
+    this.routeSessionActive = false;
     this.group = new THREE.Group();
     this.group.name = 'snow-gust-weather';
     parent.add(this.group);
@@ -471,7 +472,8 @@ export class SnowWeatherSystem {
       }
       const z = distance + particle.zOffset;
       const point = this.sampleRoadPoint(z, particle.lateral, this.pointScratch);
-      const lift = SNOW_DRIFT_SURFACE_TOP_OFFSET + .055 + strength * .16;
+      const surfaceTopOffset = this.routeSessionActive ? .018 : SNOW_DRIFT_SURFACE_TOP_OFFSET;
+      const lift = surfaceTopOffset + .055 + strength * .16;
       this.dummy.position.set(
         point.x + point.upX * lift,
         point.y + point.upY * lift,
