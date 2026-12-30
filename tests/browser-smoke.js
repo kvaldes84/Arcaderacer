@@ -1074,9 +1074,13 @@ try {
   assert.equal(await page.locator('#results-high-scores').isVisible(), true,
     'mobile players should be able to reach the final results actions');
 
-  const modeSwitch = await page.evaluate(() =>
-    window.__arcaderacerTest.runBumpJumpModeSwitchCheck()
-  );
+  const modeSwitch = await page.evaluate(() => Promise.race([
+    window.__arcaderacerTest.runBumpJumpModeSwitchCheck(),
+    new Promise((_, reject) => setTimeout(
+      () => reject(new Error('Bump & Jump mode-switch QA exceeded its 60-second limit.')),
+      60000
+    ))
+  ]));
   assert.equal(modeSwitch.environmentStates.length, 5,
     'Bump & Jump must initialize all five selectable environment compositions');
   for (const state of modeSwitch.environmentStates) {
