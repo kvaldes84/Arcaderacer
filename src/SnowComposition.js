@@ -288,6 +288,7 @@ export class SnowComposition {
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
     this.ringLength = Math.max(1, ringLength);
+    this.routeSessionActive = false;
     this.group = new THREE.Group();
     this.group.name = 'snow-regional-composition';
     this.group.visible = false;
@@ -388,8 +389,9 @@ export class SnowComposition {
       const key = layer.key;
       const weights = profile[key];
       const density = profile[key + 'Density'];
+      const environmentWeight = THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1, 0, 1);
       const cluster = .62 + .52 * (Math.sin((slot.z + side * 83) * .008 + layer.seed * .0001) + 1) * .5;
-      const active = hash(randomSeed + 11) < density * cluster;
+      const active = hash(randomSeed + 11) < density * cluster * environmentWeight;
       const variantIndex = this.choose(weights, hash(randomSeed + 23));
       const variant = layer.variants[variantIndex];
       const baseSize = layer.size[0] + hash(randomSeed + 37) * (layer.size[1] - layer.size[0]);
@@ -434,7 +436,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of layer.slots) {
-        slot.z = distance + 60 + slot.slot * this.ringLength / layer.stations;
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / layer.stations;
         slot.generation = Math.floor(distance / this.ringLength);
         this.place(layer, slot);
       }
@@ -468,13 +470,13 @@ export class SnowComposition {
     this.origin = distance;
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, true);
     for (const slot of this.lakeSlots) {
-      slot.z = distance + 60 + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
+      slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
       slot.generation = Math.floor(distance / this.ringLength);
       this.placeLakeSlot(slot);
     }
     this.nextLakeIndex = 0;
     for (const slot of this.bankSlots) {
-      slot.z = distance + 60 + slot.slot * this.ringLength / this.bankSlots.length;
+      slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / this.bankSlots.length;
       slot.generation = Math.floor(distance / this.ringLength);
       this.placeBankSlot(slot);
     }
@@ -490,7 +492,7 @@ export class SnowComposition {
 
   placeLakeSlot(slot) {
     const profile = this.getCompositionProfile(slot.z);
-    const density = THREE.MathUtils.clamp(profile.lakeDensity, 0, 1);
+    const density = THREE.MathUtils.clamp(profile.lakeDensity * (this.environmentWeightAt?.(slot.z) ?? 1), 0, 1);
     const seed = slot.slot * 1877 + slot.generation * 7919 + 0x5a71d;
     const cycle = Math.floor(Math.max(0, slot.z - this.origin) / (PROFILE_LENGTH * SNOW_COMPOSITION_PROFILES.length));
     const side = hash(cycle * 104729 + 0x4a17) < .5 ? -1 : 1;
@@ -507,9 +509,13 @@ export class SnowComposition {
     const visibleWidth = width * density;
     const visible = density > .015;
     const surfaceIndex = slot.slot;
+    // Legacy road samples are taken from the road's lower face; route-mode
+    // samples already return the actual terrain ground. Do not subtract the
+    // road slab thickness a second time in Cup/Endless.
+    const legacyRoadBottomOffset = this.routeSessionActive ? 0 : CONFIG.ROAD.SURFACE_HALF_THICKNESS;
 
     this.dummy.position.set(visible ? point.x : 0,
-      visible ? point.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS - .006 : 0,
+      visible ? point.y - legacyRoadBottomOffset - .006 : 0,
       visible ? point.z : 0);
     this.dummy.rotation.set(0, roadYaw, 0);
     this.dummy.scale.set(visible ? visibleWidth : HIDDEN_SCALE, 1, visible ? length : HIDDEN_SCALE);
@@ -523,7 +529,7 @@ export class SnowComposition {
 
     const shorePoint = this.getRoadPoint(slot.z, side * (offset - visibleWidth / 2 + 1.2));
     this.dummy.position.set(visible ? shorePoint.x : 0,
-      visible ? shorePoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS + .19 : 0,
+      visible ? shorePoint.y - legacyRoadBottomOffset + .19 : 0,
       visible ? shorePoint.z : 0);
     this.dummy.rotation.set(0, roadYaw, 0);
     this.dummy.scale.set(1, 1, visible ? length : HIDDEN_SCALE);
@@ -536,7 +542,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of this.lakeSlots) {
-        slot.z = distance + 60 + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / LAKE_SLOT_COUNT;
         slot.generation = Math.floor(distance / this.ringLength);
         this.placeLakeSlot(slot);
       }
@@ -568,7 +574,8 @@ export class SnowComposition {
   placeBankSlot(slot) {
     const profile = this.getCompositionProfile(slot.z);
     const seed = slot.slot * 3253 + slot.generation * 7919 + 0x6b19;
-    const active = hash(seed + 7) < profile.bankDensity *
+    const environmentWeight = THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1, 0, 1);
+    const active = hash(seed + 7) < profile.bankDensity * environmentWeight *
       (.92 + .08 * Math.sin(slot.z * .006 + slot.slot * .17));
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex ? 1 : -1;
@@ -607,7 +614,7 @@ export class SnowComposition {
     let changed = false;
     if (force) {
       for (const slot of this.bankSlots) {
-        slot.z = distance + 60 + slot.slot * this.ringLength / this.bankSlots.length;
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * this.ringLength / this.bankSlots.length;
         slot.generation = Math.floor(distance / this.ringLength);
         this.placeBankSlot(slot);
       }
@@ -634,7 +641,7 @@ export class SnowComposition {
     }
   }
 
-  update(distance, deltaSeconds = 1 / 60, weatherMotion = null) {
+  update(distance, deltaSeconds = 1 / 60, weatherMotion = null, climateWeight = 1, regionalWindExposure = null) {
     const previousDistance = this.distance;
     const reset = distance < previousDistance || distance - previousDistance > this.ringLength;
     if (distance < previousDistance) this.origin = distance;
@@ -642,7 +649,7 @@ export class SnowComposition {
     for (const layer of Object.values(this.layers)) this.updateLayer(layer, distance, reset);
     this.updateLake(distance, reset);
     this.updateBanks(distance, reset);
-    this.weather.update(distance, deltaSeconds, weatherMotion);
+    this.weather.update(distance, deltaSeconds, weatherMotion, climateWeight, regionalWindExposure);
   }
 
   refreshRoadAlignment() {

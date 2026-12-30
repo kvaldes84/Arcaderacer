@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { CONFIG } from './config.js';
 
 const HIDDEN_SCALE = 0.001;
 const LAYER_DEFINITIONS = Object.freeze({
@@ -203,6 +204,7 @@ export class ForestComposition {
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
     this.ringLength = Math.max(1, ringLength);
+    this.routeSessionActive = false;
     this.group = new THREE.Group();
     this.group.name = 'forest-ecology-composition';
     this.group.visible = false;
@@ -250,6 +252,7 @@ export class ForestComposition {
   updateLayerSlot(layer, slot) {
     const definition = layer;
     const profile = this.getCompositionProfile(slot.z);
+    const environmentWeight = THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1, 0, 1);
     const road = this.getRoadPoint(slot.z);
     const needsNeighborSamples = !Number.isFinite(road.heading) ||
       !Number.isFinite(road.curvature) || !Number.isFinite(road.grade) ||
@@ -301,7 +304,7 @@ export class ForestComposition {
         ? 1 - profile.clearingStrength * (1 - clearingCluster) * 0.94
         : definition.name === 'understory'
           ? 1 - profile.clearingStrength * (1 - clearingCluster) * 0.24 : 1;
-      const localDensity = definition.density * profileDensity * (0.58 + clusterWave * 0.62) *
+      const localDensity = definition.density * profileDensity * environmentWeight * (0.58 + clusterWave * 0.62) *
         curveDensity * clearingMultiplier *
         (definition.name === 'understory' ? 0.88 + moisture * 0.24 :
           definition.name === 'floor' ? 0.90 + grade * 0.35 : 1);
@@ -368,7 +371,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of layer.slots) {
-        slot.z = distance + 60 + slot.slot * (this.ringLength / layer.stations);
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 60) + slot.slot * (this.ringLength / layer.stations);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateLayerSlot(layer, slot);
       }
@@ -402,6 +405,7 @@ export class ForestComposition {
     const side = slot.slot % 2 ? 1 : -1;
     const seed = slot.slot * 811 + slot.generation * 3571 + 0x6f19;
     const profile = this.getCompositionProfile(slot.z);
+    const environmentWeight = THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1, 0, 1);
     const offset = 48 + hash01(seed + 1) * 38;
     const mistPoint = this.getRoadPoint(slot.z, side * offset);
     let yaw = Number.isFinite(mistPoint.heading) ? mistPoint.heading : road.heading;
@@ -416,13 +420,13 @@ export class ForestComposition {
       mistPoint.z
     );
     this.dummy.rotation.set(0, yaw, 0);
-    this.dummy.scale.set((24 + hash01(seed + 3) * 18) * profile.mistScale, 1.8, (7 + hash01(seed + 4) * 5) * profile.mistScale);
+    this.dummy.scale.set((24 + hash01(seed + 3) * 18) * profile.mistScale * environmentWeight, 1.8, (7 + hash01(seed + 4) * 5) * profile.mistScale * environmentWeight);
     this.dummy.updateMatrix();
     this.mist.setMatrixAt(slot.slot * 2, this.dummy.matrix);
     this.dummy.position.x += mistPoint.lateralX * side * 18;
     this.dummy.position.y += mistPoint.lateralY * side * 18;
     this.dummy.position.z += mistPoint.lateralZ * side * 18;
-    this.dummy.scale.set((18 + hash01(seed + 5) * 13) * profile.mistScale, 1.4, (6 + hash01(seed + 6) * 4) * profile.mistScale);
+    this.dummy.scale.set((18 + hash01(seed + 5) * 13) * profile.mistScale * environmentWeight, 1.4, (6 + hash01(seed + 6) * 4) * profile.mistScale * environmentWeight);
     this.dummy.updateMatrix();
     this.mist.setMatrixAt(slot.slot * 2 + 1, this.dummy.matrix);
   }
@@ -431,7 +435,7 @@ export class ForestComposition {
     let changed = false;
     if (force) {
       for (const slot of this.mistSlots) {
-        slot.z = distance + 150 + slot.slot * 285;
+        slot.z = distance + (this.routeSessionActive ? CONFIG.ROAD.FOG_FAR : 150) + slot.slot * (this.routeSessionActive ? this.ringLength / this.mistSlots.length : 285);
         slot.generation = Math.floor(distance / this.ringLength);
         this.updateMistSlot(slot);
       }
@@ -441,11 +445,11 @@ export class ForestComposition {
       let processed = 0;
       while (processed < this.mistSlots.length) {
         const slot = this.mistSlots[this.mistNextIndex];
-        if (slot.z >= distance - 120) break;
+        if (slot.z >= distance - 100) break;
         do {
           slot.z += this.ringLength;
           slot.generation++;
-        } while (slot.z < distance - 120);
+        } while (slot.z < distance - 100);
         this.updateMistSlot(slot);
         this.mistNextIndex = (this.mistNextIndex + 1) % this.mistSlots.length;
         processed++;

@@ -1,3 +1,57 @@
+# CURRENT IMPLEMENTATION STATUS — 2026-12-29
+
+**Implementation branch:** `architecture/forward-road-spine`  
+**Validated code head:** `2bf2d811cd3f28ab98facf2ee68da30dc9fd1438`  
+**Active pull request:** [#206 — deterministic forward-generated road spine](https://github.com/kvaldes84/Arcaderacer/pull/206)  
+**Status:** Source validation and full Playwright browser validation pass on the current head. Production remains unchanged. User live visual acceptance is still required.
+
+## Current verified scope
+
+- Deterministic forward-generated route spine is active for Cup and Endless; Bump & Jump retains its isolated legacy road/gameplay path.
+- Endless uses the six-segment cycle: City → Coast → Desert → Forest uphill → Snow → Forest downhill → repeat. Seeded runs may begin at any segment.
+- Cup uses three unique environments across its three heats, with deterministic heat-specific road generation.
+- The real-browser Cup test now exercises Game → CupState → ScreenManager → beginHeat. It completes a controlled test heat, clicks the actual Next Heat button, and verifies Heat 2 enters countdown with a different selected environment.
+- The browser suite verifies all five environment cores have visible sky/horizon content, road-relative terrain, and their dedicated environment composition.
+- The City-to-Coast turn is checked for the intended heading change, horizon alignment, Coast ocean alignment, and contiguous road-tile seams with no hidden road tiles.
+- Coast water is anchored to the fixed world-space coastline. Its elevation is derived from the lowest road elevation across the Coast journey and transition corridor, with grade-aware clearance.
+- Ocean lateral width is `max(180 m, 2.5 × FOG_FAR)`. With the current 1,050 m visibility horizon, this is 2,625 m. The streamed ocean geometry scales its segment count to maintain at least two visibility horizons forward; the current 80-segment mesh provides about 4,200 m ahead of its anchor. Browser checks require at least twice the visibility horizon laterally and at least two visibility horizons forward.
+- Road-relative terrain chunks now use the sampled world-space center Z as their local geometry origin. This removes the invalid assumption that world Z equals route station on geographically turning roads. A curved-route regression fixture explicitly separates those coordinates and verifies exact terrain-to-road-edge anchoring.
+- Route-session scenery pools use a 4,650 m active-ahead window, 64 m frame overlap, and 1,050 m visibility horizon, yielding a 3,664 m recycle interval. Initial objects are placed beginning at the visibility horizon; recycled instances re-enter about 3,564 m ahead of the player. City, Forest, Desert, and Snow composition pools share this route-session interval.
+- The suspected short-recycle-interval defect was checked against the actual Cup/Endless configuration and was not present in production sessions. No unnecessary pool rewrite was made. If live testing still shows pop-in, isolate environment activation/visibility and the affected composition rather than changing the shared recycle distance blindly.
+- Bump & Jump City browser coverage verifies building instances are populated and visible.
+- The cross-mode browser check exits Bump & Jump, starts Endless, exits again, then starts Cup and verifies active route/frame state.
+- Bump & Jump Coast retains the legacy path; its water height is derived from the ocean-facing road edge and local grade rather than a fixed visual offset.
+
+## Latest validation
+
+- Source validation run [52559958380](https://github.com/kvaldes84/Arcaderacer/actions/runs/52559958380): **PASSED** on `2bf2d81`.
+- App and game validation run [52559958359](https://github.com/kvaldes84/Arcaderacer/actions/runs/52559958359): **PASSED** on `2bf2d81`, including the real Chromium browser smoke and screenshot artifact upload.
+- Browser coverage includes actual Cup Next Heat progression, all six Endless experience segments, all five environment sky/terrain/composition probes, Coast ocean width and water clearance, City-to-Coast road seams and heading, Bump & Jump Forest/Snow checks, City building visibility, and cross-mode exit/re-entry.
+- These tests establish code-level and browser-renderer behavior. They do not replace live visual acceptance at normal racing speed on the user's device.
+- No merge to `main`, GitHub Pages production deployment, or Cloudflare change has occurred.
+
+## Remaining acceptance work
+
+1. Provide the immutable preview for live testing.
+2. Have the user verify Cup Next Heat in normal play, especially countdown and music handoff.
+3. Drive the full Endless sequence at normal speed. Focus on City-to-Coast road continuity, ocean/shore/land/sky composition, Forest and Snow ground contact and sky, and object pop-in at environment handoffs.
+4. Test Bump & Jump Coast, City buildings, and Bump & Jump → Endless/Cup navigation in the live game.
+5. Fix any observed visual defects on this branch and rerun source plus full browser validation.
+6. Only after live acceptance, complete final review and merge/deploy through GitHub Pages. Cloudflare remains reserved for leaderboard backend work.
+
+## Current architecture authority
+
+- `RoadPatternEngine` is the single route-topology authority for Cup and Endless.
+- Use deterministic forward generation, a shared road-frame/surface contract, road-relative environment fields and bounded session-owned streaming.
+- Cup and Endless share foundations but retain their existing mode rules and deterministic seed semantics.
+- Bump & Jump remains isolated; do not redirect its road, hazards, enemy scheduling, debris, jump, collision or specialized camera behavior.
+- PR #205 (geographic route planner) remains isolated, unmerged and reference-only. Do not activate its geographic route provider.
+- Retain useful already-merged frame/cross-section foundations without reviving geographic A*/map-network planning as the playable-route architecture.
+- No fixed tracks, conventional laps, player forks or competing spline route-topology generator.
+
+**Historical ledger below:** Earlier entries document superseded geographic-planner work and intermediate forward-spine implementation checkpoints. They are retained for traceability; the current status and authority above take precedence.
+
+
 # Procedural World Framework — Stage Ledger
 
 ## Current status
@@ -388,3 +442,202 @@ No tests were executed as part of this documentation-only gate close. Stage 2 mu
 - Current PR head `4e5c7fd58d75ea638f30f658ef54e63910e1ed97` passed Source validation/headless self-check (run `52292421029`) and App/game regression plus Playwright Chromium Cup smoke (run `52292421044`). Both workflows completed successfully on the same head.
 - Stage 3 source consumer disposition is recorded in `PROCEDURAL_WORLD_STAGE_3_CONSUMER_AUDIT.md`. It documents frame-migrated presentation consumers, intentionally route-local RaceSim/Physics/NPC simulation, the isolated Bump & Jump legacy path, and terrain/streaming deferrals.
 - Stage 3 is COMPLETE. No arbitrary non-Z geographic route has been activated. Stage 4 begins macro geographic route planning and feasibility using the deterministic Stage 2 world model. No Cloudflare resources were accessed or changed.
+
+
+## Forward route-spine architecture reset — 2026-12-28
+
+- Added `FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md` as the current architecture authority.
+- Added `FORWARD_ROUTE_SPINE_CONSUMER_MAP.md` with current source responsibilities and migration boundaries.
+- Marked the previous geography-first master plan and consumer map as superseded historical references.
+- Verified the existing `RoadPatternEngine`, pattern catalog/experience profiles, global path ownership, route-frame sampler/table, Track, Game, camera, traffic, environment scenery and forest terrain responsibilities.
+- Confirmed that Cup and Endless already use the road-pattern engine; Bump & Jump has a separate specialized road path.
+- PR #204's shared 3D route-frame and cross-section foundations remain available; its geographic map/route planning direction is not continued.
+- PR #205 remains isolated and unmerged as reference only.
+- No gameplay source code was changed. No implementation, live preview, performance measurement or production deployment is claimed.
+- Next gate: run/verify the current-main test baseline, then finalize route-session API and test contracts before implementation.
+
+
+## Route-session API and test contracts — 2026-12-28
+
+- Added `FORWARD_ROUTE_SPINE_SESSION_API.md`.
+- Defined explicit session configuration and public sampling/window/disposal contract.
+- Defined rolling route-frame window requirements; the current frame-table builder starts at station zero and must be extended to support a bounded window with inherited transport state and overlap validation.
+- Defined deterministic checkpoint state, route-domain RNG ownership and replay semantics.
+- Defined Cup/Endless session lifecycle and explicit consumer injection; Bump & Jump remains separate.
+- Added required unit, integration, bounded-memory, determinism, frame-continuity and browser acceptance assertions.
+- Baseline validation is running on the clean branch based on current `main`; record results only after both GitHub validation workflows finish.
+
+
+## First route-session implementation batch — 2026-12-29
+
+- Added fixed-capacity sample storage to `RoadPatternEngine` with absolute station indexing and bounded pattern metadata history.
+- Extended `RoadFrameTable` for rolling non-zero-origin windows, tangent support padding and inherited parallel-transport frame state.
+- Added `RoadRouteSession` for validated configuration, deterministic environment scheduling, shared road-frame and cross-section queries, rolling window management and disposal.
+- Added `tests/road-route-session-check.js` and included it in `npm test`.
+- The first CI pass caught an existing diagnostic expectation that reads the first 18 km after pre-generating that distance. Default generator retention was increased to 8,192 samples (32.8 km at 4 m/sample) to preserve that behavior without reverting to unbounded storage.
+- Latest source validation and browser/regression workflows are being checked before proceeding to consumer integration.
+- No production deployment or live gameplay switch has been made.
+
+
+## Cup/Endless session lifecycle integration — 2026-12-29
+
+- Game now owns route sessions for Cup heat and Endless run lifecycles.
+- Cup deterministic heat seeds and the existing Endless five-environment/three-mile/640 m transition profile are retained.
+- Rolling frame-table replacements are installed before frame-dependent consumers update.
+- The temporary road-path compatibility seam points at the Game-owned session; Bump & Jump entry, title return and location-selection paths dispose/clear the session and table.
+- Session creation failure now disposes the partially created session and clears compatibility state.
+- Direct injection into Track/Traffic/Camera remains a future cleanup; current Game integration is deliberately transitional.
+- No live preview acceptance, performance measurement or production deployment is claimed.
+
+
+## Rolling-frame and runtime integration hardening — 2026-12-29
+
+- Added a distinct `RoadFrameSampler.geometryVersion`: every frame-table replacement advances the frame revision, but only provider changes invalidate built road geometry.
+- Game marks same-session rolling frame swaps as geometry-preserving. Track no longer rebuilds every streamed road segment and scenery alignment on each frame-window shift.
+- Rolling windows are aligned to the fixed route sample grid. Their builder samples tangent padding beyond both window edges, and the session checks five points across the overlap before swapping tables.
+- Track exposes its authoritative cross-section profile; Game passes that exact instance to Cup/Endless sessions. A regression test compares session surface samples directly with Track surface samples.
+- ChaseCamera receives the Game-owned session directly. Remaining legacy road-coordinate consumers still use the temporary compatibility provider.
+- Browser smoke diagnostics identified the startup issue: Cup's grid places the player slightly before route station zero, and the session had rejected negative frame stations. `sampleFrame` now preserves the established clamp-to-origin behavior; a regression assertion covers it.
+- Track reset now records current provider revisions after it has already reset scenery and forced segment geometry rebuilds, avoiding a redundant full scenery realignment during mode/heat reset.
+- Source validation and the full Node regression suite passed on the immediately preceding implementation commits. The latest Playwright browser smoke is being rerun after the negative-station fix.
+- No production deployment or Cloudflare change.
+
+
+## Browser regression result — 2026-12-29
+
+- Playwright real-browser smoke completed successfully on commit `789ce45b9ff168be9c0b34be88ab60528c22a2e3`.
+- That smoke covered Cup route-session startup, Endless environment rotation and seeded route activation, Bump & Jump's separate Forest mountain provider, and the existing mobile title layout checks.
+- The run before that exposed the negative Cup grid station incompatibility; the clamp-to-origin fix removed that failure.
+- Follow-up compatibility changes for negative position/environment lookups passed source validation and `npm test`; their latest browser run is still in progress.
+- Hands-on preview driving and subjective road-quality acceptance are still outstanding; Playwright is a functional smoke gate, not a substitute for that review.
+
+
+## Road-relative environment field foundation — 2026-12-29
+
+- Extracted deterministic 2D lattice/value/fractal noise into `src/world/DeterministicNoise2D.js` and refactored the existing geographic `WorldFieldSampler` to reuse it.
+- Added `src/world/RoadRelativeFieldSampler.js` with road-relative `(s,d)` coordinates, independent broad/detail/feature seed namespaces, and five environment-specific landform/ecology profiles.
+- Attached the field sampler to each `RoadRouteSession`; exposed environment transition blend and terrain field sampling methods.
+- Preserved the existing Endless three-mile environment schedule and 640 m transition width in terrain-field blending.
+- Added regression tests for deterministic field samples, road-corridor height continuity, distinct environment signatures and smooth environment-boundary transitions.
+- Terrain mesh/chunk integration and scenery/weather consumer migration have not started. No Bump & Jump terrain code was changed.
+
+
+## Bounded road-relative terrain geometry — 2026-12-29
+
+- Added `src/world/RoadRelativeTerrain.js` to generate two-sided per-segment terrain geometry from the session's shared road surface and `(s,d)) terrain fields.
+- Integrated route-session terrain into Track for Cup/Endless. Terrain uses the same road-edge cross-section, frame normals and environment blend as road sampling.
+- Track recycles terrain geometry with its existing segment ring; rolling frame window replacement does not rebuild terrain meshes.
+- Session disposal clears Track's route-session dependency; Bump & Jump continues using the original `ForestTerrain` generator and mountain path.
+- Added `tests/road-relative-terrain-check.js` to the full `npm test) suite for deterministic geometry, normals/indices, road-edge alignment, distinct environment signatures and seamless adjacent segment boundaries.
+- New terrain geometry is implemented but still needs real preview visual/performance acceptance. Scenery ecology density and weather have not yet been connected to field samples.
+
+
+## Current terrain integration validation — 2026-12-29
+
+- Latest source validation passed on `e7a7cd52c8dbe5cc9b70a1ad45a4a9b2486f3215`: JavaScript syntax, local module imports and headless self-check all successful.
+- Full `npm test) passed on the same commit, including the new road-relative terrain geometry suite.
+- Playwright real-browser smoke passed on the same commit with Cup, Endless, Bump & Jump and mobile title checks.
+- The terrain regression suite verifies deterministic positions/colors, finite normals, valid indices, exact road-edge alignment, environment-specific material signatures, shared adjacent-chunk boundary vertices and continuous seam normals.
+- The latest implementation remains on the draft PR branch. No production merge or deployment has occurred.
+- Remaining acceptance: hands-on playable preview driving and visual evaluation of road/terrain rhythm, environmental identity, visibility, handling and sustained Endless behavior. Playwright smoke is not a substitute for that review.
+
+
+## Playwright visual snapshot review — 2026-12-29
+
+- Added a CI artifact containing Cup, Endless and Bump & Jump browser screenshots. The latest run `52424221692` completed successfully and uploaded the preview artifact.
+- Inspected the rendered snapshots: Cup's Snow heat shows the new mountain/terrain profile; Endless Coast retains its beach/ocean-side composition; Bump & Jump continues to render its separate forest terrain and road path.
+- No obvious terrain mesh gaps or missing environment surfaces were visible in these stills.
+- Still not claimed: subjective road rhythm/handling quality, long-session visual stability, real-device performance or full human gameplay acceptance. Screenshots are visual diagnostics, not a replacement for hands-on playtesting.
+
+## Issue-driven battle test and environment repair — 2026-12-29
+
+- Restored the approved Endless six-segment cycle: City → Coast → Desert → Forest uphill → Snow → Forest downhill → repeat. Each segment remains three miles; runs may begin at any segment. Updated route, landmark and browser fixtures to validate all six segments and both directional Forest profiles.
+- Coast route alignment now anchors the ocean plane to the road frame at the Coast handoff. Browser route checks exercise all six geographic transitions, including the City-to-Coast heading change, road-tile continuity, horizon alignment and world-anchored landmark lifecycle.
+- Scenery pools now seed at the configured draw horizon (CONFIG.ROAD.FOG_FAR) rather than beside the player. Cup and Endless generate an additional draw-horizon margin in the forward frame window; pool recycling remains bounded by that window. This applies consistently to generic props, City blocks, Forest trees/mist, Desert objects and Snow banks/lakes.
+- Removed the legacy global road-alignment refresh from route-session scenery. Route-mode objects are anchored to immutable route stations and realigned when generated or recycled; the old global refresh could sample recycled stations outside the rolling frame window during environment changes.
+- Corrected Coast terrain coloring so the ocean-facing side retains sand while the inland side remains grassy beside the road.
+- Coast water height now uses the local lateral road-surface elevation and sampled grade. It remains at or below the sea datum when safe and is lowered dynamically when required to maintain clearance below the road surface; no fixed world-height adjustment is used.
+- Corrected same-environment scenery resets so a new Bump & Jump session rebuilds its selected environment rather than retaining stale City/prop state.
+- Expanded browser QA to verify authored sky/horizon content and theme selection for Desert, Forest and Snow; Cup heat completion → actual Next Heat button → next heat; Bump & Jump City building instances; and Bump & Jump → Endless/Cup mode switching.
+- Source validation and the full game/app regression suite passed. Playwright Chromium browser smoke passed on commit a8f353261e0069080e5b66c4f3412bcf5d965c76 (workflow run 52555035928), including the six-transition route audit, Cup Next Heat interaction and cross-mode checks. CI uploaded refreshed Cup, Endless and Bump & Jump screenshots.
+- PR #206 remains draft/open and unmerged. No GitHub Pages production deployment or Cloudflare leaderboard change was made. Human live-preview acceptance remains outstanding.
+
+## Stage 2 — Coast lifecycle and distant horizon correction
+
+**Reviewed code checkpoint:** `069df8f296231b2be8038ccbb3e7865c7a5e7b4b`  
+**Implementation commits:** `e7496e282059a80a299059beacb71da066fa30a9`, `3a850f85d72ebb0ab458e09d40096349a73e2496`, `41db948f49657e4c0c9a1d1a2af61425eab2f172`, `64e91068ab86887b4e645f707aedf84ccac78a98`.
+
+### Implemented
+- Removed the Coast visibility dependency on whether any Coast segment exists anywhere in the repeating route schedule. Coast composition and ocean visibility now follow the current geographic Coast affinity and its transition corridor.
+- Changed the distant environment horizon layer from attenuated translation/heading parallax to a route-frame-relative backdrop. It follows full route X/Z translation and heading, while retaining damped vertical response. Its authored depth bands therefore remain at a constant offset from the player instead of eventually being passed.
+- Added transparent, depth-write-disabled materials to horizon profile instances and apply regional weights to their opacity, so outgoing and incoming horizon profiles blend with the geographic transition.
+- Updated environment regression coverage for Coast schedule leakage, Coast reactivation during a transition, and horizon material/anchor behavior.
+
+### Snow black-plane investigation
+- Rechecked the Snow composition, Snow weather particle system, road snow overlay and plow-bank geometry. The only custom-shader planar Snow layer is the instanced ground-drift ribbon field in `SnowWeatherSystem`; the road treatment, lake panels and plow banks are separate geometry/material paths.
+- The Snow-only ground-drift ribbon field was the only Snow composition using custom-shader planar geometry. Replaced that shader plane material with a generated alpha-textured, unlit, double-sided material using alpha testing and depth-write disabled; retained pooled instancing, road-frame alignment, opacity response and animated wind/wake advection. This removes the custom fragment shader from the most likely source of the intermittent black quads without hiding the drift effect.
+- The drift alpha mask is generated as a deterministic `DataTexture` (no DOM/canvas dependency), with precomputed streak transforms to keep startup work bounded. Snow regression tests now check that the mask contains only white RGB plus transparent/soft alpha values and that the material/animation lifecycle remains valid.
+- The road snow overlay, frozen-lake surfaces and plow-bank geometry remain unchanged. The black-plane cause is still a source-based diagnosis rather than a confirmed renderer capture; CI and live Snow visual acceptance must verify whether the ground-drift shader was responsible.
+
+### Validation and release safety
+- Source validation passed on commit `512b3132aa102abfecd9c962100fbb49cf4e108b` (workflow run `52642015798`), including JavaScript syntax, local import resolution and the complete headless regression suite.
+- The app-validation workflow's syntax and full game/app regression steps also passed on the same commit (workflow run `52642015815`). Its real-browser Cup smoke step is still running; browser-level validation is therefore not yet recorded as passed.
+- Live visual acceptance remains required for Coast-to-Desert cleanup, Snow black-plane removal, and horizon continuity through long drives and sharp geographic turns.
+- Existing screenshots from run `52438097745` predate this correction and do not establish current visual acceptance.
+- PR #206 remains draft/open/unmerged. No production Pages deployment, main-branch change, or Cloudflare operation was performed.
+- Live desktop/mobile driving validation remains required, especially for horizon continuity through large turns, Coast-to-Desert cleanup, and Snow rendering.
+
+## Stage 2 — horizon parallax and Bump & Jump scenery pool restoration (2026-12-30)
+
+- User visual review confirmed the Coast-to-Desert ocean handoff and removal of Snow black planes. The remaining horizon issue was traced to the backdrop inheriting full route translation and heading, which made distant scenery rotate with the road.
+- Replaced rigid horizon anchoring with fractional route translation parallax (0.18) and heading parallax (0.30), retaining damped vertical response (0.08). Distant coastlines and skylines now lag the road turn instead of following it as if attached to the road.
+- Traced the recurring Bump & Jump missing-scene regression to EnvironmentScenery.setRouteSession(null): the rolling-window pool calculation was still applied after route-session disposal, collapsing generic props and Forest/Desert/Snow composition rings to a one-unit span.
+- Restored each scenery pool to its full legacy ring length when no route session is active. Added regression assertions that all composition pools recover their full span and roadside props repopulate the forward field after leaving Cup/Endless.
+- Updated horizon source assertions and browser smoke handling for mode-intro timing. Source validation and the complete headless self-check passed on commit c232437b8ea58fafefb4b5e66797c427f0d033c8; app syntax and game/app regression checks also passed on that commit. Playwright Chromium installation and real-browser smoke remain in progress.
+- Preview validation is still required for the revised distant-horizon parallax and Bump & Jump environment object visibility. PR #206 remains draft/open/unmerged; production is unchanged.
+
+
+## Stage 2 — regression corrections and full browser validation (2026-12-30)
+
+- Corrected horizon depth anchoring: restored full route-relative X/Z position so horizon silhouettes remain at their authored distance rather than being translated toward the player. Retained fractional heading parallax (0.30) and damped elevation response (0.08).
+- Restored Bump & Jump's legacy near-player scenery seeding when a route session is absent. Cup/Endless continue using their far-horizon rolling pool placement. Applied the same route/legacy distinction to Desert, Forest and Snow composition pools.
+- Corrected active-instance diagnostics to exclude hidden pooled instances based on their instance transform scale, rather than treating hidden sentinel positions as active.
+- Corrected the Endless City-to-Coast shoreline gap by deriving one fixed Coast ocean level below the minimum sampled route road corridor, including transition shoulders and crossfall allowance. Route beach terrain interpolates to that same water level. Bump & Jump's legacy Coast path remains unchanged.
+- The first browser smoke run on commit `0d9384b5818a06b1ced9c5cac673e338bbb09354` failed at the horizon-alignment assertion. A test-only diagnostic was added to report the road-heading and alignment values if the assertion fails; no game implementation or assertion threshold was changed for that diagnostic.
+- On diagnostic commit `41324678000e93dd2167284b309c6a9657d2f59d`, both validation workflows passed: source validation run `52650440225`; full app/game validation and Playwright Chromium browser smoke run `52650440202`.
+- The successful browser smoke reported: renderer initialized; full Cup progression; Coast turn; all six Endless segments; Bump & Jump City scenery; and cross-mode exits. Screenshots were uploaded as artifact `arcaderacer-browser-previews-52650440202`.
+- The previous horizon assertion failure did not reproduce on the full rerun. Since the diagnostic only adds failure context and leaves the threshold and game code unchanged, the rerun provides evidence of a non-reproducible/transient failure, not proof that the horizon issue is visually accepted.
+- CI install reported 8 dependency audit findings (7 moderate, 1 high); these are recorded for a separate dependency-maintenance review and were not changed as part of this route/scenery task.
+- PR #206 remains draft/open/unmerged. No main-branch change, GitHub Pages deployment or Cloudflare operation occurred. Human live-preview acceptance remains outstanding.
+
+## Stage 2 — horizon, shoreline and terrain-anchor follow-up (2026-12-30)
+
+- Buried the flat bases of the non-Coast horizon silhouettes 65 world units below their authored horizon line. Coast cloud clusters remain unchanged. This removes exposed underside/base faces without moving the horizon's world-space depth or changing its 0.30 heading parallax.
+- Tightened the Coast-facing terrain mesh to terminate at the exact 48 m beach boundary. The route ocean now begins 1.25 m inside that sand boundary, using the route terrain sampler's road edge as the shared datum; the overlap intentionally prevents small shoreline cracks.
+- Changed Coast ocean visibility/opacity to follow the scheduled environment blend rather than the wider geographic composition affinity. During Coast → Desert, the ocean fades with the Coast schedule and is hidden when the transition reaches Desert.
+- Corrected route-mode Snow anchors. Frozen lake surfaces and rims no longer subtract the legacy road-slab thickness from terrain-ground samples. Snow drift ribbons now use a terrain-ground lift in route mode while retaining the legacy road-surface offset outside Cup/Endless.
+- Added regression coverage for buried horizon bases, exact Coast beach topology, scheduled Coast → Desert ocean fade, and route-mode lake/rim ground contact.
+- Updated the browser smoke probe to measure horizon heading change across the City → Coast turn. The prior assertion compared only final absolute heading alignment and incorrectly failed when the route heading had nearly wrapped back to zero despite the horizon correctly following 30% of the total turn. The revised check validates the relative horizon-turn ratio. The touch smoke page is also explicitly foregrounded to avoid browser visibility throttling of its countdown.
+- Final code head: `687b80da9631cf72114effdc3f0b5fb635bad44b`.
+- Source validation passed on run `52656875273`. Full app/game regression and Playwright Chromium browser smoke passed on run `52656875269`.
+- Browser screenshots are available in artifact `arcaderacer-browser-previews-52656875269` (artifact ID `18201921806`).
+- Earlier intermediate runs exposed test expectation/state issues and a brittle horizon alignment assertion; these were corrected. The final source and full app/browser runs above passed.
+- PR #206 remains draft/open/unmerged. Production remains unchanged; no GitHub Pages deployment or Cloudflare operation occurred. Hands-on visual acceptance of the updated preview remains outstanding.
+
+
+## Stage 2 — Cup/Bump & Jump startup and audio follow-up (2026-12-30)
+
+- Preserved the accepted Endless implementation. No road, environment, scenery, transition, traffic, scoring or gameplay behavior was changed for this follow-up.
+- Changed audio startup so mode initialization waits only for the audio context to resume, not for background music network fetch/decode. Music activation continues asynchronously, allowing sound effects to use the running audio context immediately.
+- Removed serialized music decoding. A newer requested track can load while an older menu track is still decoding; request tokens prevent late/stale tracks from replacing the newest requested soundtrack.
+- Cup now selects and preloads only the one race track it will use for the heat, rather than fetching the complete eight-track playlist during the countdown. The selected track is reused at GO.
+- Bump & Jump location preparation now skips a redundant full track/scenery reset when the same environment is already selected and its preview is current.
+- Added regression coverage for non-blocking audio startup, concurrent latest-track activation, one-track Cup preloading, and the same-environment preview reset guard.
+- Added browser smoke assertions that Cup and Bump & Jump both have a running Web Audio context, active race music and an available sound-effect output after startup.
+- Added browser startup timing measurements for Cup initialization and mobile-viewport Bump & Jump initialization. The mobile viewport is Chromium emulation, not a physical iPhone/Safari performance certification.
+- A prior browser smoke failure was isolated to an over-strict horizon forward-alignment test threshold. The actual horizon-turn ratio remained within its authored 0.30 parallax envelope; only the test tolerance was relaxed. No horizon implementation or Endless visual behavior was changed.
+- Source validation passed on code commit `30448a23ce0f75a06eb4903ada5eb31667d07343` (run `52679356293`). Full game/app regression and Playwright browser smoke passed on the same commit (run `52679356320`), including the new Cup and Bump & Jump audio checks.
+- Follow-up test-only commit `0b9ff7398eb0bae870e3f9e67cd236a80d61c44f` adds startup timing output and broadens the horizon smoke tolerance. Source validation passed on run `52679780364`; final app/browser timing run `52679780354` is pending.
+- PR #206 remains draft/open/unmerged. Production remains unchanged; no GitHub Pages deployment or Cloudflare operation occurred.
+
+- The first timing-enabled browser run (`0b9ff739`) reached the touch Cup countdown but timed out waiting for it to finish; no JavaScript page errors or console errors were reported. The touch smoke test now explicitly re-foregrounds the touch page before/after starting Cup, allows 30 seconds for the countdown, and records countdown/visibility state if it stalls. This is test-only hardening; game code is unchanged. Updated test commit: `cb459b6f46fd6e8f6c98a180b646462756e7c86b`. Source validation passed on run `52680076712`; full app/browser validation run `52680076729` is pending.

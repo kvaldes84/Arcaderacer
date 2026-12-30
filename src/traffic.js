@@ -117,45 +117,6 @@ export class Traffic {
     car.model.visible = true;
   }
 
-  resolveTrafficContacts() {
-    for (let i = 0; i < this.cars.length; i++) {
-      const a = this.cars[i];
-      for (let j = i + 1; j < this.cars.length; j++) {
-        const b = this.cars[j];
-        const previousGap = a.prevZ - b.prevZ;
-        const currentGap = a.z - b.z;
-        const longitudinalRange = intervalWithin(
-          previousGap, currentGap, vehicleHalfLength(a) + vehicleHalfLength(b)
-        );
-        if (!longitudinalRange) continue;
-        const [low, high] = longitudinalRange;
-        const priorSide = a.prevLane - b.prevLane;
-        const currentSide = a.lane - b.lane;
-        const sideDelta = currentSide - priorSide;
-        const fraction = Math.abs(sideDelta) < 1e-9
-          ? (low + high) * 0.5
-          : clamp(-priorSide / sideDelta, low, high);
-        const side = priorSide + sideDelta * fraction;
-        if (Math.abs(side) >= vehicleHalfWidth(a) + vehicleHalfWidth(b)) continue;
-
-        const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
-        const lastContact = this.contactAt.get(key) ?? -Infinity;
-        if ((this.clock || 0) - lastContact < CONFIG.NPC.racerContactCooldown) continue;
-        this.contactAt.set(key, this.clock || 0);
-        a.physics.collide();
-        b.physics.collide();
-        const direction = Math.sign(side) || (a.id < b.id ? 1 : -1);
-        a.physics.addLateralNudge(direction * CONFIG.NPC.racerContactNudge);
-        b.physics.addLateralNudge(-direction * CONFIG.NPC.racerContactNudge);
-        for (const car of [a, b]) {
-          car.speed = car.physics.speed;
-          car.lane = car.physics.lateral;
-          car.lateral = car.lane;
-          car.lastContactAt = this.clock || 0;
-        }
-      }
-    }
-  }
 
   update(dt, distance, lateral, onCollision, playerPhysics, previousDistance = distance, previousLateral = lateral) {
     this.clock = (this.clock || 0) + dt;
@@ -189,7 +150,6 @@ export class Traffic {
       car.distance = car.z;
     }
 
-    this.resolveTrafficContacts();
 
     for (const car of this.cars) {
       const previousGap = car.prevZ - previousDistance;

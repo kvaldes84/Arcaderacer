@@ -1,4 +1,5 @@
 import { deriveWorldSeed } from './WorldSeed.js';
+import { sampleFractalNoise2D } from './DeterministicNoise2D.js';
 import { validateWorldBounds } from './WorldCoordinates.js';
 import { WORLD_GEOLOGY_IDS, WORLD_REGION_IDS } from './WorldSchema.js';
 
@@ -8,34 +9,6 @@ const smoothstep = value => {
   return t * t * (3 - 2 * t);
 };
 const lerp = (a, b, t) => a + (b - a) * t;
-
-function latticeHash(x, z, seed) {
-  let value = seed ^ Math.imul(x | 0, 0x9e3779b1) ^ Math.imul(z | 0, 0x85ebca77);
-  value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
-  value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
-  return ((value ^ (value >>> 16)) >>> 0) / 4294967295;
-}
-
-function valueNoise2D(x, z, seed) {
-  const x0 = Math.floor(x), z0 = Math.floor(z);
-  const tx = smoothstep(x - x0), tz = smoothstep(z - z0);
-  const a = latticeHash(x0, z0, seed);
-  const b = latticeHash(x0 + 1, z0, seed);
-  const c = latticeHash(x0, z0 + 1, seed);
-  const d = latticeHash(x0 + 1, z0 + 1, seed);
-  return lerp(lerp(a, b, tx), lerp(c, d, tx), tz);
-}
-
-function fractalNoise(u, v, seed, octaves = 4) {
-  let amplitude = 0.55, frequency = 1, total = 0, weight = 0;
-  for (let i = 0; i < octaves; i++) {
-    total += valueNoise2D(u * frequency, v * frequency, seed + i * 0x1f123bb5) * amplitude;
-    weight += amplitude;
-    amplitude *= 0.5;
-    frequency *= 2.03;
-  }
-  return weight > 0 ? total / weight : 0.5;
-}
 
 function distanceToSegment(x, z, a, b) {
   const dx = b.x - a.x, dz = b.z - a.z;
@@ -110,8 +83,8 @@ export class WorldFieldSampler {
     const mountainInfluence = 1 - smoothstep(ridgeDistance / (this.bounds.width * 0.155));
     const cityInfluence = ellipseWeight(x, z, this.regionMap.city.footprint);
     const desertInfluence = ellipseWeight(x, z, this.regionMap.desert.footprint);
-    const broad = fractalNoise(u * 3.4, v * 3.4, this.noiseSeeds.elevation, 4);
-    const detail = fractalNoise(u * 18, v * 18, this.noiseSeeds.detail, 3);
+    const broad = sampleFractalNoise2D(u * 3.4, v * 3.4, this.noiseSeeds.elevation, 4);
+    const detail = sampleFractalNoise2D(u * 18, v * 18, this.noiseSeeds.detail, 3);
     const lowland = 12 + broad * 72 + (detail - 0.5) * 18;
     const aridRelief = desertInfluence * (24 + broad * 55);
     const snowPeakInfluence = ellipseWeight(x, z, this.regionMap.snow.footprint);
@@ -140,7 +113,7 @@ export class WorldFieldSampler {
     const snowFootprint = ellipseWeight(x, z, this.regionMap.snow.footprint);
     const coastFootprint = ellipseWeight(x, z, this.regionMap.coast.footprint);
     const elevation = this.sampleElevation(x, z);
-    const climateNoise = fractalNoise(u * 5.5, v * 5.5, this.noiseSeeds.climate, 3) - 0.5;
+    const climateNoise = sampleFractalNoise2D(u * 5.5, v * 5.5, this.noiseSeeds.climate, 3) - 0.5;
     const temperatureC = 18 - 12 * v - elevation * 0.0065 + climateNoise * 2.4;
     let riverDistance = Infinity;
     for (const river of this.world.rivers) {
@@ -161,7 +134,7 @@ export class WorldFieldSampler {
     const dx = (this.sampleElevation(x + slopeStep, z) - this.sampleElevation(x - slopeStep, z)) / (2 * slopeStep);
     const dz = (this.sampleElevation(x, z + slopeStep) - this.sampleElevation(x, z - slopeStep)) / (2 * slopeStep);
     const slope = Math.hypot(dx, dz);
-    const terrainNoise = fractalNoise(u * 22, v * 22, this.noiseSeeds.geology, 3);
+    const terrainNoise = sampleFractalNoise2D(u * 22, v * 22, this.noiseSeeds.geology, 3);
     const terrainRoughness = clamp(Math.abs(terrainNoise - 0.5) * 3 + mountainInfluence * 0.18);
     const windExposure = clamp(0.12 + mountainInfluence * 0.55 + coastInfluence * 0.24 + slope * 0.22);
     const waterDistance = Math.min(coastDistance, riverDistance);

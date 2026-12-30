@@ -133,48 +133,48 @@ const FLAKE_FRAGMENT_SHADER = [
   '}'
 ].join('\n');
 
-const GROUND_VERTEX_SHADER = [
-  'varying vec2 vUv;',
-  'void main() {',
-  '  vUv = uv;',
-  '  vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);',
-  '  gl_Position = projectionMatrix * mvPosition;',
-  '}'
-].join('\n');
-
-const GROUND_FRAGMENT_SHADER = [
-  'uniform float uTime;',
-  'uniform float uOpacity;',
-  'uniform float uTransitionOpacity;',
-  'uniform float uGust;',
-  'varying vec2 vUv;',
-  'float hash21(vec2 p) {',
-  '  p = fract(p * vec2(123.34, 456.21));',
-  '  p += dot(p, p + 45.32);',
-  '  return fract(p.x * p.y);',
-  '}',
-  'float noise2(vec2 p) {',
-  '  vec2 i = floor(p);',
-  '  vec2 f = fract(p);',
-  '  f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),',
-  '    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);',
-  '}',
-  'void main() {',
-  '  vec2 flowUv = vUv * vec2(9.0, 5.0) + vec2(-uTime * (0.18 + uGust * 0.24), uTime * 0.035);',
-  '  float broad = noise2(flowUv);',
-  '  float fine = noise2(flowUv * 2.7 + 13.4);',
-  '  float across = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));',
-  '  float along = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));',
-  '  float breakup = smoothstep(0.24, 0.68, broad * 0.72 + fine * 0.28);',
-  '  float wisps = smoothstep(0.38, 0.78, noise2(flowUv * vec2(0.65, 1.9) + 4.1));',
-  '  float alpha = across * along * breakup * (0.42 + wisps * 0.58) * uOpacity * uTransitionOpacity;',
-  '  if (alpha < 0.008) discard;',
-  '  gl_FragColor = vec4(vec3(0.84, 0.91, 0.96), alpha);',
-  '  #include <tonemapping_fragment>',
-  '  #include <colorspace_fragment>',
-  '}'
-].join('\n');
+function makeGroundDriftTexture() {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const streaks = Array.from({ length: 13 }, (_, index) => ({
+    x: 16 + ((index * 73) % 224),
+    y: 12 + ((index * 47) % 232),
+    width: 18 + ((index * 29) % 74),
+    height: 5 + ((index * 11) % 13),
+    angle: ((index * 17) % 31 - 15) * Math.PI / 180
+  })).map(streak => ({
+    ...streak,
+    cosine: Math.cos(streak.angle),
+    sine: Math.sin(streak.angle)
+  }));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let alpha = 0;
+      for (const streak of streaks) {
+        const dx = x - streak.x;
+        const dy = y - streak.y;
+        const localX = dx * streak.cosine + dy * streak.sine;
+        const localY = -dx * streak.sine + dy * streak.cosine;
+        const radius = Math.hypot(localX / streak.width, localY / streak.height);
+        alpha = Math.max(alpha, clamp((1 - radius) * 2.8, 0, 1) * .72);
+      }
+      const offset = (y * size + x) * 4;
+      data[offset] = 255;
+      data[offset + 1] = 255;
+      data[offset + 2] = 255;
+      data[offset + 3] = Math.round(alpha * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 /**
  * Snow-only weather presentation. Particle fields are bounded and reusable;
@@ -188,6 +188,7 @@ export class SnowWeatherSystem {
     this.parent = parent;
     this.getRoadPoint = getRoadPoint;
     this.getWindExposure = getWindExposure;
+    this.routeSessionActive = false;
     this.group = new THREE.Group();
     this.group.name = 'snow-gust-weather';
     parent.add(this.group);
@@ -217,22 +218,21 @@ export class SnowWeatherSystem {
     this.direction = 1;
     this.gust = 0;
     this.strength = 0;
+    this.windSpeed = 0;
     this.activeGroundCount = GROUND_DRIFT_COUNT;
     this.activeFlakeCount = FLAKE_COUNT;
 
     this.groundGeometry = new THREE.PlaneGeometry(1, 1);
-    this.groundMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uOpacity: { value: .18 },
-        uTransitionOpacity: { value: 1 },
-        uGust: { value: .25 }
-      },
-      vertexShader: GROUND_VERTEX_SHADER,
-      fragmentShader: GROUND_FRAGMENT_SHADER,
+    this.groundTexture = makeGroundDriftTexture();
+    this.groundMaterial = new THREE.MeshBasicMaterial({
+      color: 0xdceaf2,
+      map: this.groundTexture,
       transparent: true,
+      opacity: .18,
+      alphaTest: .025,
       depthWrite: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      toneMapped: false
     });
     this.groundMesh = new THREE.InstancedMesh(this.groundGeometry, this.groundMaterial, GROUND_DRIFT_COUNT);
     this.groundMesh.name = 'snow-ground-drift-ribbons';
@@ -387,7 +387,7 @@ export class SnowWeatherSystem {
     this.update(distance, 0, motion);
   }
 
-  update(distance, deltaSeconds = 1 / 60, motion = null) {
+  update(distance, deltaSeconds = 1 / 60, motion = null, climateWeight = 1, regionalWindExposure = null) {
     const delta = THREE.MathUtils.clamp(Number.isFinite(deltaSeconds) ? deltaSeconds : 0, 0, .05);
     if (distance < this.previousDistance) this.reset(distance, motion);
     const distanceDelta = Math.max(0, distance - this.previousDistance);
@@ -395,16 +395,20 @@ export class SnowWeatherSystem {
     this.distance = distance;
     this.time += delta;
 
-    const exposure = THREE.MathUtils.clamp(this.getWindExposure(distance) ?? .5, .15, 1);
+    const weatherWeight = THREE.MathUtils.clamp(Number.isFinite(climateWeight) ? climateWeight : 1, 0, 1);
+    const exposureSource = Number.isFinite(regionalWindExposure)
+      ? regionalWindExposure : this.getWindExposure(distance) ?? .5;
+    const exposure = THREE.MathUtils.clamp(exposureSource, .15, 1);
     const cycle = Math.floor(Math.max(0, distance - this.origin) / PROFILE_CYCLE);
     this.direction = hash(cycle * 104729 + 0x71a5) < .5 ? -1 : 1;
     const primary = Math.max(0, Math.sin(this.time * .58 + distance * .00125 + .9));
     const secondary = Math.max(0, Math.sin(this.time * .31 + distance * .00057 + 2.1));
     const gust = .16 + .84 * Math.pow(primary, 2.6) * (.78 + .22 * secondary);
     this.gust = gust;
-    const strength = exposure * gust;
+    const strength = exposure * gust * weatherWeight;
     this.strength = strength;
-    const windSpeed = 2.2 + 13.5 * strength;
+    const windSpeed = weatherWeight <= 0.001 ? 0 : (2.2 + 13.5 * exposure * gust) * weatherWeight;
+    this.windSpeed = windSpeed;
     const forwardSpeed = Number.isFinite(motion?.speed)
       ? Math.max(0, motion.speed)
       : (delta > 1e-5 ? distanceDelta / delta : 0);
@@ -419,8 +423,8 @@ export class SnowWeatherSystem {
     const qualityDensity = motion?.qualityMode === 'LOW' ? .68
       : motion?.qualityMode === 'HIGH' ? 1
       : clamp(.5 + renderScale * .5, .65, 1);
-    const nextGroundCount = Math.max(16, Math.round(GROUND_DRIFT_COUNT * qualityDensity));
-    const nextFlakeCount = Math.max(90, Math.round(FLAKE_COUNT * qualityDensity));
+    const nextGroundCount = Math.round(GROUND_DRIFT_COUNT * qualityDensity * weatherWeight);
+    const nextFlakeCount = Math.round(FLAKE_COUNT * qualityDensity * weatherWeight);
     if (nextGroundCount > this.activeGroundCount) {
       for (let i = this.activeGroundCount; i < nextGroundCount; i++) {
         this.respawnGround(this.groundStates[i], distance);
@@ -468,7 +472,8 @@ export class SnowWeatherSystem {
       }
       const z = distance + particle.zOffset;
       const point = this.sampleRoadPoint(z, particle.lateral, this.pointScratch);
-      const lift = SNOW_DRIFT_SURFACE_TOP_OFFSET + .055 + strength * .16;
+      const surfaceTopOffset = this.routeSessionActive ? .018 : SNOW_DRIFT_SURFACE_TOP_OFFSET;
+      const lift = surfaceTopOffset + .055 + strength * .16;
       this.dummy.position.set(
         point.x + point.upX * lift,
         point.y + point.upY * lift,
@@ -485,9 +490,9 @@ export class SnowWeatherSystem {
       this.groundMesh.setMatrixAt(particle.index, this.dummy.matrix);
     }
     this.groundMesh.instanceMatrix.needsUpdate = true;
-    this.groundMaterial.uniforms.uTime.value = this.time;
-    this.groundMaterial.uniforms.uOpacity.value = .12 + strength * .24;
-    this.groundMaterial.uniforms.uGust.value = clamp(strength + wakeStrength, 0, 1);
+    this.groundMaterial.opacity = .12 + strength * .24 + wakeStrength * .12;
+    this.groundTexture.offset.x = (this.time * (.012 + strength * .025 + wakeStrength * .08)) % 1;
+    this.groundTexture.offset.y = (this.time * .004) % 1;
 
     const relativeSpeed = Math.max(this.relativeVelocity.length(), forwardSpeed);
     for (let flakeIndex = 0; flakeIndex < this.activeFlakeCount; flakeIndex++) {
@@ -552,6 +557,7 @@ export class SnowWeatherSystem {
     this.groundMesh.dispose();
     this.groundGeometry.dispose();
     this.groundMaterial.dispose();
+    this.groundTexture.dispose();
     this.flakeMesh.dispose();
     this.flakeGeometry.dispose();
     this.flakeMaterial.dispose();

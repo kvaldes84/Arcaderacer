@@ -18,6 +18,7 @@ export class RoadFrameSampler {
     this.loopLength = loopLength;
     this.frameTable = null;
     this.version = 0;
+    this.geometryVersion = 0;
     this.center = { x: 0, y: 0, z: 0, bankRadians: 0 };
     this.before = { x: 0, y: 0, z: 0, bankRadians: 0 };
     this.after = { x: 0, y: 0, z: 0, bankRadians: 0 };
@@ -34,14 +35,16 @@ export class RoadFrameSampler {
     if (frameTable) this.setFrameTable(frameTable);
   }
 
-  setFrameTable(frameTable = null) {
+  setFrameTable(frameTable = null, { preserveGeometry = false } = {}) {
     if (frameTable !== null && typeof frameTable.sample !== 'function') {
       throw new TypeError('RoadFrameSampler frameTable must expose sample(distance, out).');
     }
     if (frameTable === this.frameTable) return this;
+    const canPreserveGeometry = preserveGeometry && this.frameTable !== null && frameTable !== null;
     this.frameTable = frameTable;
     this.loopLength = frameTable?.loopLength ?? null;
     this.version = (this.version + 1) >>> 0;
+    if (!canPreserveGeometry) this.geometryVersion = (this.geometryVersion + 1) >>> 0;
     return this;
   }
 
@@ -55,6 +58,7 @@ export class RoadFrameSampler {
     if (this.loopLength !== loopLength) {
       this.loopLength = loopLength;
       this.version = (this.version + 1) >>> 0;
+      this.geometryVersion = (this.geometryVersion + 1) >>> 0;
     }
     return this;
   }

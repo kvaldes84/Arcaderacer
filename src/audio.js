@@ -1,3 +1,14 @@
+export const RACE_MUSIC_FILES = Object.freeze([
+  '80s Inspiration.mp3',
+  '80s Vice.mp3',
+  'Cyber Jump.mp3',
+  'Lady of the 80s.mp3',
+  'Night Synth.mp3',
+  'Outrun.mp3',
+  'Race music 2.mp3',
+  'Race music.mp3'
+]);
+
 export class AudioEngine {
   constructor() {
     this.context = null;
@@ -10,6 +21,7 @@ export class AudioEngine {
     this.musicBuffers = new Map();
     this.musicRequestToken = 0;
     this.pendingMusic = null;
+    this.musicActivationPromise = null;
     this.currentTrack = null;
     this.masterVolume = 0.24;
     this.paused = false;
@@ -17,30 +29,31 @@ export class AudioEngine {
   }
 
   async start() {
-    if (this.context) {
-      if (this.context.state === 'suspended') await this.context.resume();
-      this.activatePendingMusic();
-      return;
+    if (!this.context) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      this.context = new AudioContextClass();
+      this.master = this.context.createGain();
+      this.master.gain.value = this.muted ? 0 : this.masterVolume * (this.paused ? 0.5 : 1);
+      this.master.connect(this.context.destination);
+      this.osc = this.context.createOscillator();
+      this.osc.type = 'sawtooth';
+      this.gain = this.context.createGain();
+      this.gain.gain.value = 0.001;
+      this.filter = this.context.createBiquadFilter();
+      this.filter.type = 'lowpass';
+      this.filter.frequency.value = 650;
+      this.osc.connect(this.filter);
+      this.filter.connect(this.gain);
+      this.gain.connect(this.master);
+      this.osc.start();
     }
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    this.context = new AudioContextClass();
-    this.master = this.context.createGain();
-    this.master.gain.value = this.muted ? 0 : this.masterVolume * (this.paused ? 0.5 : 1);
-    this.master.connect(this.context.destination);
-    this.osc = this.context.createOscillator();
-    this.osc.type = 'sawtooth';
-    this.gain = this.context.createGain();
-    this.gain.gain.value = 0.001;
-    const filter = this.context.createBiquadFilter();
-    this.filter = filter;
-    filter.type = 'lowpass';
-    filter.frequency.value = 650;
-    this.osc.connect(filter);
-    filter.connect(this.gain);
-    this.gain.connect(this.master);
-    this.osc.start();
-    this.activatePendingMusic();
+    if (this.context.state === 'suspended') await this.context.resume();
+
+    // Audio readiness must not hold up gameplay initialization. Buffer fetch and
+    // decoding continue asynchronously after the user gesture has unlocked audio.
+    void this.activatePendingMusic().catch(error =>
+      console.warn('Pending music activation failed:', error));
   }
 
   engine(speed, lockedInBonusPP = 0) {
@@ -52,9 +65,8 @@ export class AudioEngine {
     if (this.filter) this.filter.frequency.setTargetAtTime(650 + intensity * 260, now, 0.12);
   }
 
-  // Background music uses the three supplied MP3 assets. The menu and race
-  // tracks share one playback path so transitions, pause volume and cleanup
-  // remain consistent across every mode.
+  // Menu music is kept separate from the complete eligible race playlist.
+  // The playlist is explicit so unrelated audio assets are never selected.
   startMusic() {
     return this.startRaceMusic();
   }
@@ -64,26 +76,27 @@ export class AudioEngine {
   }
 
   startRaceMusic() {
-    const index = Math.floor(Math.random() * 2);
-    const files = ['Race music.mp3', 'Race music 2.mp3'];
-    return this.requestMusic('race-' + (index + 1),
-      new URL('../assets/audio/' + files[index], import.meta.url));
+    const prepared = this.preparedRaceTrack;
+    this.preparedRaceTrack = null;
+    const index = prepared?.index ?? Math.floor(Math.random() * RACE_MUSIC_FILES.length);
+    const name = RACE_MUSIC_FILES[index];
+    return this.requestMusic('race-' + index,
+      new URL('../assets/audio/' + name, import.meta.url));
   }
 
   preloadRaceMusic() {
-    // Fetch both compressed files during the Cup countdown so the selected
-    // song is ready at GO, without decoding and retaining both large MP3s.
-    const files = ['Race music.mp3', 'Race music 2.mp3'];
-    return Promise.all(files.map(async name => {
-      try {
-        const url = new URL('../assets/audio/' + name, import.meta.url);
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Music asset could not be fetched: ' + name);
-        await response.arrayBuffer();
-      } catch (error) {
-        console.warn('Race music preload failed for ' + name + ':', error);
-      }
-    }));
+    // Select and decode only the one track this heat will use. Fetching the
+    // entire playlist competes with road/scenery work on bandwidth-constrained
+    // mobile devices and needlessly retains no useful decoded audio.
+    const index = Math.floor(Math.random() * RACE_MUSIC_FILES.length);
+    const name = RACE_MUSIC_FILES[index];
+    const url = new URL('../assets/audio/' + name, import.meta.url);
+    this.preparedRaceTrack = { index, url };
+    return this.loadMusicBuffer(url).catch(error => {
+      console.warn('Selected race music preload failed for ' + name + ':', error);
+      if (this.preparedRaceTrack?.index === index) this.preparedRaceTrack = null;
+      return null;
+    });
   }
 
   requestMusic(key, url) {
@@ -113,6 +126,19 @@ export class AudioEngine {
     const pending = this.pendingMusic;
     if (!pending || !this.context) return;
     this.pendingMusic = null;
+
+    // New requests may decode while an older track is still loading. Request
+    // tokens prevent stale completions from taking over the active soundtrack.
+    const activation = this.activatePendingMusicRequest(pending);
+    this.musicActivationPromise = activation;
+    try {
+      await activation;
+    } finally {
+      if (this.musicActivationPromise === activation) this.musicActivationPromise = null;
+    }
+  }
+
+  async activatePendingMusicRequest(pending) {
     try {
       const buffer = await this.loadMusicBuffer(pending.url);
       if (pending.token !== this.musicRequestToken || !this.context) return;

@@ -69,6 +69,349 @@ async function boot() {
   const hud = new HUD();
   const input = new Input();
   const game = new Game(renderer, hud, input);
+  // A deliberately gated integration hook lets Playwright exercise the real
+  // Cup result -> Next Heat -> new route-session lifecycle without simulating
+  // NPC gameplay or exposing test controls in normal play.
+  if (new URLSearchParams(location.search).get('qa') === '1') {
+    let qaRouteSession = null;
+    let qaRouteStation = 0;
+    const advanceRouteWindowTo = station => {
+      const session = game.routeSession;
+      if (!session || !Number.isFinite(station) || station < 0) {
+        throw new Error('Route QA probe requires an active route and non-negative station.');
+      }
+      if (session !== qaRouteSession) {
+        qaRouteSession = session;
+        qaRouteStation = 0;
+      }
+      if (station < qaRouteStation) {
+        throw new Error('Route QA probes must advance in ascending station order.');
+      }
+      const stepMeters = Math.max(100, Math.min(300, session.config.activeBehindMeters / 2));
+      let guard = 0;
+      while (qaRouteStation < station && guard++ < 1000) {
+        const nextStation = Math.min(station, qaRouteStation + stepMeters);
+        game.advanceRouteWindow(nextStation);
+        // Advance the actual track lifecycle too, so scenery pools recycle
+        // before a theme change realigns them to the next frame window.
+        game.track.update(nextStation);
+        qaRouteStation = nextStation;
+      }
+      game.advanceRouteWindow(station);
+      const targetEnd = station + session.config.activeAheadMeters;
+      if (session.frameTable.endStation < targetEnd) {
+        throw new Error('Route QA probe could not advance the frame window to its target station.');
+      }
+    };
+    window.__arcaderacerTest = {
+      beginRouteAudit() {
+        if (!game.routeSession) throw new Error('Route audit requires an active route session.');
+        // Freeze the simulation clock while QA advances the real track and
+        // scenery lifecycle in controlled, forward-only steps.
+        game.mode = 'paused';
+        qaRouteSession = game.routeSession;
+        qaRouteStation = Math.max(0, game.track.distance || 0);
+      },
+      completeCupHeat() {
+        if (game.activeMode !== 'ELIMINATION_CUP' || !game.cup) {
+          throw new Error('Cup integration hook requires an active Cup.');
+        }
+        const result = {
+          heat: game.heatNumber,
+          winnerId: 'player',
+          order: [...game.cup.racers]
+            .sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer))
+            .map((racer, index) => ({
+              id: racer.id, name: racer.name, place: index + 1,
+              cause: index === 0 ? 'WIN' : 'OUT', marker: 1
+            }))
+        };
+        game.recordHeatResult(result);
+        game.showWin();
+      },
+      getAudioState() {
+        return {
+          contextState: game.audio.context?.state ?? null,
+          musicActive: game.audio.musicActive,
+          currentTrackKey: game.audio.currentTrack?.key ?? null,
+          muted: game.audio.muted
+        };
+      },
+      triggerSoundEffect() {
+        game.audio.ui();
+        return {
+          contextState: game.audio.context?.state ?? null,
+          masterAvailable: !!game.audio.master
+        };
+      },
+      getCupState() {
+        return {
+          mode: game.mode,
+          heat: game.heatNumber,
+          environmentId: game.routeSession?.config?.environmentSchedule?.[0]?.environmentId ?? null
+        };
+      },
+      getRouteSchedule() {
+        return game.routeSession?.config?.environmentSchedule?.map(entry => ({
+          startStation: entry.startStation,
+          endStation: entry.endStation,
+          environmentId: entry.environmentId,
+          experienceProfileId: entry.experienceProfileId ?? null
+        })) ?? [];
+      },
+      async runBumpJumpModeSwitchCheck() {
+        const environmentStates = [];
+        for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
+          game.returnToTitle();
+          game.setSelectedEnvironment(environmentIndex);
+          await game.start('BUMP_JUMP');
+          const scenery = game.track.environmentScenery;
+          const environment = scenery.environments[environmentIndex];
+          const countActiveInstances = group => {
+            let active = 0;
+            group.traverse(object => {
+              if (!object.isInstancedMesh || !object.visible) return;
+              const matrices = object.instanceMatrix.array;
+              for (let index = 0; index < object.count; index++) {
+                const offset = index * 16;
+                // Pooled instances use a tiny scale and a far-below-world Y
+                // sentinel when hidden. Counting translation magnitude alone
+                // falsely reports those hidden slots as loaded scenery.
+                const scaleX = Math.hypot(matrices[offset], matrices[offset + 1], matrices[offset + 2]);
+                const scaleY = Math.hypot(matrices[offset + 4], matrices[offset + 5], matrices[offset + 6]);
+                const scaleZ = Math.hypot(matrices[offset + 8], matrices[offset + 9], matrices[offset + 10]);
+                if (matrices[offset + 13] > -5000 &&
+                    Math.max(scaleX, scaleY, scaleZ) > 0.01) active++;
+              }
+            });
+            return active;
+          };
+          const composition = [
+            scenery.coastline.group,
+            scenery.desertComposition.group,
+            scenery.forestComposition.group,
+            environment.group,
+            scenery.snowComposition.group
+          ][environmentIndex];
+          environmentStates.push({
+            environmentIndex,
+            groupVisible: composition.visible,
+            activeInstances: countActiveInstances(composition),
+            coastSurfaces: environmentIndex === 0
+              ? Number(scenery.coastline.beach.geometry.getAttribute('position').count > 0) +
+                Number(scenery.coastline.ocean.geometry.getAttribute('position').count > 0) : 0,
+            cityBuildingInstances: environmentIndex === 3
+              ? environment.cityBlocks.familyMeshes.reduce((sum, family) => sum + family.mesh.count, 0) : 0,
+            buildingFamiliesVisible: environmentIndex === 3
+              ? environment.cityBlocks.familyMeshes.every(family => family.mesh.visible) : null
+          });
+        }
+        const cityState = {
+          ...environmentStates[3],
+          buildingInstances: environmentStates[3].cityBuildingInstances
+        };
+        game.endBumpJump('CRASH');
+        game.returnToTitle();
+        await game.start('ENDLESS');
+        const endlessState = {
+          activeMode: game.activeMode,
+          mode: game.mode,
+          routeSessionActive: !!game.routeSession,
+          frameTableActive: !!game.routeSession?.frameTable
+        };
+        game.returnToTitle();
+        await game.start('ELIMINATION_CUP');
+        const cupState = {
+          activeMode: game.activeMode,
+          mode: game.mode,
+          heat: game.heatNumber,
+          routeSessionActive: !!game.routeSession,
+          frameTableActive: !!game.routeSession?.frameTable
+        };
+        return { environmentStates, cityState, endlessState, cupState };
+      },
+      probeEnvironmentAt(station) {
+        if (!game.routeSession || !Number.isFinite(station)) {
+          throw new Error('Environment probe requires an active route and finite station.');
+        }
+        advanceRouteWindowTo(station);
+        game.track.update(station);
+        const environmentId = game.routeSession.getEnvironmentIdAt(station);
+        const index = { coast: 0, desert: 1, forest: 2, city: 3, snow: 4 }[environmentId];
+        const scenery = game.track.environmentScenery;
+        const region = game.routeSession.getGeographicRegionAt(station, {});
+        let coastWaterClearance = null;
+        let coastOceanWidth = null;
+        let coastOceanAheadMeters = null;
+        if (environmentId === 'coast') {
+          const anchor = scenery.coastline.worldAnchor;
+          const positions = scenery.coastline.ocean.geometry.getAttribute('position');
+          let minOceanLateral = Infinity;
+          let maxOceanLateral = -Infinity;
+          let maxOceanStation = -Infinity;
+          for (let vertex = 0; vertex < positions.count; vertex++) {
+            const x = positions.getX(vertex), z = positions.getZ(vertex);
+            const lateral = (x - anchor.x) * anchor.lateralX +
+              (z - anchor.z) * anchor.lateralZ;
+            const along = (x - anchor.x) * anchor.tangentX +
+              (z - anchor.z) * anchor.tangentZ;
+            minOceanLateral = Math.min(minOceanLateral, lateral);
+            maxOceanLateral = Math.max(maxOceanLateral, lateral);
+            maxOceanStation = Math.max(maxOceanStation, anchor.station + along);
+          }
+          coastOceanWidth = maxOceanLateral - minOceanLateral;
+          coastOceanAheadMeters = maxOceanStation - station;
+          const profile = game.routeSession.config.crossSectionProfile;
+          const coastEntry = game.routeSession.config.environmentSchedule.find(
+            entry => entry.environmentId === 'coast'
+          );
+          const cycleOffset = game.routeSession.config.repeatEnvironmentSchedule
+            ? anchor.cycleIndex * game.routeSession.config.cycleLength : 0;
+          const coastStart = Math.max(0, cycleOffset + coastEntry.startStation -
+            game.routeSession.config.transitionDistance);
+          const coastEnd = cycleOffset + coastEntry.endStation +
+            game.routeSession.config.transitionDistance;
+          let minWaterStation = Infinity;
+          let maxWaterStation = -Infinity;
+          let maxWaterY = -Infinity;
+          for (let vertex = 0; vertex < positions.count; vertex++) {
+            const x = positions.getX(vertex), y = positions.getY(vertex), z = positions.getZ(vertex);
+            const along = (x - anchor.x) * anchor.tangentX + (z - anchor.z) * anchor.tangentZ;
+            const waterStation = anchor.station + along;
+            if (waterStation < coastStart || waterStation > coastEnd) continue;
+            minWaterStation = Math.min(minWaterStation, waterStation);
+            maxWaterStation = Math.max(maxWaterStation, waterStation);
+            maxWaterY = Math.max(maxWaterY, y);
+          }
+          let minRoadBottomY = Infinity;
+          const sampleStep = Math.max(4, game.routeSession.config.sampleStepMeters);
+          // Only compare water against the road span that is both visible and
+          // represented by the active frame table. The recycled ocean mesh can
+          // extend well beyond the current route window in either direction.
+          const visibleRoadStart = Math.max(
+            0, minWaterStation, station - CONFIG.ROAD.FOG_FAR,
+            game.routeSession.frameTable.startStation
+          );
+          const visibleRoadEnd = Math.min(
+            maxWaterStation, station + CONFIG.ROAD.FOG_FAR,
+            game.routeSession.frameTable.endStation
+          );
+          for (let sampleStation = visibleRoadStart;
+            sampleStation <= visibleRoadEnd; sampleStation += sampleStep) {
+            const edge = game.routeSession.sampleRoadSurface(
+              sampleStation, -profile.roadWidth / 2, {}
+            );
+            const roadBottomY = edge.y - edge.upY * profile.surfaceThickness / 2;
+            minRoadBottomY = Math.min(minRoadBottomY, roadBottomY);
+          }
+          coastWaterClearance = Number.isFinite(minRoadBottomY) && Number.isFinite(maxWaterY)
+            ? minRoadBottomY - maxWaterY : Number.NEGATIVE_INFINITY;
+        }
+        return {
+          environmentId,
+          affinity: region.compositionAffinity?.[environmentId] ?? 0,
+          coastWaterClearance,
+          coastOceanWidth,
+          coastOceanAheadMeters,
+          coastOceanVisibilityHorizon: CONFIG.ROAD.FOG_FAR,
+          horizonVisible: scenery.horizonProfiles[index]?.visible ?? false,
+          horizonChildCount: scenery.horizonProfiles[index]?.children?.length ?? 0,
+          themeIndex: game.track.theme,
+          terrainVisible: game.track.segments.some(segment => segment.terrain?.visible),
+          compositionVisible: environmentId === 'desert'
+            ? scenery.desertComposition.group.visible
+            : environmentId === 'forest'
+              ? scenery.forestComposition.group.visible
+              : environmentId === 'snow'
+                ? scenery.snowComposition.group.visible
+                : environmentId === 'city'
+                  ? scenery.environments[3].cityBlocks.familyMeshes.some(family => family.mesh.visible)
+                  : scenery.coastline.ocean.visible
+        };
+      },
+      probeRoadSeams(station) {
+        if (!game.routeSession || !Number.isFinite(station)) {
+          throw new Error('Road seam probe requires an active route and finite station.');
+        }
+        advanceRouteWindowTo(station);
+        game.track.update(station);
+        const segments = [...game.track.segments].sort((a, b) => a.start - b.start);
+        const gaps = [];
+        const expectedSegmentLength = segments.length > 1
+          ? segments[1].start - segments[0].start : 0;
+        const worldVertex = (mesh, positions, index) => {
+          mesh.updateWorldMatrix(true, false);
+          const x = positions.getX(index), y = positions.getY(index), z = positions.getZ(index);
+          const e = mesh.matrixWorld.elements;
+          return {
+            x: e[0] * x + e[4] * y + e[8] * z + e[12],
+            y: e[1] * x + e[5] * y + e[9] * z + e[13],
+            z: e[2] * x + e[6] * y + e[10] * z + e[14]
+          };
+        };
+        for (let index = 0; index < segments.length - 1; index++) {
+          const current = segments[index];
+          const next = segments[index + 1];
+          const gap = next.start - (current.start + expectedSegmentLength);
+          if (Math.abs(gap) > 1e-5) {
+            gaps.push({ start: current.start, nextStart: next.start, stationGap: gap });
+            continue;
+          }
+          const currentPositions = current.roadMesh.geometry.attributes.position;
+          const nextPositions = next.roadMesh.geometry.attributes.position;
+          const lastRow = currentPositions.count - 4;
+          for (const edge of [0, 1]) {
+            const end = worldVertex(current.roadMesh, currentPositions, lastRow + edge);
+            const begin = worldVertex(next.roadMesh, nextPositions, edge);
+            const dx = end.x - begin.x, dy = end.y - begin.y, dz = end.z - begin.z;
+            gaps.push({ start: current.start, edgeGap: Math.hypot(dx, dy, dz) });
+          }
+        }
+        return {
+          maxSeamGap: Math.max(0, ...gaps.map(entry => entry.edgeGap || 0)),
+          stationGaps: gaps.filter(entry => entry.stationGap !== undefined),
+          hiddenRoadTiles: segments.filter(segment => !segment.roadMesh.visible).map(segment => segment.start)
+        };
+      },
+      probeRouteGeometry(station) {
+        if (!game.routeSession || !Number.isFinite(station)) {
+          throw new Error('Route geometry probe requires an active route and finite station.');
+        }
+        advanceRouteWindowTo(station);
+        game.track.updateHorizonAnchor(station);
+        game.track.environmentScenery.updateCoastline(station, true);
+        const frame = game.routeSession.sampleFrame(station, {});
+        const q = game.track.horizon.quaternion;
+        const forward = {
+          x: 2 * (q.x * q.z + q.w * q.y),
+          y: 2 * (q.y * q.z - q.w * q.x),
+          z: 1 - 2 * (q.x * q.x + q.y * q.y)
+        };
+        const anchor = game.track.environmentScenery.coastline.worldAnchor;
+        const anchorPrevious = anchor
+          ? game.routeSession.samplePosition(Math.max(0, anchor.station - 3), {}) : null;
+        const anchorNext = anchor
+          ? game.routeSession.samplePosition(anchor.station + 3, {}) : null;
+        const anchorDx = anchorNext && anchorPrevious
+          ? anchorNext.x - anchorPrevious.x : 0;
+        const anchorDz = anchorNext && anchorPrevious
+          ? anchorNext.z - anchorPrevious.z : 0;
+        const anchorLength = Math.hypot(anchorDx, anchorDz);
+        const anchorDot = anchor && anchorLength > 1e-6
+          ? anchor.tangentX * anchorDx / anchorLength +
+            anchor.tangentZ * anchorDz / anchorLength
+          : null;
+        return {
+          heading: frame.heading,
+          horizonHeading: Math.atan2(forward.x, forward.z),
+          horizonAlignment: forward.x * frame.tangentX +
+            forward.y * frame.tangentY + forward.z * frame.tangentZ,
+          coastAnchorAlignment: anchorDot,
+          coastAnchorStation: anchor?.station ?? null
+        };
+      }
+    };
+  }
   // Keep listening until the browser has unlocked audio. The first gesture can
   // occur on a non-title screen (or during a transition), so a one-shot listener
   // can otherwise be consumed before the menu soundtrack is allowed to start.
@@ -650,9 +993,11 @@ async function boot() {
     try { localStorage.setItem('neon-run-quality', quality); } catch {}
   });
 
-  $('start-button').addEventListener('click', openCupRoutePreview);
-  $('endless-button').addEventListener('click', () => startGame($('endless-button'), 'ENDLESS'));
-  $('bump-jump-button').addEventListener('click', () => openLocationSelection('BUMP_JUMP'));
+  // Use the same iOS-safe touch activation path as the other full-screen menu controls.
+  // preventDefault() in bindSettingsButton suppresses the follow-up synthetic click.
+  bindSettingsButton('start-button', openCupRoutePreview);
+  bindSettingsButton('endless-button', () => startGame($('endless-button'), 'ENDLESS'));
+  bindSettingsButton('bump-jump-button', () => openLocationSelection('BUMP_JUMP'));
   $('pause').addEventListener('click', () => {
     if (game.mode === 'running') {
       pauseNotice.textContent = '';

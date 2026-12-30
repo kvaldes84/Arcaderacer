@@ -234,6 +234,7 @@ export class DesertComposition {
     this.scene=scene;
     this.getRoadPoint=getRoadPoint;
     this.ringLength=Math.max(1,ringLength);
+    this.routeSessionActive = false;
     this.group=new THREE.Group();
     this.group.name='desert-regional-composition';
     this.group.visible=false;
@@ -276,12 +277,13 @@ export class DesertComposition {
     let fallbackYawResolved=false;
     const weights=profile[layer.key];
     const density=profile[layer.key+'Density'];
+     const environmentWeight=THREE.MathUtils.clamp(this.environmentWeightAt?.(slot.z) ?? 1,0,1);
 
     for(let sideIndex=0;sideIndex<2;sideIndex++) {
       const side=sideIndex?1:-1;
       const randomSeed=seed+sideIndex*104729;
       const cluster=.62+.52*(Math.sin((slot.z+side*83)*.008+layer.seed*.0001)+1)*.5;
-      const active=hash(randomSeed+11)<density*cluster;
+      const active=hash(randomSeed+11)<density*cluster*environmentWeight;
       const variantIndex=this.choose(weights,hash(randomSeed+23));
       const variant=layer.variants[variantIndex];
       const size=variantSize(layer,variant,randomSeed,profile.scale);
@@ -327,7 +329,7 @@ export class DesertComposition {
     let changed=false;
     if(force) {
       for(const slot of layer.slots) {
-        slot.z=distance+60+slot.slot*this.ringLength/layer.stations;
+        slot.z=distance+(this.routeSessionActive?CONFIG.ROAD.FOG_FAR:60)+slot.slot*this.ringLength/layer.stations;
         slot.generation=Math.floor(distance/this.ringLength);
         this.place(layer,slot);
       }

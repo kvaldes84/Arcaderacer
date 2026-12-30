@@ -34,8 +34,10 @@ assert.deepEqual(ENVIRONMENT_DEFINITIONS.map(environment => environment.id),
   'scenery registry order and IDs match the active game environment configuration');
 assert.equal(scenery.environments.length, 5);
 assert.equal(scenery.horizonProfiles.length, 5);
-assert.equal(scenery.props.length, 180, 'scenery uses a fixed-size recycled prop pool');
-assert.equal(scenery.ringLength, 180 * 19, 'the scenery recycle ring preserves uniform prop spacing');
+assert.equal(scenery.props.length, 192, 'scenery uses a fixed-size recycled prop pool');
+assert.equal(scenery.ringLength, 192 * 19, 'the scenery recycle ring preserves uniform prop spacing');
+assert.ok(scenery.ringLength > CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
+  'the scenery recycle ring exceeds the active road geometry window');
 
 const expectedArchetypes = [
   ['palm', 'dune', 'coastal-rock'],
@@ -50,7 +52,7 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
   assert.deepEqual(environment.archetypes.map(item => item.id), expectedArchetypes[environmentIndex]);
   assert.equal(environment.archetypes.length, environmentIndex === 3 ? 1 : 3);
   for (const item of environment.archetypes) {
-    assert.equal(item.mesh.count, 180, 'each archetype uses a fixed-size instanced pool');
+    assert.equal(item.mesh.count, 192, 'each archetype uses a fixed-size instanced pool');
     assert.ok(item.geometry.attributes.position.count > 0, item.id + ' has renderable geometry');
     assert.ok(item.geometry.boundingBox.min.y >= -0.15, item.id + ' does not sink materially below the ground plane');
     const halfWidth = Math.max(Math.abs(item.geometry.boundingBox.min.x), Math.abs(item.geometry.boundingBox.max.x));
@@ -70,6 +72,14 @@ for (let environmentIndex = 0; environmentIndex < 5; environmentIndex++) {
 
 scenery.setEnvironment(0, 0);
 const coastHorizon = scenery.horizonProfiles[0];
+for (const index of [1, 2, 3, 4]) {
+  const firstLayer = scenery.horizonProfiles[index].children[0];
+  const matrix = new THREE.Matrix4();
+  firstLayer.getMatrixAt(0, matrix);
+  const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  assert.ok(matrix.elements[13] - scaleY / 2 <= -60,
+    'non-Coast horizon silhouettes extend below the visible horizon to hide exposed asset bottoms');
+}
 assert.equal(coastHorizon.children[0].count, 6,
   'coast distance scene contains six sparse cloud clusters');
 const cloudGeometry = coastHorizon.children[0].geometry;
@@ -85,21 +95,33 @@ assert.ok(scenery.coastline.waterMaterial.isMeshStandardMaterial,
   'ocean uses the standard material path for reliable rendering');
 assert.ok(scenery.coastline.cliff.isMesh, 'coastal high ground has a dedicated cliff-face mesh');
 const oceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-for (let i = 0; i < oceanPositions.count; i++) {
-  assert.ok(Math.abs(oceanPositions.getY(i)) < 1e-5,
-    'every ocean vertex remains at one fixed sea level regardless of road hills');
-}
+const assertOceanBelowRoad = (positions, distance) => {
+  const segmentIndex = Math.floor(distance / 60);
+  for (let segment = 0; segment < 80; segment++) {
+    for (let row = 0; row <= 12; row++) {
+      const worldZ = Math.max(0, (segmentIndex + segment - 10) * 60 + row * 5);
+      const roadY = scenery.getRoadPoint(worldZ).y;
+      for (let column = 0; column <= 12; column++) {
+        const vertex = segment * 169 + row * 13 + column;
+        assert.ok(positions.getY(vertex) <= roadY - 0.2,
+          'ocean water remains below the local road elevation across hills: ' +
+            JSON.stringify({ segment, row, column, worldZ, waterY: positions.getY(vertex), roadY }));
+      }
+    }
+  }
+};
+assertOceanBelowRoad(oceanPositions, 0);
+assert.ok(scenery.getCoastWaterElevation(1.5, 100) <= 1.3,
+  'Coast water remains below the raised lateral road edge');
+assert.ok(scenery.getCoastWaterElevation(-1.5, 100) <= -1.7,
+  'Coast water remains below the lowered lateral road edge');
 const sampledRoadHeights = [];
 for (let z = -500; z <= 3000; z += 100) sampledRoadHeights.push(scenery.getRoadPoint(z).y);
 assert.ok(Math.min(...sampledRoadHeights) < -1.5 && Math.max(...sampledRoadHeights) > 1.5,
   'the test road contains both rising and falling hills beneath the coast scene');
-const oceanWorldYBeforeRebuild = oceanPositions.getY(0);
 scenery.update(60, 0);
 const rebuiltOceanPositions = scenery.coastline.ocean.geometry.attributes.position;
-for (let i = 0; i < rebuiltOceanPositions.count; i++) {
-  assert.ok(Math.abs(rebuiltOceanPositions.getY(i) - oceanWorldYBeforeRebuild) < 1e-5,
-    'ocean remains level after shoreline geometry recycles across changing road elevations');
-}
+assertOceanBelowRoad(rebuiltOceanPositions, 60);
 const beachPositions = scenery.coastline.beach.geometry.attributes.position;
 assert.ok(beachPositions.count > 4000,
   'beach geometry has enough subdivisions to form a continuous shore');
@@ -107,9 +129,9 @@ assert.ok(scenery.coastline.cliff.geometry.index.count > 0,
   'the coastline generates cliff faces where land rises above the cliff threshold');
 const coastPropsOnShoreSide = scenery.props.filter(prop => prop.side === -1);
 const coastPropsOnInlandSide = scenery.props.filter(prop => prop.side === 1);
-assert.equal(coastPropsOnShoreSide.length, 90,
+assert.equal(coastPropsOnShoreSide.length, 96,
   'coast props are balanced between shoreline and inland sides');
-assert.equal(coastPropsOnInlandSide.length, 90,
+assert.equal(coastPropsOnInlandSide.length, 96,
   'the inland side receives the same number of props as the shoreline side');
 for (const prop of scenery.props) {
   const archetype = scenery.environments[0].archetypes[prop.archetypeIndex];
@@ -148,18 +170,102 @@ for (const prop of scenery.props) {
       'shoreline props rest on the sloped beach surface rather than the road elevation');
   }
 }
+// Route-mode Coast water follows the curved shoreline in plan view while
+// remaining on one fixed world-space sea elevation.
+const routeCoast = {
+  config: {
+    environmentSchedule: [{ environmentId: 'coast', startStation: 0, endStation: 3000 }],
+    transitionDistance: 200, activeAheadMeters: 4650, sampleStepMeters: 4,
+    cycleLength: 10000, repeatEnvironmentSchedule: true,
+    crossSectionProfile: { roadWidth: CONFIG.ROAD.HALF_WIDTH * 2, surfaceThickness: CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 }
+  },
+  region: { compositionAffinity: { coast: 0, desert: 1, forest: 0, city: 0, snow: 0 } },
+  getGeographicRegionAt() { return this.region; },
+  samplePosition(station) {
+    const s = Math.max(0, station);
+    return { x: 0.00022 * s * s, y: 8 + 0.0008 * s, z: s };
+  },
+  terrainFieldSampler: { roadEdge: CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2 + 0.25 },
+  environmentBlend: { fromEnvironmentIndex: 1, toEnvironmentIndex: 1, blend: 0 },
+  getEnvironmentBlendAt() { return this.environmentBlend; },
+  engine: { sampleY(station) { return 8 + 0.0008 * station; } },
+  sampleGrade() { return 0.0008; }
+};
+const originalRoadPointResolver = scenery.getRoadPoint;
+scenery.getRoadPoint = station => routeCoast.samplePosition(station);
+scenery.routeSession = routeCoast;
+scenery.coastline.worldAnchor = scenery.createCoastWorldAnchor(routeCoast);
+scenery.updateCoastline(60, true);
+const routeOceanGeometry = scenery.coastline.ocean.geometry;
+const routeOceanPositions = routeOceanGeometry.getAttribute('position');
+assert.equal(routeOceanGeometry.userData.routeFollowingShoreline, true);
+assert.equal(routeOceanGeometry.userData.fixedWaterElevation, scenery.coastline.worldAnchor.waterY);
+assert.ok(scenery.coastline.worldAnchor.waterY < routeCoast.engine.sampleY(0) - CONFIG.ROAD.HALF_WIDTH * 0.5,
+  'route ocean uses a fixed level below the lowest Coast road corridor instead of cutting through the road');
+assert.equal(routeCoast.coastWaterLevel, scenery.coastline.worldAnchor.waterY,
+  'route-relative beach terrain and the fixed ocean share the same route-specific water level');
+const routeOceanVertex = 10 * 169 + 6 * 13;
+const routeOceanStation = scenery.coastline.worldAnchor.station + 30;
+const routeOceanCenter = routeCoast.samplePosition(routeOceanStation);
+const routeOceanBefore = routeCoast.samplePosition(routeOceanStation - 3);
+const routeOceanAfter = routeCoast.samplePosition(routeOceanStation + 3);
+const routeTangentLength = Math.hypot(
+  routeOceanAfter.x - routeOceanBefore.x, routeOceanAfter.z - routeOceanBefore.z
+);
+const routeLateralX = (routeOceanAfter.z - routeOceanBefore.z) / routeTangentLength;
+const routeLateralZ = -(routeOceanAfter.x - routeOceanBefore.x) / routeTangentLength;
+const routeShoreOffset = routeCoast.terrainFieldSampler.roadEdge + 48 - 1.25;
+assert.ok(Math.abs(routeOceanPositions.getX(routeOceanVertex) -
+  (routeOceanCenter.x - routeLateralX * routeShoreOffset)) < 1);
+assert.ok(Math.abs(routeOceanPositions.getZ(routeOceanVertex) -
+  (routeOceanCenter.z - routeLateralZ * routeShoreOffset)) < 1);
+assert.ok([...Array(routeOceanPositions.count)].every((_, index) =>
+  Math.abs(routeOceanPositions.getY(index) - scenery.coastline.worldAnchor.waterY) < 1e-5));
+scenery.applyGeographicRegionVisibility(1200);
+assert.equal(scenery.coastline.group.visible, false,
+  'a future Coast entry in a repeating route schedule does not keep Coast geometry visible in Desert');
+assert.equal(scenery.coastline.ocean.visible, false,
+  'Coast ocean is hidden when the current geographic region is Desert');
+assert.equal(scenery.horizonProfiles[1].visible, true,
+  'the active Desert horizon profile is visible');
+assert.equal(scenery.horizonProfiles[1].userData.horizonMaterials[0].opacity, 1,
+  'the active horizon profile receives full geographic blend weight');
+scenery.routeSession.region = { compositionAffinity: { coast: 0.65, desert: 0.35 } };
+scenery.routeSession.environmentBlend = { fromEnvironmentIndex: 0, toEnvironmentIndex: 1, blend: 0.35 };
+scenery.applyGeographicRegionVisibility(1400);
+assert.equal(scenery.coastline.ocean.visible, true,
+  'Coast ocean remains visible while the scheduled Coast-to-Desert transition is active');
+assert.ok(Math.abs(scenery.coastline.waterMaterial.opacity - 0.65) < 1e-6,
+  'Coast ocean opacity follows the scheduled Coast-to-Desert blend rather than broad regional affinity');
+assert.equal(scenery.horizonProfiles[0].userData.horizonMaterials[0].opacity, 0.65,
+  'outgoing and incoming horizon silhouettes blend with geographic region weights');
+scenery.routeSession.environmentBlend = { fromEnvironmentIndex: 0, toEnvironmentIndex: 1, blend: 1 };
+scenery.applyGeographicRegionVisibility(1600);
+assert.equal(scenery.coastline.group.visible, false,
+  'Coast ocean and shoreline root are hidden when the scheduled transition reaches Desert');
+assert.equal(scenery.coastline.ocean.visible, false,
+  'Coast water cannot carry through after the Coast-to-Desert transition ends');
+scenery.routeSession = null;
+scenery.getRoadPoint = originalRoadPointResolver;
+scenery.coastline.worldAnchor = null;
+scenery.updateCoastline(0, true);
+
 const oceanTimeBefore = scenery.coastline.waterMaterial.userData.time;
 scenery.update(1, 0);
 assert.ok(scenery.coastline.waterMaterial.userData.time > oceanTimeBefore,
   'ocean waves animate while the coast environment is active');
 
 const forestHorizon = scenery.horizonProfiles[2];
+assert.ok(forestHorizon.userData.horizonMaterials.length > 0 &&
+  forestHorizon.userData.horizonMaterials.every(material =>
+    material.transparent && material.depthWrite === false),
+  'environment horizon profiles support depth-safe opacity blending');
 for (const layer of forestHorizon.children) {
   const matrix = new THREE.Matrix4();
   layer.getMatrixAt(0, matrix);
   const scaleY = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  assert.ok(Math.abs(matrix.elements[13] - scaleY / 2) < 1e-4,
-    'forest mountain and distant tree silhouettes sit on the horizon ground line');
+  assert.ok(Math.abs(matrix.elements[13] - scaleY / 2 + 65) < 1e-4,
+    'forest mountain and distant tree silhouettes bury their flat bases below the visible horizon');
 }
 
 scenery.setEnvironment(2, 2000);
@@ -183,11 +289,17 @@ scenery.setEnvironment(3, 0);
 assert.equal(scenery.forestComposition.group.visible, false,
   'layered forest geometry is hidden immediately when leaving the Forest environment');
 const city = scenery.environments[3];
-assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 320,
+for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = false;
+city.cityBlocks.sidewalks.visible = false;
+scenery.setEnvironment(3, 0);
+assert.ok(city.cityBlocks.familyMeshes.every(family => family.mesh.visible) &&
+  city.cityBlocks.sidewalks.visible,
+  'Bump & Jump City restores buildings and sidewalks after a procedural route hid them');
+assert.equal(city.cityBlocks.familyMeshes.reduce((total, family) => total + family.mesh.count, 0), 384,
   'compact family meshes render exactly one active instance per building without hidden duplicates');
 assert.ok(city.cityBlocks.familyMeshes.every(family => family.mesh.count > 0),
   'each architectural family has active instances in the city');
-assert.equal(city.cityBlocks.sidewalks.count, 320, 'both city streets have continuous instanced sidewalk strips');
+assert.equal(city.cityBlocks.sidewalks.count, 384, 'both city streets have continuous instanced sidewalk strips');
 assert.equal(city.group.visible, true, 'city building layer is visible with the city environment');
 const cityHorizon = scenery.horizonProfiles[3].children[0];
 const cityBuildingMatrix = new THREE.Matrix4();
@@ -195,8 +307,8 @@ cityHorizon.getMatrixAt(0, cityBuildingMatrix);
 const cityBuildingHeight = Math.hypot(
   cityBuildingMatrix.elements[4], cityBuildingMatrix.elements[5], cityBuildingMatrix.elements[6]
 );
-assert.ok(Math.abs(cityBuildingMatrix.elements[13] - cityBuildingHeight / 2) < 1e-4,
-  'distant city buildings are grounded instead of floating above the skyline base');
+assert.ok(Math.abs(cityBuildingMatrix.elements[13] - cityBuildingHeight / 2 + 65) < 1e-4,
+  'distant city buildings bury their flat bases below the visible skyline line');
 const firstCityBlock = city.cityBlocks.props[0];
 const firstCityBlockZ = firstCityBlock.z;
 const citySpacing = scenery.ringLength / city.cityBlocks.props.length;
@@ -377,10 +489,12 @@ assert.ok(Math.abs(alignmentAfter.elements[12] - alignmentBefore.elements[12] - 
 
 const initialZ = scenery.props[0].z;
 scenery.update(initialZ + 101, scenery.activeIndex);
-assert.equal(scenery.props[0].z - scenery.props[179].z, 19,
+assert.equal(scenery.props[0].z - scenery.props[191].z, 19,
   'recycled first prop remains evenly spaced after the final prop');
 assert.equal(scenery.nextPropIndex, 1,
   'scenery recycling advances its cursor only after a prop expires');
+assert.ok(scenery.props[0].z > initialZ + 101 + 50,
+  'a recycled legacy prop re-enters ahead of the player after its previous slot expires');
 scenery.update(initialZ + scenery.ringLength * 2 + 150, scenery.activeIndex);
 assert.ok(scenery.props[0].z >= initialZ + scenery.ringLength * 2,
   'large distance advances recycle props until they are ahead of the player');
@@ -392,10 +506,19 @@ assert.match(trackSource, /this\.moon\.position\.set\(0, 90, 1600\)/,
   'moon is placed behind the farthest environment horizon geometry');
 assert.match(trackSource, /this\.horizon\.add\(this\.moon\)/,
   'moon remains part of the shared background scene');
+assert.match(trackSource, /this\.horizon\.position\.set\(frame\.x, frame\.y \* HORIZON_ELEVATION_PARALLAX, frame\.z\)/,
+  'distant horizon remains at full route-relative depth and cannot be passed by the player');
+assert.match(trackSource, /routeHeading \* HORIZON_HEADING_PARALLAX/,
+  'distant horizon lags route heading so coastlines and skylines shift across the view through turns');
+assert.match(trackSource, /HORIZON_HEADING_PARALLAX = 0\.30/);
+assert.match(trackSource, /HORIZON_ELEVATION_PARALLAX = 0\.08/);
+assert.match(trackSource, /setFromAxisAngle/,
+  'distant scenery remains level instead of inheriting road pitch and banking');
 
 scenery.reset(0, 0);
 assert.equal(scenery.activeIndex, 0);
-assert.ok(scenery.props[0].z >= 0 && scenery.props[0].z < 100);
+assert.equal(scenery.props[0].z, 50,
+  'legacy non-route scenery seeds close to the player instead of beyond the fog horizon');
 scenery.dispose();
 
 console.log('Environment scenery checks passed: five unique prop sets, five distinct horizon profiles, instancing, switching, recycling and disposal.');

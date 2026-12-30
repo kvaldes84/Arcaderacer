@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { EnvironmentScenery } from '../src/EnvironmentScenery.js';
+import { CONFIG } from '../src/config.js';
 
 const scene = new THREE.Scene();
 const horizon = new THREE.Group();
@@ -18,94 +19,236 @@ const road = (z, lateral = 0, target = null) => {
   point.upX = 0; point.upY = 1; point.upZ = 0;
   return point;
 };
+const makeJourneySession = (fromIndex, toIndex) => ({
+  config: { activeBehindMeters: 600, activeAheadMeters: 4650, frameOverlapMeters: 64, environmentSchedule: [
+    { startStation: 0, endStation: 400, environmentId: ENVIRONMENT_IDS[fromIndex] },
+    { startStation: 400, endStation: 800, environmentId: ENVIRONMENT_IDS[toIndex] }
+  ] },
+  terrainFieldSampler: { roadEdge: 10 },
+  getGeographicJourneysInRange(start, end, out = []) { out.length = 0; return out; },
+  sampleRoadSurface(station, lateral, out = {}) {
+    return road(station, lateral, out);
+  },
+  sampleTerrainField() { return { heightOffset: 0 }; },
+  getGeographicRegionAt(station) {
+    const progress = THREE.MathUtils.clamp((station - 100) / 300, 0, 1);
+    return {
+      regionId: fromIndex + '-to-' + toIndex + '-corridor',
+      transitionId: fromIndex + '-to-' + toIndex,
+      progress,
+      environmentAffinity: {
+        [ENVIRONMENT_IDS[fromIndex]]: 1 - progress,
+        [ENVIRONMENT_IDS[toIndex]]: progress
+      }
+    };
+  }
+});
+const ENVIRONMENT_IDS = ['coast', 'desert', 'forest', 'city', 'snow'];
 const scenery = new EnvironmentScenery(scene, road, horizon);
+scenery.getRoadPoint = (station, lateral = 0, target = {}) =>
+  scenery.routeSession?.sampleRoadSurface
+    ? scenery.routeSession.sampleRoadSurface(station, lateral, target)
+    : road(station, lateral, target);
 scenery.setEnvironment(0, 0);
+assert.throws(() => scenery.setGeographicTransition(0, 1, 0.5, 250),
+  /require a route session/,
+  'the old whole-environment fallback cannot run without spatial region data');
 
 const coastPropMaterial = scenery.environments[0].archetypes[0].material;
 const desertPropMaterial = scenery.environments[1].archetypes[0].material;
 const coastHorizonMaterial = scenery.horizonProfiles[0].children[0].material;
-const smooth = value => value * value * (3 - 2 * value);
-const horizonWeight = smooth(0.5 / 0.72);
-const landscapeWeight = smooth((0.5 - 0.12) / 0.76);
-const roadsideWeight = smooth((0.5 - 0.28) / 0.72);
-scenery.setTransition(0, 1, 0.5, 100);
+const coastOpacity = coastPropMaterial.opacity;
+const desertOpacity = desertPropMaterial.opacity;
+const coastHorizonOpacity = coastHorizonMaterial.opacity;
+const coastTransparent = coastPropMaterial.transparent;
+const coastDepthWrite = coastPropMaterial.depthWrite;
 
-assert.equal(scenery.activeIndex, 1, 'incoming environment owns the active procedural update');
-assert.equal(scenery.environments[0].group.visible, true, 'outgoing roadside composition remains visible');
-assert.equal(scenery.environments[1].group.visible, true, 'incoming roadside composition becomes visible');
-assert.equal(scenery.horizonProfiles[0].visible, true);
-assert.equal(scenery.horizonProfiles[1].visible, true);
-assert.ok(Math.abs(coastPropMaterial.opacity - (1 - roadsideWeight)) < 1e-6);
-assert.ok(Math.abs(desertPropMaterial.opacity - roadsideWeight) < 1e-6);
-assert.ok(Math.abs(coastHorizonMaterial.opacity - (1 - horizonWeight)) < 1e-6);
-assert.ok(horizonWeight > landscapeWeight && landscapeWeight > roadsideWeight,
-  'distant skyline transitions before landscape formations and roadside detail');
-assert.equal(coastPropMaterial.transparent, true);
-assert.equal(coastPropMaterial.depthWrite, false);
+scenery.setRouteSession(makeJourneySession(0, 1));
+assert.equal(scenery.desertComposition.environmentWeightAt(0), 0,
+  'Desert objects remain hidden at stations that still belong to Coast');
+assert.equal(scenery.desertComposition.environmentWeightAt(400), 1,
+  'Desert objects are pre-filtered at their own future route stations');
+assert.equal(scenery.forestComposition.environmentWeightAt(0), 0,
+  'Forest objects do not bleed into Coast stations');
+assert.equal(scenery.snowComposition.environmentWeightAt(0), 0,
+  'Snow objects do not bleed into Coast stations');
+assert.equal(scenery.ringLength, 3648,
+  'route scenery allocates a ring just beyond its configured forward visibility window');
+scenery.reset(0, 0);
+assert.ok(Math.max(...scenery.props.map(prop => prop.z)) <= 350 + 4650 + 64,
+  'all initial roadside props are generated inside the active road-frame window');
+const propStationsBeforeHandoff = scenery.props.map(prop => prop.z);
+const propEnvironmentsBeforeHandoff = scenery.props.map(prop => prop.activeEnvironmentIndex);
+scenery.setGeographicTransition(0, 1, 0.5, 250);
+assert.ok(Math.abs(scenery.coastline.waterMaterial.opacity - 0.5) < 1e-6,
+  'Coast ocean fades with the same regional affinity as the route-relative beach during handoff');
+assert.deepEqual(scenery.props.map(prop => prop.z), propStationsBeforeHandoff,
+  'geographic handoffs do not reposition props that have not passed behind the camera');
+assert.deepEqual(scenery.props.map(prop => prop.activeEnvironmentIndex), propEnvironmentsBeforeHandoff,
+  'geographic handoffs do not replace visible prop identities in place');
+assert.equal(scenery.activeIndex, 1, 'destination environment owns procedural recycling during the journey');
+assert.equal(scenery.environments[0].group.visible, true, 'environment pools remain resident rather than being swapped as cards');
+assert.equal(scenery.environments[1].group.visible, true, 'destination environment pool remains resident');
+assert.equal(scenery.horizonProfiles[0].visible, true, 'outgoing horizon remains present in the shared geographic corridor');
+assert.equal(scenery.horizonProfiles[1].visible, true, 'incoming horizon joins the outgoing silhouette during the geographic overlap');
+assert.equal(coastPropMaterial.opacity, coastOpacity, 'outgoing scenery is never opacity-faded');
+assert.equal(desertPropMaterial.opacity, desertOpacity, 'incoming scenery is never opacity-faded');
+assert.ok(Math.abs(coastHorizonMaterial.opacity - 0.5) < 1e-6,
+  'outgoing horizon opacity follows the spatial region blend');
+assert.equal(coastPropMaterial.transparent, coastTransparent, 'journeys do not change transparency state');
+assert.equal(coastPropMaterial.depthWrite, coastDepthWrite, 'journeys do not disable depth writing');
+scenery.update(350, 1, 1 / 60);
+scenery.update(1600, 1, 1 / 60);
+assert.ok(scenery.props[0].z >= 1600 + 3000 &&
+  scenery.props[0].z <= 1600 + 4650 + 64,
+  'recycled roadside objects return near the far horizon and remain inside the active frame window');
+assert.ok(scenery.coastline.worldAnchor,
+  'the Coast ocean captures a world-space anchor from the Coast route segment');
+const oceanPositions = scenery.coastline.ocean.geometry.getAttribute('position');
+const anchor = scenery.coastline.worldAnchor;
+const firstSegmentX = oceanPositions.getX(0);
+const firstSegmentZ = oceanPositions.getZ(0);
+const nextSegmentX = oceanPositions.getX(169);
+const nextSegmentZ = oceanPositions.getZ(169);
+const segmentDeltaX = nextSegmentX - firstSegmentX;
+const segmentDeltaZ = nextSegmentZ - firstSegmentZ;
+assert.equal(oceanPositions.count, 80 * 169,
+  'the Coast ocean retains its full bounded segment mesh');
+for (let vertex = 0; vertex < oceanPositions.count; vertex++) {
+  assert.ok(Number.isFinite(oceanPositions.getX(vertex)) &&
+    Number.isFinite(oceanPositions.getY(vertex)) &&
+    Number.isFinite(oceanPositions.getZ(vertex)),
+    'the Coast water mesh remains finite across every recycled segment');
+  assert.ok(Math.abs(oceanPositions.getY(vertex) - anchor.waterY) < 1e-5,
+    'the Coast water surface remains on its fixed world elevation');
+}
 
-scenery.setTransition(0, 1, 0.75, 400);
-const laterRoadsideWeight = smooth((0.75 - 0.28) / 0.72);
-assert.ok(Math.abs(coastPropMaterial.opacity - (1 - laterRoadsideWeight)) < 1e-6);
-assert.ok(Math.abs(desertPropMaterial.opacity - laterRoadsideWeight) < 1e-6);
+scenery.setGeographicTransition(0, 1, 0.75, 350);
+assert.equal(scenery.horizonProfiles[0].visible, true, 'the outgoing horizon remains during its nonzero transition influence');
+assert.ok(Math.abs(coastHorizonMaterial.opacity - (1 / 6)) < 1e-6,
+  'outgoing horizon opacity decreases smoothly as the region blend advances');
+assert.equal(scenery.horizonProfiles[1].visible, true, 'the destination horizon remains as its geographic region takes over');
+assert.equal(coastPropMaterial.opacity, coastOpacity);
+assert.equal(desertPropMaterial.opacity, desertOpacity);
 
-scenery.setTransition(0, 1, 1, 740);
-assert.equal(scenery.environments[0].group.visible, false);
+scenery.setGeographicTransition(0, 1, 1, 401);
+assert.equal(scenery.transitionState, null, 'journey state is cleared at its spatial endpoint');
 assert.equal(scenery.horizonProfiles[0].visible, false);
-assert.equal(scenery.environments[1].group.visible, true);
 assert.equal(scenery.horizonProfiles[1].visible, true);
-assert.equal(coastPropMaterial.opacity, 1, 'outgoing material restores its authored opacity');
-assert.equal(desertPropMaterial.opacity, 1, 'incoming material restores its authored opacity');
-assert.equal(coastPropMaterial.transparent, false, 'outgoing material restores opaque rendering');
-assert.equal(coastPropMaterial.depthWrite, true, 'outgoing material restores depth writing');
-
-scenery.reset(0, 2);
-assert.equal(scenery.environments.filter(environment => environment.group.visible).length, 1,
-  'reset returns to a single active environment without stale transition visibility');
-assert.equal(scenery.transitionState, null);
+assert.equal(coastHorizonMaterial.opacity, 0);
+assert.equal(coastPropMaterial.opacity, coastOpacity);
+assert.equal(desertPropMaterial.opacity, desertOpacity);
+assert.equal(coastPropMaterial.transparent, coastTransparent);
+assert.equal(coastPropMaterial.depthWrite, coastDepthWrite);
+const coastAnchorAfterExit = { ...scenery.coastline.worldAnchor };
+scenery.applyGeographicRegionVisibility(700);
+assert.equal(scenery.coastline.group.visible, false,
+  'the Coast composition is hidden after the geographic transition corridor ends');
+assert.equal(scenery.coastline.ocean.visible, false,
+  'Coast ocean cannot persist into the destination environment after its regional influence ends');
+assert.ok(scenery.environments.every(environment =>
+  environment.archetypes.every(entry => entry.mesh.visible)),
+  'pooled environment scenery meshes remain resident through geographic handoffs');
+assert.deepEqual(scenery.coastline.worldAnchor, coastAnchorAfterExit,
+  'leaving Coast does not rotate or relocate the ocean with the road');
 
 for (let fromIndex = 0; fromIndex < 5; fromIndex++) {
   const toIndex = (fromIndex + 1) % 5;
+  scenery.setRouteSession(null);
+  assert.equal(scenery.ringLength, scenery.baseRingLength,
+    'leaving a route session restores the full legacy scenery pool span for Bump & Jump');
+  assert.equal(scenery.forestComposition.ringLength, scenery.baseRingLength,
+    'Forest composition restores its full pool span outside Cup/Endless');
+  assert.equal(scenery.desertComposition.ringLength, scenery.baseRingLength,
+    'Desert composition restores its full pool span outside Cup/Endless');
+  assert.equal(scenery.snowComposition.ringLength, scenery.baseRingLength,
+    'Snow composition restores its full pool span outside Cup/Endless');
   scenery.reset(0, fromIndex);
-  scenery.setTransition(fromIndex, toIndex, 0.4, 100);
-  for (const root of scenery.getTransitionRoots(fromIndex)) {
-    assert.equal(root.visible, true, 'outgoing environment layer remains visible during each directed handoff');
+  assert.equal(scenery.desertComposition.routeSessionActive, false);
+  assert.equal(scenery.forestComposition.routeSessionActive, false);
+  assert.equal(scenery.snowComposition.routeSessionActive, false);
+  assert.ok(scenery.props[0].z < CONFIG.ROAD.FOG_FAR,
+    'legacy Bump & Jump roadside props seed near the player rather than beyond the fog horizon');
+  const selectedComposition = fromIndex === 1 ? scenery.desertComposition
+    : fromIndex === 2 ? scenery.forestComposition
+      : fromIndex === 4 ? scenery.snowComposition : null;
+  if (selectedComposition) {
+    const firstLayerSlot = Object.values(selectedComposition.layers)[0].slots[0];
+    assert.ok(firstLayerSlot.z < CONFIG.ROAD.FOG_FAR,
+      'legacy Bump & Jump composition seeds visible objects near the player for environment ' + fromIndex);
   }
-  for (const root of scenery.getTransitionRoots(toIndex)) {
-    assert.equal(root.visible, true, 'incoming environment layer appears during each directed handoff');
+  const propStations = scenery.props.map(prop => prop.z);
+  assert.ok(Math.max(...propStations) - Math.min(...propStations) > scenery.baseRingLength * 0.9,
+    'Bump & Jump roadside props must repopulate the full forward scenery span after a route-mode exit');
+  scenery.setRouteSession(makeJourneySession(fromIndex, toIndex));
+  const incomingCamera = new THREE.PerspectiveCamera();
+  incomingCamera.position.set(-11, 8, 920 + fromIndex);
+  scenery.setGeographicTransition(fromIndex, toIndex, 0.5, 350, { camera: incomingCamera });
+  assert.equal(scenery.horizonProfiles[fromIndex].visible, true,
+    'outgoing horizon remains during the geographic blend for ' + fromIndex + ' -> ' + toIndex);
+  assert.equal(scenery.horizonProfiles[toIndex].visible, true,
+    'destination horizon joins the outgoing profile during the geographic blend for ' + fromIndex + ' -> ' + toIndex);
+  const expectedOutgoingWeight =
+    scenery.routeSession.getGeographicRegionAt(350).environmentAffinity[ENVIRONMENT_IDS[fromIndex]];
+  assert.ok(Math.abs(scenery.horizonProfiles[fromIndex].userData.horizonMaterials[0].opacity -
+    expectedOutgoingWeight) < 1e-6,
+    'outgoing horizon opacity follows the sampled regional affinity');
+  if (toIndex === 4) {
+    assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingCamera.position) < 1e-6,
+      'incoming Snow weather initializes against the live camera');
   }
-  scenery.setTransition(fromIndex, toIndex, 1, 1380);
-  for (const root of scenery.getTransitionRoots(fromIndex)) {
-    assert.equal(root.visible, false, 'outgoing environment layer is removed at completion');
+  if (fromIndex === 4) {
+    assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingCamera.position) < 1e-6,
+      'outgoing Snow weather reanchors to the live camera before resuming after inactivity');
   }
-  for (const root of scenery.getTransitionRoots(toIndex)) {
-    assert.equal(root.visible, true, 'incoming environment layer remains after completion');
-  }
+  scenery.setGeographicTransition(fromIndex, toIndex, 1, 401, { camera: incomingCamera });
+  assert.equal(scenery.transitionState, null, 'each directed geographic journey clears at completion');
+  assert.equal(scenery.horizonProfiles[fromIndex].visible, false);
+  assert.equal(scenery.horizonProfiles[toIndex].visible, true);
 }
-scenery.reset(0, 3);
-const incomingSnowCamera = new THREE.PerspectiveCamera();
-incomingSnowCamera.position.set(-11, 8, 920);
-scenery.setTransition(3, 4, 0.5, 100, { camera: incomingSnowCamera });
-assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(incomingSnowCamera.position) < 1e-6,
-  'incoming Snow weather initializes against the live camera');
-scenery.setTransition(3, 4, 1, 1380);
 
+scenery.setRouteSession(null);
 scenery.reset(0, 4);
 const transitionCamera = new THREE.PerspectiveCamera();
 transitionCamera.position.set(17, 9, 1260);
 transitionCamera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.18);
 const snowFlakeBaseOpacity = scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value;
-const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value;
-scenery.setTransition(4, 0, 0.5, 100, { camera: transitionCamera });
-assert.ok(scenery.snowComposition.weather.previousCameraPosition.distanceTo(transitionCamera.position) < 1e-6,
-  'outgoing Snow weather reanchors to the live camera before resuming after inactivity');
-assert.ok(Math.abs(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value - snowFlakeBaseOpacity * 0.5) < 1e-6,
-  'airborne snow shader fades with the Snow environment');
-assert.ok(Math.abs(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value - snowGroundBaseOpacity * 0.5) < 1e-6,
-  'ground drift shader fades with the Snow environment');
-scenery.setTransition(4, 0, 1, 1380);
+for (const localRoadY of [-2, 0, 2]) {
+  const localWaterY = scenery.getCoastWaterElevation(localRoadY, 1628);
+  assert.ok(localWaterY <= localRoadY - 0.25,
+    'Coast water remains at least 25 cm below each local road-edge elevation');
+}
+scenery.setRouteSession(makeJourneySession(4, 0));
+scenery.setGeographicTransition(4, 0, 0.5, 350, { camera: transitionCamera });
 assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
-  'airborne snow shader restores its pre-transition opacity');
-assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value, snowGroundBaseOpacity,
-  'ground drift shader restores its pre-transition opacity');
+  'airborne snow shader is not opacity-faded during a geographic journey');
+assert.ok(Number.isFinite(scenery.snowComposition.weather.groundMaterial.opacity) &&
+  scenery.snowComposition.weather.groundMaterial.opacity >= 0 &&
+  scenery.snowComposition.weather.groundMaterial.opacity <= 1,
+  'ground drift opacity remains finite and bounded during the geographic journey');
+scenery.setGeographicTransition(4, 0, 1, 401, { camera: transitionCamera });
+assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
+  'airborne snow shader retains its authored opacity');
+assert.ok(Number.isFinite(scenery.snowComposition.weather.groundMaterial.opacity) &&
+  scenery.snowComposition.weather.groundMaterial.opacity >= 0 &&
+  scenery.snowComposition.weather.groundMaterial.opacity <= 1,
+  'ground drift opacity remains finite and bounded after the geographic journey');
+
+scenery.setRouteSession(makeJourneySession(0, 3));
+scenery.reset(0, 0);
+const citySession = makeJourneySession(0, 3);
+citySession.getGeographicRegionAt = station => {
+  const cityWeight = Math.max(0, Math.min(1, (station - 2500) / 1000));
+  return { environmentAffinity: { coast: 1 - cityWeight, city: cityWeight }, windExposure: 0.5 };
+};
+scenery.setRouteSession(citySession);
+scenery.reset(0, 0);
+const city = scenery.environments[3].cityBlocks;
+assert.equal(city.props[0].instances, null,
+  'future City buildings stay hidden while their own stations are still in Coast');
+assert.ok(city.props.some(block => block.z >= 3000 && block.instances?.length === 2),
+  'future City buildings are already generated at their correct route stations');
+assert.ok(scenery.environments[3].cityBlocks.familyMeshes.every(family => family.mesh.visible),
+  'the City building pool remains resident so distant City blocks can render before arrival');
 scenery.dispose();
 console.log('Environment scenery transition checks passed.');

@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, RULESET, DIFFICULTY } from './config.js';
-import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint } from './track.js';
+import { Track, roadX, roadY, sampleRoadFrame, sampleRoadSurfaceFrame, sampleRoadSurfacePoint, setRoadFrameTable, getRoadCrossSectionProfile, clearBumpJumpMountainPath } from './track.js';
 import { createRoadFrameTransformScratch, setObjectOnRoadFrame } from './world/RoadFrameTransform.js';
 import { animateCar } from './vehicles.js';
 import {
@@ -26,8 +26,9 @@ import { SemiDebrisField } from './bump-jump/SemiDebrisField.js';
 import { getBumpJumpDifficulty } from './bump-jump/DifficultyCurve.js';
 import { DriverBubbleController } from './bump-jump/DriverBubble.js';
 import { BumpJumpRoadSystem } from './bump-jump/BumpJumpRoadSystem.js';
-import { activateRoadPatternPath, clearRoadPatternPath } from './road/RoadPatternPath.js';
-import { ROAD_ENVIRONMENT_EXPERIENCES } from './road/RoadExperienceCatalog.js';
+import { activateRoadRouteSession, clearRoadPatternPath } from './road/RoadPatternPath.js';
+import { ROAD_ENVIRONMENT_ORDER } from './road/RoadPatternCatalog.js';
+import { RoadRouteSession } from './world/RoadRouteSession.js';
 import { consumeModeIntro, FirstMileTutorial } from './ui/GameplayGuidance.js';
 
 export class Game {
@@ -38,6 +39,7 @@ export class Game {
     this.scene = renderer.scene;
     this.camera = renderer.camera;
     this.track = new Track(this.scene);
+    this.routeSession = null;
     this.roadFrameScratch = {};
     this.roadPointScratch = {};
     this.roadTransformScratch = createRoadFrameTransformScratch();
@@ -161,6 +163,18 @@ export class Game {
     this.track.setNextMarker(1);
     this.track.update(0);
     this.updateHud();
+    this.installTitleAudioUnlock();
+  }
+
+  installTitleAudioUnlock() {
+    const unlock = () => {
+      if (this.mode !== 'start') return;
+      this.audio.start().catch(error => console.warn('Title audio could not be unlocked:', error));
+    };
+    // Capture the first title-screen gesture before the mode button's click handler
+    // can begin a race and fade out the still-pending menu track.
+    window.addEventListener('pointerdown', unlock, { capture: true, once: true });
+    window.addEventListener('keydown', unlock, { capture: true, once: true });
   }
 
   createPickupView() {
@@ -203,6 +217,46 @@ export class Game {
     this.activeMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
   }
 
+  disposeRouteSession() {
+    if (this.routeSession) this.routeSession.dispose();
+    // Bump & Jump can install a legacy mountain elevation provider. It must
+    // never survive into Cup/Endless, whose RoadFrameTable owns world geometry.
+    clearBumpJumpMountainPath();
+    this.routeSession = null;
+    this.track?.setRouteSession(null);
+    this.chase?.setRouteSession(null);
+    clearRoadPatternPath();
+    setRoadFrameTable(null);
+  }
+
+  createRouteSession(config) {
+    this.disposeRouteSession();
+    const session = new RoadRouteSession(config);
+    try {
+      session.ensureRange(0, config.activeAheadMeters || 3000);
+      activateRoadRouteSession(session);
+      setRoadFrameTable(session.frameTable);
+      this.routeSession = session;
+      this.track?.setRouteSession(session);
+      this.chase?.setRouteSession(session);
+      return session;
+    } catch (error) {
+      session.dispose();
+      this.track?.setRouteSession(null);
+      this.chase?.setRouteSession(null);
+      clearRoadPatternPath();
+      setRoadFrameTable(null);
+      throw error;
+    }
+  }
+
+  advanceRouteWindow(station) {
+    if (!this.routeSession) return false;
+    const advanced = this.routeSession.advanceWindow(Math.max(0, station));
+    if (advanced) setRoadFrameTable(this.routeSession.frameTable, { preserveGeometry: true });
+    return advanced;
+  }
+
   setDifficulty(difficulty) {
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'NORMAL';
   }
@@ -214,9 +268,13 @@ export class Game {
   }
 
   setSelectedEnvironment(index) {
-    clearRoadPatternPath();
+    this.disposeRouteSession();
     const next = Number.isInteger(index) && index >= 0 && index < CONFIG.ENVIRONMENTS.length
       ? index : 0;
+    if (this.mode === 'start' && next === this.selectedEnvironmentIndex &&
+        this.track.fixedEnvironmentIndex === next && !this.routeSession) {
+      return next;
+    }
     this.selectedEnvironmentIndex = next;
     try { localStorage.setItem('neon-run-location', String(next)); } catch {}
     // Also use the real 3D track as the location-screen preview.
@@ -331,7 +389,20 @@ export class Game {
     this.rankCandidateSince = 0;
     this.displayRank = 1;
     const seed = (this.cup.seed + Math.imul(heat, 0x9e3779b9)) >>> 0;
-    activateRoadPatternPath({ seed, environmentIndex, experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES });
+    this.createRouteSession({
+      mode: 'CUP',
+      seed,
+      environmentSchedule: [{
+        startStation: 0,
+        endStation: Infinity,
+        environmentId: ROAD_ENVIRONMENT_ORDER[environmentIndex]
+      }],
+      activeBehindMeters: 600,
+      activeAheadMeters: 3600 + CONFIG.ROAD.FOG_FAR,
+      frameOverlapMeters: 64,
+      maxRetainedSamples: 8192,
+      crossSectionProfile: getRoadCrossSectionProfile()
+    });
     this.raceSim = new RaceSim({
       seed,
       heat,
@@ -405,6 +476,7 @@ export class Game {
     const player = this.raceSim.getPlayer();
     this.physics = player.physics;
     this.distance = player.distance;
+    this.advanceRouteWindow(this.distance);
     this.score = player.score || 0;
     this.time = player.timeBank.seconds;
     this.nextMarker = player.nextMarker;
@@ -697,7 +769,7 @@ export class Game {
   }
 
   returnToTitle() {
-    clearRoadPatternPath();
+    this.disposeRouteSession();
     this.bumpJumpRoad.clear();
     this.track.clearBumpJumpRoadZones();
     this.bumpJumpDestruction.reset();
@@ -727,7 +799,7 @@ export class Game {
   startBumpJump() {
     // Bump & Jump keeps its dedicated road and hazard systems; Forest may activate
     // its separate mountain elevation provider without using Cup/Endless patterns.
-    clearRoadPatternPath();
+    this.disposeRouteSession();
     this.track.setFixedEnvironment(this.selectedEnvironmentIndex);
     this.activeMode = 'BUMP_JUMP';
     this.cup = null;
@@ -1205,17 +1277,37 @@ export class Game {
   }
 
   startEndless() {
-    // Endless keeps its established three-mile environment rotation. The pattern
-    // engine blends the adjacent environment profiles across each boundary.
+    // Endless starts at a seeded environment in the fixed six-segment cycle. The
+    // journey then follows the same directed cycle without random mid-run swaps.
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
     const environmentSpan = 3 * CONFIG.GAME.GAME_UNITS_PER_MILE;
-    activateRoadPatternPath({
+    const journeyCycle = [
+      { environmentId: 'city' },
+      { environmentId: 'coast' },
+      { environmentId: 'desert' },
+      { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
+      { environmentId: 'snow' },
+      { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
+    ];
+    const startEnvironmentIndex = seed % journeyCycle.length;
+    const environmentSchedule = journeyCycle.map((_, offset) =>
+      journeyCycle[(startEnvironmentIndex + offset) % journeyCycle.length]
+    ).map((entry, index) => ({
+      startStation: index * environmentSpan,
+      endStation: (index + 1) * environmentSpan,
+      ...entry
+    }));
+    this.createRouteSession({
+      mode: 'ENDLESS',
       seed,
-      environmentSpan,
-      transitionDistance: 640,
-      environmentAt: distance => Math.floor(Math.max(0, distance) / environmentSpan) %
-        CONFIG.ENVIRONMENTS.length,
-      experienceProfiles: ROAD_ENVIRONMENT_EXPERIENCES
+      environmentSchedule,
+      repeatEnvironmentSchedule: true,
+      transitionDistance: 1207,
+      activeBehindMeters: 600,
+      activeAheadMeters: 3600 + CONFIG.ROAD.FOG_FAR,
+      frameOverlapMeters: 64,
+      maxRetainedSamples: 8192,
+      crossSectionProfile: getRoadCrossSectionProfile()
     });
     this.track.setFixedEnvironment(null);
     this.bumpJumpRoad.clear();
@@ -1261,6 +1353,7 @@ export class Game {
       vehicleHalfWidth: this.player.userData.vehicleBounds?.barrierHalfWidth ?? CONFIG.CAR.BODY_HALF_WIDTH
     });
     this.distance += this.physics.speed * dt;
+    this.advanceRouteWindow(this.distance);
     const miles = (this.distance - previous) / CONFIG.GAME.GAME_UNITS_PER_MILE;
     this.score += miles * CONFIG.SCORING.POINTS_PER_MILE * (1 + CONFIG.SCORING.SPEED_WEIGHT * result.ratio);
     this.time = Math.max(0, this.time - dt);

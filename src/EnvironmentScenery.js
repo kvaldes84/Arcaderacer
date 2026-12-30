@@ -3,13 +3,19 @@ import { CONFIG } from './config.js';
 import { ForestComposition } from './ForestComposition.js';
 import { DesertComposition } from './DesertComposition.js';
 import { SnowComposition } from './SnowComposition.js';
+import { GeographicLandmarkSystem } from './world/GeographicLandmarkSystem.js';
 
-const PROP_COUNT = 180;
+const PROP_COUNT = 192;
 const PROP_SPACING = 19;
 const HIDDEN_SCALE = 0.001;
 const COAST_SEGMENT_LENGTH = 60;
-const COAST_SEGMENT_COUNT = 64;
-const CITY_BLOCK_COUNT = 160;
+// Keep at least two visibility horizons ahead of the player, plus the ten
+// trailing segments used by the rolling geometry window.
+const COAST_SEGMENT_COUNT = Math.max(
+  80,
+  Math.ceil(CONFIG.ROAD.FOG_FAR * 2 / COAST_SEGMENT_LENGTH) + 12
+);
+const CITY_BLOCK_COUNT = 192;
 const CITY_DISTRICT_LENGTH = 480;
 const CITY_SIDEWALK_WIDTH = 3.2;
 const CITY_DISTRICTS = Object.freeze([
@@ -47,7 +53,11 @@ const COAST_SHORE_OFFSET = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THIC
 const COAST_BEACH_WIDTH = 48;
 const COAST_SEA_LEVEL = 0;
 const COAST_CLIFF_THRESHOLD = 1.5;
-const COAST_OCEAN_WIDTH = 180;
+// Horizon silhouettes are intentionally buried below the visible horizon line.
+// Their authored bases otherwise expose flat bottom faces against the sky.
+const HORIZON_BASELINE_SINK = 65;
+// Keep the sea edge well beyond the farthest visible world, including elevated viewpoints.
+const COAST_OCEAN_WIDTH = Math.max(180, CONFIG.ROAD.FOG_FAR * 2.5);
 const ENVIRONMENT_DEFINITIONS = Object.freeze([
   {
     id: 'coast',
@@ -103,52 +113,6 @@ function hash01(value) {
   return x / 4294967296;
 }
 
-function transitionWeight(progress, start, end) {
-  const t = THREE.MathUtils.clamp((progress - start) / Math.max(1e-6, end - start), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-function setTransitionOpacity(root, opacity) {
-  if (!root) return;
-  const amount = THREE.MathUtils.clamp(opacity, 0, 1);
-  root.visible = amount > 0.001;
-  root.traverse(object => {
-    const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
-    for (const material of materials) {
-      material.userData ||= {};
-      let base = material.userData.environmentTransitionBase;
-      if (!base) {
-        const uniformName = material.uniforms?.uTransitionOpacity
-          ? 'uTransitionOpacity' : material.uniforms?.uOpacity ? 'uOpacity' : null;
-        base = material.userData.environmentTransitionBase = {
-          opacity: material.opacity,
-          transparent: material.transparent,
-          depthWrite: material.depthWrite,
-          uniformName,
-          uniformOpacity: uniformName ? material.uniforms[uniformName].value : null
-        };
-      }
-      if (amount >= 0.999) {
-        material.opacity = base.opacity;
-        material.transparent = base.transparent;
-        material.depthWrite = base.depthWrite;
-        if (base.uniformName && material.uniforms?.[base.uniformName]) {
-          material.uniforms[base.uniformName].value = base.uniformOpacity;
-        }
-        material.needsUpdate = true;
-        delete material.userData.environmentTransitionBase;
-        continue;
-      }
-      if (base.uniformName && material.uniforms?.[base.uniformName]) {
-        material.uniforms[base.uniformName].value = base.uniformOpacity * amount;
-      }
-      if ('opacity' in material) material.opacity = (base.opacity ?? 1) * amount;
-      if (!material.transparent || material.depthWrite !== false) material.needsUpdate = true;
-      material.transparent = true;
-      material.depthWrite = false;
-    }
-  });
-}
 
 function mergeParts(parts, defaultColor) {
   const positions = [];
@@ -448,18 +412,21 @@ function makeCityBuildingMaterial(familyIndex) {
 
 function makeHorizonProfile(id, parent) {
   const group = new THREE.Group();
+  group.userData.horizonMaterials = [];
   parent.add(group);
   const addInstances = (geometry, color, count, configure) => {
-    const mesh = new THREE.InstancedMesh(
-      geometry,
-      new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
-      count
-    );
+    const material = new THREE.MeshStandardMaterial({
+      color, roughness: 1, flatShading: true,
+      transparent: true, opacity: 1, depthWrite: false
+    });
+    group.userData.horizonMaterials.push(material);
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.frustumCulled = false;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
       const spec = configure(i);
-      dummy.position.set(spec.x, spec.y, spec.z);
+      const baselineSink = id === 'islands' ? 0 : HORIZON_BASELINE_SINK;
+      dummy.position.set(spec.x, spec.y - baselineSink, spec.z);
       dummy.rotation.set(spec.rx || 0, spec.ry || 0, spec.rz || 0);
       dummy.scale.set(spec.sx, spec.sy, spec.sz);
       dummy.updateMatrix();
@@ -565,17 +532,19 @@ function makeHorizonProfile(id, parent) {
 }
 
 export class EnvironmentScenery {
-  constructor(scene, getRoadPoint, horizonParent) {
+  constructor(scene, getRoadPoint, horizonParent, getRoadSurfacePoint = getRoadPoint) {
     if (!scene || typeof getRoadPoint !== 'function' || !horizonParent) {
       throw new TypeError('EnvironmentScenery requires a scene, road-position resolver and horizon parent');
     }
     this.scene = scene;
     this.getRoadPoint = getRoadPoint;
+    this.getRoadSurfacePoint = getRoadSurfacePoint;
     this.horizonParent = horizonParent;
-    this.ringLength = Math.max(
+    this.baseRingLength = Math.max(
       CONFIG.ROAD.SEGMENT_COUNT * CONFIG.ROAD.SEGMENT_LENGTH,
       PROP_COUNT * PROP_SPACING
     );
+    this.ringLength = this.baseRingLength;
     this.dummy = new THREE.Object3D();
     this.frameLateral = new THREE.Vector3();
     this.frameUp = new THREE.Vector3();
@@ -584,9 +553,12 @@ export class EnvironmentScenery {
     this.distance = 0;
     this.activeIndex = -1;
     this.transitionState = null;
+    this.routeSession = null;
+    this.activeGeographicCompositions = new Set();
+    this.geographicRegionScratch = { environmentAffinity: {}, regionWeights: [] };
     this.nextPropIndex = 0;
     this.props = Array.from({ length: PROP_COUNT }, (_, slot) => ({
-      slot, generation: 0, z: 50 + slot * PROP_SPACING, side: slot % 2 ? 1 : -1, offset: 24
+      slot, generation: 0, z: 10 + slot * (this.ringLength / PROP_COUNT), side: slot % 2 ? 1 : -1, offset: 24
     }));
     if (CONFIG.ENVIRONMENTS.length !== ENVIRONMENT_DEFINITIONS.length ||
       ENVIRONMENT_DEFINITIONS.some((definition, index) =>
@@ -602,6 +574,52 @@ export class EnvironmentScenery {
     this.forestComposition = new ForestComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.desertComposition = new DesertComposition(this.scene, this.getRoadPoint, this.ringLength);
     this.snowComposition = new SnowComposition(this.scene, this.getRoadPoint, this.ringLength);
+    const environmentWeightAt = environmentId => station => {
+      if (!this.routeSession?.getGeographicRegionAt) return 1;
+      const region = this.routeSession.getGeographicRegionAt(station, this.geographicRegionScratch);
+      const weight = region.compositionAffinity?.[environmentId] ??
+        region.environmentAffinity?.[environmentId] ?? 0;
+      return THREE.MathUtils.clamp(weight, 0, 1);
+    };
+    this.forestComposition.environmentWeightAt = environmentWeightAt('forest');
+    this.desertComposition.environmentWeightAt = environmentWeightAt('desert');
+    this.snowComposition.environmentWeightAt = environmentWeightAt('snow');
+    this.landmarkSystem = new GeographicLandmarkSystem(this.scene);
+  }
+
+  setRouteSession(session = null) {
+    this.routeSession = session;
+    const activeAhead = Number(session?.config?.activeAheadMeters) || 0;
+    const frameOverlap = Number(session?.config?.frameOverlapMeters) || 64;
+    const drawHorizon = Math.max(0, Number(CONFIG.ROAD.FOG_FAR) || 0);
+    // Route-mode pools must fit inside the rolling frame window. When leaving
+    // Cup/Endless, restore the full legacy pool span used by Bump & Jump; a
+    // null session has no rolling-window limit and must never collapse pools.
+    const availablePoolSpan = activeAhead + frameOverlap - drawHorizon;
+    this.ringLength = session
+      ? Math.max(1, Math.min(this.baseRingLength, availablePoolSpan))
+      : this.baseRingLength;
+    for (const composition of [this.forestComposition, this.desertComposition, this.snowComposition]) {
+      if (!composition) continue;
+      composition.ringLength = this.ringLength;
+      composition.routeSessionActive = Boolean(session);
+      if (composition.weather) composition.weather.routeSessionActive = Boolean(session);
+    }
+    this.coastline.worldAnchor = session ? this.createCoastWorldAnchor(session) : null;
+    this.coastline.segmentIndex = Number.NaN;
+    this.landmarkSystem.setRouteSession(session);
+    this.activeGeographicCompositions?.clear();
+    if (session) {
+      // Route-relative terrain owns the beach surface; retain only the separate sea-level ocean.
+      this.coastline.beach.visible = false;
+      this.coastline.cliff.visible = false;
+    } else {
+      this.coastline.beach.visible = true;
+      this.coastline.cliff.visible = true;
+      this.coastline.waterMaterial.transparent = false;
+      this.coastline.waterMaterial.opacity = 1;
+      this.coastline.waterMaterial.depthWrite = true;
+    }
   }
 
   createEnvironment(definition) {
@@ -709,7 +727,157 @@ export class EnvironmentScenery {
     };
   }
 
-  buildCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt) {
+  getCoastWaterElevation(fallbackRoadY, station) {
+    const sample = sampleStation => {
+      const target = Math.max(0, sampleStation);
+      return this.routeSession?.samplePosition
+        ? this.routeSession.samplePosition(target, {}).y
+        : this.getRoadSurfacePoint(target).y;
+    };
+    // The caller supplies the road surface at the ocean-facing road edge, not
+    // the centerline. This accounts for crossfall and banking before clearance.
+    const roadY = Number.isFinite(fallbackRoadY)
+      ? fallbackRoadY
+      : Number.isFinite(station) ? sample(station) : 0;
+    const beforeY = Number.isFinite(station) ? sample(station - 3) : roadY;
+    const afterY = Number.isFinite(station) ? sample(station + 3) : roadY;
+    const grade = Math.abs(afterY - beforeY) / 6;
+    // Keep the sea at its authored datum when the road is above it. If a
+    // legacy road profile falls below sea level, lower the local water surface
+    // by a clearance derived from the road section and its current grade.
+    const clearance = CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2 +
+      grade * CONFIG.ROAD.BARRIER_CENTER;
+    return Math.min(COAST_SEA_LEVEL, roadY - clearance);
+  }
+
+  createCoastWorldAnchor(session, cycleIndex = 0) {
+    const entry = session?.config?.environmentSchedule?.find(item => item.environmentId === 'coast');
+    if (!entry) return null;
+    const cycleOffset = session.config.repeatEnvironmentSchedule
+      ? cycleIndex * session.config.cycleLength : 0;
+    // Anchor the fixed ocean plane to the road direction immediately after
+    // the geographic handoff, not to a later midpoint that may already curve.
+    const station = cycleOffset + (Number.isFinite(entry.endStation)
+      ? entry.startStation + Math.min(60, (entry.endStation - entry.startStation) * 0.02)
+      : entry.startStation + 300);
+    const samplePosition = typeof session.samplePosition === 'function'
+      ? sampleStation => session.samplePosition(sampleStation, {})
+      : sampleStation => this.getRoadPoint(sampleStation);
+    const center = samplePosition(station);
+    const previous = samplePosition(Math.max(0, station - 3));
+    const next = samplePosition(station + 3);
+    const dx = next.x - previous.x;
+    const dz = next.z - previous.z;
+    const length = Math.hypot(dx, dz);
+    if (![center.x, center.y, center.z, dx, dz, length].every(Number.isFinite) || length < 1e-6) {
+      return null;
+    }
+    // The Coast route can sit below the global sea datum after accumulated
+    // rolling elevation. A fixed sea plane at Y=0 would then cut through the
+    // road. Find a conservative route-wide minimum and keep one level ocean
+    // below the full Coast corridor, including its transition shoulders.
+    const transition = Math.max(0, Number(session.config.transitionDistance) || 0);
+    const coastStart = Math.max(0, cycleOffset + entry.startStation - transition);
+    const coastEnd = cycleOffset + entry.endStation + transition;
+    const roadWidth = Number(session.config.crossSectionProfile?.roadWidth) || CONFIG.ROAD.HALF_WIDTH * 2;
+    const surfaceThickness = Number(session.config.crossSectionProfile?.surfaceThickness) ||
+      CONFIG.ROAD.SURFACE_HALF_THICKNESS * 2;
+    const sampleStep = Math.max(4, Math.min(24, Number(session.config.sampleStepMeters) || 12));
+    let minimumRoadCenterY = Infinity;
+    if (session.engine && Number.isFinite(coastEnd) && coastEnd >= coastStart) {
+      for (let sampleStation = coastStart; sampleStation <= coastEnd; sampleStation += sampleStep) {
+        minimumRoadCenterY = Math.min(minimumRoadCenterY, session.engine.sampleY(sampleStation));
+      }
+      minimumRoadCenterY = Math.min(minimumRoadCenterY, session.engine.sampleY(coastEnd));
+    }
+    if (!Number.isFinite(minimumRoadCenterY)) minimumRoadCenterY = center.y;
+    // The lateral allowance covers banking/crossfall at the ocean-facing road
+    // edge; the extra clearance prevents z-fighting or contact at the lowest
+    // sampled point. This is a single horizontal plane for the whole Coast.
+    const edgeAllowance = roadWidth * 0.25 + surfaceThickness * 0.5;
+    const waterY = minimumRoadCenterY - edgeAllowance - 0.08;
+    session.coastWaterLevel = waterY;
+    const tangentX = dx / length;
+    const tangentZ = dz / length;
+    return {
+      station,
+      cycleIndex,
+      x: center.x,
+      y: center.y,
+      z: center.z,
+      waterY,
+      tangentX,
+      tangentZ,
+      lateralX: tangentZ,
+      lateralZ: -tangentX
+    };
+  }
+
+  buildStaticCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt) {
+    const anchor = this.coastline.worldAnchor;
+    if (!anchor) return this.buildCoastSurfaceGeometry(
+      distance, startOffset, width, segmentsX, segmentsZ, heightAt
+    );
+    const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
+    template.rotateX(-Math.PI / 2);
+    const templatePositions = template.getAttribute('position');
+    const templateIndices = template.index.array;
+    const verticesPerSegment = templatePositions.count;
+    const positions = new Float32Array(COAST_SEGMENT_COUNT * verticesPerSegment * 3);
+    const indices = new (positions.length / 3 > 65535 ? Uint32Array : Uint16Array)(
+      COAST_SEGMENT_COUNT * templateIndices.length
+    );
+    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    let vertexOffset = 0;
+    let indexOffset = 0;
+    const samplePosition = station => this.getRoadPoint(station);
+    for (let segment = 0; segment < COAST_SEGMENT_COUNT; segment++) {
+      const centerAlong = (segmentIndex + segment - 10) * COAST_SEGMENT_LENGTH +
+        COAST_SEGMENT_LENGTH / 2;
+      for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
+        const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
+        const station = Math.max(0,
+          anchor.station + centerAlong + templatePositions.getZ(vertex));
+        const center = samplePosition(station);
+        const previous = samplePosition(Math.max(0, station - 3));
+        const next = samplePosition(station + 3);
+        const tangentX = next.x - previous.x;
+        const tangentZ = next.z - previous.z;
+        const tangentLength = Math.hypot(tangentX, tangentZ);
+        if (![center.x, center.z, tangentLength].every(Number.isFinite) || tangentLength < 1e-6) {
+          throw new Error('Coast ocean requires a finite horizontal route frame at every shoreline station');
+        }
+        // Follow the coastline in plan view, but keep every water vertex on the
+        // single fixed sea plane for this journey. The shoreline and sand band
+        // therefore turn with the route without tilting the ocean surface.
+        const lateralX = tangentZ / tangentLength;
+        const lateralZ = -tangentX / tangentLength;
+        const offset = startOffset + lateralT * width;
+        const index = (segment * verticesPerSegment + vertex) * 3;
+        positions[index] = center.x - lateralX * offset;
+        positions[index + 1] = anchor.waterY;
+        positions[index + 2] = center.z - lateralZ * offset;
+      }
+      for (let i = 0; i < templateIndices.length; i += 3) {
+        indices[indexOffset++] = templateIndices[i] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 2] + vertexOffset;
+        indices[indexOffset++] = templateIndices[i + 1] + vertexOffset;
+      }
+      vertexOffset += verticesPerSegment;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    template.dispose();
+    geometry.userData.staticCoastlineAnchor = anchor;
+    geometry.userData.routeFollowingShoreline = true;
+    geometry.userData.fixedWaterElevation = anchor.waterY;
+    return geometry;
+  }
+
+  buildCoastSurfaceGeometry(distance, startOffset, width, segmentsX, segmentsZ, heightAt, roadEdgeLateral = null) {
     const template = new THREE.PlaneGeometry(width, COAST_SEGMENT_LENGTH, segmentsX, segmentsZ);
     template.rotateX(-Math.PI / 2);
     const templatePositions = template.getAttribute('position');
@@ -729,16 +897,19 @@ export class EnvironmentScenery {
       for (let vertex = 0; vertex < verticesPerSegment; vertex++) {
         const lateralT = (templatePositions.getX(vertex) + width / 2) / width;
         const worldZ = centerZ + templatePositions.getZ(vertex);
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
+        const point = this.getRoadSurfacePoint(worldZ);
+        const oceanSideRoad = roadEdgeLateral === null
+          ? point
+          : this.getRoadSurfacePoint(worldZ, roadEdgeLateral);
+        const previous = this.getRoadSurfacePoint(worldZ - 3);
+        const next = this.getRoadSurfacePoint(worldZ + 3);
         const yaw = Math.atan2(next.x - previous.x, 6);
         const normalX = Math.cos(yaw);
         const normalZ = -Math.sin(yaw);
         const offset = startOffset + lateralT * width;
         const index = (segment * verticesPerSegment + vertex) * 3;
         positions[index] = point.x - normalX * offset;
-        positions[index + 1] = heightAt(point.y, lateralT, worldZ);
+        positions[index + 1] = heightAt(point.y, lateralT, worldZ, oceanSideRoad.y);
         positions[index + 2] = worldZ - normalZ * offset;
       }
       for (let i = 0; i < templateIndices.length; i += 3) {
@@ -770,9 +941,9 @@ export class EnvironmentScenery {
       const rows = 12;
       for (let row = 0; row <= rows; row++) {
         const worldZ = centerZ - COAST_SEGMENT_LENGTH / 2 + COAST_SEGMENT_LENGTH * row / rows;
-        const point = this.getRoadPoint(worldZ);
-        const previous = this.getRoadPoint(worldZ - 3);
-        const next = this.getRoadPoint(worldZ + 3);
+        const point = this.getRoadSurfacePoint(worldZ);
+        const previous = this.getRoadSurfacePoint(worldZ - 3);
+        const next = this.getRoadSurfacePoint(worldZ + 3);
         const yaw = Math.atan2(next.x - previous.x, 6);
         const normalX = Math.cos(yaw);
         const normalZ = -Math.sin(yaw);
@@ -805,7 +976,16 @@ export class EnvironmentScenery {
     if (coast.waterMaterial.userData.shader) {
       coast.waterMaterial.userData.shader.uniforms.uTime.value = coast.time;
     }
-    const segmentIndex = Math.floor(distance / COAST_SEGMENT_LENGTH);
+    if (this.routeSession) {
+      const cycleIndex = this.routeSession.config?.repeatEnvironmentSchedule
+        ? Math.floor(Math.max(0, distance) / this.routeSession.config.cycleLength) : 0;
+      if (!coast.worldAnchor || coast.worldAnchor.cycleIndex !== cycleIndex) {
+        coast.worldAnchor = this.createCoastWorldAnchor(this.routeSession, cycleIndex);
+      }
+    }
+    const anchor = this.routeSession ? coast.worldAnchor : null;
+    const segmentStation = anchor ? distance - anchor.station : distance;
+    const segmentIndex = Math.floor(segmentStation / COAST_SEGMENT_LENGTH);
     if (!force && segmentIndex === coast.segmentIndex) return;
     coast.segmentIndex = segmentIndex;
 
@@ -816,24 +996,60 @@ export class EnvironmentScenery {
     const oldBeach = coast.beach.geometry;
     const oldCliff = coast.cliff.geometry;
     const oldOcean = coast.ocean.geometry;
+    const waterHeightCache = new Map();
+    const coastWaterHeightAt = (roadY, lateralT, station, oceanEdgeRoadY = roadY) => {
+      if (Number.isFinite(anchor?.waterY)) return anchor.waterY;
+      const key = Math.round(station * 1000);
+      if (!waterHeightCache.has(key)) {
+        waterHeightCache.set(key, this.getCoastWaterElevation(oceanEdgeRoadY, station));
+      }
+      return waterHeightCache.get(key);
+    };
     coast.beach.geometry = this.buildCoastSurfaceGeometry(
       distance, shoreOffset, beachWidth, 4, 12,
       (landY, t) => landY > seaLevel + cliffThreshold
         ? seaLevel + 0.015
         : landY + (seaLevel - landY) * t + 0.015
     );
-    coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
-    coast.ocean.geometry = this.buildCoastSurfaceGeometry(
-      distance, shoreOffset + beachWidth, 180, 12, 12,
-      () => seaLevel
-    );
+    if (anchor) {
+      coast.cliff.visible = false;
+      const terrainRoadEdge = Number(this.routeSession?.terrainFieldSampler?.roadEdge);
+      const oceanStartOffset = (Number.isFinite(terrainRoadEdge) ? terrainRoadEdge : shoreOffset) +
+        beachWidth - 1.25; // Deliberately overlap the sand edge to prevent shoreline cracks.
+      coast.ocean.geometry = this.buildStaticCoastSurfaceGeometry(
+        segmentStation, oceanStartOffset, COAST_OCEAN_WIDTH, 12, 12,
+        coastWaterHeightAt
+      );
+    } else {
+      coast.cliff.geometry = this.buildCoastCliffGeometry(distance);
+      coast.ocean.geometry = this.buildCoastSurfaceGeometry(
+        distance, shoreOffset + beachWidth, COAST_OCEAN_WIDTH, 12, 12,
+        (roadY, lateralT, station, oceanEdgeRoadY = roadY) => this.getCoastWaterElevation(oceanEdgeRoadY, station),
+        -CONFIG.ROAD.HALF_WIDTH
+      );
+      oldCliff.dispose();
+    }
     oldBeach.dispose();
-    oldCliff.dispose();
     oldOcean.dispose();
   }
 
 
   updateCityBlock(block, city) {
+    const region = this.routeSession?.getGeographicRegionAt
+      ? this.routeSession.getGeographicRegionAt(block.z, this.geographicRegionScratch)
+      : null;
+    const cityWeight = region?.compositionAffinity?.city ??
+      region?.environmentAffinity?.city ?? 0;
+    if (this.routeSession && cityWeight <= 0.04) {
+      block.instances = null;
+      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+        this.dummy.position.set(0, 0, 0);
+        this.dummy.scale.setScalar(HIDDEN_SCALE);
+        this.dummy.updateMatrix();
+        city.sidewalks.setMatrixAt(block.slot * 2 + sideIndex, this.dummy.matrix);
+      }
+      return;
+    }
     const point = this.getRoadPoint(block.z);
     const previous = this.getRoadPoint(block.z - 3);
     const next = this.getRoadPoint(block.z + 3);
@@ -889,7 +1105,9 @@ export class EnvironmentScenery {
       const buildingPoint = this.getRoadPoint(block.z, side * offset);
       const buildingX = buildingPoint.x;
       const buildingZ = buildingPoint.z;
-      const buildingGroundY = buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
+      const buildingGroundY = this.routeSession
+        ? buildingPoint.y
+        : buildingPoint.y - CONFIG.ROAD.SURFACE_HALF_THICKNESS;
       const color = new THREE.Color(
         district.palette[Math.floor(hash01(instanceSeed + 5) * district.palette.length)]
       );
@@ -961,7 +1179,7 @@ export class EnvironmentScenery {
     let changed = false;
     if (force) {
       for (const block of city.props) {
-        block.z = distance + 60 + block.slot * spacing;
+        block.z = distance + CONFIG.ROAD.FOG_FAR + block.slot * spacing;
         block.generation = Math.floor(distance / this.ringLength);
         this.updateCityBlock(block, city);
       }
@@ -1000,14 +1218,42 @@ export class EnvironmentScenery {
   }
 
   updateProp(prop, environment) {
-    const seed = prop.slot * 977 + prop.generation * 7919 + this.activeIndex * 104729;
+    let environmentIndex = this.activeIndex;
+    const region = this.routeSession?.getGeographicRegionAt?.(prop.z, {});
+    const affinity = region?.compositionAffinity || region?.environmentAffinity;
+    if (affinity) {
+      const total = Object.values(affinity).reduce((sum, weight) => sum + Math.max(0, weight), 0);
+      let roll = hash01(prop.slot * 977 + prop.generation * 7919 + 83) * total;
+      for (const [id, weight] of Object.entries(affinity)) {
+        roll -= Math.max(0, weight);
+        if (roll <= 0) {
+          const candidate = ENVIRONMENT_DEFINITIONS.findIndex(entry => entry.id === id);
+          if (candidate >= 0) environmentIndex = candidate;
+          break;
+        }
+      }
+    }
+    environment = this.environments[environmentIndex];
+    const seed = prop.slot * 977 + prop.generation * 7919 + environmentIndex * 104729;
+    const previousIndex = prop.activeEnvironmentIndex;
+    const previousEnvironments = Number.isInteger(previousIndex) && this.environments[previousIndex]
+      ? [this.environments[previousIndex]]
+      : this.environments;
+    for (const previousEnvironment of previousEnvironments) {
+      for (const entry of previousEnvironment.archetypes) {
+        this.dummy.scale.setScalar(HIDDEN_SCALE);
+        this.dummy.position.set(0, -10000, 0);
+        this.dummy.updateMatrix();
+        entry.mesh.setMatrixAt(prop.slot, this.dummy.matrix);
+      }
+    }
     const archetypeIndex = this.selectArchetype(environment, hash01(seed));
     const archetype = environment.archetypes[archetypeIndex];
     const size = archetype.scale[0] + hash01(seed + 17) * (archetype.scale[1] - archetype.scale[0]);
     // Coast scenery frames both sides of the road. The negative side is the
     // shoreline side, so keep those props entirely inside the beach band.
     // Alternating coast slots guarantees the opposite side is never barren.
-    prop.side = this.activeIndex === 0
+    prop.side = environmentIndex === 0
       ? (prop.slot % 2 === 0 ? -1 : 1)
       : (hash01(seed + 31) < 0.5 ? -1 : 1);
     prop.offset = archetype.offset[0] +
@@ -1018,7 +1264,7 @@ export class EnvironmentScenery {
       Math.abs(archetype.geometry.boundingBox.min.z),
       Math.abs(archetype.geometry.boundingBox.max.z)
     ) * size;
-    if (this.activeIndex === 0 && prop.side < 0) {
+    if (environmentIndex === 0 && prop.side < 0) {
       const beachMinimum = COAST_SHORE_OFFSET + horizontalFootprint + 1.5;
       const beachMaximum = COAST_SHORE_OFFSET + COAST_BEACH_WIDTH - horizontalFootprint - 1.5;
       prop.offset = THREE.MathUtils.clamp(prop.offset, beachMinimum, beachMaximum);
@@ -1031,11 +1277,28 @@ export class EnvironmentScenery {
     const worldX = offsetPoint.x;
     const worldZ = offsetPoint.z;
     let groundY = offsetPoint.y;
-    if (this.activeIndex === 0 && prop.side < 0) {
+    if (environmentIndex === 0 && prop.side < 0 && !this.routeSession) {
       const beachT = THREE.MathUtils.clamp((prop.offset - COAST_SHORE_OFFSET) / COAST_BEACH_WIDTH, 0, 1);
       groundY = offsetPoint.y > COAST_SEA_LEVEL + COAST_CLIFF_THRESHOLD
         ? COAST_SEA_LEVEL + 0.015
         : offsetPoint.y + (COAST_SEA_LEVEL - offsetPoint.y) * beachT + 0.015;
+    } else if (environmentIndex === 4) {
+      // Seat snow props against the highest sampled point beneath their footprint.
+      const footprint = Math.max(
+        Math.abs(archetype.geometry.boundingBox.min.x),
+        Math.abs(archetype.geometry.boundingBox.max.x),
+        Math.abs(archetype.geometry.boundingBox.min.z),
+        Math.abs(archetype.geometry.boundingBox.max.z)
+      ) * size;
+      const radius = Math.min(footprint * 0.65, 10);
+      for (const [along, lateral] of [
+        [radius, radius], [radius, -radius],
+        [-radius, radius], [-radius, -radius]
+      ]) {
+        const support = this.getRoadPoint(prop.z + along, prop.side * prop.offset + lateral);
+        if (Number.isFinite(support.y)) groundY = Math.max(groundY, support.y);
+      }
+      groundY += 0.015;
     }
 
     for (let i = 0; i < environment.archetypes.length; i++) {
@@ -1053,118 +1316,180 @@ export class EnvironmentScenery {
         entry.mesh.setColorAt(prop.slot, tint);
       }
     }
-  }
-
-  getLandscapeRoot(index) {
-    if (index === 0) return this.coastline.group;
-    if (index === 1) return this.desertComposition.group;
-    if (index === 2) return this.forestComposition.group;
-    if (index === 4) return this.snowComposition.group;
-    return null;
-  }
-
-  getTransitionRoots(index) {
-    const landscape = this.getLandscapeRoot(index);
-    return landscape
-      ? [this.environments[index]?.group, this.horizonProfiles[index], landscape]
-      : [this.environments[index]?.group, this.horizonProfiles[index]].filter(Boolean);
+    prop.activeEnvironmentIndex = environmentIndex;
+    prop.archetypeIndex = archetypeIndex;
   }
 
   clearTransition() {
-    if (!this.transitionState) return;
-    const { fromIndex, toIndex } = this.transitionState;
-    for (const root of [...this.getTransitionRoots(fromIndex), ...this.getTransitionRoots(toIndex)]) {
-      setTransitionOpacity(root, 1);
-    }
     this.transitionState = null;
   }
 
-  setTransition(fromIndex, toIndex, progress, distance = this.distance, weatherMotion = null) {
+  applyGeographicRegionVisibility(distance = this.distance, weatherMotion = null) {
+    if (!this.routeSession?.getGeographicRegionAt) return null;
+    const region = this.routeSession.getGeographicRegionAt(distance, this.geographicRegionScratch);
+    const weightFor = id => region.compositionAffinity?.[id] ??
+      region.environmentAffinity?.[id] ?? 0;
+    const active = id => weightFor(id) > 0.04;
+    for (let index = 0; index < this.environments.length; index++) {
+      const id = ENVIRONMENT_DEFINITIONS[index].id;
+      const weight = Math.max(0, weightFor(id));
+      // All route-relative prop pools remain resident; each instance is
+      // assigned to the geographic region at its own route station.
+      this.environments[index].group.visible = true;
+      // Overlapping regions can contribute multiple distant silhouettes. Minor
+      // affinities still shape terrain and roadside content without cluttering the horizon.
+      const horizon = this.horizonProfiles[index];
+      const horizonWeight = THREE.MathUtils.clamp(weight, 0, 1);
+      horizon.visible = horizonWeight > 0.015;
+      for (const material of horizon.userData.horizonMaterials || []) {
+        material.opacity = horizonWeight;
+      }
+      for (const entry of this.environments[index].archetypes) {
+        // Keep every pooled instance mesh resident. Instances are assigned by
+        // their own route station and are recycled only after passing behind.
+        entry.mesh.visible = true;
+      }
+    }
+
+    const setComposition = (id, root, shouldShow, reset) => {
+      const wasActive = this.activeGeographicCompositions.has(id);
+      root.visible = shouldShow;
+      if (shouldShow && !wasActive) reset?.();
+      if (shouldShow) this.activeGeographicCompositions.add(id);
+      else this.activeGeographicCompositions.delete(id);
+    };
+    // Coast water belongs to the current geographic region and its blend
+    // corridor only. A future Coast segment in the repeating route schedule
+    // must never keep today's ocean visible in another environment.
+    const environmentBlend = this.routeSession.getEnvironmentBlendAt?.(distance, {}) ?? null;
+    const scheduledCoastWeight = environmentBlend
+      ? environmentBlend.fromEnvironmentIndex === 0 && environmentBlend.toEnvironmentIndex === 0
+        ? 1
+        : environmentBlend.fromEnvironmentIndex === 0 ? 1 - environmentBlend.blend
+          : environmentBlend.toEnvironmentIndex === 0 ? environmentBlend.blend : 0
+      : weightFor('coast');
+    // Ocean visibility follows the actual environment schedule, not the wider
+    // geographic composition affinity, so Coast water cannot linger into Desert.
+    const coastWeight = THREE.MathUtils.clamp(scheduledCoastWeight, 0, 1);
+    setComposition('coast', this.coastline.group, coastWeight > 0.015,
+      () => this.updateCoastline(distance, true));
+    this.coastline.beach.visible = false;
+    this.coastline.cliff.visible = false;
+    // The route-relative terrain blends its sand band with Coast affinity.
+    // Fade the ocean with the same weight so it cannot appear fully formed
+    // before the beach reaches the shoreline during City -> Coast handoff.
+    this.coastline.waterMaterial.transparent = coastWeight < 0.999;
+    this.coastline.waterMaterial.opacity = coastWeight;
+    this.coastline.waterMaterial.depthWrite = coastWeight >= 0.999;
+    this.coastline.ocean.visible = coastWeight > 0.015;
+    setComposition('desert', this.desertComposition.group, active('desert'), () => this.desertComposition.reset(distance));
+    setComposition('forest', this.forestComposition.group, active('forest'), () => this.forestComposition.reset(distance));
+    setComposition('snow', this.snowComposition.group, active('snow'), () => this.snowComposition.reset(distance, weatherMotion));
+    const city = this.environments[3];
+    setComposition('city-group', city.group, true, null);
+    if (city.cityBlocks) {
+      // Keep the City instance pools resident and station-filtered. This lets
+      // future City blocks enter at the far horizon before the player reaches
+      // the City transition, instead of spawning beside the car.
+      for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = true;
+      city.cityBlocks.sidewalks.visible = true;
+      if (!this.activeGeographicCompositions.has('city-instances')) {
+        this.updateCityBlocks(city, distance, true);
+        this.activeGeographicCompositions.add('city-instances');
+      }
+    }
+    return region;
+  }
+
+  setGeographicTransition(fromIndex, toIndex, progress, distance = this.distance, weatherMotion = null) {
     if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
         fromIndex < 0 || toIndex < 0 ||
         fromIndex >= this.environments.length || toIndex >= this.environments.length ||
         !Number.isFinite(progress)) {
-      throw new TypeError('Environment transition requires valid environment indices and finite progress.');
+      throw new TypeError('Geographic transition requires valid environment indices and finite progress.');
     }
     const blend = THREE.MathUtils.clamp(progress, 0, 1);
     if (fromIndex === toIndex) {
       this.clearTransition();
-      this.setEnvironment(toIndex, distance);
+      this.setEnvironment(toIndex, distance, weatherMotion);
       return;
     }
+    if (!this.routeSession?.getGeographicRegionAt) {
+      throw new Error('Geographic journeys require a route session with spatial region sampling.');
+    }
     if (this.activeIndex !== toIndex) {
-      // Snow may have been inactive for an entire environment cycle. Re-anchor
-      // its camera-relative particle field before either side of the handoff.
       if (fromIndex === 4 && this.activeIndex === fromIndex) {
         this.snowComposition.weather.reset(distance, weatherMotion);
       }
-      this.clearTransition();
       this.setEnvironment(toIndex, distance, weatherMotion);
     }
-    // Stage the handoff from far to near: skyline first, large landscape
-    // formations second, and roadside/building detail last.
-    const horizonWeight = transitionWeight(blend, 0, 0.72);
-    const landscapeWeight = transitionWeight(blend, 0.12, 0.88);
-    const roadsideWeight = transitionWeight(blend, 0.28, 1);
-    setTransitionOpacity(this.horizonProfiles[fromIndex], 1 - horizonWeight);
-    setTransitionOpacity(this.horizonProfiles[toIndex], horizonWeight);
-    const fromLandscape = this.getLandscapeRoot(fromIndex);
-    const toLandscape = this.getLandscapeRoot(toIndex);
-    if (fromLandscape) setTransitionOpacity(fromLandscape, 1 - landscapeWeight);
-    if (toLandscape) setTransitionOpacity(toLandscape, landscapeWeight);
-    setTransitionOpacity(this.environments[fromIndex].group, 1 - roadsideWeight);
-    setTransitionOpacity(this.environments[toIndex].group, roadsideWeight);
-    this.transitionState = {
-      fromIndex, toIndex, progress: blend,
-      horizonWeight, landscapeWeight, roadsideWeight
-    };
-    if (blend >= 0.999) {
-      for (const root of this.getTransitionRoots(fromIndex)) {
-        setTransitionOpacity(root, 1);
-        root.visible = false;
-      }
-      for (const root of this.getTransitionRoots(toIndex)) setTransitionOpacity(root, 1);
-      this.transitionState = null;
-    }
+    this.transitionState = { fromIndex, toIndex, progress: blend };
+    this.applyGeographicRegionVisibility(distance, weatherMotion);
+    if (blend >= 1 - 1e-6) this.clearTransition();
   }
 
   setEnvironment(index, distance = this.distance, weatherMotion = null) {
     const nextIndex = Math.max(0, Math.min(ENVIRONMENT_DEFINITIONS.length - 1, Math.trunc(index)));
-    if (nextIndex === this.activeIndex) return;
+    const previousIndex = this.activeIndex;
     this.activeIndex = nextIndex;
     this.distance = distance;
-    for (let i = 0; i < this.environments.length; i++) {
-      this.environments[i].group.visible = i === nextIndex;
-      this.horizonProfiles[i].visible = i === nextIndex;
-      // Dedicated Desert and Forest compositions replace generic isolated prop scatter.
-      for (const entry of this.environments[i].archetypes) {
-        entry.mesh.visible = i !== 1 && i !== 2 && i !== 4;
+    if (this.routeSession) {
+      this.applyGeographicRegionVisibility(distance, weatherMotion);
+    } else {
+      for (let i = 0; i < this.environments.length; i++) {
+        this.environments[i].group.visible = i === nextIndex;
+        const horizon = this.horizonProfiles[i];
+        const horizonActive = i === nextIndex;
+        horizon.visible = horizonActive;
+        for (const material of horizon.userData.horizonMaterials || []) material.opacity = horizonActive ? 1 : 0;
+        for (const entry of this.environments[i].archetypes) {
+          entry.mesh.visible = i !== 1 && i !== 2 && i !== 4;
+        }
+      }
+      this.coastline.group.visible = nextIndex === 0;
+      this.forestComposition.group.visible = nextIndex === 2;
+      this.desertComposition.group.visible = nextIndex === 1;
+      this.snowComposition.group.visible = nextIndex === 4;
+      const city = this.environments[3];
+      if (city.cityBlocks) {
+        const cityActive = nextIndex === 3;
+        for (const family of city.cityBlocks.familyMeshes) family.mesh.visible = cityActive;
+        city.cityBlocks.sidewalks.visible = cityActive;
       }
     }
-    this.coastline.group.visible = nextIndex === 0;
-    this.forestComposition.group.visible = nextIndex === 2;
-    this.desertComposition.group.visible = nextIndex === 1;
-    this.snowComposition.group.visible = nextIndex === 4;
+    // Once route-relative prop stations are initialized, environment handoffs must
+    // not regenerate objects that are still ahead of or beside the camera. Their
+    // existing world stations remain authoritative until each prop passes behind.
+    if (this.routeSession && previousIndex >= 0) return;
     const environment = this.environments[nextIndex];
+    const firstPropOffset = this.routeSession ? CONFIG.ROAD.FOG_FAR : 50;
+    const propSpacing = this.routeSession ? this.ringLength / PROP_COUNT : PROP_SPACING;
     for (const prop of this.props) {
-      prop.z = distance + 50 + prop.slot * PROP_SPACING;
+      prop.z = distance + firstPropOffset + prop.slot * propSpacing;
       prop.generation = Math.floor(distance / this.ringLength);
       this.updateProp(prop, environment);
     }
     this.nextPropIndex = 0;
-    for (const entry of environment.archetypes) {
+    for (const entry of this.environments.flatMap(item => item.archetypes)) {
       entry.mesh.instanceMatrix.needsUpdate = true;
       if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
     }
-    if (nextIndex === 0) this.updateCoastline(distance, true);
-    if (nextIndex === 1) this.desertComposition.reset(distance);
-    if (nextIndex === 2) this.forestComposition.reset(distance);
-    if (nextIndex === 4) this.snowComposition.reset(distance, weatherMotion);
-    if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
+    if (!this.routeSession) {
+      if (nextIndex === 0) this.updateCoastline(distance, true);
+      if (nextIndex === 1) this.desertComposition.reset(distance);
+      if (nextIndex === 2) this.forestComposition.reset(distance);
+      if (nextIndex === 4) this.snowComposition.reset(distance, weatherMotion);
+      if (nextIndex === 3) this.updateCityBlocks(environment, distance, true);
+    }
   }
 
   refreshRoadAlignment() {
     if (this.activeIndex < 0) return;
+    // Route-session scenery is already positioned from immutable route
+    // stations and the active RoadFrameTable. A global legacy refresh can
+    // sample recycled stations outside the rolling frame window; route mode
+    // realigns each slot when it is created or recycled instead.
+    if (this.routeSession) return;
     const environment = this.environments[this.activeIndex];
     for (const prop of this.props) this.updateProp(prop, environment);
     for (const entry of environment.archetypes) {
@@ -1180,6 +1505,7 @@ export class EnvironmentScenery {
 
   reset(distance, index) {
     this.clearTransition();
+    this.activeGeographicCompositions.clear();
     this.distance = distance;
     this.activeIndex = -1;
     this.setEnvironment(index, distance);
@@ -1196,8 +1522,10 @@ export class EnvironmentScenery {
     let changed = false;
 
     if (resetRing) {
+      const firstPropOffset = this.routeSession ? CONFIG.ROAD.FOG_FAR : 50;
+      const propSpacing = this.routeSession ? this.ringLength / PROP_COUNT : PROP_SPACING;
       for (const prop of this.props) {
-        prop.z = distance + 50 + prop.slot * PROP_SPACING;
+        prop.z = distance + firstPropOffset + prop.slot * propSpacing;
         prop.generation = Math.floor(distance / this.ringLength);
         this.updateProp(prop, environment);
       }
@@ -1220,29 +1548,38 @@ export class EnvironmentScenery {
     }
 
     if (changed) {
-      for (const entry of environment.archetypes) {
+      const entries = this.routeSession
+        ? this.environments.flatMap(item => item.archetypes)
+        : environment.archetypes;
+      for (const entry of entries) {
         entry.mesh.instanceMatrix.needsUpdate = true;
         if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
       }
     }
-    if (this.activeIndex === 0) this.updateCoastline(distance);
-    if (this.activeIndex === 1) this.desertComposition.update(distance);
-    if (this.activeIndex === 2) this.forestComposition.update(distance);
-    if (this.activeIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
-    if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
-
-    // Keep the outgoing dedicated composition alive while it crossfades away.
-    const outgoingIndex = this.transitionState?.fromIndex;
-    if (outgoingIndex !== undefined && outgoingIndex !== this.activeIndex) {
-      if (outgoingIndex === 0) this.updateCoastline(distance);
-      if (outgoingIndex === 1) this.desertComposition.update(distance);
-      if (outgoingIndex === 2) this.forestComposition.update(distance);
-      if (outgoingIndex === 3) this.updateCityBlocks(this.environments[3], distance);
-      if (outgoingIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
+    if (this.routeSession) {
+      this.landmarkSystem.update(distance);
+      const region = this.applyGeographicRegionVisibility(distance, weatherMotion);
+      const compositionWeight = id => region?.compositionAffinity?.[id] ??
+        region?.environmentAffinity?.[id] ?? 0;
+      if (compositionWeight('coast') > 0.04) this.updateCoastline(distance);
+      if (compositionWeight('desert') > 0.04) this.desertComposition.update(distance);
+      if (compositionWeight('forest') > 0.04) this.forestComposition.update(distance);
+      if (compositionWeight('snow') > 0.04) {
+        this.snowComposition.update(distance, deltaSeconds, weatherMotion,
+          compositionWeight('snow'), region.windExposure);
+      }
+      this.updateCityBlocks(this.environments[3], distance, resetRing);
+    } else {
+      if (this.activeIndex === 0) this.updateCoastline(distance);
+      if (this.activeIndex === 1) this.desertComposition.update(distance);
+      if (this.activeIndex === 2) this.forestComposition.update(distance);
+      if (this.activeIndex === 4) this.snowComposition.update(distance, deltaSeconds, weatherMotion);
+      if (this.activeIndex === 3) this.updateCityBlocks(environment, distance, resetRing);
     }
   }
 
   dispose() {
+    this.landmarkSystem.dispose();
     for (const environment of this.environments) {
       this.scene.remove(environment.group);
       for (const entry of environment.archetypes) {

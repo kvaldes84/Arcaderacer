@@ -14,7 +14,9 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class NpcPlanner {
   constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
-    this.roadXAt = roadXAt || (() => 0);
+    // roadXAt remains accepted for caller compatibility. Planning is performed
+    // entirely in route-local station/lateral coordinates; world X is not a
+    // valid lateral axis once the generated road turns geographically.
     this.config = config;
     this.risk = risk;
     this.allowDefense = allowDefense;
@@ -119,7 +121,7 @@ export class NpcPlanner {
           : item.lane;
         return {
           longitudinal: otherZ - ownDistance,
-          x: this.roadXAt(otherZ) + lateral,
+          lateral,
           speed: item.speed,
           lateral,
           halfLength: vehicleHalfLength(item),
@@ -131,14 +133,14 @@ export class NpcPlanner {
         const lateral = projectRacerLateral(item, time);
         return {
           longitudinal: otherZ - ownDistance,
-          x: this.roadXAt(otherZ) + lateral,
+          lateral,
           speed: item.physics.speed,
           lateral,
           halfLength: vehicleHalfLength(item),
           halfWidth: vehicleHalfWidth(item)
         };
       });
-      return { time, ownRoadX: this.roadXAt(ownDistance), traffic: trafficFrame, racers: racerFrame };
+      return { time, traffic: trafficFrame, racers: racerFrame };
     };
     const initialFrame = projectFrame(0);
     for (let step = 1; step <= this.config.lookaheadSteps; step++) {
@@ -166,8 +168,8 @@ export class NpcPlanner {
           const crossing = prior.longitudinal > 0 && delta < -1e-9
             ? prior.longitudinal / -delta : null;
           segments.push({
-            priorX: prior.x,
-            nextX: next.x,
+            priorLateral: prior.lateral,
+            nextLateral: next.lateral,
             priorLongitudinal: prior.longitudinal,
             nextLongitudinal: next.longitudinal,
             longitudinalRange,
@@ -234,10 +236,9 @@ export class NpcPlanner {
         const lateral = current + (target - current) * blend;
         const ownDistance = state.racer.distance + state.racer.physics.speed * time;
         if (Math.abs(lateral) > half) cost += this.config.offroadPenalty;
-        const ownX = frame.ownRoadX + lateral;
         for (const obstacle of frame.traffic) {
           const { longitudinal } = obstacle;
-          const side = Math.abs(obstacle.x - ownX);
+          const side = Math.abs(obstacle.lateral - lateral);
           const collisionDistance = ownHalfLength + obstacle.halfLength;
           const collisionLateral = ownHalfWidth + obstacle.halfWidth;
           if (Math.abs(longitudinal) < collisionDistance && side < collisionLateral) {
@@ -256,7 +257,7 @@ export class NpcPlanner {
         }
         for (const obstacle of frame.racers) {
           const { longitudinal } = obstacle;
-          const side = Math.abs(obstacle.x - ownX);
+          const side = Math.abs(obstacle.lateral - lateral);
           // Racing NPCs retain their existing interaction envelope; only the
           // civilian traffic obstacle set uses per-vehicle body dimensions.
           if (Math.abs(longitudinal) < this.config.collisionWindow &&
@@ -280,11 +281,10 @@ export class NpcPlanner {
           const previousBlend = Math.min(1, Math.max(0, previous.time - reactionDelay) /
             (this.config.lookaheadSeconds * 0.45));
           const previousLateral = current + (target - current) * previousBlend;
-          const previousOwnX = previous.ownRoadX + previousLateral;
           const segments = sweptSegmentsByFrame[frameIndex];
           for (const segment of segments) {
-            const sideStart = segment.priorX - previousOwnX;
-            const sideEnd = segment.nextX - ownX;
+            const sideStart = segment.priorLateral - previousLateral;
+            const sideEnd = segment.nextLateral - lateral;
             const longLow = segment.longitudinalRange[0];
             const longHigh = segment.longitudinalRange[1];
             const sideAtLow = sideStart + (sideEnd - sideStart) * longLow;
@@ -320,9 +320,12 @@ export class NpcPlanner {
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
-    const chosen = bestSafe || bestAny;
+    // Never trade an unsafe lane change for forward progress. If every
+    // candidate conflicts with occupied space or an unsafe time-to-contact,
+    // hold the current lane and brake until a safe corridor opens.
+    const chosen = bestSafe || { targetOffset: current, minTtc: bestAny?.minTtc ?? 0 };
     return {
-      targetOffset: chosen ? chosen.targetOffset : current,
+      targetOffset: chosen.targetOffset,
       brake: !bestSafe,
       minTtc: chosen?.minTtc ?? Infinity,
       passTargetId: passTarget?.id ?? null,

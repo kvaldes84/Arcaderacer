@@ -26,8 +26,8 @@ assert.match(html, /id="cup-route-note"/, 'Cup reveal explains that the player c
 assert.match(html, /id="cup-route-start"/, 'Cup reveal has an explicit Start action');
 assert.match(html, /id="cup-route-back"/, 'Cup reveal has an explicit Back action');
 assert.match(html, /id="location-back"/, 'location screen can return to the title menu');
-assert.match(main, /start-button'\)\.addEventListener\('click', openCupRoutePreview\)/,
-  'Start Cup opens the three-environment route reveal');
+assert.match(main, /bindSettingsButton\('start-button', openCupRoutePreview\)/,
+  'Start Cup opens the three-environment route reveal through the mobile-safe menu activation path');
 assert.match(main, /openLocationSelection\('BUMP_JUMP'\)/,
   'Bump & Jump retains its player-selected location screen');
 assert.match(main, /game\.prepareCupEnvironments\(\)/,
@@ -50,6 +50,8 @@ assert.match(game, /localStorage\.setItem\('neon-run-location'/,
   'the selected destination is saved on the same device');
 assert.match(game, /this\.track\.setFixedEnvironment\(this\.selectedEnvironmentIndex\)/,
   'Bump & Jump applies the selected fixed environment');
+assert.match(game, /this\.mode === 'start' && next === this\.selectedEnvironmentIndex &&/,
+  'reopening the location screen with the same selected environment skips a redundant full track reset');
 assert.match(game, /chooseCupEnvironments\(CONFIG\.ENVIRONMENTS\.length, random\)/,
   'Cup chooses three distinct registered environments without replacement');
 assert.match(game, /this\.track\.setFixedEnvironment\(environmentIndex\)/,

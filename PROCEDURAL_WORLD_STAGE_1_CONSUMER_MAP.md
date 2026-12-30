@@ -1,3 +1,6 @@
+> **SUPERSEDED ARCHITECTURE NOTE — 2026-12-28**  
+> This consumer inventory records the earlier geography-first/A* migration direction. Its source observations may be useful, but its target responsibilities are no longer authoritative. Use [FORWARD_ROUTE_SPINE_CONSUMER_MAP.md](./FORWARD_ROUTE_SPINE_CONSUMER_MAP.md) and [FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md](./FORWARD_ROUTE_SPINE_ARCHITECTURE_SPEC.md) for current implementation decisions. Do not implement persistent geographic map fields, A* route planning, closed-loop Endless, or Cup geographic connector legs from this document.  
+>
 # Stage 1 — Route and World Consumer Inventory
 
 **Status:** source-level consumer inventory complete. Runtime, browser, performance and visual acceptance remain later implementation-stage gates. This document records verified source dependencies; it does not claim runtime or visual acceptance.

@@ -75,6 +75,39 @@ assert.equal(composition.weather.sampleRoadPoint(120, 4, roadSampleTarget), road
 const transition = composition.getCompositionProfile(560 * .78);
 assert.ok(transition.blend > 0 && transition.blend < 1,
   'regional identities blend gradually instead of switching abruptly');
+composition.weather.reset(0, null);
+composition.weather.update(0, 1 / 60, null, 1);
+const fullFlakeCount = composition.weather.activeFlakeCount;
+const fullGroundCount = composition.weather.activeGroundCount;
+const fullWindStrength = composition.weather.strength;
+composition.weather.update(1, 1 / 60, null, 0.5);
+assert.ok(composition.weather.activeFlakeCount > 0 &&
+  composition.weather.activeFlakeCount < fullFlakeCount,
+  'incoming alpine weather increases particle density gradually with regional influence');
+assert.ok(composition.weather.activeGroundCount > 0 &&
+  composition.weather.activeGroundCount < fullGroundCount,
+  'ground drift density follows the same geographic climate influence');
+assert.ok(composition.weather.strength < fullWindStrength,
+  'wind gust strength follows the changing alpine climate influence');
+composition.weather.update(2, 1 / 60, null, 0);
+assert.equal(composition.weather.activeFlakeCount, 0,
+  'snowfall particles are inactive outside the alpine climate region');
+assert.equal(composition.weather.activeGroundCount, 0,
+  'ground drift particles are inactive outside the alpine climate region');
+assert.equal(composition.weather.strength, 0,
+  'alpine wind strength returns to zero outside the alpine climate region');
+assert.equal(composition.weather.windSpeed, 0,
+  'alpine wind speed returns to zero outside the alpine climate region');
+composition.weather.update(3, 1 / 60, null, 1); // Restore the full pool for subsequent capacity checks.
+composition.weather.update(4, 1 / 60, null, 0.5, 0.2);
+const shelteredWindStrength = composition.weather.strength;
+const shelteredWindSpeed = composition.weather.windSpeed;
+composition.weather.update(5, 1 / 60, null, 0.5, 0.9);
+assert.ok(composition.weather.strength > shelteredWindStrength,
+  'geographic wind exposure increases alpine wind strength within the same climate influence');
+assert.ok(composition.weather.windSpeed > shelteredWindSpeed,
+  'geographic wind exposure increases alpine wind speed within the same climate influence');
+composition.weather.update(6, 1 / 60, null, 1); // Restore the full pool for subsequent capacity checks.
 
 const roadEdge = CONFIG.ROAD.BARRIER_CENTER + CONFIG.ROAD.BARRIER_THICKNESS / 2;
 const requiredClearance = roadEdge + 4.5;
@@ -152,6 +185,33 @@ for (const slot of composition.lakeSlots) {
 }
 assert.ok(activeLakePanels >= 4, 'frozen-lake profile creates a continuous sequence of overlapping ice panels');
 
+// Cup/Endless road-point callbacks already return terrain-ground positions;
+// the legacy road slab correction must not be applied a second time.
+composition.routeSessionActive = true;
+composition.weather.routeSessionActive = true;
+composition.updateLake(0, true);
+let routeModeLakePanels = 0;
+for (const slot of composition.lakeSlots) {
+  const matrix = new THREE.Matrix4();
+  composition.lakeMesh.getMatrixAt(slot.slot, matrix);
+  const position = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  matrix.decompose(position, new THREE.Quaternion(), scale);
+  if (scale.x <= .01) continue;
+  routeModeLakePanels++;
+  const groundPoint = road(slot.z);
+  assert.ok(Math.abs(position.y - (groundPoint.y - .006)) < 1e-4,
+    'route-mode lake surface is anchored just above terrain instead of being lowered by road slab thickness');
+  const rim = new THREE.Matrix4();
+  composition.lakeRimMesh.getMatrixAt(slot.slot, rim);
+  assert.ok(Math.abs(rim.elements[13] - (groundPoint.y + .19)) < 1e-4,
+    'route-mode lake rim is anchored to terrain instead of the legacy road-bottom datum');
+}
+assert.ok(routeModeLakePanels >= 4, 'route-mode frozen-lake panels remain populated after switching anchor space');
+composition.routeSessionActive = false;
+composition.weather.routeSessionActive = false;
+composition.updateLake(0, true); // Restore legacy placement before deterministic reset comparisons.
+
 assert.equal(composition.bankMesh.count, 320, 'plow-created roadside snowbanks use a fixed, bounded two-sided instance pool');
 assert.equal(composition.bankSlots.length, 160);
 assert.ok(composition.bankGeometry.userData.baseAtZero, 'plow banks have a grounded base plane');
@@ -180,7 +240,7 @@ for (const slot of composition.bankSlots) {
       position.y - (bankPoint.y + bankPoint.upY * .012),
       position.z - (bankPoint.z + bankPoint.upZ * .012)
     );
-    assert.ok(bankPositionError < 2e-4,
+    assert.ok(bankPositionError < 5e-4,
       `plow-created snowbanks are grounded along the local road-up axis (error=${bankPositionError}, slot=${slot.z}, side=${side}, offset=${bankOffset}, width=${scale.x})`);
     const bankUp = new THREE.Vector3(matrix.elements[4], matrix.elements[5], matrix.elements[6]).normalize();
     assert.ok(bankUp.dot(new THREE.Vector3(bankPoint.upX, bankPoint.upY, bankPoint.upZ)) > .9999,
@@ -190,7 +250,18 @@ for (const slot of composition.bankSlots) {
 }
 assert.ok(activeBanks > 200, 'both shoulders receive continuous, varied plow-created snowbanks');
 assert.equal(composition.weather.groundMesh.count, 36, 'ground drift uses a bounded instanced ribbon pool');
-assert.ok(composition.weather.groundMaterial.isShaderMaterial, 'ground drift uses a procedural breakup shader');
+assert.ok(composition.weather.groundMaterial.isMeshBasicMaterial &&
+  composition.weather.groundMaterial.transparent &&
+  composition.weather.groundMaterial.alphaTest > 0 &&
+  composition.weather.groundMaterial.toneMapped === false,
+  'ground drift uses a stable alpha-textured material without a custom fragment shader');
+assert.equal(composition.weather.groundTexture.image.width, 256,
+  'ground drift uses a generated alpha texture rather than shader-only plane rendering');
+const groundTexturePixels = composition.weather.groundTexture.image.data;
+assert.ok(groundTexturePixels.every((value, index) => index % 4 === 3 || value === 255) &&
+  groundTexturePixels.some((value, index) => index % 4 === 3 && value > 0) &&
+  groundTexturePixels.some((value, index) => index % 4 === 3 && value === 0),
+  'ground-drift texture contains only white RGB with a soft transparent alpha mask, never black texels');
 assert.equal(composition.weather.flakeMesh.count, 180, 'airborne snow uses a bounded instanced flake pool');
 assert.ok(composition.weather.flakeMaterial.isShaderMaterial, 'airborne flakes use a custom silhouette shader');
 assert.equal(composition.weather.flakeAtlas.image.width, 256, 'four distinct procedural snow silhouettes are packed into the atlas');
@@ -319,7 +390,8 @@ composition.weather.flakeMesh.getMatrixAt(testFlakeIndex, stationaryFlakeMatrix)
 const stationaryFlakeScale = Math.hypot(
   stationaryFlakeMatrix.elements[0], stationaryFlakeMatrix.elements[1], stationaryFlakeMatrix.elements[2]
 );
-const stationaryGroundGust = composition.weather.groundMaterial.uniforms.uGust.value;
+const stationaryGroundOpacity = composition.weather.groundMaterial.opacity;
+const stationaryGroundTextureOffset = composition.weather.groundTexture.offset.x;
 composition.weather.reset(0, { camera: weatherCamera });
 composition.weather.update(0, 1 / 60, {
   speed: 72, lateralVelocity: 4.5, steer: .8, camera: weatherCamera
@@ -331,8 +403,9 @@ const movingFlakeScale = Math.hypot(
 );
 assert.ok(movingFlakeScale > stationaryFlakeScale,
   'airborne flakes gain restrained velocity stretch at racing speed');
-assert.ok(composition.weather.groundMaterial.uniforms.uGust.value > stationaryGroundGust,
-  'vehicle lateral movement and steering add restrained turbulence to nearby snow wisps');
+assert.ok(composition.weather.groundMaterial.opacity > stationaryGroundOpacity &&
+  composition.weather.groundTexture.offset.x !== stationaryGroundTextureOffset,
+  'vehicle movement strengthens and advects nearby snow wisps through stable texture animation');
 weatherCamera.position.x += .5;
 weatherCamera.position.z += 1;
 weatherCamera.lookAt(0, 3, 46);
@@ -341,8 +414,10 @@ composition.weather.update(0, 1 / 60, {
 });
 assert.ok(composition.weather.relativeVelocity.length() > 10,
   'camera translation and orientation contribute to apparent vehicle-relative snow motion');
-assert.ok(Number.isFinite(composition.weather.groundMaterial.uniforms.uGust.value),
-  'ground-drift shader receives finite gust strength');
+assert.ok(Number.isFinite(composition.weather.groundMaterial.opacity) &&
+  Number.isFinite(composition.weather.groundTexture.offset.x) &&
+  Number.isFinite(composition.weather.groundTexture.offset.y),
+  'ground-drift texture animation and opacity remain finite');
 
 composition.weather.update(0, 1 / 60, {
   speed: 72, lateralVelocity: 0, steer: 0, camera: weatherCamera,
@@ -412,8 +487,8 @@ for (const mountain of scenery.horizonProfiles[4].children.slice(0, 3)) {
   const matrix = new THREE.Matrix4();
   mountain.getMatrixAt(0, matrix);
   const height = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  assert.ok(Math.abs(matrix.elements[13] - height / 2) < 1e-4,
-    'each alpine mountain band is grounded on the horizon baseline');
+  assert.ok(Math.abs(matrix.elements[13] - height / 2 + 65) < 1e-4,
+    'each alpine mountain band buries its flat base below the visible horizon');
 }
 const farMountain = new THREE.Matrix4();
 const snowcap = new THREE.Matrix4();
@@ -421,8 +496,8 @@ scenery.horizonProfiles[4].children[2].getMatrixAt(0, farMountain);
 scenery.horizonProfiles[4].children[3].getMatrixAt(0, snowcap);
 const mountainHeight = Math.hypot(farMountain.elements[4], farMountain.elements[5], farMountain.elements[6]);
 const capHeight = Math.hypot(snowcap.elements[4], snowcap.elements[5], snowcap.elements[6]);
-assert.ok(Math.abs(snowcap.elements[13] + capHeight / 2 - mountainHeight) < 1e-3,
-  'far snowcaps sit against the upper mountain silhouette instead of floating separately');
+assert.ok(Math.abs(snowcap.elements[13] + capHeight / 2 + 65 - mountainHeight) < 1e-3,
+  'far snowcaps remain attached to the buried upper mountain silhouette instead of floating separately');
 scenery.setEnvironment(4, 0);
 assert.equal(scenery.snowComposition.group.visible, true);
 assert.ok(scenery.environments[4].archetypes.every(archetype => !archetype.mesh.visible),

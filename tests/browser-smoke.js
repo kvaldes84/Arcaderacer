@@ -68,16 +68,23 @@ try {
   });
   const context = await browser.newContext({ serviceWorkers: 'block', hasTouch: true });
   const page = await context.newPage();
+  // SwiftShader is a software renderer in CI. Use the game's LOW preset so the
+  // fixed-step countdown is not artificially slowed by expensive headless draws.
+  await page.addInitScript(() => {
+    localStorage.setItem('neon-run-quality', 'LOW');
+  });
   const pageErrors = [];
+  const consoleErrors = [];
   const snowShaderErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
     if (/THREE\.WebGLProgram: Shader Error|GLSL.*error|shader.*compile/i.test(message.text())) {
       snowShaderErrors.push(message.text());
     }
   });
 
-  await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'domcontentloaded' });
+  await page.goto('http://127.0.0.1:' + address.port + '/?qa=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
     const loading = document.getElementById('loading');
     return loading && getComputedStyle(loading).display === 'none';
@@ -85,6 +92,80 @@ try {
   await page.waitForSelector('#start-button:visible', { timeout: 10000 });
   assert.ok(await page.locator('#game canvas').count() > 0,
     'the real browser should initialize the game renderer and canvas');
+
+  // Exercise the real touch event path independently of Playwright's mouse clicks.
+  // This catches iOS-style controls that respond to click automation but not touchend.
+  const touchPage = await context.newPage();
+  const touchPageErrors = [];
+  const touchConsoleErrors = [];
+  touchPage.on('pageerror', error => touchPageErrors.push(error.message));
+  touchPage.on('console', message => {
+    if (message.type() === 'error') touchConsoleErrors.push(message.text());
+  });
+  await touchPage.goto('http://127.0.0.1:' + address.port + '/?qa=1&touch-smoke=1', { waitUntil: 'domcontentloaded' });
+  await touchPage.waitForFunction(() => {
+    const loading = document.getElementById('loading');
+    return loading && getComputedStyle(loading).display === 'none';
+  }, null, { timeout: 20000 });
+  // Keep the touch-test tab foregrounded so browser visibility throttling cannot
+  // freeze the game's fixed-step countdown between synthetic touch events.
+  await touchPage.bringToFront();
+  const tapControl = async selector => {
+    const bounds = await touchPage.locator(selector).boundingBox();
+    assert.ok(bounds, 'touch target should be visible: ' + selector);
+    await touchPage.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  };
+  await tapControl('#endless-button');
+  await touchPage.waitForFunction(() =>
+    document.getElementById('start')?.classList.contains('hidden') &&
+    document.getElementById('paused')?.classList.contains('hidden'),
+    null, { timeout: 10000 });
+  // The mode-intro card briefly overlays a newly started Endless run. Wait
+  // until it clears so Escape is tested against the live running state.
+  await touchPage.waitForFunction(() => {
+    const intro = document.getElementById('mode-intro');
+    return intro && (intro.classList.contains('show') || intro.classList.contains('hidden'));
+  }, null, { timeout: 10000 });
+  await touchPage.waitForFunction(() =>
+    document.getElementById('mode-intro')?.classList.contains('hidden'),
+    null, { timeout: 10000 });
+  await touchPage.keyboard.press('Escape');
+  await touchPage.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  await tapControl('#quit-to-main-menu');
+  await touchPage.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+  await tapControl('#start-button');
+  await touchPage.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  await touchPage.bringToFront();
+  await tapControl('#cup-route-start');
+  await touchPage.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 15000 });
+  await touchPage.bringToFront();
+  // Escape pauses an active race, not the pre-race countdown. Let the
+  // countdown complete before checking the shared pause behavior.
+  try {
+    await touchPage.waitForFunction(() =>
+      document.getElementById('cup-countdown')?.classList.contains('hidden'),
+      null, { timeout: 30000 });
+  } catch (error) {
+    const countdownState = await touchPage.evaluate(() => ({
+      visibilityState: document.visibilityState,
+      countdownClasses: document.getElementById('cup-countdown')?.className ?? null,
+      countdownValue: document.getElementById('countdown-value')?.textContent ?? null,
+      modeIntroClasses: document.getElementById('mode-intro')?.className ?? null,
+      startClasses: document.getElementById('start')?.className ?? null
+    })).catch(() => null);
+    throw new Error('Cup countdown did not complete. State: ' + JSON.stringify(countdownState) +
+      '. Browser errors: ' +
+      JSON.stringify({ pageErrors: touchPageErrors, consoleErrors: touchConsoleErrors }), { cause: error });
+  }
+  await touchPage.keyboard.press('Escape');
+  await touchPage.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
+  await tapControl('#quit-to-main-menu');
+  await touchPage.waitForSelector('#start:not(.hidden)', { timeout: 5000 });
+  await tapControl('#bump-jump-button');
+  await touchPage.waitForSelector('#location-screen:not(.hidden)', { timeout: 5000 });
+  await tapControl('#location-start');
+  await touchPage.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 15000 });
+  await touchPage.close();
 
   // Keyboard-only navigation and activation must work without a prior pointer tap.
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'start-button',
@@ -97,53 +178,167 @@ try {
     'ArrowUp should move focus back through title actions');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() =>
-    document.getElementById('start')?.classList.contains('hidden') &&
-    document.getElementById('paused')?.classList.contains('hidden'),
-    null, { timeout: 10000 });
-  await page.waitForSelector('#mode-intro.show', { timeout: 5000 });
-  assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
-    'first-time Endless entry should explain its time-extension loop without blocking play');
-  await page.waitForFunction(() => document.getElementById('mode-intro')?.classList.contains('hidden'), null, { timeout: 7000 });
+  try {
+    await page.waitForFunction(() =>
+      document.getElementById('start')?.classList.contains('hidden') &&
+      document.getElementById('paused')?.classList.contains('hidden'),
+      null, { timeout: 10000 });
+  } catch (error) {
+    await page.screenshot({ path: 'artifacts/browser-smoke-start-failure.png', fullPage: true }).catch(() => {});
+    throw new Error(error.message + '\\nBrowser page errors: ' +
+      (pageErrors.join(' | ') || '(none)') + '\\nBrowser console errors: ' +
+      (consoleErrors.join(' | ') || '(none)'));
+  }
+  const endlessIntroState = await page.waitForFunction(() => {
+    const intro = document.getElementById('mode-intro');
+    return intro?.classList.contains('show') ? 'shown'
+      : intro?.classList.contains('hidden') ? 'hidden' : null;
+  }, null, { timeout: 10000 }).then(handle => handle.jsonValue());
+  if (endlessIntroState === 'shown') {
+    assert.match(await page.locator('#mode-intro').textContent(), /MILE MARKERS ON THE ROAD FOR EXTRA TIME/,
+      'first-time Endless entry should explain its time-extension loop without blocking play');
+    await page.waitForFunction(() => document.getElementById('mode-intro')?.classList.contains('hidden'),
+      null, { timeout: 7000 });
+  }
 
   // Exercise the actual Track + EnvironmentScenery integration at every
   // deterministic Endless transition boundary without simulating opponents.
   const transitionSmoke = await page.evaluate(async () => {
     const THREE = await import('/vendor/three.module.js');
-    const { Track } = await import('/src/track.js');
-    const { getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
+    const { Track, getRoadCrossSectionProfile, setRoadFrameTable } = await import('/src/track.js');
+    const { RoadRouteSession } = await import('/src/world/RoadRouteSession.js');
+    const { activateRoadRouteSession, getActiveRoadPatternPath } = await import('/src/road/RoadPatternPath.js');
+    const { ROAD_ENVIRONMENT_ORDER } = await import('/src/road/RoadPatternCatalog.js');
+    const { getGeographicTransitionProfile } = await import('/src/world/GeographicTransitionCatalog.js');
     const span = 3 * 1609.34;
-    if (!getActiveRoadPatternPath()) throw new Error('Endless road-pattern path should be active for transition smoke testing');
+    const originalSession = getActiveRoadPatternPath();
+    if (!originalSession?.frameTable) throw new Error('The live Endless route session should be active before transition smoke testing');
+    const session = new RoadRouteSession({
+      mode: 'ENDLESS',
+      seed: 0x51A7E,
+      environmentSchedule: [
+        { environmentId: 'city' },
+        { environmentId: 'coast' },
+        { environmentId: 'desert' },
+        { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
+        { environmentId: 'snow' },
+        { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
+      ].map((entry, index) => ({
+        startStation: index * span,
+        endStation: (index + 1) * span,
+        ...entry
+      })),
+      repeatEnvironmentSchedule: true,
+      transitionDistance: 1207,
+      activeBehindMeters: 600,
+      activeAheadMeters: 4650,
+      frameOverlapMeters: 64,
+      maxRetainedSamples: 8192,
+      crossSectionProfile: getRoadCrossSectionProfile()
+    });
+    session.ensureRange(0, 4650);
     const scene = new THREE.Scene();
     const track = new Track(scene);
-    track.setFixedEnvironment(null);
     const transitions = [];
-    for (let boundaryIndex = 1; boundaryIndex <= 5; boundaryIndex++) {
-      const boundary = boundaryIndex * span;
-      const fromIndex = (boundaryIndex - 1) % 5;
-      const toIndex = boundaryIndex % 5;
-      track.reset(boundary - 640);
-      track.update(boundary);
-      const middle = track.environmentScenery.transitionState;
-      const outgoingVisible = track.environmentScenery.getTransitionRoots(fromIndex).every(root => root.visible);
-      const incomingVisible = track.environmentScenery.getTransitionRoots(toIndex).every(root => root.visible);
-      if (!middle || middle.fromIndex !== fromIndex || middle.toIndex !== toIndex ||
-          Math.abs(middle.progress - 0.5) > 1e-6 || !outgoingVisible || !incomingVisible) {
-        throw new Error('Environment transition midpoint failed for ' + fromIndex + ' -> ' + toIndex);
+    try {
+      activateRoadRouteSession(session);
+      setRoadFrameTable(session.frameTable);
+      track.setRouteSession(session);
+      const startApronSurface = track.startApronGroup?.children.find(
+        child => child.name === 'route-start-road-apron-surface'
+      );
+      if (!track.startApronGroup ||
+          !startApronSurface?.geometry?.attributes?.position?.count ||
+          track.startApronGroup.userData.startStation !== -180 ||
+          track.startApronGroup.userData.endStation !== 0) {
+        throw new Error('Cup/Endless route session must provide a continuous start apron behind the starting grid');
       }
-      track.update(boundary + 640);
-      if (track.environmentScenery.transitionState !== null ||
-          track.environmentScenery.getTransitionRoots(fromIndex).some(root => root.visible) ||
-          track.environmentScenery.getTransitionRoots(toIndex).some(root => !root.visible)) {
-        throw new Error('Environment transition completion failed for ' + fromIndex + ' -> ' + toIndex);
+      track.setFixedEnvironment(null);
+      for (let boundaryIndex = 1; boundaryIndex <= 6; boundaryIndex++) {
+        const boundary = boundaryIndex * span;
+        const journeyCycle = [
+          { environmentId: 'city' },
+          { environmentId: 'coast' },
+          { environmentId: 'desert' },
+          { environmentId: 'forest', experienceProfileId: 'forest-uphill' },
+          { environmentId: 'snow' },
+          { environmentId: 'forest', experienceProfileId: 'forest-downhill' }
+        ];
+        const fromSegmentIndex = (boundaryIndex - 1) % journeyCycle.length;
+        const toSegmentIndex = boundaryIndex % journeyCycle.length;
+        const fromEnvironmentIndex = ROAD_ENVIRONMENT_ORDER.indexOf(
+          journeyCycle[fromSegmentIndex].environmentId
+        );
+        const toEnvironmentIndex = ROAD_ENVIRONMENT_ORDER.indexOf(
+          journeyCycle[toSegmentIndex].environmentId
+        );
+        const profile = getGeographicTransitionProfile(
+          journeyCycle[fromSegmentIndex].environmentId,
+          journeyCycle[toSegmentIndex].environmentId
+        );
+        if (!profile) throw new Error('Missing geographic journey profile for ' + fromSegmentIndex + ' -> ' + toSegmentIndex);
+        const halfLength = Math.min(profile.lengthMeters / 2, session.config.transitionDistance);
+        const start = boundary - halfLength;
+        session.advanceWindow(start);
+        setRoadFrameTable(session.frameTable, { preserveGeometry: true });
+        track.reset(start);
+        track.environmentScenery.landmarkSystem.update(start);
+        const streamedLandmarks = [...track.environmentScenery.landmarkSystem.instances.values()]
+          .filter(item => item.group.userData.transitionId === profile.id);
+        if (streamedLandmarks.length !== profile.landmarks.length) {
+          throw new Error('Geographic journey did not stream all authored landmarks for ' + profile.id);
+        }
+        const anchoredLandmark = streamedLandmarks.find(item =>
+          Math.abs(item.group.userData.routeStation - boundary) < halfLength * 0.1
+        ) || streamedLandmarks[1];
+        if (!anchoredLandmark) throw new Error('Geographic journey did not create a stable mid-route landmark for ' + profile.id);
+        const anchoredPosition = anchoredLandmark.group.position.clone();
+        session.advanceWindow(boundary);
+        setRoadFrameTable(session.frameTable, { preserveGeometry: true });
+        track.update(boundary);
+        const middle = track.environmentScenery.transitionState;
+        const region = session.getGeographicRegionAt(boundary, {});
+        if (!middle || middle.fromIndex !== fromEnvironmentIndex || middle.toIndex !== toEnvironmentIndex ||
+            Math.abs(middle.progress - 0.5) > 1e-6 || region.transitionId !== profile.id) {
+          throw new Error('Geographic journey midpoint failed for ' + fromIndex + ' -> ' + toIndex);
+        }
+        if (!track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) ||
+            anchoredLandmark.group.position.distanceTo(anchoredPosition) > 1e-6) {
+          throw new Error('Geographic landmark lifecycle failed at midpoint for ' + profile.id +
+            '; retained=' + track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key) +
+            '; station=' + anchoredLandmark.station + '; player=' + boundary +
+            '; displacement=' + anchoredLandmark.group.position.distanceTo(anchoredPosition));
+        }
+        const completion = boundary + session.config.transitionDistance + 0.01;
+        session.advanceWindow(completion);
+        setRoadFrameTable(session.frameTable, { preserveGeometry: true });
+        track.update(completion);
+        const completedRegion = session.getGeographicRegionAt(completion, {});
+        if (track.environmentScenery.transitionState !== null ||
+            completedRegion.transitionId !== null ||
+            !track.environmentScenery.horizonProfiles[toEnvironmentIndex].visible ||
+            track.environmentScenery.horizonProfiles[fromEnvironmentIndex].visible ||
+            track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key)) {
+          throw new Error('Geographic journey completion or landmark cleanup failed for ' + profile.id +
+            '; transition=' + String(track.environmentScenery.transitionState !== null) +
+            '; region=' + String(completedRegion.transitionId) +
+            '; destinationHorizon=' + String(track.environmentScenery.horizonProfiles[toEnvironmentIndex].visible) +
+            '; originHorizon=' + String(track.environmentScenery.horizonProfiles[fromEnvironmentIndex].visible) +
+            '; landmarkRetained=' + String(track.environmentScenery.landmarkSystem.instances.has(anchoredLandmark.key)));
+        }
+        transitions.push(fromSegmentIndex + '->' + toSegmentIndex);
       }
-      transitions.push(fromIndex + '->' + toIndex);
+    } finally {
+      track.setRouteSession(null);
+      track.environmentScenery.dispose();
+      session.dispose();
+      activateRoadRouteSession(originalSession);
+      setRoadFrameTable(originalSession.frameTable);
     }
-    track.environmentScenery.dispose();
     return transitions;
   });
-  assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->0'],
-    'all five Endless environment handoffs should complete in the real browser');
+  assert.deepEqual(transitionSmoke, ['0->1', '1->2', '2->3', '3->4', '4->5', '5->0'],
+    'all six Endless environment handoffs should complete in the real browser');
 
   await page.keyboard.press('Escape');
   await page.waitForSelector('#paused:not(.hidden)', { timeout: 5000 });
@@ -254,12 +449,21 @@ try {
   }, [
     { id: 'player', heatPoints: [4], total: 4 },
     { id: 'rival-1', heatPoints: [5], total: 5 }
-  ], () => {}, () => window.__resultActions.push('cup-menu')));
+  ], () => window.__resultActions.push('cup-next-heat'), () => window.__resultActions.push('cup-menu')));
   await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
   assert.equal(await page.locator('#cup-screen-menu').isVisible(), true,
     'Cup heat results should expose a direct Main Menu action');
   assert.equal(await page.locator('#cup-screen-content th').count(), 5,
     'Cup heat results should combine finish order, heat points and cumulative points');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nextHeatBox = await page.locator('#cup-screen-next').boundingBox();
+  assert.ok(nextHeatBox && nextHeatBox.x >= 0 && nextHeatBox.y >= 0 &&
+    nextHeatBox.x + nextHeatBox.width <= 390 && nextHeatBox.y + nextHeatBox.height <= 844,
+    'the Cup Next Heat button remains inside the mobile viewport');
+  await page.locator('#cup-screen-next').click();
+  assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-next-heat',
+    'the real Cup Next Heat button should invoke its configured progression callback on mobile');
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.locator('#cup-screen-menu').click();
   assert.equal((await page.evaluate(() => window.__resultActions)).at(-1), 'cup-menu');
 
@@ -395,10 +599,73 @@ try {
 
   await page.locator('#start-button').click();
   await page.waitForSelector('#cup-route-preview:not(.hidden)', { timeout: 10000 });
+  // Keep this assertion deterministic even if an earlier Cup entry in the same
+  // browser session already consumed the one-time championship introduction.
+  await page.evaluate(() => localStorage.removeItem('neon-run-mode-intro-elimination_cup-v1'));
+  const cupModeStartAt = performance.now();
   await page.locator('#cup-route-start').click();
-  await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
+  try {
+    await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 20000 });
+  } catch (error) {
+    throw new Error(error.message + '\nBrowser page errors: ' +
+      (pageErrors.join(' | ') || '(none)') + '\nBrowser console errors: ' +
+      (consoleErrors.join(' | ') || '(none)'));
+  }
+  console.log('Cup mode initialization to countdown: ' +
+    (performance.now() - cupModeStartAt).toFixed(1) + ' ms at ' +
+    await page.evaluate(() => window.innerWidth + 'x' + window.innerHeight) + '.');
   assert.match(await page.locator('#cup-countdown-tip').textContent(), /PLACE HIGH IN EACH HEAT/,
     'first-time Cup countdown should explain the championship objective');
+  try {
+    await page.waitForFunction(() =>
+      document.getElementById('cup-countdown')?.classList.contains('hidden') &&
+      document.getElementById('start')?.classList.contains('hidden'),
+      null, { timeout: 30000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      countdownClasses: document.getElementById('cup-countdown')?.className ?? null,
+      countdownValue: document.getElementById('countdown-value')?.textContent ?? null,
+      startClasses: document.getElementById('start')?.className ?? null,
+      pausedClasses: document.getElementById('paused')?.className ?? null,
+      visibilityState: document.visibilityState,
+      activeElement: document.activeElement?.id ?? null
+    })).catch(() => null);
+    throw new Error(error.message + '\\nCountdown state: ' + JSON.stringify(state) +
+      '\\nBrowser page errors: ' + (pageErrors.join(' | ') || '(none)') +
+      '\\nBrowser console errors: ' + (consoleErrors.join(' | ') || '(none)'));
+  }
+  await page.waitForFunction(() => {
+    const audio = window.__arcaderacerTest.getAudioState();
+    return audio.contextState === 'running' && audio.musicActive;
+  }, null, { timeout: 15000 });
+  const cupAudio = await page.evaluate(() => ({
+    music: window.__arcaderacerTest.getAudioState(),
+    effect: window.__arcaderacerTest.triggerSoundEffect()
+  }));
+  assert.equal(cupAudio.music.contextState, 'running',
+    'Cup should keep Web Audio running after the countdown');
+  assert.equal(cupAudio.music.musicActive, true,
+    'Cup should start its race soundtrack when the countdown ends');
+  assert.equal(cupAudio.effect.masterAvailable, true,
+    'Cup sound effects should have an active audio output');
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: 'artifacts/cup-road-terrain-preview.png' });
+
+  // Exercise the actual Game -> CupState -> ScreenManager -> beginHeat path.
+  // The hook supplies a valid completed heat result; it does not simulate play.
+  const heatOne = await page.evaluate(() => window.__arcaderacerTest.getCupState());
+  assert.equal(heatOne.heat, 1);
+  await page.evaluate(() => window.__arcaderacerTest.completeCupHeat());
+  await page.waitForSelector('#cup-screen:not(.hidden)', { timeout: 5000 });
+  await page.locator('#cup-screen-next').click();
+  await page.waitForSelector('#cup-countdown:not(.hidden)', { timeout: 10000 });
+  const heatTwo = await page.evaluate(() => window.__arcaderacerTest.getCupState());
+  assert.equal(heatTwo.heat, 2,
+    'Next Heat must create the second real Cup heat rather than only changing the results screen');
+  assert.equal(heatTwo.mode, 'countdown',
+    'Next Heat must enter the next heat countdown');
+  assert.notEqual(heatTwo.environmentId, heatOne.environmentId,
+    'each Cup heat must activate its own distinct selected environment');
 
   const state = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track] = await Promise.all([
@@ -435,6 +702,11 @@ try {
   }, null, { timeout: 10000 });
   assert.equal(await page.locator('#mode-intro').isVisible(), false,
     'returning Endless players should not see the first-run introduction');
+  await page.waitForFunction(() =>
+    document.getElementById('start')?.classList.contains('hidden') &&
+    document.getElementById('paused')?.classList.contains('hidden'),
+    null, { timeout: 10000 });
+  await page.waitForTimeout(1200);
   const endlessState = await page.evaluate(async () => {
     const [{ getActiveRoadPatternPath }, track, catalog] = await Promise.all([
       import('/src/road/RoadPatternPath.js'),
@@ -446,20 +718,116 @@ try {
     return {
       seed: active?.seed,
       sequence: active?.getSequence() || [],
-      first: active?.getEnvironmentAt(0),
-      boundary: active?.getEnvironmentAt(span),
-      wrapped: active?.getEnvironmentAt(span * 5),
+      first: active?.getEnvironmentIdAt(0),
+      boundary: active?.getEnvironmentIdAt(span),
+      wrapped: active?.getEnvironmentIdAt(span * 6),
+      schedule: active?.config?.environmentSchedule?.map(entry => ({
+        environmentId: entry.environmentId,
+        experienceProfileId: entry.experienceProfileId ?? null
+      })) ?? [],
       x: track.roadX(800),
       y: track.roadY(800)
     };
   });
   assert.ok(Number.isInteger(endlessState.seed), 'Endless should activate its own seeded road-pattern session');
-  assert.equal(endlessState.first, 0, 'Endless should begin in Coast');
-  assert.equal(endlessState.boundary, 1, 'Endless should rotate to Desert after three miles');
-  assert.equal(endlessState.wrapped, 0, 'Endless should preserve the five-environment rotation');
+  const endlessCycle = [
+    ['city', null], ['coast', null], ['desert', null],
+    ['forest', 'forest-uphill'], ['snow', null], ['forest', 'forest-downhill']
+  ];
+  const scheduleIsRotation = endlessCycle.some((_, offset) =>
+    endlessState.schedule.length === endlessCycle.length &&
+    endlessState.schedule.every((entry, index) => {
+      const expected = endlessCycle[(index + offset) % endlessCycle.length];
+      return entry.environmentId === expected[0] &&
+        entry.experienceProfileId === expected[1];
+    })
+  );
+  assert.ok(scheduleIsRotation,
+    'Endless must use a seeded rotation of the six approved environment experience segments');
+  assert.equal(endlessState.boundary, endlessState.schedule[1].environmentId,
+    'Endless should advance to the next scheduled experience after three miles');
+  assert.equal(endlessState.wrapped, endlessState.first,
+    'Endless should return to its seeded starting environment after completing the six-segment cycle');
   assert.ok(endlessState.sequence.length > 0, 'Endless should generate its road from the pattern catalog');
   assert.ok(Number.isFinite(endlessState.x) && Number.isFinite(endlessState.y),
     'Endless road coordinates should remain finite in the running browser');
+  await page.screenshot({ path: 'artifacts/endless-road-terrain-preview.png' });
+  const routeSchedule = await page.evaluate(() => window.__arcaderacerTest.getRouteSchedule());
+  await page.evaluate(() => window.__arcaderacerTest.beginRouteAudit());
+  const orderedEntries = [...routeSchedule].sort((a, b) => a.startStation - b.startStation);
+  assert.equal(orderedEntries.length, 6,
+    'the Endless route must expose all six scheduled experience segments');
+  const verifiedEnvironments = new Set();
+  for (const entry of orderedEntries) {
+    const station = entry.startStation + (entry.endStation - entry.startStation) / 2;
+    const environmentProbe = await page.evaluate(value =>
+      window.__arcaderacerTest.probeEnvironmentAt(value), station);
+    assert.equal(environmentProbe.environmentId, entry.environmentId);
+    assert.ok(environmentProbe.affinity > 0.99,
+      entry.environmentId + ' core should own its full geographic composition affinity');
+    assert.equal(environmentProbe.horizonVisible, true,
+      entry.environmentId + ' must display its authored horizon and sky scene');
+    assert.ok(environmentProbe.horizonChildCount > 0,
+      entry.environmentId + ' horizon scene must contain its authored sky and background objects');
+    const expectedTheme = { coast: 0, desert: 1, forest: 2, city: 3, snow: 4 }[entry.environmentId];
+    assert.equal(environmentProbe.themeIndex, expectedTheme,
+      entry.environmentId + ' must use its own sky and ground theme');
+    assert.equal(environmentProbe.terrainVisible, true,
+      entry.environmentId + ' must render the shared road-relative land surface');
+    assert.equal(environmentProbe.compositionVisible, true,
+      entry.environmentId + ' must activate its dedicated ground and roadside composition');
+    if (entry.environmentId === 'coast') {
+      assert.ok(environmentProbe.coastWaterClearance >= 0.02,
+        'the fixed Coast water surface must remain below the road edge throughout its active visible span: ' +
+          environmentProbe.coastWaterClearance);
+      const visibilityHorizon = environmentProbe.coastOceanVisibilityHorizon;
+      assert.ok(environmentProbe.coastOceanWidth >= visibilityHorizon * 2,
+        'the Coast ocean must extend at least twice the configured visibility horizon laterally: ' +
+          environmentProbe.coastOceanWidth);
+      assert.ok(environmentProbe.coastOceanAheadMeters >= visibilityHorizon * 2,
+        'the Coast ocean must extend at least two configured visibility horizons ahead of the player: ' +
+          environmentProbe.coastOceanAheadMeters);
+    }
+    verifiedEnvironments.add(entry.environmentId);
+
+    if (entry.environmentId === 'city') {
+      const beforeCoastTurn = await page.evaluate(value =>
+        window.__arcaderacerTest.probeRouteGeometry(value), entry.endStation - 1000);
+      const afterCoastTurn = await page.evaluate(value =>
+        window.__arcaderacerTest.probeRouteGeometry(value), entry.endStation + 800);
+      const headingDelta = Math.atan2(
+        Math.sin(afterCoastTurn.heading - beforeCoastTurn.heading),
+        Math.cos(afterCoastTurn.heading - beforeCoastTurn.heading)
+      );
+      assert.ok(Math.abs(headingDelta) > 1.0,
+        'the actual Endless road must turn toward the Coast road instead of continuing straight');
+      const horizonHeadingDelta = Math.atan2(
+        Math.sin(afterCoastTurn.horizonHeading - beforeCoastTurn.horizonHeading),
+        Math.cos(afterCoastTurn.horizonHeading - beforeCoastTurn.horizonHeading)
+      );
+      const horizonTurnRatio = Math.abs(horizonHeadingDelta / headingDelta);
+      assert.ok(horizonTurnRatio > 0.15 && horizonTurnRatio < 0.45,
+        'distant horizon follows a meaningful fraction of the geographic turn without inheriting full road rotation; ' +
+          JSON.stringify({ headingDelta, horizonHeadingDelta, horizonTurnRatio }));
+      assert.ok(afterCoastTurn.horizonAlignment > 0 && afterCoastTurn.horizonAlignment <= 1.000001,
+        'distant horizon forward remains oriented toward the route through the turn; ' +
+          JSON.stringify({ afterHeading: afterCoastTurn.heading,
+            horizonHeading: afterCoastTurn.horizonHeading, horizonAlignment: afterCoastTurn.horizonAlignment }));
+      assert.ok(afterCoastTurn.coastAnchorAlignment > 0.99,
+        'the Coast ocean must be anchored parallel to the road it transitions into');
+      const roadSeams = await page.evaluate(value =>
+        window.__arcaderacerTest.probeRoadSeams(value), entry.endStation + 800);
+      assert.equal(roadSeams.stationGaps.length, 0,
+        'all road tiles remain contiguous through the City-to-Coast turn');
+      assert.ok(roadSeams.maxSeamGap < 0.05,
+        'adjacent road tile edges meet without visible gaps through the turn');
+      assert.equal(roadSeams.hiddenRoadTiles.length, 0,
+        'no road tile is hidden during an Endless geographic transition');
+    }
+  }
+  assert.deepEqual([...verifiedEnvironments].sort(),
+    ['city', 'coast', 'desert', 'forest', 'snow'],
+    'the full Endless route must activate all five visual environments');
   // Exercise Bump & Jump at a desktop resolution with the Forest selected.
   // This makes the heaviest gameplay mode the integration check for the denser canopy.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -507,6 +875,7 @@ try {
   assert.ok(forestMountainState.maximumGrade >= 0.05 &&
     forestMountainState.maximumGrade <= 0.15,
   'the live Forest mountain profile should remain within its designed 5–15% grade range');
+  await page.screenshot({ path: 'artifacts/bump-jump-forest-preview.png' });
   const desktopForestState = await page.evaluate(() => {
     const canvas = document.querySelector('#game canvas');
     const rect = canvas.getBoundingClientRect();
@@ -565,8 +934,26 @@ try {
   await page.locator('#location-snow').tap();
   assert.equal(await page.locator('#location-snow').getAttribute('aria-pressed'), 'true',
     'touch selection should update the selected environment state');
+  const bumpJumpModeStartAt = performance.now();
   await page.locator('#location-start').tap();
   await page.waitForSelector('#bump-jump-tutorial:not(.hidden)', { timeout: 10000 });
+  console.log('Bump & Jump mode initialization to tutorial: ' +
+    (performance.now() - bumpJumpModeStartAt).toFixed(1) + ' ms at ' +
+    await page.evaluate(() => window.innerWidth + 'x' + window.innerHeight) + '.');
+  await page.waitForFunction(() => {
+    const audio = window.__arcaderacerTest.getAudioState();
+    return audio.contextState === 'running' && audio.musicActive;
+  }, null, { timeout: 15000 });
+  const bumpJumpAudio = await page.evaluate(() => ({
+    music: window.__arcaderacerTest.getAudioState(),
+    effect: window.__arcaderacerTest.triggerSoundEffect()
+  }));
+  assert.equal(bumpJumpAudio.music.contextState, 'running',
+    'Bump & Jump should keep Web Audio running after the mode starts');
+  assert.equal(bumpJumpAudio.music.musicActive, true,
+    'Bump & Jump should start its race soundtrack');
+  assert.equal(bumpJumpAudio.effect.masterAvailable, true,
+    'Bump & Jump sound effects should have an active audio output');
   const snowMountainState = await page.evaluate(async () => {
     const track = await import('/src/track.js');
     return {
@@ -687,10 +1074,40 @@ try {
   assert.equal(await page.locator('#results-high-scores').isVisible(), true,
     'mobile players should be able to reach the final results actions');
 
+  const modeSwitch = await page.evaluate(() =>
+    window.__arcaderacerTest.runBumpJumpModeSwitchCheck()
+  );
+  assert.equal(modeSwitch.environmentStates.length, 5,
+    'Bump & Jump must initialize all five selectable environment compositions');
+  for (const state of modeSwitch.environmentStates) {
+    assert.equal(state.groupVisible, true,
+      'Bump & Jump environment ' + state.environmentIndex + ' must display its scenery group');
+    assert.ok(state.activeInstances > 0 || state.coastSurfaces > 0,
+      'Bump & Jump environment ' + state.environmentIndex + ' must populate visible environment objects');
+  }
+  assert.equal(modeSwitch.cityState.environmentIndex, 3,
+    'Bump & Jump City selection should activate the City scenery set');
+  assert.equal(modeSwitch.cityState.groupVisible, true);
+  assert.ok(modeSwitch.cityState.buildingInstances > 0 &&
+    modeSwitch.cityState.buildingFamiliesVisible,
+    'Bump & Jump City must populate and display its building instances: ' +
+    JSON.stringify(modeSwitch.cityState));
+  assert.equal(modeSwitch.endlessState.activeMode, 'ENDLESS');
+  assert.equal(modeSwitch.endlessState.mode, 'running');
+  assert.equal(modeSwitch.endlessState.routeSessionActive, true);
+  assert.equal(modeSwitch.endlessState.frameTableActive, true,
+    'Endless must start normally after exiting Bump & Jump');
+  assert.equal(modeSwitch.cupState.activeMode, 'ELIMINATION_CUP');
+  assert.equal(modeSwitch.cupState.mode, 'countdown');
+  assert.equal(modeSwitch.cupState.heat, 1);
+  assert.equal(modeSwitch.cupState.routeSessionActive, true);
+  assert.equal(modeSwitch.cupState.frameTableActive, true,
+    'Cup must start normally after exiting Bump & Jump and Endless');
+
   assert.deepEqual(pageErrors, [],
     'Cup, Endless and Bump & Jump should not report uncaught runtime errors');
 
-  console.log('Browser smoke passed: renderer initialized and Cup, Endless and Bump & Jump launched without uncaught runtime errors.');
+  console.log('Browser smoke passed: renderer, full Cup progression, Coast turn, all six Endless environments, Bump & Jump City and cross-mode exits.');
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));

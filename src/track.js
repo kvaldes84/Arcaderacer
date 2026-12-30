@@ -2,13 +2,15 @@ import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 import { EnvironmentScenery } from './EnvironmentScenery.js';
 import { getActiveRoadPatternPath } from './road/RoadPatternPath.js';
-import { getEnvironmentTransition } from './EnvironmentTransitionController.js';
 import { createForestTerrainGeometry, sampleForestTerrainOffset } from './ForestTerrain.js';
+import { createRoadRelativeTerrainGeometry, sampleRoadRelativeGroundPosition } from './world/RoadRelativeTerrain.js';
 import { BumpJumpMountainPath } from './bump-jump/BumpJumpMountainPath.js';
 import { RoadFrameSampler } from './world/RoadFrameSampler.js';
 import { LegacyRoadFrameSampler } from './world/LegacyRoadFrameSampler.js';
 import { RoadCrossSectionProfile, createFlatRoadCrossSectionProfile } from './world/RoadCrossSectionProfile.js';
 const C = CONFIG.ROAD;
+const START_APRON_LENGTH = 180;
+const START_APRON_ROWS = 18;
 let roadCrossSectionProfile = createFlatRoadCrossSectionProfile({
   roadWidth: C.WIDTH,
   surfaceThickness: C.SURFACE_HALF_THICKNESS * 2
@@ -195,9 +197,13 @@ export function sampleRoadSurfacePoint(distance, lateral = 0, vertical = 0, out 
   return frame;
 }
 
-export function setRoadFrameTable(frameTable = null) {
-  sharedRoadFrameSampler.setFrameTable(frameTable);
+export function setRoadFrameTable(frameTable = null, options = {}) {
+  sharedRoadFrameSampler.setFrameTable(frameTable, options);
   return frameTable;
+}
+
+export function getRoadCrossSectionProfile() {
+  return roadCrossSectionProfile;
 }
 
 export function setRoadCrossSectionProfile(profile) {
@@ -503,6 +509,9 @@ const material = (color, flatShading = true) => new THREE.MeshStandardMaterial({
 export class Track {
   constructor(scene) {
     this.scene = scene;
+    this.routeSession = null;
+    this.startApronGroup = null;
+    this.startApronSnowOverlay = null;
     this.distance = 0;
     // A selected environment overrides distance-based rotation for fixed-location modes.
     this.fixedEnvironmentIndex = null;
@@ -515,7 +524,7 @@ export class Track {
     this.segments = [];
     this.bumpJumpRoadZones = [];
     this.roadPathVersion = getBumpJumpRoadPathVersion();
-    this.roadFrameVersion = sharedRoadFrameSampler.version;
+    this.roadFrameVersion = sharedRoadFrameSampler.geometryVersion;
     this.roadCrossSectionVersion = roadCrossSectionVersion;
     this.dummy = new THREE.Object3D();
     this.frameLateral = new THREE.Vector3();
@@ -529,12 +538,25 @@ export class Track {
     this.environmentScenery = new EnvironmentScenery(
       scene,
       (z, lateral = 0, target = null) => {
+        if (this.routeSession) {
+          return sampleRoadRelativeGroundPosition(this.routeSession, z, lateral, target || {});
+        }
         const point = sampleRoadSurfacePoint(z, lateral, -roadCrossSectionProfile.surfaceThickness / 2, target || {});
         const terrainBlend = this.forestTerrainBlend || 0;
         point.y += sampleForestTerrainOffset(lateral, z) * terrainBlend;
         return point;
       },
-      this.horizon
+      this.horizon,
+      (z, lateral = 0, target = null) => {
+        if (this.routeSession) {
+          const point = this.routeSession.sampleRoadSurface(z, lateral, target || {});
+          point.x -= point.upX * roadCrossSectionProfile.surfaceThickness / 2;
+          point.y -= point.upY * roadCrossSectionProfile.surfaceThickness / 2;
+          point.z -= point.upZ * roadCrossSectionProfile.surfaceThickness / 2;
+          return point;
+        }
+        return sampleRoadSurfacePoint(z, lateral, -roadCrossSectionProfile.surfaceThickness / 2, target || {});
+      }
     );
     this.environmentScenery.reset(0, 0);
     this.buildGate();
@@ -643,6 +665,146 @@ export class Track {
     }
   }
 
+  clearStartApron() {
+    if (!this.startApronGroup) return;
+    this.scene.remove(this.startApronGroup);
+    for (const geometry of this.startApronGroup.userData.ownedGeometries || []) geometry.dispose();
+    this.startApronGroup = null;
+    this.startApronSnowOverlay = null;
+  }
+
+  refreshStartApron() {
+    this.clearStartApron();
+    if (!this.routeSession || !this.roadMaterials?.road || !this.roadDetailGeometries?.dash) return;
+
+    const frame = sampleRoadFrame(0, {});
+    const halfWidth = roadCrossSectionProfile.roadWidth / 2;
+    const halfThickness = roadCrossSectionProfile.surfaceThickness / 2;
+    const basis = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(frame.lateralX, frame.lateralY, frame.lateralZ),
+      new THREE.Vector3(frame.upX, frame.upY, frame.upZ),
+      new THREE.Vector3(frame.tangentX, frame.tangentY, frame.tangentZ)
+    );
+    const pointAt = (station, lateral, vertical) => {
+      const point = sampleRoadSurfacePoint(0, lateral, vertical, {});
+      point.x += frame.tangentX * station;
+      point.y += frame.tangentY * station;
+      point.z += frame.tangentZ * station;
+      return point;
+    };
+
+    const positions = new Float32Array((START_APRON_ROWS + 1) * 2 * 3);
+    const uvs = new Float32Array((START_APRON_ROWS + 1) * 2 * 2);
+    const indices = [];
+    for (let row = 0; row <= START_APRON_ROWS; row++) {
+      const station = -START_APRON_LENGTH + START_APRON_LENGTH * row / START_APRON_ROWS;
+      for (let side = 0; side < 2; side++) {
+        const lateral = side ? halfWidth : -halfWidth;
+        const point = pointAt(station, lateral, halfThickness);
+        const vertex = row * 2 + side;
+        positions.set([point.x, point.y, point.z], vertex * 3);
+        uvs.set([side, (station + START_APRON_LENGTH) / 20], vertex * 2);
+      }
+      if (row === START_APRON_ROWS) continue;
+      const first = row * 2;
+      const next = (row + 1) * 2;
+      indices.push(first, next, first + 1, first + 1, next, next + 1);
+    }
+
+    const roadGeometry = new THREE.BufferGeometry();
+    roadGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    roadGeometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    roadGeometry.setIndex(indices);
+    roadGeometry.computeVertexNormals();
+    const group = new THREE.Group();
+    group.name = 'route-start-road-apron';
+    const roadMesh = new THREE.Mesh(roadGeometry, this.roadMaterials.road);
+    roadMesh.name = 'route-start-road-apron-surface';
+    roadMesh.frustumCulled = false;
+    group.add(roadMesh);
+    const snowOverlay = new THREE.Mesh(roadGeometry, this.roadMaterials.snowOverlay);
+    snowOverlay.name = 'route-start-snow-road-surface-treatment';
+    snowOverlay.visible = this.theme === 4;
+    snowOverlay.frustumCulled = false;
+    group.add(snowOverlay);
+    this.startApronSnowOverlay = snowOverlay;
+
+    const dashStations = [];
+    for (let station = -START_APRON_LENGTH + 8; station <= -16; station += 16) {
+      dashStations.push(station);
+    }
+    const laneOffsets = [-4.75, 0, 4.75];
+    const dashes = new THREE.InstancedMesh(
+      this.roadDetailGeometries.dash, this.roadMaterials.dash,
+      dashStations.length * laneOffsets.length
+    );
+    const dummy = new THREE.Object3D();
+    let dashIndex = 0;
+    for (const station of dashStations) {
+      for (const lateral of laneOffsets) {
+        const point = pointAt(station, lateral, halfThickness + 0.04);
+        dummy.position.set(point.x, point.y, point.z);
+        dummy.quaternion.setFromRotationMatrix(basis);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        dashes.setMatrixAt(dashIndex++, dummy.matrix);
+      }
+    }
+    dashes.instanceMatrix.needsUpdate = true;
+    dashes.frustumCulled = false;
+    group.add(dashes);
+
+    const edgeGeometry = new THREE.BoxGeometry(0.16, 0.05, START_APRON_LENGTH);
+    const edges = new THREE.InstancedMesh(edgeGeometry, this.roadMaterials.edge, 2);
+    for (let index = 0; index < 2; index++) {
+      const lateral = index ? halfWidth : -halfWidth;
+      const point = pointAt(-START_APRON_LENGTH / 2, lateral, halfThickness + 0.2);
+      dummy.position.set(point.x, point.y, point.z);
+      dummy.quaternion.setFromRotationMatrix(basis);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      edges.setMatrixAt(index, dummy.matrix);
+    }
+    edges.instanceMatrix.needsUpdate = true;
+    edges.frustumCulled = false;
+    group.add(edges);
+
+    group.userData.startStation = -START_APRON_LENGTH;
+    group.userData.endStation = 0;
+    group.userData.ownedGeometries = [roadGeometry, edgeGeometry];
+    this.scene.add(group);
+    this.startApronGroup = group;
+  }
+
+  setRouteSession(session = null) {
+    if (session !== null && (typeof session.sampleRoadSurface !== 'function' ||
+        typeof session.sampleTerrainField !== 'function')) {
+      throw new TypeError('Track route session must expose road surface and terrain field sampling.');
+    }
+    if (session === this.routeSession) return this;
+    this.routeSession = session;
+    this.refreshStartApron();
+    this.environmentScenery?.setRouteSession(session);
+    // Route-session installation is followed immediately by Track.reset().
+    // Do not align old pooled scenery against a new session's frame window:
+    // stale stations may lie outside that window (notably Cup heat 2/3).
+    for (const segment of this.segments) segment.terrainGeometryStart = Number.NaN;
+    return this;
+  }
+
+  updateRoadRelativeTerrainSegment(segment) {
+    if (!segment.terrain || !this.routeSession) return;
+    const previousGeometry = segment.terrain.geometry;
+    segment.terrain.geometry = createRoadRelativeTerrainGeometry({
+      routeSession: this.routeSession,
+      startStation: segment.start,
+      segmentLength: C.SEGMENT_LENGTH
+    });
+    previousGeometry?.dispose();
+    segment.terrainGeometryStart = segment.start;
+    segment.terrain.visible = true;
+  }
+
   isForestMountainTerrainActive() {
     const terrainBlend = Number.isFinite(this.forestTerrainBlend)
       ? this.forestTerrainBlend : this.theme === 2 ? 1 : 0;
@@ -670,9 +832,12 @@ export class Track {
   }
 
   updateGround() {
-    const terrainBlend = THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
-    const terrainActive = this.isForestMountainTerrainActive();
-    this.ground.visible = terrainBlend < 0.999;
+    const roadRelativeTerrainActive = Boolean(this.routeSession);
+    const terrainBlend = roadRelativeTerrainActive
+      ? 1 : THREE.MathUtils.clamp(this.forestTerrainBlend || 0, 0, 1);
+    const terrainActive = roadRelativeTerrainActive || this.isForestMountainTerrainActive();
+    // Route-relative terrain is authoritative in Cup/Endless; the legacy plane must not intersect it.
+    this.ground.visible = !roadRelativeTerrainActive && terrainBlend < 0.999;
     const terrainMaterial = this.roadMaterials?.terrain;
     if (terrainMaterial) {
       const transparent = terrainBlend < 0.999;
@@ -686,8 +851,18 @@ export class Track {
     }
     if (terrainActive) {
       for (const segment of this.segments) {
-        if (segment.terrainGeometryStart !== segment.start) this.updateForestTerrainSegment(segment);
-        else segment.terrain.visible = true;
+        if (roadRelativeTerrainActive) {
+          if (segment.terrainGeometryStart !== segment.start ||
+              segment.terrain.geometry?.userData?.roadRelativeTerrain !== true) {
+            this.updateRoadRelativeTerrainSegment(segment);
+          } else {
+            segment.terrain.visible = true;
+          }
+        } else if (segment.terrainGeometryStart !== segment.start) {
+          this.updateForestTerrainSegment(segment);
+        } else {
+          segment.terrain.visible = true;
+        }
       }
     } else {
       for (const segment of this.segments) if (segment.terrain) segment.terrain.visible = false;
@@ -715,12 +890,18 @@ export class Track {
   }
 
   updateHorizonAnchor(distance) {
-    if (isBumpJumpRoadFrameActive()) {
-      this.horizon.position.set(0, 0, distance);
-      return;
-    }
     const frame = sampleRoadFrame(distance, ROAD_FRAME_SCRATCH);
-    this.horizon.position.set(frame.x, frame.y, frame.z);
+    // Keep the horizon at its full route-relative distance so the player
+    // cannot drive through it. Apply parallax to orientation only: distant
+    // coastlines and skylines lag the road's turn without losing their depth.
+    const HORIZON_HEADING_PARALLAX = 0.30;
+    const HORIZON_ELEVATION_PARALLAX = 0.08;
+    this.horizon.position.set(frame.x, frame.y * HORIZON_ELEVATION_PARALLAX, frame.z);
+    const routeHeading = Math.atan2(frame.tangentX, frame.tangentZ);
+    this.horizon.quaternion.setFromAxisAngle(
+      this.frameUp.set(0, 1, 0),
+      routeHeading * HORIZON_HEADING_PARALLAX
+    );
   }
 
   buildGate() {
@@ -769,16 +950,18 @@ export class Track {
     this.ground.material.color.set(theme.ground);
     for (const segment of this.segments) segment.roadMesh.material.color.set(theme.road);
     for (const segment of this.segments) segment.snowOverlay.visible = index === 4 && segment.roadMesh.visible;
+    if (this.startApronSnowOverlay) {
+      this.startApronSnowOverlay.visible = index === 4;
+      this.startApronSnowOverlay.material.opacity = 0.86;
+    }
     this.environmentScenery?.setEnvironment(index, this.distance);
     this.updateHorizonAnchor(this.distance);
     if (this.isForestMountainTerrainActive()) this.environmentScenery?.refreshRoadAlignment();
   }
 
-  applyThemeTransition(fromIndex, toIndex, progress, weatherMotion = null) {
+  applyGeographicTransition(fromIndex, toIndex, progress, weatherMotion = null) {
     const from = CONFIG.ENVIRONMENTS[fromIndex];
     const to = CONFIG.ENVIRONMENTS[toIndex];
-    this.forestTerrainBlend = fromIndex === 2 ? 1 - progress : toIndex === 2 ? progress : 0;
-    this.coastGroundBlend = fromIndex === 0 ? 1 - progress : toIndex === 0 ? progress : 0;
     const blendColor = (a, b) => this.transitionColorA.set(a).lerp(this.transitionColorB.set(b), progress);
     const sky = blendColor(from.sky, to.sky);
     const horizon = blendColor(from.horizon, to.horizon);
@@ -790,7 +973,6 @@ export class Track {
     this.skyCtx.fillRect(0, 0, 2, 256);
     this.skyTexture.needsUpdate = true;
     this.scene.fog.color.copy(blendColor(from.fog, to.fog));
-    this.ground.material.color.copy(blendColor(from.ground, to.ground));
     const roadColor = blendColor(from.road, to.road);
     for (const segment of this.segments) {
       segment.roadMesh.material.color.copy(roadColor);
@@ -800,8 +982,15 @@ export class Track {
       segment.snowOverlay.visible = snowWeightTotal > 0.001 && segment.roadMesh.visible;
       segment.snowOverlay.material.opacity = 0.86 * snowWeightTotal;
     }
+    if (this.startApronSnowOverlay) {
+      const snowWeight = fromIndex === 4 ? 1 - progress : 0;
+      const incomingSnowWeight = toIndex === 4 ? progress : 0;
+      const snowWeightTotal = Math.max(snowWeight, incomingSnowWeight);
+      this.startApronSnowOverlay.visible = snowWeightTotal > 0.001;
+      this.startApronSnowOverlay.material.opacity = 0.86 * snowWeightTotal;
+    }
     this.theme = toIndex;
-    this.environmentScenery?.setTransition(fromIndex, toIndex, progress, this.distance, weatherMotion);
+    this.environmentScenery?.setGeographicTransition(fromIndex, toIndex, progress, this.distance, weatherMotion);
     this.updateHorizonAnchor(this.distance);
   }
 
@@ -874,6 +1063,12 @@ export class Track {
       (Math.floor(mile / 3) % CONFIG.ENVIRONMENTS.length);
     this.environmentScenery.reset(distance, environmentIndex);
     this.applyTheme(environmentIndex);
+    // reset() has already rebuilt scenery placement for the active provider and
+    // forces every segment mesh below to rebuild. Mark these revisions current
+    // so update() does not immediately perform a second full scenery alignment.
+    this.roadPathVersion = getBumpJumpRoadPathVersion();
+    this.roadFrameVersion = sharedRoadFrameSampler.geometryVersion;
+    this.roadCrossSectionVersion = roadCrossSectionVersion;
     this.update(distance);
   }
 
@@ -881,7 +1076,7 @@ export class Track {
     this.distance = distance;
     const total = C.SEGMENT_COUNT * C.SEGMENT_LENGTH;
     const roadPathChanged = this.roadPathVersion !== getBumpJumpRoadPathVersion();
-    const roadFrameChanged = this.roadFrameVersion !== sharedRoadFrameSampler.version;
+    const roadFrameChanged = this.roadFrameVersion !== sharedRoadFrameSampler.geometryVersion;
     const crossSectionChanged = this.roadCrossSectionVersion !== roadCrossSectionVersion;
     if (roadPathChanged || roadFrameChanged || crossSectionChanged) {
       for (const segment of this.segments) {
@@ -889,7 +1084,7 @@ export class Track {
         segment.terrainGeometryStart = Number.NaN;
       }
       this.roadPathVersion = getBumpJumpRoadPathVersion();
-      this.roadFrameVersion = sharedRoadFrameSampler.version;
+      this.roadFrameVersion = sharedRoadFrameSampler.geometryVersion;
       this.roadCrossSectionVersion = roadCrossSectionVersion;
       this.environmentScenery?.refreshRoadAlignment();
     }
@@ -964,13 +1159,24 @@ export class Track {
       }
     }
     this.updateHorizonAnchor(distance);
-    const transition = getEnvironmentTransition(
-      distance, CONFIG.ENVIRONMENTS.length, this.fixedEnvironmentIndex
-    );
-    const environmentIndex = transition.active ? transition.toIndex : transition.environmentIndex;
-    if (transition.active) {
-      this.applyThemeTransition(transition.fromIndex, transition.toIndex, transition.progress, weatherMotion);
+    // The route session is the single authority for environment journeys.
+    // Cup schedules contain one fixed environment; Endless schedules repeat
+    // all five environments and expose the active spatial corridor here.
+    const journey = this.routeSession?.getEnvironmentBlendAt?.(distance, {}) ?? null;
+    const hasGeographicJourney = Boolean(journey &&
+      journey.fromEnvironmentIndex !== journey.toEnvironmentIndex);
+    const environmentIndex = hasGeographicJourney
+      ? journey.toEnvironmentIndex
+      : journey?.fromEnvironmentIndex ?? this.fixedEnvironmentIndex ?? this.theme;
+    if (hasGeographicJourney) {
+      this.applyGeographicTransition(
+        journey.fromEnvironmentIndex,
+        journey.toEnvironmentIndex,
+        journey.blend,
+        weatherMotion
+      );
     } else {
+      this.environmentScenery?.clearTransition();
       this.applyTheme(environmentIndex);
       for (const segment of this.segments) {
         segment.snowOverlay.material.opacity = 0.86;

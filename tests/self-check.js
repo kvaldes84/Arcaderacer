@@ -631,8 +631,10 @@ function checkTrafficNpcBehaviorAndCollisions() {
     'legacy Endless traffic also uses the shared NPC driver');
   assert.match(source, /defensive: false/,
     'legacy Endless traffic does not enable defensive driving');
-  assert.match(source, /resolveTrafficContacts()/,
-    'legacy Endless traffic resolves vehicle-to-vehicle contact');
+  assert.match(source, /car\.driver\.update\(car\.simView/,
+    'legacy Endless traffic uses the shared predictive NPC driver');
+  assert.doesNotMatch(source, /resolveTrafficContacts\(\)/,
+    'legacy Endless NPCs do not use physical contact to claim occupied lane space');
 }
 
 function checkCloseCallAwardAndLockouts() {
@@ -843,12 +845,13 @@ function checkPickupAndFirstTouch() {
 }
 
 function checkRacerContactIsPhysical() {
-  const makePair = (aDistance, bDistance) => {
+  const makePair = (aDistance, bDistance, npcOnly = false) => {
     const sim = new RaceSim({ seed: 505 });
-    const [a, b, ...others] = sim.racers;
-    for (const racer of others) racer.alive = false;
-    a.alive = true;
-    b.alive = true;
+    const player = sim.racers.find(racer => racer.isPlayer);
+    const opponents = sim.racers.filter(racer => !racer.isPlayer);
+    const a = npcOnly ? opponents[0] : player;
+    const b = npcOnly ? opponents[1] : opponents[0];
+    for (const racer of sim.racers) racer.alive = racer === a || racer === b;
     a.distance = aDistance;
     b.distance = bDistance;
     a.previousDistance = aDistance;
@@ -903,6 +906,18 @@ function checkRacerContactIsPhysical() {
     'roster order does not penalize the leading car');
   assert.ok(reversedOrder.b.physics.speed < 60,
     'the trailing car is penalized even when it appears later in the roster');
+
+  const npcOnlyPair = makePair(100, 101, true);
+  let npcOnlyContact = null;
+  npcOnlyPair.sim.events.on('racerContact', event => { npcOnlyContact = event; });
+  const npcOnlySpeedA = npcOnlyPair.a.physics.speed;
+  const npcOnlySpeedB = npcOnlyPair.b.physics.speed;
+  npcOnlyPair.sim.resolveRacerContacts();
+  assert.equal(npcOnlyContact, null, 'NPC-only pairs do not emit physical contact events');
+  assert.equal(npcOnlyPair.a.physics.speed, npcOnlySpeedA);
+  assert.equal(npcOnlyPair.b.physics.speed, npcOnlySpeedB);
+  assert.equal(npcOnlyPair.a.lockedInCollision, false);
+  assert.equal(npcOnlyPair.b.lockedInCollision, false);
 
   const sideBySide = makePair(100, 100);
   sideBySide.sim.resolveRacerContacts();
@@ -1458,7 +1473,7 @@ function checkVehicleAndSceneryGroundContact() {
   const vehicles = readFileSync('src/vehicles.js', 'utf8');
   assert.match(track, /positions\.setY\(i, groundY\(worldZ\)\)/);
   assert.match(track, /new EnvironmentScenery/);
-  assert.match(environmentScenery, /PROP_COUNT = 180/);
+  assert.match(environmentScenery, /PROP_COUNT = 192/);
   assert.match(environmentScenery, /new THREE\.InstancedMesh\(geometry, material, PROP_COUNT\)/);
   assert.match(environmentScenery, /vertexColors: true/);
   assert.match(environmentScenery, /function makeHorizonProfile/);
@@ -1726,7 +1741,8 @@ function checkControlMappingTrackResetAndTrafficVisibility() {
   assert.match(track, /reset\(distance = 0\)/);
   assert.match(track, /this\.segments\[i\]\.start = cycleStart \+ i \* C\.SEGMENT_LENGTH/);
   assert.match(track, /this\.environmentScenery\.reset\(distance, environmentIndex\)/);
-  assert.match(scenery, /prop\.z = distance \+ 50 \+ prop\.slot \* PROP_SPACING/);
+  assert.ok(scenery.includes('const firstPropOffset = this.routeSession ? CONFIG.ROAD.FOG_FAR : 50'));
+  assert.ok(scenery.includes('const propSpacing = this.routeSession ? this.ringLength / PROP_COUNT : PROP_SPACING'));
   assert.match(game, /this\.track\.reset\(Math\.max\(0, this\.distance\)\)/,
     'each new heat explicitly resets the road and scenery ring');
   assert.match(game, /this\.track\.reset\(0\)/,

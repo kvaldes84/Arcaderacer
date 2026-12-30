@@ -124,10 +124,11 @@ for (const layer of Object.values(forest.layers)) {
 }
 
 forest.group.visible = true;
+forest.routeSessionActive = true;
 forest.reset(0);
 assert.ok(forest.group.visible);
 const firstTreeSlot = forest.layers.trees.slots[0];
-assert.equal(firstTreeSlot.z, 60, 'tree ring starts ahead of the player');
+assert.equal(firstTreeSlot.z, CONFIG.ROAD.FOG_FAR, 'tree ring starts at the far draw horizon');
 for (const [name, layer] of Object.entries(forest.layers)) {
   let activeInstances = 0;
   for (const slot of layer.slots) {
@@ -200,7 +201,7 @@ assert.deepEqual(matrixAfterReset.elements, matrixBeforeReset.elements,
   'forest composition is deterministic when restarted with the same distance seed');
 
 const originalZ = firstTreeSlot.z;
-forest.update(200);
+forest.update(CONFIG.ROAD.FOG_FAR + 200);
 assert.ok(mockShader.uniforms.uForestWindTime.value > 0,
   'the forest update advances the foliage wind uniform without rebuilding instance geometry');
 assert.ok(firstTreeSlot.z > originalZ,
