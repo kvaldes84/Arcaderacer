@@ -106,6 +106,27 @@ function testPersonalityProfilesChangePassingIntent() {
     'defensive drivers retain a larger approach margin before committing');
 }
 
+function testDefendsAgainstClosingRivals() {
+  const racer = makeRacer('defender', 140, 0);
+  racer.aiProfile.personality = 'defensive';
+  const rival = makeRacer('rival', 100, -6.5);
+  rival.physics.speed = 62;
+  const plan = makePlanner().plan({
+    racer,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [],
+    racers: [racer, rival],
+    curvature: 0
+  });
+
+  assert.equal(plan.defending, true,
+    'defensive awareness should recognize a faster rival closing from behind');
+  assert.equal(plan.defenseTargetId, rival.id,
+    'the plan should identify the rival influencing its defensive position');
+  assert.ok(plan.targetOffset < 0,
+    'the NPC should position toward the rival line without seeking contact');
+}
+
 function testDriverUsesPlannerBrakeMagnitude() {
   const profile = { reactionGain: 0.2, speedGain: 1.8 };
   const driver = new NpcDriver(profile, () => 0);
@@ -156,6 +177,7 @@ testFindsNarrowUsableCorridor();
 testDoesNotCommitToBlockedPass();
 testBrakingScalesWithConflictHorizon();
 testPersonalityProfilesChangePassingIntent();
+testDefendsAgainstClosingRivals();
 testDriverUsesPlannerBrakeMagnitude();
 testRacingNpcsShareOnePreMovementSnapshot();
 
