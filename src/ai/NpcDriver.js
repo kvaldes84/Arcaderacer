@@ -63,7 +63,7 @@ export class NpcDriver {
       brake = clamp((-desiredAcceleration - CONFIG.CAR.DRAG) / CONFIG.CAR.BRAKING, 0, 0.45);
     }
     if (this.brake) {
-      // A panic-brake plan must override throttle; brake + full throttle still accelerates.
+      // A braking plan must override throttle; brake + full throttle still accelerates.
       throttle = 0;
       brake = Math.max(brake, this.brakeAmount || CONFIG.NPC.panicBrake);
     }
