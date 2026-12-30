@@ -234,6 +234,7 @@ export class DesertComposition {
     this.scene=scene;
     this.getRoadPoint=getRoadPoint;
     this.ringLength=Math.max(1,ringLength);
+    this.routeSessionActive = false;
     this.group=new THREE.Group();
     this.group.name='desert-regional-composition';
     this.group.visible=false;
@@ -328,7 +329,7 @@ export class DesertComposition {
     let changed=false;
     if(force) {
       for(const slot of layer.slots) {
-        slot.z=distance+CONFIG.ROAD.FOG_FAR+slot.slot*this.ringLength/layer.stations;
+        slot.z=distance+(this.routeSessionActive?CONFIG.ROAD.FOG_FAR:60)+slot.slot*this.ringLength/layer.stations;
         slot.generation=Math.floor(distance/this.ringLength);
         this.place(layer,slot);
       }
