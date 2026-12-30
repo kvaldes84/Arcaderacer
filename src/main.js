@@ -76,6 +76,7 @@ async function boot() {
   const hud = measureStartup('hud', () => new HUD());
   const input = measureStartup('input', () => new Input());
   const game = measureStartup('game', () => new Game(renderer, hud, input));
+  let showcase = null;
   // A deliberately gated integration hook lets Playwright exercise the real
   // Cup result -> Next Heat -> new route-session lifecycle without simulating
   // NPC gameplay or exposing test controls in normal play.
@@ -120,7 +121,7 @@ async function boot() {
           environmentPackages: scenery.environments.filter(Boolean).length,
           environmentMeshes: scenery.environments.reduce((sum, environment) =>
             sum + (environment?.group?.children?.length || 0), 0),
-          showcaseVehicles: showcase.vehicles.length,
+          showcaseVehicles: showcase?.vehicles.length ?? 0,
           playerVehicleModels: game.playerVehicleModels.size,
           bumpJumpInitialized: !!game.bumpJumpRoad
         };
@@ -470,7 +471,7 @@ async function boot() {
     $('location-vehicle-name').textContent = vehicle.name;
     $('location-vehicle-paint').textContent = paint.name;
   }
-  const showcase = measureStartup('vehicleShowcase', () => new VehicleShowcase(renderer, (id, paintIndex) => {
+  showcase = measureStartup('vehicleShowcase', () => new VehicleShowcase(renderer, (id, paintIndex) => {
     const applied = game.setPlayerVehicle(id, paintIndex);
     if (applied !== false) updateVehicleSummary();
     return applied;
@@ -1075,13 +1076,23 @@ async function boot() {
       accumulator = 0;
     }
     game.updateRealTime(now);
-    if (showcase.active) showcase.update(raw);
+    if (showcase?.active) showcase.update(raw);
     if (game.shouldRender()) {
       renderer.adapt(raw * 1000, raw);
       renderer.render();
     }
   }
   requestAnimationFrame(frame);
+  if (startupTimings) window.__arcaderacerReady = true;
+  if (typeof game.prepareBackgroundResources === 'function') {
+    requestAnimationFrame(() => {
+      if (game.mode === 'start') {
+        void game.prepareBackgroundResources().catch(error => {
+          console.warn('Background resource preparation failed:', error);
+        });
+      }
+    });
+  }
 }
 
 boot().catch(error => {
