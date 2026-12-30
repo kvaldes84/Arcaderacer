@@ -507,7 +507,7 @@ function createAsphaltTexture() {
 const material = (color, flatShading = true) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading });
 
 export class Track {
-  constructor(scene) {
+  constructor(scene, { deferEnvironmentInitialization = false } = {}) {
     this.scene = scene;
     this.routeSession = null;
     this.startApronGroup = null;
@@ -556,7 +556,8 @@ export class Track {
           return point;
         }
         return sampleRoadSurfacePoint(z, lateral, -roadCrossSectionProfile.surfaceThickness / 2, target || {});
-      }
+      },
+      { deferEnvironmentInitialization }
     );
     this.environmentScenery.reset(0, 0);
     this.buildGate();
@@ -920,6 +921,22 @@ export class Track {
     label.position.y = 14;
     this.gate.add(label);
     this.scene.add(this.gate);
+  }
+
+  prepareEnvironments(indices, options = {}) {
+    return this.environmentScenery.prepareEnvironments(indices, options);
+  }
+
+  prepareBackgroundEnvironments() {
+    return this.environmentScenery.prepareBackgroundEnvironments();
+  }
+
+  pauseBackgroundPreparation() {
+    this.environmentScenery.pauseBackgroundPreparation();
+  }
+
+  resumeBackgroundPreparation() {
+    return this.environmentScenery.resumeBackgroundPreparation();
   }
 
   setFixedEnvironment(index = null) {
