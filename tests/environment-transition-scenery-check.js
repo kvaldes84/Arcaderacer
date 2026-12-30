@@ -192,18 +192,18 @@ for (const localRoadY of [-2, 0, 2]) {
   assert.ok(localWaterY <= localRoadY - 0.25,
     'Coast water remains at least 25 cm below each local road-edge elevation');
 }
-const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value;
+const snowGroundBaseOpacity = scenery.snowComposition.weather.groundMaterial.opacity;
 scenery.setRouteSession(makeJourneySession(4, 0));
 scenery.setGeographicTransition(4, 0, 0.5, 350, { camera: transitionCamera });
 assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
   'airborne snow shader is not opacity-faded during a geographic journey');
-assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value, snowGroundBaseOpacity,
-  'ground drift shader is not opacity-faded during a geographic journey');
+assert.equal(scenery.snowComposition.weather.groundMaterial.opacity, snowGroundBaseOpacity,
+  'ground drift opacity remains independent of the geographic horizon blend');
 scenery.setGeographicTransition(4, 0, 1, 401, { camera: transitionCamera });
 assert.equal(scenery.snowComposition.weather.flakeMaterial.uniforms.uTransitionOpacity.value, snowFlakeBaseOpacity,
   'airborne snow shader retains its authored opacity');
-assert.equal(scenery.snowComposition.weather.groundMaterial.uniforms.uTransitionOpacity.value, snowGroundBaseOpacity,
-  'ground drift shader retains its authored opacity');
+assert.equal(scenery.snowComposition.weather.groundMaterial.opacity, snowGroundBaseOpacity,
+  'ground drift opacity is not modified by completing a geographic journey');
 
 scenery.setRouteSession(makeJourneySession(0, 3));
 scenery.reset(0, 0);
