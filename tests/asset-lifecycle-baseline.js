@@ -144,7 +144,8 @@ try {
     audioReadyAt = await page.evaluate(() => performance.now());
   } catch {}
   await page.waitForTimeout(3000);
-  const resourceState = await page.evaluate(async () =>\n    await window.__arcaderacerTest?.getResourceState?.() ?? null);
+  const resourceState = await page.evaluate(async () =>
+    await window.__arcaderacerTest?.getResourceState?.() ?? null);
 
   const runtimeSnapshot = await page.evaluate(({ clickStartedAt, modeReady, audioReadyAt }) => {
     const origin = location.origin;
