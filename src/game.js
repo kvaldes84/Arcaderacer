@@ -22,13 +22,13 @@ import { RoadRouteSession } from './world/RoadRouteSession.js';
 import { consumeModeIntro, FirstMileTutorial } from './ui/GameplayGuidance.js';
 
 export class Game {
-  constructor(renderer, hud, input) {
+  constructor(renderer, hud, input, { deferEnvironmentInitialization = false } = {}) {
     this.r = renderer;
     this.hud = hud;
     this.input = input;
     this.scene = renderer.scene;
     this.camera = renderer.camera;
-    this.track = new Track(this.scene);
+    this.track = new Track(this.scene, { deferEnvironmentInitialization });
     this.routeSession = null;
     this.roadFrameScratch = {};
     this.roadPointScratch = {};
@@ -58,6 +58,9 @@ export class Game {
     this.bumpJumpPreviousHeight = 0;
     this.bumpJumpLastPhase = 'ground';
     this.modePreparationGeneration = 0;
+    this.onPreparationProgress = null;
+    this.onPreparationComplete = null;
+    this.lastModePreparation = null;
     this.playerVehicleId = getSelectedVehicleId();
     this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
     this.playerVehicleModels = new Map();
@@ -216,22 +219,101 @@ export class Game {
   cancelModePreparation() {
     this.modePreparationGeneration++;
     this.audio.cancelRaceMusicPreparation();
+    this.track.pauseBackgroundPreparation?.();
+    this.onPreparationComplete?.({ status: 'cancelled' });
+  }
+
+  prepareBackgroundResources() {
+    const environmentPreparation = this.track.prepareBackgroundEnvironments?.();
+    this.audio.scheduleMenuPrefetch();
+    return environmentPreparation || Promise.resolve();
+  }
+
+  modeEnvironmentIndices(mode) {
+    if (mode === 'ELIMINATION_CUP') {
+      if (!Array.isArray(this.cupEnvironmentIndices) ||
+          this.cupEnvironmentIndices.length !== 3 ||
+          new Set(this.cupEnvironmentIndices).size !== 3) {
+        this.prepareCupEnvironments();
+      }
+      return [...this.cupEnvironmentIndices];
+    }
+    if (mode === 'ENDLESS') return CONFIG.ENVIRONMENTS.map((_, index) => index);
+    return [this.selectedEnvironmentIndex];
   }
 
   async prepareMode(mode = this.activeMode) {
     const normalizedMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' :
       mode === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
     const generation = ++this.modePreparationGeneration;
+    this.track.pauseBackgroundPreparation?.();
+    this.onPreparationProgress?.({ stage: 'start', mode: normalizedMode });
     await this.audio.start();
-    const preparation = [this.audio.preloadRaceMusic()];
-    if (normalizedMode === 'BUMP_JUMP') preparation.push(this.prepareBumpJumpSystems());
-    await Promise.all(preparation);
-    return generation === this.modePreparationGeneration;
+
+    const environmentIndices = this.modeEnvironmentIndices(normalizedMode);
+    const preparation = [
+      this.track.prepareEnvironments(environmentIndices, {
+        onProgress: progress => this.onPreparationProgress?.({
+          ...progress,
+          stage: 'environment',
+          mode: normalizedMode
+        })
+      }),
+      this.audio.prepareRaceMusic({
+        onProgress: progress => this.onPreparationProgress?.({
+          ...progress,
+          mode: normalizedMode
+        })
+      })
+    ];
+    if (normalizedMode === 'BUMP_JUMP') {
+      preparation.push(this.prepareBumpJumpSystems({
+        onProgress: progress => this.onPreparationProgress?.({
+          ...progress,
+          mode: normalizedMode
+        })
+      }));
+    }
+
+    try {
+      const results = await Promise.all(preparation);
+      if (generation !== this.modePreparationGeneration) {
+        this.audio.cancelRaceMusicPreparation();
+        this.onPreparationComplete?.({ status: 'cancelled', mode: normalizedMode });
+        return false;
+      }
+      const audioResult = results[1];
+      this.lastModePreparation = {
+        status: 'ready',
+        mode: normalizedMode,
+        audioReady: audioResult?.status === 'ready',
+        audio: audioResult
+      };
+      this.onPreparationProgress?.({
+        stage: 'complete',
+        mode: normalizedMode,
+        audioReady: this.lastModePreparation.audioReady
+      });
+      this.onPreparationComplete?.(this.lastModePreparation);
+      return true;
+    } catch (error) {
+      if (generation === this.modePreparationGeneration) {
+        this.lastModePreparation = { status: 'failed', mode: normalizedMode, error };
+        this.onPreparationProgress?.({
+          stage: 'failed',
+          mode: normalizedMode,
+          error: error?.message || 'Required resources could not be prepared'
+        });
+        this.onPreparationComplete?.(this.lastModePreparation);
+      }
+      throw error;
+    }
   }
 
-  prepareBumpJumpSystems() {
+  prepareBumpJumpSystems({ onProgress } = {}) {
     if (this.bumpJumpSystemsReady) return Promise.resolve(true);
     if (this.bumpJumpSystemsPromise) return this.bumpJumpSystemsPromise;
+    onProgress?.({ stage: 'mode-assets', status: 'loading', label: 'Preparing Bump & Jump systems' });
     this.bumpJumpSystemsPromise = Promise.all([
       import('./bump-jump/EnemyField.js'),
       import('./bump-jump/BumpJumpDestructionController.js'),
@@ -261,6 +343,7 @@ export class Game {
       this.bumpJumpScreenPoint = new THREE.Vector3();
       this.bumpJumpTutorial = new FirstMileTutorial();
       this.bumpJumpSystemsReady = true;
+      onProgress?.({ stage: 'mode-assets', status: 'ready', label: 'Bump & Jump systems ready' });
       return true;
     }).catch(error => {
       this.bumpJumpSystemsPromise = null;
@@ -360,7 +443,7 @@ export class Game {
     }
     this.cupEnvironmentPrepared = false;
     const seed = (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
-    this.bumpJumpRoad.clear();
+    this.bumpJumpRoad?.clear();
     this.track.clearBumpJumpRoadZones();
     this.cup = new CupState(seed, RULESET);
     this.ensureNpcModels();
@@ -778,15 +861,38 @@ export class Game {
     if (!this.lastHeatResult) return;
     this.mode = 'heat-ranking';
     this.hud.showHeatRanking(this.lastHeatResult, this.cup.getStandings(), () => this.afterHeatResult(), () => this.onResultsMainMenu?.());
-    if (this.cup.heats.length < RULESET.heats) void this.audio.preloadRaceMusic();
   }
 
   async afterHeatResult() {
     if (this.cup.heats.length < RULESET.heats) {
       const resultMode = this.mode;
-      await this.audio.preloadRaceMusic();
-      if (this.mode !== resultMode || this.mode !== 'heat-ranking') return;
-      this.beginHeat(this.cup.heats.length + 1);
+      const nextHeat = this.cup.heats.length + 1;
+      this.onPreparationProgress?.({ stage: 'start', mode: 'ELIMINATION_CUP', nextHeat });
+      const audioResult = await this.audio.prepareRaceMusic({
+        onProgress: progress => this.onPreparationProgress?.({
+          ...progress,
+          mode: 'ELIMINATION_CUP',
+          nextHeat
+        })
+      });
+      if (this.mode !== resultMode || this.mode !== 'heat-ranking') {
+        this.audio.cancelRaceMusicPreparation();
+        this.onPreparationComplete?.({ status: 'cancelled', mode: 'ELIMINATION_CUP', nextHeat });
+        return;
+      }
+      this.onPreparationProgress?.({
+        stage: 'complete',
+        mode: 'ELIMINATION_CUP',
+        nextHeat,
+        audioReady: audioResult?.status === 'ready'
+      });
+      this.onPreparationComplete?.({
+        status: 'ready',
+        mode: 'ELIMINATION_CUP',
+        nextHeat,
+        audioReady: audioResult?.status === 'ready'
+      });
+      this.beginHeat(nextHeat);
       return;
     }
     const finalResult = this.cup.finish();
@@ -838,6 +944,8 @@ export class Game {
     this.bumpJumpDriverBubble?.clear();
     this.audio.setPaused(false);
     this.audio.startMenuMusic();
+    this.audio.scheduleMenuPrefetch();
+    this.track.resumeBackgroundPreparation?.();
     this.input.clear();
     this.cup = null;
     this.raceSim = null;
