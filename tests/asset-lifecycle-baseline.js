@@ -224,6 +224,31 @@ try {
       };
     });
     report.offline.cacheStateBeforeDisconnect = cacheState;
+
+    await offlinePage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await offlinePage.waitForFunction(() => {
+      const loading = document.getElementById('loading');
+      return loading && getComputedStyle(loading).display === 'none';
+    }, null, { timeout: 30000 });
+    report.offline.repeatVisit = await offlinePage.evaluate(() => {
+      const origin = location.origin;
+      const resources = performance.getEntriesByType('resource')
+        .filter(entry => entry.name.startsWith(origin))
+        .map(entry => ({
+          name: new URL(entry.name).pathname,
+          encodedBodySize: entry.encodedBodySize || 0,
+          transferSize: entry.transferSize || 0
+        }));
+      return {
+        menuInteractiveMs: performance.now(),
+        resourceCount: resources.length,
+        totalEncodedBytes: resources.reduce((sum, entry) => sum + entry.encodedBodySize, 0),
+        javascriptEncodedBytes: resources.filter(entry => entry.name.endsWith('.js'))
+          .reduce((sum, entry) => sum + entry.encodedBodySize, 0),
+        resources
+      };
+    });
+
     await offlineContext.setOffline(true);
     await offlinePage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await offlinePage.waitForSelector('#start-button:visible', { timeout: 30000 });
