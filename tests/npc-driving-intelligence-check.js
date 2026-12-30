@@ -148,6 +148,30 @@ function testVehicleDimensionsConstrainRoadCorridors() {
     'wide vehicles must retain their full collision envelope inside usable road width');
 }
 
+function testRacerCollisionEnvelopeUsesVehicleDimensions() {
+  const createPlan = ownHalfWidth => {
+    const racer = makeRacer('width-check', 100, 0);
+    racer.halfWidth = ownHalfWidth;
+    const rival = makeRacer('near-rival', 103, 2.4);
+    rival.halfWidth = 1.4;
+    rival.physics.speed = racer.physics.speed;
+    return makePlanner().plan({
+      racer,
+      driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+      traffic: [],
+      racers: [racer, rival],
+      curvature: 0
+    });
+  };
+  const narrowPlan = createPlan(0.8);
+  const widePlan = createPlan(1.4);
+
+  assert.equal(narrowPlan.brake, false,
+    'a narrow vehicle should retain clearance when its actual collision envelopes do not overlap');
+  assert.equal(widePlan.brake, true,
+    'a wider vehicle must recognize overlap with the same nearby rival');
+}
+
 function testIdenticalInputsProduceIdenticalDecisions() {
   const racer = makeRacer();
   const traffic = [
@@ -219,6 +243,7 @@ testBrakingScalesWithConflictHorizon();
 testPersonalityProfilesChangePassingIntent();
 testDefendsAgainstClosingRivals();
 testVehicleDimensionsConstrainRoadCorridors();
+testRacerCollisionEnvelopeUsesVehicleDimensions();
 testIdenticalInputsProduceIdenticalDecisions();
 testDriverUsesPlannerBrakeMagnitude();
 testRacingNpcsShareOnePreMovementSnapshot();
