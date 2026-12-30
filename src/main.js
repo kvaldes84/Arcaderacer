@@ -901,6 +901,7 @@ async function boot() {
   }
 
   function openCupRoutePreview() {
+    game.cancelModePreparation();
     pendingLocationMode = 'ELIMINATION_CUP';
     // Unlock Web Audio during the player's click; the player starts the Cup when ready.
     game.audio.start().catch(error => console.warn('Audio could not be unlocked before the Cup:', error));
@@ -948,6 +949,7 @@ async function boot() {
   }
 
   function openLocationSelection(mode) {
+    game.cancelModePreparation();
     pendingLocationMode = mode === 'BUMP_JUMP' ? 'BUMP_JUMP' : 'ELIMINATION_CUP';
     if (pendingLocationMode === 'BUMP_JUMP') {
       // Warm the isolated mode systems while the player chooses a location.
@@ -964,6 +966,7 @@ async function boot() {
   }
 
   function closeLocationSelection() {
+    game.cancelModePreparation();
     $('location-screen').classList.add('hidden');
     $('location-screen').classList.remove('cup-route-preview-active');
     $('cup-route-preview').classList.add('hidden');
@@ -975,6 +978,7 @@ async function boot() {
 
   let settingsReturnScreen = 'start';
   function openSettings(returnScreen) {
+    game.cancelModePreparation();
     settingsReturnScreen = returnScreen;
     $(returnScreen).classList.add('hidden');
     $('settings').classList.remove('hidden');
@@ -997,6 +1001,7 @@ async function boot() {
     }, { passive: false });
   }
   function openVehicleSelection() {
+    game.cancelModePreparation();
     $('start').classList.add('hidden');
     $('vehicle-showcase').classList.remove('hidden');
     $('game').classList.add('vehicle-showcase-active');
