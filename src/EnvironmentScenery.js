@@ -762,30 +762,12 @@ export class EnvironmentScenery {
     if (![center.x, center.y, center.z, dx, dz, length].every(Number.isFinite) || length < 1e-6) {
       return null;
     }
-    // Keep one fixed sea plane for this Coast journey, but derive its height
-    // from the lowest road elevation across the complete visible Coast corridor.
-    // This prevents a later downhill section from passing below the anchored sea.
-    const transitionDistance = Number(session.config.transitionDistance) || 0;
-    const coastStart = cycleOffset + Math.max(0, entry.startStation - transitionDistance);
-    const coastSpan = Number.isFinite(entry.endStation)
-      ? entry.endStation - entry.startStation
-      : Math.max(session.config.activeAheadMeters,
-        3 * CONFIG.GAME.GAME_UNITS_PER_MILE);
-    const coastEnd = cycleOffset + entry.startStation + coastSpan + transitionDistance;
-    const sampleStep = Math.max(4, Number(session.config.sampleStepMeters) || 4);
-    let minimumRoadY = Infinity;
-    let maximumGrade = 0;
-    for (let sampleStation = coastStart; sampleStation <= coastEnd; sampleStation += sampleStep) {
-      const roadPoint = samplePosition(sampleStation);
-      minimumRoadY = Math.min(minimumRoadY, roadPoint.y);
-      if (typeof session.sampleGrade === 'function') {
-        maximumGrade = Math.max(maximumGrade, Math.abs(session.sampleGrade(sampleStation)));
-      }
-    }
-    if (!Number.isFinite(minimumRoadY)) return null;
-    const waterClearance = CONFIG.ROAD.SURFACE_THICKNESS +
-      maximumGrade * CONFIG.ROAD.BARRIER_CENTER + 0.05;
-    const waterY = Math.min(COAST_SEA_LEVEL, minimumRoadY - waterClearance);
+    // The route-relative terrain's beach profile reaches sea level at the
+    // outer edge of its 48 m sand band. Keep the ocean on that same fixed
+    // elevation (with the same small rendering lift as the legacy beach mesh)
+    // so the two surfaces meet instead of leaving a visible vertical gap.
+    // The shoreline offset already places water beyond the beach and road edge.
+    const waterY = COAST_SEA_LEVEL + 0.015;
     const tangentX = dx / length;
     const tangentZ = dz / length;
     return {
