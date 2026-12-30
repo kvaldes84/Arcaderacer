@@ -196,10 +196,17 @@ export class Game {
     this.audio.ui();
     this.activeMode = modeOverride === 'BUMP_JUMP' ? 'BUMP_JUMP' : modeOverride === 'ENDLESS' ? 'ENDLESS' : 'ELIMINATION_CUP';
     if (this.activeMode === 'BUMP_JUMP') {
+      // Prepare the mode-specific systems and selected soundtrack together.
+      // The run starts only after its race track has been downloaded and decoded.
+      await Promise.all([
+        this.ensureBumpJumpSystems(),
+        this.audio.preloadRaceMusic()
+      ]);
       await this.startBumpJump();
       return;
     }
     if (this.activeMode === 'ENDLESS') {
+      await this.audio.preloadRaceMusic();
       this.startEndless();
       return;
     }

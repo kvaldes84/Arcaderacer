@@ -31,18 +31,12 @@ const server = http.createServer((req, res) => {
 });
 
 let browser;
-const report = { schemaVersion: 1, environment: { browser: 'Chromium', renderer: 'CI headless/SwiftShader' }, measurements: {}, offline: {} };
-try {
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  const baseUrl = 'http://127.0.0.1:' + server.address().port;
-  browser = await chromium.launch({ headless: true, args: ['--enable-webgl', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--disable-dev-shm-usage'] });
-  const context = await browser.newContext({ serviceWorkers: 'allow' });
-  const page = await context.newPage();
-  const pageErrors = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
+const report = { schemaVersion: 2, environment: { browser: 'Chromium', renderer: 'CI headless/SwiftShader' }, measurements: {}, modePreparation: {}, offline: {} };
+
+async function installAudioProbe(page) {
   await page.addInitScript(() => {
     localStorage.setItem('neon-run-quality', 'LOW');
-    window.__assetLifecycle = { decode: [], audioRequests: [] };
+    window.__assetLifecycle = { decode: [], loadingMessages: [] };
     const install = () => {
       const proto = window.AudioContext?.prototype || window.webkitAudioContext?.prototype;
       if (!proto || proto.__assetLifecycleWrapped) return;
@@ -61,7 +55,28 @@ try {
       proto.__assetLifecycleWrapped = true;
     };
     install();
+    document.addEventListener('DOMContentLoaded', () => {
+      const loading = document.getElementById('loading');
+      if (!loading) return;
+      const record = () => {
+        if (getComputedStyle(loading).display !== 'none') {
+          window.__assetLifecycle.loadingMessages.push(loading.textContent.trim());
+        }
+      };
+      new MutationObserver(record).observe(loading, { attributes: true, childList: true, subtree: true, characterData: true });
+      record();
+    }, { once: true });
   });
+}
+try {
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  browser = await chromium.launch({ headless: true, args: ['--enable-webgl', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--disable-dev-shm-usage'] });
+  const context = await browser.newContext({ serviceWorkers: 'allow' });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await installAudioProbe(page);
   const navigationStartedAt = Date.now();
   await page.goto(baseUrl + '/?qa=1&asset-baseline=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
@@ -136,6 +151,77 @@ try {
   assert.equal(pageErrors.length, 0, 'Offline startup and menu interaction must not produce uncaught page errors: ' + pageErrors.join('; '));
   await context.setOffline(false);
   await context.close();
+
+  const measureModeAudio = async mode => {
+    const modeContext = await browser.newContext({ serviceWorkers: 'allow' });
+    const modePage = await modeContext.newPage();
+    const modeErrors = [];
+    modePage.on('pageerror', error => modeErrors.push(error.message));
+    await installAudioProbe(modePage);
+    await modePage.goto(baseUrl + '/?qa=1&asset-baseline=1&mode=' + mode.toLowerCase(), { waitUntil: 'domcontentloaded' });
+    await modePage.waitForFunction(() => {
+      const loading = document.getElementById('loading');
+      return loading && getComputedStyle(loading).display === 'none';
+    }, null, { timeout: 30000 });
+    await modePage.waitForSelector('#start-button:visible', { timeout: 15000 });
+    let startRequestedAt;
+    if (mode === 'BUMP_JUMP') {
+      await modePage.locator('#bump-jump-button').click();
+      await modePage.waitForSelector('#location-screen:not(.hidden)', { timeout: 10000 });
+      startRequestedAt = await modePage.evaluate(() => performance.now());
+      await modePage.locator('#location-start').click();
+    } else {
+      startRequestedAt = await modePage.evaluate(() => performance.now());
+      await modePage.locator('#endless-button').click();
+    }
+    await modePage.waitForFunction(() => {
+      const audio = window.__arcaderacerTest?.getAudioState?.();
+      return audio?.musicActive && audio.currentTrackKey?.startsWith('race-');
+    }, null, { timeout: 30000 });
+    const result = await modePage.evaluate(() => {
+      const resources = performance.getEntriesByType('resource').map(item => ({
+        name: new URL(item.name).pathname, encodedBodySize: item.encodedBodySize || 0
+      }));
+      const audioRequests = resources.filter(item => item.name.toLowerCase().endsWith('.mp3'));
+      const raceRequests = audioRequests.filter(item => !item.name.toLowerCase().includes('menu'));
+      const decodes = window.__assetLifecycle?.decode || [];
+      const raceDecodes = decodes.filter(item => item.readyAt &&
+        raceRequests.some(request => request.encodedBodySize === item.encodedBytes));
+      return {
+        raceStartedAt: performance.now(),
+        audioState: window.__arcaderacerTest?.getAudioState?.() ?? null,
+        raceRequests, raceDecodes, decodes,
+        loadingMessages: window.__assetLifecycle?.loadingMessages || [],
+        bumpJumpModuleRequests: resources.filter(item =>
+          item.name.startsWith('/src/bump-jump/') && !item.name.endsWith('/BumpJumpMountainPath.js')).map(item => item.name)
+      };
+    });
+    assert.ok(result.raceRequests.length > 0, mode + ' should request one selected race music asset.');
+    assert.ok(result.raceDecodes.some(item => item.readyAt <= result.raceStartedAt),
+      mode + ' race audio must finish decoding before playback becomes active.');
+    assert.equal(modeErrors.length, 0, mode + ' must start without uncaught browser errors: ' + modeErrors.join('; '));
+    if (mode === 'BUMP_JUMP') {
+      assert.ok(result.bumpJumpModuleRequests.length > 0, 'Bump & Jump modules should load when Bump & Jump starts.');
+      assert.ok(result.loadingMessages.some(message => message.includes('PREPARING BUMP & JUMP')),
+        'Bump & Jump preparation should show a visible loading status.');
+    } else {
+      assert.deepEqual(result.bumpJumpModuleRequests, [], 'Endless should not request Bump & Jump-only modules.');
+      assert.ok(result.loadingMessages.some(message => message.includes('PREPARING RACE AUDIO')),
+        'Endless audio preparation should show a visible loading status.');
+    }
+    await modeContext.close();
+    return {
+      preparationMs: result.raceStartedAt - startRequestedAt,
+      raceTrackEncodedBytes: result.raceRequests[0].encodedBodySize,
+      raceTrackDecodeMs: result.raceDecodes[0].readyAt - result.raceDecodes[0].startedAt,
+      raceAudioDecodedBeforePlayback: true,
+      bumpJumpModuleRequestCount: result.bumpJumpModuleRequests.length,
+      loadingMessages: result.loadingMessages
+    };
+  };
+
+  report.modePreparation.endless = await measureModeAudio('ENDLESS');
+  report.modePreparation.bumpJump = await measureModeAudio('BUMP_JUMP');
 
   fs.writeFileSync(path.join(artifacts, 'asset-lifecycle-baseline.json'), JSON.stringify(report, null, 2));
   console.log('Asset lifecycle baseline report:\n' + JSON.stringify(report, null, 2));

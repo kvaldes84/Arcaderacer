@@ -777,6 +777,16 @@ async function boot() {
     // controller button or keyboard activation can launch a run.
     if (!input.userGestureReady) return;
     button.disabled = true;
+    const needsModePreparation = mode === 'ENDLESS' || mode === 'BUMP_JUMP';
+    const loading = $('loading');
+    const previousLoadingDisplay = loading.style.display;
+    const previousLoadingText = loading.textContent;
+    if (needsModePreparation) {
+      loading.textContent = mode === 'BUMP_JUMP'
+        ? 'PREPARING BUMP & JUMP...'
+        : 'PREPARING RACE AUDIO...';
+      loading.style.display = 'grid';
+    }
     try {
       if (mode !== 'ENDLESS') game.setDifficulty($('difficulty').value);
       if (mode === 'BUMP_JUMP') game.setSelectedEnvironment(selectedLocationIndex);
@@ -808,6 +818,10 @@ async function boot() {
         }
       }
     } finally {
+      if (needsModePreparation) {
+        loading.style.display = previousLoadingDisplay;
+        loading.textContent = previousLoadingText;
+      }
       button.disabled = false;
     }
   }
