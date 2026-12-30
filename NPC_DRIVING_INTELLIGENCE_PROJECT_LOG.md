@@ -104,7 +104,9 @@ Automated tests validate decision logic and regression safety; they do not estab
 - Swept collision checks honor NPC reaction-delay and lane-change transition breakpoints, so predicted steering cannot take effect before the driver's reaction window.
 - Safe side-by-side vehicles do not trigger braking solely because their longitudinal centers are close when their lateral collision envelopes remain separated.
 - Added deterministic tests for narrow corridor discovery, blocked-pass rejection, graduated braking, safe side-by-side traffic, passing reassessment, profile behavior, rival defense, vehicle-width road limits and collision envelopes, repeatability and shared Cup/Endless passing-intent snapshots.
-- Automated validation is in progress. No live player test has been performed yet.
+- Source validation and the full headless regression suite passed on commit `2eaa6e08ea017ec6bfa893eb7b50808872ac36ec`.
+- Real-browser smoke and asset-lifecycle validation also passed on that code. Coverage includes full Cup progression, a Coast turn, all six Endless environments, Bump & Jump City, cross-mode exits, mobile Cup route/results layout, uncaught runtime errors and repeated-mode renderer resource growth.
+- No human live-driving validation or physical-device test has been performed. Production deployment and player acceptance remain pending.
 
 ## Measurement limitation
 
