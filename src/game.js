@@ -36,6 +36,7 @@ export class Game {
     // Bump & Jump systems are loaded only when that mode is selected. Cup and
     // Endless avoid parsing, constructing, and retaining its dedicated systems.
     this.bumpJumpSystemsPromise = null;
+    this.bumpJumpPreparationPromise = null;
     this.bumpJumpRoad = null;
     this.playerVehicleId = getSelectedVehicleId();
     this.playerPaintIndex = getSelectedPaintIndex(this.playerVehicleId);
