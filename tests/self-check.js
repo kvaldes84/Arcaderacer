@@ -2244,7 +2244,7 @@ function checkBumpJumpPresentation() {
   assert.equal(effects.items.filter(particle => particle.life > 0).length, 9);
 
   const gameSource = readFileSync('src/game.js', 'utf8');
-  assert.match(gameSource, /bumpJumpCamera\.interrupt\(\)/);
+  assert.match(gameSource, /bumpJumpCamera\??\.interrupt\(\)/, 'Bump & Jump crash camera interruption remains safe before or after lazy initialization');
   assert.match(gameSource, /barrierImpactSerial !== barrierImpactBefore && !jumpMotion\.inAir/);
   assert.match(gameSource, /bottomHeight: jumpMotion\.height/);
   assert.doesNotMatch(gameSource, /setJumpMotionBlur|jumpBlurForeground/,
