@@ -20,5 +20,5 @@ const collisions = pairedSeedBootstrap(candidate, baseline, 'trafficCollisions',
 assert.equal(fitness.mean, 2);
 assert.equal(fitness.seedClusters, 2, 'bootstrap must resample independent seed clusters, not individual environment cases');
 assert.equal(collisions.mean, 1);
-assert.throws(() => pairedSeedBootstrap(candidate.slice(1), baseline, 'fitness'), /paired comparison case is missing/);
+assert.throws(() => pairedSeedBootstrap(candidate, baseline.slice(1), 'fitness'), /paired comparison case is missing/);
 console.log('NPC common-controller comparison and fitness sensitivity checks passed.');
