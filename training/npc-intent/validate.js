@@ -6,6 +6,7 @@ import {
   flattenTrafficIntentObservation,
   NPC_TRAFFIC_INTENT_CLASSES,
   NPC_TRAFFIC_INTENT_DATASET_VERSION,
+  NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION,
   NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
   NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
   NPC_TRAFFIC_INTENT_HORIZONS,
@@ -61,6 +62,7 @@ export async function validateTrafficIntentDataset(inputPath) {
       throw new Error('Invalid JSON at line ' + lineNumber);
     }
     if (record.datasetVersion !== NPC_TRAFFIC_INTENT_DATASET_VERSION ||
+        record.baselinePredictorVersion !== NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION ||
         record.observationSchemaVersion !== NPC_TRAFFIC_INTENT_SCHEMA_VERSION ||
         record.inputFeatureCount !== NPC_TRAFFIC_INTENT_INPUT_FEATURES) {
       throw new Error('Dataset or schema version mismatch at line ' + lineNumber);
@@ -163,6 +165,7 @@ export async function validateTrafficIntentDataset(inputPath) {
   return {
     valid: true,
     datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
+    baselinePredictorVersion: NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION,
     observationSchemaVersion: NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
     inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
     directionThreshold: NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
