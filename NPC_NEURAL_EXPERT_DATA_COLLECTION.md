@@ -18,7 +18,7 @@ Every episode is also parameterized by seed, difficulty, and one of the five con
 
 ## Record structure
 Each JSONL record contains:
-- Dataset v4, observation v1, and action v2 schema versions.
+- Dataset v4 baseline, observation v1, and action v2 schema versions. The current temporal-feature experiment uses dataset v5 and observation schema v2.
 - Episode metadata: seed, difficulty, environment, scenario family, simulation time, and decision ordinal.
 - The v1 observation feature arrays.
 - The separate expert maneuver and preferred corridor-center label, with a diagnostic flag for bounded fallback targets. A separate `expertDiagnostics` object records the raw pre-clamp planner target fraction; this is never included in model inputs.
@@ -83,6 +83,12 @@ Splits are assigned by seed, so no episode or adjacent frame from a seed can cro
 Each split contains all six personalities, all four maneuver labels, all three difficulties, all five environments, and all four scenario families. The streaming validator enforces these coverage and integrity checks before the dataset artifact is accepted. Its summary includes the exact seed-to-split mapping, which the Python training pipeline consumes directly.
 
 During training, use all valid examples for maneuver classification, but mask corridor-target regression loss for records where `targetWasClamped` is true. This prevents the model from learning an expert fallback target that had to be forced back into legal bounds.
+
+## Dataset v5 temporal extension
+
+Dataset v5 preserves the v4 episode matrix and seed-grouped split, but upgrades obstacle observations from 14 to 16 features. Each actor row adds normalized steering change and lateral-velocity change since the same observing NPC's previous planner decision. History is isolated per observing NPC and keyed internally by actor ID; IDs are not model inputs. This gives the model temporal evidence for abrupt traffic lane changes and player feints without changing production gameplay.
+
+V5 retains the separate raw-target diagnostic and the same action schema v2. The validator and training pipeline enforce observation schema v2 and dataset version 5.
 
 ## Limitations
 - This first collector uses Cup RaceSim and its current configured traffic/racer population. Endless-specific traffic lifecycle is not represented.
