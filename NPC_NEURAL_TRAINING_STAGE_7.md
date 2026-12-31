@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 7: Traffic Intent Prediction
 
-**Status:** In progress. The collector, validator, seed splitter, and shared deterministic baseline predictor are implemented; full dataset collection and regression checks are running. This stage replaces the rejected planner-imitation candidate with a more direct prediction task. Research-only; no production gameplay decisions are changed.
+**Status:** Completed. Full dataset collection, validation, seed-stratified splitting, and automated regression checks passed. This stage replaces the rejected planner-imitation candidate with a more direct prediction task. Research-only; no production gameplay decisions are changed.
 
 ## Why the objective is changing
 
@@ -55,7 +55,7 @@ Split strictly by seed before training. No seed or episode may appear in more th
 
 The revised v3 exploratory collection produced 5,016 samples. The class distribution is 4,772 `stay`, 136 `left`, and 108 `right` (4.9% lane movement overall). Left/right counts are close, but `stay` remains dominant. This confirms that the controlled four-vehicle lane-change scenario produces both directions, but it is not enough to freeze a training dataset.
 
-The full collection uses twelve new seed groups (2101, 2202, 2303, 2404, 2505, 2606, 2707, 2808, 2909, 3010, 3111, and 3212), all five environments, all three difficulties, all four scenario families, 15 seconds per episode, and a 0.3-second sample interval. The dataset is split strictly by seed (6 train / 3 validation / 3 test). After inspecting per-seed movement rates and deterministic baseline errors, the split was stratified to keep those distributions comparable: train 2303/2404/2707/2808/3111/3212; validation 2101/2606/3010; test 2202/2505/2909. We will inspect per-scenario and per-split class counts before deciding whether additional lane-change episodes are needed.
+The full collection completed in run `52903381906` and artifact `18305211037`. It uses twelve seed groups (2101, 2202, 2303, 2404, 2505, 2606, 2707, 2808, 2909, 3010, 3111, and 3212), all five environments, all three difficulties, all four scenario families, 15 seconds per episode, and a 0.3-second sample interval. The validated dataset contains 243,956 samples. The dataset is split strictly by seed (6 train / 3 validation / 3 test): train 2303/2404/2707/2808/3111/3212 (121,609 rows); validation 2101/2606/3010 (61,172); test 2202/2505/2909 (61,175). The full distribution is 93.93% stay, 2.17% left, and 3.90% right. The test split is 93.97% stay and contains 3,686 movement samples at the 1.0-second threshold (6.03%).
 
 ## Model and evaluation
 
@@ -71,5 +71,7 @@ A model is not useful merely because it predicts the existing planner's target o
 ## Safety boundary and next gate
 
 The model remains offline and non-authoritative. Do not connect it to the live game during dataset collection or training. If held-out prediction results are strong, Stage 8 will test whether using the prediction as an advisory trajectory input improves planner decisions in paired simulations. The planner's collision prediction, TTC checks, emergency braking, legal road bounds, and physics remain authoritative.
+
+Full-dataset validator results: baseline intent accuracy 95.7841% (dominated by the stay class); deterministic-projector MAE 0.05798, 0.11874, and 0.19156 road units at 0.5, 1.0, and 1.5 seconds. Velocity-only extrapolation is materially worse at 0.11919, 0.29578, and 0.47143. On the untouched three-seed test split, the deterministic projector MAE is 0.04733, 0.12011, and 0.20781 respectively. Dense-traffic error is highest, reaching 0.16888 at 1.0 second and 0.27207 at 1.5 seconds. These results justify testing residual prediction, but do not establish that a neural model can improve the predictor.
 
 End the experiment if the model fails to beat simple baselines or if its predictions are unstable across seeds. No browser runtime, production integration, or Bump & Jump work is part of this stage.
