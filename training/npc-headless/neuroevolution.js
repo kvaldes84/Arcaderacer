@@ -202,9 +202,8 @@ function evaluatePayload(payload, seeds, options) {
       seed, environmentIndex, scenarioFamily, difficulty,
       fitness: Number(flattenFitness(result).toFixed(6)),
       activeNpcCount: result.activeNpcCount,
-      metrics: result.metrics,activeNpcRatio: result.activeNpcRatio,
-      metrics: result.metrics,activeNpcRatio: result.activeNpcRatio,
       metrics: result.metrics,
+      activeNpcRatio: result.activeNpcRatio,
       neural: result.neural,
       simulatedSeconds: result.simulatedSeconds
     };
