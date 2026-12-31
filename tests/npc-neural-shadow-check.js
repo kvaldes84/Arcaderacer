@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { chooseComparableSafeCandidate } from '../training/npc-headless/neural-shadow.js';
+
+const diagnostics = {
+  selectedTargetOffset: 0,
+  selectedCost: 10,
+  selectedMinTtc: 3,
+  safeCandidates: [
+    { targetOffset: 0, cost: 10, minTtc: 3 },
+    { targetOffset: 0.25, cost: 10.04, minTtc: 3 },
+    { targetOffset: 0.4, cost: 10.02, minTtc: 2.9 },
+    { targetOffset: 0.6, cost: 10.01, minTtc: 3 },
+    { targetOffset: -0.25, cost: 10.08, minTtc: 3 }
+  ]
+};
+
+const selected = chooseComparableSafeCandidate(diagnostics, 0.38, 0.05, 0, 0.5);
+assert.equal(selected.targetOffset, 0.25,
+  'selector should choose the closest candidate that remains within every strict tolerance');
+
+assert.equal(chooseComparableSafeCandidate(diagnostics, 0.38, 0.01, 0, 0.5), null,
+  'selector should reject candidates that exceed the baseline cost tolerance');
+
+assert.equal(chooseComparableSafeCandidate(diagnostics, 0.4, 0.05, 0, 0.3), null,
+  'selector should reject candidates outside the maximum offset change');
+
+assert.equal(chooseComparableSafeCandidate({
+  ...diagnostics,
+  safeCandidates: [{ targetOffset: 0.4, cost: 10.02, minTtc: 2.9 }]
+}, 0.4, 0.05, 0, 0.5), null,
+  'selector must reject a candidate that loses predicted minimum TTC');
+
+assert.equal(chooseComparableSafeCandidate({
+  ...diagnostics,
+  safeCandidates: [{ targetOffset: 0.4, cost: 10.02, minTtc: 3 }]
+}, 0.4, 0.05, 0, 0.5).targetOffset, 0.4,
+  'selector may only return a member of the production planner safe-candidate list');
+
+console.log('NPC neural safe-candidate filter checks passed.');
