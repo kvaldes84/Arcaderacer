@@ -272,17 +272,31 @@ export function collectTrafficIntentDataset(options, onSample) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const options = parseTrafficIntentCollectionArgs(process.argv.slice(2));
-  fs.mkdirSync(path.dirname(path.resolve(options.output)), { recursive: true });
-  const stream = fs.createWriteStream(options.output, { encoding: 'utf8' });
+  const outputPath = path.resolve(options.output);
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  const fileDescriptor = fs.openSync(outputPath, 'w');
   let totalSamples = 0;
-  const summaries = collectTrafficIntentDataset(options, record => {
-    stream.write(JSON.stringify(record) + '\n');
-    totalSamples++;
-  });
-  await new Promise((resolve, reject) => {
-    stream.once('error', reject);
-    stream.end(resolve);
-  });
+  let buffer = [];
+  const flush = () => {
+    if (!buffer.length) return;
+    const payload = Buffer.from(buffer.join('\n') + '\n', 'utf8');
+    let offset = 0;
+    while (offset < payload.length) {
+      offset += fs.writeSync(fileDescriptor, payload, offset, payload.length - offset, null);
+    }
+    buffer = [];
+  };
+  let summaries;
+  try {
+    summaries = collectTrafficIntentDataset(options, record => {
+      buffer.push(JSON.stringify(record));
+      totalSamples++;
+      if (buffer.length >= 256) flush();
+    });
+    flush();
+  } finally {
+    fs.closeSync(fileDescriptor);
+  }
   const report = {
     output: path.resolve(options.output),
     datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
