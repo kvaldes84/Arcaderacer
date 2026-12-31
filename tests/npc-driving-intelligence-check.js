@@ -54,6 +54,38 @@ function testFindsNarrowUsableCorridor() {
     'the planner should commit to the pass only after selecting a clear corridor');
 }
 
+function testOptionalSafeCorridorDiagnosticsDoNotChangeDecisions() {
+  const racer = makeRacer();
+  const state = {
+    racer,
+    driver: { targetOffset: 0, passTargetId: null, passOffset: null },
+    traffic: [
+      makeTraffic('left-blocker', -7.2),
+      makeTraffic('slow-blocker', 0),
+      makeTraffic('right-blocker', 7.2)
+    ],
+    racers: [racer],
+    curvature: 0
+  };
+  const planner = makePlanner();
+  const baseline = planner.plan(state);
+  const diagnostic = planner.plan(state, { includeDiagnostics: true });
+
+  assert.equal(baseline.diagnostics, undefined,
+    'diagnostics must remain opt-in for normal gameplay callers');
+  for (const key of ['targetOffset', 'brake', 'brakeAmount', 'passTargetId', 'defending', 'maneuver']) {
+    assert.equal(diagnostic[key], baseline[key],
+      'enabling diagnostics must not alter planner output: ' + key);
+  }
+  assert.ok(diagnostic.diagnostics.safeCandidateOffsets.length > 0,
+    'research diagnostics should expose at least one fully evaluated safe corridor');
+  assert.ok(diagnostic.diagnostics.safeCandidateOffsets.includes(diagnostic.targetOffset),
+    'the planner-selected safe corridor should be present in diagnostics');
+  assert.ok(diagnostic.diagnostics.safeCandidateOffsets.every(offset =>
+    Number.isFinite(offset) && Math.abs(offset) <= CONFIG.ROAD.HALF_WIDTH - 1.075 - 0.25
+  ), 'every exposed candidate must remain inside the legal road envelope');
+}
+
 function testDoesNotCommitToBlockedPass() {
   const racer = makeRacer();
   const traffic = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((lane, index) =>
@@ -381,6 +413,7 @@ function testUrgentReplanForNearbyLaneChange() {
 }
 
 testFindsNarrowUsableCorridor();
+testOptionalSafeCorridorDiagnosticsDoNotChangeDecisions();
 testDoesNotCommitToBlockedPass();
 testBrakingScalesWithConflictHorizon();
 testPersonalityProfilesChangePassingIntent();
