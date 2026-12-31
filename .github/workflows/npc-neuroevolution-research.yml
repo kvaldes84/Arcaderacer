@@ -30,7 +30,7 @@ jobs:
   neuroevolution:
     if: github.ref == 'refs/heads/research/npc-neuroevolution-seeded' || github.head_ref == 'research/npc-neuroevolution-seeded'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
     steps:
       - name: Check out isolated research branch
         uses: actions/checkout@v4
@@ -57,14 +57,20 @@ jobs:
           node training/npc-headless/neuroevolution.js \
             --seed-model=artifacts/seed-model/npc-tactical-policy-v1.json \
             --output=artifacts/npc-neuroevolution \
-            --generations=4 \
-            --population=6 \
+            --generations=8 \
+            --population=30 \
             --seconds=20 \
-            --seeds=5001,5002 \
-            --validation-seeds=6001,6002 \
-            --environments=0,1,2,3,4 \
-            --scenarios=baseline,traffic-lane-change \
+            --seeds=5001,5002,5003 \
+            --validation-seeds=6001,6002,6003,6004,6005,6006,6007,6008 \
+            --environments=0,1,2,3 \
+            --scenarios=baseline,traffic-lane-change,dense-traffic \
             --difficulties=NORMAL \
+            --validation-environments=0,1,2,3,4 \
+            --validation-scenarios=baseline,traffic-lane-change,dense-traffic,player-feint \
+            --mutation-sigma=0.012 \
+            --mutation-sigma-end=0.003 \
+            --mutation-rate=0.05 \
+            --elite-count=2 \
             --seed=864209
       - name: Publish research checkpoint and complete training evidence
         uses: actions/upload-artifact@v4
