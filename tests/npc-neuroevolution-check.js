@@ -81,7 +81,7 @@ assert.equal(anchor.weights['offset_head.0.bias'][0], 0,
 assert.equal(anchor.neuroevolution.outputSemantics, 'planner-residual-v1');
 const first = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });
 assert.equal(evaluationCalls, options.generations * options.population + 3,
-  'every population member and both held-out comparisons must be evaluated');
+  'every population member, clone, planner anchor, and evolved checkpoint must be evaluated');
 assert.equal(first.report.trainingHistory.length, options.generations);
 assert.ok(first.report.trainingHistory.every(generation => generation.evaluatedIndividuals === options.population));
 assert.ok(first.report.trainingHistory.every(generation => generation.mutatedIndividuals > 0));
