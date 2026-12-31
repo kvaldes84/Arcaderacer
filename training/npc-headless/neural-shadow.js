@@ -199,6 +199,15 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
     };
   });
   const mean = key => pairs.reduce((sum, pair) => sum + pair.delta[key], 0) / Math.max(1, pairs.length);
+  const median = key => {
+    const values = pairs.map(pair => pair.delta[key]).sort((a, b) => a - b);
+    const middle = Math.floor(values.length / 2);
+    return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+  };
+  const standardDeviation = key => {
+    const average = mean(key);
+    return Math.sqrt(pairs.reduce((sum, pair) => sum + (pair.delta[key] - average) ** 2, 0) / Math.max(1, pairs.length));
+  };
   return {
     difficulty, secondsPerRun: seconds, seeds, maxCostDelta, maxTtcLoss, maxOffsetDelta,
     pairs,
@@ -210,6 +219,24 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
       trafficVehicleContacts: Number(mean('trafficVehicleContacts').toFixed(4)),
       distanceKm: Number(mean('distanceKm').toFixed(4)),
       meanSpeed: Number(mean('meanSpeed').toFixed(4))
+    },
+    medianDelta: {
+      brakeSampleRate: Number(median('brakeSampleRate').toFixed(6)),
+      offroadSampleRate: Number(median('offroadSampleRate').toFixed(6)),
+      barrierImpacts: Number(median('barrierImpacts').toFixed(4)),
+      trafficCollisions: Number(median('trafficCollisions').toFixed(4)),
+      trafficVehicleContacts: Number(median('trafficVehicleContacts').toFixed(4)),
+      distanceKm: Number(median('distanceKm').toFixed(4)),
+      meanSpeed: Number(median('meanSpeed').toFixed(4))
+    },
+    standardDeviation: {
+      brakeSampleRate: Number(standardDeviation('brakeSampleRate').toFixed(6)),
+      offroadSampleRate: Number(standardDeviation('offroadSampleRate').toFixed(6)),
+      barrierImpacts: Number(standardDeviation('barrierImpacts').toFixed(4)),
+      trafficCollisions: Number(standardDeviation('trafficCollisions').toFixed(4)),
+      trafficVehicleContacts: Number(standardDeviation('trafficVehicleContacts').toFixed(4)),
+      distanceKm: Number(standardDeviation('distanceKm').toFixed(4)),
+      meanSpeed: Number(standardDeviation('meanSpeed').toFixed(4))
     }
   };
 }
