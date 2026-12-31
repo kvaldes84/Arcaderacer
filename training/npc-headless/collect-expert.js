@@ -3,7 +3,7 @@ import path from 'node:path';
 import { RaceSim } from '../../src/race/RaceSim.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
-import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION } from './observation.js';
+import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
 
 export const NPC_EXPERT_DATASET_VERSION = 2;
 export const NPC_SCENARIO_FAMILIES = Object.freeze([
@@ -102,6 +102,8 @@ export function collectNpcExpertEpisode({
 
   const episodeKey = [seed, difficulty, environmentIndex, scenarioFamily].join(':');
   const maneuverCounts = { follow: 0, pass: 0, defend: 0, yield: 0 };
+  const personalityCounts = Object.fromEntries(NPC_PERSONALITIES.map(name => [name, 0]));
+  let clampedTargetCount = 0;
   let sampleCount = 0;
   let decisionIndex = 0;
 
@@ -132,6 +134,9 @@ export function collectNpcExpertEpisode({
       onSample(record);
       sampleCount++;
       maneuverCounts[action.maneuver]++;
+      if (action.targetWasClamped) clampedTargetCount++;
+      const personalityIndex = observation.egoFeatures.slice(12).indexOf(1);
+      if (personalityIndex >= 0) personalityCounts[NPC_PERSONALITIES[personalityIndex]]++;
       return result;
     };
   }
@@ -156,6 +161,9 @@ export function collectNpcExpertEpisode({
     finishedEarly: sim.finished,
     sampleCount,
     maneuverCounts,
+    personalityCounts,
+    clampedTargetCount,
+    clampedTargetRate: sampleCount ? Number((clampedTargetCount / sampleCount).toFixed(6)) : 0,
     determinismSnapshot: sim.determinismSnapshot()
   };
 }
@@ -224,6 +232,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
       for (const [key, value] of Object.entries(item.maneuverCounts)) totals[key] += value;
       return totals;
     }, { follow: 0, pass: 0, defend: 0, yield: 0 }),
+    personalityCounts: summaries.reduce((totals, item) => {
+      for (const [key, value] of Object.entries(item.personalityCounts)) totals[key] += value;
+      return totals;
+    }, Object.fromEntries(NPC_PERSONALITIES.map(name => [name, 0]))),
+    clampedTargetCount: summaries.reduce((total, item) => total + item.clampedTargetCount, 0),
+    clampedTargetRate: totalSamples ? Number((summaries.reduce((total, item) => total + item.clampedTargetCount, 0) / totalSamples).toFixed(6)) : 0,
     episodes: summaries.map(({ determinismSnapshot, ...summary }) => summary)
   };
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
