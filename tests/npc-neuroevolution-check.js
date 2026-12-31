@@ -29,11 +29,12 @@ function makeSeedPolicy() {
 }
 
 const riskExample = computeRiskAdjustedFitness({
-  fitness: 80,
+  fitness: 28,
+  meanFitness: 28,
   runs: [{ fitness: 100 }, { fitness: 100 }, { fitness: 100 }, { fitness: -80 }, { fitness: -80 }]
 }, 0.5, 0.4);
 assert.equal(riskExample.lowerTailMean, -80);
-assert.equal(riskExample.selectionFitness, 16,
+assert.equal(riskExample.selectionFitness, -26,
   'risk-aware selection must penalize candidates whose mean hides poor lower-tail outcomes');
 assert.throws(() => computeRiskAdjustedFitness({ fitness: 1 }, 1.1, 0.2), /risk weight/);
 
