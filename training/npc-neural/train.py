@@ -394,10 +394,10 @@ def run_training(args):
     }
     with open(output_dir / 'metrics.json', 'w', encoding='utf-8') as handle:
         json.dump(metrics, handle, indent=2, allow_nan=False)
-        handle.write('\\n')
+        handle.write('\n')
     with open(output_dir / 'model_metadata.json', 'w', encoding='utf-8') as handle:
         json.dump(metadata, handle, indent=2, allow_nan=False)
-        handle.write('\\n')
+        handle.write('\n')
     print(json.dumps(metrics, indent=2, allow_nan=False))
     return metrics
 
