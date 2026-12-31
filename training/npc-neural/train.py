@@ -15,6 +15,9 @@ from torch.utils.data import DataLoader, TensorDataset
 INPUT_FEATURES = 18 + 12 * 14
 MANEUVER_NAMES = ('follow', 'pass', 'defend', 'yield')
 MANEUVER_TO_INDEX = {name: index for index, name in enumerate(MANEUVER_NAMES)}
+SCENARIO_NAMES = ('baseline', 'player-feint', 'traffic-lane-change', 'dense-traffic')
+DIFFICULTY_NAMES = ('EASY', 'NORMAL', 'HARD')
+PERSONALITY_NAMES = ('cautious', 'balanced', 'aggressive', 'defensive', 'technical', 'opportunistic')
 SPLIT_TO_INDEX = {'train': 0, 'validation': 1, 'test': 2}
 
 
@@ -96,6 +99,10 @@ def load_dataset(dataset_path, summary_path):
     offset_buffer = array.array('f')
     mask_buffer = array.array('b')
     split_buffer = array.array('b')
+    scenario_buffer = array.array('b')
+    difficulty_buffer = array.array('b')
+    environment_buffer = array.array('b')
+    personality_buffer = array.array('b')
 
     with open(dataset_path, 'r', encoding='utf-8') as handle:
         for line_number, line in enumerate(handle, 1):
@@ -119,6 +126,13 @@ def load_dataset(dataset_path, summary_path):
             offset_buffer.append(float(action['preferredTargetOffsetFraction']))
             mask_buffer.append(0 if action['targetWasClamped'] else 1)
             split_buffer.append(SPLIT_TO_INDEX[split_name])
+            scenario_buffer.append(SCENARIO_NAMES.index(episode['scenarioFamily']))
+            difficulty_buffer.append(DIFFICULTY_NAMES.index(episode['difficulty']))
+            environment_buffer.append(int(episode['environmentIndex']))
+            personality_vector = observation['egoFeatures'][12:18]
+            if personality_vector.count(1) != 1:
+                raise ValueError(f'invalid personality vector at line {line_number}')
+            personality_buffer.append(personality_vector.index(1))
 
     if len(class_buffer) != sample_count:
         raise ValueError(f'summary declares {sample_count} rows, dataset contains {len(class_buffer)}')
@@ -131,6 +145,12 @@ def load_dataset(dataset_path, summary_path):
     offsets = torch.frombuffer(offset_buffer, dtype=torch.float32)
     regression_mask = torch.frombuffer(mask_buffer, dtype=torch.int8).to(torch.bool)
     split_ids = torch.frombuffer(split_buffer, dtype=torch.int8)
+    group_ids = {
+        'scenario': torch.frombuffer(scenario_buffer, dtype=torch.int8),
+        'difficulty': torch.frombuffer(difficulty_buffer, dtype=torch.int8),
+        'environment': torch.frombuffer(environment_buffer, dtype=torch.int8),
+        'personality': torch.frombuffer(personality_buffer, dtype=torch.int8)
+    }
 
     if not bool(torch.isfinite(features).all()) or not bool(torch.isfinite(offsets).all()):
         raise ValueError('dataset contains non-finite training values')
@@ -139,8 +159,9 @@ def load_dataset(dataset_path, summary_path):
     if not bool((split_ids >= 0).all()) or not bool((split_ids <= 2).all()):
         raise ValueError('dataset contains an unknown split id')
 
-    buffers = (feature_buffer, class_buffer, offset_buffer, mask_buffer, split_buffer)
-    return features, maneuvers, offsets, regression_mask, split_ids, summary, buffers
+    buffers = (feature_buffer, class_buffer, offset_buffer, mask_buffer, split_buffer,
+               scenario_buffer, difficulty_buffer, environment_buffer, personality_buffer)
+    return features, maneuvers, offsets, regression_mask, split_ids, group_ids, summary, buffers
 
 
 @torch.no_grad()
@@ -190,7 +211,7 @@ def run_training(args):
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
     start_time = time.perf_counter()
-    features, maneuvers, offsets, regression_mask, split_ids, summary, buffers = load_dataset(args.dataset, args.summary)
+    features, maneuvers, offsets, regression_mask, split_ids, group_ids, summary, buffers = load_dataset(args.dataset, args.summary)
 
     train_indices = torch.where(split_ids == SPLIT_TO_INDEX['train'])[0]
     validation_indices = torch.where(split_ids == SPLIT_TO_INDEX['validation'])[0]
@@ -274,6 +295,26 @@ def run_training(args):
     model.eval()
 
     test_metrics = evaluate(model, x_test, y_test, offset_test, mask_test)
+    group_names = {
+        'scenario': SCENARIO_NAMES,
+        'difficulty': DIFFICULTY_NAMES,
+        'environment': tuple(str(index) for index in range(5)),
+        'personality': PERSONALITY_NAMES
+    }
+    group_breakdown = {}
+    test_group_ids = {name: values[test_indices] for name, values in group_ids.items()}
+    for group_type, names in group_names.items():
+        group_breakdown[group_type] = {}
+        for group_index, group_name in enumerate(names):
+            selected = test_group_ids[group_type] == group_index
+            if not bool(selected.any()):
+                continue
+            group_metrics = evaluate(
+                model, x_test[selected], y_test[selected], offset_test[selected], mask_test[selected]
+            )
+            group_metrics['sampleCount'] = int(selected.sum())
+            group_breakdown[group_type][group_name] = group_metrics
+    test_metrics['groupBreakdown'] = group_breakdown
     majority_class = int(class_counts.argmax())
     majority_accuracy = float((y_test == majority_class).to(torch.float32).mean())
     valid_train_targets = offset_train[mask_train]
