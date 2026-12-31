@@ -37,11 +37,11 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
   assert.deepEqual(second, first, scenarioFamily + ' collection must be deterministic');
 
   for (const sample of first.samples) {
-    assert.equal(sample.datasetVersion, 2);
-    assert.equal(sample.observationSchemaVersion, 2);
+    assert.equal(sample.datasetVersion, 3);
+    assert.equal(sample.observationSchemaVersion, 3);
     assert.equal(sample.inputFeatureCount, NPC_TRAFFIC_INTENT_INPUT_FEATURES);
     assert.ok(NPC_TRAFFIC_INTENT_CLASSES.includes(sample.labels.intent));
-    assert.equal(sample.labels.intentSchemaVersion, 2);
+    assert.equal(sample.labels.intentSchemaVersion, 3);
     assert.equal(sample.observation.egoFeatures.length, 22);
     assert.equal(sample.observation.obstacleFeatures.length, 12);
     assert.ok(sample.observation.obstacleFeatures.every(row => row.length === 14));
@@ -53,9 +53,9 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
   }
 }
 
-assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 0.99, '1.5': -0.4 }).intent, 'stay');
-assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': -1, '1.5': -2 }).intent, 'left');
-assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 1, '1.5': 2 }).intent, 'right');
+assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 0.64, '1.5': -0.4 }).intent, 'stay');
+assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': -0.65, '1.5': -2 }).intent, 'left');
+assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 0.65, '1.5': 2 }).intent, 'right');
 
 const parsed = parseTrafficIntentCollectionArgs([
   '--seeds=7,8', '--seconds=12', '--difficulties=EASY,HARD',
