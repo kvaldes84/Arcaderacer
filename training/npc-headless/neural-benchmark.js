@@ -13,9 +13,19 @@ const policy = createNpcNeuralPolicy(JSON.parse(readFileSync(args['--model'], 'u
 const mode = args['--mode'] || 'paired';
 const seconds = Number(args['--seconds'] || 30);
 const difficulty = args['--difficulty'] || 'NORMAL';
+if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) {
+  throw new RangeError('--seconds must be > 0 and <= 300');
+}
+const validateSeeds = seeds => {
+  if (!seeds.length || seeds.some(seed => !Number.isInteger(seed) || seed < 0) ||
+      new Set(seeds).size !== seeds.length) {
+    throw new RangeError('--seeds must be a non-empty list of unique non-negative integers');
+  }
+};
 let result;
 if (mode === 'shadow') {
   const seeds = String(args['--seeds'] || '101,202').split(',').map(Number);
+  validateSeeds(seeds);
   const runs = seeds.map(seed => {
     const baseline = runNpcHeadlessScenario({ seed, seconds, difficulty });
     const shadow = runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'shadow' });
@@ -28,11 +38,15 @@ if (mode === 'shadow') {
   result = { mode, baselineParityVerified: true, runs };
 } else {
   const seeds = String(args['--seeds'] || '101,202,303,404').split(',').map(Number);
+  validateSeeds(seeds);
+  const maxCostDelta = Number(args['--max-cost-delta'] ?? 0.05);
+  const maxTtcLoss = Number(args['--max-ttc-loss'] ?? 0);
+  const maxOffsetDelta = Number(args['--max-offset-delta'] ?? 0.5);
+  if (![maxCostDelta, maxTtcLoss, maxOffsetDelta].every(value => Number.isFinite(value) && value >= 0)) {
+    throw new RangeError('candidate tolerances must be finite non-negative numbers');
+  }
   result = runNpcNeuralPairedComparison({
-    policy, seeds, seconds, difficulty,
-    maxCostDelta: Number(args['--max-cost-delta'] ?? 0.05),
-    maxTtcLoss: Number(args['--max-ttc-loss'] ?? 0),
-    maxOffsetDelta: Number(args['--max-offset-delta'] ?? 0.5)
+    policy, seeds, seconds, difficulty, maxCostDelta, maxTtcLoss, maxOffsetDelta
   });
 }
 const output = JSON.stringify(result, null, 2);
