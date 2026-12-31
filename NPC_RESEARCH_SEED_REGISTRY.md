@@ -18,8 +18,10 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 | `8001–8004` | Gated trajectory residual v2 early-stopping validation | Run 52987753013 | Consumed; candidate rejected |
 | `8005–8008` | Gated trajectory residual v2 movement-gate calibration | Run 52987753013 | Consumed; candidate rejected |
 | `8009–8016` | Gated trajectory residual v2 final test | Run 52987753013 | Consumed; candidate rejected |
-| `8201–8204` | Planner-anchored residual evolution training | New workflow run on `research/npc-planner-anchored-evolution` | Reserved for this experiment; consume on launch |
-| `8301–8310` | Planner-anchored residual evolution held-out validation | New workflow run on `research/npc-planner-anchored-evolution` | Reserved for this experiment; consume on launch |
+| `8201–8204` | Planner-anchored residual evolution training | Run 52992113555 | Consumed; first planner-anchored candidate failed acceptance |
+| `8301–8310` | Planner-anchored residual evolution held-out validation | Run 52992113555 | Consumed; first planner-anchored candidate failed acceptance |
+| `8401–8404` | Risk-aware progressive planner-anchored evolution training | Run pending | Reserved for next run; consume on launch |
+| `8501–8510` | Risk-aware progressive planner-anchored evolution validation | Run pending | Reserved for next run; consume on launch |
 
 ## Reserved allocation
 
@@ -34,7 +36,8 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 | `864209` | Corrected clone-seeded neuroevolution | Consumed |
 | `864210` | Independent clone-seeded neuroevolution repeat | Consumed |
 | `864302` | Gated trajectory residual v2 | Consumed |
-| `864303` | Planner-anchored residual evolution | Reserved for this experiment |
+| `864303` | First planner-anchored residual evolution | Run 52992113555 | Consumed; candidate failed acceptance |
+| `864304` | Risk-aware progressive planner-anchored evolution | New workflow run on `research/npc-planner-anchored-evolution` | Reserved; consume on launch |
 
 ## Rules
 
