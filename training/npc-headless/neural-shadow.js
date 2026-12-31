@@ -11,7 +11,7 @@ const flattenObservation = observation => [
   ...observation.obstacleFeatures.flat()
 ];
 
-function chooseComparableSafeCandidate(diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss, maxOffsetDelta) {
+export function chooseComparableSafeCandidate(diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss, maxOffsetDelta) {
   const baselineCost = diagnostics.selectedCost;
   const baselineTtc = diagnostics.selectedMinTtc;
   const candidates = diagnostics.safeCandidates.filter(candidate =>
