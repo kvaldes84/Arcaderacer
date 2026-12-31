@@ -71,6 +71,12 @@ def predict(model, data, x_mean, x_std, y_mean, y_std, batch_size=8192):
             logits.append(m.numpy())
     return np.concatenate(residuals), 1 / (1 + np.exp(-np.concatenate(logits)))
 
+def apply_movement_gate(baseline, residual, probabilities, thresholds):
+    corrected = baseline.copy()
+    for j, threshold in enumerate(thresholds):
+        corrected[:, j] += np.where(probabilities[:, j] >= threshold, residual[:, j], 0)
+    return corrected
+
 def mae(actual, predicted, mask=None):
     values = np.abs(actual - predicted)
     if mask is not None:
@@ -165,9 +171,7 @@ def main():
         thresholds.append(best["threshold"])
         calibration_metrics.append({"threshold": best["threshold"], "baselineMae": mae(calibration["actual"][:, j], calibration["baseline"][:, j]), "gatedMae": best["mae"]})
     test_r, test_p = predict(model, test, x_mean, x_std, y_mean, y_std)
-    prediction = test["baseline"].copy()
-    for j, threshold in enumerate(thresholds):
-        prediction[:, j] += np.where(test_p[:, j] >= threshold, test_r[:, j], 0)
+    prediction = apply_movement_gate(test["baseline"], test_r, test_p, thresholds)
     by_horizon, per_seed, seed_deltas = {}, {}, []
     moving_test = np.abs(test["actual"]) >= 0.65
     for j, horizon in enumerate(HORIZONS):
