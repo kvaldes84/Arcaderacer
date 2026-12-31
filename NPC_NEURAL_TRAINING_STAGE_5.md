@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 5
 
-**Status:** First offline training experiment in development. This stage remains isolated from the live game.
+**Status:** V1 baseline trained and audited; V2 temporal-feature experiment in progress. This stage remains isolated from the live game.
 
 ## Goal
 
@@ -8,9 +8,10 @@ Train a small, reproducible neural policy to approximate the existing NPC planne
 
 ## Model contract
 
-- Input: 186 numeric features (18 ego features plus 12 × 14 obstacle features) from observation schema v1.
+- Input: 210 numeric features (18 ego features plus 12 × 16 obstacle features) from observation schema v2.
 - Head 1: four-way maneuver classification: follow, pass, defend, yield.
 - Head 2: one bounded road-relative preferred corridor center in [-1, 1].
+- Two additional per-obstacle inputs describe steering change and lateral-velocity change since that observing NPC's previous planner decision. These temporal deltas are intended to expose player feints and traffic lane-change reversals.
 - No steering, throttle, braking, speed, collision, or physics outputs.
 - targetWasClamped examples remain available for maneuver classification but are masked from corridor regression loss.
 
@@ -23,7 +24,21 @@ A compact CPU-friendly multi-task MLP:
 - AdamW optimizer, class-weighted cross entropy, Smooth L1 corridor loss, early stopping on validation loss.
 - Input features are already normalized by the observation contract; no scaler is fitted on validation or test data.
 
-The first experiment compares against simple majority-class and mean-offset baselines. Metrics include accuracy, macro-F1, per-class precision/recall, confusion matrix, corridor MAE/median/p95, model size, CPU single-sample latency, and held-out breakdowns by scenario family, difficulty, environment, and personality. The first experiment showed weak defend-class recall, so the next audit uses these group breakdowns before changing features or loss weighting.
+## V1 baseline results (observation schema v1)
+
+The first CPU-only model trained successfully on 323,786 decisions. On the held-out test seeds it achieved 76.23% maneuver accuracy and 0.719 macro-F1, compared with 55.00% for the majority-class baseline. Corridor-target MAE was 0.190 versus 0.542 for a constant-mean baseline. The model had 32,901 parameters, a 137 KB checkpoint, and 0.085 ms p95 single-sample CPU latency.
+
+The main weakness was defend classification: 40.24% recall overall and only 19.67% in the player-feint scenario. Defend recall was 64.21% in dense traffic. Accuracy was similar across all five environments, so the weakness is scenario-related rather than environment-specific. The model is not approved for gameplay integration.
+
+## V2 temporal-feature experiment
+
+V2 keeps the same model architecture and grouped train/validation/test seeds, but expands each obstacle row with two temporal features:
+- Steering change since the same observing NPC's previous planner decision.
+- Lateral-velocity change over that interval.
+
+History is tracked separately for each observing NPC and each actor. Entity IDs are used only as internal lookup keys and are never included in model input. This targeted change is intended to improve recognition of rapid player feints and traffic lane-change motion.
+
+The first experiment compares against simple majority-class and mean-offset baselines. Metrics include accuracy, macro-F1, per-class precision/recall, confusion matrix, corridor MAE/median/p95, model size, CPU single-sample latency, and held-out breakdowns by scenario family, difficulty, environment, and personality. V2 must improve the weak player-feint/defend behavior without degrading other groups.
 
 ## Data separation
 
