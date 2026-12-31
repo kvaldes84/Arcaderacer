@@ -1,0 +1,36 @@
+name: NPC expert-data baseline
+
+on:
+  push:
+    branches:
+      - research/npc-expert-data-collection
+    paths:
+      - 'training/npc-headless/**'
+      - 'tests/npc-expert-data-collection-check.js'
+      - 'package.json'
+      - '.github/workflows/npc-expert-data.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Collect multi-seed expert-data baseline
+        run: node training/npc-headless/collect-expert.js --seeds=101,202,303,404,505 --seconds=15 --difficulties=NORMAL --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-baseline.jsonl
+      - name: Upload expert-data baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-expert-baseline-v1
+          path: artifacts/npc-expert-baseline.jsonl
+          if-no-files-found: error
+          retention-days: 14
