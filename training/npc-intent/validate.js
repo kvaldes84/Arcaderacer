@@ -155,6 +155,10 @@ export async function validateTrafficIntentDataset(inputPath) {
     seedCount: Object.keys(counts.seed).length,
     seedRange: [minSeed, maxSeed],
     counts,
+    intentPercentages: Object.fromEntries(NPC_TRAFFIC_INTENT_CLASSES.map(value => [
+      value, Number((counts.intent[value] / sampleCount).toFixed(6))
+    ])),
+    movingIntentFraction: Number(((counts.intent.left + counts.intent.right) / sampleCount).toFixed(6)),
     absoluteLateralDisplacement: Object.fromEntries(
       Object.entries(deltaStats).map(([key, stats]) => [key, distribution(stats)])
     )
