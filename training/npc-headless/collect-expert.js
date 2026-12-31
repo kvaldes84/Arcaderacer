@@ -5,7 +5,7 @@ import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
 
-export const NPC_EXPERT_DATASET_VERSION = 3;
+export const NPC_EXPERT_DATASET_VERSION = 4;
 export const NPC_SCENARIO_FAMILIES = Object.freeze([
   'baseline', 'player-feint', 'traffic-lane-change', 'dense-traffic'
 ]);
@@ -111,6 +111,9 @@ export function collectNpcExpertEpisode({
   const maneuverCounts = { follow: 0, pass: 0, defend: 0, yield: 0 };
   const personalityCounts = Object.fromEntries(NPC_PERSONALITIES.map(name => [name, 0]));
   let clampedTargetCount = 0;
+  let minRawTargetOffsetFraction = Infinity;
+  let maxRawTargetOffsetFraction = -Infinity;
+  let maxAbsRawTargetOffsetFraction = 0;
   let sampleCount = 0;
   let decisionIndex = 0;
 
@@ -122,6 +125,10 @@ export function collectNpcExpertEpisode({
       const observation = createNpcObservation(state);
       const result = originalPlan(state);
       const action = createNpcExpertAction(result, result.usableHalfWidth);
+      const rawTargetOffsetFraction = result.targetOffset / result.usableHalfWidth;
+      minRawTargetOffsetFraction = Math.min(minRawTargetOffsetFraction, rawTargetOffsetFraction);
+      maxRawTargetOffsetFraction = Math.max(maxRawTargetOffsetFraction, rawTargetOffsetFraction);
+      maxAbsRawTargetOffsetFraction = Math.max(maxAbsRawTargetOffsetFraction, Math.abs(rawTargetOffsetFraction));
       const record = {
         datasetVersion: NPC_EXPERT_DATASET_VERSION,
         observationSchemaVersion: NPC_OBSERVATION_SCHEMA_VERSION,
@@ -136,7 +143,11 @@ export function collectNpcExpertEpisode({
           decisionIndex: decisionIndex++
         },
         observation,
-        action
+        action,
+        expertDiagnostics: {
+          rawTargetOffsetFraction,
+          targetWasClamped: action.targetWasClamped
+        }
       };
       onSample(record);
       sampleCount++;
@@ -171,6 +182,9 @@ export function collectNpcExpertEpisode({
     personalityCounts,
     clampedTargetCount,
     clampedTargetRate: sampleCount ? Number((clampedTargetCount / sampleCount).toFixed(6)) : 0,
+    minRawTargetOffsetFraction: sampleCount ? minRawTargetOffsetFraction : null,
+    maxRawTargetOffsetFraction: sampleCount ? maxRawTargetOffsetFraction : null,
+    maxAbsRawTargetOffsetFraction: sampleCount ? maxAbsRawTargetOffsetFraction : 0,
     determinismSnapshot: sim.determinismSnapshot()
   };
 }
@@ -245,6 +259,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
     }, Object.fromEntries(NPC_PERSONALITIES.map(name => [name, 0]))),
     clampedTargetCount: summaries.reduce((total, item) => total + item.clampedTargetCount, 0),
     clampedTargetRate: totalSamples ? Number((summaries.reduce((total, item) => total + item.clampedTargetCount, 0) / totalSamples).toFixed(6)) : 0,
+    maxAbsRawTargetOffsetFraction: Math.max(0, ...summaries.map(item => item.maxAbsRawTargetOffsetFraction)),
     episodes: summaries.map(({ determinismSnapshot, ...summary }) => summary)
   };
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
