@@ -45,7 +45,7 @@ export class NpcPlanner {
     this.allowDefense = allowDefense;
   }
 
-  plan(state, options = {}) {
+  plan(state, options) {
     const includeDiagnostics = options?.includeDiagnostics === true;
     const evaluatedCandidates = includeDiagnostics ? [] : null;
     const trafficVehicle = state.racer.isTrafficVehicle === true;
@@ -501,9 +501,8 @@ export class NpcPlanner {
         frameIndex++;
       }
       const safe = !collision && minTtc >= effectiveMinTtc;
-      const roadLegal = Math.abs(target) <= half;
       const candidate = { targetOffset: target, cost, minTtc, collision, collisionTime };
-      if (evaluatedCandidates) evaluatedCandidates.push({ ...candidate, safe, roadLegal });
+      if (evaluatedCandidates) evaluatedCandidates.push({ ...candidate, safe, roadLegal: Math.abs(target) <= half });
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
