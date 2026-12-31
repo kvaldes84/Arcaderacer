@@ -14,7 +14,7 @@ The collector wraps each racing NPC's existing `NpcPlanner.plan` call in the pro
 - `traffic-lane-change`: one civilian traffic vehicle is assigned a controlled lane transition.
 - `dense-traffic`: traffic is repositioned into a deterministic, denser set of road-relative lanes and distances.
 
-Every episode is also parameterized by seed, difficulty, and one of the five configured environments. This is controlled training/evaluation input, not a substitute for required live player testing.
+Every episode is also parameterized by seed, difficulty, and one of the five configured environments. Research episodes deterministically rotate the six personality labels across the four NPC slots while preserving each NPC's seeded reaction, risk, and vehicle attributes; this prevents a small seed set from accidentally omitting a personality. This is controlled training/evaluation input, not a substitute for required live player testing.
 
 ## Record structure
 Each JSONL record contains:
