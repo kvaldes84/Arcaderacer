@@ -25,13 +25,15 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
   assert.equal(first.summary.sampleCount, first.samples.length);
   assert.deepEqual(second, first, scenarioFamily + ' collection must be deterministic');
   assert.ok(first.samples.every(record =>
-    record.datasetVersion === 1 &&
+    record.datasetVersion === 2 &&
     record.observationSchemaVersion === 1 &&
-    record.actionSchemaVersion === 1 &&
+    record.actionSchemaVersion === 2 &&
     record.episode.scenarioFamily === scenarioFamily &&
     record.observation.egoFeatures.every(Number.isFinite) &&
     record.observation.obstacleFeatures.flat().every(Number.isFinite) &&
-    ['follow', 'pass', 'defend', 'yield'].includes(record.action.maneuver)
+    ['follow', 'pass', 'defend', 'yield'].includes(record.action.maneuver) &&
+    Math.abs(record.action.preferredTargetOffsetFraction) <= 1 &&
+    typeof record.action.targetWasClamped === 'boolean'
   ));
 }
 
