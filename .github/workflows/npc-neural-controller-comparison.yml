@@ -42,7 +42,10 @@ jobs:
           github-token: ${{ github.token }}
           path: artifacts/planner-sweep
       - name: Run repository and comparison tests
-        run: npm test
+        run: |
+          npm test
+          node --check training/npc-headless/controller-comparison.js
+          node tests/npc-controller-comparison-check.js
       - name: Compare all controllers on common untouched holdout
         run: |
           node training/npc-headless/controller-comparison.js \
