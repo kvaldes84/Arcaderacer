@@ -6,7 +6,7 @@ import { configureNpcScenario, npcScenarioPlayerControls, NPC_SCENARIO_FAMILIES 
 const DEFAULT_SECONDS = 30;
 
 /** Renderer-free evaluation adapter over production Cup simulation and physics. */
-export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, difficulty = 'NORMAL', environmentIndex = 0, scenarioFamily = 'baseline' } = {}) {
+export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, difficulty = 'NORMAL', environmentIndex = 0, scenarioFamily = 'baseline', plannerOverrides = null } = {}) {
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
   if (!Number.isInteger(environmentIndex) || environmentIndex < 0 || environmentIndex > 4) throw new RangeError('environmentIndex must be 0..4');
@@ -14,6 +14,19 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
   configureNpcScenario(sim, scenarioFamily);
+  if (plannerOverrides !== null) {
+    const allowedPlannerOverrides = new Set(['racingLinePenalty', 'minTtc', 'passLookahead']);
+    for (const [key, value] of Object.entries(plannerOverrides)) {
+      if (!allowedPlannerOverrides.has(key) || !Number.isFinite(value) || value <= 0) {
+        throw new TypeError('invalid research planner override: ' + key);
+      }
+    }
+    for (const racer of sim.racers) {
+      if (!racer.isPlayer && racer.driver?.planner) {
+        racer.driver.planner.config = { ...racer.driver.planner.config, ...plannerOverrides };
+      }
+    }
+  }
   const m = { npcSamples: 0, activeNpcSamples: 0, brakeSamples: 0, offroadSamples: 0, stoppedSamples: 0, barrierImpacts: 0, trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0, npcDistanceById: new Map(), speedSum: 0, speedMin: Infinity, speedMax: -Infinity, nearEdgeSamples: 0, spinSamples: 0, spinAbsSum: 0, lateralVelocityAbsSum: 0, minEdgeClearance: Infinity };
   sim.events.on('trafficCollision', event => { const racer = sim.racers.find(item => item.id === event.racerId); if (racer && !racer.isPlayer) m.trafficCollisions++; });
   sim.events.on('trafficVehicleContact', () => { m.trafficVehicleContacts++; });
