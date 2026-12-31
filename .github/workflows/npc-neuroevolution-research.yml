@@ -15,6 +15,10 @@ on:
       - 'tests/npc-neuroevolution-check.js'
       - 'package.json'
 
+concurrency:
+  group: npc-neuroevolution-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   actions: write
   contents: read
