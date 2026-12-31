@@ -150,7 +150,9 @@ function flattenFitness(result) {
     - m.trafficVehicleContacts * 8
     - m.offroadSampleRate * 250
     - m.brakeSampleRate * 10
-    - m.stoppedSampleRate * 25;
+    - m.stoppedSampleRate * 25
+    - m.nearEdgeSampleRate * 25
+    - m.spinSampleRate * 25;
 }
 
 function aggregateRunFitness(runs) {
@@ -361,18 +363,24 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     trafficCollisions: Number((meanMetric(evolved.runs, 'trafficCollisions') - meanMetric(planner.runs, 'trafficCollisions')).toFixed(6)),
     trafficVehicleContacts: Number((meanMetric(evolved.runs, 'trafficVehicleContacts') - meanMetric(planner.runs, 'trafficVehicleContacts')).toFixed(6)),
     barrierImpacts: Number((meanMetric(evolved.runs, 'barrierImpacts') - meanMetric(planner.runs, 'barrierImpacts')).toFixed(6)),
-    offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(planner.runs, 'offroadSampleRate')).toFixed(6))
+    offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(planner.runs, 'offroadSampleRate')).toFixed(6)),
+    stoppedSampleRate: Number((meanMetric(evolved.runs, 'stoppedSampleRate') - meanMetric(planner.runs, 'stoppedSampleRate')).toFixed(6)),
+    nearEdgeSampleRate: Number((meanMetric(evolved.runs, 'nearEdgeSampleRate') - meanMetric(planner.runs, 'nearEdgeSampleRate')).toFixed(6)),
+    spinSampleRate: Number((meanMetric(evolved.runs, 'spinSampleRate') - meanMetric(planner.runs, 'spinSampleRate')).toFixed(6))
   };
   const safetyDeltasVsClone = {
     trafficCollisions: Number((meanMetric(evolved.runs, 'trafficCollisions') - meanMetric(clone.runs, 'trafficCollisions')).toFixed(6)),
     trafficVehicleContacts: Number((meanMetric(evolved.runs, 'trafficVehicleContacts') - meanMetric(clone.runs, 'trafficVehicleContacts')).toFixed(6)),
     barrierImpacts: Number((meanMetric(evolved.runs, 'barrierImpacts') - meanMetric(clone.runs, 'barrierImpacts')).toFixed(6)),
-    offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(clone.runs, 'offroadSampleRate')).toFixed(6))
+    offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(clone.runs, 'offroadSampleRate')).toFixed(6)),
+    stoppedSampleRate: Number((meanMetric(evolved.runs, 'stoppedSampleRate') - meanMetric(clone.runs, 'stoppedSampleRate')).toFixed(6)),
+    nearEdgeSampleRate: Number((meanMetric(evolved.runs, 'nearEdgeSampleRate') - meanMetric(clone.runs, 'nearEdgeSampleRate')).toFixed(6)),
+    spinSampleRate: Number((meanMetric(evolved.runs, 'spinSampleRate') - meanMetric(clone.runs, 'spinSampleRate')).toFixed(6))
   };
   const pairedStatistics = {
     fitnessVsPlanner: pairedBootstrap(evolved.runs, planner.runs, 'fitness'),
     fitnessVsClone: pairedBootstrap(evolved.runs, clone.runs, 'fitness'),
-    safetyVsPlanner: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, planner.runs, key)])),
+    safetyVsPlanner: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, planner.runs, key)])),
     safetyVsClone: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, clone.runs, key)]))
   };
   const safetyUpperBounds = [...Object.values(pairedStatistics.safetyVsPlanner), ...Object.values(pairedStatistics.safetyVsClone)];
@@ -398,19 +406,33 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       fitnessDelta: Number((evolvedRun.fitness - plannerRun.fitness).toFixed(6)),
       trafficCollisionDelta: evolvedRun.metrics.trafficCollisions - plannerRun.metrics.trafficCollisions,
       trafficVehicleContactDelta: evolvedRun.metrics.trafficVehicleContacts - plannerRun.metrics.trafficVehicleContacts,
+      stoppedSampleRateDelta: Number(((evolvedRun.metrics.stoppedSampleRate ?? 0) - (plannerRun.metrics.stoppedSampleRate ?? 0)).toFixed(6)),
+      nearEdgeSampleRateDelta: Number(((evolvedRun.metrics.nearEdgeSampleRate ?? 0) - (plannerRun.metrics.nearEdgeSampleRate ?? 0)).toFixed(6)),
+      spinSampleRateDelta: Number(((evolvedRun.metrics.spinSampleRate ?? 0) - (plannerRun.metrics.spinSampleRate ?? 0)).toFixed(6)),
       barrierImpactDelta: evolvedRun.metrics.barrierImpacts - plannerRun.metrics.barrierImpacts,
       offroadSampleRateDelta: Number((evolvedRun.metrics.offroadSampleRate - plannerRun.metrics.offroadSampleRate).toFixed(6)),
       distanceKmDelta: Number((evolvedRun.metrics.distanceKm - plannerRun.metrics.distanceKm).toFixed(4)),
       fitnessDeltaVsClone: cloneRun ? Number((evolvedRun.fitness - cloneRun.fitness).toFixed(6)) : null,
+      trafficVehicleContactDeltaVsClone: cloneRun ? evolvedRun.metrics.trafficVehicleContacts - cloneRun.metrics.trafficVehicleContacts : null,
+      barrierImpactDeltaVsClone: cloneRun ? evolvedRun.metrics.barrierImpacts - cloneRun.metrics.barrierImpacts : null,
+      offroadSampleRateDeltaVsClone: cloneRun ? Number((evolvedRun.metrics.offroadSampleRate - cloneRun.metrics.offroadSampleRate).toFixed(6)) : null,
+      stoppedSampleRateDeltaVsClone: cloneRun ? Number(((evolvedRun.metrics.stoppedSampleRate ?? 0) - (cloneRun.metrics.stoppedSampleRate ?? 0)).toFixed(6)) : null,
+      nearEdgeSampleRateDeltaVsClone: cloneRun ? Number(((evolvedRun.metrics.nearEdgeSampleRate ?? 0) - (cloneRun.metrics.nearEdgeSampleRate ?? 0)).toFixed(6)) : null,
+      spinSampleRateDeltaVsClone: cloneRun ? Number(((evolvedRun.metrics.spinSampleRate ?? 0) - (cloneRun.metrics.spinSampleRate ?? 0)).toFixed(6)) : null,
       trafficCollisionDeltaVsClone: cloneRun ? evolvedRun.metrics.trafficCollisions - cloneRun.metrics.trafficCollisions : null
     } : null;
   }).filter(Boolean);
   const safetyRegressionCaseCount = perCaseComparisons.filter(item =>
     item.trafficCollisionDelta > 0 || item.trafficVehicleContactDelta > 0 ||
-    item.barrierImpactDelta > 0 || item.offroadSampleRateDelta > 0
+    item.barrierImpactDelta > 0 || item.offroadSampleRateDelta > 0 ||
+    item.stoppedSampleRateDelta > 0 || item.nearEdgeSampleRateDelta > 0 || item.spinSampleRateDelta > 0
   ).length;
-  const safetyRegressionCaseCountVsClone = perCaseComparisons.filter(item => item.trafficCollisionDeltaVsClone > 0).length;
-  const metricSpread = runs => Object.fromEntries(['distanceKm', 'trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'brakeSampleRate', 'stoppedSampleRate'].map(key => {
+  const safetyRegressionCaseCountVsClone = perCaseComparisons.filter(item =>
+    item.trafficCollisionDeltaVsClone > 0 || item.trafficVehicleContactDeltaVsClone > 0 ||
+    item.barrierImpactDeltaVsClone > 0 || item.offroadSampleRateDeltaVsClone > 0 ||
+    item.stoppedSampleRateDeltaVsClone > 0 || item.nearEdgeSampleRateDeltaVsClone > 0 || item.spinSampleRateDeltaVsClone > 0
+  ).length;
+  const metricSpread = runs => Object.fromEntries(['distanceKm', 'trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'brakeSampleRate', 'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'].map(key => {
     const values = runs.map(run => run.metrics[key] ?? 0);
     const mean = values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
     const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, values.length));
@@ -443,8 +465,8 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       difficulties: options.difficulties,
       frozenTensors: ['maneuver_head.weight', 'maneuver_head.bias'],
       evolutionTarget: 'shared backbone and corridor-preference output head; unused maneuver-classification head is frozen',
-      fitnessDefinition: 'fitness v2 per case: 100*meanDistanceKmPerSpawnedNpc + 20*activeNpcRatio - 100*trafficCollisions - 20*barrierImpacts - 8*trafficVehicleContacts - 250*offroadSampleRate - 10*brakeSampleRate - 25*stoppedSampleRate; individual fitness is the arithmetic mean across identical training cases. Weights are provisional design tradeoffs, not statistically calibrated.',
-      fitnessComponentsReportedSeparately: ['mean per-NPC distance (progress proxy)', 'active NPC ratio', 'traffic collisions', 'traffic vehicle contacts', 'barrier impacts', 'offroad rate', 'brake rate', 'stopped rate'],
+      fitnessDefinition: 'fitness v2 per case: 100*meanDistanceKmPerSpawnedNpc + 20*activeNpcRatio - 100*trafficCollisions - 20*barrierImpacts - 8*trafficVehicleContacts - 250*offroadSampleRate - 10*brakeSampleRate - 25*stoppedSampleRate - 25*nearEdgeSampleRate - 25*spinSampleRate; individual fitness is the arithmetic mean across identical training cases. Weights are provisional design tradeoffs, not statistically calibrated.',
+      fitnessComponentsReportedSeparately: ['mean per-NPC distance (progress proxy)', 'active NPC ratio', 'traffic collisions', 'traffic vehicle contacts', 'barrier impacts', 'offroad rate', 'brake rate', 'stopped rate', 'near-edge rate', 'spin rate'],
       fitnessLimitations: 'Headless scenarios do not model full race placement or lap time; per-NPC distance is a throughput proxy. The score does not yet include a direct wall-hugging or lateral oscillation penalty.',
       simulationAuthority: 'RaceSim, Physics, RoadPatternEngine, NpcPlanner safe-candidate diagnostics and collision handling; neural model only ranks already-safe corridor candidates.',
       trainingHistory: history,
