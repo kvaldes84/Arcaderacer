@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createNpcNeuralPolicy } from '../npc-neural/inference.js';
 import { runNpcNeuralScenario } from './neural-shadow.js';
 import { runNpcHeadlessScenario } from './simulation.js';
+import { NPC_SCENARIO_FAMILIES } from './scenario-runtime.js';
 
 const DEFAULT_TRAIN_SEEDS = [5001, 5002, 5003, 5004];
 const DEFAULT_VALIDATION_SEEDS = [6001, 6002, 6003, 6004];
@@ -18,6 +19,7 @@ function parseArgs(argv) {
     return [arg.slice(2, index), arg.slice(index + 1)];
   }));
   const list = (name, fallback) => (values[name] ?? fallback.join(',')).split(',').map(Number);
+  const stringList = (name, fallback) => (values[name] ?? fallback.join(',')).split(',').map(value => value.trim());
   const options = {
     seedModel: values['seed-model'],
     output: values.output ?? 'artifacts/npc-neuroevolution',
@@ -30,7 +32,10 @@ function parseArgs(argv) {
     maxOffsetDelta: Number(values['max-offset-delta'] ?? 0.5),
     seed: Number(values.seed ?? 864209),
     trainSeeds: list('seeds', DEFAULT_TRAIN_SEEDS),
-    validationSeeds: list('validation-seeds', DEFAULT_VALIDATION_SEEDS)
+    validationSeeds: list('validation-seeds', DEFAULT_VALIDATION_SEEDS),
+    environmentIndices: list('environments', [0, 1, 2, 3, 4]),
+    scenarioFamilies: stringList('scenarios', ['baseline', 'traffic-lane-change']),
+    difficulties: stringList('difficulties', ['NORMAL'])
   };
   if (!options.seedModel) throw new TypeError('--seed-model is required');
   if (!Number.isInteger(options.generations) || options.generations < 1 || options.generations > 100) throw new RangeError('generations must be 1..100');
@@ -43,6 +48,9 @@ function parseArgs(argv) {
     }
   }
   if (options.trainSeeds.some(seed => options.validationSeeds.includes(seed))) throw new Error('training and validation seeds must be disjoint');
+  if (!options.environmentIndices.length || options.environmentIndices.some(value => !Number.isInteger(value) || value < 0 || value > 4) || new Set(options.environmentIndices).size !== options.environmentIndices.length) throw new RangeError('environments must be unique indices 0..4');
+  if (!options.scenarioFamilies.length || options.scenarioFamilies.some(value => !NPC_SCENARIO_FAMILIES.includes(value)) || new Set(options.scenarioFamilies).size !== options.scenarioFamilies.length) throw new RangeError('scenarios must be unique supported NPC scenario families');
+  if (!options.difficulties.length || options.difficulties.some(value => !['EASY', 'NORMAL', 'HARD'].includes(value)) || new Set(options.difficulties).size !== options.difficulties.length) throw new RangeError('difficulties must be unique EASY, NORMAL, or HARD values');
   return options;
 }
 
@@ -127,26 +135,51 @@ function flattenFitness(result) {
   // Every term is derived from the completed production RaceSim run.
   return m.distanceKm * 100
     + result.activeNpcCount * 12
-    - m.trafficCollisions * 25
-    - m.barrierImpacts * 10
-    - m.trafficVehicleContacts * 4
-    - m.offroadSampleRate * 150
-    - m.brakeSampleRate * 8;
+    - m.trafficCollisions * 100
+    - m.barrierImpacts * 20
+    - m.trafficVehicleContacts * 8
+    - m.offroadSampleRate * 250
+    - m.brakeSampleRate * 10;
+}
+
+function aggregateRunFitness(runs) {
+  const scores = runs.map(run => run.fitness);
+  const meanFitness = scores.reduce((sum, value) => sum + value, 0) / scores.length;
+  const worstCaseFitness = Math.min(...scores);
+  return {
+    meanFitness: Number(meanFitness.toFixed(6)),
+    worstCaseFitness: Number(worstCaseFitness.toFixed(6)),
+    fitness: Number((meanFitness * 0.75 + worstCaseFitness * 0.25).toFixed(6))
+  };
+}
+
+function evaluationCases(seeds, options) {
+  const cases = [];
+  for (const seed of seeds) {
+    for (const environmentIndex of options.environmentIndices) {
+      for (const scenarioFamily of options.scenarioFamilies) {
+        for (const difficulty of options.difficulties) {
+          cases.push({ seed, environmentIndex, scenarioFamily, difficulty });
+        }
+      }
+    }
+  }
+  return cases;
 }
 
 function evaluatePayload(payload, seeds, options) {
   const policy = createNpcNeuralPolicy(payload);
-  const runs = seeds.map(seed => {
+  const runs = evaluationCases(seeds, options).map(({ seed, environmentIndex, scenarioFamily, difficulty }) => {
     const result = runNpcNeuralScenario({
-      policy, seed, seconds: options.seconds, difficulty: 'NORMAL', mode: 'candidate',
+      policy, seed, seconds: options.seconds, difficulty, environmentIndex, scenarioFamily, mode: 'candidate',
       maxCostDelta: options.maxCostDelta, maxTtcLoss: options.maxTtcLoss,
       maxOffsetDelta: options.maxOffsetDelta
     });
     if (result.neural.decisions === 0 || result.metrics.npcSamples === 0) {
-      throw new Error('candidate did not execute in the production simulation for seed ' + seed);
+      throw new Error('candidate did not execute in the production simulation for seed ' + seed + ', environment ' + environmentIndex + ', scenario ' + scenarioFamily);
     }
     return {
-      seed,
+      seed, environmentIndex, scenarioFamily, difficulty,
       fitness: Number(flattenFitness(result).toFixed(6)),
       activeNpcCount: result.activeNpcCount,
       metrics: result.metrics,
@@ -154,10 +187,7 @@ function evaluatePayload(payload, seeds, options) {
       simulatedSeconds: result.simulatedSeconds
     };
   });
-  return {
-    fitness: Number((runs.reduce((sum, run) => sum + run.fitness, 0) / runs.length).toFixed(6)),
-    runs
-  };
+  return { ...aggregateRunFitness(runs), runs };
 }
 
 function payloadHash(payload) {
@@ -176,20 +206,17 @@ function tournament(ranked, random) {
 }
 
 function evaluatePlannerBaseline(seeds, options) {
-  const runs = seeds.map(seed => {
-    const result = runNpcHeadlessScenario({ seed, seconds: options.seconds, difficulty: 'NORMAL' });
+  const runs = evaluationCases(seeds, options).map(({ seed, environmentIndex, scenarioFamily, difficulty }) => {
+    const result = runNpcHeadlessScenario({ seed, seconds: options.seconds, difficulty, environmentIndex, scenarioFamily });
     return {
-      seed,
+      seed, environmentIndex, scenarioFamily, difficulty,
       fitness: Number(flattenFitness(result).toFixed(6)),
       activeNpcCount: result.activeNpcCount,
       metrics: result.metrics,
       simulatedSeconds: result.simulatedSeconds
     };
   });
-  return {
-    fitness: Number((runs.reduce((sum, run) => sum + run.fitness, 0) / runs.length).toFixed(6)),
-    runs
-  };
+  return { ...aggregateRunFitness(runs), runs };
 }
 
 function meanMetric(runs, key) {
@@ -227,6 +254,8 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       bestFitness: best.evaluation.fitness,
       meanFitness: Number((current.reduce((sum, item) => sum + item.evaluation.fitness, 0) / current.length).toFixed(6)),
       worstFitness: ranked[ranked.length - 1].evaluation.fitness,
+      bestMeanFitness: best.evaluation.meanFitness ?? best.evaluation.fitness,
+      bestWorstCaseFitness: best.evaluation.worstCaseFitness ?? best.evaluation.fitness,
       bestIndividualId: best.id,
       bestParentId: best.parentId,
       bestOrigin: best.origin,
@@ -287,9 +316,12 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       generations: options.generations,
       populationSize: options.population,
       mutationSigma: options.mutationSigma,
+      environmentIndices: options.environmentIndices,
+      scenarioFamilies: options.scenarioFamilies,
+      difficulties: options.difficulties,
       frozenTensors: ['maneuver_head.weight', 'maneuver_head.bias'],
       evolutionTarget: 'shared backbone and corridor-preference output head; unused maneuver-classification head is frozen',
-      fitnessDefinition: '100*distanceKm + 12*activeNpcCount - 25*trafficCollisions - 10*barrierImpacts - 4*trafficVehicleContacts - 150*offroadSampleRate - 8*brakeSampleRate',
+      fitnessDefinition: 'per case: 100*distanceKm + 12*activeNpcCount - 100*trafficCollisions - 20*barrierImpacts - 8*trafficVehicleContacts - 250*offroadSampleRate - 10*brakeSampleRate; candidate fitness = 0.75*mean(case fitness) + 0.25*worst-case fitness',
       simulationAuthority: 'RaceSim, Physics, RoadPatternEngine, NpcPlanner safe-candidate diagnostics and collision handling; neural model only ranks already-safe corridor candidates.',
       trainingHistory: history,
       trainingBest: {
@@ -297,13 +329,19 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         parentId: globalBest.parentId,
         origin: globalBest.origin,
         fitness: globalBest.evaluation.fitness,
+        meanFitness: globalBest.evaluation.meanFitness ?? globalBest.evaluation.fitness,
+        worstCaseFitness: globalBest.evaluation.worstCaseFitness ?? globalBest.evaluation.fitness,
         weightSha256: payloadHash(globalBest.payload),
         runs: globalBest.evaluation.runs
       },
       heldOutValidation: {
         plannerFitness: planner.fitness,
+        plannerMeanFitness: planner.meanFitness ?? planner.fitness,
         cloneFitness: clone.fitness,
+        cloneMeanFitness: clone.meanFitness ?? clone.fitness,
         evolvedFitness: evolved.fitness,
+        evolvedMeanFitness: evolved.meanFitness ?? evolved.fitness,
+        evolvedWorstCaseFitness: evolved.worstCaseFitness ?? evolved.fitness,
         fitnessDeltaVsClone: Number((evolved.fitness - clone.fitness).toFixed(6)),
         fitnessDeltaVsPlanner: Number((evolved.fitness - planner.fitness).toFixed(6)),
         safetyDeltasVsPlanner: safetyDeltas,
@@ -312,6 +350,16 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         cloneRuns: clone.runs,
         plannerRuns: planner.runs,
         evolvedRuns: evolved.runs,
+        perCaseComparisons: planner.runs.map(plannerRun => {
+          const evolvedRun = evolved.runs.find(run => run.seed === plannerRun.seed && run.environmentIndex === plannerRun.environmentIndex && run.scenarioFamily === plannerRun.scenarioFamily && run.difficulty === plannerRun.difficulty);
+          return evolvedRun ? { seed: plannerRun.seed, environmentIndex: plannerRun.environmentIndex, scenarioFamily: plannerRun.scenarioFamily, difficulty: plannerRun.difficulty,
+            fitnessDelta: Number((evolvedRun.fitness - plannerRun.fitness).toFixed(6)),
+            trafficCollisionDelta: evolvedRun.metrics.trafficCollisions - plannerRun.metrics.trafficCollisions,
+            trafficVehicleContactDelta: evolvedRun.metrics.trafficVehicleContacts - plannerRun.metrics.trafficVehicleContacts,
+            barrierImpactDelta: evolvedRun.metrics.barrierImpacts - plannerRun.metrics.barrierImpacts,
+            offroadSampleRateDelta: Number((evolvedRun.metrics.offroadSampleRate - plannerRun.metrics.offroadSampleRate).toFixed(6)),
+            distanceKmDelta: Number((evolvedRun.metrics.distanceKm - plannerRun.metrics.distanceKm).toFixed(4)) } : null;
+        }).filter(Boolean),
         evolvedCandidateOffsetsApplied: evolved.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0),
         cloneCandidateOffsetsApplied: clone.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0)
       },
@@ -320,6 +368,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         generationCount: history.length,
         populationEvaluations: history.reduce((sum, item) => sum + item.evaluatedIndividuals, 0),
         simulationRuns: history.reduce((sum, item) => sum + item.evaluatedSimulationRuns, 0),
+        trainingCaseCountPerIndividual: options.trainSeeds.length * options.environmentIndices.length * options.scenarioFamilies.length * options.difficulties.length,
         actualNeuralDecisions: history.reduce((sum, item) => sum + item.actualNeuralDecisions, 0),
         appliedCandidateOffsets: history.reduce((sum, item) => sum + item.appliedCandidateOffsets, 0),
         finalBestDiffersFromClone: payloadHash(globalBest.payload) !== seedHash
