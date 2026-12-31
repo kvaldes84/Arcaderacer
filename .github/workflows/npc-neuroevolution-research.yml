@@ -15,6 +15,7 @@ on:
       - 'training/npc-headless/scenario-runtime.js'
       - 'training/npc-neural/inference.js'
       - 'tests/npc-neuroevolution-check.js'
+      - 'tests/npc-training-headless-check.js'
       - 'package.json'
 
 concurrency:
