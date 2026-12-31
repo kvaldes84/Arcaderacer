@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { once } from 'node:events';
 import {
   NPC_TRAFFIC_INTENT_DATASET_VERSION,
   NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
@@ -26,7 +27,7 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
     split, fs.createWriteStream(path.join(outputDirectory, split + '.jsonl'), { encoding: 'utf8' })
   ]));
   const counts = Object.fromEntries(Object.keys(NPC_TRAFFIC_INTENT_SEED_SPLITS).map(split => [
-    split, { sampleCount: 0, intent: { stay: 0, left: 0, right: 0 }, scenarios: {} }
+    split, { sampleCount: 0, intent: { stay: 0, left: 0, right: 0 }, scenarios: {}, seeds: {} }
   ]));
   const stream = fs.createReadStream(inputPath, { encoding: 'utf8' });
   const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
@@ -42,9 +43,10 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
         throw new Error('Dataset schema mismatch at line ' + lineNumber);
       }
       const split = trafficIntentSplitForSeed(record.episode?.seed);
-      streams[split].write(line + '\n');
+      if (!streams[split].write(line + '\n')) await once(streams[split], 'drain');
       counts[split].sampleCount++;
       counts[split].intent[record.labels.intent]++;
+      counts[split].seeds[record.episode.seed] = (counts[split].seeds[record.episode.seed] || 0) + 1;
       const scenario = record.episode.scenarioFamily;
       counts[split].scenarios[scenario] = (counts[split].scenarios[scenario] || 0) + 1;
     }
@@ -59,6 +61,12 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
 
   for (const [split, summary] of Object.entries(counts)) {
     if (!summary.sampleCount) throw new Error('traffic intent ' + split + ' split is empty');
+    const expectedSeeds = NPC_TRAFFIC_INTENT_SEED_SPLITS[split];
+    const actualSeeds = Object.keys(summary.seeds).map(Number).sort((a, b) => a - b);
+    if (actualSeeds.length !== expectedSeeds.length ||
+        expectedSeeds.some(seed => !actualSeeds.includes(seed))) {
+      throw new Error('traffic intent ' + split + ' split is missing one or more expected seeds');
+    }
   }
   return {
     datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
