@@ -115,6 +115,25 @@ for (const profileName of Object.keys(FITNESS_PROFILES)) {
     };
   }
 }
+const acceptance = Object.fromEntries(Object.keys(FITNESS_PROFILES).map(profileName => {
+  const evolved = comparisons[profileName]['neural-evolved'];
+  const tuned = comparisons[profileName]['planner-tuned'];
+  const evolvedFitness = [
+    evolved.fitnessVsDefaultPlanner, evolved.fitnessVsTunedPlanner, evolved.fitnessVsClone
+  ];
+  const evolvedSafety = [
+    ...Object.values(evolved.safetyVsDefaultPlanner),
+    ...Object.values(evolved.safetyVsTunedPlanner),
+    ...Object.values(evolved.safetyVsClone)
+  ];
+  return [profileName, {
+    evolvedFitnessImprovementSupportedVsAll: evolvedFitness.every(item => item.lower95 > 0),
+    evolvedSafetyNonInferioritySupportedVsAll: evolvedSafety.every(item => item.upper95 <= 0),
+    evolvedPassed: evolvedFitness.every(item => item.lower95 > 0) && evolvedSafety.every(item => item.upper95 <= 0),
+    tunedPlannerFitnessImprovementSupportedVsDefault: tuned.fitnessVsDefaultPlanner.lower95 > 0,
+    tunedPlannerSafetyNonInferioritySupportedVsDefault: Object.values(tuned.safetyVsDefaultPlanner).every(item => item.upper95 <= 0)
+  }];
+}));
 const report = {
   schemaVersion: 1,
   experiment: 'npc-common-holdout-controller-comparison-v1',
@@ -139,6 +158,7 @@ const report = {
     }]))
   ])),
   comparisons,
+  acceptance,
   neuralApplication: Object.fromEntries(['neural-clone', 'neural-evolved'].map(controller => {
     const runs = raw[controller];
     const decisions = runs.reduce((sum, run) => sum + run.neural.decisions, 0);
