@@ -240,6 +240,17 @@ function summarizeNeuralRuns(runs) {
   };
 }
 
+function summarizeFitnessComponents(runs) {
+  const keys = ['distanceKm', 'activeNpcRatio', 'trafficCollisions', 'trafficVehicleContacts',
+    'barrierImpacts', 'offroadSampleRate', 'brakeSampleRate', 'stoppedSampleRate',
+    'nearEdgeSampleRate', 'spinSampleRate'];
+  return Object.fromEntries(keys.map(key => {
+    const values = runs.map(run => key === 'activeNpcRatio'
+      ? (run.activeNpcRatio ?? 0) : (run.metrics[key] ?? 0));
+    return [key, Number((values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length)).toFixed(6))];
+  }));
+}
+
 function rankPopulation(population) {
   return [...population].sort((a, b) => b.evaluation.fitness - a.evaluation.fitness || a.id - b.id);
 }
@@ -357,6 +368,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         id: item.id, parentId: item.parentId, origin: item.origin,
         mutation: item.mutation, fitness: item.evaluation.fitness,
         neural: summarizeNeuralRuns(item.evaluation.runs),
+        fitnessComponents: summarizeFitnessComponents(item.evaluation.runs),
         weightSha256: payloadHash(item.payload)
       })),
       mutatedIndividuals: current.filter(item => item.mutation.count > 0).length,
