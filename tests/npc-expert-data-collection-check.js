@@ -28,7 +28,7 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
   assert.ok(first.summary.clampedTargetRate >= 0 && first.summary.clampedTargetRate <= 1);
   assert.deepEqual(second, first, scenarioFamily + ' collection must be deterministic');
   assert.ok(first.samples.every(record =>
-    record.datasetVersion === 3 &&
+    record.datasetVersion === 4 &&
     record.observationSchemaVersion === 1 &&
     record.actionSchemaVersion === 2 &&
     record.episode.scenarioFamily === scenarioFamily &&
@@ -36,7 +36,9 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
     record.observation.obstacleFeatures.flat().every(Number.isFinite) &&
     ['follow', 'pass', 'defend', 'yield'].includes(record.action.maneuver) &&
     Math.abs(record.action.preferredTargetOffsetFraction) <= 1 &&
-    typeof record.action.targetWasClamped === 'boolean'
+    typeof record.action.targetWasClamped === 'boolean' &&
+    Number.isFinite(record.expertDiagnostics.rawTargetOffsetFraction) &&
+    record.expertDiagnostics.targetWasClamped === record.action.targetWasClamped
   ));
 }
 
