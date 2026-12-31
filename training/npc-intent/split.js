@@ -4,6 +4,7 @@ import readline from 'node:readline';
 import { once } from 'node:events';
 import {
   NPC_TRAFFIC_INTENT_DATASET_VERSION,
+  NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION,
   NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
   NPC_TRAFFIC_INTENT_INPUT_FEATURES
 } from './observation.js';
@@ -40,6 +41,7 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
       if (!line.trim()) continue;
       const record = JSON.parse(line);
       if (record.datasetVersion !== NPC_TRAFFIC_INTENT_DATASET_VERSION ||
+          record.baselinePredictorVersion !== NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION ||
           record.observationSchemaVersion !== NPC_TRAFFIC_INTENT_SCHEMA_VERSION ||
           record.inputFeatureCount !== NPC_TRAFFIC_INTENT_INPUT_FEATURES) {
         throw new Error('Dataset schema mismatch at line ' + lineNumber);
@@ -74,6 +76,7 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
   }
   return {
     datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
+    baselinePredictorVersion: NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION,
     observationSchemaVersion: NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
     inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
     seedSplits: Object.fromEntries(Object.entries(NPC_TRAFFIC_INTENT_SEED_SPLITS).map(([key, value]) => [key, [...value]])),
