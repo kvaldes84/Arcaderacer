@@ -34,7 +34,7 @@ Determine whether a learned tactical policy can improve NPC driving over the det
 Two real-simulation runs have confirmed the closed-loop mechanics, checkpoint persistence, and exact replay. The first narrow run and the subsequent five-environment/two-scenario run both produced candidates that failed held-out comparison. The expanded run executed 480 training simulations and 20 held-out cases; its evolved candidate scored below both the clone and planner and increased traffic collisions. It was rejected.
 
 The experiment design has been revised:
-1. Increase search to population 30 and eight generations.
+1. Increase search to population 50 and ten generations.
 2. Replace the previous 95% per-parameter mutation probability with 5%, and decay Gaussian mutation sigma from 0.012 to 0.003.
 3. Retain two elites and use tournament selection among the top half.
 4. Use 32,641 evolvable parameters (shared backbone plus corridor head); freeze the unused maneuver head.
@@ -45,7 +45,7 @@ The experiment design has been revised:
 9. Report fitness and safety component distributions and use paired bootstrap confidence intervals over seed clusters.
 10. Apply the statistical non-inferiority/benefit gate only at final acceptance, not during evolution.
 
-The planned training budget is 8,640 real simulation runs, before validation and checkpoint replay. Every candidate receives identical training cases. The unchanged clone and deterministic planner remain paired baselines.
+The planned training budget is 18,000 real simulation runs, before validation and checkpoint replay. Every candidate receives identical training cases. The unchanged clone and deterministic planner remain paired baselines.
 
 **Acceptance requirements:**
 - The unchanged clone is included in the real-simulation population and baseline comparisons.
