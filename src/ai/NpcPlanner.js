@@ -501,8 +501,9 @@ export class NpcPlanner {
         frameIndex++;
       }
       const safe = !collision && minTtc >= effectiveMinTtc;
+      const roadLegal = Math.abs(target) <= half;
       const candidate = { targetOffset: target, cost, minTtc, collision, collisionTime };
-      if (evaluatedCandidates) evaluatedCandidates.push({ ...candidate, safe });
+      if (evaluatedCandidates) evaluatedCandidates.push({ ...candidate, safe, roadLegal });
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
@@ -550,10 +551,10 @@ export class NpcPlanner {
       result.diagnostics = {
         candidateCount: evaluatedCandidates.length,
         safeCandidateOffsets: evaluatedCandidates
-          .filter(candidate => candidate.safe)
+          .filter(candidate => candidate.safe && candidate.roadLegal)
           .map(candidate => candidate.targetOffset),
         safeCandidates: evaluatedCandidates
-          .filter(candidate => candidate.safe)
+          .filter(candidate => candidate.safe && candidate.roadLegal)
           .map(({ targetOffset, cost, minTtc }) => ({ targetOffset, cost, minTtc })),
         safetyTtcThreshold: effectiveMinTtc,
         selectedTargetOffset: chosen.targetOffset,
