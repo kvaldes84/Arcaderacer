@@ -48,6 +48,16 @@ if (mode === 'shadow') {
   result = runNpcNeuralPairedComparison({
     policy, seeds, seconds, difficulty, maxCostDelta, maxTtcLoss, maxOffsetDelta
   });
+  const traceSeeds = String(args['--trace-seeds'] || '').split(',').filter(Boolean).map(Number);
+  if (traceSeeds.length) {
+    validateSeeds(traceSeeds);
+    result.traceRuns = traceSeeds.map(seed =>
+      runNpcNeuralScenario({
+        policy, seed, seconds, difficulty, mode: 'candidate',
+        maxCostDelta, maxTtcLoss, maxOffsetDelta, traceDecisions: true
+      })
+    );
+  }
 }
 const output = JSON.stringify(result, null, 2);
 if (args['--output']) writeFileSync(args['--output'], output + '\n');
