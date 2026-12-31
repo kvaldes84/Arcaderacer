@@ -29,6 +29,8 @@ jobs:
           python-version: '3.12'
       - name: Install JavaScript dependencies
         run: npm install
+      - name: Run game and research regression suite
+        run: npm test
       - name: Generate temporal expert dataset v5
         run: node training/npc-headless/collect-expert.js --seeds=101,202,303,404,505,606,707,808 --seconds=15 --difficulties=EASY,NORMAL,HARD --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-baseline-v5.jsonl
       - name: Validate expert dataset and grouped splits
