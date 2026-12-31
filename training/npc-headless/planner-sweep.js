@@ -125,7 +125,10 @@ for (const racingScale of scales) for (const ttcScale of scales) for (const pass
 const tuningResults = [];
 for (let index = 0; index < grid.length; index++) {
   const overrides = grid[index];
-  const evaluated = evaluate(tuningSeeds, overrides);
+  const isDefaultConfiguration = parameterNames.every(name => overrides[name] === defaults[name]);
+  // The default was already measured as tuningBaseline; reuse it rather than
+  // running the identical 160-case matrix a second time.
+  const evaluated = isDefaultConfiguration ? tuningBaseline : evaluate(tuningSeeds, overrides);
   tuningResults.push({
     id: index,
     overrides,
@@ -169,6 +172,11 @@ const report = {
   noProductionChanges: true,
   seedSets: { tuning: tuningSeeds, validation: validationSeeds },
   matrix: { environments, scenarios, difficulties, seconds, casesPerConfiguration: casesFor(tuningSeeds).length },
+  simulationCounts: {
+    tuning: grid.length * casesFor(tuningSeeds).length,
+    validation: casesFor(validationSeeds).length * 2,
+    total: grid.length * casesFor(tuningSeeds).length + casesFor(validationSeeds).length * 2
+  },
   grid: { scaleFactors: scales, parameterNames, configurationCount: grid.length },
   selection: 'highest mean tuning fitness; validation seeds were not used for configuration selection',
   baselineFitnessDefinition: 'same fitness v2 used by clone-seeded neuroevolution',
