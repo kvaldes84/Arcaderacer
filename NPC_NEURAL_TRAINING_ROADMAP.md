@@ -1,53 +1,75 @@
 # NPC Neural-Policy Research Roadmap
 
-**Status:** Stage 2 complete. Research-only; production NPC behavior remains unchanged.
+**Status:** Clone-seeded neuroevolution prototype implemented on an isolated research branch. No production merge, deployment, or player-facing activation is authorized.
 
 ## Objective
-Determine whether a compact learned tactical policy can improve opponent anticipation and lane-choice consistency while preserving the deterministic production safety layer. No neural model is assumed to be better until paired measurements establish an improvement.
 
-## Stage gates
+Determine whether a learned tactical policy can improve NPC driving over the deterministic production planner. No algorithm is assumed to be better until complete closed-loop training and paired held-out simulation measurements establish an improvement.
+
+## Completed foundations
 
 ### Stage 1 — Headless baseline
-**Status: complete.** The Node adapter reuses the production Cup RaceSim, Physics, NPC drivers/planner, traffic and collision handling, with deterministic RoadPatternEngine road samples. It records baseline metrics without changing decisions. Known limitation: it does not reproduce Endless-specific lifecycle orchestration.
+**Complete.** The Node adapter reuses production Cup RaceSim, Physics, NPC drivers/planner, traffic and collision handling, with deterministic RoadPatternEngine road samples. It records baseline metrics without changing decisions. It does not reproduce Endless-specific lifecycle orchestration.
 
 ### Stage 2 — Controlled scenario fixtures
-**Status: complete.**
-- [x] Deterministic planner-level fixtures for abrupt traffic lane changes.
-- [x] Side-by-side opponent and closing traffic.
-- [x] Player lateral feints.
-- [x] Passing corridor opening and full blockage.
-- [x] Curved-road line bounds and speed-differential passing intent.
-- [x] Execute all five fixtures in CI; tune incorrect expectations and confirm deterministic outcomes.
-- [ ] Add full RaceSim scenario injection only where decision-level fixtures reveal gaps that cannot be tested at planner level.
-- [x] Record fixture scope and limitations; planner-level outcomes are not full-physics collision metrics.
-
-These fixtures exercise the production NpcPlanner with explicit snapshots. They are not full physics simulations and cannot establish collision-rate or gameplay-quality improvements by themselves.
+**Complete.** Deterministic planner-level fixtures cover abrupt traffic lane changes, side-by-side opponents and closing traffic, player lateral feints, passing corridors opening/closing, and curved-road line bounds. These fixtures test planner decisions, not full-physics collision outcomes.
 
 ### Stage 3 — Observation and action contract
-**Status: complete.** A versioned fixed-order numeric observation schema and separate tactical action label are implemented and tested. Inputs include normalized ego state, personality, road-relative geometry, nearby traffic/racers, relative motion, and existing pass commitments. Outputs are maneuver class plus a preferred legal corridor center; they are not steering, throttle, or brake commands. No planner labels leak into observation inputs. See `NPC_NEURAL_OBSERVATION_ACTION_CONTRACT.md`.
+**Complete.** Versioned fixed-order observation schema v1 uses 186 numeric features. The learned policy provides maneuver logits and a bounded preferred corridor fraction. It cannot command raw steering, throttle, braking, speed, collision response, or physics. The deterministic planner's safety layer remains authoritative.
 
 ### Stage 4 — Expert-data collection
-**Status: baseline collection complete; data-quality expansion in progress.** A deterministic collector wraps production Cup `NpcPlanner.plan` calls and records versioned observations with separate expert labels. Dataset v3 produced 68,244 decisions across 100 episodes, five seeds, all five environments, and four scenario families. All six personalities are represented. The first audit found a 1.55% bounded-target label rate overall and 4.34% in dense traffic; those cases are tagged for handling during training. Dataset v4 now contains 323,786 decisions across 480 episodes, eight seeds, all three difficulties, five environments, and four scenario families. The raw planner target is preserved separately for diagnostics. A seed-grouped split assigns four seeds to training and two each to validation and test; all six personalities and all maneuver classes are represented in every split. The streaming validator is being added to enforce these conditions before the dataset is accepted. Next: pass final CI and inspect validator output, then freeze the training dataset. Split by episode seed and scenario family, never random adjacent frames.
+**Complete for the v4 baseline.** 323,786 expert decisions across 480 episodes, eight seeds, five environments, three difficulty levels, four scenario families, and six personalities. Seed-grouped train/validation/test splits prevent adjacent-frame leakage.
 
-### Stage 5 — Offline training experiments
-**Status: complete.** The selected single-thread v1 CPU model achieved 76.29% held-out maneuver accuracy, 0.708 macro-F1, and 0.187 corridor-target MAE versus 0.542 for a constant-mean baseline. Defend recall remained weak at 33.04%, falling to 12.69% in player-feint scenarios. A temporal-feature v2 trial modestly improved defend recall but reduced overall accuracy, worsened corridor MAE, and produced different checkpoint hashes across repeat runs using the same dataset. V2 was rejected. V1 is retained for corridor-preference evaluation only; the maneuver-classification head will not control gameplay. See `NPC_NEURAL_TRAINING_STAGE_5.md` for the full results and reproducibility details.
+### Stage 5 — Behavior-cloned driving policy
+**Complete.** The v1 CPU MLP was trained reproducibly from expert planner decisions. It achieved 76.29% held-out maneuver accuracy, 0.708 macro-F1, and 0.187 corridor-target MAE. The weak defend recall means its maneuver head is not suitable as an authority. The corridor head is retained only as a research starting point.
 
-### Stage 6 — Paired evaluation and robustness
-**Status: candidate rejected; final diagnostic review in progress.** Portable JavaScript inference matches PyTorch golden outputs, and shadow-mode metrics plus determinism snapshots match the normal headless baseline exactly. Twelve unseen-seed paired runs showed high variance and no reliable benefit; one seed regressed sharply despite the local safety filter. The v1 corridor candidate is not accepted and will not proceed to browser feasibility or gameplay integration. The deterministic planner remains the production controller. See `NPC_NEURAL_TRAINING_STAGE_6.md`.
+### Stage 6 — Initial learned-policy evaluation
+**Complete; direct candidate rejected.** PyTorch/JavaScript inference parity and non-invasive shadow parity passed. Twelve unseen-seed paired runs found high variance and no statistically persuasive benefit; one seed regressed sharply. The v1 clone is not approved for gameplay. This rejection does not prevent using its weights as an initialization for neuroevolution.
 
-### Stage 7 — Learn traffic intent, not planner imitation
-Redesign the learning objective around a more useful task: predict nearby traffic's future lateral intent from current and recent motion signals (stay, move left, move right, with an optional bounded lateral-displacement estimate). Generate labels from observed future actor trajectories in deterministic headless scenarios. Split datasets by seed and scenario to prevent leakage. Evaluate prediction quality by horizon and scenario, especially abrupt lane changes, side-by-side traffic, and player lateral feints. The model remains a non-authoritative advisory signal; NpcPlanner continues to make every driving and safety decision. Do not train or integrate until label quality and held-out prediction performance pass.
+## Active research
 
-### Stage 8 — Offline decision-value evaluation
-Measure whether intent predictions improve planner decisions in paired simulations on unseen seeds. Use identical baseline/candidate runs, preserve all production safety checks, and report per-seed distributions and confidence intervals. Reject the model if it causes unstable braking, traffic contacts, barriers, or progress regressions. Cup-only findings do not establish Endless behavior; build separate Endless coverage before considering cross-mode use.
+### Stage 7 — Clone-seeded neuroevolution
+**Prototype implemented; real training run and audit pending.**
 
-### Stage 9 — Browser feasibility and optional gated integration
-Only after repeatable offline gains, benchmark an appropriate browser runtime and model format on supported devices. Begin with non-authoritative shadow mode, then consider a separate integration gate. Check frame-time, memory, compatibility, and deterministic fallback. Keep collision prediction, emergency braking, and legal road bounds authoritative; add a kill switch. Protect Cup/Endless behavior with explicit tests; Bump & Jump remains excluded unless separately approved.
+The existing validated v1 driving clone is the generation-zero starting point. The evolutionary loop must be closed and evidence-backed:
+
+1. Load the actual v1 exported network artifact and validate model ID, feature count, schema, tensor set, and finite weights.
+2. Create a population containing the unchanged clone and mutated copies of its actual weight tensors.
+3. Run every candidate through the production headless Cup RaceSim. NpcPlanner, production physics, RoadPatternEngine, traffic and collision handling execute normally.
+4. Candidate output may only rank an explicitly safe corridor already evaluated by the production planner. The deterministic safety layer is never bypassed.
+5. Calculate fitness only from measured simulation results: distance, surviving NPC count, traffic collisions, traffic contacts, barrier impacts, off-road rate, and braking rate.
+6. Rank candidates by fitness, retain elites, select parents by tournament, and mutate actual neural weights to produce the next generation.
+7. Record each generation's population size, fitness distribution, parent lineage, changed parameter counts, weight hashes, simulation-run count, actual neural decision count, and applied candidate-offset count.
+8. Save the best evolved model and a complete report. Reload the saved model and rerun held-out scenarios to verify persistence and repeatability.
+
+The research workflow downloads the previously validated Stage 6 clone artifact. The seed model is not replaced by a randomly initialized network. The training and validation seed sets are disjoint. The first configuration is deliberately modest (six generations, population eight, four training seeds, four held-out validation seeds) so the complete loop can be exercised and audited before increasing compute.
+
+**Acceptance requirements:**
+- The unchanged clone is evaluated in the real simulation.
+- Every population member receives measured simulation fitness; no synthetic fitness is used by the training workflow.
+- Every generation has actual selection and weight mutation, with parent IDs and parameter/hash evidence.
+- Candidate neural decisions are observed in the running simulation, and applied safe-corridor changes are counted.
+- The best checkpoint reloads and produces repeatable inference outputs.
+- Held-out paired results are reported against the unchanged clone and deterministic planner.
+- Any safety regression, unstable seed sensitivity, or lack of meaningful held-out benefit rejects the evolved candidate.
+
+The first prototype is not a production controller and cannot authorize production integration. A positive training score alone is not acceptance.
+
+### Stage 8 — Learn traffic intent, not planner imitation
+A separate research track predicts nearby traffic's future lateral intent from current and recent motion signals. Generate labels from observed future actor trajectories in deterministic headless scenarios. Split by seed and scenario to prevent leakage. Evaluate by horizon and scenario, especially abrupt lane changes, side-by-side traffic, and player feints. Keep this track separate from tactical driving-policy evolution until each is independently evaluated.
+
+### Stage 9 — Offline decision-value and robustness evaluation
+Compare accepted research candidates against the production planner on a larger, untouched set of seeds, all five environments, difficulty levels, and controlled traffic scenarios. Report per-seed distributions and confidence intervals. Cup-only findings do not establish Endless behavior; add separate Endless coverage before considering cross-mode use. Reject candidates with safety regressions or brittle scenario sensitivity.
+
+### Stage 10 — Browser feasibility and optional gated integration
+Only after repeatable offline gains, benchmark an appropriate browser runtime and model format on supported devices. Any future integration requires explicit user authorization and live player testing. Keep collision prediction, emergency braking, and legal road bounds authoritative; add a kill switch and deterministic fallback. Bump & Jump remains excluded unless separately approved.
 
 ## Non-negotiable safeguards
-- No production gameplay or deployment changes during research stages.
-- No model controls raw steering, throttle, or collision resolution.
-- No claims of improvement from training loss alone.
+
+- Research stays on isolated branches and research-only workflow artifacts.
+- No neural-NPC research change may be merged into production, deployed, or enabled for players without the user's explicit permission.
+- No model controls raw steering, throttle, braking, or collision resolution.
+- No claims of improvement from training loss or generation fitness alone.
 - Paired comparisons use identical scenario definitions, seeds, duration, and difficulty.
 - A failed model is a valid result; retain the current deterministic AI.
-- User live testing is required before any player-facing integration.
+- AI simulation is not a substitute for required live player testing.
