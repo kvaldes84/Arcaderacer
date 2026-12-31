@@ -21,7 +21,7 @@ The implementation lives in `training/npc-headless/neuroevolution.js` and uses t
 
 ## First research configuration
 
-The first workflow uses six generations, population eight, four training seeds, and four disjoint validation seeds. Each candidate is evaluated across all configured training seeds. The original clone and the evolved best are both evaluated on held-out seeds, alongside the deterministic planner baseline.
+The evolutionary search mutates the shared backbone and corridor-preference output head only. The maneuver-classification head is frozen because the research candidate path does not consume that output; mutating parameters that cannot affect measured driving would waste the search budget. The first workflow uses six generations, population eight, four training seeds, and four disjoint validation seeds. Each candidate is evaluated across all configured training seeds. The original clone and the evolved best are both evaluated on held-out seeds, alongside the deterministic planner baseline.
 
 The workflow is deliberately manual/research-scoped and uploads only research artifacts. It does not invoke any production deployment workflow.
 
