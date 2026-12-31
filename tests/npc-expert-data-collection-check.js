@@ -28,7 +28,7 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
   assert.ok(first.summary.clampedTargetRate >= 0 && first.summary.clampedTargetRate <= 1);
   assert.deepEqual(second, first, scenarioFamily + ' collection must be deterministic');
   assert.ok(first.samples.every(record =>
-    record.datasetVersion === 2 &&
+    record.datasetVersion === 3 &&
     record.observationSchemaVersion === 1 &&
     record.actionSchemaVersion === 2 &&
     record.episode.scenarioFamily === scenarioFamily &&
