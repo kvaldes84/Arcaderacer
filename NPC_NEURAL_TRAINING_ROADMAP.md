@@ -24,10 +24,10 @@ Determine whether a compact learned tactical policy can improve opponent anticip
 These fixtures exercise the production NpcPlanner with explicit snapshots. They are not full physics simulations and cannot establish collision-rate or gameplay-quality improvements by themselves.
 
 ### Stage 3 — Observation and action contract
-Freeze a compact, versioned observation schema only after Stage 2 passes. Include normalized relative position/speed, predicted traffic motion, available corridor geometry, road curvature, rival positions/intent, and the current planner's safety assessment. Define a small tactical action set (e.g. candidate corridor preference / pass intent), not direct steering or throttle.
+**Status: complete.** A versioned fixed-order numeric observation schema and separate tactical action label are implemented and tested. Inputs include normalized ego state, personality, road-relative geometry, nearby traffic/racers, relative motion, and existing pass commitments. Outputs are maneuver class plus a preferred legal corridor center; they are not steering, throttle, or brake commands. No planner labels leak into observation inputs. See `NPC_NEURAL_OBSERVATION_ACTION_CONTRACT.md`.
 
 ### Stage 4 — Expert-data collection
-Collect deterministic state/action pairs from the existing production planner across scenario families, seeds, difficulty profiles, bends, traffic density, and vehicle dimensions. Validate coverage, class balance, and leakage. Split by scenario/seed families, not random adjacent frames.
+**Status: implementation in progress.** A deterministic collector now wraps the production Cup `NpcPlanner.plan` calls and records versioned observations with separate expert labels. It supports baseline traffic, scripted player feints, controlled traffic lane changes, and dense traffic across seeds, difficulties, and environments. Next: pass deterministic tests and CI, then run a small collection to measure actual sample coverage and maneuver balance before scaling. Split by episode seed and scenario family, never random adjacent frames.
 
 ### Stage 5 — Offline training experiments
 Start with a small imitation-learning model in a reproducible, no-cost environment. Pin dependencies and seeds; record training configuration, dataset version, validation metrics, model size, and inference cost. Compare against a simple non-neural baseline as well as the production planner. No online self-play or reward-driven RL until supervised evaluation is trustworthy.
