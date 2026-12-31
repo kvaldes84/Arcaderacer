@@ -5,7 +5,7 @@ import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
 
-export const NPC_EXPERT_DATASET_VERSION = 2;
+export const NPC_EXPERT_DATASET_VERSION = 3;
 export const NPC_SCENARIO_FAMILIES = Object.freeze([
   'baseline', 'player-feint', 'traffic-lane-change', 'dense-traffic'
 ]);
