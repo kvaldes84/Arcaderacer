@@ -243,7 +243,7 @@ function evaluatePlannerBaseline(seeds, options) {
 }
 
 function meanMetric(runs, key) {
-  return runs.reduce((sum, run) => sum + run.metrics[key], 0) / Math.max(1, runs.length);
+  return runs.reduce((sum, run) => sum + (run.metrics[key] ?? 0), 0) / Math.max(1, runs.length);
 }
 
 function pairedBootstrap(candidateRuns, baselineRuns, metricKey, seed = 91021, samples = 5000) {
