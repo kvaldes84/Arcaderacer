@@ -1,6 +1,6 @@
 # NPC Neural-Policy Research Roadmap
 
-**Status:** Stage 2 in progress. Research-only; production NPC behavior remains unchanged.
+**Status:** Stage 2 fixture implementation complete; CI validation pending. Research-only; production NPC behavior remains unchanged.
 
 ## Objective
 Determine whether a compact learned tactical policy can improve opponent anticipation and lane-choice consistency while preserving the deterministic production safety layer. No neural model is assumed to be better until paired measurements establish an improvement.
@@ -11,7 +11,7 @@ Determine whether a compact learned tactical policy can improve opponent anticip
 **Status: complete.** The Node adapter reuses the production Cup RaceSim, Physics, NPC drivers/planner, traffic and collision handling, with deterministic RoadPatternEngine road samples. It records baseline metrics without changing decisions. Known limitation: it does not reproduce Endless-specific lifecycle orchestration.
 
 ### Stage 2 — Controlled scenario fixtures
-**Status: implementation in progress.**
+**Status: fixture implementation complete; CI validation pending.**
 - [x] Deterministic planner-level fixtures for abrupt traffic lane changes.
 - [x] Side-by-side opponent and closing traffic.
 - [x] Player lateral feints.
