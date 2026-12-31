@@ -20,7 +20,10 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 
 | Seed allocation | Purpose | Status |
 |---|---|---|
-| `6401–6430` | Proposed final common-controller holdout, 30 independent seed clusters | **Reserved; no overlap found** in the audited NPC expert-data, Stage 6, Stage 7, neuroevolution, and planner workflow configurations/artifacts. Do not run until the full common-comparison manifest is frozen. |\n| `8001–8004` | Gated trajectory residual model v2: early-stopping validation | Reserved for workflow `npc-traffic-trajectory-residual-v2`; fresh-seed validation only |\n| `8005–8008` | Gated trajectory residual model v2: movement-gate calibration | Reserved for workflow `npc-traffic-trajectory-residual-v2`; fresh-seed calibration only |\n| `8009–8016` | Gated trajectory residual model v2: untouched final test | Reserved for workflow `npc-traffic-trajectory-residual-v2`; do not use until model/checkpoint and calibration are frozen |
+| `6401–6430` | Proposed final common-controller holdout, 30 independent seed clusters | **Reserved; no overlap found** in the audited NPC expert-data, Stage 6, Stage 7, neuroevolution, and planner workflow configurations/artifacts. Do not run until the full common-comparison manifest is frozen. | 
+| `8001–8004` | Gated trajectory residual model v2: early-stopping validation | Run `52987753013`; consumed, model rejected | 
+| `8005–8008` | Gated trajectory residual model v2: movement-gate calibration | Run `52987753013`; consumed, model rejected | 
+| `8009–8016` | Gated trajectory residual model v2: final test | Run `52987753013`; consumed, model rejected |
 
 ## Rules
 
@@ -38,6 +41,6 @@ The corrected planner sweep (run `52946363640`) selected `racingLinePenalty=0.22
 
 The corrected neuroevolution run `52947038302` and independent repeat `52963006151` both completed, but neither passed the fitness-improvement or safety non-inferiority gates against both the planner and clone. The repeat used training seeds `7001–7004`, validation seeds `7101–7110`, and evolution RNG `864210`; evolved mean fitness was `-107.308138` versus `-90.851689` for the default planner and `-107.554641` for the clone. The paired 95% fitness interval was `[-51.817020, 11.131261]` versus the planner and `[-3.211894, 3.846026]` versus the clone. Its safe-corridor application rate was `4.3197%`. The checkpoint is rejected.
 
-Stage 8 v1 used the existing Stage 7 train/validation/test partitions for one exploratory residual-model evaluation; all Stage 7 seeds remain consumed. Its overall prediction error regressed at all three horizons. The gated v2 experiment uses Stage 7 train+validation data only for fitting, plus fresh seeds `8001–8004` for early stopping, `8005–8008` for gate calibration, and `8009–8016` for the untouched test. The reserved `6401–6430` common-controller holdout remains untouched.
+Stage 8 v1 used the existing Stage 7 train/validation/test partitions for one exploratory residual-model evaluation; all Stage 7 seeds remain consumed. Its overall prediction error regressed at all three horizons. Gated v2 used Stage 7 train+validation data for fitting, fresh seeds `8001–8004` for early stopping, `8005–8008` for gate calibration, and `8009–8016` for final test. All these seeds are now consumed. V2 failed to improve MAE at any horizon and was rejected. The reserved `6401–6430` common-controller holdout remains untouched.
 
 All entries in this registry are research-only. Nothing here authorizes production planner changes, neural NPC activation, merging to `main`, or deployment.
