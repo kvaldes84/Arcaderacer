@@ -1,0 +1,39 @@
+# NPC Research Seed Registry
+
+This registry is the source of truth for simulation-seed allocation across ArcadeRacer NPC research. A seed used for training, tuning, validation, exploratory comparison, or final evaluation must never later be described as an untouched holdout.
+
+## Recorded experiment allocations
+
+| Seed allocation | Purpose | Evidence / workflow | Status |
+|---|---|---|---|
+| `101,202,303,404,505,606,707,808` | Expert-data collection; subsets also used for Stage 6 parity, shadow, and paired checks | `npc-expert-data.yml`, Stage 6 shadow workflow | Consumed; never use as final holdout |
+| `2101,2202,2303,2404,2505,2606,2707,2808,2909,3010,3111,3212` | Stage 7 traffic-intent dataset collection | `npc-traffic-intent-stage7.yml` | Consumed; never use as final holdout |
+| `5001,5002,5003,5004` | Clone-seeded neuroevolution training; some early runs used subsets | Neuroevolution runs including 52909156331 and earlier successful runs | Consumed; never use as final holdout |
+| `6001,6002,6003,6004,6005,6006,6007,6008` | Clone-seeded neuroevolution validation; early runs used subsets | Neuroevolution runs including 52909156331 and corrected run 52947038302 | Consumed; never use as final holdout |
+| `6101,6102,6103,6104,6105,6106,6107,6108` | Deterministic planner parameter tuning | Planner sweep run 52946363640 | Consumed; never use as final holdout |
+| `6201,6202,6203,6204,6205,6206,6207,6208` | Deterministic planner validation | Planner sweep run 52946363640 | Consumed; never use as final holdout |
+| `6301–6330` | Initial common-controller comparison | Comparison run 52947517665 | **Retired from holdout use.** The run completed all comparison simulations, but used stale controller artifacts; its results are invalid. Seed exposure still disqualifies this set from a future untouched holdout. |
+
+## Reserved allocation
+
+| Seed allocation | Purpose | Status |
+|---|---|---|
+| `6401–6430` | Proposed final common-controller holdout, 30 independent seed clusters | Reserved only. Do not run until the historical-use audit and frozen experiment manifest are complete. |
+
+## Rules
+
+1. Allocate disjoint simulation-seed sets for training, tuning, validation, exploratory comparison, and final holdout.
+2. Record exact seed values, purpose, workflow/run ID, and status before launching an experiment.
+3. Once a seed is used in any controller comparison, it is no longer eligible as an untouched holdout, even if the compared artifact or workflow is later judged invalid.
+4. Final holdout seeds are read-only: do not tune, select, train, or adjust the experiment from their results.
+5. If a seed set is exposed or contaminated, retire it and reserve a fresh set. Never silently relabel it.
+6. Evolution RNG seeds (for example, `864209`) are recorded separately from simulation seeds.
+7. Before releasing a reserved holdout, audit all prior workflow configurations and result artifacts for overlap, then freeze controller/checkpoint hashes, planner parameters, simulation version, scenarios, fitness definition, and acceptance rules.
+
+## Current evidence boundary
+
+The corrected planner sweep (run `52946363640`) selected `racingLinePenalty=0.22`, `minTtc=0.8`, `passLookahead=49.3` on tuning data, but its validation comparison did not pass the fitness-improvement or safety non-inferiority gates. The default planner remains the reference; the selected override is not approved.
+
+The corrected clone-seeded neuroevolution run `52947038302` was still running at the time this registry was written. Its results must be reviewed before a common-controller comparison is launched.
+
+All entries in this registry are research-only. Nothing here authorizes production planner changes, neural NPC activation, merging to `main`, or deployment.
