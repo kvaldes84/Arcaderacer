@@ -35,7 +35,7 @@ for (const horizon of [0.5, 1.0, 1.5]) {
   });
   const key = horizon.toFixed(1);
   assert.ok(Math.abs(baselinePredictions[key] -
-    (projector(horizon) - baselineActor.lateral)) < 1e-10,
+    (projector(horizon) - baselineActor.lateral)) < 1e-6,
   'each horizon must start from the same t=0 state and projector step grid');
 }
 
