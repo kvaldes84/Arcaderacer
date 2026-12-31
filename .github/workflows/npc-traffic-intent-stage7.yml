@@ -1,0 +1,51 @@
+name: NPC traffic intent dataset research
+
+on:
+  push:
+    branches: [research/npc-neural-stage7-traffic-intent]
+    paths:
+      - 'training/npc-intent/**'
+      - 'training/npc-headless/scenario-runtime.js'
+      - 'tests/npc-traffic-intent-collection-check.js'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install JavaScript dependencies
+        run: npm install
+      - name: Run full game and research regression suite
+        run: npm test
+      - name: Collect exploratory traffic intent dataset
+        run: >-
+          node training/npc-intent/collect.js
+          --seeds=101,202
+          --seconds=10
+          --difficulties=NORMAL
+          --environments=0,2
+          --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic
+          --sampleInterval=0.2
+          --output=artifacts/npc-traffic-intent-v1-exploratory.jsonl
+      - name: Validate dataset schema and label distribution
+        run: >-
+          node training/npc-intent/validate.js
+          --input=artifacts/npc-traffic-intent-v1-exploratory.jsonl
+          --output=artifacts/npc-traffic-intent-v1-validation.json
+      - name: Upload exploratory dataset and validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-traffic-intent-stage7-exploratory
+          path: artifacts/*
+          if-no-files-found: ignore
+          retention-days: 90
