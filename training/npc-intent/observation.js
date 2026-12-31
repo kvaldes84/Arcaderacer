@@ -7,13 +7,23 @@ import {
 } from '../npc-headless/observation.js';
 import { CONFIG } from '../../src/config.js';
 
-export const NPC_TRAFFIC_INTENT_DATASET_VERSION = 1;
-export const NPC_TRAFFIC_INTENT_SCHEMA_VERSION = 1;
+export const NPC_TRAFFIC_INTENT_DATASET_VERSION = 2;
+export const NPC_TRAFFIC_INTENT_SCHEMA_VERSION = 2;
+export const NPC_TRAFFIC_INTENT_EXTRA_EGO_FEATURES = Object.freeze([
+  'driverPlanTimerFraction',
+  'driverUrgentReplanTimerFraction',
+  'driverReactionGainFraction',
+  'driverRiskFraction'
+]);
+export const NPC_TRAFFIC_INTENT_EGO_FEATURES = Object.freeze([
+  ...NPC_EGO_FEATURES,
+  ...NPC_TRAFFIC_INTENT_EXTRA_EGO_FEATURES
+]);
 export const NPC_TRAFFIC_INTENT_HORIZONS = Object.freeze([0.5, 1.0, 1.5]);
 export const NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD = 1.0;
 export const NPC_TRAFFIC_INTENT_CLASSES = Object.freeze(['stay', 'left', 'right']);
 export const NPC_TRAFFIC_INTENT_INPUT_FEATURES =
-  NPC_EGO_FEATURES.length + NPC_MAX_OBSTACLES * NPC_OBSTACLE_FEATURES.length;
+  NPC_TRAFFIC_INTENT_EGO_FEATURES.length + NPC_MAX_OBSTACLES * NPC_OBSTACLE_FEATURES.length;
 
 const finite = (value, name) => {
   if (!Number.isFinite(value)) throw new TypeError(name + ' must be finite');
@@ -44,10 +54,19 @@ export function createTrafficIntentObservation({ traffic, trafficPool, racers, c
     racers,
     curvature
   });
+  const driverProfile = traffic.driver.profile || traffic.aiProfile || {};
+  const planPeriod = 1 / CONFIG.NPC.replanHz;
+  const urgentInterval = CONFIG.NPC.urgentReplanInterval ?? 0.06;
+  const extraFeatures = [
+    clamp(finite(traffic.driver.planTimer, 'driver.planTimer') / planPeriod, -1, 1),
+    clamp(finite(traffic.driver.urgentReplanTimer ?? 0, 'driver.urgentReplanTimer') / urgentInterval, 0, 1),
+    clamp(finite(driverProfile.reactionGain ?? 0.22, 'driver.reactionGain') / 0.3, 0, 1),
+    clamp(finite(driverProfile.risk ?? traffic.aiProfile?.risk ?? 0.4, 'driver.risk'), 0, 1)
+  ];
   return {
     schemaVersion: NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
     baseObservationSchemaVersion: NPC_OBSERVATION_SCHEMA_VERSION,
-    egoFeatures: base.egoFeatures,
+    egoFeatures: [...base.egoFeatures, ...extraFeatures],
     obstacleFeatures: base.obstacleFeatures
   };
 }
