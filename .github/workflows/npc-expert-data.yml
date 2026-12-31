@@ -23,11 +23,11 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Collect multi-seed expert-data baseline
-        run: node training/npc-headless/collect-expert.js --seeds=101,202,303,404,505 --seconds=15 --difficulties=NORMAL --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-baseline-v2.jsonl
+        run: node training/npc-headless/collect-expert.js --seeds=101,202,303,404,505 --seconds=15 --difficulties=NORMAL --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-baseline-v3.jsonl
       - name: Upload expert-data baseline
         uses: actions/upload-artifact@v4
         with:
-          name: npc-expert-baseline-v2
+          name: npc-expert-baseline-v3
           path: artifacts/npc-expert-baseline-v2.jsonl
           if-no-files-found: error
           retention-days: 14
