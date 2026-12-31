@@ -9,4 +9,9 @@ assert.ok(first.metrics.brakeSampleRate >= 0 && first.metrics.brakeSampleRate <=
 assert.ok(first.metrics.offroadSampleRate >= 0 && first.metrics.offroadSampleRate <= 1);
 assert.equal(first.seed, 481516);
 assert.ok(first.simulatedSeconds > 0);
+const scenarioA = runNpcHeadlessScenario({ seed: 481516, seconds: 4, environmentIndex: 3, scenarioFamily: 'traffic-lane-change' });
+const scenarioB = runNpcHeadlessScenario({ seed: 481516, seconds: 4, environmentIndex: 3, scenarioFamily: 'traffic-lane-change' });
+assert.deepEqual(scenarioB, scenarioA, 'environment-specific controlled traffic scenarios must remain deterministic');
+assert.equal(scenarioA.environmentIndex, 3);
+assert.equal(scenarioA.scenarioFamily, 'traffic-lane-change');
 console.log('NPC headless baseline checks passed.');
