@@ -7,6 +7,7 @@ on:
       - 'training/npc-intent/**'
       - 'training/npc-headless/scenario-runtime.js'
       - 'tests/npc-traffic-intent-collection-check.js'
+      - 'tests/npc-traffic-intent-split-check.js'
       - 'package.json'
   workflow_dispatch:
 
@@ -26,7 +27,7 @@ jobs:
         run: npm install
       - name: Run full game and research regression suite
         run: npm test
-      - name: Collect exploratory traffic intent dataset
+      - name: Collect full traffic intent dataset
         run: >-
           node training/npc-intent/collect.js
           --seeds=2101,2202,2303,2404,2505,2606,2707,2808,2909,3010,3111,3212
@@ -46,7 +47,7 @@ jobs:
           node training/npc-intent/split.js
           --input=artifacts/npc-traffic-intent-v3-full.jsonl
           --outputDir=artifacts/splits
-      - name: Upload exploratory dataset and validation report
+      - name: Upload full dataset, seed splits, and validation reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
