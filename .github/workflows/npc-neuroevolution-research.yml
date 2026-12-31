@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
       - name: Install project dependencies
-        run: npm ci
+        run: npm install
       - name: Download the validated v1 driving-clone artifact
         uses: actions/download-artifact@v4
         with:
