@@ -35,12 +35,12 @@ jobs:
           --environments=0,2
           --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic
           --sampleInterval=0.2
-          --output=artifacts/npc-traffic-intent-v2-exploratory.jsonl
+          --output=artifacts/npc-traffic-intent-v3-exploratory.jsonl
       - name: Validate dataset schema and label distribution
         run: >-
           node training/npc-intent/validate.js
-          --input=artifacts/npc-traffic-intent-v2-exploratory.jsonl
-          --output=artifacts/npc-traffic-intent-v2-validation.json
+          --input=artifacts/npc-traffic-intent-v3-exploratory.jsonl
+          --output=artifacts/npc-traffic-intent-v3-validation.json
       - name: Upload exploratory dataset and validation report
         if: always()
         uses: actions/upload-artifact@v4
