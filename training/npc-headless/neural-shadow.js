@@ -85,7 +85,6 @@ export function runNpcNeuralScenario({
       else if (!diagnostics?.safeCandidates?.length) neural.skippedNoSafeAlternative++;
       else {
         neural.eligibleDecisions++;
-        neural.decisionsWithSafeAlternatives++;
         const modelTargetOffset = prediction.preferredOffsetFraction * result.usableHalfWidth;
         const selected = chooseComparableSafeCandidate(
           diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss
@@ -93,12 +92,15 @@ export function runNpcNeuralScenario({
         if (!selected) {
           neural.skippedNoSafeAlternative++;
         } else {
+          neural.decisionsWithSafeAlternatives++;
           const selectedDelta = selected.targetOffset - result.targetOffset;
           neural.sumAbsModelTargetDelta += Math.abs(modelTargetOffset - result.targetOffset);
           neural.sumAbsSelectedTargetDelta += Math.abs(selectedDelta);
           neural.maxAbsSelectedTargetDelta = Math.max(neural.maxAbsSelectedTargetDelta, Math.abs(selectedDelta));
           neural.candidateCostDeltaSum += selected.cost - diagnostics.selectedCost;
-          neural.minTtcLossSum += diagnostics.selectedMinTtc - selected.minTtc;
+          if (Number.isFinite(diagnostics.selectedMinTtc) && Number.isFinite(selected.minTtc)) {
+            neural.minTtcLossSum += diagnostics.selectedMinTtc - selected.minTtc;
+          }
           if (mode === 'candidate' && Math.abs(selectedDelta) > 0.01) {
             neural.candidateOffsetsApplied++;
             const { diagnostics: ignored, ...gameResult } = result;
@@ -160,14 +162,14 @@ export function runNpcNeuralScenario({
     },
     neural: {
       ...neural,
-      meanAbsModelTargetDelta: neural.eligibleDecisions
-        ? Number((neural.sumAbsModelTargetDelta / neural.eligibleDecisions).toFixed(5)) : 0,
-      meanAbsSelectedTargetDelta: neural.eligibleDecisions
-        ? Number((neural.sumAbsSelectedTargetDelta / neural.eligibleDecisions).toFixed(5)) : 0,
-      meanCandidateCostDelta: neural.eligibleDecisions
-        ? Number((neural.candidateCostDeltaSum / neural.eligibleDecisions).toFixed(5)) : 0,
-      meanMinTtcLoss: neural.eligibleDecisions
-        ? Number((neural.minTtcLossSum / neural.eligibleDecisions).toFixed(5)) : 0
+      meanAbsModelTargetDelta: neural.decisionsWithSafeAlternatives
+        ? Number((neural.sumAbsModelTargetDelta / neural.decisionsWithSafeAlternatives).toFixed(5)) : 0,
+      meanAbsSelectedTargetDelta: neural.decisionsWithSafeAlternatives
+        ? Number((neural.sumAbsSelectedTargetDelta / neural.decisionsWithSafeAlternatives).toFixed(5)) : 0,
+      meanCandidateCostDelta: neural.decisionsWithSafeAlternatives
+        ? Number((neural.candidateCostDeltaSum / neural.decisionsWithSafeAlternatives).toFixed(5)) : 0,
+      meanMinTtcLoss: neural.decisionsWithSafeAlternatives
+        ? Number((neural.minTtcLossSum / neural.decisionsWithSafeAlternatives).toFixed(5)) : 0
     },
     determinismSnapshot: sim.determinismSnapshot()
   };
