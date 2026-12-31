@@ -58,6 +58,32 @@ The planner's legal-range fallback label was clamped in 1,061 samples (1.55% ove
 
 This is a successful pipeline baseline, not yet a final training dataset. It covers only NORMAL difficulty and five seeds. Before training, expand difficulty and seed coverage, validate held-out episode splits, and inspect the clamped examples and scenario-specific maneuver balance.
 
+## Dataset v4 audit
+
+The expanded collection generated 323,786 decisions across 480 episodes: eight seeds, all three difficulties, all five environments, and all four scenario families.
+
+| Expert maneuver | Samples | Share |
+|---|---:|---:|
+| Follow | 188,024 | 58.07% |
+| Pass | 48,817 | 15.08% |
+| Defend | 65,708 | 20.29% |
+| Yield | 21,237 | 6.56% |
+
+All six personalities are represented. Counts: cautious 60,717; balanced 60,345; aggressive 50,521; defensive 41,197; technical 51,056; opportunistic 59,950.
+
+The raw expert target fraction ranged from -1.1824 to 1.1876. 5,170 labels (1.60%) were bounded to [-1, 1]. Most were very small overshoots: 457 exceeded 1.001 in absolute value, 212 exceeded 1.01, and 77 exceeded 1.05. The full raw value is preserved in `expertDiagnostics`, separate from model inputs and the bounded action.
+
+### Grouped data splits
+
+Splits are assigned by seed, so no episode or adjacent frame from a seed can cross between train, validation, and test:
+- Train: seeds 101, 202, 303, 606.
+- Validation: seeds 505, 808.
+- Test: seeds 404, 707.
+
+Each split contains all six personalities, all four maneuver labels, all three difficulties, all five environments, and all four scenario families. The streaming validator enforces these coverage and integrity checks before the dataset artifact is accepted.
+
+During training, use all valid examples for maneuver classification, but mask corridor-target regression loss for records where `targetWasClamped` is true. This prevents the model from learning an expert fallback target that had to be forced back into legal bounds.
+
 ## Limitations
 - This first collector uses Cup RaceSim and its current configured traffic/racer population. Endless-specific traffic lifecycle is not represented.
 - Controlled player feints are scripted inputs used to diversify observations; they do not replace user testing.
