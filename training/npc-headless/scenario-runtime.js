@@ -13,26 +13,35 @@ export function configureNpcScenario(sim, scenarioFamily) {
   const player = sim.getPlayer();
   const lanes = CONFIG.TRAFFIC.LANES;
   if (scenarioFamily === 'traffic-lane-change') {
-    const traffic = sim.traffic[0];
-    if (!traffic) return;
-    const startLane = lanes[1];
-    const targetLane = lanes[2];
-    traffic.z = player.distance + 40;
-    traffic.prevZ = traffic.z;
-    traffic.distance = traffic.z;
-    traffic.lane = startLane;
-    traffic.prevLane = startLane;
-    traffic.lateral = startLane;
-    traffic.physics.lateral = startLane;
-    traffic.speed = Math.min(traffic.speed, 36);
-    traffic.cruiseSpeed = traffic.speed;
-    traffic.physics.speed = traffic.speed;
-    traffic.driver.targetOffset = targetLane;
-    traffic.driver.passTargetId = null;
-    traffic.driver.passOffset = null;
-    // Hold this deterministic lane-change command long enough for nearby
-    // racing NPCs to observe the moving obstacle before civilian replanning.
-    traffic.driver.planTimer = 0.8;
+    const laneChanges = [
+      { startLane: lanes[0], targetLane: lanes[1], speed: 32 },
+      { startLane: lanes[1], targetLane: lanes[2], speed: 35 },
+      { startLane: lanes[2], targetLane: lanes[1], speed: 38 },
+      { startLane: lanes[3], targetLane: lanes[2], speed: 34 }
+    ];
+    laneChanges.forEach((change, index) => {
+      const traffic = sim.traffic[index];
+      if (!traffic) return;
+      traffic.z = player.distance + 40 + index * 34;
+      traffic.prevZ = traffic.z;
+      traffic.distance = traffic.z;
+      traffic.lane = change.startLane;
+      traffic.prevLane = change.startLane;
+      traffic.lateral = change.startLane;
+      traffic.physics.lateral = change.startLane;
+      traffic.speed = Math.min(traffic.speed, change.speed);
+      traffic.cruiseSpeed = traffic.speed;
+      traffic.physics.speed = traffic.speed;
+      traffic.driver.targetOffset = change.targetLane;
+      traffic.driver.passTargetId = null;
+      traffic.driver.passOffset = null;
+      traffic.driver.brake = false;
+      traffic.driver.brakeAmount = 0;
+      traffic.driver.urgentReplanTimer = 0;
+      // Hold four deterministic lane changes long enough for all three
+      // prediction horizons to observe actual lateral movement.
+      traffic.driver.planTimer = 2.2;
+    });
     return;
   }
 
