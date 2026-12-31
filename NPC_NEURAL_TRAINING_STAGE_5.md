@@ -25,16 +25,18 @@ A compact CPU-friendly multi-task MLP:
 
 ## V1 baseline results
 
-The validated CPU run trained on 323,786 decisions. On held-out seeds:
-- Maneuver accuracy: 76.23%; macro-F1: 0.719.
+The validated single-thread CPU run trained on 323,786 decisions. Two independent runs using the same dataset and seed produced identical model-checkpoint SHA-256 hashes. On held-out seeds:
+- Maneuver accuracy: 76.29%; macro-F1: 0.708.
 - Majority-class accuracy baseline: 55.00%.
-- Corridor-target MAE: 0.190 versus 0.542 for a constant-mean baseline.
-- Per-class recall: follow 84.63%, pass 92.26%, defend 40.24%, yield 76.72%.
-- Model: 32,901 parameters, 137 KB checkpoint, 0.085 ms p95 single-sample CPU latency.
+- Corridor-target MAE: 0.187 versus 0.542 for a constant-mean baseline.
+- Defend recall: 33.04%; player-feint defend recall: 12.69%.
+- Model: 32,901 parameters, 137,623-byte checkpoint. Measured p95 single-sample CPU latency varied from 0.051 to 0.089 ms across the two runner executions.
+- Dataset SHA-256: `a66308b50e24bf7ba053912a7a380cd110eb0257d07221b488a970f426e75a3e`.
+- Identical checkpoint SHA-256 across repeated runs: `4fd8d5ba900d4a4646bead4f8ce4c2cf9b867dac485d511ee2524dd06621d68a`.
 
-The weakness is defend classification, particularly player-feint scenarios where defend recall was 19.67%. Dense-traffic defend recall was 64.21%; performance was comparatively stable across environments. These are imitation metrics, not evidence of improved driving.
+The weakness is defend classification, particularly player-feint scenarios. The corridor regression head is substantially better than the constant-mean baseline at reproducing expert corridor targets. These are imitation metrics, not evidence of improved driving.
 
-A separate temporal-feature v2 experiment added per-actor steering and lateral-velocity deltas. It performed worse than v1: 74.56% accuracy, 0.696 macro-F1, 0.196 corridor MAE, and 14.02% defend recall in player-feint scenarios. V2 is rejected and its code remains isolated on the research branch; it is not part of this baseline release.
+A separate temporal-feature v2 trial added per-actor steering and lateral-velocity deltas. Its first run achieved 74.56% accuracy, 0.696 macro-F1, 0.196 corridor MAE, and 14.02% player-feint defend recall. Because that trial used a different CPU thread configuration, it is not a fully controlled comparison with the single-thread v1 baseline. V2 remains isolated and is not included in this release pending a same-settings comparison.
 
 ## Selected use for Stage 6
 
