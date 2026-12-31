@@ -33,7 +33,7 @@ def sha256_file(file_path):
 def write_json(file_path, payload):
     with open(file_path, 'w', encoding='utf-8') as handle:
         json.dump(payload, handle, indent=2, allow_nan=False)
-        handle.write('\\n')
+        handle.write('\n')
 
 
 class TacticalPolicy(nn.Module):
@@ -413,12 +413,8 @@ def run_training(args):
         'trainingHistory': history,
         'trainingSeconds': round(time.perf_counter() - start_time, 3)
     }
-    with open(output_dir / 'metrics.json', 'w', encoding='utf-8') as handle:
-        json.dump(metrics, handle, indent=2, allow_nan=False)
-        handle.write('\n')
-    with open(output_dir / 'model_metadata.json', 'w', encoding='utf-8') as handle:
-        json.dump(metadata, handle, indent=2, allow_nan=False)
-        handle.write('\n')
+    write_json(output_dir / 'metrics.json', metrics)
+    write_json(output_dir / 'model_metadata.json', metadata)
     print(json.dumps(metrics, indent=2, allow_nan=False))
     return metrics
 
