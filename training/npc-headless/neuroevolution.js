@@ -200,6 +200,8 @@ function evaluatePayload(payload, seeds, options) {
       seed, environmentIndex, scenarioFamily, difficulty,
       fitness: Number(flattenFitness(result).toFixed(6)),
       activeNpcCount: result.activeNpcCount,
+      metrics: result.metrics,activeNpcRatio: result.activeNpcRatio,
+      metrics: result.metrics,activeNpcRatio: result.activeNpcRatio,
       metrics: result.metrics,
       neural: result.neural,
       simulatedSeconds: result.simulatedSeconds
@@ -239,6 +241,40 @@ function evaluatePlannerBaseline(seeds, options) {
 
 function meanMetric(runs, key) {
   return runs.reduce((sum, run) => sum + run.metrics[key], 0) / Math.max(1, runs.length);
+}
+
+function pairedBootstrap(candidateRuns, baselineRuns, metricKey, seed = 91021, samples = 5000) {
+  const baselineByKey = new Map(baselineRuns.map(run => [
+    `${run.seed}|${run.environmentIndex}|${run.scenarioFamily}|${run.difficulty}`, run
+  ]));
+  const bySeed = new Map();
+  for (const candidate of candidateRuns) {
+    const baseline = baselineByKey.get(`${candidate.seed}|${candidate.environmentIndex}|${candidate.scenarioFamily}|${candidate.difficulty}`);
+    if (!baseline) continue;
+    const delta = metricKey === 'fitness'
+      ? candidate.fitness - baseline.fitness
+      : (metricKey === 'activeNpcRatio' ? candidate.activeNpcRatio - baseline.activeNpcRatio
+        : (candidate.metrics[metricKey] ?? 0) - (baseline.metrics[metricKey] ?? 0));
+    if (!bySeed.has(candidate.seed)) bySeed.set(candidate.seed, []);
+    bySeed.get(candidate.seed).push(delta);
+  }
+  const clusters = [...bySeed.values()].map(values => values.reduce((sum, value) => sum + value, 0) / values.length);
+  if (!clusters.length) return { mean: 0, lower95: 0, upper95: 0, seedClusters: 0 };
+  const mean = clusters.reduce((sum, value) => sum + value, 0) / clusters.length;
+  const random = seededRandom(seed);
+  const estimates = [];
+  for (let i = 0; i < samples; i++) {
+    let total = 0;
+    for (let j = 0; j < clusters.length; j++) total += clusters[Math.floor(random() * clusters.length)];
+    estimates.push(total / clusters.length);
+  }
+  estimates.sort((a, b) => a - b);
+  return {
+    mean: Number(mean.toFixed(6)),
+    lower95: Number(estimates[Math.floor(samples * 0.025)].toFixed(6)),
+    upper95: Number(estimates[Math.floor(samples * 0.975)].toFixed(6)),
+    seedClusters: clusters.length
+  };
 }
 
 export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePayload, evaluateBaseline = evaluatePlannerBaseline } = {}) {
@@ -326,6 +362,31 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     barrierImpacts: Number((meanMetric(evolved.runs, 'barrierImpacts') - meanMetric(planner.runs, 'barrierImpacts')).toFixed(6)),
     offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(planner.runs, 'offroadSampleRate')).toFixed(6))
   };
+  const safetyDeltasVsClone = {
+    trafficCollisions: Number((meanMetric(evolved.runs, 'trafficCollisions') - meanMetric(clone.runs, 'trafficCollisions')).toFixed(6)),
+    trafficVehicleContacts: Number((meanMetric(evolved.runs, 'trafficVehicleContacts') - meanMetric(clone.runs, 'trafficVehicleContacts')).toFixed(6)),
+    barrierImpacts: Number((meanMetric(evolved.runs, 'barrierImpacts') - meanMetric(clone.runs, 'barrierImpacts')).toFixed(6)),
+    offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(clone.runs, 'offroadSampleRate')).toFixed(6))
+  };
+  const pairedStatistics = {
+    fitnessVsPlanner: pairedBootstrap(evolved.runs, planner.runs, 'fitness'),
+    fitnessVsClone: pairedBootstrap(evolved.runs, clone.runs, 'fitness'),
+    safetyVsPlanner: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, planner.runs, key)])),
+    safetyVsClone: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, clone.runs, key)]))
+  };
+  const safetyUpperBounds = [...Object.values(pairedStatistics.safetyVsPlanner), ...Object.values(pairedStatistics.safetyVsClone)];
+  const fitnessEvidence = pairedStatistics.fitnessVsPlanner.lower95 > 0 && pairedStatistics.fitnessVsClone.lower95 > 0;
+  const safetyEvidence = safetyUpperBounds.every(item => item.upper95 <= 0);
+  const validationGate = {
+    scope: 'final acceptance only; never used for evolutionary selection',
+    passed: fitnessEvidence && safetyEvidence,
+    fitnessImprovementSupportedVsBothBaselines: fitnessEvidence,
+    safetyNonInferioritySupportedVsBothBaselines: safetyEvidence,
+    method: 'paired percentile bootstrap over seed clusters (5,000 resamples); each seed cluster averages all environment/scenario cases for that seed',
+    requiredFitnessLower95: '> 0 against both planner and clone',
+    requiredSafetyUpper95: '<= 0 for collisions, contacts, barrier impacts, offroad rate, and stopped rate against both baselines'
+  };
+
   const cloneByCase = new Map(clone.runs.map(run => [`${run.seed}|${run.environmentIndex}|${run.scenarioFamily}|${run.difficulty}`, run]));
   const perCaseComparisons = planner.runs.map(plannerRun => {
     const evolvedRun = evolved.runs.find(run => run.seed === plannerRun.seed && run.environmentIndex === plannerRun.environmentIndex && run.scenarioFamily === plannerRun.scenarioFamily && run.difficulty === plannerRun.difficulty);
@@ -397,7 +458,10 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         runs: globalBest.evaluation.runs
       },
       heldOutValidation: {
-        plannerFitness: planner.fitness,
+        plannerFitness: planner.fitness,pairedStatistics,
+        validationGate,
+        safetyDeltasVsClone,
+        
         plannerMeanFitness: planner.meanFitness ?? planner.fitness,
         plannerFitnessSpread: { standardDeviation: planner.standardDeviation, p10: planner.p10Fitness, median: planner.medianFitness, p90: planner.p90Fitness },
         plannerMetricSpread: metricSpread(planner.runs),
