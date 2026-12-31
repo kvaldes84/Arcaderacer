@@ -14,11 +14,12 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
   configureNpcScenario(sim, scenarioFamily);
-  const m = { npcSamples: 0, brakeSamples: 0, offroadSamples: 0, barrierImpacts: 0, trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0, speedSum: 0, speedMin: Infinity, speedMax: -Infinity };
+  const m = { npcSamples: 0, activeNpcSamples: 0, brakeSamples: 0, offroadSamples: 0, stoppedSamples: 0, barrierImpacts: 0, trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0, npcDistanceById: new Map(), speedSum: 0, speedMin: Infinity, speedMax: -Infinity };
   sim.events.on('trafficCollision', event => { const racer = sim.racers.find(item => item.id === event.racerId); if (racer && !racer.isPlayer) m.trafficCollisions++; });
   sim.events.on('trafficVehicleContact', () => { m.trafficVehicleContacts++; });
   const drivers = sim.racers.filter(racer => !racer.isPlayer);
   const barrierSerials = new Map(drivers.map(racer => [racer.id, racer.physics.barrierImpactSerial]));
+  for (const racer of drivers) m.npcDistanceById.set(racer.id, 0);
   for (const racer of drivers) {
     const originalUpdate = racer.driver.update.bind(racer.driver);
     racer.driver.update = (...args) => {
@@ -41,23 +42,32 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
       if (current > previous) m.barrierImpacts += current - previous;
       barrierSerials.set(racer.id, current);
       if (!racer.alive) continue;
-      m.npcDistance += racer.physics.speed * dt;
+      const travelled = racer.physics.speed * dt;
+      m.npcDistance += travelled;
+      m.npcDistanceById.set(racer.id, (m.npcDistanceById.get(racer.id) ?? 0) + travelled);
+      m.activeNpcSamples++;
       m.speedSum += racer.physics.speed;
+      if (racer.physics.speed <= 1.5) m.stoppedSamples++;
       m.speedMin = Math.min(m.speedMin, racer.physics.speed);
       m.speedMax = Math.max(m.speedMax, racer.physics.speed);
       if (racer.physics.result.offroad) m.offroadSamples++;
     }
   }
-  const distanceKm = m.npcDistance / 1000;
+  const totalNpcDistanceKm = m.npcDistance / 1000;
+  const distanceKm = drivers.length ? [...m.npcDistanceById.values()].reduce((sum, value) => sum + value, 0) / drivers.length / 1000 : 0;
+  const activeNpcCount = drivers.filter(racer => racer.alive).length;
+  const activeNpcRatio = drivers.length ? activeNpcCount / drivers.length : 0;
   return {
     seed, difficulty, environmentIndex, scenarioFamily, requestedSeconds: seconds, simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
-    finishedEarly: sim.finished, activeNpcCount: drivers.filter(racer => racer.alive).length,
-    metrics: { npcSamples: m.npcSamples, brakeSampleRate: m.npcSamples ? Number((m.brakeSamples / m.npcSamples).toFixed(6)) : 0,
-      offroadSampleRate: m.npcSamples ? Number((m.offroadSamples / m.npcSamples).toFixed(6)) : 0,
+    finishedEarly: sim.finished, activeNpcCount, totalNpcCount: drivers.length, activeNpcRatio: Number(activeNpcRatio.toFixed(6)),
+    metrics: { npcSamples: m.npcSamples, activeNpcSamples: m.activeNpcSamples,
+      brakeSampleRate: m.npcSamples ? Number((m.brakeSamples / m.npcSamples).toFixed(6)) : 0,
+      offroadSampleRate: m.activeNpcSamples ? Number((m.offroadSamples / m.activeNpcSamples).toFixed(6)) : 0,
+      stoppedSampleRate: m.activeNpcSamples ? Number((m.stoppedSamples / m.activeNpcSamples).toFixed(6)) : 0,
       barrierImpacts: m.barrierImpacts, trafficCollisions: m.trafficCollisions, trafficVehicleContacts: m.trafficVehicleContacts,
-      distanceKm: Number(distanceKm.toFixed(4)), meanSpeed: m.npcSamples ? Number((m.speedSum / m.npcSamples).toFixed(4)) : 0,
+      distanceKm: Number(distanceKm.toFixed(4)), totalNpcDistanceKm: Number(totalNpcDistanceKm.toFixed(4)), meanSpeed: m.activeNpcSamples ? Number((m.speedSum / m.activeNpcSamples).toFixed(4)) : 0,
       minSpeed: Number.isFinite(m.speedMin) ? Number(m.speedMin.toFixed(4)) : 0, maxSpeed: Number.isFinite(m.speedMax) ? Number(m.speedMax.toFixed(4)) : 0,
-      trafficCollisionsPer1000NpcKm: distanceKm > 0 ? Number((m.trafficCollisions / distanceKm).toFixed(4)) : 0 },
+      trafficCollisionsPer1000NpcKm: totalNpcDistanceKm > 0 ? Number((m.trafficCollisions / totalNpcDistanceKm * 1000).toFixed(4)) : 0 },
     determinismSnapshot: sim.determinismSnapshot()
   };
 }
