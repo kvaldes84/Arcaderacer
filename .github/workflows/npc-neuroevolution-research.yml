@@ -64,22 +64,24 @@ jobs:
             --generations=10 \
             --population=50 \
             --seconds=20 \
-            --seeds=8201,8202,8203,8204 \
-            --validation-seeds=8301,8302,8303,8304,8305,8306,8307,8308,8309,8310 \
+            --seeds=8401,8402,8403,8404 \
+            --validation-seeds=8501,8502,8503,8504,8505,8506,8507,8508,8509,8510 \
             --environments=0,1,2,3 \
             --scenarios=baseline,traffic-lane-change,dense-traffic \
             --difficulties=NORMAL \
             --validation-environments=0,1,2,3,4 \
             --validation-scenarios=baseline,traffic-lane-change,dense-traffic,player-feint \
-            --mutation-sigma=0.04 \
-            --mutation-sigma-end=0.01 \
-            --mutation-rate=0.25 \
+            --mutation-sigma=0.02 \
+            --mutation-sigma-end=0.005 \
+            --mutation-rate=0.10 \
             --elite-count=2 \
-            --seed=864303
+            --risk-weight=0.5 \
+            --risk-quantile=0.2 \
+            --seed=864304
       - name: Publish independent repeat research checkpoint and evidence
         uses: actions/upload-artifact@v4
         with:
-          name: npc-planner-anchored-evolution-864303-results
+          name: npc-planner-anchored-evolution-risk-aware-864304-results
           path: artifacts/npc-neuroevolution/
           if-no-files-found: error
           retention-days: 90
