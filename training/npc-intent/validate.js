@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
+import { CONFIG } from '../../src/config.js';
 import {
   flattenTrafficIntentObservation,
   NPC_TRAFFIC_INTENT_CLASSES,
@@ -9,6 +11,7 @@ import {
   NPC_TRAFFIC_INTENT_INPUT_FEATURES,
   NPC_TRAFFIC_INTENT_SCHEMA_VERSION
 } from './observation.js';
+import { NPC_SCENARIO_FAMILIES } from '../npc-headless/scenario-runtime.js';
 
 function parseArgs(argv) {
   const args = {};
@@ -29,9 +32,9 @@ export async function validateTrafficIntentDataset(inputPath) {
     environment: {},
     seed: {}
   };
-  const absoluteDelta = Object.fromEntries(
-    NPC_TRAFFIC_INTENT_HORIZONS.map(value => [value.toFixed(1), []])
-  );
+  const deltaStats = Object.fromEntries(NPC_TRAFFIC_INTENT_HORIZONS.map(value => [
+    value.toFixed(1), { count: 0, sum: 0, max: 0, histogram: new Array(221).fill(0) }
+  ]));
   let lineNumber = 0;
   let sampleCount = 0;
   let minSeed = Infinity;
@@ -53,11 +56,15 @@ export async function validateTrafficIntentDataset(inputPath) {
         record.inputFeatureCount !== NPC_TRAFFIC_INTENT_INPUT_FEATURES) {
       throw new Error('Dataset or schema version mismatch at line ' + lineNumber);
     }
-    if (!record.episode || !Number.isInteger(record.episode.seed) || record.episode.seed < 0 ||
-        !Number.isInteger(record.episode.environmentIndex) ||
-        !['EASY', 'NORMAL', 'HARD'].includes(record.episode.difficulty) ||
-        typeof record.episode.scenarioFamily !== 'string' ||
-        !Number.isInteger(record.episode.subjectIndex) || record.episode.subjectIndex < 0) {
+    const episode = record.episode;
+    if (!episode || !Number.isInteger(episode.seed) || episode.seed < 0 ||
+        !Number.isInteger(episode.step) || episode.step < 0 ||
+        !Number.isInteger(episode.environmentIndex) || episode.environmentIndex < 0 ||
+        episode.environmentIndex >= CONFIG.ENVIRONMENTS.length ||
+        !['EASY', 'NORMAL', 'HARD'].includes(episode.difficulty) ||
+        !NPC_SCENARIO_FAMILIES.includes(episode.scenarioFamily) ||
+        !Number.isInteger(episode.subjectIndex) || episode.subjectIndex < 0 ||
+        episode.subjectIndex >= CONFIG.TRAFFIC.COUNT) {
       throw new Error('Invalid episode metadata at line ' + lineNumber);
     }
     try {
@@ -78,7 +85,12 @@ export async function validateTrafficIntentDataset(inputPath) {
           !Number.isFinite(item.deltaLateralFraction)) {
         throw new Error('Invalid future-motion label at line ' + lineNumber + ' horizon ' + key);
       }
-      absoluteDelta[key].push(Math.abs(item.deltaLateral));
+      const absolute = Math.abs(item.deltaLateral);
+      const stats = deltaStats[key];
+      stats.count++;
+      stats.sum += absolute;
+      stats.max = Math.max(stats.max, absolute);
+      stats.histogram[Math.min(stats.histogram.length - 1, Math.floor(absolute / 0.05))]++;
     }
     const primary = labels.horizons['1.0'].deltaLateral;
     const expectedIntent = Math.abs(primary) < NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD
@@ -88,28 +100,33 @@ export async function validateTrafficIntentDataset(inputPath) {
     }
 
     counts.intent[labels.intent]++;
-    const scenario = record.episode.scenarioFamily;
-    const difficulty = record.episode.difficulty;
-    const environment = String(record.episode.environmentIndex);
-    const seed = String(record.episode.seed);
-    counts.scenario[scenario] = (counts.scenario[scenario] || 0) + 1;
-    counts.difficulty[difficulty] = (counts.difficulty[difficulty] || 0) + 1;
+    counts.scenario[episode.scenarioFamily] = (counts.scenario[episode.scenarioFamily] || 0) + 1;
+    counts.difficulty[episode.difficulty] = (counts.difficulty[episode.difficulty] || 0) + 1;
+    const environment = String(episode.environmentIndex);
+    const seed = String(episode.seed);
     counts.environment[environment] = (counts.environment[environment] || 0) + 1;
     counts.seed[seed] = (counts.seed[seed] || 0) + 1;
-    minSeed = Math.min(minSeed, record.episode.seed);
-    maxSeed = Math.max(maxSeed, record.episode.seed);
+    minSeed = Math.min(minSeed, episode.seed);
+    maxSeed = Math.max(maxSeed, episode.seed);
     sampleCount++;
   }
   if (!sampleCount) throw new Error('Traffic intent dataset is empty');
 
-  const distribution = values => {
-    const sorted = [...values].sort((a, b) => a - b);
-    const quantile = fraction => sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))];
+  const distribution = stats => {
+    const percentile = fraction => {
+      const target = Math.max(1, Math.ceil(fraction * stats.count));
+      let cumulative = 0;
+      for (let index = 0; index < stats.histogram.length; index++) {
+        cumulative += stats.histogram[index];
+        if (cumulative >= target) return Number((index * 0.05).toFixed(2));
+      }
+      return Number(stats.max.toFixed(5));
+    };
     return {
-      mean: Number((sorted.reduce((sum, value) => sum + value, 0) / sorted.length).toFixed(5)),
-      median: Number(quantile(0.5).toFixed(5)),
-      p95: Number(quantile(0.95).toFixed(5)),
-      max: Number(sorted[sorted.length - 1].toFixed(5))
+      mean: Number((stats.sum / stats.count).toFixed(5)),
+      medianApprox: percentile(0.5),
+      p95Approx: percentile(0.95),
+      max: Number(stats.max.toFixed(5))
     };
   };
   return {
@@ -122,17 +139,17 @@ export async function validateTrafficIntentDataset(inputPath) {
     seedRange: [minSeed, maxSeed],
     counts,
     absoluteLateralDisplacement: Object.fromEntries(
-      Object.entries(absoluteDelta).map(([key, values]) => [key, distribution(values)])
+      Object.entries(deltaStats).map(([key, stats]) => [key, distribution(stats)])
     )
   };
 }
 
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const args = parseArgs(process.argv.slice(2));
   const report = await validateTrafficIntentDataset(args.input);
   const output = JSON.stringify(report, null, 2) + '\n';
   if (args.output) {
-    fs.mkdirSync(new URL('.', 'file://' + path.resolve(args.output)).pathname, { recursive: true });
+    fs.mkdirSync(path.dirname(path.resolve(args.output)), { recursive: true });
     fs.writeFileSync(args.output, output, 'utf8');
   }
   process.stdout.write(output);
