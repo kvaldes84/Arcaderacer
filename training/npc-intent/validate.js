@@ -7,6 +7,7 @@ import {
   NPC_TRAFFIC_INTENT_CLASSES,
   NPC_TRAFFIC_INTENT_DATASET_VERSION,
   NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
+  NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
   NPC_TRAFFIC_INTENT_HORIZONS,
   NPC_TRAFFIC_INTENT_EGO_FEATURES,
   NPC_TRAFFIC_INTENT_INPUT_FEATURES,
@@ -32,7 +33,10 @@ export async function validateTrafficIntentDataset(inputPath) {
     scenario: {},
     difficulty: {},
     environment: {},
-    seed: {}
+    seed: {},
+    intentByScenario: {},
+    intentByDifficulty: {},
+    intentByEnvironment: {}
   };
   const deltaStats = Object.fromEntries(NPC_TRAFFIC_INTENT_HORIZONS.map(value => [
     value.toFixed(1), { count: 0, sum: 0, max: 0, histogram: new Array(221).fill(0) }
@@ -108,6 +112,13 @@ export async function validateTrafficIntentDataset(inputPath) {
     const seed = String(episode.seed);
     counts.environment[environment] = (counts.environment[environment] || 0) + 1;
     counts.seed[seed] = (counts.seed[seed] || 0) + 1;
+    const incrementIntent = (map, key) => {
+      if (!map[key]) map[key] = Object.fromEntries(NPC_TRAFFIC_INTENT_CLASSES.map(value => [value, 0]));
+      map[key][labels.intent]++;
+    };
+    incrementIntent(counts.intentByScenario, episode.scenarioFamily);
+    incrementIntent(counts.intentByDifficulty, episode.difficulty);
+    incrementIntent(counts.intentByEnvironment, environment);
     minSeed = Math.min(minSeed, episode.seed);
     maxSeed = Math.max(maxSeed, episode.seed);
     sampleCount++;
@@ -136,6 +147,7 @@ export async function validateTrafficIntentDataset(inputPath) {
     datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
     observationSchemaVersion: NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
     inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
+    directionThreshold: NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
     egoFeatureNames: [...NPC_TRAFFIC_INTENT_EGO_FEATURES],
     obstacleCapacity: NPC_MAX_OBSTACLES,
     obstacleFeatureNames: [...NPC_OBSTACLE_FEATURES],
