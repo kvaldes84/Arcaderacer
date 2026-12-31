@@ -64,7 +64,7 @@ class NeuralTrainingContractTests(unittest.TestCase):
             summary_path = Path(directory) / 'summary.json'
             dataset_path.write_text(json.dumps(record) + '\n', encoding='utf-8')
             summary_path.write_text(json.dumps(summary), encoding='utf-8')
-            features, classes, offsets, mask, splits, _, groups, buffers = load_dataset(dataset_path, summary_path)
+            features, classes, offsets, mask, splits, groups, _, buffers = load_dataset(dataset_path, summary_path)
             self.assertEqual(tuple(features.shape), (1, INPUT_FEATURES))
             self.assertEqual(int(classes[0]), 0)
             self.assertTrue(bool(mask[0]))
