@@ -24,7 +24,7 @@ on:
 
 concurrency:
   group: npc-planner-anchored-evolution-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   actions: write
