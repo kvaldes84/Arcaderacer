@@ -1,0 +1,112 @@
+name: NPC traffic trajectory residual v2 — movement gated (Research Only)
+
+on:
+  push:
+    branches: [research/npc-trajectory-residual-model]
+    paths:
+      - 'training/npc-intent/train_residual_gated.py'
+      - 'training/npc-intent/prepare_residual_v2.py'
+      - 'tests/test_npc_traffic_residual_gated.py'
+      - '.github/workflows/npc-traffic-trajectory-residual-v2.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: npc-traffic-trajectory-residual-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  train-and-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install JavaScript dependencies
+        run: npm install
+      - name: Run full repository regression suite
+        run: npm test
+      - name: Install Playwright dependency
+        run: npm install --no-save playwright
+      - name: Install Playwright headless Chromium shell
+        run: npx playwright install --with-deps --only-shell
+        env:
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: 120000
+      - name: Run real-browser Cup smoke test
+        run: npm run test:browser
+      - name: Install NumPy data dependency
+        run: python -m pip install --no-cache-dir numpy==1.26.4
+      - name: Install pinned CPU training dependencies
+        run: python -m pip install --no-cache-dir -r training/npc-neural/requirements.txt
+      - name: Run gated residual-model unit checks
+        run: python -m unittest discover -s tests -p 'test_npc_traffic_residual_gated.py' -v
+      - name: Download frozen Stage 7 training source
+        uses: actions/download-artifact@v4
+        with:
+          name: npc-traffic-intent-stage7-full
+          run-id: 52903381906
+          github-token: ${{ github.token }}
+          path: artifacts/stage7
+      - name: Collect fresh-seed trajectory dataset
+        run: >-
+          node training/npc-intent/collect.js
+          --seeds=8001,8002,8003,8004,8005,8006,8007,8008,8009,8010,8011,8012,8013,8014,8015,8016
+          --seconds=15
+          --difficulties=EASY,NORMAL,HARD
+          --environments=0,1,2,3,4
+          --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic
+          --sampleInterval=0.3
+          --output=artifacts/fresh-trajectory-data.jsonl
+      - name: Validate fresh-seed trajectory dataset
+        run: >-
+          node training/npc-intent/validate.js
+          --input=artifacts/fresh-trajectory-data.jsonl
+          --output=artifacts/fresh-trajectory-validation.json
+      - name: Prepare disjoint training, validation, calibration, and test splits
+        run: >-
+          python training/npc-intent/prepare_residual_v2.py
+          --prior-splits=artifacts/stage7/splits
+          --fresh-dataset=artifacts/fresh-trajectory-data.jsonl
+          --output-dir=artifacts/prepared
+      - name: Train gated residual model and evaluate untouched fresh-seed test
+        run: >-
+          python training/npc-intent/train_residual_gated.py
+          --dataset-dir=artifacts/prepared
+          --split-report=artifacts/prepared/split-report.json
+          --output-dir=artifacts/traffic-residual-v2
+          --seed=864302
+          --epochs=40
+          --batch-size=2048
+          --patience=7
+          --threads=2
+      - name: Publish model, report, and frozen data manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-traffic-trajectory-residual-v2-gated
+          path: |
+            artifacts/traffic-residual-v2/
+            artifacts/prepared/split-report.json
+            artifacts/fresh-trajectory-validation.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Preserve fresh dataset for reproducibility
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-traffic-trajectory-residual-v2-dataset
+          path: artifacts/fresh-trajectory-data.jsonl
+          if-no-files-found: ignore
+          retention-days: 90
