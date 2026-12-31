@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 7: Traffic Intent Prediction
 
-**Status:** Planned. This stage replaces the rejected planner-imitation candidate with a more direct prediction task. Research-only; no production gameplay decisions are changed.
+**Status:** In progress. The collector, validator, seed splitter, and shared deterministic baseline predictor are implemented; full dataset collection and regression checks are running. This stage replaces the rejected planner-imitation candidate with a more direct prediction task. Research-only; no production gameplay decisions are changed.
 
 ## Why the objective is changing
 
