@@ -1,6 +1,6 @@
 import { RaceSim } from '../../src/race/RaceSim.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
-import { CONFIG } from '../../src/config.js';
+import { CONFIG, vehicleHalfWidth } from '../../src/config.js';
 import { configureNpcScenario, npcScenarioPlayerControls, NPC_SCENARIO_FAMILIES } from './scenario-runtime.js';
 
 const DEFAULT_SECONDS = 30;
@@ -14,7 +14,7 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
   configureNpcScenario(sim, scenarioFamily);
-  const m = { npcSamples: 0, activeNpcSamples: 0, brakeSamples: 0, offroadSamples: 0, stoppedSamples: 0, barrierImpacts: 0, trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0, npcDistanceById: new Map(), speedSum: 0, speedMin: Infinity, speedMax: -Infinity };
+  const m = { npcSamples: 0, activeNpcSamples: 0, brakeSamples: 0, offroadSamples: 0, stoppedSamples: 0, barrierImpacts: 0, trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0, npcDistanceById: new Map(), speedSum: 0, speedMin: Infinity, speedMax: -Infinity, nearEdgeSamples: 0, spinSamples: 0, spinAbsSum: 0, lateralVelocityAbsSum: 0, minEdgeClearance: Infinity };
   sim.events.on('trafficCollision', event => { const racer = sim.racers.find(item => item.id === event.racerId); if (racer && !racer.isPlayer) m.trafficCollisions++; });
   sim.events.on('trafficVehicleContact', () => { m.trafficVehicleContacts++; });
   const drivers = sim.racers.filter(racer => !racer.isPlayer);
@@ -48,6 +48,13 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
       m.activeNpcSamples++;
       m.speedSum += racer.physics.speed;
       if (racer.physics.speed <= 1.5) m.stoppedSamples++;
+      const edgeClearance = CONFIG.ROAD.HALF_WIDTH - Math.abs(racer.lateral) - vehicleHalfWidth(racer);
+      m.minEdgeClearance = Math.min(m.minEdgeClearance, edgeClearance);
+      if (edgeClearance < 1) m.nearEdgeSamples++;
+      const spin = Math.abs(racer.physics.spin || 0);
+      if (spin > 0.5) m.spinSamples++;
+      m.spinAbsSum += spin;
+      m.lateralVelocityAbsSum += Math.abs(racer.physics.lateralVelocity || 0);
       m.speedMin = Math.min(m.speedMin, racer.physics.speed);
       m.speedMax = Math.max(m.speedMax, racer.physics.speed);
       if (racer.physics.result.offroad) m.offroadSamples++;
@@ -64,6 +71,11 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
       brakeSampleRate: m.npcSamples ? Number((m.brakeSamples / m.npcSamples).toFixed(6)) : 0,
       offroadSampleRate: m.activeNpcSamples ? Number((m.offroadSamples / m.activeNpcSamples).toFixed(6)) : 0,
       stoppedSampleRate: m.activeNpcSamples ? Number((m.stoppedSamples / m.activeNpcSamples).toFixed(6)) : 0,
+      nearEdgeSampleRate: m.activeNpcSamples ? Number((m.nearEdgeSamples / m.activeNpcSamples).toFixed(6)) : 0,
+      spinSampleRate: m.activeNpcSamples ? Number((m.spinSamples / m.activeNpcSamples).toFixed(6)) : 0,
+      meanAbsSpin: m.activeNpcSamples ? Number((m.spinAbsSum / m.activeNpcSamples).toFixed(6)) : 0,
+      meanAbsLateralVelocity: m.activeNpcSamples ? Number((m.lateralVelocityAbsSum / m.activeNpcSamples).toFixed(6)) : 0,
+      minEdgeClearance: Number.isFinite(m.minEdgeClearance) ? Number(m.minEdgeClearance.toFixed(4)) : 0,
       barrierImpacts: m.barrierImpacts, trafficCollisions: m.trafficCollisions, trafficVehicleContacts: m.trafficVehicleContacts,
       distanceKm: Number(distanceKm.toFixed(4)), totalNpcDistanceKm: Number(totalNpcDistanceKm.toFixed(4)), meanSpeed: m.activeNpcSamples ? Number((m.speedSum / m.activeNpcSamples).toFixed(4)) : 0,
       minSpeed: Number.isFinite(m.speedMin) ? Number(m.speedMin.toFixed(4)) : 0, maxSpeed: Number.isFinite(m.speedMax) ? Number(m.speedMax.toFixed(4)) : 0,
