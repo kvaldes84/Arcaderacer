@@ -18,11 +18,11 @@ const selected = chooseComparableSafeCandidate(diagnostics, 0.38, 0.05, 0, 0.5);
 assert.equal(selected.targetOffset, 0.25,
   'selector should choose the closest candidate that remains within every strict tolerance');
 
-assert.equal(chooseComparableSafeCandidate(diagnostics, 0.38, 0.01, 0, 0.5), null,
-  'selector should reject candidates that exceed the baseline cost tolerance');
+assert.equal(chooseComparableSafeCandidate(diagnostics, 0.38, 0.01, 0, 0.5).targetOffset, 0,
+  'selector should fall back to the baseline safe candidate when alternatives exceed cost tolerance');
 
-assert.equal(chooseComparableSafeCandidate(diagnostics, 0.4, 0.05, 0, 0.3), null,
-  'selector should reject candidates outside the maximum offset change');
+assert.equal(chooseComparableSafeCandidate(diagnostics, 0.4, 0.05, 0, 0.3).targetOffset, 0,
+  'selector should fall back to the baseline safe candidate when alternatives exceed offset tolerance');
 
 assert.equal(chooseComparableSafeCandidate({
   ...diagnostics,
