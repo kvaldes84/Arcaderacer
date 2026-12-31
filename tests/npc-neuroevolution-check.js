@@ -81,7 +81,7 @@ assert.ok(first.report.trainingHistory.every(generation => generation.mutationRa
   'generation reports must expose the actual per-parameter mutation rate');
 assert.ok(first.report.trainingHistory.every(generation => generation.mutationSigma > 0),
   'generation reports must expose the annealed mutation scale');
-assert.equal(first.report.validationGate.scope, 'final acceptance only; never used for evolutionary selection');
+assert.equal(first.report.heldOutValidation.validationGate.scope, 'final acceptance only; never used for evolutionary selection');
 assert.equal(first.report.heldOutValidation.pairedStatistics.fitnessVsPlanner.seedClusters, options.validationSeeds.length,
   'confidence intervals must resample independent seed clusters, not correlated environment/scenario rows');
 
