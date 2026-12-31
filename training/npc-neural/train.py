@@ -1,5 +1,6 @@
 import argparse
 import array
+import hashlib
 import json
 import math
 import platform
@@ -19,6 +20,20 @@ SCENARIO_NAMES = ('baseline', 'player-feint', 'traffic-lane-change', 'dense-traf
 DIFFICULTY_NAMES = ('EASY', 'NORMAL', 'HARD')
 PERSONALITY_NAMES = ('cautious', 'balanced', 'aggressive', 'defensive', 'technical', 'opportunistic')
 SPLIT_TO_INDEX = {'train': 0, 'validation': 1, 'test': 2}
+
+
+def sha256_file(file_path):
+    digest = hashlib.sha256()
+    with open(file_path, 'rb') as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def write_json(file_path, payload):
+    with open(file_path, 'w', encoding='utf-8') as handle:
+        json.dump(payload, handle, indent=2, allow_nan=False)
+        handle.write('\\n')
 
 
 class TacticalPolicy(nn.Module):
@@ -211,6 +226,8 @@ def run_training(args):
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
     start_time = time.perf_counter()
+    dataset_sha256 = sha256_file(args.dataset)
+    dataset_file_bytes = Path(args.dataset).stat().st_size
     features, maneuvers, offsets, regression_mask, split_ids, group_ids, summary, buffers = load_dataset(args.dataset, args.summary)
 
     train_indices = torch.where(split_ids == SPLIT_TO_INDEX['train'])[0]
@@ -335,6 +352,8 @@ def run_training(args):
     metadata = {
         'modelId': 'npc-tactical-policy-v2',
         'datasetVersion': summary['datasetVersion'],
+        'datasetSha256': dataset_sha256,
+        'datasetFileBytes': dataset_file_bytes,
         'observationSchemaVersion': summary['observationSchemaVersion'],
         'actionSchemaVersion': summary['actionSchemaVersion'],
         'inputFeatureCount': INPUT_FEATURES,
@@ -353,6 +372,8 @@ def run_training(args):
     metrics = {
         'modelId': metadata['modelId'],
         'datasetVersion': summary['datasetVersion'],
+        'datasetSha256': dataset_sha256,
+        'datasetFileBytes': dataset_file_bytes,
         'sampleCounts': {
             'train': len(train_indices),
             'validation': len(validation_indices),
@@ -392,12 +413,8 @@ def run_training(args):
         'trainingHistory': history,
         'trainingSeconds': round(time.perf_counter() - start_time, 3)
     }
-    with open(output_dir / 'metrics.json', 'w', encoding='utf-8') as handle:
-        json.dump(metrics, handle, indent=2, allow_nan=False)
-        handle.write('\\n')
-    with open(output_dir / 'model_metadata.json', 'w', encoding='utf-8') as handle:
-        json.dump(metadata, handle, indent=2, allow_nan=False)
-        handle.write('\\n')
+    write_json(output_dir / 'metrics.json', metrics)
+    write_json(output_dir / 'model_metadata.json', metadata)
     print(json.dumps(metrics, indent=2, allow_nan=False))
     return metrics
 
@@ -414,7 +431,7 @@ def parse_args():
     parser.add_argument('--learning-rate', type=float, default=0.001)
     parser.add_argument('--weight-decay', type=float, default=0.0001)
     parser.add_argument('--regression-weight', type=float, default=0.35)
-    parser.add_argument('--threads', type=int, default=4)
+    parser.add_argument('--threads', type=int, default=1)
     parser.add_argument('--seed', type=int, default=20261230)
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.patience < 1 or args.threads < 1:
