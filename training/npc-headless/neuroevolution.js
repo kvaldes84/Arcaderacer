@@ -268,7 +268,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       })),
       mutatedIndividuals: current.filter(item => item.mutation.count > 0).length,
       uniqueWeightHashes: new Set(current.map(item => payloadHash(item.payload))).size,
-      evaluatedSimulationRuns: current.length * options.trainSeeds.length,
+      evaluatedSimulationRuns: current.length * options.trainSeeds.length * options.environmentIndices.length * options.scenarioFamilies.length * options.difficulties.length,
       actualNeuralDecisions: current.reduce((sum, item) => sum + item.evaluation.runs.reduce((n, run) => n + run.neural.decisions, 0), 0),
       appliedCandidateOffsets: current.reduce((sum, item) => sum + item.evaluation.runs.reduce((n, run) => n + run.neural.candidateOffsetsApplied, 0), 0)
     });
