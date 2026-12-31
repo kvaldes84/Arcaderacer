@@ -55,6 +55,7 @@ export function createNpcNeuralPolicy(payload) {
   }
   return {
     modelId: payload.modelId,
+    outputSemantics: payload.neuroevolution?.outputSemantics ?? 'absolute-corridor-preference',
     inputFeatureCount: payload.architecture.inputFeatures,
     epsilon: payload.architecture.layerNormEpsilon,
     weights: payload.weights
