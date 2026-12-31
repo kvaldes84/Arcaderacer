@@ -41,6 +41,23 @@ The dedicated `.github/workflows/npc-expert-data.yml` workflow runs a multi-seed
 - Split by episode seed and scenario family, never by randomly splitting adjacent frames.
 - Keep a held-out test set untouched until model selection is complete.
 
+## First measured baseline (dataset v3)
+
+A 100-episode collection completed successfully in GitHub Actions: 5 seeds × 5 environments × 4 scenario families, 15 simulated seconds per episode, NORMAL difficulty only. It produced 68,244 expert decisions.
+
+| Expert maneuver | Samples | Share |
+|---|---:|---:|
+| Follow | 39,280 | 57.56% |
+| Pass | 10,067 | 14.75% |
+| Defend | 14,660 | 21.48% |
+| Yield | 4,237 | 6.21% |
+
+All six personalities were represented: cautious 10,056; balanced 10,194; aggressive 10,135; defensive 10,499; technical 13,825; opportunistic 13,535.
+
+The planner's legal-range fallback label was clamped in 1,061 samples (1.55% overall). Dense-traffic scenarios accounted for 742 of those cases (4.34% of that scenario family); the other families were below 1%. This is retained as a diagnostic flag and must be considered when fitting the corridor-target loss.
+
+This is a successful pipeline baseline, not yet a final training dataset. It covers only NORMAL difficulty and five seeds. Before training, expand difficulty and seed coverage, validate held-out episode splits, and inspect the clamped examples and scenario-specific maneuver balance.
+
 ## Limitations
 - This first collector uses Cup RaceSim and its current configured traffic/racer population. Endless-specific traffic lifecycle is not represented.
 - Controlled player feints are scripted inputs used to diversify observations; they do not replace user testing.
