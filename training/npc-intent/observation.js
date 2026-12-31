@@ -25,6 +25,8 @@ export const NPC_TRAFFIC_INTENT_CLASSES = Object.freeze(['stay', 'left', 'right'
 export const NPC_TRAFFIC_INTENT_INPUT_FEATURES =
   NPC_TRAFFIC_INTENT_EGO_FEATURES.length + NPC_MAX_OBSTACLES * NPC_OBSTACLE_FEATURES.length;
 
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
 const finite = (value, name) => {
   if (!Number.isFinite(value)) throw new TypeError(name + ' must be finite');
   return value;
