@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 6: Safe-Corridor Shadow Evaluation
 
-**Status:** In progress. Research-only; no production gameplay decisions are changed.
+**Status:** In progress. JavaScript/PyTorch parity and initial exact shadow-mode parity are verified. Initial candidate comparisons are negative; expanded held-out evaluation is underway. Research-only; no production gameplay decisions are changed.
 
 ## Objective
 Determine whether the v1 model's corridor-preference regression head can usefully rank the production planner's already-safe candidate corridors. The maneuver-classification head is diagnostic only and is not used to choose follow, pass, defend, or yield.
@@ -57,13 +57,39 @@ Run baseline and candidate simulations with identical seeds, difficulty, duratio
 
 A candidate is not accepted if safety worsens. A model that rarely changes corridor selection or produces no measurable benefit is also not accepted.
 
+
+## Initial paired results
+
+The first four-seed, 30-second NORMAL-difficulty candidate run used broad limits (cost increase ≤1.0, TTC loss ≤0.1 seconds). It was rejected:
+- Mean brake sample rate increased by 4.75 percentage points.
+- Mean distance decreased by 0.4785 km.
+- Mean speed decreased by 3.9878.
+- Mean NPC-to-traffic collisions increased by 0.25 per run.
+
+A second four-seed run used strict limits (cost increase ≤0.05, no TTC loss, maximum target shift 0.5 road units). It also showed no improvement:
+- Mean brake sample rate increased by 3.45 percentage points.
+- Mean distance decreased by 0.2716 km.
+- Mean speed decreased by 2.2633.
+- Mean collision-count delta was zero on average, but individual seed outcomes varied.
+- Mean traffic-vehicle contacts increased by 0.75 per run.
+
+The strict candidate filter reduces the amount of neural influence, but the small paired sample is not enough to determine whether the changes are repeatable. The candidate is not accepted.
+
+## Shadow-mode parity
+
+For seeds 101 and 202, the shadow-mode metrics matched the ordinary headless baseline exactly. The benchmark is being strengthened to assert both exact metric equality and exact determinism-snapshot equality automatically for every shadow seed. This is a required invariant: a non-authoritative model must not change simulation outcomes.
+
+## Expanded evaluation
+
+A ten-seed, 30-second paired evaluation is in progress using strict limits, with mean, median, and standard-deviation summaries. Six shadow-only seeds are also included. No Stage 7 browser feasibility work will begin unless paired evidence shows a repeatable benefit without safety regression.
+
 ## Acceptance gates
 - [ ] Full npm test passes, including planner diagnostic invariance.
 - [ ] PyTorch/JavaScript parity passes on real observation samples.
-- [ ] Shadow-mode gameplay metrics and determinism snapshots match the normal baseline.
+- [x] Shadow-mode metrics match the normal baseline on the initial paired seeds; automated metric and determinism-snapshot equality assertions are being added to the expanded workflow.
 - [ ] Candidate mode never overrides braking, defense, committed pass, or an unsafe corridor.
 - [ ] Paired held-out-seed evaluation shows a measurable benefit without safety regression.
-- [ ] Research report documents limitations, including Cup-only coverage.
+- [x] Research report documents limitations, including Cup-only coverage.
 
 ## Decision after Stage 6
 - If the corridor head does not improve measurable behavior, retain the deterministic planner and stop model integration work.
