@@ -1,10 +1,12 @@
 import unittest
 import sys
+import json
+import tempfile
 from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'training' / 'npc-neural'))
-from train import TacticalPolicy, compute_losses, classification_metrics, INPUT_FEATURES
+from train import TacticalPolicy, compute_losses, classification_metrics, load_dataset, INPUT_FEATURES
 
 
 class NeuralTrainingContractTests(unittest.TestCase):
@@ -27,6 +29,50 @@ class NeuralTrainingContractTests(unittest.TestCase):
         changed_masked_target = torch.tensor([0.20, -1.0])
         _, regression_b, _ = compute_losses(logits, predicted, maneuver_targets, changed_masked_target, mask)
         self.assertAlmostEqual(float(regression_a), float(regression_b), places=7)
+
+    def test_dataset_loader_preserves_seed_split_and_group_metadata(self):
+        ego = [0.0] * 18
+        ego[12] = 1.0
+        record = {
+            'datasetVersion': 4,
+            'observationSchemaVersion': 1,
+            'actionSchemaVersion': 2,
+            'episode': {
+                'seed': 101, 'difficulty': 'EASY', 'environmentIndex': 0,
+                'scenarioFamily': 'baseline', 'decisionIndex': 0,
+                'simulationTimeSeconds': 0.0, 'episodeKey': '101:EASY:0:baseline'
+            },
+            'observation': {
+                'schemaVersion': 1, 'egoFeatures': ego,
+                'obstacleFeatures': [[0.0] * 14 for _ in range(12)]
+            },
+            'action': {
+                'maneuver': 'follow', 'preferredTargetOffsetFraction': 0.0,
+                'targetWasClamped': False
+            },
+            'expertDiagnostics': {
+                'rawTargetOffsetFraction': 0.0, 'targetWasClamped': False
+            }
+        }
+        summary = {
+            'datasetVersion': 4, 'observationSchemaVersion': 1,
+            'actionSchemaVersion': 2, 'sampleCount': 1,
+            'seedSplits': {'101': 'train'}
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            dataset_path = Path(directory) / 'sample.jsonl'
+            summary_path = Path(directory) / 'summary.json'
+            dataset_path.write_text(json.dumps(record) + '\\n', encoding='utf-8')
+            summary_path.write_text(json.dumps(summary), encoding='utf-8')
+            features, classes, offsets, mask, splits, _, groups, buffers = load_dataset(dataset_path, summary_path)
+            self.assertEqual(tuple(features.shape), (1, INPUT_FEATURES))
+            self.assertEqual(int(classes[0]), 0)
+            self.assertTrue(bool(mask[0]))
+            self.assertEqual(int(splits[0]), 0)
+            self.assertEqual(int(groups['scenario'][0]), 0)
+            self.assertEqual(int(groups['difficulty'][0]), 0)
+            self.assertEqual(int(groups['environment'][0]), 0)
+            self.assertEqual(int(groups['personality'][0]), 0)
 
     def test_classification_metrics_cover_all_classes(self):
         targets = torch.tensor([0, 1, 2, 3, 0, 1, 2, 3])
