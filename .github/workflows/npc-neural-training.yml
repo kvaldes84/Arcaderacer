@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   train:
@@ -29,8 +30,21 @@ jobs:
           python-version: '3.12'
       - name: Install JavaScript dependencies
         run: npm install
-      - name: Generate reproducible expert dataset
-        run: node training/npc-headless/collect-expert.js --seeds=101,202,303,404,505,606,707,808 --seconds=15 --difficulties=EASY,NORMAL,HARD --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-baseline-v4.jsonl
+      - name: Download validated expert dataset
+        id: download_dataset
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: npc-expert-baseline-v4
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 52877547404
+          path: artifacts
+      - name: Regenerate dataset if the validated artifact has expired
+        if: steps.download_dataset.outcome != 'success'
+        run: |
+          rm -f artifacts/npc-expert-baseline-v4.jsonl artifacts/npc-expert-baseline-v4-summary.json
+          node training/npc-headless/collect-expert.js --seeds=101,202,303,404,505,606,707,808 --seconds=15 --difficulties=EASY,NORMAL,HARD --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-baseline-v4.jsonl
       - name: Validate expert dataset and grouped splits
         run: node training/npc-headless/validate-dataset.js artifacts/npc-expert-baseline-v4.jsonl --summary=artifacts/npc-expert-baseline-v4-summary.json
       - name: Install CPU-only PyTorch
