@@ -39,7 +39,8 @@ export function runNpcNeuralScenario({
   mode = 'shadow',
   maxCostDelta = 0.05,
   maxTtcLoss = 0,
-  maxOffsetDelta = 0.5
+  maxOffsetDelta = 0.5,
+  traceDecisions = false
 } = {}) {
   if (!policy) throw new TypeError('a loaded NPC neural policy is required');
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
@@ -53,6 +54,8 @@ export function runNpcNeuralScenario({
     trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0,
     speedSum: 0, speedMin: Infinity, speedMax: -Infinity
   };
+  const decisionTrace = traceDecisions ? [] : null;
+  let currentStep = 0;
   const neural = {
     decisions: 0, eligibleDecisions: 0, decisionsWithSafeAlternatives: 0,
     candidateOffsetsApplied: 0, skippedBraking: 0, skippedDefending: 0,
@@ -105,6 +108,23 @@ export function runNpcNeuralScenario({
           }
           if (mode === 'candidate' && Math.abs(selectedDelta) > 0.01) {
             neural.candidateOffsetsApplied++;
+            if (decisionTrace && decisionTrace.length < 2000) {
+              decisionTrace.push({
+                step: currentStep,
+                racerId: racer.id,
+                speed: Number(racer.physics.speed.toFixed(3)),
+                lateral: Number(racer.lateral.toFixed(3)),
+                curvature: Number((state.curvature || 0).toFixed(5)),
+                modelTargetOffset: Number(modelTargetOffset.toFixed(4)),
+                baselineTargetOffset: Number(result.targetOffset.toFixed(4)),
+                selectedTargetOffset: Number(selected.targetOffset.toFixed(4)),
+                selectedDelta: Number(selectedDelta.toFixed(4)),
+                baselineCost: Number(diagnostics.selectedCost.toFixed(5)),
+                selectedCost: Number(selected.cost.toFixed(5)),
+                baselineMinTtc: diagnostics.selectedMinTtc,
+                selectedMinTtc: selected.minTtc
+              });
+            }
             const { diagnostics: ignored, ...gameResult } = result;
             return { ...gameResult, targetOffset: selected.targetOffset };
           }
@@ -128,6 +148,7 @@ export function runNpcNeuralScenario({
   const dt = CONFIG.GAME.FIXED_STEP;
   let stepsExecuted = 0;
   for (let step = 0, count = Math.ceil(seconds / dt); step < count && !sim.finished; step++) {
+    currentStep = step;
     stepsExecuted++;
     sim.step(dt, {});
     for (const racer of drivers) {
@@ -175,6 +196,7 @@ export function runNpcNeuralScenario({
     },
     determinismSnapshot: sim.determinismSnapshot()
   };
+  if (decisionTrace) result.decisionTrace = decisionTrace;
   return result;
 }
 
