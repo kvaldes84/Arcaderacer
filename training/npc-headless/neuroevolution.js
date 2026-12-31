@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createNpcNeuralPolicy } from '../npc-neural/inference.js';
 import { runNpcNeuralScenario } from './neural-shadow.js';
+import { runNpcHeadlessScenario } from './simulation.js';
 
 const DEFAULT_TRAIN_SEEDS = [5001, 5002, 5003, 5004];
 const DEFAULT_VALIDATION_SEEDS = [6001, 6002, 6003, 6004];
@@ -72,6 +73,19 @@ function validateSeedModel(payload) {
   if (payload.modelId !== 'npc-tactical-policy-v1') throw new Error('unexpected seed model; neuroevolution must start from the validated v1 driving clone');
   const keys = Object.keys(payload.weights ?? {});
   if (keys.length !== 12) throw new Error('seed model weight tensor set is incomplete');
+  const shapes = {
+    'backbone.0.weight': [128, 186], 'backbone.0.bias': [128],
+    'backbone.1.weight': [128], 'backbone.1.bias': [128],
+    'backbone.4.weight': [64, 128], 'backbone.4.bias': [64],
+    'backbone.5.weight': [64], 'backbone.5.bias': [64],
+    'maneuver_head.weight': [4, 64], 'maneuver_head.bias': [4],
+    'offset_head.0.weight': [1, 64], 'offset_head.0.bias': [1]
+  };
+  const shapeOf = value => Array.isArray(value) ? [value.length, ...(value.length && Array.isArray(value[0]) ? shapeOf(value[0]) : [])] : [];
+  for (const [name, expected] of Object.entries(shapes)) {
+    const actual = shapeOf(payload.weights[name]);
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('seed model tensor shape mismatch: ' + name);
+  }
   for (const [name, values] of Object.entries(payload.weights)) {
     const visit = (value, location) => {
       if (Array.isArray(value)) value.forEach((item, index) => visit(item, location + '[' + index + ']'));
@@ -160,7 +174,28 @@ function tournament(ranked, random) {
   return first.evaluation.fitness >= second.evaluation.fitness ? first : second;
 }
 
-export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePayload } = {}) {
+function evaluatePlannerBaseline(seeds, options) {
+  const runs = seeds.map(seed => {
+    const result = runNpcHeadlessScenario({ seed, seconds: options.seconds, difficulty: 'NORMAL' });
+    return {
+      seed,
+      fitness: Number(flattenFitness(result).toFixed(6)),
+      activeNpcCount: result.activeNpcCount,
+      metrics: result.metrics,
+      simulatedSeconds: result.simulatedSeconds
+    };
+  });
+  return {
+    fitness: Number((runs.reduce((sum, run) => sum + run.fitness, 0) / runs.length).toFixed(6)),
+    runs
+  };
+}
+
+function meanMetric(runs, key) {
+  return runs.reduce((sum, run) => sum + run.metrics[key], 0) / Math.max(1, runs.length);
+}
+
+export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePayload, evaluateBaseline = evaluatePlannerBaseline } = {}) {
   validateSeedModel(seedPayload);
   const random = seededRandom(options.seed);
   const population = [];
@@ -196,6 +231,11 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       bestOrigin: best.origin,
       bestWeightSha256: payloadHash(best.payload),
       bestMutation: best.mutation,
+      lineage: current.map(item => ({
+        id: item.id, parentId: item.parentId, origin: item.origin,
+        mutation: item.mutation, fitness: item.evaluation.fitness,
+        weightSha256: payloadHash(item.payload)
+      })),
       mutatedIndividuals: current.filter(item => item.mutation.count > 0).length,
       uniqueWeightHashes: new Set(current.map(item => payloadHash(item.payload))).size,
       evaluatedSimulationRuns: current.length * options.trainSeeds.length,
@@ -221,8 +261,17 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     current = next;
   }
 
-  const baseline = evaluate(seedPayload, options.validationSeeds, options);
+  const clone = evaluate(seedPayload, options.validationSeeds, options);
   const evolved = evaluate(globalBest.payload, options.validationSeeds, options);
+  const planner = evaluateBaseline(options.validationSeeds, options);
+  const safetyDeltas = {
+    trafficCollisions: Number((meanMetric(evolved.runs, 'trafficCollisions') - meanMetric(planner.runs, 'trafficCollisions')).toFixed(6)),
+    trafficVehicleContacts: Number((meanMetric(evolved.runs, 'trafficVehicleContacts') - meanMetric(planner.runs, 'trafficVehicleContacts')).toFixed(6)),
+    barrierImpacts: Number((meanMetric(evolved.runs, 'barrierImpacts') - meanMetric(planner.runs, 'barrierImpacts')).toFixed(6)),
+    offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(planner.runs, 'offroadSampleRate')).toFixed(6))
+  };
+  const appliedCandidateOffsets = history.reduce((sum, item) => sum + item.appliedCandidateOffsets, 0);
+  if (appliedCandidateOffsets === 0) throw new Error('neuroevolution produced no applied neural corridor decisions; refusing to report a completed driving evolution run');
   return {
     report: {
       schemaVersion: 1,
@@ -249,13 +298,19 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         runs: globalBest.evaluation.runs
       },
       heldOutValidation: {
-        cloneFitness: baseline.fitness,
+        plannerFitness: planner.fitness,
+        cloneFitness: clone.fitness,
         evolvedFitness: evolved.fitness,
-        fitnessDelta: Number((evolved.fitness - baseline.fitness).toFixed(6)),
-        cloneRuns: baseline.runs,
+        fitnessDeltaVsClone: Number((evolved.fitness - clone.fitness).toFixed(6)),
+        fitnessDeltaVsPlanner: Number((evolved.fitness - planner.fitness).toFixed(6)),
+        safetyDeltasVsPlanner: safetyDeltas,
+        safetyNonRegressionVsPlanner: Object.values(safetyDeltas).every(delta => delta <= 0),
+        candidateBeatsPlannerOnValidation: evolved.fitness > planner.fitness && Object.values(safetyDeltas).every(delta => delta <= 0),
+        cloneRuns: clone.runs,
+        plannerRuns: planner.runs,
         evolvedRuns: evolved.runs,
         evolvedCandidateOffsetsApplied: evolved.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0),
-        cloneCandidateOffsetsApplied: baseline.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0)
+        cloneCandidateOffsetsApplied: clone.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0)
       },
       lineageChecks: {
         seedPolicyWasEvaluated: true,
