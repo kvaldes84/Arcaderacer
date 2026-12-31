@@ -50,4 +50,12 @@ assert.deepEqual(parsed, {
 });
 assert.throws(() => parseNpcCollectionArgs(['--seeds=-1']), /non-negative integers/);
 assert.throws(() => parseNpcCollectionArgs(['--scenarios=unknown']), /invalid scenario/);
+const personalityCoverage = new Set();
+for (const seed of [101, 102, 103, 104, 105, 106]) {
+  const summary = collectNpcExpertEpisode({ seed, seconds: 2, environmentIndex: 0, scenarioFamily: 'baseline' });
+  for (const [personality, count] of Object.entries(summary.personalityCounts)) {
+    if (count > 0) personalityCoverage.add(personality);
+  }
+}
+assert.equal(personalityCoverage.size, 6, 'expert collection must cover all six NPC personalities across deterministic episodes');
 console.log('NPC expert data collection checks passed.');
