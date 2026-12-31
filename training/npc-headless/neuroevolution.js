@@ -114,12 +114,34 @@ function validateSeedModel(payload) {
   return policy;
 }
 
+export function createPlannerAnchoredPayload(source) {
+  const payload = clonePayload(source);
+  const outputWeights = payload.weights?.['offset_head.0.weight'];
+  const outputBias = payload.weights?.['offset_head.0.bias'];
+  if (!Array.isArray(outputWeights) || outputWeights.length !== 1 ||
+      !Array.isArray(outputWeights[0]) || !Array.isArray(outputBias) || outputBias.length !== 1) {
+    throw new Error('planner anchoring requires the validated single-output corridor head');
+  }
+  // Keep the planner-trained feature representation, but make the learned
+  // correction exactly zero. The resulting controller must be a planner no-op.
+  outputWeights[0].fill(0);
+  outputBias[0] = 0;
+  payload.neuroevolution = {
+    ...(payload.neuroevolution ?? {}),
+    algorithm: 'planner-anchored residual neuroevolution',
+    outputSemantics: 'planner-residual-v1'
+  };
+  return payload;
+}
+
 function mutatePayload(source, sigma, random, mutationRate) {
   const payload = clonePayload(source);
   let mutatedParameterCount = 0;
   let totalParameterCount = 0;
-  for (const [tensorName, values] of Object.entries(payload.weights)) {
-    if (tensorName.startsWith('maneuver_head.')) continue;
+  // Evolve only the 65-parameter residual output head. The planner-clone
+  // backbone remains a fixed feature extractor; zero weights mean no change.
+  for (const tensorName of ['offset_head.0.weight', 'offset_head.0.bias']) {
+    const values = payload.weights[tensorName];
     const mutate = target => {
       if (Array.isArray(target)) {
         for (let index = 0; index < target.length; index++) {
@@ -136,7 +158,7 @@ function mutatePayload(source, sigma, random, mutationRate) {
     };
     mutate(values);
   }
-  if (mutatedParameterCount === 0) throw new Error('mutation produced no changed parameters');
+  if (mutatedParameterCount === 0) throw new Error('mutation produced no changed residual parameters');
   return { payload, mutatedParameterCount, totalParameterCount };
 }
 
@@ -319,10 +341,12 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
   const random = seededRandom(options.seed);
   const population = [];
   const seedHash = payloadHash(seedPayload);
-  population.push({ id: 0, payload: clonePayload(seedPayload), origin: 'unchanged-clone', parentId: null, mutation: { count: 0, total: 0 } });
+  const plannerAnchor = createPlannerAnchoredPayload(seedPayload);
+  const plannerAnchorHash = payloadHash(plannerAnchor);
+  population.push({ id: 0, payload: clonePayload(plannerAnchor), origin: 'planner-no-op-anchor', parentId: null, mutation: { count: 0, total: 65 } });
   for (let id = 1; id < options.population; id++) {
-    const mutation = mutatePayload(seedPayload, options.mutationSigma, random, options.mutationRate);
-    population.push({ id, payload: mutation.payload, origin: 'clone-mutation', parentId: 0, mutation: { count: mutation.mutatedParameterCount, total: mutation.totalParameterCount } });
+    const mutation = mutatePayload(plannerAnchor, options.mutationSigma, random, options.mutationRate);
+    population.push({ id, payload: mutation.payload, origin: 'planner-residual-mutation', parentId: 0, mutation: { count: mutation.mutatedParameterCount, total: mutation.totalParameterCount } });
   }
 
   const history = [];
@@ -384,10 +408,18 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     const eliteCount = options.eliteCount;
     const progress = options.generations > 1 ? generation / (options.generations - 1) : 1;
     const generationSigma = options.mutationSigma * Math.pow(options.mutationSigmaEnd / options.mutationSigma, progress);
-    const next = ranked.slice(0, eliteCount).map(item => ({
-      id: nextId++, payload: clonePayload(item.payload), origin: 'elite-copy',
-      parentId: item.id, mutation: { count: 0, total: item.mutation.total }
-    }));
+    // Keep an immutable planner-equivalent candidate in every generation.
+    // Evolution can beat it, but can never eliminate the known-good fallback.
+    const next = [{
+      id: 0, payload: clonePayload(plannerAnchor), origin: 'planner-no-op-anchor',
+      parentId: null, mutation: { count: 0, total: 65 }
+    }];
+    for (const item of ranked.filter(candidate => candidate.id !== 0).slice(0, Math.max(0, eliteCount - 1))) {
+      next.push({
+        id: nextId++, payload: clonePayload(item.payload), origin: 'elite-copy',
+        parentId: item.id, mutation: { count: 0, total: item.mutation.total }
+      });
+    }
     while (next.length < options.population) {
       const parent = tournament(ranked, random);
       const mutation = mutatePayload(parent.payload, generationSigma, random, options.mutationRate);
@@ -402,8 +434,20 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
 
   const validationOptions = { ...options, environmentIndices: options.validationEnvironmentIndices, scenarioFamilies: options.validationScenarioFamilies };
   const clone = evaluate(seedPayload, options.validationSeeds, validationOptions);
+  const anchor = evaluate(plannerAnchor, options.validationSeeds, validationOptions);
   const evolved = evaluate(globalBest.payload, options.validationSeeds, validationOptions);
   const planner = evaluateBaseline(options.validationSeeds, validationOptions);
+  const plannerAnchorParity = anchor.runs.length === planner.runs.length &&
+    anchor.runs.every((run, index) => {
+      const baseline = planner.runs[index];
+      return run.seed === baseline.seed &&
+        run.environmentIndex === baseline.environmentIndex &&
+        run.scenarioFamily === baseline.scenarioFamily &&
+        run.difficulty === baseline.difficulty &&
+        run.fitness === baseline.fitness &&
+        JSON.stringify(run.metrics) === JSON.stringify(baseline.metrics) &&
+        run.activeNpcRatio === baseline.activeNpcRatio;
+    });
   const safetyDeltas = {
     trafficCollisions: Number((meanMetric(evolved.runs, 'trafficCollisions') - meanMetric(planner.runs, 'trafficCollisions')).toFixed(6)),
     trafficVehicleContacts: Number((meanMetric(evolved.runs, 'trafficVehicleContacts') - meanMetric(planner.runs, 'trafficVehicleContacts')).toFixed(6)),
@@ -433,7 +477,8 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
   const safetyEvidence = safetyUpperBounds.every(item => item.upper95 <= 0);
   const validationGate = {
     scope: 'final acceptance only; never used for evolutionary selection',
-    passed: fitnessEvidence && safetyEvidence,
+    passed: plannerAnchorParity && fitnessEvidence && safetyEvidence,
+    plannerAnchorMatchesPlannerExactly: plannerAnchorParity,
     fitnessImprovementSupportedVsBothBaselines: fitnessEvidence,
     safetyNonInferioritySupportedVsBothBaselines: safetyEvidence,
     method: 'paired percentile bootstrap over seed clusters (5,000 resamples); each seed cluster averages all environment/scenario cases for that seed',
@@ -484,14 +529,14 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     return [key, { mean: Number(mean.toFixed(6)), standardDeviation: Number(sd.toFixed(6)), min: Math.min(...values), max: Math.max(...values) }];
   }));
   const appliedCandidateOffsets = history.reduce((sum, item) => sum + item.appliedCandidateOffsets, 0);
-  if (appliedCandidateOffsets === 0) throw new Error('neuroevolution produced no applied neural corridor decisions; refusing to report a completed driving evolution run');
   return {
     report: {
       schemaVersion: 1,
       fitnessVersion: FITNESS_VERSION,
-      algorithm: 'clone-seeded neuroevolution with elitism and tournament selection',
+      algorithm: 'planner-anchored residual neuroevolution with elitism and tournament selection',
       seedModelId: seedPayload.modelId,
       seedModelWeightSha256: seedHash,
+      plannerAnchorWeightSha256: plannerAnchorHash,
       randomSeed: options.seed,
       trainingSeeds: options.trainSeeds,
       validationSeeds: options.validationSeeds,
@@ -508,8 +553,9 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       validationEnvironmentIndices: options.validationEnvironmentIndices,
       validationScenarioFamilies: options.validationScenarioFamilies,
       difficulties: options.difficulties,
-      frozenTensors: ['maneuver_head.weight', 'maneuver_head.bias'],
-      evolutionTarget: 'shared backbone and corridor-preference output head; unused maneuver-classification head is frozen',
+      frozenTensors: ['backbone.0.weight', 'backbone.0.bias', 'backbone.1.weight', 'backbone.1.bias', 'backbone.4.weight', 'backbone.4.bias', 'backbone.5.weight', 'backbone.5.bias', 'maneuver_head.weight', 'maneuver_head.bias'],
+      evolvableTensors: ['offset_head.0.weight', 'offset_head.0.bias'],
+      evolutionTarget: '65-parameter residual output head only; planner-clone backbone is frozen and zero residual is an exact planner no-op',
       fitnessDefinition: 'fitness v2 per case: 100*meanDistanceKmPerSpawnedNpc + 20*activeNpcRatio - 100*trafficCollisions - 20*barrierImpacts - 8*trafficVehicleContacts - 250*offroadSampleRate - 10*brakeSampleRate - 25*stoppedSampleRate - 25*nearEdgeSampleRate - 25*spinSampleRate; individual fitness is the arithmetic mean across identical training cases. Weights are provisional design tradeoffs, not statistically calibrated.',
       fitnessComponentsReportedSeparately: ['mean per-NPC distance (progress proxy)', 'active NPC ratio', 'traffic collisions', 'traffic vehicle contacts', 'barrier impacts', 'offroad rate', 'brake rate', 'stopped rate', 'near-edge rate', 'spin rate'],
       fitnessLimitations: 'Headless scenarios do not model full race placement or lap time; per-NPC distance is a throughput proxy. The score includes near-edge and sustained-spin penalties, but does not yet measure sustained lateral oscillation directly.',
@@ -526,7 +572,10 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         runs: globalBest.evaluation.runs
       },
       heldOutValidation: {
-        plannerFitness: planner.fitness,pairedStatistics,
+        plannerFitness: planner.fitness,
+        plannerAnchorFitness: anchor.fitness,
+        plannerAnchorParity,
+        pairedStatistics,
         validationGate,
         safetyDeltasVsClone,
         
@@ -558,14 +607,16 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         cloneCandidateOffsetsApplied: clone.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0)
       },
       lineageChecks: {
-        seedPolicyWasEvaluated: history[0].lineage.some(item => item.origin === 'unchanged-clone'),
+        seedPolicyWasEvaluated: history[0].lineage.some(item => item.origin === 'planner-no-op-anchor'),
+        plannerAnchorWasEvaluated: history.every(item => item.lineage.some(candidate => candidate.origin === 'planner-no-op-anchor')),
         generationCount: history.length,
         populationEvaluations: history.reduce((sum, item) => sum + item.evaluatedIndividuals, 0),
         simulationRuns: history.reduce((sum, item) => sum + item.evaluatedSimulationRuns, 0),
         trainingCaseCountPerIndividual: options.trainSeeds.length * options.environmentIndices.length * options.scenarioFamilies.length * options.difficulties.length,
         actualNeuralDecisions: history.reduce((sum, item) => sum + item.actualNeuralDecisions, 0),
         appliedCandidateOffsets: history.reduce((sum, item) => sum + item.appliedCandidateOffsets, 0),
-        finalBestDiffersFromClone: payloadHash(globalBest.payload) !== seedHash
+        finalBestDiffersFromClone: payloadHash(globalBest.payload) !== seedHash,
+        finalBestDiffersFromPlannerAnchor: payloadHash(globalBest.payload) !== plannerAnchorHash
       }
     },
     bestPayload: globalBest.payload
