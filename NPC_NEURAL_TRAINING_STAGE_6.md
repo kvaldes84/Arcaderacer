@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 6: Safe-Corridor Shadow Evaluation
 
-**Status:** In progress. JavaScript/PyTorch parity and exact shadow-mode parity are verified. Twelve unseen-seed paired results show high variance and no reliable improvement; targeted regression traces are being inspected. Research-only; no production gameplay decisions are changed.
+**Status:** Candidate rejected. JavaScript/PyTorch parity, exact shadow-mode parity, and the twelve-seed evaluation are complete. Targeted traces confirmed severe scenario sensitivity. Research-only; no production gameplay decisions are changed.
 
 ## Objective
 Determine whether the v1 model's corridor-preference regression head can usefully rank the production planner's already-safe candidate corridors. The maneuver-classification head is diagnostic only and is not used to choose follow, pass, defend, or yield.
@@ -106,17 +106,18 @@ A ten-seed, 30-second run has completed using strict limits. It mixed four train
 
 Mean candidate-minus-baseline deltas were: brake sample rate -0.172 percentage points, off-road sample rate -0.05 percentage points, barrier impacts 0, traffic collisions -0.10 per run, traffic-vehicle contacts +2.6 per run, distance +0.0504 km, and mean speed +0.4197. The medians were less favorable: brake sample rate +0.236 percentage points, distance -0.0209 km, and mean speed -0.1745. Variation was high; the 95% paired confidence intervals for distance (-0.367 to +0.468 km), mean speed (-3.061 to +3.901), and collision-count delta (-0.973 to +0.773) all cross zero. The apparent mean improvement is therefore not statistically persuasive and is sensitive to individual seeds.
 
-The next evaluation uses twelve seeds not present in the training, validation, or test dataset (909, 1001, 1102, 1203, 1304, 1405, 1506, 1607, 1708, 1809, 1901, 2002), with 45-second paired runs. Six of those seeds also run in shadow mode. The workflow now asserts exact equality of baseline and shadow metrics and determinism snapshots. No Stage 7 browser feasibility work will begin unless the unseen-seed paired evidence shows a repeatable benefit without safety regression.
+The twelve-seed unseen evaluation is complete. Mean active-NPC-count delta was -0.167 (median 0), with extreme opposing outcomes: seed 909 changed from 2 active NPCs in baseline to 4 in candidate, while seed 1708 changed from 4 to 2. Seed 1708 also lost 4.02 km of NPC distance and 16.38 mean speed units; seed 909 gained 3.59 km and 13.07 speed units. The traces show that even small repeated target-offset changes can produce large downstream differences. The candidate is rejected as unstable; no Stage 7 browser feasibility or live integration will proceed.
 
 ## Acceptance gates
-- [ ] Full npm test passes, including planner diagnostic invariance.
-- [ ] PyTorch/JavaScript parity passes on real observation samples.
+- [x] Full npm test passes, including planner diagnostic invariance.
+- [x] PyTorch/JavaScript parity passes on real observation samples.
 - [x] Shadow-mode metrics match the normal baseline on the initial paired seeds; the expanded workflow now asserts exact metric and determinism-snapshot equality for every shadow seed.
-- [ ] Candidate mode never overrides braking, defense, committed pass, or an unsafe corridor.
-- [ ] Paired held-out-seed evaluation shows a measurable benefit without safety regression.
+- [x] Candidate mode is restricted to already-safe corridors and skips braking, defense, and committed-pass states; a direct safe-candidate filter contract test is included in the full suite.
+- [ ] Paired held-out-seed evaluation shows a measurable benefit without safety regression. **Failed:** twelve unseen seeds showed high variance, no statistically reliable improvement, and a severe seed-specific regression.
 - [x] Research report documents limitations, including Cup-only coverage.
 
 ## Decision after Stage 6
-- If the corridor head does not improve measurable behavior, retain the deterministic planner and stop model integration work.
-- If it improves safely, proceed to browser feasibility and shadow-only runtime evaluation.
+- **Reject the v1 corridor candidate.** Retain the deterministic planner as the sole production controller.
+- Do not proceed to browser feasibility or player-facing integration for this model.
+- Continue research only with the revised traffic-intent prediction objective in Stage 7.
 - No player-facing integration or deployment is authorized by this stage. Any future integration requires a separate safety review and live player testing.
