@@ -47,6 +47,8 @@ The revised method keeps the deterministic planner as the actual baseline and us
 This is a more controlled experiment than mutating the entire clone. It removes the clone's approximation error from the starting action, reduces the search space from 32,641 parameters to 65, and makes “no improvement” a valid result: the planner-equivalent anchor remains available rather than forcing a changed neural policy.
 
 
+### Historical Stage 7A experiment details
+
 **Closed-loop prototype verified; candidate rejected; corrected larger run configured.**
 
 Two real-simulation runs have confirmed the closed-loop mechanics, checkpoint persistence, and exact replay. The first narrow run and the subsequent five-environment/two-scenario run both produced candidates that failed held-out comparison. The expanded run executed 480 training simulations and 20 held-out cases; its evolved candidate scored below both the clone and planner and increased traffic collisions. It was rejected.
