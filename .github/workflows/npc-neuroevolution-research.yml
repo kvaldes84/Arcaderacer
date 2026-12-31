@@ -1,4 +1,5 @@
 name: NPC Planner-Anchored Residual Neuroevolution (Research Only)
+# Run only on the isolated planner-anchored research branch.
 
 on:
   workflow_dispatch:
