@@ -1,6 +1,6 @@
 import { RaceSim } from '../../src/race/RaceSim.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
-import { CONFIG } from '../../src/config.js';
+import { CONFIG, vehicleHalfWidth } from '../../src/config.js';
 import { createNpcObservation } from './observation.js';
 import { predictNpcNeuralPolicy } from '../npc-neural/inference.js';
 import { runNpcHeadlessScenario } from './simulation.js';
@@ -58,7 +58,7 @@ export function runNpcNeuralScenario({
   const metrics = {
     npcSamples: 0, activeNpcSamples: 0, brakeSamples: 0, offroadSamples: 0, stoppedSamples: 0, barrierImpacts: 0,
     trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0,
-    speedSum: 0, speedMin: Infinity, speedMax: -Infinity
+    speedSum: 0, speedMin: Infinity, speedMax: -Infinity, nearEdgeSamples: 0, spinSamples: 0, spinAbsSum: 0, lateralVelocityAbsSum: 0, minEdgeClearance: Infinity
   };
   const decisionTrace = traceDecisions ? [] : null;
   let currentStep = 0;
@@ -170,6 +170,13 @@ export function runNpcNeuralScenario({
       metrics.activeNpcSamples++;
       metrics.speedSum += racer.physics.speed;
       if (racer.physics.speed <= 1.5) metrics.stoppedSamples++;
+      const edgeClearance = CONFIG.ROAD.HALF_WIDTH - Math.abs(racer.lateral) - vehicleHalfWidth(racer);
+      metrics.minEdgeClearance = Math.min(metrics.minEdgeClearance, edgeClearance);
+      if (edgeClearance < 1) metrics.nearEdgeSamples++;
+      const spin = Math.abs(racer.physics.spin || 0);
+      if (spin > 0.5) metrics.spinSamples++;
+      metrics.spinAbsSum += spin;
+      metrics.lateralVelocityAbsSum += Math.abs(racer.physics.lateralVelocity || 0);
       metrics.speedMin = Math.min(metrics.speedMin, racer.physics.speed);
       metrics.speedMax = Math.max(metrics.speedMax, racer.physics.speed);
       if (racer.physics.result.offroad) metrics.offroadSamples++;
@@ -189,6 +196,11 @@ export function runNpcNeuralScenario({
       brakeSampleRate: metrics.npcSamples ? Number((metrics.brakeSamples / metrics.npcSamples).toFixed(6)) : 0,
       offroadSampleRate: metrics.activeNpcSamples ? Number((metrics.offroadSamples / metrics.activeNpcSamples).toFixed(6)) : 0,
       stoppedSampleRate: metrics.activeNpcSamples ? Number((metrics.stoppedSamples / metrics.activeNpcSamples).toFixed(6)) : 0,
+      nearEdgeSampleRate: metrics.activeNpcSamples ? Number((metrics.nearEdgeSamples / metrics.activeNpcSamples).toFixed(6)) : 0,
+      spinSampleRate: metrics.activeNpcSamples ? Number((metrics.spinSamples / metrics.activeNpcSamples).toFixed(6)) : 0,
+      meanAbsSpin: metrics.activeNpcSamples ? Number((metrics.spinAbsSum / metrics.activeNpcSamples).toFixed(6)) : 0,
+      meanAbsLateralVelocity: metrics.activeNpcSamples ? Number((metrics.lateralVelocityAbsSum / metrics.activeNpcSamples).toFixed(6)) : 0,
+      minEdgeClearance: Number.isFinite(metrics.minEdgeClearance) ? Number(metrics.minEdgeClearance.toFixed(4)) : 0,
       barrierImpacts: metrics.barrierImpacts,
       trafficCollisions: metrics.trafficCollisions,
       trafficVehicleContacts: metrics.trafficVehicleContacts,
