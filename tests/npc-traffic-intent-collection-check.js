@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {
+  collectTrafficIntentEpisode,
+  parseTrafficIntentCollectionArgs
+} from '../training/npc-intent/collect.js';
+import {
+  createTrafficIntentLabels,
+  flattenTrafficIntentObservation,
+  NPC_TRAFFIC_INTENT_CLASSES,
+  NPC_TRAFFIC_INTENT_INPUT_FEATURES
+} from '../training/npc-intent/observation.js';
+import { NPC_SCENARIO_FAMILIES } from '../training/npc-headless/scenario-runtime.js';
+
+function collect(scenarioFamily) {
+  const samples = [];
+  const summary = collectTrafficIntentEpisode({
+    seed: 901,
+    seconds: 5,
+    difficulty: 'NORMAL',
+    environmentIndex: 2,
+    scenarioFamily,
+    sampleIntervalSeconds: 0.2,
+    onSample: sample => samples.push(sample)
+  });
+  return { summary, samples };
+}
+
+for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
+  const first = collect(scenarioFamily);
+  const second = collect(scenarioFamily);
+  assert.ok(first.summary.sampleCount > 0, scenarioFamily + ' should produce traffic intent samples');
+  assert.equal(first.summary.sampleCount, first.samples.length);
+  assert.equal(Object.values(first.summary.intentCounts).reduce((sum, count) => sum + count, 0),
+    first.summary.sampleCount);
+  assert.ok(first.summary.resetExcludedCount >= 0);
+  assert.ok(first.summary.incompleteExcludedCount >= 0);
+  assert.deepEqual(second, first, scenarioFamily + ' collection must be deterministic');
+
+  for (const sample of first.samples) {
+    assert.equal(sample.datasetVersion, 1);
+    assert.equal(sample.observationSchemaVersion, 1);
+    assert.equal(sample.inputFeatureCount, NPC_TRAFFIC_INTENT_INPUT_FEATURES);
+    assert.ok(NPC_TRAFFIC_INTENT_CLASSES.includes(sample.labels.intent));
+    assert.equal(sample.labels.intentSchemaVersion, 1);
+    assert.equal(sample.observation.egoFeatures.length, 18);
+    assert.equal(sample.observation.obstacleFeatures.length, 12);
+    assert.ok(sample.observation.obstacleFeatures.every(row => row.length === 14));
+    assert.equal(flattenTrafficIntentObservation(sample.observation).length, NPC_TRAFFIC_INTENT_INPUT_FEATURES);
+    for (const horizon of ['0.5', '1.0', '1.5']) {
+      assert.ok(Number.isFinite(sample.labels.horizons[horizon].deltaLateral));
+      assert.ok(Number.isFinite(sample.labels.horizons[horizon].deltaLateralFraction));
+    }
+  }
+}
+
+assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 0.99, '1.5': -0.4 }).intent, 'stay');
+assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': -1, '1.5': -2 }).intent, 'left');
+assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 1, '1.5': 2 }).intent, 'right');
+
+const parsed = parseTrafficIntentCollectionArgs([
+  '--seeds=7,8', '--seconds=12', '--difficulties=EASY,HARD',
+  '--environments=0,4', '--scenarios=baseline,player-feint',
+  '--sampleInterval=0.25', '--output=/tmp/traffic-intent.jsonl'
+]);
+assert.deepEqual(parsed, {
+  seeds: [7, 8],
+  difficulties: ['EASY', 'HARD'],
+  environments: [0, 4],
+  scenarios: ['baseline', 'player-feint'],
+  seconds: 12,
+  sampleIntervalSeconds: 0.25,
+  output: '/tmp/traffic-intent.jsonl'
+});
+
+assert.throws(() => parseTrafficIntentCollectionArgs(['--seeds=7,7']), /unique/);
+assert.throws(() => parseTrafficIntentCollectionArgs(['--sampleInterval=0.01']), /sampleInterval/);
+
+console.log('NPC traffic intent collection checks passed.');
