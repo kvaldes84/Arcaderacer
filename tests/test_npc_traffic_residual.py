@@ -36,8 +36,10 @@ class TrafficResidualResearchChecks(unittest.TestCase):
             loaded = load_split(path, 1)
         self.assertEqual(loaded["x"].shape, (1, 193))
         self.assertEqual(loaded["actual"].shape, (1, 3))
-        self.assertEqual(loaded["baseline"].tolist(), [[0.1, 0.2, 0.3]])
-        self.assertEqual(loaded["actual"].tolist(), [[0.11, 0.19, 0.31]])
+        for actual, expected in zip(loaded["baseline"][0].tolist(), [0.1, 0.2, 0.3]):
+            self.assertAlmostEqual(actual, expected, places=6)
+        for actual, expected in zip(loaded["actual"][0].tolist(), [0.11, 0.19, 0.31]):
+            self.assertAlmostEqual(actual, expected, places=6)
         self.assertEqual(loaded["seed"].tolist(), [2303])
 
 if __name__ == "__main__":
