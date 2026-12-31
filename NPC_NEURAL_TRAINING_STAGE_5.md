@@ -36,7 +36,7 @@ The validated single-thread CPU run trained on 323,786 decisions. Two independen
 
 The weakness is defend classification, particularly player-feint scenarios. The corridor regression head is substantially better than the constant-mean baseline at reproducing expert corridor targets. These are imitation metrics, not evidence of improved driving.
 
-A separate temporal-feature v2 trial added per-actor steering and lateral-velocity deltas. Its first run achieved 74.56% accuracy, 0.696 macro-F1, 0.196 corridor MAE, and 14.02% player-feint defend recall. Because that trial used a different CPU thread configuration, it is not a fully controlled comparison with the single-thread v1 baseline. V2 remains isolated and is not included in this release pending a same-settings comparison.
+A separate temporal-feature v2 trial added per-actor steering and lateral-velocity deltas. Two single-thread runs used the same v5 dataset fingerprint but produced different model checkpoint hashes. Across those runs, average accuracy was 74.61%, macro-F1 0.700, corridor MAE 0.1945, defend recall 38.15%, and player-feint defend recall 17.34%. Compared with v1, v2 improved defend recall by about 5.1 percentage points and player-feint defend recall by 4.6 points, but reduced accuracy by 1.7 points and worsened corridor MAE by 0.007. Because the weights varied across repeat runs and corridor regression was worse, v2 is not selected for Stage 6. Its implementation remains isolated on the research branch.
 
 ## Selected use for Stage 6
 
