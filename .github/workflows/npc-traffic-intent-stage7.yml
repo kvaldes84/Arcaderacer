@@ -29,23 +29,23 @@ jobs:
       - name: Collect exploratory traffic intent dataset
         run: >-
           node training/npc-intent/collect.js
-          --seeds=101,202
-          --seconds=10
-          --difficulties=NORMAL
-          --environments=0,2
+          --seeds=2101,2202,2303,2404,2505,2606,2707,2808,2909,3010,3111,3212
+          --seconds=15
+          --difficulties=EASY,NORMAL,HARD
+          --environments=0,1,2,3,4
           --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic
-          --sampleInterval=0.2
-          --output=artifacts/npc-traffic-intent-v3-exploratory.jsonl
+          --sampleInterval=0.3
+          --output=artifacts/npc-traffic-intent-v3-full.jsonl
       - name: Validate dataset schema and label distribution
         run: >-
           node training/npc-intent/validate.js
-          --input=artifacts/npc-traffic-intent-v3-exploratory.jsonl
-          --output=artifacts/npc-traffic-intent-v3-validation.json
+          --input=artifacts/npc-traffic-intent-v3-full.jsonl
+          --output=artifacts/npc-traffic-intent-v3-full-validation.json
       - name: Upload exploratory dataset and validation report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: npc-traffic-intent-stage7-exploratory
+          name: npc-traffic-intent-stage7-full
           path: artifacts/*
           if-no-files-found: ignore
           retention-days: 90
