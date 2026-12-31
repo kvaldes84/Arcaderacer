@@ -216,6 +216,30 @@ function payloadHash(payload) {
   return createHash('sha256').update(JSON.stringify(payload.weights)).digest('hex');
 }
 
+function summarizeNeuralRuns(runs) {
+  const totals = runs.reduce((sum, run) => {
+    const neural = run.neural ?? {};
+    const safe = neural.decisionsWithSafeAlternatives ?? 0;
+    sum.decisions += neural.decisions ?? 0;
+    sum.eligible += neural.eligibleDecisions ?? 0;
+    sum.safeAlternatives += safe;
+    sum.applied += neural.candidateOffsetsApplied ?? 0;
+    sum.modelDelta += (neural.meanAbsModelTargetDelta ?? 0) * safe;
+    sum.selectedDelta += (neural.meanAbsSelectedTargetDelta ?? 0) * safe;
+    return sum;
+  }, { decisions: 0, eligible: 0, safeAlternatives: 0, applied: 0, modelDelta: 0, selectedDelta: 0 });
+  return {
+    decisions: totals.decisions,
+    eligibleDecisions: totals.eligible,
+    safeAlternativeDecisions: totals.safeAlternatives,
+    appliedCandidateOffsets: totals.applied,
+    applicationRateAllDecisions: Number((totals.applied / Math.max(1, totals.decisions)).toFixed(6)),
+    applicationRateSafeAlternatives: Number((totals.applied / Math.max(1, totals.safeAlternatives)).toFixed(6)),
+    meanAbsModelTargetDelta: Number((totals.modelDelta / Math.max(1, totals.safeAlternatives)).toFixed(5)),
+    meanAbsSelectedTargetDelta: Number((totals.selectedDelta / Math.max(1, totals.safeAlternatives)).toFixed(5))
+  };
+}
+
 function rankPopulation(population) {
   return [...population].sort((a, b) => b.evaluation.fitness - a.evaluation.fitness || a.id - b.id);
 }
@@ -332,6 +356,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       lineage: current.map(item => ({
         id: item.id, parentId: item.parentId, origin: item.origin,
         mutation: item.mutation, fitness: item.evaluation.fitness,
+        neural: summarizeNeuralRuns(item.evaluation.runs),
         weightSha256: payloadHash(item.payload)
       })),
       mutatedIndividuals: current.filter(item => item.mutation.count > 0).length,
