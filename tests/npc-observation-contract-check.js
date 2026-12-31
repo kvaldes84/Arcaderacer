@@ -42,9 +42,11 @@ assert.equal(observation.obstacleFeatures[0][1], 1, 'nearest obstacle should be 
 assert.equal(observation.obstacleFeatures[1][2], 1, 'second obstacle should be the player racer');
 assert.equal(observation.egoFeatures[10], 1, 'active pass commitment must be represented');
 assert.deepEqual(createNpcObservation(state), observation, 'observation extraction must be deterministic');
+assert.ok(!JSON.stringify(observation).includes('npc-1') && !JSON.stringify(observation).includes('traffic-near'), 'entity identifiers must not leak into model inputs');
+assert.throws(() => createNpcObservation({ racer: ego, driver, traffic: Array.from({ length: NPC_MAX_OBSTACLES + 1 }, (_, i) => ({ id: 'overflow-' + i, z: 110 + i, lateral: 0, speed: 20 })), racers: [] }), /exceeds configured capacity/);
 
 const action = createNpcExpertAction({ maneuver: 'pass', targetOffset: 3.5 }, CONFIG.ROAD.HALF_WIDTH - ego.halfWidth - 0.25);
-assert.deepEqual(action, { maneuver: 'pass', preferredTargetOffsetFraction: 3.5 / (CONFIG.ROAD.HALF_WIDTH - ego.halfWidth - 0.25) });
+assert.deepEqual(action, { actionSchemaVersion: 1, maneuver: 'pass', preferredTargetOffsetFraction: 3.5 / (CONFIG.ROAD.HALF_WIDTH - ego.halfWidth - 0.25) });
 assert.throws(() => createNpcExpertAction({ maneuver: 'teleport', targetOffset: 0 }, 10), /valid planner result/);
 assert.throws(() => createNpcExpertAction({ maneuver: 'follow', targetOffset: 12 }, 10), /outside the legal/);
 assert.deepEqual(createNpcObservation({ racer: ego, driver, traffic: [], racers: [] }).obstacleFeatures.filter(row => row[0] === 1), [], 'empty-scene input must be supported');
