@@ -10,9 +10,9 @@ import {
 } from './observation.js';
 
 export const NPC_TRAFFIC_INTENT_SEED_SPLITS = Object.freeze({
-  train: Object.freeze([2101, 2202, 2303, 2404, 2505, 2606]),
-  validation: Object.freeze([2707, 2808, 2909]),
-  test: Object.freeze([3010, 3111, 3212])
+  train: Object.freeze([2303, 2404, 2707, 2808, 3111, 3212]),
+  validation: Object.freeze([2101, 2606, 3010]),
+  test: Object.freeze([2202, 2505, 2909])
 });
 
 export function trafficIntentSplitForSeed(seed) {
