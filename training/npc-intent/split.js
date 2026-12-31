@@ -26,6 +26,8 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
   const streams = Object.fromEntries(Object.keys(NPC_TRAFFIC_INTENT_SEED_SPLITS).map(split => [
     split, fs.createWriteStream(path.join(outputDirectory, split + '.jsonl'), { encoding: 'utf8' })
   ]));
+  let writeError = null;
+  for (const output of Object.values(streams)) output.on('error', error => { writeError ||= error; });
   const counts = Object.fromEntries(Object.keys(NPC_TRAFFIC_INTENT_SEED_SPLITS).map(split => [
     split, { sampleCount: 0, intent: { stay: 0, left: 0, right: 0 }, scenarios: {}, seeds: {} }
   ]));
@@ -44,6 +46,7 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
       }
       const split = trafficIntentSplitForSeed(record.episode?.seed);
       if (!streams[split].write(line + '\n')) await once(streams[split], 'drain');
+      if (writeError) throw writeError;
       counts[split].sampleCount++;
       counts[split].intent[record.labels.intent]++;
       counts[split].seeds[record.episode.seed] = (counts[split].seeds[record.episode.seed] || 0) + 1;
@@ -54,6 +57,7 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
       output.once('error', reject);
       output.end(resolve);
     })));
+    if (writeError) throw writeError;
   } catch (error) {
     for (const output of Object.values(streams)) output.destroy();
     throw error;
