@@ -14,9 +14,9 @@ import {
   NPC_TRAFFIC_INTENT_SCHEMA_VERSION
 } from '../training/npc-intent/observation.js';
 
-assert.equal(trafficIntentSplitForSeed(2101), 'train');
-assert.equal(trafficIntentSplitForSeed(2707), 'validation');
-assert.equal(trafficIntentSplitForSeed(3010), 'test');
+assert.equal(trafficIntentSplitForSeed(2303), 'train');
+assert.equal(trafficIntentSplitForSeed(2101), 'validation');
+assert.equal(trafficIntentSplitForSeed(2202), 'test');
 assert.throws(() => trafficIntentSplitForSeed(9999), /not assigned/);
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-intent-split-'));
