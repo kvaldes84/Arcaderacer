@@ -3,6 +3,12 @@ name: NPC neural Stage 6 shadow evaluation
 on:
   push:
     branches: [research/npc-neural-stage6-shadow]
+    paths:
+      - 'training/npc-headless/**'
+      - 'training/npc-neural/**'
+      - 'src/ai/NpcPlanner.js'
+      - 'tests/npc-driving-intelligence-check.js'
+      - 'tests/npc-neural-js-inference-check.js'
   workflow_dispatch:
 
 permissions:
