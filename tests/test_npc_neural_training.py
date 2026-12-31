@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'training' / 'npc-neural'))
-from train import TacticalPolicy, compute_losses, classification_metrics, load_dataset, INPUT_FEATURES
+from train import TacticalPolicy, compute_losses, classification_metrics, load_dataset, write_json, sha256_file, INPUT_FEATURES
 
 
 class NeuralTrainingContractTests(unittest.TestCase):
@@ -73,6 +73,15 @@ class NeuralTrainingContractTests(unittest.TestCase):
             self.assertEqual(int(groups['difficulty'][0]), 0)
             self.assertEqual(int(groups['environment'][0]), 0)
             self.assertEqual(int(groups['personality'][0]), 0)
+
+    def test_json_artifacts_are_valid_and_dataset_hash_is_stable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'metrics.json'
+            write_json(path, {'accuracy': 0.75, 'count': 12})
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'accuracy': 0.75, 'count': 12})
+            source = Path(directory) / 'source.bin'
+            source.write_bytes(b'abc')
+            self.assertEqual(sha256_file(source), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
 
     def test_classification_metrics_cover_all_classes(self):
         targets = torch.tensor([0, 1, 2, 3, 0, 1, 2, 3])
