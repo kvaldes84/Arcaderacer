@@ -1,0 +1,66 @@
+name: NPC neural Stage 6 shadow evaluation
+
+on:
+  push:
+    branches: [research/npc-neural-stage6-shadow]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  shadow-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install JavaScript dependencies
+        run: npm install
+      - name: Run game and research regression suite
+        run: npm test
+      - name: Download validated v1 CPU model artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: npc-neural-policy-v1
+          run-id: 52882095828
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/model
+      - name: Generate a small deterministic parity dataset
+        run: node training/npc-headless/collect-expert.js --seeds=101 --seconds=5 --difficulties=NORMAL --environments=0 --scenarios=baseline --output=artifacts/npc-parity-samples.jsonl
+      - name: Install pinned CPU training runtime
+        run: python -m pip install --no-cache-dir -r training/npc-neural/requirements.txt
+      - name: Export production observation schema
+        run: node training/npc-neural/export-observation-schema.js --output=artifacts/npc-observation-schema-v1.json
+      - name: Export portable JavaScript model and PyTorch golden outputs
+        run: >-
+          python training/npc-neural/export-js.py
+          --checkpoint artifacts/model/npc_tactical_policy.pt
+          --schema artifacts/npc-observation-schema-v1.json
+          --samples artifacts/npc-parity-samples.jsonl
+          --model-output artifacts/npc-tactical-policy-v1.json
+          --golden-output artifacts/npc-tactical-policy-v1-golden.json
+      - name: Verify JavaScript and PyTorch inference parity
+        run: node tests/npc-neural-js-inference-check.js --model=artifacts/npc-tactical-policy-v1.json --golden=artifacts/npc-tactical-policy-v1-golden.json
+      - name: Run non-invasive neural shadow evaluation
+        run: node training/npc-headless/neural-benchmark.js --model=artifacts/npc-tactical-policy-v1.json --mode=shadow --seeds=101,202 --seconds=30 --output=artifacts/npc-neural-shadow-report.json
+      - name: Run paired safe-corridor candidate evaluation
+        run: node training/npc-headless/neural-benchmark.js --model=artifacts/npc-tactical-policy-v1.json --mode=paired --seeds=101,202,303,404 --seconds=30 --output=artifacts/npc-neural-paired-report.json
+      - name: Upload Stage 6 evaluation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-neural-stage6-evaluation
+          path: artifacts/*
+          if-no-files-found: ignore
+          retention-days: 90
