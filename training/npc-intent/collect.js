@@ -176,6 +176,8 @@ export function collectTrafficIntentEpisode({
     simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
     finishedEarly: sim.finished,
     sampleIntervalSeconds,
+    fixedStepSeconds: dt,
+    sampleEverySteps,
     horizonSeconds: [...NPC_TRAFFIC_INTENT_HORIZONS],
     inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
     sampleCount,
