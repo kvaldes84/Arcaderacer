@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 7: Clone-Seeded Neuroevolution
 
-**Status:** Prototype implementation complete; first full training run pending. Research-only. No production merge, deployment, or player-facing activation is authorized.
+**Status:** Closed-loop prototype verified; first candidate rejected on held-out evaluation. Expanded all-environment/scenario training is in progress. Research-only. No production merge, deployment, or player-facing activation is authorized.
 
 ## Objective
 
@@ -21,7 +21,9 @@ The implementation lives in `training/npc-headless/neuroevolution.js` and uses t
 
 ## First research configuration
 
-The evolutionary search mutates the shared backbone and corridor-preference output head only. The maneuver-classification head is frozen because the research candidate path does not consume that output; mutating parameters that cannot affect measured driving would waste the search budget. The first workflow uses six generations, population eight, four training seeds, and four disjoint validation seeds. Each candidate is evaluated across all configured training seeds. The original clone and the evolved best are both evaluated on held-out seeds, alongside the deterministic planner baseline.
+The evolutionary search mutates the shared backbone and corridor-preference output head only. The maneuver-classification head is frozen because the research candidate path does not consume that output; mutating parameters that cannot affect measured driving would waste the search budget. The initial proof run used six generations, population eight, four training seeds, and four disjoint validation seeds in the baseline scenario on environment 0. It completed 192 real simulation runs, executed 250,105 neural decisions, and applied 10,179 safe-corridor changes. The best training fitness was 878.47. On held-out seeds, the evolved candidate scored 756.91 versus 752.48 for the clone and 766.78 for the deterministic planner. It therefore improved slightly over the clone but fell 9.87 points below the planner, with 0.5 additional traffic collisions per run on average and a small off-road-rate regression. **The candidate was rejected.** The saved checkpoint was reloaded and reproduced all four held-out simulation results exactly.
+
+The next training configuration expands to all five environments and two full-simulation scenario families (baseline and traffic lane changes), with four generations, population six, two training seeds, two disjoint validation seeds, and 20 simulated seconds per case. Fitness is risk-adjusted (75% mean case score, 25% worst-case score) and applies stronger collision, contact, barrier, and off-road penalties. The report includes per-case comparisons and counts any per-case safety regression. Each candidate is evaluated across every configured training case; the original clone and evolved best are evaluated on the same held-out matrix alongside the deterministic planner baseline.
 
 The workflow is deliberately manual/research-scoped and uploads only research artifacts. It does not invoke any production deployment workflow.
 
