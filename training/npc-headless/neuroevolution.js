@@ -393,7 +393,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     safetyNonInferioritySupportedVsBothBaselines: safetyEvidence,
     method: 'paired percentile bootstrap over seed clusters (5,000 resamples); each seed cluster averages all environment/scenario cases for that seed',
     requiredFitnessLower95: '> 0 against both planner and clone',
-    requiredSafetyUpper95: '<= 0 for collisions, contacts, barrier impacts, offroad rate, and stopped rate against both baselines'
+    requiredSafetyUpper95: '<= 0 for collisions, contacts, barrier impacts, offroad rate, stopped rate, near-edge rate, and spin rate against both baselines'
   };
 
   const cloneByCase = new Map(clone.runs.map(run => [`${run.seed}|${run.environmentIndex}|${run.scenarioFamily}|${run.difficulty}`, run]));
@@ -467,7 +467,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       evolutionTarget: 'shared backbone and corridor-preference output head; unused maneuver-classification head is frozen',
       fitnessDefinition: 'fitness v2 per case: 100*meanDistanceKmPerSpawnedNpc + 20*activeNpcRatio - 100*trafficCollisions - 20*barrierImpacts - 8*trafficVehicleContacts - 250*offroadSampleRate - 10*brakeSampleRate - 25*stoppedSampleRate - 25*nearEdgeSampleRate - 25*spinSampleRate; individual fitness is the arithmetic mean across identical training cases. Weights are provisional design tradeoffs, not statistically calibrated.',
       fitnessComponentsReportedSeparately: ['mean per-NPC distance (progress proxy)', 'active NPC ratio', 'traffic collisions', 'traffic vehicle contacts', 'barrier impacts', 'offroad rate', 'brake rate', 'stopped rate', 'near-edge rate', 'spin rate'],
-      fitnessLimitations: 'Headless scenarios do not model full race placement or lap time; per-NPC distance is a throughput proxy. The score does not yet include a direct wall-hugging or lateral oscillation penalty.',
+      fitnessLimitations: 'Headless scenarios do not model full race placement or lap time; per-NPC distance is a throughput proxy. The score includes near-edge and sustained-spin penalties, but does not yet measure sustained lateral oscillation directly.',
       simulationAuthority: 'RaceSim, Physics, RoadPatternEngine, NpcPlanner safe-candidate diagnostics and collision handling; neural model only ranks already-safe corridor candidates.',
       trainingHistory: history,
       trainingBest: {
