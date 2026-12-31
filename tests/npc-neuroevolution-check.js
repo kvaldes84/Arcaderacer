@@ -82,6 +82,9 @@ assert.ok(first.report.trainingHistory.every(generation => generation.mutationRa
 assert.ok(first.report.trainingHistory.every(generation => generation.mutationSigma > 0),
   'generation reports must expose the annealed mutation scale');
 assert.equal(first.report.heldOutValidation.validationGate.scope, 'final acceptance only; never used for evolutionary selection');
+assert.deepEqual(Object.keys(first.report.heldOutValidation.pairedStatistics.safetyVsClone).sort(),
+  ['barrierImpacts', 'nearEdgeSampleRate', 'offroadSampleRate', 'spinSampleRate', 'stoppedSampleRate', 'trafficCollisions', 'trafficVehicleContacts'].sort(),
+  'safety non-inferiority must cover every required metric against the clone baseline');
 assert.equal(first.report.heldOutValidation.pairedStatistics.fitnessVsPlanner.seedClusters, options.validationSeeds.length,
   'confidence intervals must resample independent seed clusters, not correlated environment/scenario rows');
 
