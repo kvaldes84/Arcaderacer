@@ -7,7 +7,7 @@ import {
 } from '../npc-headless/observation.js';
 import { CONFIG } from '../../src/config.js';
 
-export const NPC_TRAFFIC_INTENT_DATASET_VERSION = 3;
+export const NPC_TRAFFIC_INTENT_DATASET_VERSION = 4;
 export const NPC_TRAFFIC_INTENT_SCHEMA_VERSION = 3;
 export const NPC_TRAFFIC_INTENT_EXTRA_EGO_FEATURES = Object.freeze([
   'driverPlanTimerFraction',
