@@ -34,7 +34,7 @@ jobs:
         with:
           name: npc-neural-policy-v1
           run-id: 52882095828
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/model
       - name: Generate a small deterministic parity dataset
         run: node training/npc-headless/collect-expert.js --seeds=101 --seconds=5 --difficulties=NORMAL --environments=0 --scenarios=baseline --output=artifacts/npc-parity-samples.jsonl
