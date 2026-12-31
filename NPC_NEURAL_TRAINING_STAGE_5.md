@@ -23,7 +23,7 @@ A compact CPU-friendly multi-task MLP:
 - AdamW optimizer, class-weighted cross entropy, Smooth L1 corridor loss, early stopping on validation loss.
 - Input features are already normalized by the observation contract; no scaler is fitted on validation or test data.
 
-The first experiment compares against simple majority-class and mean-offset baselines. Metrics include accuracy, macro-F1, per-class precision/recall, confusion matrix, corridor MAE/median/p95, model size, and CPU single-sample latency.
+The first experiment compares against simple majority-class and mean-offset baselines. Metrics include accuracy, macro-F1, per-class precision/recall, confusion matrix, corridor MAE/median/p95, model size, CPU single-sample latency, and held-out breakdowns by scenario family, difficulty, environment, and personality. The first experiment showed weak defend-class recall, so the next audit uses these group breakdowns before changing features or loss weighting.
 
 ## Data separation
 
