@@ -35,7 +35,7 @@ jobs:
         with:
           name: npc-neural-stage6-evaluation
           run-id: 52897788282
-          github-token: \${{ github.token }}
+          github-token: ${{ github.token }}
           path: artifacts/seed-model
       - name: Verify seed model identity and run repository tests
         run: |
