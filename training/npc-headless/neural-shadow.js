@@ -206,10 +206,12 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
     const candidate = runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'candidate', maxCostDelta, maxTtcLoss, maxOffsetDelta });
     return {
       seed,
-      baseline: baseline.metrics,
-      candidate: candidate.metrics,
+      baseline: { ...baseline.metrics, activeNpcCount: baseline.activeNpcCount },
+      candidate: { ...candidate.metrics, activeNpcCount: candidate.activeNpcCount },
       neural: candidate.neural,
       delta: {
+        activeNpcCount: candidate.activeNpcCount - baseline.activeNpcCount,
+        npcSamples: candidate.metrics.npcSamples - baseline.metrics.npcSamples,
         brakeSampleRate: Number((candidate.metrics.brakeSampleRate - baseline.metrics.brakeSampleRate).toFixed(6)),
         offroadSampleRate: Number((candidate.metrics.offroadSampleRate - baseline.metrics.offroadSampleRate).toFixed(6)),
         barrierImpacts: candidate.metrics.barrierImpacts - baseline.metrics.barrierImpacts,
@@ -234,6 +236,8 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
     difficulty, secondsPerRun: seconds, seeds, maxCostDelta, maxTtcLoss, maxOffsetDelta,
     pairs,
     meanDelta: {
+      activeNpcCount: Number(mean('activeNpcCount').toFixed(4)),
+      npcSamples: Number(mean('npcSamples').toFixed(4)),
       brakeSampleRate: Number(mean('brakeSampleRate').toFixed(6)),
       offroadSampleRate: Number(mean('offroadSampleRate').toFixed(6)),
       barrierImpacts: Number(mean('barrierImpacts').toFixed(4)),
@@ -243,6 +247,8 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
       meanSpeed: Number(mean('meanSpeed').toFixed(4))
     },
     medianDelta: {
+      activeNpcCount: Number(median('activeNpcCount').toFixed(4)),
+      npcSamples: Number(median('npcSamples').toFixed(4)),
       brakeSampleRate: Number(median('brakeSampleRate').toFixed(6)),
       offroadSampleRate: Number(median('offroadSampleRate').toFixed(6)),
       barrierImpacts: Number(median('barrierImpacts').toFixed(4)),
@@ -252,6 +258,8 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
       meanSpeed: Number(median('meanSpeed').toFixed(4))
     },
     standardDeviation: {
+      activeNpcCount: Number(standardDeviation('activeNpcCount').toFixed(4)),
+      npcSamples: Number(standardDeviation('npcSamples').toFixed(4)),
       brakeSampleRate: Number(standardDeviation('brakeSampleRate').toFixed(6)),
       offroadSampleRate: Number(standardDeviation('offroadSampleRate').toFixed(6)),
       barrierImpacts: Number(standardDeviation('barrierImpacts').toFixed(4)),
