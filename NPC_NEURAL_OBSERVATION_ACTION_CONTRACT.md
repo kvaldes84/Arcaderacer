@@ -55,12 +55,14 @@ Actors are ordered by absolute longitudinal distance, then signed distance, then
 ## Expert action label
 
 `createNpcExpertAction(plan, usableHalfWidth)` returns:
+- `actionSchemaVersion`: integer, currently 2.
+- `targetWasClamped`: diagnostic boolean indicating that the expert planner's fallback target was outside the legal range and the label was bounded before storage.
 - `maneuver`: one of `follow`, `pass`, `defend`, `yield`.
 - `preferredTargetOffsetFraction`: planner target offset divided by legal usable half-width, bounded to [-1, 1].
 
-The action label is stored separately from the observation. Planner outputs must never be copied into input features; this prevents target leakage.
+The action label is stored separately from the observation and includes `actionSchemaVersion: 2`. Planner outputs must never be copied into input features; this prevents target leakage.
 
-The learned output is a *preference*, not an instruction. Any future integration must map it to a candidate preference inside the existing planner and re-run the deterministic safety evaluation. Unsafe or out-of-bounds choices are rejected. If the model is unavailable, invalid, late, or uncertain, the current deterministic planner runs unchanged.
+The learned output is a *preference*, not an instruction. Out-of-range expert fallback targets are clamped into the legal range and tagged with `targetWasClamped`; the collector retains this diagnostic so data quality can be measured. Any future integration must map it to a candidate preference inside the existing planner and re-run the deterministic safety evaluation. Unsafe or out-of-bounds choices are rejected. If the model is unavailable, invalid, late, or uncertain, the current deterministic planner runs unchanged.
 
 ## Training and evaluation implications
 
@@ -74,8 +76,8 @@ The learned output is a *preference*, not an instruction. Any future integration
 
 ## Acceptance criteria
 
-- [ ] Stable, versioned feature ordering and fixed obstacle capacity.
-- [ ] No IDs, names, visual properties, or planner target labels in observation inputs.
-- [ ] Finite-value validation, deterministic ordering, zero padding, and no input mutation.
-- [ ] Expert action labels remain separate and restricted to tactical preference.
-- [ ] Unit tests and full project CI pass before Stage 3 is marked complete.
+- [x] Stable, versioned feature ordering and fixed obstacle capacity.
+- [x] No IDs, names, visual properties, or planner target labels in observation inputs.
+- [x] Finite-value validation, deterministic ordering, zero padding, and no input mutation.
+- [x] Expert action labels remain separate and restricted to tactical preference.
+- [x] Unit tests and full project CI pass; source, regression, browser, and asset lifecycle checks passed on PR #220.

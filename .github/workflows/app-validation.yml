@@ -18,6 +18,8 @@ jobs:
         run: find src tests electron -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
       - name: Run game and app-shell regression checks
         run: npm test
+      - name: Collect small NPC expert-data smoke dataset
+        run: node training/npc-headless/collect-expert.js --seeds=901 --seconds=10 --difficulties=NORMAL --environments=0 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-smoke.jsonl
       - name: Install Playwright dependency
         run: npm install --no-save playwright
       - name: Install Playwright headless Chromium shell

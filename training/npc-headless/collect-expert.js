@@ -1,0 +1,266 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { RaceSim } from '../../src/race/RaceSim.js';
+import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
+import { CONFIG } from '../../src/config.js';
+import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
+
+export const NPC_EXPERT_DATASET_VERSION = 4;
+export const NPC_SCENARIO_FAMILIES = Object.freeze([
+  'baseline', 'player-feint', 'traffic-lane-change', 'dense-traffic'
+]);
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function configureScenario(sim, scenarioFamily) {
+  if (!NPC_SCENARIO_FAMILIES.includes(scenarioFamily)) {
+    throw new RangeError('Unknown NPC scenario family: ' + scenarioFamily);
+  }
+  if (scenarioFamily === 'baseline' || scenarioFamily === 'player-feint') return;
+
+  const player = sim.getPlayer();
+  const lanes = CONFIG.TRAFFIC.LANES;
+  if (scenarioFamily === 'traffic-lane-change') {
+    const traffic = sim.traffic[0];
+    if (!traffic) return;
+    const startLane = lanes[1];
+    const targetLane = lanes[2];
+    traffic.z = player.distance + 40;
+    traffic.prevZ = traffic.z;
+    traffic.distance = traffic.z;
+    traffic.lane = startLane;
+    traffic.prevLane = startLane;
+    traffic.lateral = startLane;
+    traffic.physics.lateral = startLane;
+    traffic.speed = Math.min(traffic.speed, 36);
+    traffic.cruiseSpeed = traffic.speed;
+    traffic.physics.speed = traffic.speed;
+    traffic.driver.targetOffset = targetLane;
+    traffic.driver.passTargetId = null;
+    traffic.driver.passOffset = null;
+    // Hold this deterministic lane-change command long enough for nearby
+    // racing NPCs to observe the moving obstacle before civilian replanning.
+    traffic.driver.planTimer = 0.8;
+    return;
+  }
+
+  if (scenarioFamily === 'dense-traffic') {
+    sim.traffic.forEach((traffic, index) => {
+      const lane = lanes[index % lanes.length];
+      const z = player.distance + 32 + index * 16;
+      traffic.z = z;
+      traffic.prevZ = z;
+      traffic.distance = z;
+      traffic.lane = lane;
+      traffic.prevLane = lane;
+      traffic.lateral = lane;
+      traffic.physics.lateral = lane;
+      traffic.physics.speed = traffic.speed;
+      traffic.driver.targetOffset = lane;
+      traffic.driver.passTargetId = null;
+      traffic.driver.passOffset = null;
+      traffic.driver.planTimer = 0;
+    });
+  }
+}
+
+function playerControlsFor(scenarioFamily, elapsedSeconds) {
+  if (scenarioFamily !== 'player-feint') return {};
+  const phase = elapsedSeconds % 8;
+  const steer = phase < 2 ? -0.85
+    : phase < 3 ? 0
+      : phase < 5 ? 0.85 : 0;
+  return { steer, throttle: 1 };
+}
+
+/**
+ * Collect deterministic state/action examples from the production Cup RaceSim.
+ * The existing planner remains the expert and the only controller in this run.
+ */
+export function collectNpcExpertEpisode({
+  seed = 1,
+  seconds = 30,
+  difficulty = 'NORMAL',
+  environmentIndex = 0,
+  scenarioFamily = 'baseline',
+  onSample = () => {}
+} = {}) {
+  if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
+  if (!Number.isInteger(environmentIndex) || environmentIndex < 0 || environmentIndex >= CONFIG.ENVIRONMENTS.length) {
+    throw new RangeError('environmentIndex is outside the configured environment range');
+  }
+  if (typeof onSample !== 'function') throw new TypeError('onSample must be a function');
+
+  const road = new RoadPatternEngine({ seed, environmentIndex });
+  const sim = new RaceSim({
+    seed,
+    difficulty,
+    roadXAt: distance => road.sampleX(Math.max(0, distance))
+  });
+  // Balance personality coverage across research episodes without changing each
+  // NPC's seeded reaction, risk, or vehicle attributes. The production planner
+  // reads personality from the same profile object during every decision.
+  const personalityOffset = seed % NPC_PERSONALITIES.length;
+  sim.racers.filter(racer => !racer.isPlayer).forEach((racer, index) => {
+    racer.aiProfile.personality = NPC_PERSONALITIES[(personalityOffset + index) % NPC_PERSONALITIES.length];
+  });
+  configureScenario(sim, scenarioFamily);
+
+  const episodeKey = [seed, difficulty, environmentIndex, scenarioFamily].join(':');
+  const maneuverCounts = { follow: 0, pass: 0, defend: 0, yield: 0 };
+  const personalityCounts = Object.fromEntries(NPC_PERSONALITIES.map(name => [name, 0]));
+  let clampedTargetCount = 0;
+  let minRawTargetOffsetFraction = Infinity;
+  let maxRawTargetOffsetFraction = -Infinity;
+  let maxAbsRawTargetOffsetFraction = 0;
+  let sampleCount = 0;
+  let decisionIndex = 0;
+
+  for (const racer of sim.racers) {
+    if (racer.isPlayer || !racer.driver?.planner) continue;
+    const planner = racer.driver.planner;
+    const originalPlan = planner.plan.bind(planner);
+    planner.plan = state => {
+      const observation = createNpcObservation(state);
+      const result = originalPlan(state);
+      const action = createNpcExpertAction(result, result.usableHalfWidth);
+      const rawTargetOffsetFraction = result.targetOffset / result.usableHalfWidth;
+      minRawTargetOffsetFraction = Math.min(minRawTargetOffsetFraction, rawTargetOffsetFraction);
+      maxRawTargetOffsetFraction = Math.max(maxRawTargetOffsetFraction, rawTargetOffsetFraction);
+      maxAbsRawTargetOffsetFraction = Math.max(maxAbsRawTargetOffsetFraction, Math.abs(rawTargetOffsetFraction));
+      const record = {
+        datasetVersion: NPC_EXPERT_DATASET_VERSION,
+        observationSchemaVersion: NPC_OBSERVATION_SCHEMA_VERSION,
+        actionSchemaVersion: action.actionSchemaVersion,
+        episode: {
+          episodeKey,
+          seed,
+          difficulty: sim.difficulty,
+          environmentIndex,
+          scenarioFamily,
+          simulationTimeSeconds: Number(sim.clock.toFixed(4)),
+          decisionIndex: decisionIndex++
+        },
+        observation,
+        action,
+        expertDiagnostics: {
+          rawTargetOffsetFraction,
+          targetWasClamped: action.targetWasClamped
+        }
+      };
+      onSample(record);
+      sampleCount++;
+      maneuverCounts[action.maneuver]++;
+      if (action.targetWasClamped) clampedTargetCount++;
+      const personalityIndex = observation.egoFeatures.slice(12).indexOf(1);
+      if (personalityIndex >= 0) personalityCounts[NPC_PERSONALITIES[personalityIndex]]++;
+      return result;
+    };
+  }
+
+  sim.start();
+  const dt = CONFIG.GAME.FIXED_STEP;
+  let stepsExecuted = 0;
+  for (let step = 0, count = Math.ceil(seconds / dt); step < count && !sim.finished; step++) {
+    const elapsed = stepsExecuted * dt;
+    sim.step(dt, playerControlsFor(scenarioFamily, elapsed));
+    stepsExecuted++;
+  }
+
+  return {
+    episodeKey,
+    seed,
+    difficulty: sim.difficulty,
+    environmentIndex,
+    scenarioFamily,
+    requestedSeconds: seconds,
+    simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
+    finishedEarly: sim.finished,
+    sampleCount,
+    maneuverCounts,
+    personalityCounts,
+    clampedTargetCount,
+    clampedTargetRate: sampleCount ? Number((clampedTargetCount / sampleCount).toFixed(6)) : 0,
+    minRawTargetOffsetFraction: sampleCount ? minRawTargetOffsetFraction : null,
+    maxRawTargetOffsetFraction: sampleCount ? maxRawTargetOffsetFraction : null,
+    maxAbsRawTargetOffsetFraction: sampleCount ? maxAbsRawTargetOffsetFraction : 0,
+    determinismSnapshot: sim.determinismSnapshot()
+  };
+}
+
+function parseList(value, fallback, parser = item => item) {
+  return (value ?? fallback).split(',').map(item => parser(item.trim()));
+}
+
+export function parseNpcCollectionArgs(argv = []) {
+  const options = {};
+  for (const arg of argv) {
+    const match = /^--([^=]+)=(.*)$/.exec(arg);
+    if (!match) throw new TypeError('Expected --name=value argument, received: ' + arg);
+    options[match[1]] = match[2];
+  }
+  const seeds = parseList(options.seeds, '101,202,303,404,505', Number);
+  const difficulties = parseList(options.difficulties, 'NORMAL');
+  const environments = parseList(options.environments, '0,1,2,3,4', Number);
+  const scenarios = parseList(options.scenarios, NPC_SCENARIO_FAMILIES.join(','));
+  const seconds = Number(options.seconds ?? 30);
+  const output = options.output ?? 'artifacts/npc-expert-data.jsonl';
+  if (!seeds.length || seeds.some(seed => !Number.isInteger(seed) || seed < 0)) throw new TypeError('seeds must be non-negative integers');
+  if (!difficulties.length || difficulties.some(value => !['EASY', 'NORMAL', 'HARD'].includes(value))) throw new TypeError('invalid difficulty list');
+  if (!environments.length || environments.some(value => !Number.isInteger(value) || value < 0 || value >= CONFIG.ENVIRONMENTS.length)) throw new TypeError('invalid environment list');
+  if (!scenarios.length || scenarios.some(value => !NPC_SCENARIO_FAMILIES.includes(value))) throw new TypeError('invalid scenario list');
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
+  return { seeds, difficulties, environments, scenarios, seconds, output };
+}
+
+export function collectNpcExpertDataset(options, onSample) {
+  const summaries = [];
+  for (const seed of options.seeds) {
+    for (const difficulty of options.difficulties) {
+      for (const environmentIndex of options.environments) {
+        for (const scenarioFamily of options.scenarios) {
+          summaries.push(collectNpcExpertEpisode({
+            seed, difficulty, environmentIndex, scenarioFamily,
+            seconds: options.seconds, onSample
+          }));
+        }
+      }
+    }
+  }
+  return summaries;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  const options = parseNpcCollectionArgs(process.argv.slice(2));
+  fs.mkdirSync(path.dirname(path.resolve(options.output)), { recursive: true });
+  const stream = fs.createWriteStream(options.output, { encoding: 'utf8' });
+  let totalSamples = 0;
+  const summaries = collectNpcExpertDataset(options, record => {
+    stream.write(JSON.stringify(record) + '\n');
+    totalSamples++;
+  });
+  await new Promise((resolve, reject) => {
+    stream.once('error', reject);
+    stream.end(resolve);
+  });
+  const report = {
+    output: path.resolve(options.output),
+    datasetVersion: NPC_EXPERT_DATASET_VERSION,
+    episodeCount: summaries.length,
+    totalSamples,
+    maneuverCounts: summaries.reduce((totals, item) => {
+      for (const [key, value] of Object.entries(item.maneuverCounts)) totals[key] += value;
+      return totals;
+    }, { follow: 0, pass: 0, defend: 0, yield: 0 }),
+    personalityCounts: summaries.reduce((totals, item) => {
+      for (const [key, value] of Object.entries(item.personalityCounts)) totals[key] += value;
+      return totals;
+    }, Object.fromEntries(NPC_PERSONALITIES.map(name => [name, 0]))),
+    clampedTargetCount: summaries.reduce((total, item) => total + item.clampedTargetCount, 0),
+    clampedTargetRate: totalSamples ? Number((summaries.reduce((total, item) => total + item.clampedTargetCount, 0) / totalSamples).toFixed(6)) : 0,
+    maxAbsRawTargetOffsetFraction: Math.max(0, ...summaries.map(item => item.maxAbsRawTargetOffsetFraction)),
+    episodes: summaries.map(({ determinismSnapshot, ...summary }) => summary)
+  };
+  process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+}

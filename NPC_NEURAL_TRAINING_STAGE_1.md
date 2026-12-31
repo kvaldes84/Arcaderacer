@@ -47,6 +47,6 @@ Benchmark output is JSON. Compare candidate policies using identical seeds, dura
 - [ ] Execute the new test and full project test suite in CI before merging.
 - [ ] Add targeted controlled traffic scenario fixtures before training or making policy-quality claims.
 
-## Next stage
+## Subsequent stages
 
-Add seeded fixtures for abrupt traffic lane changes, multiple NPCs side-by-side with traffic closing from ahead/behind, player lateral feints, passing corridors opening/closing, and curved-road/speed-differential variants. Each fixture must define its initial state, controlled events, expected safety properties, and measurable outcomes. Freeze the observation schema and begin expert-data collection only after those fixtures are repeatable.
+Stage 2 controlled planner-level fixtures are complete and documented in `NPC_NEURAL_TRAINING_ROADMAP.md`. Stage 3's versioned observation/action contract is implemented in `training/npc-headless/observation.js` and documented in `NPC_NEURAL_OBSERVATION_ACTION_CONTRACT.md`. Stage 4 expert-data collection is being developed separately. Do not begin model training until collection quality, scenario coverage, label balance, and held-out episode splits have been measured.

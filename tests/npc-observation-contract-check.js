@@ -47,8 +47,8 @@ assert.ok(!JSON.stringify(observation).includes('npc-1') && !JSON.stringify(obse
 assert.throws(() => createNpcObservation({ racer: ego, driver, traffic: Array.from({ length: NPC_MAX_OBSTACLES + 1 }, (_, i) => ({ id: 'overflow-' + i, z: 110 + i, lateral: 0, speed: 20 })), racers: [] }), /exceeds configured capacity/);
 
 const action = createNpcExpertAction({ maneuver: 'pass', targetOffset: 3.5 }, CONFIG.ROAD.HALF_WIDTH - ego.halfWidth - 0.25);
-assert.deepEqual(action, { actionSchemaVersion: 1, maneuver: 'pass', preferredTargetOffsetFraction: 3.5 / (CONFIG.ROAD.HALF_WIDTH - ego.halfWidth - 0.25) });
+assert.deepEqual(action, { actionSchemaVersion: 2, maneuver: 'pass', preferredTargetOffsetFraction: 3.5 / (CONFIG.ROAD.HALF_WIDTH - ego.halfWidth - 0.25), targetWasClamped: false });
 assert.throws(() => createNpcExpertAction({ maneuver: 'teleport', targetOffset: 0 }, 10), /valid planner result/);
-assert.throws(() => createNpcExpertAction({ maneuver: 'follow', targetOffset: 12 }, 10), /outside the legal/);
+assert.deepEqual(createNpcExpertAction({ maneuver: 'follow', targetOffset: 12 }, 10), { actionSchemaVersion: 2, maneuver: 'follow', preferredTargetOffsetFraction: 1, targetWasClamped: true });
 assert.deepEqual(createNpcObservation({ racer: ego, driver, traffic: [], racers: [] }).obstacleFeatures.filter(row => row[0] === 1), [], 'empty-scene input must be supported');
 console.log('NPC observation/action contract checks passed.');

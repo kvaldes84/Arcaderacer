@@ -163,13 +163,11 @@ export function createNpcExpertAction(plan, usableHalfWidth) {
       !Number.isFinite(usableHalfWidth) || usableHalfWidth <= 0) {
     throw new TypeError('NPC expert action requires a valid planner result and usable road width');
   }
-  const targetOffsetFraction = plan.targetOffset / usableHalfWidth;
-  if (Math.abs(targetOffsetFraction) > 1.001) {
-    throw new RangeError('NPC planner target lies outside the legal road-relative range');
-  }
+  const rawTargetOffsetFraction = plan.targetOffset / usableHalfWidth;
   return {
-    actionSchemaVersion: 1,
+    actionSchemaVersion: 2,
     maneuver: plan.maneuver,
-    preferredTargetOffsetFraction: clamp(targetOffsetFraction, -1, 1)
+    preferredTargetOffsetFraction: clamp(rawTargetOffsetFraction, -1, 1),
+    targetWasClamped: Math.abs(rawTargetOffsetFraction) > 1
   };
 }
