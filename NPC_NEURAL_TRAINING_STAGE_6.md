@@ -81,7 +81,11 @@ For seeds 101 and 202, the shadow-mode metrics matched the ordinary headless bas
 
 ## Expanded evaluation
 
-A ten-seed, 30-second paired evaluation is in progress using strict limits, with mean, median, and standard-deviation summaries. Six shadow-only seeds are also included. No Stage 7 browser feasibility work will begin unless paired evidence shows a repeatable benefit without safety regression.
+A ten-seed, 30-second run has completed using strict limits. It mixed four training seeds, two validation seeds, two held-out test seeds, and two previously unseen seeds, so it is useful as a sensitivity check but not a clean held-out evaluation.
+
+Mean candidate-minus-baseline deltas were: brake sample rate -0.172 percentage points, off-road sample rate -0.05 percentage points, barrier impacts 0, traffic collisions -0.10 per run, traffic-vehicle contacts +2.6 per run, distance +0.0504 km, and mean speed +0.4197. The medians were less favorable: brake sample rate +0.236 percentage points, distance -0.0209 km, and mean speed -0.1745. Variation was high; the 95% paired confidence intervals for distance (-0.367 to +0.468 km), mean speed (-3.061 to +3.901), and collision-count delta (-0.973 to +0.773) all cross zero. The apparent mean improvement is therefore not statistically persuasive and is sensitive to individual seeds.
+
+The next evaluation uses twelve seeds not present in the training, validation, or test dataset (909, 1001, 1102, 1203, 1304, 1405, 1506, 1607, 1708, 1809, 1901, 2002), with 45-second paired runs. Six of those seeds also run in shadow mode. The workflow now asserts exact equality of baseline and shadow metrics and determinism snapshots. No Stage 7 browser feasibility work will begin unless the unseen-seed paired evidence shows a repeatable benefit without safety regression.
 
 ## Acceptance gates
 - [ ] Full npm test passes, including planner diagnostic invariance.
