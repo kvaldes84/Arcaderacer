@@ -1,0 +1,49 @@
+name: NPC neural policy training experiment
+
+on:
+  push:
+    branches:
+      - research/npc-neural-training
+    paths:
+      - 'training/npc-neural/**'
+      - 'training/npc-headless/**'
+      - 'tests/npc-neural-training-check.py'
+      - '.github/workflows/npc-neural-training.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install JavaScript dependencies
+        run: npm install
+      - name: Generate reproducible expert dataset
+        run: node training/npc-headless/collect-expert.js --seeds=101,202,303,404,505,606,707,808 --seconds=15 --difficulties=EASY,NORMAL,HARD --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-baseline-v4.jsonl
+      - name: Validate expert dataset and grouped splits
+        run: node training/npc-headless/validate-dataset.js artifacts/npc-expert-baseline-v4.jsonl --summary=artifacts/npc-expert-baseline-v4-summary.json
+      - name: Install CPU-only PyTorch
+        run: python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu -r training/npc-neural/requirements.txt
+      - name: Compile Python training code
+        run: python -m py_compile training/npc-neural/train.py tests/test_npc_neural_training.py
+      - name: Run neural training contract tests
+        run: python -m unittest discover -s tests -p 'test_npc_neural_training.py'
+      - name: Train and evaluate offline tactical policy
+        run: python training/npc-neural/train.py --dataset artifacts/npc-expert-baseline-v4.jsonl --summary artifacts/npc-expert-baseline-v4-summary.json --output artifacts/npc-neural-v1 --epochs 30 --batch-size 1024 --patience 5 --threads 4
+      - name: Upload offline model and evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-neural-policy-v1
+          path: artifacts/npc-neural-v1/*
+          if-no-files-found: error
+          retention-days: 14
