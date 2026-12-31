@@ -11,6 +11,8 @@ on:
       - '.github/workflows/npc-neuroevolution-research.yml'
       - 'training/npc-headless/neuroevolution.js'
       - 'training/npc-headless/neural-shadow.js'
+      - 'training/npc-headless/simulation.js'
+      - 'training/npc-headless/scenario-runtime.js'
       - 'training/npc-neural/inference.js'
       - 'tests/npc-neuroevolution-check.js'
       - 'package.json'
@@ -54,11 +56,14 @@ jobs:
           node training/npc-headless/neuroevolution.js \
             --seed-model=artifacts/seed-model/npc-tactical-policy-v1.json \
             --output=artifacts/npc-neuroevolution \
-            --generations=6 \
-            --population=8 \
-            --seconds=30 \
-            --seeds=5001,5002,5003,5004 \
-            --validation-seeds=6001,6002,6003,6004 \
+            --generations=4 \
+            --population=6 \
+            --seconds=20 \
+            --seeds=5001,5002 \
+            --validation-seeds=6001,6002 \
+            --environments=0,1,2,3,4 \
+            --scenarios=baseline,traffic-lane-change \
+            --difficulties=NORMAL \
             --seed=864209
       - name: Publish research checkpoint and complete training evidence
         uses: actions/upload-artifact@v4
