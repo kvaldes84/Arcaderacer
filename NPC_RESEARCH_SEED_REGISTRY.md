@@ -20,8 +20,8 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 | `8009–8016` | Gated trajectory residual v2 final test | Run 52987753013 | Consumed; candidate rejected |
 | `8201–8204` | Planner-anchored residual evolution training | Runs 52992113555 and 53040514870 | Consumed; second run is a same-seed risk-objective diagnostic, not independent evidence |
 | `8301–8310` | Planner-anchored residual evolution held-out validation | Run 52992113555 | Consumed; first planner-anchored candidate failed acceptance |
-| `8401–8404` | Risk-aware progressive planner-anchored evolution training | Run pending | Reserved for next run; consume on launch |
-| `8501–8510` | Risk-aware progressive planner-anchored evolution validation | Run pending | Reserved for next run; consume on launch |
+| `8401–8404` | Risk-aware progressive planner-anchored evolution training | Run 53040558944 | Allocated/consumed; workflow queued |
+| `8501–8510` | Risk-aware progressive planner-anchored evolution validation | Run 53040558944 | Allocated/consumed; workflow queued |
 
 ## Reserved allocation
 
@@ -37,7 +37,7 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 | `864210` | Independent clone-seeded neuroevolution repeat | Consumed |
 | `864302` | Gated trajectory residual v2 | Consumed |
 | `864303` | First planner-anchored residual evolution | Run 52992113555 | Consumed; candidate failed acceptance |
-| `864304` | Risk-aware progressive planner-anchored evolution | New workflow run on `research/npc-planner-anchored-evolution` | Reserved; consume on launch |
+| `864304` | Risk-aware progressive planner-anchored evolution | Run 53040558944 | Allocated/consumed; workflow queued |
 
 ## Rules
 
