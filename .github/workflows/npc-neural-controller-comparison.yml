@@ -1,0 +1,71 @@
+name: NPC Common-Holdout Controller Comparison (Research Only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/npc-planner-parameter-baseline]
+    paths:
+      - '.github/workflows/npc-neural-controller-comparison.yml'
+      - 'training/npc-headless/controller-comparison.js'
+      - 'training/npc-headless/controller-comparison-metrics.js'
+      - 'tests/npc-controller-comparison-check.js'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out isolated research branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install project dependencies
+        run: npm install
+      - name: Download validated Stage 6 clone
+        uses: actions/download-artifact@v4
+        with:
+          name: npc-neural-stage6-evaluation
+          run-id: 52897788282
+          github-token: ${{ github.token }}
+          path: artifacts/seed-model
+      - name: Download corrected neuroevolution checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: npc-neuroevolution-seeded-results
+          run-id: 52909156331
+          github-token: ${{ github.token }}
+          path: artifacts/neuroevolution
+      - name: Download deterministic planner sweep result
+        uses: actions/download-artifact@v4
+        with:
+          name: npc-planner-sweep-results
+          run-id: 52910583132
+          github-token: ${{ github.token }}
+          path: artifacts/planner-sweep
+      - name: Run repository and comparison tests
+        run: |
+          npm test
+          node --check training/npc-headless/controller-comparison.js
+          node tests/npc-controller-comparison-check.js
+      - name: Compare all controllers on common untouched holdout
+        run: |
+          node training/npc-headless/controller-comparison.js \
+            --clone=artifacts/seed-model/npc-tactical-policy-v1.json \
+            --evolved=artifacts/neuroevolution/npc-tactical-policy-neuroevolved.json \
+            --planner=artifacts/planner-sweep/planner-sweep-report.json \
+            --output=artifacts/npc-controller-comparison/comparison-report.json \
+            --seeds=6301,6302,6303,6304,6305,6306,6307,6308,6309,6310,6311,6312,6313,6314,6315,6316,6317,6318,6319,6320,6321,6322,6323,6324,6325,6326,6327,6328,6329,6330 \
+            --seconds=20
+      - name: Publish common-holdout evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-common-holdout-comparison-results
+          path: artifacts/npc-controller-comparison/
+          if-no-files-found: error
+          retention-days: 90
