@@ -43,7 +43,7 @@ export const NPC_SCENARIOS = [
   },
   {
     id: 'side-by-side-closing-traffic',
-    description: 'An opponent shares lateral space with a rival while adjacent traffic closes into the pair.',
+    description: 'An opponent is boxed beside a rival as adjacent traffic closes; the safe response is to hold line and brake.',
     run() {
       const npc = makeRacer('npc', 100, 0);
       const rival = makeRacer('rival', 100, -4.5, { speed: 49 });
@@ -52,7 +52,7 @@ export const NPC_SCENARIOS = [
       return { targetOffset: result.targetOffset, brake: result.brake, collisionTime: result.collisionTime };
     },
     verify(result) {
-      return result.targetOffset < -2 && result.brake === false && result.collisionTime === Infinity;
+      return Math.abs(result.targetOffset) < 0.01 && result.brake === true && Number.isFinite(result.collisionTime);
     }
   },
   {
