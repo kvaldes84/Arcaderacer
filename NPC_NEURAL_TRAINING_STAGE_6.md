@@ -86,7 +86,7 @@ A ten-seed, 30-second paired evaluation is in progress using strict limits, with
 ## Acceptance gates
 - [ ] Full npm test passes, including planner diagnostic invariance.
 - [ ] PyTorch/JavaScript parity passes on real observation samples.
-- [x] Shadow-mode metrics match the normal baseline on the initial paired seeds; automated metric and determinism-snapshot equality assertions are being added to the expanded workflow.
+- [x] Shadow-mode metrics match the normal baseline on the initial paired seeds; the expanded workflow now asserts exact metric and determinism-snapshot equality for every shadow seed.
 - [ ] Candidate mode never overrides braking, defense, committed pass, or an unsafe corridor.
 - [ ] Paired held-out-seed evaluation shows a measurable benefit without safety regression.
 - [x] Research report documents limitations, including Cup-only coverage.
