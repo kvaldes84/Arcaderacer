@@ -76,11 +76,20 @@ for (const profileName of Object.keys(FITNESS_PROFILES)) {
     const candidateRuns = summaries[profileName][controller].runs;
     comparisons[profileName][controller] = {
       fitnessVsDefaultPlanner: pairedSeedBootstrap(candidateRuns, baseRuns, 'fitness', 82001),
-      fitnessVsClone: pairedSeedBootstrap(candidateRuns, summaries[profileName]['neural-clone'].runs, 'fitness', 82002),
+      fitnessVsTunedPlanner: pairedSeedBootstrap(candidateRuns, summaries[profileName]['planner-tuned'].runs, 'fitness', 82002),
+      fitnessVsClone: pairedSeedBootstrap(candidateRuns, summaries[profileName]['neural-clone'].runs, 'fitness', 82003),
       safetyVsDefaultPlanner: Object.fromEntries([
         'trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate',
         'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'
-      ].map((metric, index) => [metric, pairedSeedBootstrap(candidateRuns, baseRuns, metric, 82100 + index)]))
+      ].map((metric, index) => [metric, pairedSeedBootstrap(candidateRuns, baseRuns, metric, 82100 + index)])),
+      safetyVsTunedPlanner: Object.fromEntries([
+        'trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate',
+        'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'
+      ].map((metric, index) => [metric, pairedSeedBootstrap(candidateRuns, summaries[profileName]['planner-tuned'].runs, metric, 82200 + index)])),
+      safetyVsClone: Object.fromEntries([
+        'trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate',
+        'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'
+      ].map((metric, index) => [metric, pairedSeedBootstrap(candidateRuns, summaries[profileName]['neural-clone'].runs, metric, 82300 + index)]))
     };
   }
 }
