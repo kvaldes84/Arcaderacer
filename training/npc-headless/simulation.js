@@ -1,15 +1,19 @@
 import { RaceSim } from '../../src/race/RaceSim.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
+import { configureNpcScenario, npcScenarioPlayerControls, NPC_SCENARIO_FAMILIES } from './scenario-runtime.js';
 
 const DEFAULT_SECONDS = 30;
 
 /** Renderer-free evaluation adapter over production Cup simulation and physics. */
-export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, difficulty = 'NORMAL' } = {}) {
+export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, difficulty = 'NORMAL', environmentIndex = 0, scenarioFamily = 'baseline' } = {}) {
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
-  const road = new RoadPatternEngine({ seed, environmentIndex: 0 });
+  if (!Number.isInteger(environmentIndex) || environmentIndex < 0 || environmentIndex > 4) throw new RangeError('environmentIndex must be 0..4');
+  if (!NPC_SCENARIO_FAMILIES.includes(scenarioFamily)) throw new RangeError('unknown NPC scenario family: ' + scenarioFamily);
+  const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
+  configureNpcScenario(sim, scenarioFamily);
   const m = { npcSamples: 0, brakeSamples: 0, offroadSamples: 0, barrierImpacts: 0, trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0, speedSum: 0, speedMin: Infinity, speedMax: -Infinity };
   sim.events.on('trafficCollision', event => { const racer = sim.racers.find(item => item.id === event.racerId); if (racer && !racer.isPlayer) m.trafficCollisions++; });
   sim.events.on('trafficVehicleContact', () => { m.trafficVehicleContacts++; });
@@ -30,7 +34,7 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
   let stepsExecuted = 0;
   for (let step = 0, count = Math.ceil(seconds / dt); step < count && !sim.finished; step++) {
     stepsExecuted++;
-    sim.step(dt, {});
+    sim.step(dt, npcScenarioPlayerControls(scenarioFamily, step * dt));
     for (const racer of drivers) {
       const previous = barrierSerials.get(racer.id) ?? 0;
       const current = racer.physics.barrierImpactSerial;
@@ -46,7 +50,7 @@ export function runNpcHeadlessScenario({ seed = 1, seconds = DEFAULT_SECONDS, di
   }
   const distanceKm = m.npcDistance / 1000;
   return {
-    seed, difficulty, requestedSeconds: seconds, simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
+    seed, difficulty, environmentIndex, scenarioFamily, requestedSeconds: seconds, simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
     finishedEarly: sim.finished, activeNpcCount: drivers.filter(racer => racer.alive).length,
     metrics: { npcSamples: m.npcSamples, brakeSampleRate: m.npcSamples ? Number((m.brakeSamples / m.npcSamples).toFixed(6)) : 0,
       offroadSampleRate: m.npcSamples ? Number((m.offroadSamples / m.npcSamples).toFixed(6)) : 0,
