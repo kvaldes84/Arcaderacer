@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    branches: [research/npc-neuroevolution-seeded, research/npc-planner-anchored-evolution]
+    branches: [research/npc-neuroevolution-seeded]
   push:
     branches: [research/npc-neuroevolution-seeded]
     paths:
@@ -21,8 +21,8 @@ on:
       - 'package.json'
 
 concurrency:
-  group: npc-neuroevolution-${{ github.ref }}
-  cancel-in-progress: true
+  group: npc-planner-anchored-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 
 permissions:
   actions: write
