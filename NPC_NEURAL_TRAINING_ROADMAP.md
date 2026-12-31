@@ -56,7 +56,7 @@ The research workflow downloads the previously validated Stage 6 clone artifact.
 The first prototype is not a production controller and cannot authorize production integration. A positive training score alone is not acceptance.
 
 ### Stage 8 — Learn traffic intent, not planner imitation
-A separate research track predicts nearby traffic's future lateral intent from current and recent motion signals. Generate labels from observed future actor trajectories in deterministic headless scenarios. Split by seed and scenario to prevent leakage. Evaluate by horizon and scenario, especially abrupt lane changes, side-by-side traffic, and player feints. Keep this track separate from tactical driving-policy evolution until each is independently evaluated.
+See NPC_NEURAL_TRAINING_STAGE_8.md. A separate research track predicts nearby traffic's future lateral intent from current and recent motion signals. Generate labels from observed future actor trajectories in deterministic headless scenarios. Split by seed and scenario to prevent leakage. Evaluate by horizon and scenario, especially abrupt lane changes, side-by-side traffic, and player feints. Keep this track separate from tactical driving-policy evolution until each is independently evaluated.
 
 ### Stage 9 — Offline decision-value and robustness evaluation
 Compare accepted research candidates against the production planner on a larger, untouched set of seeds, all five environments, difficulty levels, and controlled traffic scenarios. Report per-seed distributions and confidence intervals. Cup-only findings do not establish Endless behavior; add separate Endless coverage before considering cross-mode use. Reject candidates with safety regressions or brittle scenario sensitivity.
