@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RaceSim } from '../../src/race/RaceSim.js';
+import { createRacerLateralProjector } from '../../src/ai/NpcTrajectoryPredictor.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { configureNpcScenario, npcScenarioPlayerControls, NPC_SCENARIO_FAMILIES } from '../npc-headless/scenario-runtime.js';
@@ -130,6 +131,7 @@ export function collectTrafficIntentEpisode({
             subjectIndex: sample.subjectIndex
           },
           observation: sample.observation,
+          baselinePrediction: sample.baselinePrediction,
           labels
         };
         onSample(record);
@@ -153,6 +155,17 @@ export function collectTrafficIntentEpisode({
         racers: sim.racers,
         curvature: curvatureAt(road, traffic.z)
       });
+      const projector = createRacerLateralProjector({
+        ...traffic,
+        lateral: traffic.lateral,
+        planningTargetOffset: traffic.driver?.targetOffset,
+        planningReactionGain: traffic.aiProfile?.reactionGain ?? traffic.driver?.profile?.reactionGain
+      });
+      const baselinePrediction = Object.create(null);
+      for (const horizon of NPC_TRAFFIC_INTENT_HORIZONS) {
+        const key = horizon.toFixed(1);
+        baselinePrediction[key] = Number((projector(horizon) - traffic.lateral).toFixed(6));
+      }
       pending.push({
         subjectIndex,
         step: currentStep,
@@ -160,6 +173,7 @@ export function collectTrafficIntentEpisode({
         lastZ: traffic.z,
         startLateral: traffic.lateral,
         observation,
+        baselinePrediction,
         futureLateral: Object.create(null),
         invalid: false
       });
