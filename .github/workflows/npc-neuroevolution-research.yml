@@ -12,6 +12,7 @@ on:
       - 'training/npc-headless/neuroevolution.js'
       - 'training/npc-headless/neural-shadow.js'
       - 'training/npc-headless/simulation.js'
+      - 'src/ai/NpcPlanner.js'
       - 'training/npc-headless/scenario-runtime.js'
       - 'training/npc-neural/inference.js'
       - 'tests/npc-neuroevolution-check.js'
