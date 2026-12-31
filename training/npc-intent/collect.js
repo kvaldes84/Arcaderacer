@@ -9,6 +9,7 @@ import {
   createTrafficIntentLabels,
   createTrafficIntentObservation,
   NPC_TRAFFIC_INTENT_DATASET_VERSION,
+  NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION,
   NPC_TRAFFIC_INTENT_HORIZONS,
   NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
   NPC_TRAFFIC_INTENT_INPUT_FEATURES,
@@ -120,6 +121,7 @@ export function collectTrafficIntentEpisode({
         const labels = createTrafficIntentLabels(sample.startLateral, sample.futureLateral);
         const record = {
           datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
+          baselinePredictorVersion: NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION,
           observationSchemaVersion: NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
           inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
           episode: {
