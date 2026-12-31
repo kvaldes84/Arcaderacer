@@ -9,6 +9,8 @@ on:
       - 'src/ai/NpcPlanner.js'
       - 'tests/npc-driving-intelligence-check.js'
       - 'tests/npc-neural-js-inference-check.js'
+      - 'tests/npc-neural-shadow-check.js'
+      - 'package.json'
   workflow_dispatch:
 
 permissions:
