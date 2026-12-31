@@ -51,6 +51,9 @@ if (mode === 'shadow') {
   const traceSeeds = String(args['--trace-seeds'] || '').split(',').filter(Boolean).map(Number);
   if (traceSeeds.length) {
     validateSeeds(traceSeeds);
+    if (traceSeeds.some(seed => !seeds.includes(seed))) {
+      throw new RangeError('--trace-seeds must be included in the paired --seeds list');
+    }
     result.traceRuns = traceSeeds.map(seed =>
       runNpcNeuralScenario({
         policy, seed, seconds, difficulty, mode: 'candidate',
