@@ -45,7 +45,9 @@ export class NpcPlanner {
     this.allowDefense = allowDefense;
   }
 
-  plan(state) {
+  plan(state, options = {}) {
+    const includeDiagnostics = options?.includeDiagnostics === true;
+    const evaluatedCandidates = includeDiagnostics ? [] : null;
     const trafficVehicle = state.racer.isTrafficVehicle === true;
     const ownHalfWidth = vehicleHalfWidth(state.racer);
     const ownHalfLength = vehicleHalfLength(state.racer);
@@ -500,6 +502,7 @@ export class NpcPlanner {
       }
       const safe = !collision && minTtc >= effectiveMinTtc;
       const candidate = { targetOffset: target, cost, minTtc, collision, collisionTime };
+      if (evaluatedCandidates) evaluatedCandidates.push({ ...candidate, safe });
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
@@ -529,7 +532,7 @@ export class NpcPlanner {
     const passCorridorClear = !!bestSafe && !!passTarget &&
       Math.abs(chosen.targetOffset - passTarget.lateral) >= requiredPassClearance;
     const committedPass = passCorridorClear ? passTarget : null;
-    return {
+    const result = {
       targetOffset: chosen.targetOffset,
       usableHalfWidth: half,
       brake: brakeAmount > 0.001,
@@ -543,5 +546,19 @@ export class NpcPlanner {
       maneuver: committedPass ? 'pass' : defending ? 'defend' : bestSafe ? 'follow' : 'yield',
       passOffset: committedPass ? chosen.targetOffset : null
     };
+    if (evaluatedCandidates) {
+      result.diagnostics = {
+        candidateCount: evaluatedCandidates.length,
+        safeCandidateOffsets: evaluatedCandidates
+          .filter(candidate => candidate.safe)
+          .map(candidate => candidate.targetOffset),
+        safeCandidates: evaluatedCandidates
+          .filter(candidate => candidate.safe)
+          .map(({ targetOffset, cost, minTtc }) => ({ targetOffset, cost, minTtc })),
+        safetyTtcThreshold: effectiveMinTtc,
+        selectedTargetOffset: chosen.targetOffset
+      };
+    }
+    return result;
   }
 }
