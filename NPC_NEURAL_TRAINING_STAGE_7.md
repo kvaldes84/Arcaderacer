@@ -36,8 +36,8 @@ This run also exposed design weaknesses that are being corrected:
 ## Corrected next experiment
 
 The latest research configuration uses:
-- **Population:** 30.
-- **Generations:** 8.
+- **Population:** 50.
+- **Generations:** 10.
 - **Training seeds:** 3 (5001–5003).
 - **Validation seeds:** 8 (6001–6008), disjoint from training.
 - **Training environments:** 0–3; environment 4 is held out from evolution.
@@ -45,7 +45,7 @@ The latest research configuration uses:
 - **Validation environments:** all five.
 - **Validation scenarios:** all four, including player-feint, which is excluded from training.
 - **Difficulty and horizon:** NORMAL, 20 simulated seconds per case.
-- **Expected training budget:** 8,640 actual simulation runs (30 × 8 × 3 × 4 × 3), before baseline/validation/reload runs.
+- **Expected training budget:** 18,000 actual simulation runs (50 × 10 × 3 × 4 × 3), before baseline/validation/reload runs.
 - **Mutation:** 5% per-parameter mutation probability; Gaussian sigma decays from 0.012 to 0.003 across generations.
 - **Selection:** two-way tournament among the top half, two elite copies per generation. The global best remains preserved.
 - **Evolvable parameters:** 32,641 in the shared backbone and corridor output head; maneuver head frozen.
