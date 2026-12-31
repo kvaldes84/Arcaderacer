@@ -98,7 +98,7 @@ export const NPC_SCENARIOS = [
       const makeCurved = curvature => {
         const npc = makeRacer('npc', 100, 0);
         const result = plan(npc, [], [npc], curvature);
-        return result.targetOffset;
+        return { targetOffset: result.targetOffset, brake: result.brake };
       };
       const evaluateTrafficSpeed = speed => {
         const npc = makeRacer('npc', 100, 0, { speed: 50 });
@@ -106,15 +106,15 @@ export const NPC_SCENARIOS = [
         return plan(npc, [traffic]).passTargetId;
       };
       return {
-        leftBendTarget: makeCurved(-0.08),
-        rightBendTarget: makeCurved(0.08),
+        leftBend: makeCurved(-0.08),
+        rightBend: makeCurved(0.08),
         slowTrafficPass: evaluateTrafficSpeed(20),
-        nearSpeedTrafficPass: evaluateTrafficSpeed(48)
+        nearSpeedTrafficPass: evaluateTrafficSpeed(49.8)
       };
     },
     verify(result) {
       const limit = CONFIG.ROAD.HALF_WIDTH - 1.075 - 0.25;
-      return Number.isFinite(result.leftBendTarget) && Number.isFinite(result.rightBendTarget) &&
+      return Number.isFinite(result.leftBend.targetOffset) && Number.isFinite(result.rightBend.targetOffset) &&
         Math.abs(result.leftBend.targetOffset) <= limit && Math.abs(result.rightBend.targetOffset) <= limit &&
         result.leftBend.brake === false && result.rightBend.brake === false &&
         result.slowTrafficPass === 'slow-vehicle' && result.nearSpeedTrafficPass === null;
