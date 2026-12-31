@@ -2,6 +2,9 @@ name: NPC Clone-Seeded Neuroevolution (Research Only)
 
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
   push:
     branches: [research/npc-neuroevolution-seeded]
     paths:
@@ -17,7 +20,7 @@ permissions:
 
 jobs:
   neuroevolution:
-    if: github.ref == 'refs/heads/research/npc-neuroevolution-seeded'
+    if: github.ref == 'refs/heads/research/npc-neuroevolution-seeded' || github.head_ref == 'research/npc-neuroevolution-seeded'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
