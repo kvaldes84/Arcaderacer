@@ -290,6 +290,17 @@ function main() {
   const checkpointPath = path.join(outputDir, 'npc-tactical-policy-neuroevolved.json');
   const reportPath = path.join(outputDir, 'neuroevolution-report.json');
   writeFileSync(checkpointPath, JSON.stringify(checkpoint) + '\n');
+  const reloadedCheckpoint = JSON.parse(readFileSync(checkpointPath, 'utf8'));
+  const reloadedEvaluation = evaluatePayload(reloadedCheckpoint, options.validationSeeds, options);
+  assert.deepEqual(reloadedEvaluation.runs, result.report.heldOutValidation.evolvedRuns,
+    'reloaded checkpoint must reproduce held-out simulation results exactly');
+  result.report.persistenceCheck = {
+    checkpointReloaded: true,
+    heldOutRunCount: reloadedEvaluation.runs.length,
+    exactHeldOutSimulationReplay: true,
+    reloadedWeightSha256: payloadHash(reloadedCheckpoint),
+    savedCheckpointUsesValidatedInferenceLoader: Boolean(createNpcNeuralPolicy(reloadedCheckpoint))
+  };
   writeFileSync(reportPath, JSON.stringify(result.report, null, 2) + '\n');
   process.stdout.write(JSON.stringify({
     checkpoint: checkpointPath,
