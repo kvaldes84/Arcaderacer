@@ -1,4 +1,5 @@
 import { CONFIG, vehicleHalfLength, vehicleHalfWidth } from '../config.js';
+import { createRacerLateralProjector } from './NpcTrajectoryPredictor.js';
 
 const intervalWithin = (start, end, limit) => {
   const delta = end - start;
@@ -135,47 +136,6 @@ export class NpcPlanner {
     const projectedRacers = [];
     const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
     const otherRacers = planningRacers.filter(item => item.alive && item.id !== state.racer.id);
-    const createRacerLateralProjector = item => {
-      const physics = item.physics;
-      const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
-      const response = CONFIG.CAR.LATERAL_RESPONSE;
-      const targetOffset = Number.isFinite(item.planningTargetOffset)
-        ? item.planningTargetOffset
-        : Number.isFinite(item.driver?.targetOffset) ? item.driver.targetOffset : null;
-      const reactionGain = item.planningReactionGain ??
-        item.aiProfile?.reactionGain ?? item.driver?.profile?.reactionGain ?? 0.22;
-      let elapsed = 0;
-      let lateral = item.lateral;
-      let steer = physics.steer || 0;
-      let lateralVelocity = physics.lateralVelocity || 0;
-      let spin = physics.spin || 0;
-      const lateralLimit = Number.isFinite(item.halfWidth)
-        ? CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - vehicleHalfWidth(item)
-        : CONFIG.ROAD.BARRIER_LIMIT;
-
-      // Advance only the newly exposed forecast interval. This avoids
-      // re-integrating each vehicle from time zero for every horizon sample.
-      return time => {
-        while (elapsed < time - 1e-9) {
-          const step = Math.min(0.08, time - elapsed);
-          const steeringTarget = Number.isFinite(targetOffset)
-            ? clamp((targetOffset - lateral) * reactionGain, -1, 1) : steer;
-          steer += (steeringTarget - steer) * (1 - Math.exp(-8 * step));
-          const targetVelocity = clamp(
-            steer * CONFIG.CAR.STEERING *
-              (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING)),
-            -CONFIG.CAR.MAX_LATERAL_SPEED, CONFIG.CAR.MAX_LATERAL_SPEED
-          );
-          lateralVelocity += (targetVelocity - lateralVelocity) *
-            (1 - Math.exp(-response * step));
-          spin *= Math.exp(-3.5 * step);
-          lateral = clamp(lateral + (lateralVelocity + spin) * step,
-            -lateralLimit, lateralLimit);
-          elapsed += step;
-        }
-        return lateral;
-      };
-    };
     const trafficProjectors = state.traffic.map(item => {
       const projectionState = {
         ...item,
