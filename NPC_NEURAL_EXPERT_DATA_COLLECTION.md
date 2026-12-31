@@ -28,7 +28,7 @@ No entity IDs, names, vehicle models, or cosmetic properties enter the model obs
 ## Usage
 `node training/npc-headless/collect-expert.js --seeds=101,202 --seconds=30 --difficulties=NORMAL --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --output=artifacts/npc-expert-data.jsonl`
 
-The collector streams JSONL to disk and prints a compact summary with sample count and maneuver balance. Do not commit generated datasets to the source repository. Store them as workflow artifacts or other controlled research outputs.
+The collector streams JSONL to disk and prints a compact summary with sample count, maneuver balance, personality coverage, and the frequency of expert targets that needed legal-range clamping. Do not commit generated datasets to the source repository. Store them as workflow artifacts or other controlled research outputs.
 
 The dedicated `.github/workflows/npc-expert-data.yml` workflow runs a multi-seed, all-environment baseline on the research branch and can also be started manually from GitHub Actions. It uses a standard CPU runner; no GPU or user-written Python is required. Standard GitHub-hosted runners are free for public repositories. The initial model is intentionally small enough to train and evaluate on CPU before considering any accelerator.
 
@@ -37,7 +37,7 @@ The dedicated `.github/workflows/npc-expert-data.yml` workflow runs a multi-seed
 - Repeated same-seed episodes must produce byte-equivalent records.
 - All feature values must be finite and within documented normalization expectations.
 - Each scenario family, environment, difficulty, and personality must have adequate coverage.
-- Report maneuver class balance and corridor target distribution; avoid allowing the dominant class to hide poor minority-class behavior.
+- Report maneuver class balance, personality coverage, corridor target distribution, and target-clamp rate; avoid allowing the dominant class to hide poor minority-class behavior. Investigate a high clamp rate before training.
 - Split by episode seed and scenario family, never by randomly splitting adjacent frames.
 - Keep a held-out test set untouched until model selection is complete.
 
