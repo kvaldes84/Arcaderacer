@@ -18,10 +18,10 @@ Every episode is also parameterized by seed, difficulty, and one of the five con
 
 ## Record structure
 Each JSONL record contains:
-- Dataset, observation, and action schema versions.
+- Dataset v2, observation v1, and action v2 schema versions.
 - Episode metadata: seed, difficulty, environment, scenario family, simulation time, and decision ordinal.
 - The v1 observation feature arrays.
-- The separate expert maneuver and preferred corridor-center label.
+- The separate expert maneuver and preferred corridor-center label, with a diagnostic flag for bounded fallback targets.
 
 No entity IDs, names, vehicle models, or cosmetic properties enter the model observation. Episode metadata is used for reproducibility and grouped train/validation/test splitting.
 
