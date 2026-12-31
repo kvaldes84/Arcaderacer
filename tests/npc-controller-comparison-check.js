@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { FITNESS_PROFILES, scoreMetrics, pairedSeedBootstrap } from '../training/npc-headless/controller-comparison.js';
+import { FITNESS_PROFILES, scoreMetrics, pairedSeedBootstrap } from '../training/npc-headless/controller-comparison-metrics.js';
 
 const metrics = {
   distanceKm: 1, trafficCollisions: 0, barrierImpacts: 0, trafficVehicleContacts: 0,
