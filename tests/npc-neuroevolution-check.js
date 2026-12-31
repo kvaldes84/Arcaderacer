@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createPlannerAnchoredPayload, runNeuroevolution } from '../training/npc-headless/neuroevolution.js';
+import { computeRiskAdjustedFitness, createPlannerAnchoredPayload, runNeuroevolution } from '../training/npc-headless/neuroevolution.js';
 
 const zeros = count => Array(count).fill(0);
 const matrix = (rows, columns) => Array.from({ length: rows }, () => zeros(columns));
@@ -28,7 +28,18 @@ function makeSeedPolicy() {
   };
 }
 
+const riskExample = computeRiskAdjustedFitness({
+  fitness: 80,
+  runs: [{ fitness: 100 }, { fitness: 100 }, { fitness: 100 }, { fitness: -80 }, { fitness: -80 }]
+}, 0.5, 0.4);
+assert.equal(riskExample.lowerTailMean, -80);
+assert.equal(riskExample.selectionFitness, 16,
+  'risk-aware selection must penalize candidates whose mean hides poor lower-tail outcomes');
+assert.throws(() => computeRiskAdjustedFitness({ fitness: 1 }, 1.1, 0.2), /risk weight/);
+
 const options = {
+  riskWeight: 0.5,
+  riskQuantile: 0.2,
   seed: 12345,
   generations: 3,
   population: 4,
@@ -83,12 +94,18 @@ const first = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluate
 assert.equal(evaluationCalls, options.generations * options.population + 3,
   'every population member, clone, planner anchor, and evolved checkpoint must be evaluated');
 assert.equal(first.report.trainingHistory.length, options.generations);
+assert.equal(first.report.riskWeight, options.riskWeight);
+assert.equal(first.report.riskQuantile, options.riskQuantile);
 assert.ok(first.report.trainingHistory.every(generation => generation.evaluatedIndividuals === options.population));
 assert.ok(first.report.trainingHistory.every(generation => generation.mutatedIndividuals > 0));
 assert.ok(first.report.trainingHistory.every(generation => generation.uniqueWeightHashes > 1));
 assert.ok(first.report.trainingHistory.every(generation => generation.lineage.length === options.population));
 assert.ok(first.report.trainingHistory.every(generation => generation.mutationRate === options.mutationRate),
   'generation reports must expose the actual per-parameter mutation rate');
+assert.ok(first.report.trainingHistory.every(generation => generation.riskWeight === options.riskWeight && generation.riskQuantile === options.riskQuantile),
+  'risk-aware selection settings must be recorded for every generation');
+assert.ok(first.report.trainingHistory.every(generation => Number.isFinite(generation.bestSelectionFitness) && Number.isFinite(generation.bestLowerTailMean)),
+  'risk-adjusted objective and lower-tail fitness must be reported separately');
 assert.ok(first.report.trainingHistory.every(generation => generation.mutationSigma > 0),
   'generation reports must expose the annealed mutation scale');
 assert.equal(first.report.heldOutValidation.validationGate.scope, 'final acceptance only; never used for evolutionary selection');
