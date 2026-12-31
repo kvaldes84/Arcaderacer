@@ -98,6 +98,13 @@ export function collectNpcExpertEpisode({
     difficulty,
     roadXAt: distance => road.sampleX(Math.max(0, distance))
   });
+  // Balance personality coverage across research episodes without changing each
+  // NPC's seeded reaction, risk, or vehicle attributes. The production planner
+  // reads personality from the same profile object during every decision.
+  const personalityOffset = seed % NPC_PERSONALITIES.length;
+  sim.racers.filter(racer => !racer.isPlayer).forEach((racer, index) => {
+    racer.aiProfile.personality = NPC_PERSONALITIES[(personalityOffset + index) % NPC_PERSONALITIES.length];
+  });
   configureScenario(sim, scenarioFamily);
 
   const episodeKey = [seed, difficulty, environmentIndex, scenarioFamily].join(':');
