@@ -10,7 +10,7 @@ const makeRacer = (id, distance, lateral, { speed = 50, personality = 'balanced'
 
 const makeTraffic = (id, lane, { z = 110, speed = 50, targetOffset, reactionGain = 0.3, steer = 0, lateralVelocity = 0 } = {}) => ({
   id, isTrafficVehicle: true, z, distance: z, speed, lane, lateral: lane,
-  halfWidth: 1.15, halfLength: 2.2,
+  halfWidth: 1.39, halfLength: 2.94,
   planningTargetOffset: targetOffset,
   planningReactionGain: reactionGain,
   aiProfile: { reactionGain },
