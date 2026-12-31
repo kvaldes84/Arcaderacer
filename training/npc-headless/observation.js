@@ -168,6 +168,7 @@ export function createNpcExpertAction(plan, usableHalfWidth) {
     throw new RangeError('NPC planner target lies outside the legal road-relative range');
   }
   return {
+    actionSchemaVersion: 1,
     maneuver: plan.maneuver,
     preferredTargetOffsetFraction: clamp(targetOffsetFraction, -1, 1)
   };
