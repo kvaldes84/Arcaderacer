@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createNpcNeuralPolicy } from '../npc-neural/inference.js';
 import { runNpcNeuralPairedComparison, runNpcNeuralScenario } from './neural-shadow.js';
+import { runNpcHeadlessScenario } from './simulation.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map(value => {
   const index = value.indexOf('=');
@@ -14,7 +16,16 @@ const difficulty = args['--difficulty'] || 'NORMAL';
 let result;
 if (mode === 'shadow') {
   const seeds = String(args['--seeds'] || '101,202').split(',').map(Number);
-  result = { mode, runs: seeds.map(seed => runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'shadow' })) };
+  const runs = seeds.map(seed => {
+    const baseline = runNpcHeadlessScenario({ seed, seconds, difficulty });
+    const shadow = runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'shadow' });
+    assert.deepEqual(shadow.metrics, baseline.metrics,
+      'shadow mode changed baseline gameplay metrics for seed ' + seed);
+    assert.deepEqual(shadow.determinismSnapshot, baseline.determinismSnapshot,
+      'shadow mode changed baseline determinism snapshot for seed ' + seed);
+    return { seed, baselineParity: true, metrics: shadow.metrics, neural: shadow.neural };
+  });
+  result = { mode, baselineParityVerified: true, runs };
 } else {
   const seeds = String(args['--seeds'] || '101,202,303,404').split(',').map(Number);
   result = runNpcNeuralPairedComparison({
