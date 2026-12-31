@@ -18,7 +18,7 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 
 | Seed allocation | Purpose | Status |
 |---|---|---|
-| `6401–6430` | Proposed final common-controller holdout, 30 independent seed clusters | Reserved only. Do not run until the historical-use audit and frozen experiment manifest are complete. |
+| `6401–6430` | Proposed final common-controller holdout, 30 independent seed clusters | **Reserved; no overlap found** in the audited NPC expert-data, Stage 6, Stage 7, neuroevolution, and planner workflow configurations/artifacts. Do not run until the frozen experiment manifest is committed. |
 
 ## Rules
 
@@ -28,7 +28,7 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 4. Final holdout seeds are read-only: do not tune, select, train, or adjust the experiment from their results.
 5. If a seed set is exposed or contaminated, retire it and reserve a fresh set. Never silently relabel it.
 6. Evolution RNG seeds (for example, `864209`) are recorded separately from simulation seeds.
-7. Before releasing a reserved holdout, audit all prior workflow configurations and result artifacts for overlap, then freeze controller/checkpoint hashes, planner parameters, simulation version, scenarios, fitness definition, and acceptance rules.
+7. Before releasing a reserved holdout, audit all prior workflow configurations and result artifacts for overlap, then freeze controller/checkpoint hashes, planner parameters, simulation version, scenarios, fitness definition, and acceptance rules. The current audit covered the recorded NPC research workflows and available successful neuroevolution artifacts; it found no use of `6401–6430`. This is a documented audit of the NPC research history reviewed here, not a claim that unrelated repository workflows could never have used those integers.
 
 ## Current evidence boundary
 
