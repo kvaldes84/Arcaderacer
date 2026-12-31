@@ -6,6 +6,7 @@ import {
 import {
   createTrafficIntentLabels,
   flattenTrafficIntentObservation,
+  NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION,
   NPC_TRAFFIC_INTENT_CLASSES,
   NPC_TRAFFIC_INTENT_INPUT_FEATURES
 } from '../training/npc-intent/observation.js';
@@ -38,6 +39,7 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
 
   for (const sample of first.samples) {
     assert.equal(sample.datasetVersion, 4);
+    assert.equal(sample.baselinePredictorVersion, NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION);
     assert.equal(sample.observationSchemaVersion, 3);
     assert.equal(sample.inputFeatureCount, NPC_TRAFFIC_INTENT_INPUT_FEATURES);
     for (const horizon of ['0.5', '1.0', '1.5']) assert.ok(Number.isFinite(sample.baselinePrediction[horizon]));
