@@ -1,0 +1,45 @@
+name: NPC Deterministic Planner Tuning Baseline (Research Only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/npc-planner-parameter-baseline]
+    paths:
+      - '.github/workflows/npc-planner-sweep-research.yml'
+      - 'training/npc-headless/planner-sweep.js'
+      - 'training/npc-headless/simulation.js'
+      - 'tests/npc-planner-sweep-check.js'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  planner-sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out isolated planner research branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run repository and planner isolation tests
+        run: npm test
+      - name: Evaluate deterministic planner parameter grid
+        run: |
+          node training/npc-headless/planner-sweep.js \
+            --output=artifacts/npc-planner-sweep \
+            --seconds=20 \
+            --tuning-seeds=6101,6102,6103,6104,6105,6106,6107,6108 \
+            --validation-seeds=6201,6202,6203,6204,6205,6206,6207,6208
+      - name: Publish planner tuning evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-planner-sweep-results
+          path: artifacts/npc-planner-sweep/
+          if-no-files-found: error
+          retention-days: 90
