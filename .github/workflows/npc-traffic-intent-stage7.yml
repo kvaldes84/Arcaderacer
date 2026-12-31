@@ -36,16 +36,16 @@ jobs:
           --environments=0,1,2,3,4
           --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic
           --sampleInterval=0.3
-          --output=artifacts/npc-traffic-intent-v3-full.jsonl
+          --output=artifacts/npc-traffic-intent-v4-full.jsonl
       - name: Validate dataset schema and label distribution
         run: >-
           node training/npc-intent/validate.js
-          --input=artifacts/npc-traffic-intent-v3-full.jsonl
-          --output=artifacts/npc-traffic-intent-v3-full-validation.json
+          --input=artifacts/npc-traffic-intent-v4-full.jsonl
+          --output=artifacts/npc-traffic-intent-v4-full-validation.json
       - name: Split dataset by seed into train, validation, and test
         run: >-
           node training/npc-intent/split.js
-          --input=artifacts/npc-traffic-intent-v3-full.jsonl
+          --input=artifacts/npc-traffic-intent-v4-full.jsonl
           --outputDir=artifacts/splits
       - name: Upload full dataset, seed splits, and validation reports
         if: always()
