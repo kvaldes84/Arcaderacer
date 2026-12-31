@@ -2,6 +2,14 @@ name: NPC Clone-Seeded Neuroevolution (Research Only)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [research/npc-neuroevolution-seeded]
+    paths:
+      - '.github/workflows/npc-neuroevolution-research.yml'
+      - 'training/npc-headless/neuroevolution.js'
+      - 'training/npc-headless/neural-shadow.js'
+      - 'training/npc-neural/inference.js'
+      - 'tests/npc-neuroevolution-check.js'
 
 permissions:
   actions: write
