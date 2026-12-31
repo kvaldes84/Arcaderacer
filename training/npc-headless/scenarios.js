@@ -115,7 +115,8 @@ export const NPC_SCENARIOS = [
     verify(result) {
       const limit = CONFIG.ROAD.HALF_WIDTH - 1.075 - 0.25;
       return Number.isFinite(result.leftBendTarget) && Number.isFinite(result.rightBendTarget) &&
-        Math.abs(result.leftBendTarget) <= limit && Math.abs(result.rightBendTarget) <= limit &&
+        Math.abs(result.leftBend.targetOffset) <= limit && Math.abs(result.rightBend.targetOffset) <= limit &&
+        result.leftBend.brake === false && result.rightBend.brake === false &&
         result.slowTrafficPass === 'slow-vehicle' && result.nearSpeedTrafficPass === null;
     }
   }
