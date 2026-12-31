@@ -100,7 +100,8 @@ function mutatePayload(source, sigma, random) {
   const payload = clonePayload(source);
   let mutatedParameterCount = 0;
   let totalParameterCount = 0;
-  for (const values of Object.values(payload.weights)) {
+  for (const [tensorName, values] of Object.entries(payload.weights)) {
+    if (tensorName.startsWith('maneuver_head.')) continue;
     const mutate = target => {
       if (Array.isArray(target)) {
         for (let index = 0; index < target.length; index++) {
@@ -286,6 +287,8 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       generations: options.generations,
       populationSize: options.population,
       mutationSigma: options.mutationSigma,
+      frozenTensors: ['maneuver_head.weight', 'maneuver_head.bias'],
+      evolutionTarget: 'shared backbone and corridor-preference output head; unused maneuver-classification head is frozen',
       fitnessDefinition: '100*distanceKm + 12*activeNpcCount - 25*trafficCollisions - 10*barrierImpacts - 4*trafficVehicleContacts - 150*offroadSampleRate - 8*brakeSampleRate',
       simulationAuthority: 'RaceSim, Physics, RoadPatternEngine, NpcPlanner safe-candidate diagnostics and collision handling; neural model only ranks already-safe corridor candidates.',
       trainingHistory: history,
