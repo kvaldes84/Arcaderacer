@@ -41,6 +41,11 @@ jobs:
           node training/npc-intent/validate.js
           --input=artifacts/npc-traffic-intent-v3-full.jsonl
           --output=artifacts/npc-traffic-intent-v3-full-validation.json
+      - name: Split dataset by seed into train, validation, and test
+        run: >-
+          node training/npc-intent/split.js
+          --input=artifacts/npc-traffic-intent-v3-full.jsonl
+          --outputDir=artifacts/splits
       - name: Upload exploratory dataset and validation report
         if: always()
         uses: actions/upload-artifact@v4
