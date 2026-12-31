@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 5
 
-**Status:** First offline training experiment in development. This stage remains isolated from the live game.
+**Status:** Complete. V1 baseline trained, evaluated, and selected for the next offline evaluation stage. This stage remains isolated from the live game.
 
 ## Goal
 
@@ -23,7 +23,22 @@ A compact CPU-friendly multi-task MLP:
 - AdamW optimizer, class-weighted cross entropy, Smooth L1 corridor loss, early stopping on validation loss.
 - Input features are already normalized by the observation contract; no scaler is fitted on validation or test data.
 
-The first experiment compares against simple majority-class and mean-offset baselines. Metrics include accuracy, macro-F1, per-class precision/recall, confusion matrix, corridor MAE/median/p95, model size, CPU single-sample latency, and held-out breakdowns by scenario family, difficulty, environment, and personality. The first experiment showed weak defend-class recall, so the next audit uses these group breakdowns before changing features or loss weighting.
+## V1 baseline results
+
+The validated CPU run trained on 323,786 decisions. On held-out seeds:
+- Maneuver accuracy: 76.23%; macro-F1: 0.719.
+- Majority-class accuracy baseline: 55.00%.
+- Corridor-target MAE: 0.190 versus 0.542 for a constant-mean baseline.
+- Per-class recall: follow 84.63%, pass 92.26%, defend 40.24%, yield 76.72%.
+- Model: 32,901 parameters, 137 KB checkpoint, 0.085 ms p95 single-sample CPU latency.
+
+The weakness is defend classification, particularly player-feint scenarios where defend recall was 19.67%. Dense-traffic defend recall was 64.21%; performance was comparatively stable across environments. These are imitation metrics, not evidence of improved driving.
+
+A separate temporal-feature v2 experiment added per-actor steering and lateral-velocity deltas. It performed worse than v1: 74.56% accuracy, 0.696 macro-F1, 0.196 corridor MAE, and 14.02% defend recall in player-feint scenarios. V2 is rejected and its code remains isolated on the research branch; it is not part of this baseline release.
+
+## Selected use for Stage 6
+
+The maneuver-classification head is not reliable enough to control follow/pass/defend/yield decisions. Stage 6 will evaluate only the v1 corridor-preference regression head as a suggestion for choosing among the production planner's already-safe candidate corridors. The existing planner remains authoritative for maneuver selection, braking, legal road bounds, collision checks, and physics.
 
 ## Data separation
 
