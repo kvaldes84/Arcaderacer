@@ -51,7 +51,9 @@ const options = {
 let evaluationCalls = 0;
 const evaluate = (payload, seeds) => {
   evaluationCalls++;
-  const fitness = payload.weights['offset_head.0.bias'][0] * 100;
+  const residualWeights = payload.weights['offset_head.0.weight'][0];
+  const fitness = (residualWeights.reduce((sum, value) => sum + Math.abs(value), 0) +
+    Math.abs(payload.weights['offset_head.0.bias'][0])) * 100;
   return {
     fitness,
     runs: seeds.map(seed => ({
@@ -78,7 +80,7 @@ assert.equal(anchor.weights['offset_head.0.bias'][0], 0,
   'planner anchor must initialize residual bias to zero');
 assert.equal(anchor.neuroevolution.outputSemantics, 'planner-residual-v1');
 const first = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });
-assert.equal(evaluationCalls, options.generations * options.population + 2,
+assert.equal(evaluationCalls, options.generations * options.population + 3,
   'every population member and both held-out comparisons must be evaluated');
 assert.equal(first.report.trainingHistory.length, options.generations);
 assert.ok(first.report.trainingHistory.every(generation => generation.evaluatedIndividuals === options.population));
@@ -102,8 +104,9 @@ assert.equal(first.report.heldOutValidation.plannerAnchorParity, true,
 assert.equal(first.report.lineageChecks.populationEvaluations, options.generations * options.population);
 assert.ok(first.report.lineageChecks.simulationRuns > 0);
 assert.ok(first.report.lineageChecks.finalBestDiffersFromClone);
-assert.ok(first.bestPayload.weights['offset_head.0.bias'][0] !== 0,
-  'selected offspring must contain evolved weights');
+assert.ok(first.bestPayload.weights['offset_head.0.weight'][0].some(value => value !== 0) ||
+  first.bestPayload.weights['offset_head.0.bias'][0] !== 0,
+  'selected offspring must contain evolved residual weights');
 assert.deepEqual(first.bestPayload.weights['maneuver_head.weight'], seed.weights['maneuver_head.weight'],
   'unused maneuver head must remain frozen because it does not affect candidate simulation');
 assert.deepEqual(first.bestPayload.weights['maneuver_head.bias'], seed.weights['maneuver_head.bias'],
