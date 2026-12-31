@@ -36,6 +36,9 @@ const options = {
   mutationSigma: 0.02,
   trainSeeds: [11, 22],
   validationSeeds: [33, 44],
+  environmentIndices: [0],
+  scenarioFamilies: ['baseline'],
+  difficulties: ['NORMAL'],
   maxCostDelta: 0.05,
   maxTtcLoss: 0,
   maxOffsetDelta: 0.5
