@@ -34,8 +34,8 @@ class NeuralTrainingContractTests(unittest.TestCase):
         ego = [0.0] * 18
         ego[12] = 1.0
         record = {
-            'datasetVersion': 4,
-            'observationSchemaVersion': 1,
+            'datasetVersion': 5,
+            'observationSchemaVersion': 2,
             'actionSchemaVersion': 2,
             'episode': {
                 'seed': 101, 'difficulty': 'EASY', 'environmentIndex': 0,
@@ -43,8 +43,8 @@ class NeuralTrainingContractTests(unittest.TestCase):
                 'simulationTimeSeconds': 0.0, 'episodeKey': '101:EASY:0:baseline'
             },
             'observation': {
-                'schemaVersion': 1, 'egoFeatures': ego,
-                'obstacleFeatures': [[0.0] * 14 for _ in range(12)]
+                'schemaVersion': 2, 'egoFeatures': ego,
+                'obstacleFeatures': [[0.0] * 16 for _ in range(12)]
             },
             'action': {
                 'maneuver': 'follow', 'preferredTargetOffsetFraction': 0.0,
@@ -55,7 +55,7 @@ class NeuralTrainingContractTests(unittest.TestCase):
             }
         }
         summary = {
-            'datasetVersion': 4, 'observationSchemaVersion': 1,
+            'datasetVersion': 5, 'observationSchemaVersion': 2,
             'actionSchemaVersion': 2, 'sampleCount': 1,
             'seedSplits': {'101': 'train'}
         }
