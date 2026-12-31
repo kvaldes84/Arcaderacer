@@ -63,10 +63,15 @@ for (const profileName of Object.keys(FITNESS_PROFILES)) {
       ...run,
       fitness: scoreMetrics(run.metrics, run.activeNpcRatio, weights)
     }));
+    const scores = runs.map(run => run.fitness).sort((a, b) => a - b);
+    const average = scores.reduce((sum, value) => sum + value, 0) / scores.length;
     summaries[profileName][controller] = {
-      meanFitness: Number((runs.reduce((sum, run) => sum + run.fitness, 0) / runs.length).toFixed(6)),
-      medianFitness: [...runs].sort((a, b) => a.fitness - b.fitness)[Math.floor(runs.length / 2)].fitness,
-      fitnessStandardDeviation: Number((Math.sqrt(runs.reduce((sum, run) => sum + (run.fitness - runs.reduce((s, x) => s + x.fitness, 0) / runs.length) ** 2, 0) / runs.length)).toFixed(6)),
+      meanFitness: Number(average.toFixed(6)),
+      medianFitness: scores[Math.floor(scores.length / 2)],
+      p10Fitness: scores[Math.floor((scores.length - 1) * 0.1)],
+      p90Fitness: scores[Math.floor((scores.length - 1) * 0.9)],
+      worstCaseFitness: scores[0],
+      fitnessStandardDeviation: Number((Math.sqrt(scores.reduce((sum, value) => sum + (value - average) ** 2, 0) / scores.length)).toFixed(6)),
       runs
     };
   }
@@ -92,7 +97,21 @@ for (const profileName of Object.keys(FITNESS_PROFILES)) {
       safetyVsClone: Object.fromEntries([
         'trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate',
         'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'
-      ].map((metric, index) => [metric, pairedSeedBootstrap(candidateRuns, summaries[profileName]['neural-clone'].runs, metric, 82300 + index)]))
+      ].map((metric, index) => [metric, pairedSeedBootstrap(candidateRuns, summaries[profileName]['neural-clone'].runs, metric, 82300 + index)])),
+      safetyRegressionCaseCounts: Object.fromEntries([
+        ['planner-default', summaries[profileName]['planner-default'].runs],
+        ['planner-tuned', summaries[profileName]['planner-tuned'].runs],
+        ['neural-clone', summaries[profileName]['neural-clone'].runs]
+      ].map(([baselineName, baselineRuns]) => {
+        const baselineMap = new Map(baselineRuns.map(run => [`${run.seed}|${run.environmentIndex}|${run.scenarioFamily}`, run]));
+        const count = candidateRuns.filter(run => {
+          const baseline = baselineMap.get(`${run.seed}|${run.environmentIndex}|${run.scenarioFamily}`);
+          return ['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate',
+            'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'].some(metric =>
+            run.metrics[metric] > baseline.metrics[metric]);
+        }).length;
+        return [baselineName, count];
+      }))
     };
   }
 }
@@ -115,7 +134,8 @@ const report = {
   summaries: Object.fromEntries(Object.entries(summaries).map(([profile, entries]) => [profile,
     Object.fromEntries(Object.entries(entries).map(([controller, value]) => [controller, {
       meanFitness: value.meanFitness, medianFitness: value.medianFitness,
-      fitnessStandardDeviation: value.fitnessStandardDeviation
+      p10Fitness: value.p10Fitness, p90Fitness: value.p90Fitness,
+      worstCaseFitness: value.worstCaseFitness, fitnessStandardDeviation: value.fitnessStandardDeviation
     }]))
   ])),
   comparisons,
