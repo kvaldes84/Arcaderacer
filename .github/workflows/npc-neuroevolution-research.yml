@@ -13,6 +13,7 @@ on:
       - 'training/npc-headless/neural-shadow.js'
       - 'training/npc-neural/inference.js'
       - 'tests/npc-neuroevolution-check.js'
+      - 'package.json'
 
 permissions:
   actions: write
