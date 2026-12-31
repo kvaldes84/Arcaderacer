@@ -56,7 +56,7 @@ export function runNpcNeuralScenario({
   const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
   configureNpcScenario(sim, scenarioFamily);
   const metrics = {
-    npcSamples: 0, brakeSamples: 0, offroadSamples: 0, barrierImpacts: 0,
+    npcSamples: 0, activeNpcSamples: 0, brakeSamples: 0, offroadSamples: 0, stoppedSamples: 0, barrierImpacts: 0,
     trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0,
     speedSum: 0, speedMin: Infinity, speedMax: -Infinity
   };
@@ -79,6 +79,7 @@ export function runNpcNeuralScenario({
 
   const drivers = sim.racers.filter(racer => !racer.isPlayer);
   const barrierSerials = new Map(drivers.map(racer => [racer.id, racer.physics.barrierImpactSerial]));
+  const npcDistanceById = new Map(drivers.map(racer => [racer.id, 0]));
 
   for (const racer of drivers) {
     const planner = racer.driver.planner;
@@ -163,31 +164,39 @@ export function runNpcNeuralScenario({
       if (current > previous) metrics.barrierImpacts += current - previous;
       barrierSerials.set(racer.id, current);
       if (!racer.alive) continue;
-      metrics.npcDistance += racer.physics.speed * dt;
+      const travelled = racer.physics.speed * dt;
+      metrics.npcDistance += travelled;
+      npcDistanceById.set(racer.id, (npcDistanceById.get(racer.id) ?? 0) + travelled);
+      metrics.activeNpcSamples++;
       metrics.speedSum += racer.physics.speed;
+      if (racer.physics.speed <= 1.5) metrics.stoppedSamples++;
       metrics.speedMin = Math.min(metrics.speedMin, racer.physics.speed);
       metrics.speedMax = Math.max(metrics.speedMax, racer.physics.speed);
       if (racer.physics.result.offroad) metrics.offroadSamples++;
     }
   }
 
-  const distanceKm = metrics.npcDistance / 1000;
+  const totalNpcDistanceKm = metrics.npcDistance / 1000;
+  const distanceKm = drivers.length ? [...npcDistanceById.values()].reduce((sum, value) => sum + value, 0) / drivers.length / 1000 : 0;
+  const activeNpcCount = drivers.filter(racer => racer.alive).length;
+  const activeNpcRatio = drivers.length ? activeNpcCount / drivers.length : 0;
   const result = {
     seed, difficulty, environmentIndex, scenarioFamily, mode, requestedSeconds: seconds,
     simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
-    finishedEarly: sim.finished, activeNpcCount: drivers.filter(racer => racer.alive).length,
+    finishedEarly: sim.finished, activeNpcCount, totalNpcCount: drivers.length, activeNpcRatio: Number(activeNpcRatio.toFixed(6)),
     metrics: {
-      npcSamples: metrics.npcSamples,
+      npcSamples: metrics.npcSamples, activeNpcSamples: metrics.activeNpcSamples,
       brakeSampleRate: metrics.npcSamples ? Number((metrics.brakeSamples / metrics.npcSamples).toFixed(6)) : 0,
-      offroadSampleRate: metrics.npcSamples ? Number((metrics.offroadSamples / metrics.npcSamples).toFixed(6)) : 0,
+      offroadSampleRate: metrics.activeNpcSamples ? Number((metrics.offroadSamples / metrics.activeNpcSamples).toFixed(6)) : 0,
+      stoppedSampleRate: metrics.activeNpcSamples ? Number((metrics.stoppedSamples / metrics.activeNpcSamples).toFixed(6)) : 0,
       barrierImpacts: metrics.barrierImpacts,
       trafficCollisions: metrics.trafficCollisions,
       trafficVehicleContacts: metrics.trafficVehicleContacts,
-      distanceKm: Number(distanceKm.toFixed(4)),
-      meanSpeed: metrics.npcSamples ? Number((metrics.speedSum / metrics.npcSamples).toFixed(4)) : 0,
+      distanceKm: Number(distanceKm.toFixed(4)), totalNpcDistanceKm: Number(totalNpcDistanceKm.toFixed(4)),
+      meanSpeed: metrics.activeNpcSamples ? Number((metrics.speedSum / metrics.activeNpcSamples).toFixed(4)) : 0,
       minSpeed: Number.isFinite(metrics.speedMin) ? Number(metrics.speedMin.toFixed(4)) : 0,
       maxSpeed: Number.isFinite(metrics.speedMax) ? Number(metrics.speedMax.toFixed(4)) : 0,
-      trafficCollisionsPer1000NpcKm: distanceKm > 0 ? Number((metrics.trafficCollisions / distanceKm).toFixed(4)) : 0
+      trafficCollisionsPer1000NpcKm: totalNpcDistanceKm > 0 ? Number((metrics.trafficCollisions / totalNpcDistanceKm * 1000).toFixed(4)) : 0
     },
     neural: {
       ...neural,
