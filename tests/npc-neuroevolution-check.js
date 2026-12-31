@@ -79,7 +79,7 @@ assert.deepEqual(first.bestPayload.weights['maneuver_head.weight'], seed.weights
   'unused maneuver head must remain frozen because it does not affect candidate simulation');
 assert.deepEqual(first.bestPayload.weights['maneuver_head.bias'], seed.weights['maneuver_head.bias'],
   'unused maneuver head bias must remain frozen');
-assert.deepEqual(first.report.frozenTensors, undefined);
+assert.deepEqual(first.report.frozenTensors, ['maneuver_head.weight', 'maneuver_head.bias']);
 
 evaluationCalls = 0;
 const second = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });
