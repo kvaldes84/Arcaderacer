@@ -18,7 +18,7 @@ This registry is the source of truth for simulation-seed allocation across Arcad
 | `8001–8004` | Gated trajectory residual v2 early-stopping validation | Run 52987753013 | Consumed; candidate rejected |
 | `8005–8008` | Gated trajectory residual v2 movement-gate calibration | Run 52987753013 | Consumed; candidate rejected |
 | `8009–8016` | Gated trajectory residual v2 final test | Run 52987753013 | Consumed; candidate rejected |
-| `8201–8204` | Planner-anchored residual evolution training | Run 52992113555 | Consumed; first planner-anchored candidate failed acceptance |
+| `8201–8204` | Planner-anchored residual evolution training | Runs 52992113555 and 53040514870 | Consumed; second run is a same-seed risk-objective diagnostic, not independent evidence |
 | `8301–8310` | Planner-anchored residual evolution held-out validation | Run 52992113555 | Consumed; first planner-anchored candidate failed acceptance |
 | `8401–8404` | Risk-aware progressive planner-anchored evolution training | Run pending | Reserved for next run; consume on launch |
 | `8501–8510` | Risk-aware progressive planner-anchored evolution validation | Run pending | Reserved for next run; consume on launch |
