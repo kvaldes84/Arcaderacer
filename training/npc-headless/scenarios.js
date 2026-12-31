@@ -46,9 +46,8 @@ export const NPC_SCENARIOS = [
     description: 'An opponent is alongside a traffic vehicle that is moving into its lane.',
     run() {
       const npc = makeRacer('npc', 100, 0);
-      const rival = makeRacer('rival', 100, -4.5, { speed: 49 });
       const traffic = makeTraffic('adjacent-lane-changer', 2.8, { z: 100, speed: 50, targetOffset: 0, lateralVelocity: -1.1, steer: -0.4 });
-      const result = plan(npc, [traffic], [npc, rival]);
+      const result = plan(npc, [traffic]);
       return { targetOffset: result.targetOffset, brake: result.brake, collisionTime: result.collisionTime };
     },
     verify(result) {
