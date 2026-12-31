@@ -232,6 +232,7 @@ function evaluatePlannerBaseline(seeds, options) {
       seed, environmentIndex, scenarioFamily, difficulty,
       fitness: Number(flattenFitness(result).toFixed(6)),
       activeNpcCount: result.activeNpcCount,
+      activeNpcRatio: result.activeNpcRatio,
       metrics: result.metrics,
       simulatedSeconds: result.simulatedSeconds
     };
