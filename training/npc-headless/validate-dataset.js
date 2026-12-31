@@ -140,6 +140,7 @@ export async function validateNpcExpertDataset(filePath) {
     maxRawTargetOffsetFraction: -Infinity,
     maxAbsRawTargetOffsetFraction: 0,
     seeds: [],
+    seedSplits: Object.fromEntries(Object.entries(NPC_DATASET_SPLITS).flatMap(([split, seeds]) => seeds.map(seed => [String(seed), split]))),
     episodesBySplit: emptyCounts(Object.keys(NPC_DATASET_SPLITS))
   };
 

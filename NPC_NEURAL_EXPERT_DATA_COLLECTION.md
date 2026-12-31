@@ -80,7 +80,7 @@ Splits are assigned by seed, so no episode or adjacent frame from a seed can cro
 - Validation: seeds 505, 808.
 - Test: seeds 404, 707.
 
-Each split contains all six personalities, all four maneuver labels, all three difficulties, all five environments, and all four scenario families. The streaming validator enforces these coverage and integrity checks before the dataset artifact is accepted.
+Each split contains all six personalities, all four maneuver labels, all three difficulties, all five environments, and all four scenario families. The streaming validator enforces these coverage and integrity checks before the dataset artifact is accepted. Its summary includes the exact seed-to-split mapping, which the Python training pipeline consumes directly.
 
 During training, use all valid examples for maneuver classification, but mask corridor-target regression loss for records where `targetWasClamped` is true. This prevents the model from learning an expert fallback target that had to be forced back into legal bounds.
 
