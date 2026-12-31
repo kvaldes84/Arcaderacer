@@ -15,18 +15,18 @@ For each active traffic vehicle, predict its road-relative lateral displacement 
 - 1.0 second,
 - 1.5 seconds.
 
-The primary classification target at 1.0 second is:
-- `stay`: absolute lateral displacement below 1.0 road unit,
-- `left`: lateral displacement at or below -1.0,
-- `right`: lateral displacement at or above +1.0.
+The primary classification target at 1.0 second is currently aligned with the production planner's 0.65-unit committed-lane-change threshold:
+- `stay`: absolute lateral displacement below 0.65 road units,
+- `left`: lateral displacement at or below -0.65,
+- `right`: lateral displacement at or above +0.65.
 
-These thresholds are provisional and must be checked against the observed displacement distribution before the dataset is frozen. The regression outputs preserve continuous displacement information for all three horizons.
+This threshold is provisional and must be checked against the observed displacement distribution before the dataset is frozen. The regression outputs preserve continuous displacement information for all three horizons.
 
 ## Observation and label collection
 
 - Reuse production RaceSim, traffic drivers, Physics, and deterministic road generation.
-- Treat each active traffic vehicle as the observation subject, with its current speed, lateral position, lateral velocity, steering, target offset, pass state, driver plan timer, urgent-replan timer, reaction gain, risk profile, and surrounding traffic/racers represented in a fixed-shape versioned observation. The current v2 schema contains 190 numeric features (22 ego features plus 12 × 14 neighbor features).
-- Use the current production observation helper where its semantics fit; add a dedicated versioned schema if traffic-subject semantics require it.
+- Treat each active traffic vehicle as the observation subject, with its current speed, lateral position, lateral velocity, steering, target offset, pass state, driver plan timer, urgent-replan timer, reaction gain, risk profile, and surrounding traffic/racers represented in a fixed-shape versioned observation. The current v2 observation schema contains 190 numeric features (22 ego features plus 12 × 14 neighbor features).
+- Use the current production observation helper where its semantics fit; the dedicated traffic-intent schema currently adds plan-timer, urgent-replan-timer, reaction-gain, and risk features to the 186-feature base.
 - Capture at a fixed sampling interval (initial target: 10 Hz), not every render frame.
 - Keep actor identity only in collector bookkeeping; never expose IDs or names as model features.
 - Label samples from the same traffic actor's actual future road-relative lateral position at each horizon.
