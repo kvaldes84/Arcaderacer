@@ -16,7 +16,7 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: |
-          find src tests vendor -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+          find src tests vendor training -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Verify local module imports
         run: |
           node --input-type=module <<'NODE'
@@ -27,7 +27,7 @@ jobs:
               const full = path.join(directory, entry.name);
               return entry.isDirectory() ? collect(full) : (full.endsWith('.js') ? [full] : []);
             });
-          const files = [...collect('src'), ...collect('tests'), ...collect('vendor')];
+          const files = [...collect('src'), ...collect('tests'), ...collect('vendor'), ...collect('training')];
           const missing = [];
           for (const file of files) {
             const source = fs.readFileSync(file, 'utf8');
