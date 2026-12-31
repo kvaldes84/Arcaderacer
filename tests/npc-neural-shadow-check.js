@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { chooseComparableSafeCandidate } from '../training/npc-headless/neural-shadow.js';
+import { chooseComparableSafeCandidate, resolvePlannerResidualTarget } from '../training/npc-headless/neural-shadow.js';
+
+assert.equal(resolvePlannerResidualTarget(1.25, 4, 0, 0.5), 1.25,
+  'zero neural residual must preserve the exact planner target');
+assert.equal(resolvePlannerResidualTarget(1.25, 4, 0.5, 0.5), 1.5,
+  'neural residual must be scaled by the configured bounded offset delta');
+assert.equal(resolvePlannerResidualTarget(1.25, 4, -2, 0.5), 0.75,
+  'neural residual output must remain bounded by the configured offset delta');
 
 const diagnostics = {
   selectedTargetOffset: 0,
