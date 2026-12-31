@@ -1,0 +1,54 @@
+name: NPC Clone-Seeded Neuroevolution (Research Only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  neuroevolution:
+    if: github.ref == 'refs/heads/research/npc-neuroevolution-seeded'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out isolated research branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Download the validated v1 driving-clone artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: npc-neural-stage6-evaluation
+          run-id: 52897788282
+          github-token: \${{ github.token }}
+          path: artifacts/seed-model
+      - name: Verify seed model identity and run repository tests
+        run: |
+          test -s artifacts/seed-model/npc-tactical-policy-v1.json
+          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('artifacts/seed-model/npc-tactical-policy-v1.json','utf8')); if(p.modelId!=='npc-tactical-policy-v1'||p.metadata?.inputFeatureCount!==186) process.exit(1); console.log('Validated driving-clone seed:',p.modelId,'features:',p.metadata.inputFeatureCount)"
+          npm test
+      - name: Run real-simulation neuroevolution
+        run: |
+          node training/npc-headless/neuroevolution.js \
+            --seed-model=artifacts/seed-model/npc-tactical-policy-v1.json \
+            --output=artifacts/npc-neuroevolution \
+            --generations=6 \
+            --population=8 \
+            --seconds=30 \
+            --seeds=5001,5002,5003,5004 \
+            --validation-seeds=6001,6002,6003,6004 \
+            --seed=864209
+      - name: Publish research checkpoint and complete training evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-neuroevolution-seeded-results
+          path: artifacts/npc-neuroevolution/
+          if-no-files-found: error
+          retention-days: 90
