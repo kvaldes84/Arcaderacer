@@ -1,6 +1,6 @@
 # NPC Neural-Policy Research Roadmap
 
-**Status:** Clone-seeded neuroevolution has completed two real-simulation proof runs; both evolved candidates were rejected. A larger, corrected experiment is configured on an isolated research branch. No production merge, deployment, or player-facing activation is authorized.
+**Status:** Earlier clone-seeded methods were rejected. Planner-anchored residual evolution has completed its first full run; the candidate showed a small inconclusive mean gain and failed safety non-inferiority. A second, risk-aware progressive run is configured on the isolated research branch. No production merge, deployment, or player-facing activation is authorized.
 
 ## Objective
 
@@ -32,7 +32,7 @@ Determine whether a learned tactical policy can improve NPC driving over the det
 **Complete; two candidate runs rejected.** Earlier runs evolved the full shared backbone and corridor head of a behavior-cloned planner policy. The clone itself was below the deterministic planner, and the evolved policies did not pass held-out fitness or safety gates. These results remain in the history and are not being reclassified.
 
 ### Stage 7B — Planner-anchored residual evolution
-**Implementation and validation in progress on an isolated research branch.**
+**First full run complete; candidate rejected. Risk-aware follow-up configured.**
 
 The revised method keeps the deterministic planner as the actual baseline and uses the planner-trained neural clone only as a fixed feature extractor:
 
@@ -45,6 +45,19 @@ The revised method keeps the deterministic planner as the actual baseline and us
 7. Compare the evolved candidate against both the planner and the earlier absolute-output clone using paired seed-cluster statistics. Fitness improvement and safety non-inferiority remain mandatory.
 
 This is a more controlled experiment than mutating the entire clone. It removes the clone's approximation error from the starting action, reduces the search space from 32,641 parameters to 65, and makes “no improvement” a valid result: the planner-equivalent anchor remains available rather than forcing a changed neural policy.
+
+**Run 52992113555 (RNG 864303) completed.** Training used seeds 8201–8204, 10 generations, 50 individuals, and 24,000 simulations. The zero-residual anchor matched the deterministic planner exactly. On 200 held-out cases across ten seeds, evolved mean fitness was −90.442 versus planner −94.265 (paired mean delta +3.823), but the 95% seed-cluster interval was [−21.846, +30.790]. Safety non-inferiority failed: mean traffic vehicle contacts increased by 0.20 per case, barrier impacts by 0.025, and near-edge sample rate by 0.0111. The evolved controller applied 7,703 candidate offsets (4.28% of decisions). Checkpoint reload and exact replay passed. The candidate is rejected; this is not evidence of a reliable improvement.
+
+**Stage 7C — Risk-aware progressive residual evolution (next).** The first run selected individuals by arithmetic mean fitness alone despite large lower-tail failures. The next controlled experiment changes the selection objective, not the held-out acceptance gate:
+- Rank and select by mean training fitness penalized by the gap to the mean of the worst 20% of training cases (risk weight 0.5).
+- Continue reporting raw mean fitness separately; held-out comparisons remain unchanged and are not used for evolutionary selection.
+- Reduce mutation sigma from 0.04→0.01 to 0.02→0.005 and per-parameter mutation rate from 25% to 10%, testing smaller, sparser residual changes.
+- Keep the frozen planner feature extractor, 65-parameter residual head, immutable zero-residual anchor, planner safety filter, and exact anchor parity check.
+- Use fresh training seeds 8401–8404 and fresh held-out seeds 8501–8510. RNG seed 864304. Do not reuse prior validation seeds for tuning.
+- Compare the risk-aware candidate to the planner and clone using the same paired seed-cluster fitness and seven-metric safety gate.
+
+The hypothesis is that penalizing the worst training cases will reduce the brittle candidates that improved average score while creating severe regressions in a subset of seeds/scenarios. This is a testable hypothesis, not an assumed outcome.
+
 
 
 ### Historical Stage 7A experiment details
