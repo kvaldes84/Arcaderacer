@@ -300,6 +300,23 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     barrierImpacts: Number((meanMetric(evolved.runs, 'barrierImpacts') - meanMetric(planner.runs, 'barrierImpacts')).toFixed(6)),
     offroadSampleRate: Number((meanMetric(evolved.runs, 'offroadSampleRate') - meanMetric(planner.runs, 'offroadSampleRate')).toFixed(6))
   };
+  const perCaseComparisons = planner.runs.map(plannerRun => {
+    const evolvedRun = evolved.runs.find(run => run.seed === plannerRun.seed && run.environmentIndex === plannerRun.environmentIndex && run.scenarioFamily === plannerRun.scenarioFamily && run.difficulty === plannerRun.difficulty);
+    return evolvedRun ? {
+      seed: plannerRun.seed, environmentIndex: plannerRun.environmentIndex,
+      scenarioFamily: plannerRun.scenarioFamily, difficulty: plannerRun.difficulty,
+      fitnessDelta: Number((evolvedRun.fitness - plannerRun.fitness).toFixed(6)),
+      trafficCollisionDelta: evolvedRun.metrics.trafficCollisions - plannerRun.metrics.trafficCollisions,
+      trafficVehicleContactDelta: evolvedRun.metrics.trafficVehicleContacts - plannerRun.metrics.trafficVehicleContacts,
+      barrierImpactDelta: evolvedRun.metrics.barrierImpacts - plannerRun.metrics.barrierImpacts,
+      offroadSampleRateDelta: Number((evolvedRun.metrics.offroadSampleRate - plannerRun.metrics.offroadSampleRate).toFixed(6)),
+      distanceKmDelta: Number((evolvedRun.metrics.distanceKm - plannerRun.metrics.distanceKm).toFixed(4))
+    } : null;
+  }).filter(Boolean);
+  const safetyRegressionCaseCount = perCaseComparisons.filter(item =>
+    item.trafficCollisionDelta > 0 || item.trafficVehicleContactDelta > 0 ||
+    item.barrierImpactDelta > 0 || item.offroadSampleRateDelta > 0
+  ).length;
   const appliedCandidateOffsets = history.reduce((sum, item) => sum + item.appliedCandidateOffsets, 0);
   if (appliedCandidateOffsets === 0) throw new Error('neuroevolution produced no applied neural corridor decisions; refusing to report a completed driving evolution run');
   return {
@@ -346,20 +363,12 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         fitnessDeltaVsPlanner: Number((evolved.fitness - planner.fitness).toFixed(6)),
         safetyDeltasVsPlanner: safetyDeltas,
         safetyNonRegressionVsPlanner: Object.values(safetyDeltas).every(delta => delta <= 0),
-        candidateBeatsPlannerOnValidation: evolved.fitness > planner.fitness && Object.values(safetyDeltas).every(delta => delta <= 0),
+        candidateBeatsPlannerOnValidation: evolved.fitness > planner.fitness && safetyRegressionCaseCount === 0,
         cloneRuns: clone.runs,
         plannerRuns: planner.runs,
         evolvedRuns: evolved.runs,
-        perCaseComparisons: planner.runs.map(plannerRun => {
-          const evolvedRun = evolved.runs.find(run => run.seed === plannerRun.seed && run.environmentIndex === plannerRun.environmentIndex && run.scenarioFamily === plannerRun.scenarioFamily && run.difficulty === plannerRun.difficulty);
-          return evolvedRun ? { seed: plannerRun.seed, environmentIndex: plannerRun.environmentIndex, scenarioFamily: plannerRun.scenarioFamily, difficulty: plannerRun.difficulty,
-            fitnessDelta: Number((evolvedRun.fitness - plannerRun.fitness).toFixed(6)),
-            trafficCollisionDelta: evolvedRun.metrics.trafficCollisions - plannerRun.metrics.trafficCollisions,
-            trafficVehicleContactDelta: evolvedRun.metrics.trafficVehicleContacts - plannerRun.metrics.trafficVehicleContacts,
-            barrierImpactDelta: evolvedRun.metrics.barrierImpacts - plannerRun.metrics.barrierImpacts,
-            offroadSampleRateDelta: Number((evolvedRun.metrics.offroadSampleRate - plannerRun.metrics.offroadSampleRate).toFixed(6)),
-            distanceKmDelta: Number((evolvedRun.metrics.distanceKm - plannerRun.metrics.distanceKm).toFixed(4)) } : null;
-        }).filter(Boolean),
+        perCaseComparisons,
+        safetyRegressionCaseCount,
         evolvedCandidateOffsetsApplied: evolved.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0),
         cloneCandidateOffsetsApplied: clone.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0)
       },
