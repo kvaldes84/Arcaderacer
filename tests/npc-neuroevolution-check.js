@@ -75,6 +75,11 @@ assert.ok(first.report.lineageChecks.simulationRuns > 0);
 assert.ok(first.report.lineageChecks.finalBestDiffersFromClone);
 assert.ok(first.bestPayload.weights['offset_head.0.bias'][0] !== 0,
   'selected offspring must contain evolved weights');
+assert.deepEqual(first.bestPayload.weights['maneuver_head.weight'], seed.weights['maneuver_head.weight'],
+  'unused maneuver head must remain frozen because it does not affect candidate simulation');
+assert.deepEqual(first.bestPayload.weights['maneuver_head.bias'], seed.weights['maneuver_head.bias'],
+  'unused maneuver head bias must remain frozen');
+assert.deepEqual(first.report.frozenTensors, undefined);
 
 evaluationCalls = 0;
 const second = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });
