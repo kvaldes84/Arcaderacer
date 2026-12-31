@@ -12,7 +12,7 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-INPUT_FEATURES = 18 + 12 * 14
+INPUT_FEATURES = 18 + 12 * 16
 MANEUVER_NAMES = ('follow', 'pass', 'defend', 'yield')
 MANEUVER_TO_INDEX = {name: index for index, name in enumerate(MANEUVER_NAMES)}
 SCENARIO_NAMES = ('baseline', 'player-feint', 'traffic-lane-change', 'dense-traffic')
@@ -87,7 +87,7 @@ def classification_metrics(predictions, targets):
 def load_dataset(dataset_path, summary_path):
     with open(summary_path, 'r', encoding='utf-8') as handle:
         summary = json.load(handle)
-    if summary.get('datasetVersion') != 4 or summary.get('observationSchemaVersion') != 1 or summary.get('actionSchemaVersion') != 2:
+    if summary.get('datasetVersion') != 5 or summary.get('observationSchemaVersion') != 2 or summary.get('actionSchemaVersion') != 2:
         raise ValueError('unsupported dataset/observation/action version')
     seed_splits = summary.get('seedSplits')
     if not isinstance(seed_splits, dict) or not seed_splits:
@@ -109,7 +109,7 @@ def load_dataset(dataset_path, summary_path):
             if not line.strip():
                 continue
             record = json.loads(line)
-            if record.get('datasetVersion') != 4 or record.get('observationSchemaVersion') != 1 or record.get('actionSchemaVersion') != 2:
+            if record.get('datasetVersion') != 5 or record.get('observationSchemaVersion') != 2 or record.get('actionSchemaVersion') != 2:
                 raise ValueError(f'unsupported record schema at line {line_number}')
             episode = record['episode']
             split_name = seed_splits.get(str(episode['seed']))
@@ -333,14 +333,14 @@ def run_training(args):
             latency_samples.append((time.perf_counter() - before) * 1000)
 
     metadata = {
-        'modelId': 'npc-tactical-policy-v1',
+        'modelId': 'npc-tactical-policy-v2',
         'datasetVersion': summary['datasetVersion'],
         'observationSchemaVersion': summary['observationSchemaVersion'],
         'actionSchemaVersion': summary['actionSchemaVersion'],
         'inputFeatureCount': INPUT_FEATURES,
         'egoFeatureCount': 18,
         'obstacleCapacity': 12,
-        'obstacleFeatureCount': 14,
+        'obstacleFeatureCount': 16,
         'maneuverMapping': {name: index for index, name in enumerate(MANEUVER_NAMES)},
         'seedSplits': summary['seedSplits'],
         'outputSemantics': 'Tactical preference only; not steering, throttle, brake, or collision authority.',
