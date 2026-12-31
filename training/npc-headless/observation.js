@@ -1,7 +1,7 @@
 import { CONFIG, vehicleHalfLength, vehicleHalfWidth } from '../../src/config.js';
 import { RULESET } from '../../src/rules/ruleset.js';
 
-export const NPC_OBSERVATION_SCHEMA_VERSION = 1;
+export const NPC_OBSERVATION_SCHEMA_VERSION = 2;
 export const NPC_PERSONALITIES = Object.freeze([
   'cautious', 'balanced', 'aggressive', 'defensive', 'technical', 'opportunistic'
 ]);
@@ -36,7 +36,9 @@ export const NPC_OBSTACLE_FEATURES = Object.freeze([
   'halfWidthFraction',
   'halfLengthFraction',
   'hasPassCommitment',
-  'passOffsetFraction'
+  'passOffsetFraction',
+  'steerDeltaFraction',
+  'lateralVelocityDeltaFraction'
 ]);
 
 // Cup's configured maximum is eight traffic vehicles plus four other racers.
@@ -46,7 +48,7 @@ const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallbac
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const normalized = (value, scale) => scale > 0 ? finite(value) / scale : 0;
 
-function actorRecord(actor, ego, isTraffic) {
+function actorRecord(actor, ego, isTraffic, previousState = null) {
   const distance = isTraffic
     ? finite(actor.z, finite(actor.distance))
     : finite(actor.distance);
@@ -67,6 +69,9 @@ function actorRecord(actor, ego, isTraffic) {
   const lateralVelocity = finite(actor.physics?.lateralVelocity);
   const steer = finite(actor.physics?.steer);
   const lookaheadDistance = CONFIG.NPC.lookaheadSeconds * CONFIG.CAR.MAX_SPEED;
+  const steerDelta = previousState ? steer - finite(previousState.steer, steer) : 0;
+  const lateralVelocityDelta = previousState
+    ? lateralVelocity - finite(previousState.lateralVelocity, lateralVelocity) : 0;
 
   return {
     sortDistance: Math.abs(relativeLongitudinal),
@@ -86,8 +91,12 @@ function actorRecord(actor, ego, isTraffic) {
       normalized(halfWidth, CONFIG.ROAD.HALF_WIDTH),
       normalized(halfLength, lookaheadDistance),
       passTargetId ? 1 : 0,
-      passTargetId ? normalized(passOffset - ego.racer.lateral, CONFIG.ROAD.HALF_WIDTH) : 0
-    ]
+      passTargetId ? normalized(passOffset - ego.racer.lateral, CONFIG.ROAD.HALF_WIDTH) : 0,
+      clamp(steerDelta / 2, -1, 1),
+      normalized(lateralVelocityDelta, CONFIG.CAR.MAX_LATERAL_SPEED)
+    ],
+    currentSteer: steer,
+    currentLateralVelocity: lateralVelocity
   };
 }
 
@@ -127,16 +136,35 @@ export function createNpcObservation(state) {
   ];
 
   const actors = [];
+  const historyByActorId = state.historyByActorId instanceof Map ? state.historyByActorId : null;
   for (const item of state.traffic || []) {
-    if (item && item.active !== false && item.id !== racer.id) actors.push(actorRecord(item, { racer }, true));
+    if (item && item.active !== false && item.id !== racer.id) {
+      const id = String(item.id ?? '');
+      actors.push(actorRecord(item, { racer }, true, historyByActorId?.get(id)));
+    }
   }
   for (const item of state.racers || []) {
-    if (item && item.alive !== false && item.id !== racer.id) actors.push(actorRecord(item, { racer }, false));
+    if (item && item.alive !== false && item.id !== racer.id) {
+      const id = String(item.id ?? '');
+      actors.push(actorRecord(item, { racer }, false, historyByActorId?.get(id)));
+    }
   }
   actors.sort((a, b) => a.sortDistance - b.sortDistance ||
     a.tieDistance - b.tieDistance || a.id.localeCompare(b.id));
   if (actors.length > NPC_MAX_OBSTACLES) {
     throw new RangeError('NPC observation actor count exceeds configured capacity: ' + actors.length);
+  }
+
+  // Keep a separate history per observing NPC. Deltas are measured between
+  // that NPC's planner decisions, so player feints and traffic lane changes
+  // remain observable without putting actor IDs into the model input.
+  if (historyByActorId) {
+    for (const actor of actors) {
+      historyByActorId.set(actor.id, {
+        steer: actor.currentSteer,
+        lateralVelocity: actor.currentLateralVelocity
+      });
+    }
   }
 
   const obstacleFeatures = actors.map(actor => actor.features);
