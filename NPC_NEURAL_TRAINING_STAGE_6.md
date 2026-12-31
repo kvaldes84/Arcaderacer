@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 6: Safe-Corridor Shadow Evaluation
 
-**Status:** In progress. JavaScript/PyTorch parity and initial exact shadow-mode parity are verified. Initial candidate comparisons are negative; expanded held-out evaluation is underway. Research-only; no production gameplay decisions are changed.
+**Status:** In progress. JavaScript/PyTorch parity and exact shadow-mode parity are verified. Twelve unseen-seed paired results show high variance and no reliable improvement; targeted regression traces are being inspected. Research-only; no production gameplay decisions are changed.
 
 ## Objective
 Determine whether the v1 model's corridor-preference regression head can usefully rank the production planner's already-safe candidate corridors. The maneuver-classification head is diagnostic only and is not used to choose follow, pass, defend, or yield.
@@ -74,6 +74,27 @@ A second four-seed run used strict limits (cost increase ≤0.05, no TTC loss, m
 - Mean traffic-vehicle contacts increased by 0.75 per run.
 
 The strict candidate filter reduces the amount of neural influence, but the small paired sample is not enough to determine whether the changes are repeatable. The candidate is not accepted.
+
+## Twelve-seed unseen evaluation
+
+The strict candidate filter was evaluated on twelve 45-second seeds that do not appear in the training, validation, or test dataset. The shadow run covered six of those seeds and the workflow asserted exact equality of both baseline metrics and determinism snapshots.
+
+Mean candidate-minus-baseline deltas:
+- Brake sample rate: -1.321 percentage points.
+- Off-road sample rate: -0.562 percentage points.
+- Barrier impacts: -0.917 per run.
+- NPC-to-traffic collisions: -0.833 per run.
+- Traffic-vehicle contacts: +1.167 per run.
+- Distance: +0.1893 km.
+- Mean speed: +1.0006.
+
+Median deltas were smaller: brake sample rate -0.095 percentage points, off-road rate 0, barrier impacts 0, collisions -1, traffic contacts 0, distance +0.0546 km, and mean speed +0.3426.
+
+The results are highly variable. Approximate 95% paired t-intervals cross zero for all principal outcomes: brake sample rate (-7.35 to +4.71 percentage points), barrier impacts (-2.85 to +1.01), collisions (-1.99 to +0.32), distance (-0.90 to +1.28 km), and mean speed (-3.60 to +5.60). The average improvement is therefore not statistically persuasive.
+
+There are also meaningful outliers. Seed 1708 regressed sharply (brake sample rate +20.72 percentage points, distance -4.02 km, mean speed -16.38), while seeds 909 and 1901 showed unusually large improvements. This scenario sensitivity is unacceptable evidence for integration, even though every selected corridor passed the planner's local safety filter.
+
+**Decision:** Do not accept the v1 corridor candidate. Do not proceed to browser feasibility or live shadow integration. The deterministic planner remains the production controller.
 
 ## Shadow-mode parity
 
