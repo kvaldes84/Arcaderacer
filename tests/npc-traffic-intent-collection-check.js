@@ -75,6 +75,7 @@ assert.equal(validation.datasetVersion, 4);
 assert.equal(validation.baselinePredictorVersion, NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION);
 assert.ok(Number.isFinite(validation.baselinePredictionMae['1.0']));
 assert.ok(Number.isFinite(validation.velocityExtrapolationMae['1.0']));
+assert.ok(validation.baselineIntentAccuracy >= 0 && validation.baselineIntentAccuracy <= 1);
 fs.rmSync(validationDirectory, { recursive: true, force: true });
 
 const parsed = parseTrafficIntentCollectionArgs([
