@@ -53,7 +53,7 @@ Split strictly by seed before training. No seed or episode may appear in more th
 
 The revised v3 exploratory collection produced 5,016 samples. The class distribution is 4,772 `stay`, 136 `left`, and 108 `right` (4.9% lane movement overall). Left/right counts are close, but `stay` remains dominant. This confirms that the controlled four-vehicle lane-change scenario produces both directions, but it is not enough to freeze a training dataset.
 
-The planned full collection uses twelve seed groups, all five environments, all three difficulties, all four scenario families, 15 seconds per episode, and a 0.3-second sample interval. That yields broad traffic coverage while keeping collection size manageable. The dataset will be split by seed (8 train / 2 validation / 2 test) before training. We will inspect per-scenario and per-split class counts before deciding whether additional lane-change episodes are needed.
+The planned full collection uses twelve new seed groups (2101, 2202, 2303, 2404, 2505, 2606, 2707, 2808, 2909, 3010, 3111, and 3212), all five environments, all three difficulties, all four scenario families, 15 seconds per episode, and a 0.3-second sample interval. That yields broad traffic coverage while keeping collection size manageable. The dataset will be split strictly by seed (6 train / 3 validation / 3 test) before training. We will inspect per-scenario and per-split class counts before deciding whether additional lane-change episodes are needed.
 
 ## Model and evaluation
 
