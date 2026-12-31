@@ -41,6 +41,25 @@ function isContinuousTrafficSample(sample, traffic, dt) {
   return true;
 }
 
+export function createTrafficBaselinePredictions(traffic) {
+  if (!traffic || !Number.isFinite(traffic.lateral)) {
+    throw new TypeError('traffic baseline prediction requires a finite lateral position');
+  }
+  const projectionState = {
+    ...traffic,
+    lateral: traffic.lateral,
+    planningTargetOffset: traffic.driver?.targetOffset,
+    planningReactionGain: traffic.aiProfile?.reactionGain ?? traffic.driver?.profile?.reactionGain
+  };
+  return Object.fromEntries(NPC_TRAFFIC_INTENT_HORIZONS.map(horizon => {
+    // Use a fresh projector for each horizon so every prediction integrates
+    // from t=0 on the same 0.08-second step grid as NpcPlanner.
+    const projector = createRacerLateralProjector(projectionState);
+    const key = horizon.toFixed(1);
+    return [key, Number((projector(horizon) - traffic.lateral).toFixed(6))];
+  }));
+}
+
 export function collectTrafficIntentEpisode({
   seed = 1,
   seconds = DEFAULT_SECONDS,
@@ -157,17 +176,7 @@ export function collectTrafficIntentEpisode({
         racers: sim.racers,
         curvature: curvatureAt(road, traffic.z)
       });
-      const projector = createRacerLateralProjector({
-        ...traffic,
-        lateral: traffic.lateral,
-        planningTargetOffset: traffic.driver?.targetOffset,
-        planningReactionGain: traffic.aiProfile?.reactionGain ?? traffic.driver?.profile?.reactionGain
-      });
-      const baselinePrediction = Object.create(null);
-      for (const horizon of NPC_TRAFFIC_INTENT_HORIZONS) {
-        const key = horizon.toFixed(1);
-        baselinePrediction[key] = Number((projector(horizon) - traffic.lateral).toFixed(6));
-      }
+      const baselinePrediction = createTrafficBaselinePredictions(traffic);
       pending.push({
         subjectIndex,
         step: currentStep,
