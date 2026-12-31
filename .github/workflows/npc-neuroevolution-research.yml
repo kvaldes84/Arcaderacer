@@ -1,5 +1,6 @@
 name: NPC Planner-Anchored Residual Neuroevolution (Research Only)
 # Run only on the isolated planner-anchored research branch.
+# Keep a single non-cancelling PR validation for each frozen head revision.
 
 on:
   workflow_dispatch:
