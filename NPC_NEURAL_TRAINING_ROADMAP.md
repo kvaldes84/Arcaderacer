@@ -1,6 +1,6 @@
 # NPC Neural-Policy Research Roadmap
 
-**Status:** Stage 2 fixture implementation complete; CI validation pending. Research-only; production NPC behavior remains unchanged.
+**Status:** Stage 2 complete. Research-only; production NPC behavior remains unchanged.
 
 ## Objective
 Determine whether a compact learned tactical policy can improve opponent anticipation and lane-choice consistency while preserving the deterministic production safety layer. No neural model is assumed to be better until paired measurements establish an improvement.
@@ -11,15 +11,15 @@ Determine whether a compact learned tactical policy can improve opponent anticip
 **Status: complete.** The Node adapter reuses the production Cup RaceSim, Physics, NPC drivers/planner, traffic and collision handling, with deterministic RoadPatternEngine road samples. It records baseline metrics without changing decisions. Known limitation: it does not reproduce Endless-specific lifecycle orchestration.
 
 ### Stage 2 — Controlled scenario fixtures
-**Status: fixture implementation complete; CI validation pending.**
+**Status: complete.**
 - [x] Deterministic planner-level fixtures for abrupt traffic lane changes.
 - [x] Side-by-side opponent and closing traffic.
 - [x] Player lateral feints.
 - [x] Passing corridor opening and full blockage.
 - [x] Curved-road line bounds and speed-differential passing intent.
-- [ ] Execute and tune all fixtures in CI; resolve any failing expectations.
+- [x] Execute all five fixtures in CI; tune incorrect expectations and confirm deterministic outcomes.
 - [ ] Add full RaceSim scenario injection only where decision-level fixtures reveal gaps that cannot be tested at planner level.
-- [ ] Record baseline results and fixture limitations.
+- [x] Record fixture scope and limitations; planner-level outcomes are not full-physics collision metrics.
 
 These fixtures exercise the production NpcPlanner with explicit snapshots. They are not full physics simulations and cannot establish collision-rate or gameplay-quality improvements by themselves.
 
