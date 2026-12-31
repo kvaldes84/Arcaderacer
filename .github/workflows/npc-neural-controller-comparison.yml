@@ -2,12 +2,6 @@ name: NPC Common-Holdout Controller Comparison (Research Only)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [research/npc-neuroevolution-seeded]
-    paths:
-      - '.github/workflows/npc-neural-controller-comparison.yml'
-      - 'training/npc-headless/controller-comparison.js'
-      - 'tests/npc-controller-comparison-check.js'
 
 permissions:
   actions: read
