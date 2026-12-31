@@ -1,4 +1,4 @@
-name: NPC Clone-Seeded Neuroevolution (Research Only)
+name: NPC Planner-Anchored Residual Neuroevolution (Research Only)
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
   push:
-    branches: [research/npc-neuroevolution-seeded]
+    branches: [research/npc-planner-anchored-evolution]
     paths:
       - '.github/workflows/npc-neuroevolution-research.yml'
       - 'training/npc-headless/neuroevolution.js'
@@ -20,7 +20,7 @@ on:
       - 'package.json'
 
 concurrency:
-  group: npc-neuroevolution-${{ github.ref }}
+  group: npc-planner-anchored-evolution-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   neuroevolution:
-    if: github.ref == 'refs/heads/research/npc-neuroevolution-seeded' || github.head_ref == 'research/npc-neuroevolution-seeded'
+    if: github.ref == 'refs/heads/research/npc-planner-anchored-evolution' || github.head_ref == 'research/npc-planner-anchored-evolution'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -61,22 +61,22 @@ jobs:
             --generations=10 \
             --population=50 \
             --seconds=20 \
-            --seeds=7001,7002,7003,7004 \
-            --validation-seeds=7101,7102,7103,7104,7105,7106,7107,7108,7109,7110 \
+            --seeds=8201,8202,8203,8204 \
+            --validation-seeds=8301,8302,8303,8304,8305,8306,8307,8308,8309,8310 \
             --environments=0,1,2,3 \
             --scenarios=baseline,traffic-lane-change,dense-traffic \
             --difficulties=NORMAL \
             --validation-environments=0,1,2,3,4 \
             --validation-scenarios=baseline,traffic-lane-change,dense-traffic,player-feint \
-            --mutation-sigma=0.012 \
-            --mutation-sigma-end=0.003 \
-            --mutation-rate=0.05 \
+            --mutation-sigma=0.04 \
+            --mutation-sigma-end=0.01 \
+            --mutation-rate=0.25 \
             --elite-count=2 \
-            --seed=864210
+            --seed=864303
       - name: Publish independent repeat research checkpoint and evidence
         uses: actions/upload-artifact@v4
         with:
-          name: npc-neuroevolution-repeat-864210-results
+          name: npc-planner-anchored-evolution-864303-results
           path: artifacts/npc-neuroevolution/
           if-no-files-found: error
           retention-days: 90
