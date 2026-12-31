@@ -633,7 +633,9 @@ function main() {
     ...result.bestPayload,
     neuroevolution: {
       algorithm: result.report.algorithm,
+      outputSemantics: 'planner-residual-v1',
       seedModelWeightSha256: result.report.seedModelWeightSha256,
+      plannerAnchorWeightSha256: result.report.plannerAnchorWeightSha256,
       evolvedWeightSha256: result.report.trainingBest.weightSha256,
       fitnessVersion: FITNESS_VERSION,
       validationFitnessDeltaVsClone: result.report.heldOutValidation.fitnessDeltaVsClone
