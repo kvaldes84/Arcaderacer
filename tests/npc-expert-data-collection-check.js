@@ -23,6 +23,9 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
   const second = collect(scenarioFamily);
   assert.ok(first.summary.sampleCount > 0, scenarioFamily + ' should generate expert decisions');
   assert.equal(first.summary.sampleCount, first.samples.length);
+  assert.equal(Object.values(first.summary.personalityCounts).reduce((sum, count) => sum + count, 0), first.summary.sampleCount);
+  assert.ok(first.summary.clampedTargetCount >= 0 && first.summary.clampedTargetCount <= first.summary.sampleCount);
+  assert.ok(first.summary.clampedTargetRate >= 0 && first.summary.clampedTargetRate <= 1);
   assert.deepEqual(second, first, scenarioFamily + ' collection must be deterministic');
   assert.ok(first.samples.every(record =>
     record.datasetVersion === 2 &&
