@@ -33,6 +33,12 @@ These thresholds are provisional and must be checked against the observed displa
 - Reject samples where the actor is reset/recycled or cannot be matched continuously across the full horizon. Preserve valid samples through ordinary braking and blocked lane changes because those are part of the actual future trajectory.
 - Keep prediction labels separate from inputs. Do not leak future target offsets or future physics state into observations.
 
+## Existing deterministic prediction baseline
+
+The production NpcPlanner already projects each traffic vehicle's lateral trajectory by integrating its current steering, lateral velocity, target offset, reaction gain, and vehicle limits. This existing deterministic projector is the primary baseline. The learned model must beat it on actual future-position error for held-out actors and seeds; beating a naive stay-put baseline is not sufficient.
+
+The neural output must never replace the planner's collision checks or legal-road constraints. In later offline evaluation, it may only supply an alternative predicted lateral trajectory to the existing candidate-risk calculations. The deterministic projector remains the immediate fallback.
+
 ## Dataset coverage and quality gates
 
 Collect across multiple seeds, all five environments, all three difficulties, and controlled scenario families:
