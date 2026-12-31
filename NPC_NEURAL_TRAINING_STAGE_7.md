@@ -39,7 +39,7 @@ The production NpcPlanner already projects each traffic vehicle's lateral trajec
 
 The neural output must never replace the planner's collision checks or legal-road constraints. In later offline evaluation, it may only supply an alternative predicted lateral trajectory to the existing candidate-risk calculations. The deterministic projector remains the immediate fallback.
 
-The observation record also stores the current production deterministic lateral-projector prediction at each horizon. The projector was extracted unchanged from NpcPlanner into `src/ai/NpcTrajectoryPredictor.js`, so the planner and collector use the same implementation rather than a duplicated approximation. The extraction has a parity test against the former inline math. Dataset version 4 records the baseline-predictor version and the validator measures its MAE, alongside a simple lateral-velocity extrapolation baseline.
+The observation record also stores the current production deterministic lateral-projector prediction at each horizon. The projector was extracted unchanged from NpcPlanner into `src/ai/NpcTrajectoryPredictor.js`, so the planner and collector use the same implementation rather than a duplicated approximation. The extraction has a parity test against the former inline math. Each horizon is evaluated from a fresh projector at time zero, preserving the planner's fixed integration-step grid. Dataset version 4 records the baseline-predictor version and the validator measures its MAE, alongside a simple lateral-velocity extrapolation baseline.
 
 ## Dataset coverage and quality gates
 
