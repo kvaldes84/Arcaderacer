@@ -17,7 +17,12 @@ if (mode === 'shadow') {
   result = { mode, runs: seeds.map(seed => runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'shadow' })) };
 } else {
   const seeds = String(args['--seeds'] || '101,202,303,404').split(',').map(Number);
-  result = runNpcNeuralPairedComparison({ policy, seeds, seconds, difficulty });
+  result = runNpcNeuralPairedComparison({
+    policy, seeds, seconds, difficulty,
+    maxCostDelta: Number(args['--max-cost-delta'] ?? 0.05),
+    maxTtcLoss: Number(args['--max-ttc-loss'] ?? 0),
+    maxOffsetDelta: Number(args['--max-offset-delta'] ?? 0.5)
+  });
 }
 const output = JSON.stringify(result, null, 2);
 if (args['--output']) writeFileSync(args['--output'], output + '\n');
