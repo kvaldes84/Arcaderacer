@@ -221,6 +221,7 @@ def run_training(args):
     best_state = None
     best_validation_loss = float('inf')
     best_epoch = 0
+    best_validation_metrics = None
     stale_epochs = 0
     history = []
 
@@ -259,6 +260,7 @@ def run_training(args):
         if validation_metrics['combinedLoss'] < best_validation_loss - args.min_delta:
             best_validation_loss = validation_metrics['combinedLoss']
             best_epoch = epoch
+            best_validation_metrics = validation_metrics
             best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
             stale_epochs = 0
         else:
@@ -331,7 +333,7 @@ def run_training(args):
             'classCounts': {name: int(class_counts[index]) for index, name in enumerate(MANEUVER_NAMES)},
             'classWeights': {name: round(float(class_weights[index]), 6) for index, name in enumerate(MANEUVER_NAMES)}
         },
-        'validation': history[-1] if history else None,
+        'validation': {'bestEpoch': best_epoch, **best_validation_metrics} if best_validation_metrics else None,
         'test': test_metrics,
         'simpleBaselines': {
             'majorityManeuver': MANEUVER_NAMES[majority_class],
