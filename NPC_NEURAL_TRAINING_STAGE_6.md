@@ -1,0 +1,71 @@
+# NPC Neural Training — Stage 6: Safe-Corridor Shadow Evaluation
+
+**Status:** In progress. Research-only; no production gameplay decisions are changed.
+
+## Objective
+Determine whether the v1 model's corridor-preference regression head can usefully rank the production planner's already-safe candidate corridors. The maneuver-classification head is diagnostic only and is not used to choose follow, pass, defend, or yield.
+
+## Scope and boundaries
+- Evaluate the renderer-free Cup RaceSim path first.
+- Do not change player controls, scoring, elimination, pacing, road generation, physics, collision resolution, or Bump & Jump.
+- Do not treat this Cup harness as proof of Endless behavior; Endless-specific traffic lifecycle remains a separate coverage gap.
+- The production NpcPlanner remains authoritative for braking, defense, pass commitments, collision checks, legal road bounds, and all physics.
+- The learned model may only suggest a corridor preference. It cannot issue steering, throttle, brake, or collision commands.
+
+## Stage 6 work
+
+### 6.1 Opt-in planner diagnostics
+NpcPlanner.plan(state, { includeDiagnostics: true }) exposes the evaluated safe candidate offsets and their costs/TTC values. The default call returns the original result shape and does not allocate diagnostics. Regression tests assert that enabling diagnostics does not change the selected target, brake amount, maneuver, defense, or pass commitment.
+
+### 6.2 Portable JavaScript inference
+Export the trained PyTorch v1 checkpoint into a portable JSON weight format. A dependency-free JavaScript implementation mirrors the trained network's linear, LayerNorm, ReLU, and output-head operations. PyTorch golden outputs are generated from real production observation vectors.
+
+Parity acceptance:
+- 64 or more real observations from the production collector.
+- Maximum absolute maneuver-logit difference below 0.0002.
+- Maximum absolute corridor-output difference below 0.0001.
+- Reject the export if schema version or feature count differs from the trained model metadata.
+
+### 6.3 Non-invasive shadow mode
+For every NPC planner decision:
+1. Build the exact v1 observation used by the expert-data collector.
+2. Run the model and convert its bounded corridor fraction to a road-relative offset.
+3. Ask the production planner for opt-in safe-candidate diagnostics.
+4. Record the model preference and the nearest comparable safe candidate.
+5. Return the untouched production planner result.
+
+The shadow run must reproduce the normal headless simulation's gameplay metrics and determinism snapshot for the same seed. Shadow mode measures coverage and preference differences; it is not a gameplay improvement claim.
+
+### 6.4 Research-only candidate mode
+A separate offline candidate mode may replace only targetOffset, and only when all conditions hold:
+- The production planner is not braking.
+- The NPC is not defending.
+- There is no committed pass.
+- The selected candidate is in the planner's explicitly safe candidate set.
+- Candidate cost and minimum-TTC remain within conservative tolerances of the planner-selected candidate.
+
+If any condition fails, the original planner result is retained. The candidate mode does not alter maneuver classification, pass state, braking, collision handling, or physics.
+
+### 6.5 Paired evaluation
+Run baseline and candidate simulations with identical seeds, difficulty, duration, and road generation. Report:
+- Traffic collisions and traffic-vehicle contacts.
+- Barrier impacts and off-road sample rate.
+- Brake sample rate.
+- Distance and mean speed.
+- Number of model decisions, eligible decisions, safe alternatives, and actual corridor changes.
+- Mean model preference difference and selected-candidate risk/cost deltas.
+
+A candidate is not accepted if safety worsens. A model that rarely changes corridor selection or produces no measurable benefit is also not accepted.
+
+## Acceptance gates
+- [ ] Full npm test passes, including planner diagnostic invariance.
+- [ ] PyTorch/JavaScript parity passes on real observation samples.
+- [ ] Shadow-mode gameplay metrics and determinism snapshots match the normal baseline.
+- [ ] Candidate mode never overrides braking, defense, committed pass, or an unsafe corridor.
+- [ ] Paired held-out-seed evaluation shows a measurable benefit without safety regression.
+- [ ] Research report documents limitations, including Cup-only coverage.
+
+## Decision after Stage 6
+- If the corridor head does not improve measurable behavior, retain the deterministic planner and stop model integration work.
+- If it improves safely, proceed to browser feasibility and shadow-only runtime evaluation.
+- No player-facing integration or deployment is authorized by this stage. Any future integration requires a separate safety review and live player testing.
