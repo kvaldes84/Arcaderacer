@@ -11,12 +11,13 @@ const flattenObservation = observation => [
   ...observation.obstacleFeatures.flat()
 ];
 
-function chooseComparableSafeCandidate(diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss) {
+function chooseComparableSafeCandidate(diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss, maxOffsetDelta) {
   const baselineCost = diagnostics.selectedCost;
   const baselineTtc = diagnostics.selectedMinTtc;
   const candidates = diagnostics.safeCandidates.filter(candidate =>
     candidate.cost <= baselineCost + maxCostDelta &&
-    candidate.minTtc + maxTtcLoss >= baselineTtc
+    candidate.minTtc + maxTtcLoss >= baselineTtc &&
+    Math.abs(candidate.targetOffset - diagnostics.selectedTargetOffset) <= maxOffsetDelta
   );
   if (!candidates.length) return null;
   return candidates.reduce((best, candidate) =>
@@ -36,8 +37,9 @@ export function runNpcNeuralScenario({
   seconds = DEFAULT_SECONDS,
   difficulty = 'NORMAL',
   mode = 'shadow',
-  maxCostDelta = 1,
-  maxTtcLoss = 0.1
+  maxCostDelta = 0.05,
+  maxTtcLoss = 0,
+  maxOffsetDelta = 0.5
 } = {}) {
   if (!policy) throw new TypeError('a loaded NPC neural policy is required');
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
@@ -87,7 +89,7 @@ export function runNpcNeuralScenario({
         neural.eligibleDecisions++;
         const modelTargetOffset = prediction.preferredOffsetFraction * result.usableHalfWidth;
         const selected = chooseComparableSafeCandidate(
-          diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss
+          diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss, maxOffsetDelta
         );
         if (!selected) {
           neural.skippedNoSafeAlternative++;
@@ -176,10 +178,10 @@ export function runNpcNeuralScenario({
   return result;
 }
 
-export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 404], seconds = 30, difficulty = 'NORMAL' } = {}) {
+export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 404], seconds = 30, difficulty = 'NORMAL', maxCostDelta = 0.05, maxTtcLoss = 0, maxOffsetDelta = 0.5 } = {}) {
   const pairs = seeds.map(seed => {
     const baseline = runNpcHeadlessScenario({ seed, seconds, difficulty });
-    const candidate = runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'candidate' });
+    const candidate = runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'candidate', maxCostDelta, maxTtcLoss, maxOffsetDelta });
     return {
       seed,
       baseline: baseline.metrics,
@@ -198,7 +200,7 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
   });
   const mean = key => pairs.reduce((sum, pair) => sum + pair.delta[key], 0) / Math.max(1, pairs.length);
   return {
-    difficulty, secondsPerRun: seconds, seeds,
+    difficulty, secondsPerRun: seconds, seeds, maxCostDelta, maxTtcLoss, maxOffsetDelta,
     pairs,
     meanDelta: {
       brakeSampleRate: Number(mean('brakeSampleRate').toFixed(6)),
