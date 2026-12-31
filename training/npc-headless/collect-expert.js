@@ -5,7 +5,7 @@ import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
 
-export const NPC_EXPERT_DATASET_VERSION = 4;
+export const NPC_EXPERT_DATASET_VERSION = 5;
 export const NPC_SCENARIO_FAMILIES = Object.freeze([
   'baseline', 'player-feint', 'traffic-lane-change', 'dense-traffic'
 ]);
@@ -121,8 +121,9 @@ export function collectNpcExpertEpisode({
     if (racer.isPlayer || !racer.driver?.planner) continue;
     const planner = racer.driver.planner;
     const originalPlan = planner.plan.bind(planner);
+    const historyByActorId = new Map();
     planner.plan = state => {
-      const observation = createNpcObservation(state);
+      const observation = createNpcObservation({ ...state, historyByActorId });
       const result = originalPlan(state);
       const action = createNpcExpertAction(result, result.usableHalfWidth);
       const rawTargetOffsetFraction = result.targetOffset / result.usableHalfWidth;
