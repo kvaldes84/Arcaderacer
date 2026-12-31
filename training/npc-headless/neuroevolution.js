@@ -313,7 +313,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         cloneCandidateOffsetsApplied: clone.runs.reduce((sum, run) => sum + run.neural.candidateOffsetsApplied, 0)
       },
       lineageChecks: {
-        seedPolicyWasEvaluated: true,
+        seedPolicyWasEvaluated: history[0].lineage.some(item => item.origin === 'unchanged-clone'),
         generationCount: history.length,
         populationEvaluations: history.reduce((sum, item) => sum + item.evaluatedIndividuals, 0),
         simulationRuns: history.reduce((sum, item) => sum + item.evaluatedSimulationRuns, 0),
@@ -339,7 +339,7 @@ function main() {
       seedModelWeightSha256: result.report.seedModelWeightSha256,
       evolvedWeightSha256: result.report.trainingBest.weightSha256,
       fitnessVersion: FITNESS_VERSION,
-      validationFitnessDelta: result.report.heldOutValidation.fitnessDelta
+      validationFitnessDeltaVsClone: result.report.heldOutValidation.fitnessDeltaVsClone
     }
   };
   const checkpointPath = path.join(outputDir, 'npc-tactical-policy-neuroevolved.json');
