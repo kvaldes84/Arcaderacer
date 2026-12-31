@@ -37,9 +37,10 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
   assert.deepEqual(second, first, scenarioFamily + ' collection must be deterministic');
 
   for (const sample of first.samples) {
-    assert.equal(sample.datasetVersion, 3);
+    assert.equal(sample.datasetVersion, 4);
     assert.equal(sample.observationSchemaVersion, 3);
     assert.equal(sample.inputFeatureCount, NPC_TRAFFIC_INTENT_INPUT_FEATURES);
+    for (const horizon of ['0.5', '1.0', '1.5']) assert.ok(Number.isFinite(sample.baselinePrediction[horizon]));
     assert.ok(NPC_TRAFFIC_INTENT_CLASSES.includes(sample.labels.intent));
     assert.equal(sample.labels.intentSchemaVersion, 3);
     assert.equal(sample.observation.egoFeatures.length, 22);
