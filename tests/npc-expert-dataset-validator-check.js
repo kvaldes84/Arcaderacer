@@ -14,10 +14,6 @@ assert.deepEqual(Object.fromEntries(Object.entries(NPC_DATASET_SPLITS).flatMap((
   '101': 'train', '202': 'train', '303': 'train', '606': 'train',
   '505': 'validation', '808': 'validation', '404': 'test', '707': 'test'
 });
-assert.deepEqual(Object.fromEntries(Object.entries(NPC_DATASET_SPLITS).flatMap(([split, seeds]) => seeds.map(seed => [String(seed), split]))), {
-  '101': 'train', '202': 'train', '303': 'train', '606': 'train',
-  '505': 'validation', '808': 'validation', '404': 'test', '707': 'test'
-});
 assert.deepEqual(NPC_DATASET_SPLITS, {
   train: [101, 202, 303, 606],
   validation: [505, 808],
