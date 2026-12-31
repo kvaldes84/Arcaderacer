@@ -9,6 +9,7 @@ import {
   createTrafficIntentObservation,
   NPC_TRAFFIC_INTENT_DATASET_VERSION,
   NPC_TRAFFIC_INTENT_HORIZONS,
+  NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
   NPC_TRAFFIC_INTENT_INPUT_FEATURES,
   NPC_TRAFFIC_INTENT_SCHEMA_VERSION
 } from './observation.js';
@@ -179,6 +180,7 @@ export function collectTrafficIntentEpisode({
     fixedStepSeconds: dt,
     sampleEverySteps,
     horizonSeconds: [...NPC_TRAFFIC_INTENT_HORIZONS],
+    directionThreshold: NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
     inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
     sampleCount,
     resetExcludedCount,
@@ -270,6 +272,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
     datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
     observationSchemaVersion: NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
     inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
+    directionThreshold: NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
     episodeCount: summaries.length,
     totalSamples,
     intentCounts: summaries.reduce((totals, item) => {
