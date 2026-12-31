@@ -30,6 +30,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: npc-expert-baseline-v4
-          path: artifacts/npc-expert-baseline-v4.*
+          path: |
+            artifacts/npc-expert-baseline-v4.jsonl
+            artifacts/npc-expert-baseline-v4-summary.json
           if-no-files-found: error
           retention-days: 14
