@@ -61,8 +61,8 @@ jobs:
             --generations=10 \
             --population=50 \
             --seconds=20 \
-            --seeds=5001,5002,5003 \
-            --validation-seeds=6001,6002,6003,6004,6005,6006,6007,6008 \
+            --seeds=7001,7002,7003,7004 \
+            --validation-seeds=7101,7102,7103,7104,7105,7106,7107,7108,7109,7110 \
             --environments=0,1,2,3 \
             --scenarios=baseline,traffic-lane-change,dense-traffic \
             --difficulties=NORMAL \
@@ -72,11 +72,11 @@ jobs:
             --mutation-sigma-end=0.003 \
             --mutation-rate=0.05 \
             --elite-count=2 \
-            --seed=864209
-      - name: Publish research checkpoint and complete training evidence
+            --seed=864210
+      - name: Publish independent repeat research checkpoint and evidence
         uses: actions/upload-artifact@v4
         with:
-          name: npc-neuroevolution-seeded-results
+          name: npc-neuroevolution-repeat-864210-results
           path: artifacts/npc-neuroevolution/
           if-no-files-found: error
           retention-days: 90
