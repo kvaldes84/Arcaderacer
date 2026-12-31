@@ -16,6 +16,7 @@
     "test:browser": "node tests/browser-smoke.js",
     "test:world": "node tests/world-generation-check.js && node tests/world-plan-check.js",
     "test:npc-headless": "node tests/npc-training-headless-check.js",
+    "test:npc-neural-shadow": "node tests/npc-neural-shadow-check.js",
     "benchmark:npc-headless": "node training/npc-headless/benchmark.js",
     "test:npc-scenarios": "node tests/npc-training-scenarios-check.js",
     "test:npc-observation": "node tests/npc-observation-contract-check.js",
