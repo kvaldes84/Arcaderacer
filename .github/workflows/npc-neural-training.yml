@@ -53,7 +53,7 @@ jobs:
         run: python -m py_compile training/npc-neural/train.py tests/test_npc_neural_training.py
       - name: Run neural training contract tests
         run: python -m unittest discover -s tests -p 'test_npc_neural_training.py'
-      - name: Train and evaluate offline tactical policy
+      - name: Train and evaluate grouped offline tactical policy
         run: python training/npc-neural/train.py --dataset artifacts/npc-expert-baseline-v4.jsonl --summary artifacts/npc-expert-baseline-v4-summary.json --output artifacts/npc-neural-v1 --epochs 30 --batch-size 1024 --patience 5 --threads 4
       - name: Upload offline model and evaluation report
         uses: actions/upload-artifact@v4
