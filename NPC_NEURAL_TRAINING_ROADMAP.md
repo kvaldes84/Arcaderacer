@@ -29,7 +29,7 @@ Determine whether a learned tactical policy can improve NPC driving over the det
 ## Active research
 
 ### Stage 7 — Clone-seeded neuroevolution
-**Prototype implemented; real training run and audit pending.**
+**Closed-loop prototype verified; first candidate rejected on held-out results. Expanded all-five-environment and lane-change-scenario training is in progress.**
 
 The existing validated v1 driving clone is the generation-zero starting point. The evolutionary loop must be closed and evidence-backed:
 
@@ -53,7 +53,7 @@ The research workflow downloads the previously validated Stage 6 clone artifact.
 - Held-out paired results are reported against the unchanged clone and deterministic planner.
 - Any safety regression, unstable seed sensitivity, or lack of meaningful held-out benefit rejects the evolved candidate.
 
-The first prototype is not a production controller and cannot authorize production integration. A positive training score alone is not acceptance.
+The first single-environment run completed 192 real simulation runs and verified checkpoint reload/replay, but the evolved candidate scored below the deterministic planner on held-out seeds and regressed collision/off-road metrics. It was rejected. The next run expands coverage to all five environments and controlled traffic lane changes with a worst-case-weighted fitness function. The prototype is not a production controller and cannot authorize production integration. A positive training score alone is not acceptance.
 
 ### Stage 8 — Learn traffic intent, not planner imitation
 See NPC_NEURAL_TRAINING_STAGE_8.md. A separate research track predicts nearby traffic's future lateral intent from current and recent motion signals. Generate labels from observed future actor trajectories in deterministic headless scenarios. Split by seed and scenario to prevent leakage. Evaluate by horizon and scenario, especially abrupt lane changes, side-by-side traffic, and player feints. Keep this track separate from tactical driving-policy evolution until each is independently evaluated.
