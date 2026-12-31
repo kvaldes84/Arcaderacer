@@ -51,6 +51,10 @@ Collect across multiple seeds, all five environments, all three difficulties, an
 
 Split strictly by seed before training. No seed or episode may appear in more than one split. Report class balance, displacement distributions, reset exclusions, horizon availability, and scenario coverage. Do not freeze the dataset until all classes and scenarios have adequate representation.
 
+The revised v3 exploratory collection produced 5,016 samples. The class distribution is 4,772 `stay`, 136 `left`, and 108 `right` (4.9% lane movement overall). Left/right counts are close, but `stay` remains dominant. This confirms that the controlled four-vehicle lane-change scenario produces both directions, but it is not enough to freeze a training dataset.
+
+The planned full collection uses twelve seed groups, all five environments, all three difficulties, all four scenario families, 15 seconds per episode, and a 0.3-second sample interval. That yields broad traffic coverage while keeping collection size manageable. The dataset will be split by seed (8 train / 2 validation / 2 test) before training. We will inspect per-scenario and per-split class counts before deciding whether additional lane-change episodes are needed.
+
 ## Model and evaluation
 
 Start with a compact CPU-friendly multi-task model:
