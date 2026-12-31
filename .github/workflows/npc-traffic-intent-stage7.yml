@@ -8,6 +8,9 @@ on:
       - 'training/npc-headless/scenario-runtime.js'
       - 'tests/npc-traffic-intent-collection-check.js'
       - 'tests/npc-traffic-intent-split-check.js'
+      - 'tests/npc-trajectory-predictor-check.js'
+      - 'src/ai/NpcPlanner.js'
+      - 'src/ai/NpcTrajectoryPredictor.js'
       - 'package.json'
   workflow_dispatch:
 
@@ -25,8 +28,18 @@ jobs:
           node-version: 22
       - name: Install JavaScript dependencies
         run: npm install
+      - name: Check JavaScript syntax
+        run: find src tests training -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Run full game and research regression suite
         run: npm test
+      - name: Install Playwright dependency
+        run: npm install --no-save playwright
+      - name: Install Playwright headless Chromium shell
+        run: npx playwright install --with-deps --only-shell
+        env:
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: 120000
+      - name: Run real-browser Cup smoke test
+        run: npm run test:browser
       - name: Collect full traffic intent dataset
         run: >-
           node training/npc-intent/collect.js
