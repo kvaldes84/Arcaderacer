@@ -38,6 +38,9 @@ export async function validateTrafficIntentDataset(inputPath) {
     intentByDifficulty: {},
     intentByEnvironment: {}
   };
+  const baselineErrorStats = Object.fromEntries(NPC_TRAFFIC_INTENT_HORIZONS.map(value => [value.toFixed(1), { count: 0, sum: 0 }]));
+  const velocityErrorStats = Object.fromEntries(NPC_TRAFFIC_INTENT_HORIZONS.map(value => [value.toFixed(1), { count: 0, sum: 0 }]));
+  let baselineIntentCorrect = 0;
   const deltaStats = Object.fromEntries(NPC_TRAFFIC_INTENT_HORIZONS.map(value => [
     value.toFixed(1), { count: 0, sum: 0, max: 0, histogram: new Array(221).fill(0) }
   ]));
@@ -91,6 +94,17 @@ export async function validateTrafficIntentDataset(inputPath) {
           !Number.isFinite(item.deltaLateralFraction)) {
         throw new Error('Invalid future-motion label at line ' + lineNumber + ' horizon ' + key);
       }
+      const baselineDelta = record.baselinePrediction?.[key];
+      if (!Number.isFinite(baselineDelta)) {
+        throw new Error('Invalid deterministic baseline prediction at line ' + lineNumber + ' horizon ' + key);
+      }
+      const baselineError = baselineErrorStats[key];
+      baselineError.count++;
+      baselineError.sum += Math.abs(baselineDelta - item.deltaLateral);
+      const velocityDelta = record.observation.egoFeatures[2] * CONFIG.CAR.MAX_LATERAL_SPEED * horizon;
+      const velocityError = velocityErrorStats[key];
+      velocityError.count++;
+      velocityError.sum += Math.abs(velocityDelta - item.deltaLateral);
       const absolute = Math.abs(item.deltaLateral);
       const stats = deltaStats[key];
       stats.count++;
@@ -104,6 +118,10 @@ export async function validateTrafficIntentDataset(inputPath) {
     if (labels.intent !== expectedIntent) {
       throw new Error('Intent class disagrees with 1.0-second displacement at line ' + lineNumber);
     }
+    const baselinePrimary = record.baselinePrediction['1.0'];
+    const baselineIntent = Math.abs(baselinePrimary) < NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD
+      ? 'stay' : baselinePrimary < 0 ? 'left' : 'right';
+    if (baselineIntent === labels.intent) baselineIntentCorrect++;
 
     counts.intent[labels.intent]++;
     counts.scenario[episode.scenarioFamily] = (counts.scenario[episode.scenarioFamily] || 0) + 1;
@@ -159,6 +177,9 @@ export async function validateTrafficIntentDataset(inputPath) {
       value, Number((counts.intent[value] / sampleCount).toFixed(6))
     ])),
     movingIntentFraction: Number(((counts.intent.left + counts.intent.right) / sampleCount).toFixed(6)),
+    baselineIntentAccuracy: Number((baselineIntentCorrect / sampleCount).toFixed(6)),
+    baselinePredictionMae: Object.fromEntries(Object.entries(baselineErrorStats).map(([key, stats]) => [key, Number((stats.sum / stats.count).toFixed(5))])),
+    velocityExtrapolationMae: Object.fromEntries(Object.entries(velocityErrorStats).map(([key, stats]) => [key, Number((stats.sum / stats.count).toFixed(5))])),
     absoluteLateralDisplacement: Object.fromEntries(
       Object.entries(deltaStats).map(([key, stats]) => [key, distribution(stats)])
     )
