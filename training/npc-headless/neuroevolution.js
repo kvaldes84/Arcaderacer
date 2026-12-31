@@ -29,6 +29,8 @@ function parseArgs(argv) {
     mutationSigma: Number(values['mutation-sigma'] ?? 0.012),
     mutationSigmaEnd: Number(values['mutation-sigma-end'] ?? 0.003),
     mutationRate: Number(values['mutation-rate'] ?? 0.05),
+    riskWeight: Number(values['risk-weight'] ?? 0.5),
+    riskQuantile: Number(values['risk-quantile'] ?? 0.2),
     eliteCount: Number(values['elite-count'] ?? 2),
     maxCostDelta: Number(values['max-cost-delta'] ?? 0.05),
     maxTtcLoss: Number(values['max-ttc-loss'] ?? 0),
@@ -49,6 +51,8 @@ function parseArgs(argv) {
   if (!Number.isFinite(options.mutationSigma) || options.mutationSigma <= 0 || options.mutationSigma > 0.25) throw new RangeError('mutation-sigma must be >0 and <=0.25');
   if (!Number.isFinite(options.mutationSigmaEnd) || options.mutationSigmaEnd <= 0 || options.mutationSigmaEnd > options.mutationSigma) throw new RangeError('mutation-sigma-end must be >0 and <= mutation-sigma');
   if (!Number.isFinite(options.mutationRate) || options.mutationRate <= 0 || options.mutationRate > 1) throw new RangeError('mutation-rate must be >0 and <=1');
+  if (!Number.isFinite(options.riskWeight) || options.riskWeight < 0 || options.riskWeight > 1) throw new RangeError('risk-weight must be 0..1');
+  if (!Number.isFinite(options.riskQuantile) || options.riskQuantile <= 0 || options.riskQuantile > 1) throw new RangeError('risk-quantile must be >0 and <=1');
   if (!Number.isInteger(options.eliteCount) || options.eliteCount < 1 || options.eliteCount >= options.population) throw new RangeError('elite-count must be >=1 and < population');
   for (const [name, seeds] of [['training', options.trainSeeds], ['validation', options.validationSeeds]]) {
     if (!seeds.length || seeds.some(seed => !Number.isInteger(seed) || seed < 0) || new Set(seeds).size !== seeds.length) {
@@ -272,15 +276,34 @@ function summarizeFitnessComponents(runs) {
   }));
 }
 
+export function computeRiskAdjustedFitness(evaluation, riskWeight = 0.5, riskQuantile = 0.2) {
+  if (!Number.isFinite(riskWeight) || riskWeight < 0 || riskWeight > 1 ||
+      !Number.isFinite(riskQuantile) || riskQuantile <= 0 || riskQuantile > 1) {
+    throw new RangeError('risk weight must be 0..1 and risk quantile must be >0..1');
+  }
+  const scores = (evaluation.runs ?? []).map(run => run.fitness).filter(Number.isFinite).sort((a, b) => a - b);
+  const meanFitness = Number.isFinite(evaluation.meanFitness) ? evaluation.meanFitness : evaluation.fitness;
+  if (!scores.length) return { selectionFitness: meanFitness, lowerTailMean: meanFitness };
+  const tailCount = Math.max(1, Math.ceil(scores.length * riskQuantile));
+  const lowerTailMean = scores.slice(0, tailCount).reduce((sum, value) => sum + value, 0) / tailCount;
+  return {
+    selectionFitness: Number((meanFitness - riskWeight * Math.max(0, meanFitness - lowerTailMean)).toFixed(6)),
+    lowerTailMean: Number(lowerTailMean.toFixed(6))
+  };
+}
+
 function rankPopulation(population) {
-  return [...population].sort((a, b) => b.evaluation.fitness - a.evaluation.fitness || a.id - b.id);
+  return [...population].sort((a, b) =>
+    (b.evaluation.selectionFitness ?? b.evaluation.fitness) -
+    (a.evaluation.selectionFitness ?? a.evaluation.fitness) || a.id - b.id);
 }
 
 function tournament(ranked, random) {
   const limit = Math.max(2, Math.ceil(ranked.length / 2));
   const first = ranked[Math.floor(random() * limit)];
   const second = ranked[Math.floor(random() * limit)];
-  return first.evaluation.fitness >= second.evaluation.fitness ? first : second;
+  return (first.evaluation.selectionFitness ?? first.evaluation.fitness) >=
+    (second.evaluation.selectionFitness ?? second.evaluation.fitness) ? first : second;
 }
 
 function evaluatePlannerBaseline(seeds, options) {
@@ -357,10 +380,13 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     for (const individual of current) {
       individual.evaluation = evaluate(individual.payload, options.trainSeeds, options);
       if (!Number.isFinite(individual.evaluation.fitness)) throw new Error('non-finite measured fitness for individual ' + individual.id);
+      const risk = computeRiskAdjustedFitness(individual.evaluation, options.riskWeight, options.riskQuantile);
+      individual.evaluation.selectionFitness = risk.selectionFitness;
+      individual.evaluation.lowerTailMean = risk.lowerTailMean;
     }
     const ranked = rankPopulation(current);
     const best = ranked[0];
-    if (!globalBest || best.evaluation.fitness > globalBest.evaluation.fitness) {
+    if (!globalBest || best.evaluation.selectionFitness > globalBest.evaluation.selectionFitness) {
       globalBest = { ...best, payload: clonePayload(best.payload) };
     }
     const generationScores = ranked.map(item => item.evaluation.fitness).sort((a, b) => a - b);
@@ -371,6 +397,8 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       generation,
       evaluatedIndividuals: current.length,
       bestFitness: best.evaluation.fitness,
+      bestSelectionFitness: best.evaluation.selectionFitness,
+      bestLowerTailMean: best.evaluation.lowerTailMean,
       meanFitness: Number(generationMean.toFixed(6)),
       fitnessStandardDeviation: Number(generationStdDev.toFixed(6)),
       medianFitness: Number(generationPercentile(0.5).toFixed(6)),
@@ -386,6 +414,10 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       bestMutation: best.mutation,
       mutationSigma: options.generations > 1 ? Number((options.mutationSigma * Math.pow(options.mutationSigmaEnd / options.mutationSigma, generation / (options.generations - 1))).toFixed(6)) : options.mutationSigma,
       mutationRate: options.mutationRate,
+      riskWeight: options.riskWeight,
+      riskQuantile: options.riskQuantile,
+      riskWeight: options.riskWeight,
+      riskQuantile: options.riskQuantile,
       offspringMutationSigma: options.generations > 1 ? Number((options.mutationSigma * Math.pow(options.mutationSigmaEnd / options.mutationSigma, generation / (options.generations - 1))).toFixed(6)) : options.mutationSigma,
       lineage: current.map(item => ({
         id: item.id, parentId: item.parentId, origin: item.origin,
@@ -533,7 +565,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     report: {
       schemaVersion: 1,
       fitnessVersion: FITNESS_VERSION,
-      algorithm: 'planner-anchored residual neuroevolution with elitism and tournament selection',
+      algorithm: 'planner-anchored residual neuroevolution with lower-tail risk-adjusted elitism and tournament selection',
       seedModelId: seedPayload.modelId,
       seedModelWeightSha256: seedHash,
       plannerAnchorWeightSha256: plannerAnchorHash,
@@ -547,7 +579,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       mutationSigmaEnd: options.mutationSigmaEnd,
       mutationRate: options.mutationRate,
       eliteCount: options.eliteCount,
-      selection: 'two-way tournament among top 50% of current population; fixed elite copies; global best checkpoint retained',
+      selection: 'two-way tournament among top 50% ranked by mean fitness penalized by lower-tail CVaR; fixed planner anchor and elite copies; global best risk-adjusted checkpoint retained',
       environmentIndices: options.environmentIndices,
       scenarioFamilies: options.scenarioFamilies,
       validationEnvironmentIndices: options.validationEnvironmentIndices,
@@ -556,6 +588,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       frozenTensors: ['backbone.0.weight', 'backbone.0.bias', 'backbone.1.weight', 'backbone.1.bias', 'backbone.4.weight', 'backbone.4.bias', 'backbone.5.weight', 'backbone.5.bias', 'maneuver_head.weight', 'maneuver_head.bias'],
       evolvableTensors: ['offset_head.0.weight', 'offset_head.0.bias'],
       evolutionTarget: '65-parameter residual output head only; planner-clone backbone is frozen and zero residual is an exact planner no-op',
+      selectionObjective: 'mean case fitness minus riskWeight times the gap between mean and mean fitness in the worst riskQuantile fraction of training cases; raw mean fitness remains separately reported and is used for final held-out comparisons.',
       fitnessDefinition: 'fitness v2 per case: 100*meanDistanceKmPerSpawnedNpc + 20*activeNpcRatio - 100*trafficCollisions - 20*barrierImpacts - 8*trafficVehicleContacts - 250*offroadSampleRate - 10*brakeSampleRate - 25*stoppedSampleRate - 25*nearEdgeSampleRate - 25*spinSampleRate; individual fitness is the arithmetic mean across identical training cases. Weights are provisional design tradeoffs, not statistically calibrated.',
       fitnessComponentsReportedSeparately: ['mean per-NPC distance (progress proxy)', 'active NPC ratio', 'traffic collisions', 'traffic vehicle contacts', 'barrier impacts', 'offroad rate', 'brake rate', 'stopped rate', 'near-edge rate', 'spin rate'],
       fitnessLimitations: 'Headless scenarios do not model full race placement or lap time; per-NPC distance is a throughput proxy. The score includes near-edge and sustained-spin penalties, but does not yet measure sustained lateral oscillation directly.',
@@ -566,6 +599,8 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
         parentId: globalBest.parentId,
         origin: globalBest.origin,
         fitness: globalBest.evaluation.fitness,
+      selectionFitness: globalBest.evaluation.selectionFitness,
+      lowerTailMean: globalBest.evaluation.lowerTailMean,
         meanFitness: globalBest.evaluation.meanFitness ?? globalBest.evaluation.fitness,
         worstCaseFitness: globalBest.evaluation.worstCaseFitness ?? globalBest.evaluation.fitness,
         weightSha256: payloadHash(globalBest.payload),
