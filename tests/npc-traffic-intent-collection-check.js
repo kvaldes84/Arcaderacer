@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   collectTrafficIntentEpisode,
   parseTrafficIntentCollectionArgs
 } from '../training/npc-intent/collect.js';
+import { validateTrafficIntentDataset } from '../training/npc-intent/validate.js';
 import {
   createTrafficIntentLabels,
   flattenTrafficIntentObservation,
@@ -59,6 +63,19 @@ for (const scenarioFamily of NPC_SCENARIO_FAMILIES) {
 assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 0.64, '1.5': -0.4 }).intent, 'stay');
 assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': -0.65, '1.5': -2 }).intent, 'left');
 assert.equal(createTrafficIntentLabels(0, { '0.5': 0.2, '1.0': 0.65, '1.5': 2 }).intent, 'right');
+
+const validationDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-intent-validation-'));
+const validationPath = path.join(validationDirectory, 'sample.jsonl');
+const validationSample = collect('traffic-lane-change').samples[0];
+fs.writeFileSync(validationPath, JSON.stringify(validationSample) + '\n');
+const validation = await validateTrafficIntentDataset(validationPath);
+assert.equal(validation.valid, true);
+assert.equal(validation.sampleCount, 1);
+assert.equal(validation.datasetVersion, 4);
+assert.equal(validation.baselinePredictorVersion, NPC_TRAFFIC_INTENT_BASELINE_PREDICTOR_VERSION);
+assert.ok(Number.isFinite(validation.baselinePredictionMae['1.0']));
+assert.ok(Number.isFinite(validation.velocityExtrapolationMae['1.0']));
+fs.rmSync(validationDirectory, { recursive: true, force: true });
 
 const parsed = parseTrafficIntentCollectionArgs([
   '--seeds=7,8', '--seconds=12', '--difficulties=EASY,HARD',
