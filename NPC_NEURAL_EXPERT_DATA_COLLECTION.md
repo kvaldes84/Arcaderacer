@@ -18,10 +18,10 @@ Every episode is also parameterized by seed, difficulty, and one of the five con
 
 ## Record structure
 Each JSONL record contains:
-- Dataset v3, observation v1, and action v2 schema versions.
+- Dataset v4, observation v1, and action v2 schema versions.
 - Episode metadata: seed, difficulty, environment, scenario family, simulation time, and decision ordinal.
 - The v1 observation feature arrays.
-- The separate expert maneuver and preferred corridor-center label, with a diagnostic flag for bounded fallback targets.
+- The separate expert maneuver and preferred corridor-center label, with a diagnostic flag for bounded fallback targets. A separate `expertDiagnostics` object records the raw pre-clamp planner target fraction; this is never included in model inputs.
 
 No entity IDs, names, vehicle models, or cosmetic properties enter the model observation. Episode metadata is used for reproducibility and grouped train/validation/test splitting.
 
@@ -41,7 +41,7 @@ The dedicated `.github/workflows/npc-expert-data.yml` workflow runs a multi-seed
 - Split by episode seed and scenario family, never by randomly splitting adjacent frames.
 - Keep a held-out test set untouched until model selection is complete.
 
-## First measured baseline (dataset v3)
+## Preliminary measured baseline (dataset v3)
 
 A 100-episode collection completed successfully in GitHub Actions: 5 seeds × 5 environments × 4 scenario families, 15 simulated seconds per episode, NORMAL difficulty only. It produced 68,244 expert decisions.
 
