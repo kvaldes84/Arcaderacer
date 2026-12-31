@@ -556,7 +556,9 @@ export class NpcPlanner {
           .filter(candidate => candidate.safe)
           .map(({ targetOffset, cost, minTtc }) => ({ targetOffset, cost, minTtc })),
         safetyTtcThreshold: effectiveMinTtc,
-        selectedTargetOffset: chosen.targetOffset
+        selectedTargetOffset: chosen.targetOffset,
+        selectedCost: chosen.cost,
+        selectedMinTtc: chosen.minTtc
       };
     }
     return result;
