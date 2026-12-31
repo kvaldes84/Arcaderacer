@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { runNeuroevolution } from '../training/npc-headless/neuroevolution.js';
+
+const zeros = count => Array(count).fill(0);
+const matrix = (rows, columns) => Array.from({ length: rows }, () => zeros(columns));
+
+function makeSeedPolicy() {
+  return {
+    formatVersion: 1,
+    modelId: 'npc-tactical-policy-v1',
+    architecture: { inputFeatures: 186, layerNormEpsilon: 1e-5 },
+    metadata: { observationSchemaVersion: 1, inputFeatureCount: 186 },
+    observationSchema: { observationSchemaVersion: 1, inputFeatureCount: 186 },
+    weights: {
+      'backbone.0.weight': matrix(128, 186),
+      'backbone.0.bias': zeros(128),
+      'backbone.1.weight': zeros(128),
+      'backbone.1.bias': zeros(128),
+      'backbone.4.weight': matrix(64, 128),
+      'backbone.4.bias': zeros(64),
+      'backbone.5.weight': zeros(64),
+      'backbone.5.bias': zeros(64),
+      'maneuver_head.weight': matrix(4, 64),
+      'maneuver_head.bias': zeros(4),
+      'offset_head.0.weight': matrix(1, 64),
+      'offset_head.0.bias': zeros(1)
+    }
+  };
+}
+
+const options = {
+  seed: 12345,
+  generations: 3,
+  population: 4,
+  seconds: 1,
+  mutationSigma: 0.02,
+  trainSeeds: [11, 22],
+  validationSeeds: [33, 44],
+  maxCostDelta: 0.05,
+  maxTtcLoss: 0,
+  maxOffsetDelta: 0.5
+};
+let evaluationCalls = 0;
+const evaluate = (payload, seeds) => {
+  evaluationCalls++;
+  const fitness = payload.weights['offset_head.0.bias'][0] * 100;
+  return {
+    fitness,
+    runs: seeds.map(seed => ({
+      seed, fitness, activeNpcCount: 4, metrics: {},
+      neural: { decisions: 5, candidateOffsetsApplied: 2 }
+    }))
+  };
+};
+
+const seed = makeSeedPolicy();
+const first = runNeuroevolution({ seedPayload: seed, options, evaluate });
+assert.equal(evaluationCalls, options.generations * options.population + 2,
+  'every population member and both held-out comparisons must be evaluated');
+assert.equal(first.report.trainingHistory.length, options.generations);
+assert.ok(first.report.trainingHistory.every(generation => generation.evaluatedIndividuals === options.population));
+assert.ok(first.report.trainingHistory.every(generation => generation.mutatedIndividuals > 0));
+assert.ok(first.report.trainingHistory.every(generation => generation.uniqueWeightHashes > 1));
+assert.equal(first.report.lineageChecks.seedPolicyWasEvaluated, true);
+assert.equal(first.report.lineageChecks.populationEvaluations, options.generations * options.population);
+assert.ok(first.report.lineageChecks.simulationRuns > 0);
+assert.ok(first.report.lineageChecks.finalBestDiffersFromClone);
+assert.ok(first.bestPayload.weights['offset_head.0.bias'][0] !== 0,
+  'selected offspring must contain evolved weights');
+
+evaluationCalls = 0;
+const second = runNeuroevolution({ seedPayload: seed, options, evaluate });
+assert.equal(JSON.stringify(first.report), JSON.stringify(second.report),
+  'same seed and fitness observations must reproduce the complete evolution report');
+assert.equal(JSON.stringify(first.bestPayload), JSON.stringify(second.bestPayload),
+  'same seed must reproduce the evolved checkpoint');
+
+assert.throws(() => runNeuroevolution({
+  seedPayload: { ...seed, modelId: 'unrelated-model' }, options, evaluate
+}), /validated v1 driving clone/);
+
+process.stdout.write('Clone-seeded neuroevolution selection, mutation, lineage, held-out evaluation, and determinism checks passed.\n');
