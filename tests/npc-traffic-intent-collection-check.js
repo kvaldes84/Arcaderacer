@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   collectTrafficIntentEpisode,
+  createTrafficBaselinePredictions,
   parseTrafficIntentCollectionArgs
 } from '../training/npc-intent/collect.js';
 import { validateTrafficIntentDataset } from '../training/npc-intent/validate.js';
@@ -15,6 +16,28 @@ import {
   NPC_TRAFFIC_INTENT_INPUT_FEATURES
 } from '../training/npc-intent/observation.js';
 import { NPC_SCENARIO_FAMILIES } from '../training/npc-headless/scenario-runtime.js';
+import { createRacerLateralProjector } from '../src/ai/NpcTrajectoryPredictor.js';
+
+const baselineActor = {
+  lateral: -2.5,
+  halfWidth: 1.25,
+  vehicleWidth: 2.5,
+  physics: { speed: 44, steer: 0.18, lateralVelocity: 0.42, spin: 0.08 },
+  driver: { targetOffset: 2.5, profile: { reactionGain: 0.23 } },
+  aiProfile: { reactionGain: 0.23 }
+};
+const baselinePredictions = createTrafficBaselinePredictions(baselineActor);
+for (const horizon of [0.5, 1.0, 1.5]) {
+  const projector = createRacerLateralProjector({
+    ...baselineActor,
+    planningTargetOffset: baselineActor.driver.targetOffset,
+    planningReactionGain: baselineActor.aiProfile.reactionGain
+  });
+  const key = horizon.toFixed(1);
+  assert.ok(Math.abs(baselinePredictions[key] -
+    (projector(horizon) - baselineActor.lateral)) < 1e-10,
+  'each horizon must start from the same t=0 state and projector step grid');
+}
 
 function collect(scenarioFamily) {
   const samples = [];
