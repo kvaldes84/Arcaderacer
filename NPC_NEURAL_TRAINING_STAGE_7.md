@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 7: Clone-Seeded Neuroevolution
 
-**Status:** Closed-loop neuroevolution is verified, but the first all-environment candidate was rejected. A materially larger and corrected experiment is configured and awaiting its full validation run. Research-only; no production merge, deployment, or player-facing activation is authorized.
+**Status:** The 50-member, 10-generation closed-loop run completed and its evolved candidate failed the held-out acceptance gate. A code audit then found that the clone-relative safety gate omitted near-edge and spin confidence intervals; this was corrected and the full run is being repeated. Research-only; no production merge, deployment, or player-facing activation is authorized.
 
 ## Objective
 
@@ -33,46 +33,46 @@ This run also exposed design weaknesses that are being corrected:
 - Validation used only two seeds per environment/scenario and did not report confidence intervals.
 - The corridor safety layer was active in every candidate run. The model was never evaluated as an unshielded controller, which is intentional for safety; its influence must be measured separately from the shield.
 
-## Corrected next experiment
+## Expanded experiment — completed run and audit
 
-The latest research configuration uses:
-- **Population:** 50.
-- **Generations:** 10.
-- **Training seeds:** 3 (5001–5003).
-- **Validation seeds:** 8 (6001–6008), disjoint from training.
-- **Training environments:** 0–3; environment 4 is held out from evolution.
-- **Training scenarios:** baseline, traffic lane change, and dense traffic.
-- **Validation environments:** all five.
-- **Validation scenarios:** all four, including player-feint, which is excluded from training.
-- **Difficulty and horizon:** NORMAL, 20 simulated seconds per case.
-- **Expected training budget:** 18,000 actual simulation runs (50 × 10 × 3 × 4 × 3), before baseline/validation/reload runs.
-- **Mutation:** 5% per-parameter mutation probability; Gaussian sigma decays from 0.012 to 0.003 across generations.
-- **Selection:** two-way tournament among the top half, two elite copies per generation. The global best remains preserved.
-- **Evolvable parameters:** 32,641 in the shared backbone and corridor output head; maneuver head frozen.
+The expanded workflow run 52909156331 completed successfully before the safety-gate audit. It evaluated 50 individuals over 10 generations, 36 shared training cases per individual, and 18,000 actual training simulations. The run recorded 15,831,719 neural decisions and 510,920 applied candidate corridor offsets. The saved checkpoint reloaded through the production inference loader and reproduced all 160 held-out simulation results exactly.
 
-All candidates in a generation receive the same training seed/environment/scenario/difficulty matrix. The clone, planner, and evolved checkpoint receive identical validation cases.
+Training fitness improved from a generation-zero best of -51.648830 to a final best of -40.311747. This is training-set progress only; it is not evidence of generalization. The final generation population standard deviation was 5.530331, and the global best's worst training case was -548.246270, showing that mean fitness concealed a difficult outlier case.
 
-## Fitness and safety evaluation
+On the first expanded held-out matrix (8 seed clusters × 5 environments × 4 scenarios = 160 cases per controller):
+- Planner mean fitness: -105.934788.
+- Clone mean fitness: -101.731047.
+- Evolved mean fitness: -101.985348.
+- Evolved-minus-planner fitness: +3.949440; paired 95% CI [-9.083374, 17.925744].
+- Evolved-minus-clone fitness: -0.254301; paired 95% CI [-14.073701, 11.121881].
+- Safety regression was observed in 65/160 cases versus the planner and 37/160 versus the clone.
+- The evolved controller applied 5,164 offsets across held-out runs; its application rate was 3.585% of neural decisions.
 
-Fitness v2 uses mean distance per initially spawned NPC, not total distance summed across the field, and normalized active-NPC ratio rather than raw active count. It also penalizes collisions, contacts, barrier impacts, off-road samples, braking, stopped samples, near-edge samples, and sustained spin samples. Worst-case fitness remains reported but no longer contributes 25% of the selection score; candidate selection uses mean case fitness to avoid making the weakest case dominate.
+The candidate did not demonstrate a statistically supported fitness improvement against either baseline. Safety non-inferiority was also not established. Notably, mean stopped-sample rate and off-road rate were higher than both baselines, and several safety confidence intervals crossed the non-regression boundary. **The evolved candidate is rejected.**
 
-The weights are provisional design tradeoffs, not empirically calibrated truths. Reports preserve each component separately for every candidate and generation so alternative collision/progress weightings can be replayed offline. Candidate ranking must be checked for sensitivity to these weights before any result is accepted. Distance is still a throughput proxy, not lap time or race placement. Edge-clearance and spin metrics are included to detect wall-hugging and spinning behavior; they are not substitutes for full player-facing race outcomes.
+### Audit correction
 
-The safety corridor remains mandatory. It modifies the model's preferred offset by allowing it to choose only among candidates already judged safe by the production planner. Training and validation record neural decisions, eligible decisions, safe alternatives, applied offsets, and application rate. Running the network without this safety layer as a live controller is not part of this experiment. Shadow-mode raw preferences can be compared with the planner without applying unsafe actions.
+A source audit found that the acceptance gate compared seven safety metrics against the planner but only five against the clone. The report text claimed all seven were required against both baselines, so the implementation did not fully match its stated acceptance rule. The clone-relative gate now also includes near-edge and spin sample rates, and a regression test asserts that all seven metrics are present. The corrected full 18,000-simulation workflow is being rerun; the earlier report must not be treated as passing the corrected gate.
 
-The final validation gate uses paired percentile bootstrap confidence intervals over seed clusters (5,000 resamples). The gate is applied only after evolution; it does not control parent selection. A candidate must show a positive 95% lower confidence bound for fitness improvement against both planner and clone, and a non-positive 95% upper bound for safety regressions (collisions, contacts, barriers, off-road, stopped, near-edge, and spin rates) against both baselines. If confidence intervals overlap the acceptance boundary, the result is inconclusive, not a pass.
+The planner sweep also redundantly evaluated its default configuration twice. The sweep now reuses the separately measured default baseline when that exact grid entry is reached, and reports explicit simulation counts. The corrected planner workflow is running.
+
+## Current research direction
+
+The next comparison will use one untouched common holdout seed set for four controllers: unchanged deterministic planner, selected planner parameter configuration, supervised clone, and evolved checkpoint. It will cover all five environments and all four scenario families, with 30 independent seed clusters. Three fitness profiles (base, safety-heavy, and progress-weighted) will be applied to the same raw measurements to assess ranking sensitivity without using alternate weights to retrain or select the evolved model.
+
+The planner override implementation must be present and verified before the common comparison is trusted. The neural candidate remains research-only and will not be considered for production unless it demonstrates repeatable improvement and safety non-inferiority on independent validation, then passes live player testing.
 
 ## Remaining validity limits
 
-- `RaceSim`, `Physics`, `NpcPlanner`, and `RoadPatternEngine` are the same core simulation systems used by the browser game, but this is a renderer-free headless harness. Browser scheduling, rendering, device performance, and live gameplay behavior are not yet validated.
-- Current validation includes unseen seeds, one unseen environment, and one unseen scenario family. Broader difficulty and longer-horizon validation remain necessary.
-- Fitness still needs comparison against simpler deterministic planner-parameter tuning. Evolution is not justified if a small planner sweep gives equal or better results at lower cost.
-- No full race placement/lap-time objective exists in this headless NPC harness yet.
+- The renderer-free harness uses production Cup `RaceSim`, physics, `NpcPlanner`, and `RoadPatternEngine`, but it does not model browser scheduling, rendering, device performance, or the full range of human driving behavior.
+- The current training/validation setup covers NORMAL difficulty and 20-second cases. EASY/HARD and longer horizons remain to be evaluated.
+- Fitness is still a throughput/safety proxy, not race placement or lap time. The weights are provisional and need sensitivity analysis.
+- One evolutionary random seed does not establish repeatability of the search process. If a candidate eventually looks promising, repeat evolution with independent RNG seeds and larger held-out seed sets.
+- AI simulation does not replace required live player testing.
 
 ## Release boundary
 
-- Research branch and artifacts only.
-- Do not merge, deploy, or enable neural NPCs in production without explicit user permission after training and evaluation are complete.
+- Research branches and artifacts only.
+- Do not merge into `main`, deploy, or enable neural NPCs in production without explicit user permission after training and evaluation are complete.
 - Cup and Endless production behavior remain unchanged; Bump & Jump remains excluded.
 - The deterministic planner and its safety checks remain authoritative.
-- AI simulations do not replace required live player testing.
