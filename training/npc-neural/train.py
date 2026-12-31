@@ -33,7 +33,7 @@ def sha256_file(file_path):
 def write_json(file_path, payload):
     with open(file_path, 'w', encoding='utf-8') as handle:
         json.dump(payload, handle, indent=2, allow_nan=False)
-        handle.write('\\n')
+        handle.write('\n')
 
 
 class TacticalPolicy(nn.Module):
