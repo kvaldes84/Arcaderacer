@@ -12,6 +12,15 @@ const flattenObservation = observation => [
   ...observation.obstacleFeatures.flat()
 ];
 
+export function resolvePlannerResidualTarget(plannerTargetOffset, usableHalfWidth, residualFraction, maxOffsetDelta) {
+  if (![plannerTargetOffset, usableHalfWidth, residualFraction, maxOffsetDelta].every(Number.isFinite) ||
+      usableHalfWidth <= 0 || maxOffsetDelta < 0) {
+    throw new TypeError('planner residual target requires finite values and positive usable road width');
+  }
+  const boundedResidual = Math.max(-1, Math.min(1, residualFraction));
+  return plannerTargetOffset + boundedResidual * maxOffsetDelta;
+}
+
 export function chooseComparableSafeCandidate(diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss, maxOffsetDelta) {
   const baselineCost = diagnostics.selectedCost;
   const baselineTtc = diagnostics.selectedMinTtc;
@@ -97,7 +106,12 @@ export function runNpcNeuralScenario({
       else if (!diagnostics?.safeCandidates?.length) neural.skippedNoSafeAlternative++;
       else {
         neural.eligibleDecisions++;
-        const modelTargetOffset = prediction.preferredOffsetFraction * result.usableHalfWidth;
+        const modelTargetOffset = policy.outputSemantics === 'planner-residual-v1'
+          ? resolvePlannerResidualTarget(
+            result.targetOffset, result.usableHalfWidth,
+            prediction.preferredOffsetFraction, maxOffsetDelta
+          )
+          : prediction.preferredOffsetFraction * result.usableHalfWidth;
         const selected = chooseComparableSafeCandidate(
           diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss, maxOffsetDelta
         );

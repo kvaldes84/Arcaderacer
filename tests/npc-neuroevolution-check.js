@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { runNeuroevolution } from '../training/npc-headless/neuroevolution.js';
+import { createPlannerAnchoredPayload, runNeuroevolution } from '../training/npc-headless/neuroevolution.js';
 
 const zeros = count => Array(count).fill(0);
 const matrix = (rows, columns) => Array.from({ length: rows }, () => zeros(columns));
@@ -51,7 +51,9 @@ const options = {
 let evaluationCalls = 0;
 const evaluate = (payload, seeds) => {
   evaluationCalls++;
-  const fitness = payload.weights['offset_head.0.bias'][0] * 100;
+  const residualWeights = payload.weights['offset_head.0.weight'][0];
+  const fitness = (residualWeights.reduce((sum, value) => sum + Math.abs(value), 0) +
+    Math.abs(payload.weights['offset_head.0.bias'][0])) * 100;
   return {
     fitness,
     runs: seeds.map(seed => ({
@@ -69,8 +71,16 @@ const evaluateBaseline = seeds => ({
   }))
 });
 const seed = makeSeedPolicy();
+const anchor = createPlannerAnchoredPayload(seed);
+assert.deepEqual(anchor.weights['backbone.0.weight'], seed.weights['backbone.0.weight'],
+  'planner-trained feature extractor must be retained');
+assert.ok(anchor.weights['offset_head.0.weight'][0].every(value => value === 0),
+  'planner anchor must initialize every residual output weight to zero');
+assert.equal(anchor.weights['offset_head.0.bias'][0], 0,
+  'planner anchor must initialize residual bias to zero');
+assert.equal(anchor.neuroevolution.outputSemantics, 'planner-residual-v1');
 const first = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });
-assert.equal(evaluationCalls, options.generations * options.population + 2,
+assert.equal(evaluationCalls, options.generations * options.population + 3,
   'every population member and both held-out comparisons must be evaluated');
 assert.equal(first.report.trainingHistory.length, options.generations);
 assert.ok(first.report.trainingHistory.every(generation => generation.evaluatedIndividuals === options.population));
@@ -89,16 +99,23 @@ assert.equal(first.report.heldOutValidation.pairedStatistics.fitnessVsPlanner.se
   'confidence intervals must resample independent seed clusters, not correlated environment/scenario rows');
 
 assert.equal(first.report.lineageChecks.seedPolicyWasEvaluated, true);
+assert.equal(first.report.heldOutValidation.plannerAnchorParity, true,
+  'zero residual must reproduce the deterministic planner exactly on held-out simulations');
 assert.equal(first.report.lineageChecks.populationEvaluations, options.generations * options.population);
 assert.ok(first.report.lineageChecks.simulationRuns > 0);
 assert.ok(first.report.lineageChecks.finalBestDiffersFromClone);
-assert.ok(first.bestPayload.weights['offset_head.0.bias'][0] !== 0,
-  'selected offspring must contain evolved weights');
+assert.ok(first.bestPayload.weights['offset_head.0.weight'][0].some(value => value !== 0) ||
+  first.bestPayload.weights['offset_head.0.bias'][0] !== 0,
+  'selected offspring must contain evolved residual weights');
 assert.deepEqual(first.bestPayload.weights['maneuver_head.weight'], seed.weights['maneuver_head.weight'],
   'unused maneuver head must remain frozen because it does not affect candidate simulation');
 assert.deepEqual(first.bestPayload.weights['maneuver_head.bias'], seed.weights['maneuver_head.bias'],
   'unused maneuver head bias must remain frozen');
-assert.deepEqual(first.report.frozenTensors, ['maneuver_head.weight', 'maneuver_head.bias']);
+assert.deepEqual(first.report.evolvableTensors, ['offset_head.0.weight', 'offset_head.0.bias']);
+assert.equal(first.report.lineageChecks.plannerAnchorWasEvaluated, true);
+assert.ok(first.report.trainingHistory.every(generation => generation.lineage.find(item => item.origin === 'planner-no-op-anchor').mutation.total === 65),
+  'only the 65 residual output parameters may evolve');
+assert.deepEqual(first.report.frozenTensors, ['backbone.0.weight', 'backbone.0.bias', 'backbone.1.weight', 'backbone.1.bias', 'backbone.4.weight', 'backbone.4.bias', 'backbone.5.weight', 'backbone.5.bias', 'maneuver_head.weight', 'maneuver_head.bias']);
 
 evaluationCalls = 0;
 const second = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });

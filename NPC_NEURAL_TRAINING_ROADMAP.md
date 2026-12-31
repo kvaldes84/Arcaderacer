@@ -28,7 +28,25 @@ Determine whether a learned tactical policy can improve NPC driving over the det
 
 ## Active research
 
-### Stage 7 — Clone-seeded neuroevolution
+### Stage 7A — Clone-seeded neuroevolution
+**Complete; two candidate runs rejected.** Earlier runs evolved the full shared backbone and corridor head of a behavior-cloned planner policy. The clone itself was below the deterministic planner, and the evolved policies did not pass held-out fitness or safety gates. These results remain in the history and are not being reclassified.
+
+### Stage 7B — Planner-anchored residual evolution
+**Implementation and validation in progress on an isolated research branch.**
+
+The revised method keeps the deterministic planner as the actual baseline and uses the planner-trained neural clone only as a fixed feature extractor:
+
+1. Retain the planner-clone backbone weights; freeze all backbone and maneuver-head tensors.
+2. Reset the corridor output head to zero. This makes the initial neural residual exactly zero, so its target is the planner's chosen target offset.
+3. Evolve only the 65 output-head parameters. The model proposes a bounded residual around the planner target, not an absolute driving target.
+4. Keep the planner's hard-safety and safe-candidate filtering authoritative. The residual can select only a planner-approved safe candidate, within the configured cost, TTC, and lateral-delta limits.
+5. Keep an immutable zero-residual planner-equivalent candidate in every generation. Evolution cannot remove the known-good fallback.
+6. Verify exact held-out parity between the zero-residual controller and the deterministic planner before interpreting any evolved result.
+7. Compare the evolved candidate against both the planner and the earlier absolute-output clone using paired seed-cluster statistics. Fitness improvement and safety non-inferiority remain mandatory.
+
+This is a more controlled experiment than mutating the entire clone. It removes the clone's approximation error from the starting action, reduces the search space from 32,641 parameters to 65, and makes “no improvement” a valid result: the planner-equivalent anchor remains available rather than forcing a changed neural policy.
+
+
 **Closed-loop prototype verified; candidate rejected; corrected larger run configured.**
 
 Two real-simulation runs have confirmed the closed-loop mechanics, checkpoint persistence, and exact replay. The first narrow run and the subsequent five-environment/two-scenario run both produced candidates that failed held-out comparison. The expanded run executed 480 training simulations and 20 held-out cases; its evolved candidate scored below both the clone and planner and increased traffic collisions. It was rejected.
