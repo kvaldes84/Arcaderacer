@@ -51,6 +51,9 @@ for (const controller of controllers) {
   console.log('Evaluating', controller, 'on', cases.length, 'identical cases...');
   raw[controller] = cases.map(testCase => runCase(controller, testCase));
 }
+if (JSON.stringify(raw['planner-default'].map(run => run.metrics)) === JSON.stringify(raw['planner-tuned'].map(run => run.metrics))) {
+  throw new Error('tuned planner produced identical metrics to the default; verify plannerOverrides are active before trusting this comparison');
+}
 const summaries = {};
 for (const profileName of Object.keys(FITNESS_PROFILES)) {
   const weights = FITNESS_PROFILES[profileName];
