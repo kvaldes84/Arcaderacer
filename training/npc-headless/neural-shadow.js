@@ -1,0 +1,211 @@
+import { RaceSim } from '../../src/race/RaceSim.js';
+import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
+import { CONFIG } from '../../src/config.js';
+import { createNpcObservation } from './observation.js';
+import { predictNpcNeuralPolicy } from '../npc-neural/inference.js';
+import { runNpcHeadlessScenario } from './simulation.js';
+
+const DEFAULT_SECONDS = 30;
+const flattenObservation = observation => [
+  ...observation.egoFeatures,
+  ...observation.obstacleFeatures.flat()
+];
+
+function chooseComparableSafeCandidate(diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss) {
+  const baselineCost = diagnostics.selectedCost;
+  const baselineTtc = diagnostics.selectedMinTtc;
+  const candidates = diagnostics.safeCandidates.filter(candidate =>
+    candidate.cost <= baselineCost + maxCostDelta &&
+    candidate.minTtc + maxTtcLoss >= baselineTtc
+  );
+  if (!candidates.length) return null;
+  return candidates.reduce((best, candidate) =>
+    Math.abs(candidate.targetOffset - modelTargetOffset) <
+      Math.abs(best.targetOffset - modelTargetOffset) ? candidate : best
+  );
+}
+
+/**
+ * Research-only simulation. Shadow mode records model preferences without
+ * changing the production planner result. Candidate mode may change only the
+ * target offset, and only to a corridor already marked safe by NpcPlanner.
+ */
+export function runNpcNeuralScenario({
+  policy,
+  seed = 1,
+  seconds = DEFAULT_SECONDS,
+  difficulty = 'NORMAL',
+  mode = 'shadow',
+  maxCostDelta = 1,
+  maxTtcLoss = 0.1
+} = {}) {
+  if (!policy) throw new TypeError('a loaded NPC neural policy is required');
+  if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
+  if (!['shadow', 'candidate'].includes(mode)) throw new TypeError('mode must be shadow or candidate');
+
+  const road = new RoadPatternEngine({ seed, environmentIndex: 0 });
+  const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
+  const metrics = {
+    npcSamples: 0, brakeSamples: 0, offroadSamples: 0, barrierImpacts: 0,
+    trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0,
+    speedSum: 0, speedMin: Infinity, speedMax: -Infinity
+  };
+  const neural = {
+    decisions: 0, eligibleDecisions: 0, decisionsWithSafeAlternatives: 0,
+    candidateOffsetsApplied: 0, skippedBraking: 0, skippedDefending: 0,
+    skippedCommittedPass: 0, skippedNoSafeAlternative: 0,
+    sumAbsModelTargetDelta: 0, sumAbsSelectedTargetDelta: 0,
+    maxAbsSelectedTargetDelta: 0, candidateCostDeltaSum: 0,
+    minTtcLossSum: 0
+  };
+
+  sim.events.on('trafficCollision', event => {
+    const racer = sim.racers.find(item => item.id === event.racerId);
+    if (racer && !racer.isPlayer) metrics.trafficCollisions++;
+  });
+  sim.events.on('trafficVehicleContact', () => { metrics.trafficVehicleContacts++; });
+
+  const drivers = sim.racers.filter(racer => !racer.isPlayer);
+  const barrierSerials = new Map(drivers.map(racer => [racer.id, racer.physics.barrierImpactSerial]));
+
+  for (const racer of drivers) {
+    const planner = racer.driver.planner;
+    const originalPlan = planner.plan.bind(planner);
+    planner.plan = state => {
+      const observation = createNpcObservation(state);
+      const prediction = predictNpcNeuralPolicy(policy, flattenObservation(observation));
+      const result = originalPlan(state, { includeDiagnostics: true });
+      const diagnostics = result.diagnostics;
+      neural.decisions++;
+
+      if (result.brake) neural.skippedBraking++;
+      else if (result.defending) neural.skippedDefending++;
+      else if (result.passTargetId) neural.skippedCommittedPass++;
+      else if (!diagnostics?.safeCandidates?.length) neural.skippedNoSafeAlternative++;
+      else {
+        neural.eligibleDecisions++;
+        neural.decisionsWithSafeAlternatives++;
+        const modelTargetOffset = prediction.preferredOffsetFraction * result.usableHalfWidth;
+        const selected = chooseComparableSafeCandidate(
+          diagnostics, modelTargetOffset, maxCostDelta, maxTtcLoss
+        );
+        if (!selected) {
+          neural.skippedNoSafeAlternative++;
+        } else {
+          const selectedDelta = selected.targetOffset - result.targetOffset;
+          neural.sumAbsModelTargetDelta += Math.abs(modelTargetOffset - result.targetOffset);
+          neural.sumAbsSelectedTargetDelta += Math.abs(selectedDelta);
+          neural.maxAbsSelectedTargetDelta = Math.max(neural.maxAbsSelectedTargetDelta, Math.abs(selectedDelta));
+          neural.candidateCostDeltaSum += selected.cost - diagnostics.selectedCost;
+          neural.minTtcLossSum += diagnostics.selectedMinTtc - selected.minTtc;
+          if (mode === 'candidate' && Math.abs(selectedDelta) > 0.01) {
+            neural.candidateOffsetsApplied++;
+            const { diagnostics: ignored, ...gameResult } = result;
+            return { ...gameResult, targetOffset: selected.targetOffset };
+          }
+        }
+      }
+      const { diagnostics: ignored, ...gameResult } = result;
+      return gameResult;
+    };
+
+    const originalUpdate = racer.driver.update.bind(racer.driver);
+    racer.driver.update = (...args) => {
+      const controls = originalUpdate(...args);
+      metrics.npcSamples++;
+      const brake = typeof controls?.brake === 'number' ? controls.brake > 0.001 : !!controls?.brake;
+      if (brake) metrics.brakeSamples++;
+      return controls;
+    };
+  }
+
+  sim.start();
+  const dt = CONFIG.GAME.FIXED_STEP;
+  let stepsExecuted = 0;
+  for (let step = 0, count = Math.ceil(seconds / dt); step < count && !sim.finished; step++) {
+    stepsExecuted++;
+    sim.step(dt, {});
+    for (const racer of drivers) {
+      const previous = barrierSerials.get(racer.id) ?? 0;
+      const current = racer.physics.barrierImpactSerial;
+      if (current > previous) metrics.barrierImpacts += current - previous;
+      barrierSerials.set(racer.id, current);
+      if (!racer.alive) continue;
+      metrics.npcDistance += racer.physics.speed * dt;
+      metrics.speedSum += racer.physics.speed;
+      metrics.speedMin = Math.min(metrics.speedMin, racer.physics.speed);
+      metrics.speedMax = Math.max(metrics.speedMax, racer.physics.speed);
+      if (racer.physics.result.offroad) metrics.offroadSamples++;
+    }
+  }
+
+  const distanceKm = metrics.npcDistance / 1000;
+  const result = {
+    seed, difficulty, mode, requestedSeconds: seconds,
+    simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
+    finishedEarly: sim.finished, activeNpcCount: drivers.filter(racer => racer.alive).length,
+    metrics: {
+      npcSamples: metrics.npcSamples,
+      brakeSampleRate: metrics.npcSamples ? Number((metrics.brakeSamples / metrics.npcSamples).toFixed(6)) : 0,
+      offroadSampleRate: metrics.npcSamples ? Number((metrics.offroadSamples / metrics.npcSamples).toFixed(6)) : 0,
+      barrierImpacts: metrics.barrierImpacts,
+      trafficCollisions: metrics.trafficCollisions,
+      trafficVehicleContacts: metrics.trafficVehicleContacts,
+      distanceKm: Number(distanceKm.toFixed(4)),
+      meanSpeed: metrics.npcSamples ? Number((metrics.speedSum / metrics.npcSamples).toFixed(4)) : 0,
+      minSpeed: Number.isFinite(metrics.speedMin) ? Number(metrics.speedMin.toFixed(4)) : 0,
+      maxSpeed: Number.isFinite(metrics.speedMax) ? Number(metrics.speedMax.toFixed(4)) : 0,
+      trafficCollisionsPer1000NpcKm: distanceKm > 0 ? Number((metrics.trafficCollisions / distanceKm).toFixed(4)) : 0
+    },
+    neural: {
+      ...neural,
+      meanAbsModelTargetDelta: neural.eligibleDecisions
+        ? Number((neural.sumAbsModelTargetDelta / neural.eligibleDecisions).toFixed(5)) : 0,
+      meanAbsSelectedTargetDelta: neural.eligibleDecisions
+        ? Number((neural.sumAbsSelectedTargetDelta / neural.eligibleDecisions).toFixed(5)) : 0,
+      meanCandidateCostDelta: neural.eligibleDecisions
+        ? Number((neural.candidateCostDeltaSum / neural.eligibleDecisions).toFixed(5)) : 0,
+      meanMinTtcLoss: neural.eligibleDecisions
+        ? Number((neural.minTtcLossSum / neural.eligibleDecisions).toFixed(5)) : 0
+    },
+    determinismSnapshot: sim.determinismSnapshot()
+  };
+  return result;
+}
+
+export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 404], seconds = 30, difficulty = 'NORMAL' } = {}) {
+  const pairs = seeds.map(seed => {
+    const baseline = runNpcHeadlessScenario({ seed, seconds, difficulty });
+    const candidate = runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'candidate' });
+    return {
+      seed,
+      baseline: baseline.metrics,
+      candidate: candidate.metrics,
+      neural: candidate.neural,
+      delta: {
+        brakeSampleRate: Number((candidate.metrics.brakeSampleRate - baseline.metrics.brakeSampleRate).toFixed(6)),
+        offroadSampleRate: Number((candidate.metrics.offroadSampleRate - baseline.metrics.offroadSampleRate).toFixed(6)),
+        barrierImpacts: candidate.metrics.barrierImpacts - baseline.metrics.barrierImpacts,
+        trafficCollisions: candidate.metrics.trafficCollisions - baseline.metrics.trafficCollisions,
+        trafficVehicleContacts: candidate.metrics.trafficVehicleContacts - baseline.metrics.trafficVehicleContacts,
+        distanceKm: Number((candidate.metrics.distanceKm - baseline.metrics.distanceKm).toFixed(4)),
+        meanSpeed: Number((candidate.metrics.meanSpeed - baseline.metrics.meanSpeed).toFixed(4))
+      }
+    };
+  });
+  const mean = key => pairs.reduce((sum, pair) => sum + pair.delta[key], 0) / Math.max(1, pairs.length);
+  return {
+    difficulty, secondsPerRun: seconds, seeds,
+    pairs,
+    meanDelta: {
+      brakeSampleRate: Number(mean('brakeSampleRate').toFixed(6)),
+      offroadSampleRate: Number(mean('offroadSampleRate').toFixed(6)),
+      barrierImpacts: Number(mean('barrierImpacts').toFixed(4)),
+      trafficCollisions: Number(mean('trafficCollisions').toFixed(4)),
+      trafficVehicleContacts: Number(mean('trafficVehicleContacts').toFixed(4)),
+      distanceKm: Number(mean('distanceKm').toFixed(4)),
+      meanSpeed: Number(mean('meanSpeed').toFixed(4))
+    }
+  };
+}
