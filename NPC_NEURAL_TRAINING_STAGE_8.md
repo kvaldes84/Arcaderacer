@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 8: Traffic Trajectory Residual Prediction
 
-**Status:** Research implementation and first offline evaluation in progress. This work remains isolated on `research/npc-trajectory-residual-model`; it does not change the production NPC planner or activate a neural controller.
+**Status:** v1 offline evaluation complete and rejected; movement-gated v2 research is being prepared. This work remains isolated on `research/npc-trajectory-residual-model`; it does not change the production NPC planner or activate a neural controller.
 
 ## Motivation
 
@@ -46,3 +46,28 @@ A promising result must improve continuous prediction error, especially at 1.0 a
 If the three-seed test is promising, allocate a new untouched seed set and replicate the prediction result before any closed-loop test. Then perform paired headless simulations in which the neural trajectory is only an advisory prediction input to the existing planner's candidate-risk calculations. Compare against the deterministic projector on identical seeds, environments, scenarios, and simulation versions. Require improved driving outcomes and safety non-inferiority before considering any further step.
 
 The reserved common-controller holdout `6401–6430` remains untouched and is not available for model tuning or this preliminary replication. No browser runtime, production integration, merge to `main`, or deployment is authorized by this research.
+
+
+## v1 result — evaluated and rejected
+
+Workflow run `52984635834`, artifact `18337054088`, checkpoint SHA-256 `3394175c5613a7119571c68e144dc9806b25e8e7c6877a704e14fa0a3510fa51`.
+
+The model trained successfully, but failed the prediction-quality gate on its held-out Stage 7 test split:
+
+| Horizon | Deterministic MAE | Neural residual MAE | Change |
+|---|---:|---:|---:|
+| 0.5 s | 0.04733 | 0.06137 | 29.7% worse |
+| 1.0 s | 0.12011 | 0.16344 | 36.1% worse |
+| 1.5 s | 0.20781 | 0.27362 | 31.7% worse |
+
+The paired seed-cluster 95% intervals were negative at all horizons. All three held-out seeds and all four scenarios regressed. On actual movement samples, error improved slightly, but those samples were sparse; the unconditionally applied residual harmed the dominant stay-in-lane population. The checkpoint is rejected and must not be used by production.
+
+## v2 rework — movement-gated residuals
+
+The next experiment separates two questions:
+1. Is this traffic actor likely to move laterally within each forecast horizon?
+2. If movement is likely, what residual correction improves the deterministic projection?
+
+The model therefore has a movement-classification head and a residual-regression head. Regression is trained on actual movement samples; each horizon's correction is applied only when its movement probability exceeds a threshold calibrated on a separate fresh-seed calibration split. A no-correction threshold preserves the exact deterministic fallback.
+
+To prevent reusing the v1 test data for tuning, v2 fits on the Stage 7 train+validation partitions only. Fresh simulation seeds are partitioned into four early-stopping seeds, four calibration seeds, and eight untouched test seeds. The test split is evaluated once after checkpoint selection and gate calibration. Even a positive prediction result would require a separate paired closed-loop safety evaluation; this remains research-only.
