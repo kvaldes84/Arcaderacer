@@ -7,8 +7,8 @@ import {
 } from '../npc-headless/observation.js';
 import { CONFIG } from '../../src/config.js';
 
-export const NPC_TRAFFIC_INTENT_DATASET_VERSION = 2;
-export const NPC_TRAFFIC_INTENT_SCHEMA_VERSION = 2;
+export const NPC_TRAFFIC_INTENT_DATASET_VERSION = 3;
+export const NPC_TRAFFIC_INTENT_SCHEMA_VERSION = 3;
 export const NPC_TRAFFIC_INTENT_EXTRA_EGO_FEATURES = Object.freeze([
   'driverPlanTimerFraction',
   'driverUrgentReplanTimerFraction',
@@ -20,7 +20,7 @@ export const NPC_TRAFFIC_INTENT_EGO_FEATURES = Object.freeze([
   ...NPC_TRAFFIC_INTENT_EXTRA_EGO_FEATURES
 ]);
 export const NPC_TRAFFIC_INTENT_HORIZONS = Object.freeze([0.5, 1.0, 1.5]);
-export const NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD = 1.0;
+export const NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD = 0.65;
 export const NPC_TRAFFIC_INTENT_CLASSES = Object.freeze(['stay', 'left', 'right']);
 export const NPC_TRAFFIC_INTENT_INPUT_FEATURES =
   NPC_TRAFFIC_INTENT_EGO_FEATURES.length + NPC_MAX_OBSTACLES * NPC_OBSTACLE_FEATURES.length;
