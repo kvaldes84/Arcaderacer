@@ -4,6 +4,7 @@ import { CONFIG } from '../../src/config.js';
 import { createNpcObservation } from './observation.js';
 import { predictNpcNeuralPolicy } from '../npc-neural/inference.js';
 import { runNpcHeadlessScenario } from './simulation.js';
+import { configureNpcScenario, npcScenarioPlayerControls, NPC_SCENARIO_FAMILIES } from './scenario-runtime.js';
 
 const DEFAULT_SECONDS = 30;
 const flattenObservation = observation => [
@@ -40,15 +41,20 @@ export function runNpcNeuralScenario({
   maxCostDelta = 0.05,
   maxTtcLoss = 0,
   maxOffsetDelta = 0.5,
-  traceDecisions = false
+  traceDecisions = false,
+  environmentIndex = 0,
+  scenarioFamily = 'baseline'
 } = {}) {
   if (!policy) throw new TypeError('a loaded NPC neural policy is required');
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
   if (!['shadow', 'candidate'].includes(mode)) throw new TypeError('mode must be shadow or candidate');
+  if (!Number.isInteger(environmentIndex) || environmentIndex < 0 || environmentIndex > 4) throw new RangeError('environmentIndex must be 0..4');
+  if (!NPC_SCENARIO_FAMILIES.includes(scenarioFamily)) throw new RangeError('unknown NPC scenario family: ' + scenarioFamily);
 
-  const road = new RoadPatternEngine({ seed, environmentIndex: 0 });
+  const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({ seed, difficulty, roadXAt: distance => road.sampleX(Math.max(0, distance)) });
+  configureNpcScenario(sim, scenarioFamily);
   const metrics = {
     npcSamples: 0, brakeSamples: 0, offroadSamples: 0, barrierImpacts: 0,
     trafficCollisions: 0, trafficVehicleContacts: 0, npcDistance: 0,
@@ -150,7 +156,7 @@ export function runNpcNeuralScenario({
   for (let step = 0, count = Math.ceil(seconds / dt); step < count && !sim.finished; step++) {
     currentStep = step;
     stepsExecuted++;
-    sim.step(dt, {});
+    sim.step(dt, npcScenarioPlayerControls(scenarioFamily, step * dt));
     for (const racer of drivers) {
       const previous = barrierSerials.get(racer.id) ?? 0;
       const current = racer.physics.barrierImpactSerial;
@@ -167,7 +173,7 @@ export function runNpcNeuralScenario({
 
   const distanceKm = metrics.npcDistance / 1000;
   const result = {
-    seed, difficulty, mode, requestedSeconds: seconds,
+    seed, difficulty, environmentIndex, scenarioFamily, mode, requestedSeconds: seconds,
     simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
     finishedEarly: sim.finished, activeNpcCount: drivers.filter(racer => racer.alive).length,
     metrics: {
@@ -200,10 +206,10 @@ export function runNpcNeuralScenario({
   return result;
 }
 
-export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 404], seconds = 30, difficulty = 'NORMAL', maxCostDelta = 0.05, maxTtcLoss = 0, maxOffsetDelta = 0.5 } = {}) {
+export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 404], seconds = 30, difficulty = 'NORMAL', environmentIndex = 0, scenarioFamily = 'baseline', maxCostDelta = 0.05, maxTtcLoss = 0, maxOffsetDelta = 0.5 } = {}) {
   const pairs = seeds.map(seed => {
-    const baseline = runNpcHeadlessScenario({ seed, seconds, difficulty });
-    const candidate = runNpcNeuralScenario({ policy, seed, seconds, difficulty, mode: 'candidate', maxCostDelta, maxTtcLoss, maxOffsetDelta });
+    const baseline = runNpcHeadlessScenario({ seed, seconds, difficulty, environmentIndex, scenarioFamily });
+    const candidate = runNpcNeuralScenario({ policy, seed, seconds, difficulty, environmentIndex, scenarioFamily, mode: 'candidate', maxCostDelta, maxTtcLoss, maxOffsetDelta });
     return {
       seed,
       baseline: { ...baseline.metrics, activeNpcCount: baseline.activeNpcCount },
@@ -233,7 +239,7 @@ export function runNpcNeuralPairedComparison({ policy, seeds = [101, 202, 303, 4
     return Math.sqrt(pairs.reduce((sum, pair) => sum + (pair.delta[key] - average) ** 2, 0) / Math.max(1, pairs.length));
   };
   return {
-    difficulty, secondsPerRun: seconds, seeds, maxCostDelta, maxTtcLoss, maxOffsetDelta,
+    difficulty, environmentIndex, scenarioFamily, secondsPerRun: seconds, seeds, maxCostDelta, maxTtcLoss, maxOffsetDelta,
     pairs,
     meanDelta: {
       activeNpcCount: Number(mean('activeNpcCount').toFixed(4)),
