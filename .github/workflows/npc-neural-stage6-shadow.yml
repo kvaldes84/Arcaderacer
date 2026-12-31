@@ -59,9 +59,9 @@ jobs:
       - name: Verify JavaScript and PyTorch inference parity
         run: node tests/npc-neural-js-inference-check.js --model=artifacts/npc-tactical-policy-v1.json --golden=artifacts/npc-tactical-policy-v1-golden.json
       - name: Run non-invasive neural shadow evaluation
-        run: node training/npc-headless/neural-benchmark.js --model=artifacts/npc-tactical-policy-v1.json --mode=shadow --seeds=101,202,303,404,505,606 --seconds=30 --output=artifacts/npc-neural-shadow-report.json
+        run: node training/npc-headless/neural-benchmark.js --model=artifacts/npc-tactical-policy-v1.json --mode=shadow --seeds=909,1001,1102,1203,1304,1405 --seconds=45 --output=artifacts/npc-neural-shadow-report.json
       - name: Run paired safe-corridor candidate evaluation
-        run: node training/npc-headless/neural-benchmark.js --model=artifacts/npc-tactical-policy-v1.json --mode=paired --seeds=101,202,303,404,505,606,707,808,909,1001 --seconds=30 --output=artifacts/npc-neural-paired-report.json
+        run: node training/npc-headless/neural-benchmark.js --model=artifacts/npc-tactical-policy-v1.json --mode=paired --seeds=909,1001,1102,1203,1304,1405,1506,1607,1708,1809,1901,2002 --seconds=45 --output=artifacts/npc-neural-paired-report.json
       - name: Upload Stage 6 evaluation artifacts
         if: always()
         uses: actions/upload-artifact@v4
