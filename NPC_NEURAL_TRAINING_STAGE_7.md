@@ -1,69 +1,46 @@
-# NPC Neural Training — Stage 7: Traffic Intent Prediction
+# NPC Neural Training — Stage 7: Clone-Seeded Neuroevolution
 
-**Status:** Planned. This stage replaces the rejected planner-imitation candidate with a more direct prediction task. Research-only; no production gameplay decisions are changed.
+**Status:** Prototype implementation complete; first full training run pending. Research-only. No production merge, deployment, or player-facing activation is authorized.
 
-## Why the objective is changing
+## Objective
 
-The v1 network learned to imitate the deterministic planner's selected corridor. In paired simulation, its suggestions were usually very small and did not produce a reliable improvement; a small number of scenarios showed severe regressions. A local safety filter prevented obviously unsafe candidate selection but did not guarantee good overall driving.
+Test whether evolutionary search can improve the existing v1 behavior-cloned tactical network. The unchanged clone is retained as a generation-zero candidate; the population is not initialized from random weights.
 
-The next experiment should learn something the planner does not already know: how nearby traffic is likely to move over the next one to two seconds. The model will predict traffic's future lateral motion, while the existing NpcPlanner continues to choose every maneuver and enforce all safety rules.
+## Real closed-loop implementation
 
-## Prediction target
+The implementation lives in `training/npc-headless/neuroevolution.js` and uses the existing production-simulation research adapter.
 
-For each active traffic vehicle, predict its road-relative lateral displacement at:
-- 0.5 seconds,
-- 1.0 second,
-- 1.5 seconds.
+1. **Seed loading:** Load the validated exported `npc-tactical-policy-v1` artifact from the Stage 6 workflow. Validate model identity, schema version, 186-feature input, all 12 tensors, exact tensor shapes, and finite values.
+2. **Population:** Include the unchanged clone and mutated copies of its real network weights.
+3. **Simulation:** Every individual is loaded through the same JavaScript inference implementation used by the Stage 6 candidate harness. The policy is evaluated in production Cup RaceSim with production physics, road generation, traffic, planner diagnostics, and collision handling.
+4. **Action boundary:** The neural model can only rank corridors already marked safe by NpcPlanner. It cannot bypass braking, defense, pass commitments, TTC checks, collision checks, or road bounds.
+5. **Fitness:** Score is computed from measured simulation outcomes: NPC distance, surviving NPC count, traffic collisions, traffic-vehicle contacts, barrier impacts, off-road sample rate, and brake sample rate.
+6. **Selection:** Rank by measured fitness, retain elites, and choose parents using tournament selection.
+7. **Mutation:** Apply seeded Gaussian mutations to actual floating-point model weights and biases. Record parameter counts, parent IDs, origin, and SHA-256 weight fingerprints.
+8. **Persistence:** Save the best evolved policy as JSON, reload it through the production research inference loader, and rerun held-out RaceSim scenarios. The held-out results must match exactly after reload.
 
-The primary classification target at 1.0 second is:
-- `stay`: absolute lateral displacement below 1.0 road unit,
-- `left`: lateral displacement at or below -1.0,
-- `right`: lateral displacement at or above +1.0.
+## First research configuration
 
-These thresholds are provisional and must be checked against the observed displacement distribution before the dataset is frozen. The regression outputs preserve continuous displacement information for all three horizons.
+The first workflow uses six generations, population eight, four training seeds, and four disjoint validation seeds. Each candidate is evaluated across all configured training seeds. The original clone and the evolved best are both evaluated on held-out seeds, alongside the deterministic planner baseline.
 
-## Observation and label collection
+The workflow is deliberately manual/research-scoped and uploads only research artifacts. It does not invoke any production deployment workflow.
 
-- Reuse production RaceSim, traffic drivers, Physics, and deterministic road generation.
-- Treat each active traffic vehicle as the observation subject, with its current speed, lateral position, lateral velocity, steering, target offset, pass state, personality, and surrounding traffic/racers represented in a fixed-shape versioned observation.
-- Use the current production observation helper where its semantics fit; add a dedicated versioned schema if traffic-subject semantics require it.
-- Capture at a fixed sampling interval (initial target: 10 Hz), not every render frame.
-- Keep actor identity only in collector bookkeeping; never expose IDs or names as model features.
-- Label samples from the same traffic actor's actual future road-relative lateral position at each horizon.
-- Reject samples where the actor is reset/recycled or cannot be matched continuously across the full horizon. Preserve valid samples through ordinary braking and blocked lane changes because those are part of the actual future trajectory.
-- Keep prediction labels separate from inputs. Do not leak future target offsets or future physics state into observations.
+## Evidence required
 
-## Existing deterministic prediction baseline
+A run is considered operational only if its report demonstrates:
+- all population members were evaluated in actual RaceSim runs;
+- measured fitness values drove ranking and parent selection;
+- generations contain changed weights, distinct hashes, and complete lineage records;
+- actual neural decisions and applied safe-corridor changes occurred;
+- a best checkpoint was saved, reloaded, and replayed identically;
+- held-out comparisons against the unchanged clone and deterministic planner are reported.
 
-The production NpcPlanner already projects each traffic vehicle's lateral trajectory by integrating its current steering, lateral velocity, target offset, reaction gain, and vehicle limits. This existing deterministic projector is the primary baseline. The learned model must beat it on actual future-position error for held-out actors and seeds; beating a naive stay-put baseline is not sufficient.
+A candidate is not accepted because generation fitness increases. It must improve held-out performance without safety regression or brittle seed-specific behavior. Additional environment, difficulty, scenario, and longer-horizon coverage is required before this stage can be considered complete.
 
-The neural output must never replace the planner's collision checks or legal-road constraints. In later offline evaluation, it may only supply an alternative predicted lateral trajectory to the existing candidate-risk calculations. The deterministic projector remains the immediate fallback.
+## Safety and release boundary
 
-## Dataset coverage and quality gates
-
-Collect across multiple seeds, all five environments, all three difficulties, and controlled scenario families:
-1. abrupt traffic lane changes,
-2. traffic changing lanes while racing NPCs are side-by-side,
-3. traffic approaching from front and rear,
-4. player lateral feints,
-5. blocked/aborted lane changes and safe corridors opening/closing,
-6. curved roads and speed differentials.
-
-Split strictly by seed before training. No seed or episode may appear in more than one split. Report class balance, displacement distributions, reset exclusions, horizon availability, and scenario coverage. Do not freeze the dataset until all classes and scenarios have adequate representation.
-
-## Model and evaluation
-
-Start with a compact CPU-friendly multi-task model:
-- three-way intent classification at the primary horizon,
-- continuous lateral-displacement regression at all three horizons,
-- optional probability calibration if the raw classifier is overconfident.
-
-Compare against simple baselines (stay prediction, current lateral velocity extrapolation, and the existing deterministic planner's predicted traffic trajectory). Evaluate per horizon, class, scenario, difficulty, and personality. Report confusion matrices, macro-F1, balanced accuracy, regression MAE, and calibration.
-
-A model is not useful merely because it predicts the existing planner's target offset. It must predict actual future traffic movement more accurately than simple deterministic baselines on unseen seeds, especially in the lane-change and player-feint scenarios.
-
-## Safety boundary and next gate
-
-The model remains offline and non-authoritative. Do not connect it to the live game during dataset collection or training. If held-out prediction results are strong, Stage 8 will test whether using the prediction as an advisory trajectory input improves planner decisions in paired simulations. The planner's collision prediction, TTC checks, emergency braking, legal road bounds, and physics remain authoritative.
-
-End the experiment if the model fails to beat simple baselines or if its predictions are unstable across seeds. No browser runtime, production integration, or Bump & Jump work is part of this stage.
+- Research code and artifacts remain isolated from the production branch.
+- No merge, production deployment, or player-facing activation without explicit user permission.
+- Bump & Jump remains excluded.
+- The deterministic planner and its safety checks remain authoritative.
+- AI simulations do not replace required live player testing.
