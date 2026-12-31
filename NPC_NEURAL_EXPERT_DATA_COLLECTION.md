@@ -30,6 +30,8 @@ No entity IDs, names, vehicle models, or cosmetic properties enter the model obs
 
 The collector streams JSONL to disk and prints a compact summary with sample count and maneuver balance. Do not commit generated datasets to the source repository. Store them as workflow artifacts or other controlled research outputs.
 
+The dedicated `.github/workflows/npc-expert-data.yml` workflow runs a multi-seed, all-environment baseline on the research branch and can also be started manually from GitHub Actions. It uses a standard CPU runner; no GPU or user-written Python is required. Standard GitHub-hosted runners are free for public repositories. The initial model is intentionally small enough to train and evaluate on CPU before considering any accelerator.
+
 ## Data quality gates before training
 - All records must use one compatible observation/action schema version.
 - Repeated same-seed episodes must produce byte-equivalent records.
