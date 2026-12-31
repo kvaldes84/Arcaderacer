@@ -43,11 +43,12 @@ export const NPC_SCENARIOS = [
   },
   {
     id: 'side-by-side-closing-traffic',
-    description: 'An opponent is alongside a traffic vehicle that is moving into its lane.',
+    description: 'An opponent shares lateral space with a rival while adjacent traffic closes into the pair.',
     run() {
       const npc = makeRacer('npc', 100, 0);
+      const rival = makeRacer('rival', 100, -4.5, { speed: 49 });
       const traffic = makeTraffic('adjacent-lane-changer', 2.8, { z: 100, speed: 50, targetOffset: 0, lateralVelocity: -1.1, steer: -0.4 });
-      const result = plan(npc, [traffic]);
+      const result = plan(npc, [traffic], [npc, rival]);
       return { targetOffset: result.targetOffset, brake: result.brake, collisionTime: result.collisionTime };
     },
     verify(result) {
@@ -93,7 +94,7 @@ export const NPC_SCENARIOS = [
   },
   {
     id: 'curvature-and-speed-differential',
-    description: 'Line selection remains bounded on opposite bends and passing intent changes with speed differential.',
+    description: 'Road-line choices remain bounded on opposite bends, and passing intent respects the configured speed threshold.',
     run() {
       const makeCurved = curvature => {
         const npc = makeRacer('npc', 100, 0);
