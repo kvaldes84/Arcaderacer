@@ -427,7 +427,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     fitnessVsPlanner: pairedBootstrap(evolved.runs, planner.runs, 'fitness'),
     fitnessVsClone: pairedBootstrap(evolved.runs, clone.runs, 'fitness'),
     safetyVsPlanner: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, planner.runs, key)])),
-    safetyVsClone: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, clone.runs, key)]))
+    safetyVsClone: Object.fromEntries(['trafficCollisions', 'trafficVehicleContacts', 'barrierImpacts', 'offroadSampleRate', 'stoppedSampleRate', 'nearEdgeSampleRate', 'spinSampleRate'].map(key => [key, pairedBootstrap(evolved.runs, clone.runs, key)]))
   };
   const safetyUpperBounds = [...Object.values(pairedStatistics.safetyVsPlanner), ...Object.values(pairedStatistics.safetyVsClone)];
   const fitnessEvidence = pairedStatistics.fitnessVsPlanner.lower95 > 0 && pairedStatistics.fitnessVsClone.lower95 > 0;
