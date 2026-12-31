@@ -305,11 +305,19 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
     if (!globalBest || best.evaluation.fitness > globalBest.evaluation.fitness) {
       globalBest = { ...best, payload: clonePayload(best.payload) };
     }
+    const generationScores = ranked.map(item => item.evaluation.fitness).sort((a, b) => a - b);
+    const generationMean = generationScores.reduce((sum, value) => sum + value, 0) / generationScores.length;
+    const generationStdDev = Math.sqrt(generationScores.reduce((sum, value) => sum + (value - generationMean) ** 2, 0) / generationScores.length);
+    const generationPercentile = fraction => generationScores[Math.min(generationScores.length - 1, Math.floor((generationScores.length - 1) * fraction))];
     history.push({
       generation,
       evaluatedIndividuals: current.length,
       bestFitness: best.evaluation.fitness,
-      meanFitness: Number((current.reduce((sum, item) => sum + item.evaluation.fitness, 0) / current.length).toFixed(6)),
+      meanFitness: Number(generationMean.toFixed(6)),
+      fitnessStandardDeviation: Number(generationStdDev.toFixed(6)),
+      medianFitness: Number(generationPercentile(0.5).toFixed(6)),
+      p10Fitness: Number(generationPercentile(0.1).toFixed(6)),
+      p90Fitness: Number(generationPercentile(0.9).toFixed(6)),
       worstFitness: ranked[ranked.length - 1].evaluation.fitness,
       bestMeanFitness: best.evaluation.meanFitness ?? best.evaluation.fitness,
       bestWorstCaseFitness: best.evaluation.worstCaseFitness ?? best.evaluation.fitness,
@@ -320,6 +328,7 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       bestMutation: best.mutation,
       mutationSigma: options.generations > 1 ? Number((options.mutationSigma * Math.pow(options.mutationSigmaEnd / options.mutationSigma, generation / (options.generations - 1))).toFixed(6)) : options.mutationSigma,
       mutationRate: options.mutationRate,
+      offspringMutationSigma: options.generations > 1 ? Number((options.mutationSigma * Math.pow(options.mutationSigmaEnd / options.mutationSigma, generation / (options.generations - 1))).toFixed(6)) : options.mutationSigma,
       lineage: current.map(item => ({
         id: item.id, parentId: item.parentId, origin: item.origin,
         mutation: item.mutation, fitness: item.evaluation.fitness,
