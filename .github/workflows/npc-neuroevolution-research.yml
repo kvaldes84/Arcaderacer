@@ -30,7 +30,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Install project dependencies
         run: npm ci
       - name: Download the validated v1 driving-clone artifact
