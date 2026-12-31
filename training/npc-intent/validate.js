@@ -8,10 +8,12 @@ import {
   NPC_TRAFFIC_INTENT_DATASET_VERSION,
   NPC_TRAFFIC_INTENT_DIRECTION_THRESHOLD,
   NPC_TRAFFIC_INTENT_HORIZONS,
+  NPC_TRAFFIC_INTENT_EGO_FEATURES,
   NPC_TRAFFIC_INTENT_INPUT_FEATURES,
   NPC_TRAFFIC_INTENT_SCHEMA_VERSION
 } from './observation.js';
 import { NPC_SCENARIO_FAMILIES } from '../npc-headless/scenario-runtime.js';
+import { NPC_MAX_OBSTACLES, NPC_OBSTACLE_FEATURES } from '../npc-headless/observation.js';
 
 function parseArgs(argv) {
   const args = {};
@@ -134,6 +136,9 @@ export async function validateTrafficIntentDataset(inputPath) {
     datasetVersion: NPC_TRAFFIC_INTENT_DATASET_VERSION,
     observationSchemaVersion: NPC_TRAFFIC_INTENT_SCHEMA_VERSION,
     inputFeatureCount: NPC_TRAFFIC_INTENT_INPUT_FEATURES,
+    egoFeatureNames: [...NPC_TRAFFIC_INTENT_EGO_FEATURES],
+    obstacleCapacity: NPC_MAX_OBSTACLES,
+    obstacleFeatureNames: [...NPC_OBSTACLE_FEATURES],
     sampleCount,
     seedCount: Object.keys(counts.seed).length,
     seedRange: [minSeed, maxSeed],
