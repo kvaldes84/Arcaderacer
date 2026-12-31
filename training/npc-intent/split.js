@@ -55,6 +55,7 @@ export async function splitTrafficIntentDataset(inputPath, outputDirectory) {
       const scenario = record.episode.scenarioFamily;
       counts[split].scenarios[scenario] = (counts[split].scenarios[scenario] || 0) + 1;
     }
+    if (writeError) throw writeError;
     await Promise.all(Object.values(streams).map(output => new Promise((resolve, reject) => {
       output.once('error', reject);
       output.end(resolve);
