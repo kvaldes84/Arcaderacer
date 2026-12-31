@@ -23,7 +23,7 @@ const traffic = [
 ];
 const racers = [
   ego,
-  makeRacer('player', 90, -2, { player: true }),
+  makeRacer('player', 130, -2, { player: true }),
   makeRacer('npc-dead', 101, 0, { alive: false })
 ];
 const state = { racer: ego, driver, traffic, racers, curvature: 4 };
@@ -37,9 +37,10 @@ assert.ok(observation.obstacleFeatures.every(row => row.length === NPC_OBSTACLE_
 assert.ok(observation.egoFeatures.every(Number.isFinite));
 assert.ok(observation.obstacleFeatures.flat().every(Number.isFinite));
 assert.deepEqual(state, before, 'observation extraction must not mutate simulation snapshots');
-assert.equal(observation.obstacleFeatures.filter(row => row[0] === 1).length, 2);
+assert.equal(observation.obstacleFeatures.filter(row => row[0] === 1).length, 3);
 assert.equal(observation.obstacleFeatures[0][1], 1, 'nearest obstacle should be the closest traffic vehicle');
 assert.equal(observation.obstacleFeatures[1][2], 1, 'second obstacle should be the player racer');
+assert.equal(observation.obstacleFeatures[2][1], 1, 'third obstacle should be the farther traffic vehicle');
 assert.equal(observation.egoFeatures[10], 1, 'active pass commitment must be represented');
 assert.deepEqual(createNpcObservation(state), observation, 'observation extraction must be deterministic');
 assert.ok(!JSON.stringify(observation).includes('npc-1') && !JSON.stringify(observation).includes('traffic-near'), 'entity identifiers must not leak into model inputs');
