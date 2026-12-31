@@ -1,6 +1,6 @@
 # NPC Neural Training — Stage 8: Traffic Trajectory Residual Prediction
 
-**Status:** v1 offline evaluation complete and rejected; movement-gated v2 research is being prepared. This work remains isolated on `research/npc-trajectory-residual-model`; it does not change the production NPC planner or activate a neural controller.
+**Status:** v1 and movement-gated v2 offline evaluations complete; both rejected. No residual checkpoint is approved. This work remains isolated on `research/npc-trajectory-residual-model`; it does not change the production NPC planner or activate a neural controller.
 
 ## Motivation
 
@@ -71,3 +71,24 @@ The next experiment separates two questions:
 The model therefore has a movement-classification head and a residual-regression head. Regression is trained on actual movement samples; each horizon's correction is applied only when its movement probability exceeds a threshold calibrated on a separate fresh-seed calibration split. A no-correction threshold preserves the exact deterministic fallback.
 
 To prevent reusing the v1 test data for tuning, v2 fits on the Stage 7 train+validation partitions only. Fresh simulation seeds are partitioned into four early-stopping seeds, four calibration seeds, and eight untouched test seeds. The test split is evaluated once after checkpoint selection and gate calibration. Even a positive prediction result would require a separate paired closed-loop safety evaluation; this remains research-only.
+
+
+## v2 result — fresh-seed evaluation complete and rejected
+
+Workflow run [52987753013](https://github.com/kvaldes84/Arcaderacer/actions/runs/52987753013), model artifact `18339354411`, dataset artifact `18340605122`. The run passed the repository regression suite, real-browser Cup smoke test, data collection/validation, split preparation, training, and artifact publication.
+
+The experiment used 182,781 training observations (nine Stage 7 train+validation seeds), 81,992 early-stopping observations (four fresh seeds), 81,493 calibration observations (four fresh seeds), and 163,545 untouched test observations across eight fresh seeds. The best validation epoch was 1; validation loss then increased throughout the remaining seven epochs before patience stopped training.
+
+| Horizon | Baseline MAE | Gated MAE | Relative change |
+|---|---:|---:|---:|
+| 0.5 s | 0.045731 | 0.045996 | 0.58% worse |
+| 1.0 s | 0.111533 | 0.112847 | 1.18% worse |
+| 1.5 s | 0.175848 | 0.175848 | No change |
+
+Paired seed-cluster 95% intervals for MAE improvement: 0.5 s `[-0.000712, 0.000203]`; 1.0 s `[-0.003192, 0.000974]`; 1.5 s `[0, 0]` because no correction was applied. Calibration selected thresholds `0.8`, `0.8`, and `1.01` (never apply). Test correction rates were 1.54%, 0.83%, and 0%. High gate precision did not translate to useful error reduction; movement recall was 36.5%, 13.5%, and 0%. The model is rejected.
+
+**Decision:** stop the traffic residual model line. Do not spend further compute on additional residual-model variants unless new evidence or a materially different data/target definition emerges. Both residual checkpoints remain research artifacts only.
+
+## Research direction after residual rejection
+
+The next justified question is whether a learned value model can rank deterministic planner-generated, legal, safety-filtered candidate corridors more accurately than the current hand-authored cost function. Any experiment must reuse the exact candidate set and hard safety exclusions, train on paired candidate outcomes with seed-grouped splits, compare against the unchanged cost function on identical held-out episodes, and remain advisory/research-only. It must never reintroduce a candidate rejected by hard safety constraints.
