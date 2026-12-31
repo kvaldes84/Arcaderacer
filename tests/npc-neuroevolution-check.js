@@ -47,20 +47,28 @@ const evaluate = (payload, seeds) => {
   return {
     fitness,
     runs: seeds.map(seed => ({
-      seed, fitness, activeNpcCount: 4, metrics: {},
+      seed, fitness, activeNpcCount: 4, metrics: { trafficCollisions: 0, trafficVehicleContacts: 0, barrierImpacts: 0, offroadSampleRate: 0 },
       neural: { decisions: 5, candidateOffsetsApplied: 2 }
     }))
   };
 };
 
+const evaluateBaseline = seeds => ({
+  fitness: 0,
+  runs: seeds.map(seed => ({
+    seed, fitness: 0, activeNpcCount: 4,
+    metrics: { trafficCollisions: 0, trafficVehicleContacts: 0, barrierImpacts: 0, offroadSampleRate: 0 }
+  }))
+});
 const seed = makeSeedPolicy();
-const first = runNeuroevolution({ seedPayload: seed, options, evaluate });
+const first = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });
 assert.equal(evaluationCalls, options.generations * options.population + 2,
   'every population member and both held-out comparisons must be evaluated');
 assert.equal(first.report.trainingHistory.length, options.generations);
 assert.ok(first.report.trainingHistory.every(generation => generation.evaluatedIndividuals === options.population));
 assert.ok(first.report.trainingHistory.every(generation => generation.mutatedIndividuals > 0));
 assert.ok(first.report.trainingHistory.every(generation => generation.uniqueWeightHashes > 1));
+assert.ok(first.report.trainingHistory.every(generation => generation.lineage.length === options.population));
 assert.equal(first.report.lineageChecks.seedPolicyWasEvaluated, true);
 assert.equal(first.report.lineageChecks.populationEvaluations, options.generations * options.population);
 assert.ok(first.report.lineageChecks.simulationRuns > 0);
@@ -69,14 +77,14 @@ assert.ok(first.bestPayload.weights['offset_head.0.bias'][0] !== 0,
   'selected offspring must contain evolved weights');
 
 evaluationCalls = 0;
-const second = runNeuroevolution({ seedPayload: seed, options, evaluate });
+const second = runNeuroevolution({ seedPayload: seed, options, evaluate, evaluateBaseline });
 assert.equal(JSON.stringify(first.report), JSON.stringify(second.report),
   'same seed and fitness observations must reproduce the complete evolution report');
 assert.equal(JSON.stringify(first.bestPayload), JSON.stringify(second.bestPayload),
   'same seed must reproduce the evolved checkpoint');
 
 assert.throws(() => runNeuroevolution({
-  seedPayload: { ...seed, modelId: 'unrelated-model' }, options, evaluate
+  seedPayload: { ...seed, modelId: 'unrelated-model' }, options, evaluate, evaluateBaseline
 }), /validated v1 driving clone/);
 
 process.stdout.write('Clone-seeded neuroevolution selection, mutation, lineage, held-out evaluation, and determinism checks passed.\n');
