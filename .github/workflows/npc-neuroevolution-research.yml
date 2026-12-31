@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    branches: [main]
+    branches: [research/npc-neuroevolution-seeded]
   push:
     branches: [research/npc-planner-anchored-evolution]
     paths:
@@ -16,6 +16,7 @@ on:
       - 'training/npc-headless/scenario-runtime.js'
       - 'training/npc-neural/inference.js'
       - 'tests/npc-neuroevolution-check.js'
+      - 'tests/npc-neural-shadow-check.js'
       - 'tests/npc-training-headless-check.js'
       - 'package.json'
 
