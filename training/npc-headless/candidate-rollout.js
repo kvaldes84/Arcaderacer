@@ -148,7 +148,9 @@ export function evaluateCandidateRollouts(diagnostic, {
       .map(item => ({
         ...item,
         plannerCostDelta: Number((item.plannerCost - plannerChoice.plannerCost).toFixed(5)),
-        clearanceGain: Number((clearance(item) - clearance(plannerChoice)).toFixed(5))
+        clearanceGain: Number((clearance(item) - clearance(plannerChoice)).toFixed(5)),
+        trafficClearanceGain: Number((groupClearance(item, 'traffic') - groupClearance(plannerChoice, 'traffic')).toFixed(5)),
+        racerClearanceGain: Number((groupClearance(item, 'racers') - groupClearance(plannerChoice, 'racers')).toFixed(5))
       }))
       .sort((a, b) => a.plannerCostDelta - b.plannerCostDelta ||
         b.clearanceGain - a.clearanceGain || a.targetOffset - b.targetOffset)
