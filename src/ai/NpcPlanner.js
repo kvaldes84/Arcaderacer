@@ -190,6 +190,9 @@ export class NpcPlanner {
       const physics = item.physics;
       const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
       const response = CONFIG.CAR.LATERAL_RESPONSE;
+      // Racing opponents forecast nearby vehicles at the same 60 Hz resolution
+      // used by Physics. Preserve the existing coarser civilian-traffic policy.
+      const forecastStepSeconds = trafficVehicle ? 0.08 : NPC_PREDICTION_STEP_SECONDS;
       const targetOffset = Number.isFinite(item.planningTargetOffset)
         ? item.planningTargetOffset
         : Number.isFinite(item.driver?.targetOffset) ? item.driver.targetOffset : null;
@@ -208,7 +211,7 @@ export class NpcPlanner {
       // re-integrating each vehicle from time zero for every horizon sample.
       return time => {
         while (elapsed < time - 1e-9) {
-          const step = Math.min(0.08, time - elapsed);
+          const step = Math.min(forecastStepSeconds, time - elapsed);
           const steeringTarget = Number.isFinite(targetOffset)
             ? clamp((targetOffset - lateral) * reactionGain, -1, 1) : steer;
           steer += (steeringTarget - steer) * (1 - Math.exp(-8 * step));
