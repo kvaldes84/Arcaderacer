@@ -85,7 +85,7 @@ export function collectNpcExpertEpisode({
   environmentIndex = 0,
   scenarioFamily = 'baseline',
   onSample = () => {},
-  onCandidateSet = () => {}
+  onCandidateSet = null
 } = {}) {
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
@@ -93,7 +93,7 @@ export function collectNpcExpertEpisode({
     throw new RangeError('environmentIndex is outside the configured environment range');
   }
   if (typeof onSample !== 'function') throw new TypeError('onSample must be a function');
-  if (typeof onCandidateSet !== 'function') throw new TypeError('onCandidateSet must be a function');
+  if (onCandidateSet !== null && typeof onCandidateSet !== 'function') throw new TypeError('onCandidateSet must be a function or null');
 
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({
@@ -124,19 +124,21 @@ export function collectNpcExpertEpisode({
     if (racer.isPlayer || !racer.driver?.planner) continue;
     const planner = racer.driver.planner;
     const originalPlan = planner.plan.bind(planner);
-    planner.onCandidateDiagnostics = diagnostic => {
-      if (diagnostic.safeCandidateCount >= 2) {
-        onCandidateSet({
-          ...diagnostic,
-          context: {
-            ...(diagnostic.context || {}),
-            episodeKey, seed, difficulty: sim.difficulty,
-            environmentIndex, scenarioFamily, racerId: racer.id
-          },
-          rolloutEvaluation: evaluateCandidateRollouts(diagnostic)
-        });
-      }
-    };
+    if (onCandidateSet) {
+      planner.onCandidateDiagnostics = diagnostic => {
+        if (diagnostic.safeCandidateCount >= 2) {
+          onCandidateSet({
+            ...diagnostic,
+            context: {
+              ...(diagnostic.context || {}),
+              episodeKey, seed, difficulty: sim.difficulty,
+              environmentIndex, scenarioFamily, racerId: racer.id
+            },
+            rolloutEvaluation: evaluateCandidateRollouts(diagnostic)
+          });
+        }
+      };
+    }
     planner.plan = state => {
       const episodeDecisionIndex = decisionIndex++;
       const planningState = {
@@ -241,7 +243,7 @@ export function parseNpcCollectionArgs(argv = []) {
   return { seeds, difficulties, environments, scenarios, seconds, output, candidateOutput };
 }
 
-export function collectNpcExpertDataset(options, onSample, onCandidateSet = () => {}) {
+export function collectNpcExpertDataset(options, onSample, onCandidateSet = null) {
   const summaries = [];
   for (const seed of options.seeds) {
     for (const difficulty of options.difficulties) {
@@ -262,6 +264,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const options = parseNpcCollectionArgs(process.argv.slice(2));
   fs.mkdirSync(path.dirname(path.resolve(options.output)), { recursive: true });
   const stream = fs.createWriteStream(options.output, { encoding: 'utf8' });
+  if (options.candidateOutput) fs.mkdirSync(path.dirname(path.resolve(options.candidateOutput)), { recursive: true });
   const candidateStream = options.candidateOutput
     ? fs.createWriteStream(options.candidateOutput, { encoding: 'utf8' }) : null;
   let totalSamples = 0;
