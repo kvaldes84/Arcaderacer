@@ -616,6 +616,7 @@ export class NpcPlanner {
         bestAnyTargetOffset: bestAny?.targetOffset ?? null,
         candidates: candidateDiagnostics,
         ego: {
+          distance: state.racer.distance,
           speed: state.racer.physics.speed,
           lateral: state.racer.lateral,
           steer: state.racer.physics.steer || 0,
