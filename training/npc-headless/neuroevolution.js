@@ -578,6 +578,8 @@ export function runNeuroevolution({ seedPayload, options, evaluate = evaluatePay
       mutationSigmaStart: options.mutationSigma,
       mutationSigmaEnd: options.mutationSigmaEnd,
       mutationRate: options.mutationRate,
+      riskWeight: options.riskWeight,
+      riskQuantile: options.riskQuantile,
       eliteCount: options.eliteCount,
       selection: 'two-way tournament among top 50% ranked by mean fitness penalized by lower-tail CVaR; fixed planner anchor and elite copies; global best risk-adjusted checkpoint retained',
       environmentIndices: options.environmentIndices,
