@@ -27,7 +27,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9C horizon-resolved forecast validation and 0.5-second candidate sensitivity
+# Stage 9C horizon-resolved forecast validation and 0.5/1-second candidate sensitivity
 permissions:
   contents: read
 
@@ -51,7 +51,7 @@ jobs:
         run: npm test
       - name: Collect multi-scenario candidate rollout pilot
         run: |
-          npm run collect:npc-expert -- --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --seconds=3 --output=artifacts/npc-expert-smoke.jsonl --candidate-output=artifacts/npc-candidate-rollouts.jsonl
+          npm run collect:npc-expert -- --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --seconds=3 --output=artifacts/npc-expert-smoke.jsonl --candidate-output=artifacts/npc-candidate-rollouts.jsonl
       - name: Collect actual RaceSim forecast validation
         run: |
           npm run collect:npc-expert -- --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --seconds=8 --output=artifacts/npc-expert-validation.jsonl --forecast-validation-output=artifacts/npc-forecast-validation.jsonl --forecast-validation-every=8
