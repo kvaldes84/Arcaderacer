@@ -70,6 +70,45 @@ function testDiagnosticsAreOptInAndDecisionNeutral() {
   }
 }
 
+function testDiagnosticParityForBrakingAndPassCommitment() {
+  const brakingState = makeState();
+  brakingState.traffic = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((lane, index) => ({
+    id: 'blocked-' + index, isTrafficVehicle: true, z: 155, speed: 20, lane,
+    halfWidth: 1.39, halfLength: 2.94,
+    physics: { speed: 20, steer: 0, lateralVelocity: 0, spin: 0 }
+  }));
+  const committedPassState = makeState();
+  committedPassState.driver.passTargetId = 'slow-traffic';
+  committedPassState.driver.passOffset = 4;
+
+  for (const [label, state] of [
+    ['braking', brakingState],
+    ['pass commitment', committedPassState]
+  ]) {
+    const ordinary = new NpcPlanner({ risk: 0.4 }).plan(state);
+    let report = null;
+    const instrumented = new NpcPlanner({
+      risk: 0.4,
+      onCandidateDiagnostics(value) { report = value; }
+    }).plan(state);
+    assert.deepEqual(instrumented, ordinary,
+      label + ' diagnostics must preserve every planner output');
+    assert.ok(report && report.candidateCount > 0,
+      label + ' diagnostics must capture the complete candidate set');
+    for (const candidate of report.candidates) {
+      const total = Object.values(candidate.costComponents).reduce((sum, value) => sum + value, 0);
+      assert.ok(Math.abs(total - candidate.cost) < 1e-8,
+        label + ' cost components must reconcile to total cost');
+    }
+    if (label === 'braking') assert.equal(ordinary.brake, true,
+      'the parity fixture must exercise the braking decision path');
+    if (label === 'pass commitment') {
+      assert.equal(ordinary.passTargetId, 'slow-traffic',
+        'the parity fixture must exercise the committed-pass decision path');
+    }
+  }
+}
+
 function testConfigIdentityChangesWithPlannerConfiguration() {
   const baseline = new NpcPlanner();
   const changed = new NpcPlanner({ config: { ...baseline.config, minTtc: baseline.config.minTtc + 0.1 } });
@@ -92,6 +131,7 @@ function testDiagnosticsAreAbsentByDefault() {
 }
 
 testDiagnosticsAreOptInAndDecisionNeutral();
+testDiagnosticParityForBrakingAndPassCommitment();
 testConfigIdentityChangesWithPlannerConfiguration();
 testDiagnosticsAreAbsentByDefault();
 console.log('NPC planner candidate diagnostics checks passed: opt-in capture and decision parity.');
