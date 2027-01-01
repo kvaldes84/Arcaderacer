@@ -56,3 +56,9 @@ A restricted research-only intervention now applies the least-cost candidate tha
 The paired harness runs baseline and treatment episodes from identical seeds, difficulty, environment, and scenario settings. The pilot focuses on traffic-lane-change and dense-traffic scenarios, where Stage 9B found most forecast safety issues. It compares actual NPC traffic contacts and collision events, barrier impacts, off-road seconds, average speed, and distance. This is a headless NPC-policy experiment, not a substitute for required player gameplay testing.
 
 A positive result requires repeatable paired reductions in actual contacts/barrier/off-road outcomes without material speed or distance loss, across both seeds and difficulty settings. Predicted rollout metrics alone are not sufficient. The experiment remains research-only and does not alter the production planner.
+
+### Stage 9D initial paired result and tighter gate
+
+The first paired pilot ran 12 baseline/treatment pairs (two seeds, three difficulties, traffic-lane-change and dense-traffic scenarios) with the broad 20-unit safety-dominance override. It applied 1,878 overrides. Actual NPC traffic contacts and collision events showed no net reduction; barrier impacts were zero in both arms. Off-road time fell by only 0.37 seconds total across the 12 pairs, while the treatment produced some substantial speed/distance regressions in individual pairs. This does not validate the broad override policy.
+
+The follow-up gate is narrower: override only when the candidate reduces predicted contact count, or reduces predicted off-road time by at least 0.05 seconds over the 1-second rollout, while remaining no worse on both actor groups and staying within the 20-unit planner-cost limit. This excludes tiny clearance-only changes. A second paired RaceSim run will determine whether that targeted signal produces actual benefit.
