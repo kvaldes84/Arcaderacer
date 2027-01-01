@@ -64,15 +64,18 @@ function testDiagnosticsAreOptInAndDecisionNeutral() {
   }
 }
 
-function testDiagnosticsDisabledDoesNotInvokeObserver() {
-  let calls = 0;
-  const planner = new NpcPlanner({ onCandidateDiagnostics: () => calls++ });
-  planner.onCandidateDiagnostics = null;
-  planner.plan(makeState());
-  assert.equal(calls, 0,
-    'the default planner path must not allocate or emit diagnostics');
+function testDiagnosticsAreAbsentByDefault() {
+  const planner = new NpcPlanner();
+  assert.equal(planner.onCandidateDiagnostics, null,
+    'the production planner must not enable diagnostics by default');
+  const output = planner.plan(makeState());
+  assert.deepEqual(Object.keys(output), [
+    'targetOffset', 'usableHalfWidth', 'brake', 'brakeAmount', 'minTtc',
+    'collisionTime', 'passTargetId', 'defending', 'defenseTargetId',
+    'positionRank', 'maneuver', 'passOffset'
+  ], 'the default planner return shape must remain unchanged');
 }
 
 testDiagnosticsAreOptInAndDecisionNeutral();
-testDiagnosticsDisabledDoesNotInvokeObserver();
+testDiagnosticsAreAbsentByDefault();
 console.log('NPC planner candidate diagnostics checks passed: opt-in capture and decision parity.');
