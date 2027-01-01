@@ -93,7 +93,7 @@ export function runSingleDecisionCandidateComparison(options, {
             ...episode,
             onSample: () => {},
             captureStepMetrics: true,
-            onCandidateEvaluation: ({ context, evaluation }) => {
+            onCandidateEvaluation: ({ context, evaluation, diagnostic }) => {
               const alternative = selectCandidateForTarget(
                 evaluation, options.targetMode ?? 'best', options.candidateCostLimit
               );
