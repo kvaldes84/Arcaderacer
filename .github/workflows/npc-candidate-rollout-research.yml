@@ -33,7 +33,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9D isolated single-decision paired RaceSim counterfactuals
+# Stage 9E isolated single-decision paired RaceSim counterfactuals
 permissions:
   contents: read
 
