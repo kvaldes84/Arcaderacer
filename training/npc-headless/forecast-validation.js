@@ -11,6 +11,16 @@ const mean = values => values.length
   ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(5))
   : null;
 
+const summarizeErrors = errors => ({
+  meanAbsLateralError: mean(errors.lateral),
+  p90AbsLateralError: percentile(errors.lateral, 0.9),
+  maxAbsLateralError: percentile(errors.lateral, 1),
+  meanAbsLongitudinalError: mean(errors.longitudinal),
+  p90AbsLongitudinalError: percentile(errors.longitudinal, 0.9),
+  maxAbsLongitudinalError: percentile(errors.longitudinal, 1),
+  observationCount: errors.lateral.length
+});
+
 function forecastGroupAt(frames, group, time) {
   if (time < 0 || time > frames[frames.length - 1].time + 1e-9) return [];
   if (time <= frames[0].time) return frames[0][group];
@@ -30,7 +40,7 @@ function forecastGroupAt(frames, group, time) {
   });
 }
 
-export function createPendingForecastValidation(diagnostic, context, startTime) {
+export function createPendingForecastValidation(diagnostic, context, startTime, trafficResetEpochs = null) {
   if (!diagnostic?.ego || !Number.isFinite(diagnostic.ego.distance) ||
       !Number.isFinite(diagnostic.ego.speed) ||
       !Array.isArray(diagnostic.forecastFrames) || diagnostic.forecastFrames.length < 2) {
@@ -44,32 +54,36 @@ export function createPendingForecastValidation(diagnostic, context, startTime) 
     startEgoDistance: diagnostic.ego.distance,
     startEgoSpeed: diagnostic.ego.speed,
     fixedStep: CONFIG.GAME.FIXED_STEP,
+    trafficResetEpochs: Object.fromEntries(trafficResetEpochs ?? []),
     frames: diagnostic.forecastFrames,
     nextFrameIndex: 0,
-    lateralErrors: [],
-    longitudinalErrors: [],
+    errors: {
+      traffic: { lateral: [], longitudinal: [] },
+      racers: { lateral: [], longitudinal: [] }
+    },
     actorObservationCount: 0,
     missingActorCount: 0,
+    trafficResetCount: 0,
     sampleTimeOffsets: []
   };
 }
 
 function summarize(record) {
-  const horizonSeconds = record.frames[record.frames.length - 1].time;
   return {
     schemaVersion: 1,
     evaluation: 'observed-racesim-vs-planner-frozen-forecast',
     context: record.context,
-    horizonSeconds,
+    horizonSeconds: record.frames[record.frames.length - 1].time,
     forecastFramesCompared: record.nextFrameIndex,
     actorObservationCount: record.actorObservationCount,
     missingActorCount: record.missingActorCount,
-    meanAbsLateralError: mean(record.lateralErrors),
-    p90AbsLateralError: percentile(record.lateralErrors, 0.9),
-    maxAbsLateralError: percentile(record.lateralErrors, 1),
-    meanAbsLongitudinalError: mean(record.longitudinalErrors),
-    p90AbsLongitudinalError: percentile(record.longitudinalErrors, 0.9),
-    maxAbsLongitudinalError: percentile(record.longitudinalErrors, 1),
+    trafficResetCount: record.trafficResetCount,
+    traffic: summarizeErrors(record.errors.traffic),
+    racers: summarizeErrors(record.errors.racers),
+    combined: summarizeErrors({
+      lateral: [...record.errors.traffic.lateral, ...record.errors.racers.lateral],
+      longitudinal: [...record.errors.traffic.longitudinal, ...record.errors.racers.longitudinal]
+    }),
     maxSampleTimeOffsetSeconds: record.sampleTimeOffsets.length
       ? Number(Math.max(...record.sampleTimeOffsets).toFixed(5)) : 0
   };
@@ -77,11 +91,12 @@ function summarize(record) {
 
 /**
  * Compare frozen obstacle forecasts with observed production RaceSim actors.
- * RaceSim updates traffic before the racing-NPC planning call but moves racing
- * NPCs afterward. Sampling accounts for that one-fixed-step phase difference:
- * traffic is compared at t, while racer forecasts are compared at t + fixedStep.
+ * RaceSim updates traffic before racing-NPC planning but moves racing NPCs
+ * afterward, so traffic is compared at t and racers at t + one fixed step.
+ * Traffic respawns are tracked separately instead of being mistaken for
+ * ordinary prediction error.
  */
-export function advancePendingForecastValidations(pending, sim, currentTime, onComplete) {
+export function advancePendingForecastValidations(pending, sim, currentTime, onComplete, trafficResetEpochs = null) {
   if (!Array.isArray(pending) || typeof onComplete !== 'function') {
     throw new TypeError('pending and onComplete are required');
   }
@@ -96,6 +111,11 @@ export function advancePendingForecastValidations(pending, sim, currentTime, onC
       const compareGroup = (group, predictionTime) => {
         const forecasts = forecastGroupAt(record.frames, group, predictionTime);
         for (const forecast of forecasts) {
+          if (group === 'traffic' &&
+              record.trafficResetEpochs[forecast.id] !== (trafficResetEpochs?.get(forecast.id) ?? 0)) {
+            record.trafficResetCount++;
+            continue;
+          }
           const actor = group === 'traffic'
             ? sim.traffic.find(item => item.id === forecast.id)
             : sim.racers.find(item => item.id === forecast.id);
@@ -111,8 +131,8 @@ export function advancePendingForecastValidations(pending, sim, currentTime, onC
           }
           const predictedWorldDistance = record.startEgoDistance +
             record.startEgoSpeed * predictionTime + forecast.longitudinal;
-          record.longitudinalErrors.push(Math.abs(actualDistance - predictedWorldDistance));
-          record.lateralErrors.push(Math.abs(actualLateral - forecast.lateral));
+          record.errors[group].longitudinal.push(Math.abs(actualDistance - predictedWorldDistance));
+          record.errors[group].lateral.push(Math.abs(actualLateral - forecast.lateral));
           record.actorObservationCount++;
         }
       };
