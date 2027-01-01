@@ -4,6 +4,7 @@ import { RaceSim } from '../../src/race/RaceSim.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
+import { evaluateCandidateRollouts } from './candidate-rollout.js';
 
 export const NPC_EXPERT_DATASET_VERSION = 4;
 export const NPC_SCENARIO_FAMILIES = Object.freeze([
@@ -83,7 +84,8 @@ export function collectNpcExpertEpisode({
   difficulty = 'NORMAL',
   environmentIndex = 0,
   scenarioFamily = 'baseline',
-  onSample = () => {}
+  onSample = () => {},
+  onCandidateSet = () => {}
 } = {}) {
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
@@ -91,6 +93,7 @@ export function collectNpcExpertEpisode({
     throw new RangeError('environmentIndex is outside the configured environment range');
   }
   if (typeof onSample !== 'function') throw new TypeError('onSample must be a function');
+  if (typeof onCandidateSet !== 'function') throw new TypeError('onCandidateSet must be a function');
 
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({
@@ -121,9 +124,32 @@ export function collectNpcExpertEpisode({
     if (racer.isPlayer || !racer.driver?.planner) continue;
     const planner = racer.driver.planner;
     const originalPlan = planner.plan.bind(planner);
+    planner.onCandidateDiagnostics = diagnostic => {
+      if (diagnostic.safeCandidateCount >= 2) {
+        onCandidateSet({
+          ...diagnostic,
+          context: {
+            ...(diagnostic.context || {}),
+            episodeKey, seed, difficulty: sim.difficulty,
+            environmentIndex, scenarioFamily, racerId: racer.id
+          },
+          rolloutEvaluation: evaluateCandidateRollouts(diagnostic)
+        });
+      }
+    };
     planner.plan = state => {
+      const episodeDecisionIndex = decisionIndex++;
+      const planningState = {
+        ...state,
+        diagnosticContext: {
+          episodeKey, seed, difficulty: sim.difficulty,
+          environmentIndex, scenarioFamily, racerId: racer.id,
+          simulationTimeSeconds: Number(sim.clock.toFixed(4)),
+          decisionIndex: episodeDecisionIndex
+        }
+      };
       const observation = createNpcObservation(state);
-      const result = originalPlan(state);
+      const result = originalPlan(planningState);
       const action = createNpcExpertAction(result, result.usableHalfWidth);
       const rawTargetOffsetFraction = result.targetOffset / result.usableHalfWidth;
       minRawTargetOffsetFraction = Math.min(minRawTargetOffsetFraction, rawTargetOffsetFraction);
@@ -140,7 +166,7 @@ export function collectNpcExpertEpisode({
           environmentIndex,
           scenarioFamily,
           simulationTimeSeconds: Number(sim.clock.toFixed(4)),
-          decisionIndex: decisionIndex++
+          decisionIndex: episodeDecisionIndex
         },
         observation,
         action,
@@ -206,15 +232,16 @@ export function parseNpcCollectionArgs(argv = []) {
   const scenarios = parseList(options.scenarios, NPC_SCENARIO_FAMILIES.join(','));
   const seconds = Number(options.seconds ?? 30);
   const output = options.output ?? 'artifacts/npc-expert-data.jsonl';
+  const candidateOutput = options['candidate-output'] ?? null;
   if (!seeds.length || seeds.some(seed => !Number.isInteger(seed) || seed < 0)) throw new TypeError('seeds must be non-negative integers');
   if (!difficulties.length || difficulties.some(value => !['EASY', 'NORMAL', 'HARD'].includes(value))) throw new TypeError('invalid difficulty list');
   if (!environments.length || environments.some(value => !Number.isInteger(value) || value < 0 || value >= CONFIG.ENVIRONMENTS.length)) throw new TypeError('invalid environment list');
   if (!scenarios.length || scenarios.some(value => !NPC_SCENARIO_FAMILIES.includes(value))) throw new TypeError('invalid scenario list');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
-  return { seeds, difficulties, environments, scenarios, seconds, output };
+  return { seeds, difficulties, environments, scenarios, seconds, output, candidateOutput };
 }
 
-export function collectNpcExpertDataset(options, onSample) {
+export function collectNpcExpertDataset(options, onSample, onCandidateSet = () => {}) {
   const summaries = [];
   for (const seed of options.seeds) {
     for (const difficulty of options.difficulties) {
@@ -222,7 +249,7 @@ export function collectNpcExpertDataset(options, onSample) {
         for (const scenarioFamily of options.scenarios) {
           summaries.push(collectNpcExpertEpisode({
             seed, difficulty, environmentIndex, scenarioFamily,
-            seconds: options.seconds, onSample
+            seconds: options.seconds, onSample, onCandidateSet
           }));
         }
       }
@@ -235,20 +262,30 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const options = parseNpcCollectionArgs(process.argv.slice(2));
   fs.mkdirSync(path.dirname(path.resolve(options.output)), { recursive: true });
   const stream = fs.createWriteStream(options.output, { encoding: 'utf8' });
+  const candidateStream = options.candidateOutput
+    ? fs.createWriteStream(options.candidateOutput, { encoding: 'utf8' }) : null;
   let totalSamples = 0;
+  let candidateSetCount = 0;
   const summaries = collectNpcExpertDataset(options, record => {
     stream.write(JSON.stringify(record) + '\n');
     totalSamples++;
+  }, record => {
+    if (candidateStream) candidateStream.write(JSON.stringify(record) + '\n');
+    candidateSetCount++;
   });
-  await new Promise((resolve, reject) => {
-    stream.once('error', reject);
-    stream.end(resolve);
-  });
+  await Promise.all([stream, ...(candidateStream ? [candidateStream] : [])].map(outputStream =>
+    new Promise((resolve, reject) => {
+      outputStream.once('error', reject);
+      outputStream.end(resolve);
+    })
+  ));
   const report = {
     output: path.resolve(options.output),
     datasetVersion: NPC_EXPERT_DATASET_VERSION,
     episodeCount: summaries.length,
     totalSamples,
+    candidateSetCount,
+    candidateOutput: options.candidateOutput ? path.resolve(options.candidateOutput) : null,
     maneuverCounts: summaries.reduce((totals, item) => {
       for (const [key, value] of Object.entries(item.maneuverCounts)) totals[key] += value;
       return totals;
