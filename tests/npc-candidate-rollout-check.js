@@ -54,7 +54,7 @@ assert.ok(first.trafficSafetyDominators[0].trafficCollisionCount < first.planner
 assert.deepEqual(first, second, 'candidate rollouts must be deterministic');
 assert.equal(shortHorizon.horizonSeconds, 0.2);
 assert.equal(shortHorizon.evaluatedCandidateCount, 2);
-assert.equal(oneSecondHorizon.horizonSeconds, 0.5);
+assert.equal(intermediateHorizon.horizonSeconds, 0.5);
 assert.ok(first.candidates.every(candidate => candidate.plannerSafe));
 assert.ok(first.candidates.every(candidate => Number.isFinite(candidate.steeringEffort)));
 assert.throws(() => evaluateCandidateRollouts({}), /complete candidate diagnostic/);
