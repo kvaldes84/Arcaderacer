@@ -39,6 +39,19 @@ function testPhysicsPredictionIsOptIn() {
     'production NPC prediction must remain on the established path unless explicitly enabled');
   assert.equal(new NpcPlanner({ physicsConsistentPrediction: true }).physicsConsistentPrediction, true,
     'the experimental path must be explicitly selectable for isolated validation');
+
+  const originalLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  try {
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { search: '?mode=cup&npcPhysicsPrediction=1' }
+    });
+    assert.equal(new NpcPlanner().physicsConsistentPrediction, true,
+      'the URL query switch must enable the experiment without changing game UI');
+  } finally {
+    if (originalLocation) Object.defineProperty(globalThis, 'location', originalLocation);
+    else delete globalThis.location;
+  }
 }
 
 function testCandidatePathMatchesProductionPhysics() {
