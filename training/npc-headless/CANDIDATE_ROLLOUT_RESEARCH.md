@@ -88,3 +88,9 @@ The six-seed off-road-only single-decision pilot found 15 eligible interventions
 The rollout overestimated the size of the off-road reduction (mean predicted 0.602 s versus mean observed 0.089 s), but its direction was correct whenever the baseline had an actual off-road event. This is a promising deterministic off-road-correction signal, not enough data for neural training. Expand the seed sample before deciding whether to build a dedicated learned value model or retain a deterministic correction.
 
 The independent confirmation cohort uses six additional seeds (505, 606, 707, 808, 909, 1001) with the same difficulty, environment, scenario, and outcome-window matrix; it is kept separate from the initial six-seed result.
+
+Across both independent six-seed cohorts, the offroad-only single-decision test produced 23 eligible interventions. Eleven baseline windows contained actual off-road time, and all eleven treatment windows reduced it to zero; the other twelve baseline windows had no off-road time and remained at zero. No intervention increased off-road time. The combined observed reduction was 1.6332 seconds across the 23 one-second windows. The rollout predicted 12.2333 seconds of reduction, so it substantially overestimated magnitude while correctly identifying all observed off-road events. This supports further deterministic off-road validation, not neural training.
+
+## Stage 9G — repeated off-road-only policy validation
+
+The next paired experiment applies the offroad-only selector at every eligible NPC decision, rather than once per episode, using the independent second seed cohort and dense-traffic scenario. It tests whether the local off-road benefit persists when multiple NPCs repeatedly use the correction and interact with each other. The same hard-safety dominance requirement and 20-unit planner-cost cap remain in force.
