@@ -89,9 +89,6 @@ export function evaluateCandidateRollouts(diagnostic, {
     }
     const barrierImpacts = physics.barrierImpactSerial;
     const settlingError = Math.abs(candidate.targetOffset - physics.lateral);
-    const rolloutCost = collisionCount * 1e6 + barrierImpacts * 1e5 +
-      offroadSeconds * 100 + steeringEffort * 0.1 + settlingError * 0.5 +
-      (Number.isFinite(minimumClearance) ? 1 / Math.max(0.05, minimumClearance) : 0);
     return {
       targetOffset: candidate.targetOffset,
       plannerCost: candidate.cost,
@@ -102,23 +99,45 @@ export function evaluateCandidateRollouts(diagnostic, {
       offroadSeconds: Number(offroadSeconds.toFixed(5)),
       minimumClearance: Number.isFinite(minimumClearance) ? Number(minimumClearance.toFixed(5)) : null,
       steeringEffort: Number(steeringEffort.toFixed(5)),
-      settlingError: Number(settlingError.toFixed(5)),
-      rolloutCost: Number(rolloutCost.toFixed(5))
+      settlingError: Number(settlingError.toFixed(5))
     };
-  }).sort((a, b) => a.rolloutCost - b.rolloutCost || a.targetOffset - b.targetOffset);
+  });
+  const clearance = candidate => candidate.minimumClearance ?? Infinity;
+  const dominates = (a, b) => {
+    const lowerIsBetter = ['collisionCount', 'barrierImpacts', 'offroadSeconds',
+      'plannerCost', 'steeringEffort', 'settlingError'];
+    let strictlyBetter = false;
+    for (const key of lowerIsBetter) {
+      if (a[key] > b[key] + 1e-8) return false;
+      if (a[key] < b[key] - 1e-8) strictlyBetter = true;
+    }
+    if (clearance(a) < clearance(b) - 1e-8) return false;
+    if (clearance(a) > clearance(b) + 1e-8) strictlyBetter = true;
+    return strictlyBetter;
+  };
   const plannerChoice = results.find(item => item.targetOffset === diagnostic.selectedTargetOffset) ?? null;
-  const rolloutChoice = results[0] ?? null;
+  const dominators = plannerChoice
+    ? results.filter(item => item !== plannerChoice && dominates(item, plannerChoice)) : [];
+  const paretoFront = results.filter(candidate =>
+    !results.some(other => other !== candidate && dominates(other, candidate))
+  );
+  const rolloutChoice = plannerChoice && dominators.length === 0
+    ? plannerChoice
+    : [...paretoFront].sort((a, b) => a.plannerCost - b.plannerCost ||
+      a.steeringEffort - b.steeringEffort || a.targetOffset - b.targetOffset)[0] ?? null;
   return {
     schemaVersion: 1,
     evaluation: 'production-physics-frozen-obstacle-lateral-rollout',
+    rankingMethod: 'pareto-dominance-across-safety-and-planner-objectives',
     horizonSeconds: horizon,
     fixedStep,
     safeCandidateCount: safeCandidates.length,
     evaluatedCandidateCount: results.length,
     plannerChoice,
+    plannerChoiceDominated: dominators.length > 0,
+    dominators: dominators.map(item => item.targetOffset),
+    paretoFrontTargetOffsets: paretoFront.map(item => item.targetOffset),
     rolloutChoice,
-    plannerRegret: plannerChoice && rolloutChoice
-      ? Number((plannerChoice.rolloutCost - rolloutChoice.rolloutCost).toFixed(5)) : null,
     candidates: results
   };
 }
