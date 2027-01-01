@@ -91,6 +91,7 @@ export function collectNpcExpertEpisode({
   forecastValidationEvery = 8,
   candidateOverrideCostLimit = null,
   candidateOverrideMode = 'best',
+  candidateOverrideCooldownSeconds = 0,
   candidateOverrideAt = null,
   onCandidateEvaluation = null,
   captureStepMetrics = false
@@ -109,6 +110,9 @@ export function collectNpcExpertEpisode({
   }
   if (!['best', 'offroad'].includes(candidateOverrideMode)) {
     throw new RangeError('candidateOverrideMode must be best or offroad');
+  }
+  if (!Number.isFinite(candidateOverrideCooldownSeconds) || candidateOverrideCooldownSeconds < 0) {
+    throw new RangeError('candidateOverrideCooldownSeconds must be non-negative');
   }
   if (candidateOverrideAt !== null && (!candidateOverrideAt.racerId ||
       !Number.isInteger(candidateOverrideAt.decisionIndex) || !Number.isFinite(candidateOverrideAt.targetOffset))) {
@@ -164,6 +168,7 @@ export function collectNpcExpertEpisode({
   let candidateOverrideOffroadReductionCount = 0;
   let candidateOverrideAppliedAt = null;
   const stepMetrics = captureStepMetrics ? [] : null;
+  const lastCandidateOverrideTimeByRacer = new Map();
   let npcOffroadSeconds = 0;
   let npcSpeedDistance = 0;
   let npcActiveTime = 0;
@@ -216,7 +221,9 @@ export function collectNpcExpertEpisode({
         if (onCandidateEvaluation && oneSecondEvaluation) {
           onCandidateEvaluation({ diagnostic, context, evaluation: oneSecondEvaluation });
         }
-        if (candidateOverrideCostLimit !== null && oneSecondEvaluation) {
+        const lastOverrideTime = lastCandidateOverrideTimeByRacer.get(racer.id) ?? -Infinity;
+        const cooldownElapsed = sim.clock - lastOverrideTime >= candidateOverrideCooldownSeconds;
+        if (candidateOverrideCostLimit !== null && oneSecondEvaluation && cooldownElapsed) {
           const alternative = candidateOverrideMode === 'offroad'
             ? selectOffroadImprovementCandidate(oneSecondEvaluation, {
                 maxPlannerCostDelta: candidateOverrideCostLimit
@@ -266,6 +273,7 @@ export function collectNpcExpertEpisode({
         : { ...plannedResult, targetOffset: pendingCandidateOverride };
       if (pendingCandidateOverride !== null) {
         candidateOverrideCount++;
+        lastCandidateOverrideTimeByRacer.set(racer.id, sim.clock);
         candidateOverrideAppliedAt = { ...pendingCandidateOverrideContext, targetOffset: pendingCandidateOverride };
       }
       const action = createNpcExpertAction(result, result.usableHalfWidth);
@@ -357,6 +365,7 @@ export function collectNpcExpertEpisode({
     candidateOverrideOffroadReductionCount,
     candidateOverrideCostLimit,
     candidateOverrideMode,
+    candidateOverrideCooldownSeconds,
     candidateOverrideAppliedAt,
     stepMetrics,
     npcTrafficContactCount: sim.racers.filter(racer => !racer.isPlayer)
