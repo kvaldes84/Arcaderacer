@@ -46,7 +46,7 @@ const options = {
   candidateCostLimit: 20
 };
 const runEpisode = args => {
-  if (args.onCandidateEvaluation) args.onCandidateEvaluation({ context, evaluation });
+  if (args.onCandidateEvaluation) args.onCandidateEvaluation({ context, evaluation, diagnostic: { ego: { lateral: 4, usableHalfWidth: 8 } } });
   const treatment = args.candidateOverrideAt !== undefined;
   const treatmentSteps = steps.map(item => ({
     ...item,
