@@ -35,10 +35,10 @@ export function extractOutcomeWindow(stepMetrics, startTime, durationSeconds = 1
   };
 }
 
-export function selectCandidateForTarget(evaluation, targetMode = 'best', maxPlannerCostDelta = 20) {
+export function selectCandidateForTarget(evaluation, targetMode = 'best', maxPlannerCostDelta = 20, minPlannerOffroadSeconds = 0.63) {
   if (targetMode === 'offroad') {
     const planner = evaluation?.plannerChoice;
-    if (!planner || !evaluation.plannerChoiceSafetyDominated) return null;
+    if (!planner || !evaluation.plannerChoiceSafetyDominated || planner.offroadSeconds < minPlannerOffroadSeconds) return null;
     const alternative = evaluation.safetyDominators
       .filter(candidate => candidate.plannerCostDelta <= maxPlannerCostDelta &&
         candidate.offroadSeconds <= planner.offroadSeconds - 0.05)
@@ -95,7 +95,8 @@ export function runSingleDecisionCandidateComparison(options, {
             captureStepMetrics: true,
             onCandidateEvaluation: ({ context, evaluation, diagnostic }) => {
               const alternative = selectCandidateForTarget(
-                evaluation, options.targetMode ?? 'best', options.candidateCostLimit
+                evaluation, options.targetMode ?? 'best', options.candidateCostLimit,
+                options.candidateMinPredictedOffroadSeconds ?? 0.63
               );
               if (!alternative) return;
               const planner = evaluation.plannerChoice;
@@ -164,7 +165,7 @@ export function runSingleDecisionCandidateComparison(options, {
           const pair = {
             schemaVersion: 1,
             evaluation: 'single-decision-paired-racesim-counterfactual',
-            context: { ...episode, candidateCostLimit: options.candidateCostLimit, targetMode: options.targetMode ?? 'best' },
+            context: { ...episode, candidateCostLimit: options.candidateCostLimit, targetMode: options.targetMode ?? 'best', candidateMinPredictedOffroadSeconds: options.candidateMinPredictedOffroadSeconds ?? 0.63 },
             targetDecision: target,
             baselineWindow,
             treatmentWindow,
@@ -192,8 +193,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const args = process.argv.slice(2);
   const costArg = args.find(arg => arg.startsWith('--candidate-cost-limit='));
   const targetArg = args.find(arg => arg.startsWith('--candidate-target='));
+  const riskArg = args.find(arg => arg.startsWith('--candidate-min-predicted-offroad='));
   const candidateCostLimit = Number(costArg?.split('=')[1] ?? 20);
   const targetMode = targetArg?.split('=')[1] ?? 'best';
+  const candidateMinPredictedOffroadSeconds = Number(riskArg?.split('=')[1] ?? 0.63);
+  if (!Number.isFinite(candidateMinPredictedOffroadSeconds) || candidateMinPredictedOffroadSeconds < 0) {
+    throw new RangeError('candidate-min-predicted-offroad must be non-negative');
+  }
   if (!['best', 'contact', 'offroad'].includes(targetMode)) {
     throw new RangeError('candidate-target must be best, contact, or offroad');
   }
@@ -201,10 +207,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     throw new RangeError('candidate-cost-limit must be a non-negative number');
   }
   const options = parseNpcCollectionArgs(args.filter(arg =>
-    !arg.startsWith('--candidate-cost-limit=') && !arg.startsWith('--candidate-target=')
+    !arg.startsWith('--candidate-cost-limit=') && !arg.startsWith('--candidate-target=') &&
+    !arg.startsWith('--candidate-min-predicted-offroad=')
   ));
   options.candidateCostLimit = candidateCostLimit;
   options.targetMode = targetMode;
+  options.candidateMinPredictedOffroadSeconds = candidateMinPredictedOffroadSeconds;
   fs.mkdirSync(path.dirname(path.resolve(options.output)), { recursive: true });
   const stream = fs.createWriteStream(options.output, { encoding: 'utf8' });
   const result = runSingleDecisionCandidateComparison(options, {
@@ -228,6 +236,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     successfulOverrideCount: result.successfulOverrideCount,
     candidateCostLimit: result.candidateCostLimit,
     targetMode: options.targetMode,
+    candidateMinPredictedOffroadSeconds: options.candidateMinPredictedOffroadSeconds,
     pairedOutcomeDeltaTotals: totals,
     output: path.resolve(options.output)
   }, null, 2));
