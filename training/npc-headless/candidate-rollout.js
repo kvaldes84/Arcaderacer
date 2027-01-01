@@ -199,11 +199,12 @@ export function selectSafetyImprovementCandidate(evaluation, {
   if (!evaluation?.plannerChoice || !evaluation.plannerChoiceSafetyDominated ||
       !Array.isArray(evaluation.safetyDominators)) return null;
   const planner = evaluation.plannerChoice;
-  const alternative = evaluation.safetyDominators.find(candidate =>
-    candidate.plannerCostDelta <= maxPlannerCostDelta &&
-    (candidate.collisionCount < planner.collisionCount ||
-      candidate.offroadSeconds <= planner.offroadSeconds - minOffroadReductionSeconds)
-  );
+  const alternative = evaluation.safetyDominators
+    .filter(candidate => candidate.plannerCostDelta <= maxPlannerCostDelta &&
+      (candidate.collisionCount < planner.collisionCount ||
+        candidate.offroadSeconds <= planner.offroadSeconds - minOffroadReductionSeconds))
+    .sort((a, b) => a.plannerCostDelta - b.plannerCostDelta ||
+      a.targetOffset - b.targetOffset)[0] ?? null;
   if (!alternative) return null;
   return {
     ...alternative,
