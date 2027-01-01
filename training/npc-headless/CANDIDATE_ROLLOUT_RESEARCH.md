@@ -15,7 +15,7 @@ This stage tests that question before any neural model is considered.
 5. Longitudinal speed is held constant and obstacle forecasts are frozen. This isolates the lateral target choice and keeps the experiment deterministic.
 6. Candidate outcomes are kept as separate metrics: forecast contacts, barrier impacts, off-road time, minimum clearance, steering effort, settling error, and the planner's existing strategic cost. A candidate is reported as safety-dominating only if it is no worse on forecast contacts, barrier impacts, and off-road time, and strictly better on at least one safety measure (including minimum clearance). The alternative's increase in the planner's existing strategic cost is reported separately. This deliberately exposes the safety-versus-positioning trade-off instead of hiding it in an arbitrary weighted sum.
 
-The evaluator never considers a candidate rejected by the planner. It reports traffic and racing-NPC collision/clearance outcomes separately; overall safety dominance requires no regression in either actor group. It does not feed its result back into gameplay.
+The evaluator never considers a candidate rejected by the planner. It reports traffic and racing-NPC collision/clearance outcomes separately; overall safety dominance requires no regression in either actor group. The collector evaluates both the full forecast horizon and a 0.5-second short horizon to test whether more reliable near-term predictions expose a stronger signal. It does not feed its result back into gameplay.
 
 ## Known limitations
 
