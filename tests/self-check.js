@@ -1195,7 +1195,7 @@ function checkNpcSweptPathPrediction() {
     racer: npc, driver, traffic: [traffic], racers: [npc], curvature: 0
   });
   assert.ok(plan.targetOffset < -CONFIG.NPC.passClearance,
-    'swept prediction keeps the NPC on the clear side instead of crossing through traffic');
+    'swept prediction keeps the NPC on the clear side instead of crossing through traffic; plan=' + JSON.stringify(plan));
   assert.equal(plan.brake, false,
     'NPC retains a clear alternative line without unnecessary panic braking');
 }
