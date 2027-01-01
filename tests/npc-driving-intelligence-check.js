@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { NpcPlanner } from '../src/ai/NpcPlanner.js';
+import { NpcPlanner, predictNpcLateralPath } from '../src/ai/NpcPlanner.js';
+import { Physics } from '../src/physics.js';
 import { NpcDriver } from '../src/ai/NpcDriver.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 
@@ -30,7 +31,61 @@ const makeTraffic = (id, lane, options = {}) => ({
 });
 
 function makePlanner() {
-  return new NpcPlanner({ risk: 0.4 });
+  return new NpcPlanner({ risk: 0.4, physicsConsistentPrediction: true });
+}
+
+function testPhysicsPredictionIsOptIn() {
+  assert.equal(new NpcPlanner().physicsConsistentPrediction, false,
+    'production NPC prediction must remain on the established path unless explicitly enabled');
+  assert.equal(new NpcPlanner({ physicsConsistentPrediction: true }).physicsConsistentPrediction, true,
+    'the experimental path must be explicitly selectable for isolated validation');
+
+  const originalLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  try {
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { search: '?mode=cup&npcPhysicsPrediction=1' }
+    });
+    assert.equal(new NpcPlanner().physicsConsistentPrediction, true,
+      'the URL query switch must enable the experiment without changing game UI');
+  } finally {
+    if (originalLocation) Object.defineProperty(globalThis, 'location', originalLocation);
+    else delete globalThis.location;
+  }
+}
+
+function testCandidatePathMatchesProductionPhysics() {
+  const racer = makeRacer('trajectory-parity', 100, 0.5);
+  racer.physics.steer = -0.1;
+  racer.physics.lateralVelocity = 0.4;
+  racer.physics.impactLateralVelocity = -0.15;
+  racer.physics.spin = 0.2;
+  racer.aiProfile.reactionGain = 0.24;
+  const targetOffset = 4.25;
+  const horizon = 2.8;
+  const path = predictNpcLateralPath(
+    racer, targetOffset, horizon, racer.aiProfile.reactionGain
+  );
+  assert.equal(path.samples[0], racer.lateral,
+    'the predicted trajectory must begin at the NPC current lateral position');
+  const physics = new Physics();
+  physics.speed = racer.physics.speed;
+  physics.lateral = racer.lateral;
+  physics.steer = racer.physics.steer;
+  physics.lateralVelocity = racer.physics.lateralVelocity;
+  physics.impactLateralVelocity = racer.physics.impactLateralVelocity;
+  physics.spin = racer.physics.spin;
+  const dt = 1 / 60;
+
+  for (let index = 1; index < path.samples.length; index++) {
+    const steer = Math.max(-1, Math.min(1,
+      (targetOffset - physics.lateral) * racer.aiProfile.reactionGain));
+    physics.update(dt, {
+      steer, throttle: 1, brake: 0, maxSpeed: racer.physics.speed
+    });
+    assert.ok(Math.abs(path.samples[index] - physics.lateral) < 1e-9,
+      'predicted NPC lateral position must match production Physics at every fixed step');
+  }
 }
 
 function testFindsNarrowUsableCorridor() {
@@ -332,7 +387,7 @@ function testSideBySideLaneChangeDoesNotGetIgnored() {
     traffic: [adjacentChanger], racers: [racer], curvature: 0
   });
   assert.ok(plan.targetOffset < -2,
-    'an opponent already alongside a lane-changing vehicle should choose the open side before lateral envelopes overlap');
+    'an opponent already alongside a lane-changing vehicle should choose the open side before lateral envelopes overlap; plan=' + JSON.stringify(plan));
   assert.equal(plan.brake, false,
     'the adjacent conflict should be handled by the viable lateral corridor rather than avoidable braking');
   assert.equal(plan.collisionTime, Infinity,
@@ -380,6 +435,8 @@ function testUrgentReplanForNearbyLaneChange() {
     'urgent replanning should use a short cooldown rather than running the full planner every render frame');
 }
 
+testPhysicsPredictionIsOptIn();
+testCandidatePathMatchesProductionPhysics();
 testFindsNarrowUsableCorridor();
 testDoesNotCommitToBlockedPass();
 testBrakingScalesWithConflictHorizon();
