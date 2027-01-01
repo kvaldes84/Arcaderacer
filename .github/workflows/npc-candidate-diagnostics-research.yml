@@ -1,0 +1,35 @@
+name: NPC Candidate Diagnostics (Research Only)
+
+on:
+  pull_request:
+    branches: [research/npc-candidate-value-ranking]
+    paths:
+      - 'src/ai/NpcPlanner.js'
+      - 'tests/npc-planner-candidate-diagnostics-check.js'
+      - 'package.json'
+      - '.github/workflows/npc-candidate-diagnostics-research.yml'
+  push:
+    branches: [research/npc-candidate-diagnostics]
+    paths:
+      - 'src/ai/NpcPlanner.js'
+      - 'tests/npc-planner-candidate-diagnostics-check.js'
+      - 'package.json'
+      - '.github/workflows/npc-candidate-diagnostics-research.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/ai/NpcPlanner.js
+          node --check tests/npc-planner-candidate-diagnostics-check.js
+      - name: Run full repository test suite
+        run: npm test
