@@ -143,7 +143,7 @@ export function evaluateCandidateRollouts(diagnostic, {
     return strictlyBetter;
   };
   const plannerChoice = results.find(item => item.targetOffset === diagnostic.selectedTargetOffset) ?? null;
-  const makeDominators = predicate => plannerChoice
+  const makeDominators = (predicate, group = null) => plannerChoice
     ? results.filter(item => item !== plannerChoice && predicate(item, plannerChoice))
       .map(item => ({
         ...item,
@@ -153,11 +153,12 @@ export function evaluateCandidateRollouts(diagnostic, {
         racerClearanceGain: Number((groupClearance(item, 'racers') - groupClearance(plannerChoice, 'racers')).toFixed(5))
       }))
       .sort((a, b) => a.plannerCostDelta - b.plannerCostDelta ||
-        b.clearanceGain - a.clearanceGain || a.targetOffset - b.targetOffset)
+        (group ? b[`${group}ClearanceGain`] - a[`${group}ClearanceGain`] : b.clearanceGain - a.clearanceGain) ||
+        a.targetOffset - b.targetOffset)
     : [];
   const safetyDominators = makeDominators(safetyDominates);
-  const trafficSafetyDominators = makeDominators((a, b) => groupDominates(a, b, 'traffic'));
-  const racerSafetyDominators = makeDominators((a, b) => groupDominates(a, b, 'racers'));
+  const trafficSafetyDominators = makeDominators((a, b) => groupDominates(a, b, 'traffic'), 'traffic');
+  const racerSafetyDominators = makeDominators((a, b) => groupDominates(a, b, 'racers'), 'racers');
   const safetyParetoFront = results.filter(candidate =>
     !results.some(other => other !== candidate && safetyDominates(other, candidate))
   );
