@@ -38,7 +38,7 @@ const diagnostic = {
 const first = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05 });
 const second = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05 });
 const shortHorizon = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05, horizonSeconds: 0.2 });
-const oneSecondHorizon = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05, horizonSeconds: 0.5 });
+const intermediateHorizon = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05, horizonSeconds: 0.5 });
 assert.equal(first.evaluatedCandidateCount, 2, 'only planner-approved candidates are evaluated');
 assert.equal(first.safeCandidateCount, 2);
 assert.equal(first.rolloutChoice.targetOffset, 1,
