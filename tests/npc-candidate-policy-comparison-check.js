@@ -11,10 +11,12 @@ const options = parseCandidatePolicyComparisonArgs([
   '--scenarios=dense-traffic',
   '--seconds=8',
   '--output=artifacts/paired.jsonl',
-  '--candidate-cost-limit=20'
+  '--candidate-cost-limit=20',
+  '--candidate-mode=offroad'
 ]);
 assert.deepEqual(options.seeds, [11, 12]);
 assert.equal(options.candidateCostLimit, 20);
+assert.equal(options.candidateMode, 'offroad');
 assert.equal(options.output, 'artifacts/paired.jsonl');
 assert.throws(() => parseCandidatePolicyComparisonArgs(['--candidate-cost-limit=-1']), /non-negative/);
 
@@ -22,6 +24,7 @@ let calls = 0;
 const runEpisode = args => {
   calls++;
   const treatment = args.candidateOverrideCostLimit !== undefined;
+  if (treatment) assert.equal(args.candidateOverrideMode, 'offroad');
   return {
     simulatedSeconds: 8,
     finishedEarly: false,
