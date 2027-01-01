@@ -46,6 +46,9 @@ assert.equal(first.plannerChoiceSafetyDominated, true, 'a strictly safer candida
 assert.deepEqual(first.safetyDominators.map(item => item.targetOffset), [1]);
 assert.ok(first.safetyDominators[0].plannerCostDelta > 0, 'the safety improvement should expose its strategic-cost tradeoff');
 assert.ok(first.safetyParetoFrontTargetOffsets.includes(1));
+assert.equal(first.plannerChoiceTrafficSafetyDominated, true);
+assert.equal(first.plannerChoiceRacerSafetyDominated, false);
+assert.ok(first.trafficSafetyDominators[0].trafficClearanceGain > 0);
 assert.deepEqual(first, second, 'candidate rollouts must be deterministic');
 assert.ok(first.candidates.every(candidate => candidate.plannerSafe));
 assert.ok(first.candidates.every(candidate => Number.isFinite(candidate.steeringEffort)));
