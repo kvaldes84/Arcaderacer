@@ -27,8 +27,11 @@ assert.equal(completed.length, 1);
 assert.equal(completed[0].forecastFramesCompared, 2);
 assert.equal(completed[0].actorObservationCount, 2);
 assert.equal(completed[0].missingActorCount, 0);
-assert.equal(completed[0].meanAbsLongitudinalError, 0);
-assert.equal(completed[0].meanAbsLateralError, 0.25);
+assert.equal(completed[0].traffic.meanAbsLongitudinalError, 0);
+assert.equal(completed[0].traffic.meanAbsLateralError, 0.25);
+assert.equal(completed[0].combined.meanAbsLateralError, 0.25);
+assert.equal(completed[0].trafficResetActorCount, 0);
+assert.equal(completed[0].trafficResetSamplesSkipped, 0);
 assert.throws(() => createPendingForecastValidation({}, context, 0), /forecast diagnostic/);
 const parsed = parseNpcCollectionArgs([
   '--seeds=7', '--difficulties=NORMAL', '--environments=0',
