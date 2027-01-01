@@ -92,6 +92,7 @@ export function collectNpcExpertEpisode({
   candidateOverrideCostLimit = null,
   candidateOverrideMode = 'best',
   candidateOverrideCooldownSeconds = 0,
+  candidateOverrideMinPredictedOffroadSeconds = 0.63,
   candidateOverrideAt = null,
   onCandidateEvaluation = null,
   captureStepMetrics = false
@@ -113,6 +114,9 @@ export function collectNpcExpertEpisode({
   }
   if (!Number.isFinite(candidateOverrideCooldownSeconds) || candidateOverrideCooldownSeconds < 0) {
     throw new RangeError('candidateOverrideCooldownSeconds must be non-negative');
+  }
+  if (!Number.isFinite(candidateOverrideMinPredictedOffroadSeconds) || candidateOverrideMinPredictedOffroadSeconds < 0) {
+    throw new RangeError('candidateOverrideMinPredictedOffroadSeconds must be non-negative');
   }
   if (candidateOverrideAt !== null && (!candidateOverrideAt.racerId ||
       !Number.isInteger(candidateOverrideAt.decisionIndex) || !Number.isFinite(candidateOverrideAt.targetOffset))) {
@@ -226,7 +230,8 @@ export function collectNpcExpertEpisode({
         if (candidateOverrideCostLimit !== null && oneSecondEvaluation && cooldownElapsed) {
           const alternative = candidateOverrideMode === 'offroad'
             ? selectOffroadImprovementCandidate(oneSecondEvaluation, {
-                maxPlannerCostDelta: candidateOverrideCostLimit
+                maxPlannerCostDelta: candidateOverrideCostLimit,
+                minPlannerOffroadSeconds: candidateOverrideMinPredictedOffroadSeconds
               })
             : selectSafetyImprovementCandidate(oneSecondEvaluation, {
                 maxPlannerCostDelta: candidateOverrideCostLimit
@@ -366,6 +371,7 @@ export function collectNpcExpertEpisode({
     candidateOverrideCostLimit,
     candidateOverrideMode,
     candidateOverrideCooldownSeconds,
+    candidateOverrideMinPredictedOffroadSeconds,
     candidateOverrideAppliedAt,
     stepMetrics,
     npcTrafficContactCount: sim.racers.filter(racer => !racer.isPlayer)
