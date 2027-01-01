@@ -262,6 +262,7 @@ export class NpcPlanner {
           const crossing = prior.longitudinal > 0 && delta < -1e-9
             ? prior.longitudinal / -delta : null;
           segments.push({
+            racerObstacle: racerObstacles,
             priorLateral: prior.lateral,
             nextLateral: next.lateral,
             priorLongitudinal: prior.longitudinal,
@@ -530,7 +531,10 @@ export class NpcPlanner {
               const sweptCollisionCost = this.config.trafficCollisionPenalty *
                 (1 - Math.min(1, closestLongitudinal / Math.max(0.1, segment.collisionDistance)));
               cost += sweptCollisionCost;
-              if (costComponents) costComponents.trafficCollision += sweptCollisionCost;
+              if (costComponents) {
+                const component = segment.racerObstacle ? 'racerCollision' : 'trafficCollision';
+                costComponents[component] += sweptCollisionCost;
+              }
             }
 
             if (segment.crossing !== null) {
