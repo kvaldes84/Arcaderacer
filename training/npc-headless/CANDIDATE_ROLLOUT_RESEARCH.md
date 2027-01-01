@@ -118,3 +118,9 @@ Across the 23 exploratory single-decision targets, current lateral ratio alone d
 ## Stage 9I — held-out absolute-risk gate
 
 The held-out validation uses six new seeds (1111, 1212, 1313, 1414, 1515, 1616). Both single-decision and repeated-policy comparisons require the planner's predicted one-second off-road time to be at least 0.63 s, a candidate reduction of at least 0.05 s, no regression in either actor group, and planner-cost increase no greater than 20. The repeated policy also retains the two-second per-NPC cooldown and least-cost candidate selection. This test determines whether the apparent off-road signal generalizes and whether a repeated correction can avoid the earlier interaction regressions.
+
+### Stage 9I held-out result and research decision
+
+The six-seed held-out cohort produced zero qualifying single-decision targets under the 0.63-second absolute predicted-risk threshold. The repeated-policy comparison therefore applied zero overrides and produced no outcome change. The threshold that looked selective in the exploratory 12-seed sample did not transfer to unseen seeds; it was overfit to the small exploratory sample.
+
+Combined with the repeated offroad policies that regressed actual contacts, off-road time, speed, or distance, and the poor actual accuracy of frozen-forecast contact predictions, this fails the evidence gate for a learned candidate ranker. Do not train or activate a neural candidate model from this data. Keep the deterministic planner as the production NPC controller. Treat this research line as paused until a materially different, independently validated source of local action-value evidence is available.
