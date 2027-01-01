@@ -89,7 +89,10 @@ export function collectNpcExpertEpisode({
   onCandidateSet = null,
   onForecastValidation = null,
   forecastValidationEvery = 8,
-  candidateOverrideCostLimit = null
+  candidateOverrideCostLimit = null,
+  candidateOverrideAt = null,
+  onCandidateEvaluation = null,
+  captureStepMetrics = false
 } = {}) {
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
@@ -103,6 +106,17 @@ export function collectNpcExpertEpisode({
   if (candidateOverrideCostLimit !== null && (!Number.isFinite(candidateOverrideCostLimit) || candidateOverrideCostLimit < 0)) {
     throw new RangeError('candidateOverrideCostLimit must be null or a non-negative number');
   }
+  if (candidateOverrideAt !== null && (!candidateOverrideAt.racerId ||
+      !Number.isInteger(candidateOverrideAt.decisionIndex) || !Number.isFinite(candidateOverrideAt.targetOffset))) {
+    throw new TypeError('candidateOverrideAt requires racerId, decisionIndex, and targetOffset');
+  }
+  if (candidateOverrideAt !== null && candidateOverrideCostLimit !== null) {
+    throw new TypeError('Use either a single candidateOverrideAt or a repeated candidateOverrideCostLimit, not both');
+  }
+  if (onCandidateEvaluation !== null && typeof onCandidateEvaluation !== 'function') {
+    throw new TypeError('onCandidateEvaluation must be a function');
+  }
+  if (typeof captureStepMetrics !== 'boolean') throw new TypeError('captureStepMetrics must be boolean');
 
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({
@@ -144,6 +158,8 @@ export function collectNpcExpertEpisode({
   let candidateOverrideCount = 0;
   let candidateOverrideContactReductionCount = 0;
   let candidateOverrideOffroadReductionCount = 0;
+  let candidateOverrideAppliedAt = null;
+  const stepMetrics = captureStepMetrics ? [] : null;
   let npcOffroadSeconds = 0;
   let npcSpeedDistance = 0;
   let npcActiveTime = 0;
@@ -165,7 +181,8 @@ export function collectNpcExpertEpisode({
     const planner = racer.driver.planner;
     const originalPlan = planner.plan.bind(planner);
     let pendingCandidateOverride = null;
-    if (onCandidateSet || onForecastValidation || candidateOverrideCostLimit !== null) {
+    let pendingCandidateOverrideContext = null;
+    if (onCandidateSet || onForecastValidation || candidateOverrideCostLimit !== null || candidateOverrideAt !== null || onCandidateEvaluation) {
       planner.onCandidateDiagnostics = diagnostic => {
         const context = {
           ...(diagnostic.context || {}),
@@ -187,21 +204,43 @@ export function collectNpcExpertEpisode({
           refreshTrafficResetEpochs();
           pendingForecasts.push(createPendingForecastValidation(diagnostic, context, sim.clock, trafficResetEpochs));
         }
-        if (candidateOverrideCostLimit !== null && diagnostic.safeCandidateCount >= 2) {
-          const evaluation = evaluateCandidateRollouts(diagnostic, { horizonSeconds: 1 });
-          const alternative = selectSafetyImprovementCandidate(evaluation, {
+        let oneSecondEvaluation = null;
+        if ((candidateOverrideCostLimit !== null || candidateOverrideAt !== null || onCandidateEvaluation) &&
+            diagnostic.safeCandidateCount >= 2) {
+          oneSecondEvaluation = evaluateCandidateRollouts(diagnostic, { horizonSeconds: 1 });
+        }
+        if (onCandidateEvaluation && oneSecondEvaluation) {
+          onCandidateEvaluation({ diagnostic, context, evaluation: oneSecondEvaluation });
+        }
+        if (candidateOverrideCostLimit !== null && oneSecondEvaluation) {
+          const alternative = selectSafetyImprovementCandidate(oneSecondEvaluation, {
             maxPlannerCostDelta: candidateOverrideCostLimit
           });
           if (alternative) {
             pendingCandidateOverride = alternative.targetOffset;
+            pendingCandidateOverrideContext = context;
             if (alternative.overrideReason === 'predicted-contact-reduction') candidateOverrideContactReductionCount++;
             else candidateOverrideOffroadReductionCount++;
+          }
+        }
+        if (candidateOverrideAt !== null && oneSecondEvaluation &&
+            context.racerId === candidateOverrideAt.racerId &&
+            context.decisionIndex === candidateOverrideAt.decisionIndex &&
+            candidateOverrideCount === 0) {
+          const alternative = oneSecondEvaluation.safetyDominators.find(item =>
+            item.targetOffset === candidateOverrideAt.targetOffset &&
+            item.plannerCostDelta <= (candidateOverrideAt.maxPlannerCostDelta ?? 20)
+          );
+          if (alternative) {
+            pendingCandidateOverride = alternative.targetOffset;
+            pendingCandidateOverrideContext = context;
           }
         }
       };
     }
     planner.plan = state => {
       pendingCandidateOverride = null;
+      pendingCandidateOverrideContext = null;
       const episodeDecisionIndex = decisionIndex++;
       const planningState = {
         ...state,
@@ -217,7 +256,10 @@ export function collectNpcExpertEpisode({
       const result = pendingCandidateOverride === null
         ? plannedResult
         : { ...plannedResult, targetOffset: pendingCandidateOverride };
-      if (pendingCandidateOverride !== null) candidateOverrideCount++;
+      if (pendingCandidateOverride !== null) {
+        candidateOverrideCount++;
+        candidateOverrideAppliedAt = { ...pendingCandidateOverrideContext, targetOffset: pendingCandidateOverride };
+      }
       const action = createNpcExpertAction(result, result.usableHalfWidth);
       const rawTargetOffsetFraction = result.targetOffset / result.usableHalfWidth;
       minRawTargetOffsetFraction = Math.min(minRawTargetOffsetFraction, rawTargetOffsetFraction);
