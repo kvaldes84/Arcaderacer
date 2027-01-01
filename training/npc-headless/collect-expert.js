@@ -88,7 +88,8 @@ export function collectNpcExpertEpisode({
   onSample = () => {},
   onCandidateSet = null,
   onForecastValidation = null,
-  forecastValidationEvery = 8
+  forecastValidationEvery = 8,
+  candidateOverrideCostLimit = null
 } = {}) {
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
@@ -99,6 +100,9 @@ export function collectNpcExpertEpisode({
   if (onCandidateSet !== null && typeof onCandidateSet !== 'function') throw new TypeError('onCandidateSet must be a function or null');
   if (onForecastValidation !== null && typeof onForecastValidation !== 'function') throw new TypeError('onForecastValidation must be a function or null');
   if (!Number.isInteger(forecastValidationEvery) || forecastValidationEvery < 1) throw new RangeError('forecastValidationEvery must be a positive integer');
+  if (candidateOverrideCostLimit !== null && (!Number.isFinite(candidateOverrideCostLimit) || candidateOverrideCostLimit < 0)) {
+    throw new RangeError('candidateOverrideCostLimit must be null or a non-negative number');
+  }
 
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({
@@ -137,12 +141,29 @@ export function collectNpcExpertEpisode({
   let decisionIndex = 0;
   const pendingForecasts = [];
   let completedForecastValidationCount = 0;
+  let candidateOverrideCount = 0;
+  let npcOffroadSeconds = 0;
+  let npcSpeedDistance = 0;
+  let npcActiveTime = 0;
+  let npcTrafficCollisionEvents = 0;
+  let npcPlayerContactEvents = 0;
+  const initialNpcDistances = new Map(sim.racers.filter(racer => !racer.isPlayer).map(racer => [racer.id, racer.distance]));
+  sim.events.on('trafficCollision', payload => {
+    const racer = sim.racers.find(item => item.id === payload.racerId);
+    if (racer && !racer.isPlayer) npcTrafficCollisionEvents++;
+  });
+  sim.events.on('racerContact', payload => {
+    const racerA = sim.racers.find(item => item.id === payload.racerA);
+    const racerB = sim.racers.find(item => item.id === payload.racerB);
+    if ((racerA && !racerA.isPlayer) || (racerB && !racerB.isPlayer)) npcPlayerContactEvents++;
+  });
 
   for (const racer of sim.racers) {
     if (racer.isPlayer || !racer.driver?.planner) continue;
     const planner = racer.driver.planner;
     const originalPlan = planner.plan.bind(planner);
-    if (onCandidateSet || onForecastValidation) {
+    let pendingCandidateOverride = null;
+    if (onCandidateSet || onForecastValidation || candidateOverrideCostLimit !== null) {
       planner.onCandidateDiagnostics = diagnostic => {
         const context = {
           ...(diagnostic.context || {}),
@@ -164,9 +185,19 @@ export function collectNpcExpertEpisode({
           refreshTrafficResetEpochs();
           pendingForecasts.push(createPendingForecastValidation(diagnostic, context, sim.clock, trafficResetEpochs));
         }
+        if (candidateOverrideCostLimit !== null && diagnostic.safeCandidateCount >= 2) {
+          const evaluation = evaluateCandidateRollouts(diagnostic, { horizonSeconds: 1 });
+          if (evaluation.plannerChoiceSafetyDominated) {
+            const alternative = evaluation.safetyDominators[0];
+            if (alternative && alternative.plannerCostDelta <= candidateOverrideCostLimit) {
+              pendingCandidateOverride = alternative.targetOffset;
+            }
+          }
+        }
       };
     }
     planner.plan = state => {
+      pendingCandidateOverride = null;
       const episodeDecisionIndex = decisionIndex++;
       const planningState = {
         ...state,
@@ -178,7 +209,11 @@ export function collectNpcExpertEpisode({
         }
       };
       const observation = createNpcObservation(state);
-      const result = originalPlan(planningState);
+      const plannedResult = originalPlan(planningState);
+      const result = pendingCandidateOverride === null
+        ? plannedResult
+        : { ...plannedResult, targetOffset: pendingCandidateOverride };
+      if (pendingCandidateOverride !== null) candidateOverrideCount++;
       const action = createNpcExpertAction(result, result.usableHalfWidth);
       const rawTargetOffsetFraction = result.targetOffset / result.usableHalfWidth;
       minRawTargetOffsetFraction = Math.min(minRawTargetOffsetFraction, rawTargetOffsetFraction);
@@ -221,6 +256,12 @@ export function collectNpcExpertEpisode({
     const elapsed = stepsExecuted * dt;
     sim.step(dt, playerControlsFor(scenarioFamily, elapsed));
     stepsExecuted++;
+    for (const racer of sim.racers) {
+      if (racer.isPlayer || !racer.alive) continue;
+      npcActiveTime += dt;
+      npcSpeedDistance += racer.physics.speed * dt;
+      if (racer.physics.result.offroad) npcOffroadSeconds += dt;
+    }
     if (onForecastValidation) {
       refreshTrafficResetEpochs();
       completedForecastValidationCount += advancePendingForecastValidations(
@@ -241,6 +282,18 @@ export function collectNpcExpertEpisode({
     sampleCount,
     forecastValidationCount: completedForecastValidationCount,
     forecastValidationIncompleteCount: pendingForecasts.length,
+    candidateOverrideCount,
+    candidateOverrideCostLimit,
+    npcTrafficContactCount: sim.racers.filter(racer => !racer.isPlayer)
+      .reduce((sum, racer) => sum + (racer.contactedVehicles?.size ?? 0), 0),
+    npcTrafficCollisionEvents,
+    npcPlayerContactEvents,
+    npcBarrierImpactCount: sim.racers.filter(racer => !racer.isPlayer)
+      .reduce((sum, racer) => sum + racer.physics.barrierImpactSerial, 0),
+    npcOffroadSeconds: Number(npcOffroadSeconds.toFixed(4)),
+    npcAverageSpeed: npcActiveTime ? Number((npcSpeedDistance / npcActiveTime).toFixed(4)) : null,
+    npcTotalDistance: Number(sim.racers.filter(racer => !racer.isPlayer)
+      .reduce((sum, racer) => sum + racer.distance - (initialNpcDistances.get(racer.id) ?? racer.distance), 0).toFixed(4)),
     maneuverCounts,
     personalityCounts,
     clampedTargetCount,
