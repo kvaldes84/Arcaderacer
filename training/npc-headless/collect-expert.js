@@ -272,10 +272,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const summaries = collectNpcExpertDataset(options, record => {
     stream.write(JSON.stringify(record) + '\n');
     totalSamples++;
-  }, record => {
-    if (candidateStream) candidateStream.write(JSON.stringify(record) + '\n');
+  }, candidateStream ? record => {
+    candidateStream.write(JSON.stringify(record) + '\n');
     candidateSetCount++;
-  });
+  } : null);
   await Promise.all([stream, ...(candidateStream ? [candidateStream] : [])].map(outputStream =>
     new Promise((resolve, reject) => {
       outputStream.once('error', reject);
