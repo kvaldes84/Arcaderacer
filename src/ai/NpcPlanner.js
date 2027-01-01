@@ -73,10 +73,16 @@ const sampleNpcLateralPath = (path, time) => {
   return path.samples[lower] + (path.samples[upper] - path.samples[lower]) * fraction;
 };
 
-const createTrafficLateralPath = (current, target, horizonSeconds, reactionDelay) => ({
+const createLinearLateralPath = (current, target, horizonSeconds, reactionDelay) => ({
   sampleAt: time => current + (target - current) *
     clamp((time - reactionDelay) / (horizonSeconds * 0.45), 0, 1)
 });
+
+const hasNpcPhysicsPredictionQueryFlag = () => {
+  const search = globalThis.location?.search;
+  return typeof search === 'string' &&
+    /(?:^|[?&])npcPhysicsPrediction=1(?:&|$)/.test(search);
+};
 
 const relativeLateralAtTime = (
   segment, sampleTime, segmentStartTime, segmentDuration, ownPath
@@ -89,17 +95,23 @@ const relativeLateralAtTime = (
 };
 
 export class NpcPlanner {
-  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
+  constructor({
+    roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true,
+    physicsConsistentPrediction = false
+  } = {}) {
     // roadXAt remains accepted for caller compatibility. Planning is performed
     // entirely in route-local station/lateral coordinates; world X is not a
     // valid lateral axis once the generated road turns geographically.
     this.config = config;
     this.risk = risk;
     this.allowDefense = allowDefense;
+    this.physicsConsistentPrediction = !!physicsConsistentPrediction ||
+      hasNpcPhysicsPredictionQueryFlag();
   }
 
   plan(state) {
     const trafficVehicle = state.racer.isTrafficVehicle === true;
+    const usePhysicsConsistentPrediction = !trafficVehicle && this.physicsConsistentPrediction;
     const ownHalfWidth = vehicleHalfWidth(state.racer);
     const ownHalfLength = vehicleHalfLength(state.racer);
     // Every vehicle uses its measured half-width when calculating usable road space.
@@ -190,9 +202,10 @@ export class NpcPlanner {
       const physics = item.physics;
       const speedRatio = clamp(physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
       const response = CONFIG.CAR.LATERAL_RESPONSE;
-      // Racing opponents forecast nearby vehicles at the same 60 Hz resolution
-      // used by Physics. Preserve the existing coarser civilian-traffic policy.
-      const forecastStepSeconds = trafficVehicle ? 0.08 : NPC_PREDICTION_STEP_SECONDS;
+      // The experiment uses the production Physics timestep for opponent
+      // forecasts. Legacy opponents and civilian traffic retain the old cadence.
+      const forecastStepSeconds = usePhysicsConsistentPrediction
+        ? NPC_PREDICTION_STEP_SECONDS : 0.08;
       const targetOffset = Number.isFinite(item.planningTargetOffset)
         ? item.planningTargetOffset
         : Number.isFinite(item.driver?.targetOffset) ? item.driver.targetOffset : null;
@@ -271,12 +284,11 @@ export class NpcPlanner {
       return { time, traffic: trafficFrame, racers: racerFrame };
     };
     const initialFrame = projectFrame(0);
-    // Racing opponents need enough forecast resolution to preserve the timing
-    // of accelerating lane changes between physics samples. Keep the established
-    // lower-cost forecast cadence for civilian traffic.
-    const forecastSteps = trafficVehicle
-      ? this.config.lookaheadSteps
-      : Math.max(this.config.lookaheadSteps, Math.ceil(this.config.lookaheadSeconds * 30));
+    // The experiment samples the full opponent horizon at 30 Hz so accelerated
+    // lateral motion is not flattened into misleading long interpolation spans.
+    const forecastSteps = usePhysicsConsistentPrediction
+      ? Math.max(this.config.lookaheadSteps, Math.ceil(this.config.lookaheadSeconds * 30))
+      : this.config.lookaheadSteps;
     for (let step = 1; step <= forecastSteps; step++) {
       const time = (this.config.lookaheadSeconds * step) / forecastSteps;
       projectedTraffic.push(projectFrame(time));
@@ -379,14 +391,14 @@ export class NpcPlanner {
 
     const candidateTargets = [...candidateOffsets];
     for (const target of candidateTargets) {
-      const lateralPath = trafficVehicle
-        ? createTrafficLateralPath(current, target, this.config.lookaheadSeconds, reactionDelay)
-        : predictNpcLateralPath(
+      const lateralPath = usePhysicsConsistentPrediction
+        ? predictNpcLateralPath(
           state.racer,
           target,
           this.config.lookaheadSeconds,
           state.racer.aiProfile?.reactionGain ?? state.driver.profile?.reactionGain ?? 0.22
-        );
+        )
+        : createLinearLateralPath(current, target, this.config.lookaheadSeconds, reactionDelay);
       let cost = Math.abs(target - current) *
         this.config.lateralPenalty * (behavior.lateralChangeScale ?? 1);
       cost += Math.abs(target - state.driver.targetOffset) *
@@ -497,9 +509,9 @@ export class NpcPlanner {
             let lateralCollisionTime = Math.abs(previousSide) < segment.collisionLateral
               ? previousSampleTime : Infinity;
 
-            if (trafficVehicle) {
-              // Preserve the established civilian-traffic prediction exactly;
-              // this change is restricted to racing opponents.
+            if (!usePhysicsConsistentPrediction) {
+              // Preserve the established linear path and swept checks unless
+              // the racing-opponent experiment is explicitly enabled.
               const transitionEnd = reactionDelay + this.config.lookaheadSeconds * 0.45;
               if (reactionDelay > previousSampleTime && reactionDelay < collisionEndTime) {
                 const nextSide = relativeLateralAtTime(
@@ -534,8 +546,8 @@ export class NpcPlanner {
                   previousSampleTime + (collisionEndTime - previousSampleTime) * sideEntry);
               }
             } else {
-              // Subdivide racing-NPC swept checks so a fast maneuver cannot cross
-              // an obstacle envelope between the coarser forecast frames.
+              // Subdivide experimental racing-NPC swept checks so a fast maneuver
+              // cannot cross an obstacle envelope between forecast frames.
               while (previousSampleTime < collisionEndTime - 1e-9) {
                 const nextSampleTime = Math.min(collisionEndTime, previousSampleTime + 1 / 30);
                 const nextSide = relativeLateralAtTime(
