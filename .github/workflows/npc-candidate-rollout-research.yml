@@ -27,7 +27,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9C horizon-resolved forecast validation plus actor-specific safety dominance
+# Stage 9C horizon-resolved forecast validation plus actor-specific safety dominance — test fix
 permissions:
   contents: read
 
