@@ -80,3 +80,9 @@ Across the six-seed matrix, 17 of 36 episodes contained an eligible single-decis
 Fifteen interventions were selected for predicted contact reduction, but only one produced an actual reduction in NPC traffic contacts/collision events in the following one-second RaceSim window; the other fourteen showed no change. The two interventions selected for predicted off-road reduction both reduced actual off-road time (by 0.0833 s and 0.1500 s). Player contacts and barrier impacts did not change in this single-decision sample.
 
 Interpretation: frozen-forecast contact predictions are mostly false positives in the actual one-second RaceSim window. Off-road prediction has a more promising directional signal, but two cases are not enough to validate it. Stage 9F therefore isolates off-road-only candidate selection for a larger paired sample; contact-risk neural training remains blocked.
+
+### Stage 9F initial off-road-only pilot
+
+The six-seed off-road-only single-decision pilot found 15 eligible interventions, all in dense-traffic episodes. All 15 were applied with pre-decision parity. In 9 cases the baseline actually went off-road during the one-second outcome window (0.0833–0.2167 s); all 9 treatment windows reduced off-road time to zero. The other 6 baseline windows had zero off-road time and remained at zero. No targeted episode introduced new off-road time. Traffic contacts/collisions and barrier impacts did not increase; player-contact events fell by one. Mean NPC speed and distance did not regress in aggregate.
+
+The rollout overestimated the size of the off-road reduction (mean predicted 0.602 s versus mean observed 0.089 s), but its direction was correct whenever the baseline had an actual off-road event. This is a promising deterministic off-road-correction signal, not enough data for neural training. Expand the seed sample before deciding whether to build a dedicated learned value model or retain a deterministic correction.
