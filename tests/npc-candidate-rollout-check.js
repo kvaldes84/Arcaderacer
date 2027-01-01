@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { evaluateCandidateRollouts } from '../training/npc-headless/candidate-rollout.js';
+import { evaluateCandidateRollouts, selectSafetyImprovementCandidate } from '../training/npc-headless/candidate-rollout.js';
 
 const obstacleFrame = time => ({
   time,
@@ -57,6 +57,26 @@ assert.equal(shortHorizon.evaluatedCandidateCount, 2);
 assert.equal(intermediateHorizon.horizonSeconds, 0.5);
 assert.ok(first.candidates.every(candidate => candidate.plannerSafe));
 assert.ok(first.candidates.every(candidate => Number.isFinite(candidate.steeringEffort)));
+const override = selectSafetyImprovementCandidate({
+  plannerChoiceSafetyDominated: true,
+  plannerChoice: { collisionCount: 2, offroadSeconds: 0.2 },
+  safetyDominators: [
+    { targetOffset: 3, plannerCostDelta: 10, collisionCount: 1, offroadSeconds: 0.2 },
+    { targetOffset: 2, plannerCostDelta: 2, collisionCount: 2, offroadSeconds: 0.1 }
+  ]
+});
+assert.equal(override.targetOffset, 2, 'select the least-cost alternative with a concrete risk reduction');
+assert.equal(override.overrideReason, 'predicted-offroad-reduction');
+assert.equal(selectSafetyImprovementCandidate({
+  plannerChoiceSafetyDominated: true,
+  plannerChoice: { collisionCount: 0, offroadSeconds: 0.2 },
+  safetyDominators: [{ targetOffset: 1, plannerCostDelta: 1, collisionCount: 0, offroadSeconds: 0.19 }]
+}), null, 'tiny clearance-only changes must not trigger an override');
+assert.equal(selectSafetyImprovementCandidate({
+  plannerChoiceSafetyDominated: true,
+  plannerChoice: { collisionCount: 1, offroadSeconds: 0.2 },
+  safetyDominators: [{ targetOffset: 1, plannerCostDelta: 25, collisionCount: 0, offroadSeconds: 0.2 }]
+}), null, 'large strategic-cost penalties must be rejected');
 assert.throws(() => evaluateCandidateRollouts({}), /complete candidate diagnostic/);
 assert.throws(() => evaluateCandidateRollouts(diagnostic, { fixedStep: 0 }), /fixedStep/);
 
