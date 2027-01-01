@@ -62,9 +62,14 @@ jobs:
       - name: Compare single decisions in paired RaceSim episodes
         run: |
           node training/npc-headless/compare-candidate-decisions.js --seeds=505,606,707,808,909,1001 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=traffic-lane-change,dense-traffic --seconds=8 --candidate-cost-limit=20 --candidate-target=offroad --output=artifacts/npc-candidate-decision-pairs.jsonl
+      - name: Compare repeated offroad-only policy in paired RaceSim episodes
+        run: |
+          node training/npc-headless/compare-candidate-policy.js --seeds=505,606,707,808,909,1001 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=dense-traffic --seconds=8 --candidate-cost-limit=20 --candidate-mode=offroad --output=artifacts/npc-offroad-policy-pairs.jsonl
       - name: Upload research-only diagnostic artifacts
         uses: actions/upload-artifact@v4
         with:
           name: npc-single-decision-paired-racesim-validation
-          path: artifacts/npc-candidate-decision-pairs.jsonl
+          path: |
+            artifacts/npc-candidate-decision-pairs.jsonl
+            artifacts/npc-offroad-policy-pairs.jsonl
           if-no-files-found: warn
