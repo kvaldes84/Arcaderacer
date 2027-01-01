@@ -34,13 +34,46 @@ export function extractOutcomeWindow(stepMetrics, startTime, durationSeconds = 1
   };
 }
 
-function selectTarget(candidates) {
-  return candidates.sort((a, b) =>
-    b.predictedContactReduction - a.predictedContactReduction ||
-    b.predictedOffroadReduction - a.predictedOffroadReduction ||
-    a.plannerCostDelta - b.plannerCostDelta ||
-    a.context.simulationTimeSeconds - b.context.simulationTimeSeconds
-  )[0] ?? null;
+export function selectCandidateForTarget(evaluation, targetMode = 'best', maxPlannerCostDelta = 20) {
+  if (targetMode === 'offroad') {
+    const planner = evaluation?.plannerChoice;
+    if (!planner || !evaluation.plannerChoiceSafetyDominated) return null;
+    const alternative = evaluation.safetyDominators
+      .filter(candidate => candidate.plannerCostDelta <= maxPlannerCostDelta &&
+        candidate.offroadSeconds <= planner.offroadSeconds - 0.05)
+      .sort((a, b) =>
+        (planner.offroadSeconds - b.offroadSeconds) - (planner.offroadSeconds - a.offroadSeconds) ||
+        a.plannerCostDelta - b.plannerCostDelta
+      )[0] ?? null;
+    return alternative ? { ...alternative, overrideReason: 'predicted-offroad-reduction' } : null;
+  }
+  if (targetMode === 'contact') {
+    const planner = evaluation?.plannerChoice;
+    if (!planner || !evaluation.plannerChoiceSafetyDominated) return null;
+    const alternative = evaluation.safetyDominators
+      .filter(candidate => candidate.plannerCostDelta <= maxPlannerCostDelta &&
+        candidate.collisionCount < planner.collisionCount)
+      .sort((a, b) =>
+        (planner.collisionCount - b.collisionCount) - (planner.collisionCount - a.collisionCount) ||
+        a.plannerCostDelta - b.plannerCostDelta
+      )[0] ?? null;
+    return alternative ? { ...alternative, overrideReason: 'predicted-contact-reduction' } : null;
+  }
+  return selectSafetyImprovementCandidate(evaluation, { maxPlannerCostDelta });
+}
+
+function selectTarget(candidates, targetMode = 'best') {
+  const compare = targetMode === 'offroad'
+    ? (a, b) => b.predictedOffroadReduction - a.predictedOffroadReduction ||
+      a.plannerCostDelta - b.plannerCostDelta
+    : targetMode === 'contact'
+      ? (a, b) => b.predictedContactReduction - a.predictedContactReduction ||
+        a.plannerCostDelta - b.plannerCostDelta
+      : (a, b) => b.predictedContactReduction - a.predictedContactReduction ||
+        b.predictedOffroadReduction - a.predictedOffroadReduction ||
+        a.plannerCostDelta - b.plannerCostDelta;
+  return candidates.sort((a, b) => compare(a, b) ||
+    a.context.simulationTimeSeconds - b.context.simulationTimeSeconds)[0] ?? null;
 }
 
 export function runSingleDecisionCandidateComparison(options, {
@@ -60,9 +93,9 @@ export function runSingleDecisionCandidateComparison(options, {
             onSample: () => {},
             captureStepMetrics: true,
             onCandidateEvaluation: ({ context, evaluation }) => {
-              const alternative = selectSafetyImprovementCandidate(evaluation, {
-                maxPlannerCostDelta: options.candidateCostLimit
-              });
+              const alternative = selectCandidateForTarget(
+                evaluation, options.targetMode ?? 'best', options.candidateCostLimit
+              );
               if (!alternative) return;
               const planner = evaluation.plannerChoice;
               candidates.push({
@@ -77,7 +110,7 @@ export function runSingleDecisionCandidateComparison(options, {
           });
           const target = selectTarget(candidates.filter(candidate =>
             candidate.context.simulationTimeSeconds <= options.seconds - 1.05
-          ));
+          ), options.targetMode ?? 'best');
           let treatmentResult = null;
           let baselineWindow = null;
           let treatmentWindow = null;
@@ -126,7 +159,7 @@ export function runSingleDecisionCandidateComparison(options, {
           const pair = {
             schemaVersion: 1,
             evaluation: 'single-decision-paired-racesim-counterfactual',
-            context: { ...episode, candidateCostLimit: options.candidateCostLimit },
+            context: { ...episode, candidateCostLimit: options.candidateCostLimit, targetMode: options.targetMode ?? 'best' },
             targetDecision: target,
             baselineWindow,
             treatmentWindow,
@@ -153,12 +186,20 @@ export function runSingleDecisionCandidateComparison(options, {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const costArg = args.find(arg => arg.startsWith('--candidate-cost-limit='));
+  const targetArg = args.find(arg => arg.startsWith('--candidate-target='));
   const candidateCostLimit = Number(costArg?.split('=')[1] ?? 20);
+  const targetMode = targetArg?.split('=')[1] ?? 'best';
+  if (!['best', 'contact', 'offroad'].includes(targetMode)) {
+    throw new RangeError('candidate-target must be best, contact, or offroad');
+  }
   if (!Number.isFinite(candidateCostLimit) || candidateCostLimit < 0) {
     throw new RangeError('candidate-cost-limit must be a non-negative number');
   }
-  const options = parseNpcCollectionArgs(args.filter(arg => !arg.startsWith('--candidate-cost-limit=')));
+  const options = parseNpcCollectionArgs(args.filter(arg =>
+    !arg.startsWith('--candidate-cost-limit=') && !arg.startsWith('--candidate-target=')
+  ));
   options.candidateCostLimit = candidateCostLimit;
+  options.targetMode = targetMode;
   fs.mkdirSync(path.dirname(path.resolve(options.output)), { recursive: true });
   const stream = fs.createWriteStream(options.output, { encoding: 'utf8' });
   const result = runSingleDecisionCandidateComparison(options, {
@@ -181,6 +222,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     targetedPairCount: result.targetedPairCount,
     successfulOverrideCount: result.successfulOverrideCount,
     candidateCostLimit: result.candidateCostLimit,
+    targetMode: options.targetMode,
     pairedOutcomeDeltaTotals: totals,
     output: path.resolve(options.output)
   }, null, 2));
