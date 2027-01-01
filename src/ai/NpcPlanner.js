@@ -23,16 +23,63 @@ const firstBandEntry = (start, end, limit) => {
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+const NPC_PREDICTION_STEP_SECONDS = 1 / 60;
+
+// Mirror the NPC driver's steering command and the production Physics lateral
+// response. The planner must evaluate the path the vehicle can actually follow,
+// not an idealized linear slide toward its target offset.
+export function predictNpcLateralPath(racer, targetOffset, horizonSeconds, reactionGain) {
+  const stepSeconds = NPC_PREDICTION_STEP_SECONDS;
+  const steps = Math.ceil(horizonSeconds / stepSeconds);
+  const samples = new Float64Array(steps + 1);
+  let lateral = racer.lateral;
+  let steer = racer.physics.steer || 0;
+  let lateralVelocity = racer.physics.lateralVelocity || 0;
+  let impactLateralVelocity = racer.physics.impactLateralVelocity || 0;
+  let spin = racer.physics.spin || 0;
+  const speedRatio = clamp(racer.physics.speed / CONFIG.CAR.MAX_SPEED, 0, 1);
+  const gain = Number.isFinite(reactionGain) ? reactionGain : 0.22;
+
+  for (let index = 1; index <= steps; index++) {
+    const dt = Math.min(stepSeconds, horizonSeconds - (index - 1) * stepSeconds);
+    if (dt <= 0) break;
+    const steeringTarget = clamp((targetOffset - lateral) * gain, -1, 1);
+    steer += (steeringTarget - steer) * (1 - Math.exp(-8 * dt));
+    const requestedLateralSpeed = steer * CONFIG.CAR.STEERING *
+      (1 - speedRatio * (1 - CONFIG.CAR.HIGH_SPEED_STEERING));
+    const targetLateralSpeed = clamp(
+      requestedLateralSpeed,
+      -CONFIG.CAR.MAX_LATERAL_SPEED,
+      CONFIG.CAR.MAX_LATERAL_SPEED
+    );
+    lateralVelocity += (targetLateralSpeed - lateralVelocity) *
+      (1 - Math.exp(-CONFIG.CAR.LATERAL_RESPONSE * dt));
+    impactLateralVelocity += (0 - impactLateralVelocity) *
+      (1 - Math.exp(-CONFIG.CAR.LATERAL_RESPONSE * dt));
+    lateral += (lateralVelocity + impactLateralVelocity + spin) * dt;
+    spin += (0 - spin) * (1 - Math.exp(-3.5 * dt));
+    samples[index] = lateral;
+  }
+
+  return { samples, stepSeconds, horizonSeconds };
+}
+
+const sampleNpcLateralPath = (path, time) => {
+  const position = clamp(time / path.stepSeconds, 0, path.samples.length - 1);
+  const lower = Math.floor(position);
+  const upper = Math.min(path.samples.length - 1, lower + 1);
+  const fraction = position - lower;
+  return path.samples[lower] + (path.samples[upper] - path.samples[lower]) * fraction;
+};
+
 const relativeLateralAtTime = (
-  segment, sampleTime, segmentStartTime, segmentDuration,
-  current, target, reactionDelay, transitionDuration
+  segment, sampleTime, segmentStartTime, segmentDuration, ownPath
 ) => {
   const fraction = segmentDuration > 0
     ? (sampleTime - segmentStartTime) / segmentDuration : 0;
   const obstacleLateral = segment.priorLateral +
     (segment.nextLateral - segment.priorLateral) * fraction;
-  const blend = clamp((sampleTime - reactionDelay) / transitionDuration, 0, 1);
-  return obstacleLateral - (current + (target - current) * blend);
+  return obstacleLateral - sampleNpcLateralPath(ownPath, sampleTime);
 };
 
 export class NpcPlanner {
@@ -131,7 +178,6 @@ export class NpcPlanner {
     // This keeps the denser search affordable when the full field is active.
     const projectedTraffic = [];
     const projectedRacers = [];
-    const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
     const otherRacers = planningRacers.filter(item => item.alive && item.id !== state.racer.id);
     const createRacerLateralProjector = item => {
       const physics = item.physics;
@@ -317,6 +363,12 @@ export class NpcPlanner {
 
     const candidateTargets = [...candidateOffsets];
     for (const target of candidateTargets) {
+      const lateralPath = predictNpcLateralPath(
+        state.racer,
+        target,
+        this.config.lookaheadSeconds,
+        state.racer.aiProfile?.reactionGain ?? state.driver.profile?.reactionGain ?? 0.22
+      );
       let cost = Math.abs(target - current) *
         this.config.lateralPenalty * (behavior.lateralChangeScale ?? 1);
       cost += Math.abs(target - state.driver.targetOffset) *
@@ -358,9 +410,7 @@ export class NpcPlanner {
       let frameIndex = 0;
       for (const frame of projectedTraffic) {
         const { time } = frame;
-        const activeTime = Math.max(0, time - reactionDelay);
-        const blend = Math.min(1, activeTime / (this.config.lookaheadSeconds * 0.45));
-        const lateral = current + (target - current) * blend;
+        const lateral = sampleNpcLateralPath(lateralPath, time);
         const ownDistance = state.racer.distance + state.racer.physics.speed * time;
         if (Math.abs(lateral) > half) cost += this.config.offroadPenalty;
         for (const obstacle of frame.traffic) {
@@ -417,8 +467,6 @@ export class NpcPlanner {
         if (previous) {
           const segments = sweptSegmentsByFrame[frameIndex];
           const segmentDuration = time - previous.time;
-          const transitionDuration = this.config.lookaheadSeconds * 0.45;
-          const transitionEnd = reactionDelay + transitionDuration;
           for (const segment of segments) {
             const longLow = segment.longitudinalRange[0];
             const longHigh = segment.longitudinalRange[1];
@@ -426,48 +474,25 @@ export class NpcPlanner {
             const collisionEndTime = previous.time + segmentDuration * longHigh;
             let previousSampleTime = collisionStartTime;
             let previousSide = relativeLateralAtTime(
-              segment, previousSampleTime, previous.time, segmentDuration,
-              current, target, reactionDelay, transitionDuration
+              segment, previousSampleTime, previous.time, segmentDuration, lateralPath
             );
             let lateralCollisionTime = Math.abs(previousSide) < segment.collisionLateral
               ? previousSampleTime : Infinity;
 
-            if (reactionDelay > previousSampleTime && reactionDelay < collisionEndTime) {
+            // Subdivide swept lateral checks so a fast maneuver cannot cross an
+            // obstacle envelope between the coarser longitudinal forecast frames.
+            while (previousSampleTime < collisionEndTime - 1e-9) {
+              const nextSampleTime = Math.min(collisionEndTime, previousSampleTime + 1 / 30);
               const nextSide = relativeLateralAtTime(
-                segment, reactionDelay, previous.time, segmentDuration,
-                current, target, reactionDelay, transitionDuration
+                segment, nextSampleTime, previous.time, segmentDuration, lateralPath
               );
               const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
               if (sideEntry !== null) {
                 lateralCollisionTime = Math.min(lateralCollisionTime,
-                  previousSampleTime + (reactionDelay - previousSampleTime) * sideEntry);
+                  previousSampleTime + (nextSampleTime - previousSampleTime) * sideEntry);
               }
-              previousSampleTime = reactionDelay;
+              previousSampleTime = nextSampleTime;
               previousSide = nextSide;
-            }
-
-            if (transitionEnd > previousSampleTime && transitionEnd < collisionEndTime) {
-              const nextSide = relativeLateralAtTime(
-                segment, transitionEnd, previous.time, segmentDuration,
-                current, target, reactionDelay, transitionDuration
-              );
-              const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
-              if (sideEntry !== null) {
-                lateralCollisionTime = Math.min(lateralCollisionTime,
-                  previousSampleTime + (transitionEnd - previousSampleTime) * sideEntry);
-              }
-              previousSampleTime = transitionEnd;
-              previousSide = nextSide;
-            }
-
-            const endSide = relativeLateralAtTime(
-              segment, collisionEndTime, previous.time, segmentDuration,
-              current, target, reactionDelay, transitionDuration
-            );
-            const sideEntry = firstBandEntry(previousSide, endSide, segment.collisionLateral);
-            if (sideEntry !== null) {
-              lateralCollisionTime = Math.min(lateralCollisionTime,
-                previousSampleTime + (collisionEndTime - previousSampleTime) * sideEntry);
             }
 
             if (Number.isFinite(lateralCollisionTime)) {
@@ -486,8 +511,7 @@ export class NpcPlanner {
             if (segment.crossing !== null) {
               const crossingTime = previous.time + segmentDuration * segment.crossing;
               const sideAtCrossing = relativeLateralAtTime(
-                segment, crossingTime, previous.time, segmentDuration,
-                current, target, reactionDelay, transitionDuration
+                segment, crossingTime, previous.time, segmentDuration, lateralPath
               );
               if (Math.abs(sideAtCrossing) < segment.collisionLateral + ttcLateralMargin) {
                 minTtc = Math.min(minTtc, crossingTime);
