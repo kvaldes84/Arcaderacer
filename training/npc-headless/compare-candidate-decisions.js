@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { collectNpcExpertEpisode, parseNpcCollectionArgs } from './collect-expert.js';
 import { selectSafetyImprovementCandidate } from './candidate-rollout.js';
 
+// Off-road mode is kept separate from contact mode so forecast false positives do not contaminate the off-road signal.
 export function extractOutcomeWindow(stepMetrics, startTime, durationSeconds = 1) {
   if (!Array.isArray(stepMetrics) || !stepMetrics.length ||
       !Number.isFinite(startTime) || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
