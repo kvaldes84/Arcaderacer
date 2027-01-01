@@ -63,7 +63,8 @@ export function createPendingForecastValidation(diagnostic, context, startTime, 
     },
     actorObservationCount: 0,
     missingActorCount: 0,
-    trafficResetCount: 0,
+    trafficResetActorIds: new Set(),
+    trafficResetSamplesSkipped: 0,
     sampleTimeOffsets: []
   };
 }
@@ -77,7 +78,8 @@ function summarize(record) {
     forecastFramesCompared: record.nextFrameIndex,
     actorObservationCount: record.actorObservationCount,
     missingActorCount: record.missingActorCount,
-    trafficResetCount: record.trafficResetCount,
+    trafficResetActorCount: record.trafficResetActorIds.size,
+    trafficResetSamplesSkipped: record.trafficResetSamplesSkipped,
     traffic: summarizeErrors(record.errors.traffic),
     racers: summarizeErrors(record.errors.racers),
     combined: summarizeErrors({
@@ -113,7 +115,8 @@ export function advancePendingForecastValidations(pending, sim, currentTime, onC
         for (const forecast of forecasts) {
           if (group === 'traffic' &&
               record.trafficResetEpochs[forecast.id] !== (trafficResetEpochs?.get(forecast.id) ?? 0)) {
-            record.trafficResetCount++;
+            record.trafficResetActorIds.add(forecast.id);
+            record.trafficResetSamplesSkipped++;
             continue;
           }
           const actor = group === 'traffic'
