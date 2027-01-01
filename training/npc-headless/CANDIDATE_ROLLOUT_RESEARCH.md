@@ -72,3 +72,11 @@ The expanded follow-up matrix uses six seeds (77, 91, 101, 202, 303, 404), all t
 The repeated-policy A/B experiment can create cascading differences across many NPC decisions. Stage 9E isolates one decision per paired episode: a baseline run records eligible planner decisions, selects the strongest predicted contact/off-road reduction under the same 20-unit cost cap, then a second run with the identical seed and scenario applies exactly that one target-offset override. Both runs capture per-step outcome metrics, and the comparison uses the one-second window after the selected decision. A pre-decision metric parity check verifies that the paired runs had not diverged before the intervention.
 
 This is the more direct test of whether a candidate selected by the frozen-forecast evaluator produces an actual local benefit. It compares actual traffic contacts/collisions, player contacts, barrier impacts, off-road time, average speed, and distance. A candidate is not considered validated unless the intervention is applied at the matching decision and the pre-decision parity check passes.
+
+### Stage 9E single-decision pilot findings
+
+Across the six-seed matrix, 17 of 36 episodes contained an eligible single-decision intervention; 16 were dense-traffic cases and one was traffic-lane-change. All 17 interventions were applied at the matching decision, all pre-decision parity checks passed, and all 17 one-second outcome windows were complete.
+
+Fifteen interventions were selected for predicted contact reduction, but only one produced an actual reduction in NPC traffic contacts/collision events in the following one-second RaceSim window; the other fourteen showed no change. The two interventions selected for predicted off-road reduction both reduced actual off-road time (by 0.0833 s and 0.1500 s). Player contacts and barrier impacts did not change in this single-decision sample.
+
+Interpretation: frozen-forecast contact predictions are mostly false positives in the actual one-second RaceSim window. Off-road prediction has a more promising directional signal, but two cases are not enough to validate it. Stage 9F therefore isolates off-road-only candidate selection for a larger paired sample; contact-risk neural training remains blocked.
