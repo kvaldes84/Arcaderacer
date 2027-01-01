@@ -27,7 +27,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9C horizon-resolved forecast validation and 0.5/1-second candidate sensitivity — reduced environment matrix
+# Stage 9C horizon-resolved forecast validation and 0.5/1-second candidate sensitivity — regression fix
 permissions:
   contents: read
 
