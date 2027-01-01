@@ -11,6 +11,17 @@ const mean = values => values.length
   ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(5))
   : null;
 
+const HORIZON_BINS = [
+  { key: '0-0.5s', max: 0.5 },
+  { key: '0.5-1s', max: 1 },
+  { key: '1-2s', max: 2 },
+  { key: '2-2.8s', max: Infinity }
+];
+
+const horizonBin = time => HORIZON_BINS.find(bin => time <= bin.max)?.key ?? '2-2.8s';
+
+const createErrorGroups = () => ({ traffic: { lateral: [], longitudinal: [] }, racers: { lateral: [], longitudinal: [] } });
+
 const summarizeErrors = errors => ({
   meanAbsLateralError: mean(errors.lateral),
   p90AbsLateralError: percentile(errors.lateral, 0.9),
@@ -59,10 +70,8 @@ export function createPendingForecastValidation(diagnostic, context, startTime, 
     ])),
     frames: diagnostic.forecastFrames,
     nextFrameIndex: 0,
-    errors: {
-      traffic: { lateral: [], longitudinal: [] },
-      racers: { lateral: [], longitudinal: [] }
-    },
+    errors: createErrorGroups(),
+    errorsByHorizon: Object.fromEntries(HORIZON_BINS.map(bin => [bin.key, createErrorGroups()])),
     actorObservationCount: 0,
     missingActorCount: 0,
     trafficResetActorIds: new Set(),
@@ -88,6 +97,17 @@ function summarize(record) {
       lateral: [...record.errors.traffic.lateral, ...record.errors.racers.lateral],
       longitudinal: [...record.errors.traffic.longitudinal, ...record.errors.racers.longitudinal]
     }),
+    byHorizon: Object.fromEntries(Object.entries(record.errorsByHorizon).map(([key, groups]) => [
+      key,
+      {
+        traffic: summarizeErrors(groups.traffic),
+        racers: summarizeErrors(groups.racers),
+        combined: summarizeErrors({
+          lateral: [...groups.traffic.lateral, ...groups.racers.lateral],
+          longitudinal: [...groups.traffic.longitudinal, ...groups.racers.longitudinal]
+        })
+      }
+    ])),
     maxSampleTimeOffsetSeconds: record.sampleTimeOffsets.length
       ? Number(Math.max(...record.sampleTimeOffsets).toFixed(5)) : 0
   };
@@ -136,8 +156,13 @@ export function advancePendingForecastValidations(pending, sim, currentTime, onC
           }
           const predictedWorldDistance = record.startEgoDistance +
             record.startEgoSpeed * predictionTime + forecast.longitudinal;
-          record.errors[group].longitudinal.push(Math.abs(actualDistance - predictedWorldDistance));
-          record.errors[group].lateral.push(Math.abs(actualLateral - forecast.lateral));
+          const longitudinalError = Math.abs(actualDistance - predictedWorldDistance);
+          const lateralError = Math.abs(actualLateral - forecast.lateral);
+          record.errors[group].longitudinal.push(longitudinalError);
+          record.errors[group].lateral.push(lateralError);
+          const bin = record.errorsByHorizon[horizonBin(predictionTime)][group];
+          bin.longitudinal.push(longitudinalError);
+          bin.lateral.push(lateralError);
           record.actorObservationCount++;
         }
       };
