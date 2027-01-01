@@ -36,7 +36,8 @@ const modeEvaluation = {
   ]
 };
 assert.equal(selectCandidateForTarget(modeEvaluation, 'contact', 20).targetOffset, 1);
-assert.equal(selectCandidateForTarget(modeEvaluation, 'offroad', 20).targetOffset, 2);
+assert.equal(selectCandidateForTarget(modeEvaluation, 'offroad', 20, 0.1).targetOffset, 2);
+assert.equal(selectCandidateForTarget(modeEvaluation, 'offroad', 20), null, 'offroad selection must require the absolute risk threshold');
 assert.equal(selectCandidateForTarget(modeEvaluation, 'offroad', 2), null);
 
 const context = { racerId: 'npc-1', decisionIndex: 5, simulationTimeSeconds: 0.2 };
