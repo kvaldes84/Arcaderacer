@@ -13,12 +13,14 @@ const options = parseCandidatePolicyComparisonArgs([
   '--output=artifacts/paired.jsonl',
   '--candidate-cost-limit=20',
   '--candidate-mode=offroad',
-  '--candidate-cooldown=2'
+  '--candidate-cooldown=2',
+  '--candidate-min-predicted-offroad=0.63'
 ]);
 assert.deepEqual(options.seeds, [11, 12]);
 assert.equal(options.candidateCostLimit, 20);
 assert.equal(options.candidateMode, 'offroad');
 assert.equal(options.candidateCooldownSeconds, 2);
+assert.equal(options.candidateMinPredictedOffroadSeconds, 0.63);
 assert.equal(options.output, 'artifacts/paired.jsonl');
 assert.throws(() => parseCandidatePolicyComparisonArgs(['--candidate-cost-limit=-1']), /non-negative/);
 
@@ -29,6 +31,7 @@ const runEpisode = args => {
   if (treatment) {
     assert.equal(args.candidateOverrideMode, 'offroad');
     assert.equal(args.candidateOverrideCooldownSeconds, 2);
+    assert.equal(args.candidateOverrideMinPredictedOffroadSeconds, 0.63);
   }
   return {
     simulatedSeconds: 8,
