@@ -44,6 +44,8 @@ function testDiagnosticsAreOptInAndDecisionNeutral() {
   assert.equal(diagnosticCalls, 1,
     'one diagnostic record should be emitted per planner call');
   assert.equal(report.schemaVersion, 1);
+  assert.equal(report.plannerVersion, 'npc-planner-candidate-diagnostics-v2');
+  assert.match(report.configIdentity, /^[0-9a-f]{8}$/);
   assert.deepEqual(report.context, state.diagnosticContext,
     'the supplied seed/episode/step identity must be retained');
   assert.equal(report.candidateCount, report.candidates.length);
@@ -56,12 +58,25 @@ function testDiagnosticsAreOptInAndDecisionNeutral() {
   for (const candidate of report.candidates) {
     assert.ok(Number.isFinite(candidate.targetOffset));
     assert.ok(Number.isFinite(candidate.cost));
+    assert.ok(candidate.costComponents);
+    const decomposedCost = Object.values(candidate.costComponents).reduce((sum, value) => sum + value, 0);
+    assert.ok(Math.abs(decomposedCost - candidate.cost) < 1e-8,
+      'diagnostic cost components must reconcile to the planner total');
     assert.equal(typeof candidate.collision, 'boolean');
     assert.equal(typeof candidate.safe, 'boolean');
     assert.ok(candidate.safe === (!candidate.collision &&
-      candidate.minTtc >= 0.8),
+      candidate.minTtc >= candidate.minimumTtcThreshold),
     'safe status must match the planner minimum-TTC and collision rule');
   }
+}
+
+function testConfigIdentityChangesWithPlannerConfiguration() {
+  const baseline = new NpcPlanner();
+  const changed = new NpcPlanner({ config: { ...baseline.config, minTtc: baseline.config.minTtc + 0.1 } });
+  assert.notEqual(changed.configIdentity, baseline.configIdentity,
+    'a planner configuration change must produce a different stable identity');
+  assert.equal(new NpcPlanner().configIdentity, baseline.configIdentity,
+    'the same default configuration must produce the same identity');
 }
 
 function testDiagnosticsAreAbsentByDefault() {
@@ -77,5 +92,6 @@ function testDiagnosticsAreAbsentByDefault() {
 }
 
 testDiagnosticsAreOptInAndDecisionNeutral();
+testConfigIdentityChangesWithPlannerConfiguration();
 testDiagnosticsAreAbsentByDefault();
 console.log('NPC planner candidate diagnostics checks passed: opt-in capture and decision parity.');
