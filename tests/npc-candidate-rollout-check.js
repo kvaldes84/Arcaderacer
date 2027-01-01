@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { evaluateCandidateRollouts, selectSafetyImprovementCandidate } from '../training/npc-headless/candidate-rollout.js';
+import { evaluateCandidateRollouts, selectSafetyImprovementCandidate, selectOffroadImprovementCandidate } from '../training/npc-headless/candidate-rollout.js';
 
 const obstacleFrame = time => ({
   time,
@@ -77,6 +77,20 @@ assert.equal(selectSafetyImprovementCandidate({
   plannerChoice: { collisionCount: 1, offroadSeconds: 0.2 },
   safetyDominators: [{ targetOffset: 1, plannerCostDelta: 25, collisionCount: 0, offroadSeconds: 0.2 }]
 }), null, 'large strategic-cost penalties must be rejected');
+assert.equal(selectOffroadImprovementCandidate({
+  plannerChoiceSafetyDominated: true,
+  plannerChoice: { collisionCount: 0, offroadSeconds: 0.2 },
+  safetyDominators: [
+    { targetOffset: 1, plannerCostDelta: 5, collisionCount: 0, offroadSeconds: 0.1 },
+    { targetOffset: 2, plannerCostDelta: 3, collisionCount: 0, offroadSeconds: 0.08 }
+  ]
+}).targetOffset, 2, 'offroad mode should select the largest offroad reduction within the cost limit');
+assert.equal(selectOffroadImprovementCandidate({
+  plannerChoiceSafetyDominated: true,
+  plannerChoice: { collisionCount: 0, offroadSeconds: 0.2 },
+  safetyDominators: [{ targetOffset: 1, plannerCostDelta: 21, collisionCount: 0, offroadSeconds: 0.05 }]
+}), null, 'offroad mode must respect the strategic-cost limit');
+
 assert.throws(() => evaluateCandidateRollouts({}), /complete candidate diagnostic/);
 assert.throws(() => evaluateCandidateRollouts(diagnostic, { fixedStep: 0 }), /fixedStep/);
 
