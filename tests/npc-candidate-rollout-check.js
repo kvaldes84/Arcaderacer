@@ -84,12 +84,17 @@ assert.equal(selectOffroadImprovementCandidate({
     { targetOffset: 1, plannerCostDelta: 5, collisionCount: 0, offroadSeconds: 0.1 },
     { targetOffset: 2, plannerCostDelta: 3, collisionCount: 0, offroadSeconds: 0.08 }
   ]
-}).targetOffset, 2, 'offroad mode should select the largest offroad reduction within the cost limit');
+}, { minPlannerOffroadSeconds: 0.1 }).targetOffset, 2, 'offroad mode should select the lowest-cost safe correction within the risk and cost limits');
 assert.equal(selectOffroadImprovementCandidate({
   plannerChoiceSafetyDominated: true,
   plannerChoice: { collisionCount: 0, offroadSeconds: 0.2 },
   safetyDominators: [{ targetOffset: 1, plannerCostDelta: 21, collisionCount: 0, offroadSeconds: 0.05 }]
-}), null, 'offroad mode must respect the strategic-cost limit');
+}, { minPlannerOffroadSeconds: 0.1 }), null, 'offroad mode must respect the strategic-cost limit');
+assert.equal(selectOffroadImprovementCandidate({
+  plannerChoiceSafetyDominated: true,
+  plannerChoice: { collisionCount: 0, offroadSeconds: 0.2 },
+  safetyDominators: [{ targetOffset: 1, plannerCostDelta: 1, collisionCount: 0, offroadSeconds: 0.05 }]
+}), null, 'offroad mode must reject low absolute predicted offroad risk');
 
 assert.throws(() => evaluateCandidateRollouts({}), /complete candidate diagnostic/);
 assert.throws(() => evaluateCandidateRollouts(diagnostic, { fixedStep: 0 }), /fixedStep/);
