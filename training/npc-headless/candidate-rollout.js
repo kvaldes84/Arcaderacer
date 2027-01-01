@@ -103,9 +103,8 @@ export function evaluateCandidateRollouts(diagnostic, {
     };
   });
   const clearance = candidate => candidate.minimumClearance ?? Infinity;
-  const dominates = (a, b) => {
-    const lowerIsBetter = ['collisionCount', 'barrierImpacts', 'offroadSeconds',
-      'plannerCost', 'steeringEffort', 'settlingError'];
+  const safetyDominates = (a, b) => {
+    const lowerIsBetter = ['collisionCount', 'barrierImpacts', 'offroadSeconds'];
     let strictlyBetter = false;
     for (const key of lowerIsBetter) {
       if (a[key] > b[key] + 1e-8) return false;
@@ -116,27 +115,36 @@ export function evaluateCandidateRollouts(diagnostic, {
     return strictlyBetter;
   };
   const plannerChoice = results.find(item => item.targetOffset === diagnostic.selectedTargetOffset) ?? null;
-  const dominators = plannerChoice
-    ? results.filter(item => item !== plannerChoice && dominates(item, plannerChoice)) : [];
-  const paretoFront = results.filter(candidate =>
-    !results.some(other => other !== candidate && dominates(other, candidate))
+  const safetyDominators = plannerChoice
+    ? results.filter(item => item !== plannerChoice && safetyDominates(item, plannerChoice))
+      .map(item => ({
+        ...item,
+        plannerCostDelta: Number((item.plannerCost - plannerChoice.plannerCost).toFixed(5)),
+        clearanceGain: Number((clearance(item) - clearance(plannerChoice)).toFixed(5))
+      }))
+      .sort((a, b) => a.plannerCostDelta - b.plannerCostDelta ||
+        b.clearanceGain - a.clearanceGain || a.targetOffset - b.targetOffset)
+    : [];
+  const safetyParetoFront = results.filter(candidate =>
+    !results.some(other => other !== candidate && safetyDominates(other, candidate))
   );
-  const rolloutChoice = plannerChoice && dominators.length === 0
-    ? plannerChoice
-    : [...paretoFront].sort((a, b) => a.plannerCost - b.plannerCost ||
-      a.steeringEffort - b.steeringEffort || a.targetOffset - b.targetOffset)[0] ?? null;
+  // Among safety-dominating alternatives, show the one with the smallest
+  // increase in the planner's existing strategic cost. This is a trade-off
+  // report, not a proposed runtime action.
+  const rolloutChoice = safetyDominators[0] ?? plannerChoice;
+
   return {
     schemaVersion: 1,
     evaluation: 'production-physics-frozen-obstacle-lateral-rollout',
-    rankingMethod: 'pareto-dominance-across-safety-and-planner-objectives',
+    rankingMethod: 'safety-dominance-with-planner-cost-tradeoff',
     horizonSeconds: horizon,
     fixedStep,
     safeCandidateCount: safeCandidates.length,
     evaluatedCandidateCount: results.length,
     plannerChoice,
-    plannerChoiceDominated: dominators.length > 0,
-    dominators: dominators.map(item => item.targetOffset),
-    paretoFrontTargetOffsets: paretoFront.map(item => item.targetOffset),
+    plannerChoiceSafetyDominated: safetyDominators.length > 0,
+    safetyDominators,
+    safetyParetoFrontTargetOffsets: safetyParetoFront.map(item => item.targetOffset),
     rolloutChoice,
     candidates: results
   };
