@@ -1,0 +1,53 @@
+name: NPC Candidate Rollout Research (Research Only)
+
+on:
+  pull_request:
+    branches: [research/npc-candidate-diagnostics]
+    paths:
+      - 'src/ai/NpcPlanner.js'
+      - 'training/npc-headless/candidate-rollout.js'
+      - 'training/npc-headless/collect-expert.js'
+      - 'tests/npc-candidate-rollout-check.js'
+      - 'package.json'
+      - '.github/workflows/npc-candidate-rollout-research.yml'
+  push:
+    branches: [research/npc-candidate-rollout-evaluation]
+    paths:
+      - 'src/ai/NpcPlanner.js'
+      - 'training/npc-headless/candidate-rollout.js'
+      - 'training/npc-headless/collect-expert.js'
+      - 'tests/npc-candidate-rollout-check.js'
+      - 'package.json'
+      - '.github/workflows/npc-candidate-rollout-research.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/ai/NpcPlanner.js
+          node --check training/npc-headless/candidate-rollout.js
+          node --check training/npc-headless/collect-expert.js
+          node --check tests/npc-candidate-rollout-check.js
+      - name: Run full repository test suite
+        run: npm test
+      - name: Collect small candidate-rollout diagnostic sample
+        run: |
+          npm run collect:npc-expert -- --seeds=77 --difficulties=NORMAL --environments=0 --scenarios=baseline --seconds=8 --output=artifacts/npc-expert-smoke.jsonl --candidate-output=artifacts/npc-candidate-rollouts.jsonl
+      - name: Upload research-only diagnostic artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-candidate-rollout-smoke
+          path: |
+            artifacts/npc-expert-smoke.jsonl
+            artifacts/npc-candidate-rollouts.jsonl
+          if-no-files-found: warn
