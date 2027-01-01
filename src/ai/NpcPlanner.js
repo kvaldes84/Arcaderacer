@@ -36,13 +36,17 @@ const relativeLateralAtTime = (
 };
 
 export class NpcPlanner {
-  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
+  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true, onCandidateDiagnostics = null } = {}) {
     // roadXAt remains accepted for caller compatibility. Planning is performed
     // entirely in route-local station/lateral coordinates; world X is not a
     // valid lateral axis once the generated road turns geographically.
     this.config = config;
     this.risk = risk;
     this.allowDefense = allowDefense;
+    // Research-only observer. When absent, candidate diagnostics allocate no records
+    // and the planner's decision path and return shape remain unchanged.
+    this.onCandidateDiagnostics = typeof onCandidateDiagnostics === 'function'
+      ? onCandidateDiagnostics : null;
   }
 
   plan(state) {
@@ -316,6 +320,7 @@ export class NpcPlanner {
     }
 
     const candidateTargets = [...candidateOffsets];
+    const candidateDiagnostics = this.onCandidateDiagnostics ? [] : null;
     for (const target of candidateTargets) {
       let cost = Math.abs(target - current) *
         this.config.lateralPenalty * (behavior.lateralChangeScale ?? 1);
@@ -498,8 +503,11 @@ export class NpcPlanner {
         previous = frame;
         frameIndex++;
       }
-      const safe = !collision && minTtc >= effectiveMinTtc;
       const candidate = { targetOffset: target, cost, minTtc, collision, collisionTime };
+      const safe = !collision && minTtc >= effectiveMinTtc;
+      if (candidateDiagnostics) candidateDiagnostics.push({
+        targetOffset: target, cost, minTtc, collision, collisionTime, safe
+      });
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
@@ -529,7 +537,7 @@ export class NpcPlanner {
     const passCorridorClear = !!bestSafe && !!passTarget &&
       Math.abs(chosen.targetOffset - passTarget.lateral) >= requiredPassClearance;
     const committedPass = passCorridorClear ? passTarget : null;
-    return {
+    const result = {
       targetOffset: chosen.targetOffset,
       usableHalfWidth: half,
       brake: brakeAmount > 0.001,
@@ -543,5 +551,19 @@ export class NpcPlanner {
       maneuver: committedPass ? 'pass' : defending ? 'defend' : bestSafe ? 'follow' : 'yield',
       passOffset: committedPass ? chosen.targetOffset : null
     };
+    if (candidateDiagnostics) {
+      this.onCandidateDiagnostics({
+        schemaVersion: 1,
+        context: state.diagnosticContext ?? null,
+        candidateCount: candidateDiagnostics.length,
+        safeCandidateCount: candidateDiagnostics.filter(candidate => candidate.safe).length,
+        selectedTargetOffset: chosen.targetOffset,
+        bestSafeTargetOffset: bestSafe?.targetOffset ?? null,
+        bestAnyTargetOffset: bestAny?.targetOffset ?? null,
+        candidates: candidateDiagnostics,
+        plannerOutput: { ...result }
+      });
+    }
+    return result;
   }
 }
