@@ -27,7 +27,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9C actor-separated forecast validation and traffic respawn filtering — revision 2
+# Stage 9C horizon-resolved forecast validation
 permissions:
   contents: read
 
