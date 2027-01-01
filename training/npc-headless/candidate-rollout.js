@@ -187,3 +187,27 @@ export function evaluateCandidateRollouts(diagnostic, {
     candidates: results
   };
 }
+
+/**
+ * Select a research-only candidate only when it reduces a concrete predicted
+ * risk outcome, not merely because it has slightly more clearance.
+ */
+export function selectSafetyImprovementCandidate(evaluation, {
+  maxPlannerCostDelta = 20,
+  minOffroadReductionSeconds = 0.05
+} = {}) {
+  if (!evaluation?.plannerChoice || !evaluation.plannerChoiceSafetyDominated ||
+      !Array.isArray(evaluation.safetyDominators)) return null;
+  const planner = evaluation.plannerChoice;
+  const alternative = evaluation.safetyDominators.find(candidate =>
+    candidate.plannerCostDelta <= maxPlannerCostDelta &&
+    (candidate.collisionCount < planner.collisionCount ||
+      candidate.offroadSeconds <= planner.offroadSeconds - minOffroadReductionSeconds)
+  );
+  if (!alternative) return null;
+  return {
+    ...alternative,
+    overrideReason: alternative.collisionCount < planner.collisionCount
+      ? 'predicted-contact-reduction' : 'predicted-offroad-reduction'
+  };
+}
