@@ -37,6 +37,7 @@ const diagnostic = {
 
 const first = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05 });
 const second = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05 });
+const shortHorizon = evaluateCandidateRollouts(diagnostic, { fixedStep: 0.05, horizonSeconds: 0.2 });
 assert.equal(first.evaluatedCandidateCount, 2, 'only planner-approved candidates are evaluated');
 assert.equal(first.safeCandidateCount, 2);
 assert.equal(first.rolloutChoice.targetOffset, 1,
@@ -50,6 +51,8 @@ assert.equal(first.plannerChoiceTrafficSafetyDominated, true);
 assert.equal(first.plannerChoiceRacerSafetyDominated, false);
 assert.ok(first.trafficSafetyDominators[0].trafficCollisionCount < first.plannerChoice.trafficCollisionCount);
 assert.deepEqual(first, second, 'candidate rollouts must be deterministic');
+assert.equal(shortHorizon.horizonSeconds, 0.2);
+assert.equal(shortHorizon.evaluatedCandidateCount, 2);
 assert.ok(first.candidates.every(candidate => candidate.plannerSafe));
 assert.ok(first.candidates.every(candidate => Number.isFinite(candidate.steeringEffort)));
 assert.throws(() => evaluateCandidateRollouts({}), /complete candidate diagnostic/);
