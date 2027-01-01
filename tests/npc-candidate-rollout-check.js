@@ -48,7 +48,7 @@ assert.ok(first.safetyDominators[0].plannerCostDelta > 0, 'the safety improvemen
 assert.ok(first.safetyParetoFrontTargetOffsets.includes(1));
 assert.equal(first.plannerChoiceTrafficSafetyDominated, true);
 assert.equal(first.plannerChoiceRacerSafetyDominated, false);
-assert.ok(first.trafficSafetyDominators[0].trafficClearanceGain > 0);
+assert.ok(first.trafficSafetyDominators[0].trafficCollisionCount < first.plannerChoice.trafficCollisionCount);
 assert.deepEqual(first, second, 'candidate rollouts must be deterministic');
 assert.ok(first.candidates.every(candidate => candidate.plannerSafe));
 assert.ok(first.candidates.every(candidate => Number.isFinite(candidate.steeringEffort)));
