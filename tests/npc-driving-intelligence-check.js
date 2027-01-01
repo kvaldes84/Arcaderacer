@@ -46,6 +46,8 @@ function testCandidatePathMatchesProductionPhysics() {
   const path = predictNpcLateralPath(
     racer, targetOffset, horizon, racer.aiProfile.reactionGain
   );
+  assert.equal(path.samples[0], racer.lateral,
+    'the predicted trajectory must begin at the NPC current lateral position');
   const physics = new Physics();
   physics.speed = racer.physics.speed;
   physics.lateral = racer.lateral;
