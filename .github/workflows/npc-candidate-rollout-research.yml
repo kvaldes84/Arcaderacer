@@ -44,7 +44,7 @@ jobs:
         run: npm test
       - name: Collect small candidate-rollout diagnostic sample
         run: |
-          npm run collect:npc-expert -- --seeds=77 --difficulties=NORMAL --environments=0 --scenarios=baseline --seconds=8 --output=artifacts/npc-expert-smoke.jsonl --candidate-output=artifacts/npc-candidate-rollouts.jsonl
+          npm run collect:npc-expert -- --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0,1,2,3,4 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --seconds=3 --output=artifacts/npc-expert-smoke.jsonl --candidate-output=artifacts/npc-candidate-rollouts.jsonl
       - name: Upload research-only diagnostic artifacts
         uses: actions/upload-artifact@v4
         with:
