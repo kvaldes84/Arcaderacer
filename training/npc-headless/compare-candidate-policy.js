@@ -18,6 +18,8 @@ const summarize = result => ({
   simulatedSeconds: result.simulatedSeconds,
   finishedEarly: result.finishedEarly,
   candidateOverrideCount: result.candidateOverrideCount,
+  candidateOverrideContactReductionCount: result.candidateOverrideContactReductionCount,
+  candidateOverrideOffroadReductionCount: result.candidateOverrideOffroadReductionCount,
   npcTrafficContactCount: result.npcTrafficContactCount,
   npcTrafficCollisionEvents: result.npcTrafficCollisionEvents,
   npcPlayerContactEvents: result.npcPlayerContactEvents,
