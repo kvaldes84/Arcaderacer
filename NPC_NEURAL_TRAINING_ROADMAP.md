@@ -1,6 +1,6 @@
 # NPC Neural-Policy Research Roadmap
 
-**Status:** Earlier clone-seeded methods were rejected. Planner-anchored residual evolution has completed its first full run; the candidate showed a small inconclusive mean gain and failed safety non-inferiority. A second, risk-aware progressive run is configured on the isolated research branch. No production merge, deployment, or player-facing activation is authorized.
+**Status:** Clone-seeded and planner-anchored residual-evolution candidates have all failed the held-out acceptance gate. The latest risk-aware run showed a small inconclusive mean gain and failed safety non-inferiority. The research direction is shifting to planner decision-value diagnostics before any further neural evolution. No production merge, deployment, or player-facing activation is authorized.
 
 ## Objective
 
@@ -59,6 +59,10 @@ This is a more controlled experiment than mutating the entire clone. It removes 
 The hypothesis is that penalizing the worst training cases will reduce the brittle candidates that improved average score while creating severe regressions in a subset of seeds/scenarios. This is a testable hypothesis, not an assumed outcome.
 
 
+
+**Run 53067570548 (RNG 864304) — fresh risk-aware follow-up complete; candidate rejected.** Training used fresh seeds 8401–8404 and 24,000 simulation runs (10 generations × 50 individuals × 48 cases). Held-out evaluation used 200 paired cases across ten fresh seeds (8501–8510), five environments, and four scenario families. The zero-residual anchor again matched the deterministic planner exactly. The evolved policy's mean held-out fitness was −112.962 versus planner −117.023 (paired mean delta +4.061; 95% seed-cluster interval [−10.888, +19.186]) and versus clone −115.006 (delta +2.044; interval [−14.343, +18.407]). Neither gain was statistically supported. The seven-metric safety gate also failed: versus planner, traffic collisions increased by 0.015/case and off-road sample rate by 0.000104; versus clone, traffic collisions increased by 0.030/case, vehicle contacts by 0.310/case, near-edge rate by 0.000975, and spin rate by 0.000683. Other safety metrics improved, but every metric must meet non-inferiority. The candidate had 77 per-case safety regressions versus planner and 129 versus clone; neural offsets were applied 4,831 times (2.70% of eligible/all decisions as defined by the report). Checkpoint reload and exact replay of all 200 held-out runs passed. The candidate is rejected. Lower-tail training selection and smaller/sparser mutations did not produce statistically supported improvement or satisfy safety non-inferiority. Do not simply increase simulation budget.
+
+**Research decision after Stage 7B:** Stop the current planner-residual neuroevolution line rather than spending another 24,000-run budget on a small output head without evidence that its ranking decisions contain useful signal. The next work should be deterministic planner decision-value diagnostics: measure where the planner's selected safe candidate is actually worse than another already-safe candidate under short-horizon deterministic rollout, and quantify how often those ranking gaps occur. This aligns with the separate candidate-value-ranking design in PR #226. Keep the hard safety filter authoritative. Only consider a learned value/ranking model if diagnostics show a repeatable, material ranking opportunity that the deterministic baseline cannot cheaply resolve. This is a research direction, not a production change.
 
 ### Historical Stage 7A experiment details
 
