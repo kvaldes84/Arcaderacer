@@ -31,7 +31,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9D expanded six-seed targeted-risk paired RaceSim comparison
+# Stage 9D expanded six-seed targeted-risk paired RaceSim comparison — refresh
 permissions:
   contents: read
 
