@@ -4,7 +4,7 @@ import { RaceSim } from '../../src/race/RaceSim.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
-import { evaluateCandidateRollouts } from './candidate-rollout.js';
+import { evaluateCandidateRollouts, selectSafetyImprovementCandidate } from './candidate-rollout.js';
 import { createPendingForecastValidation, advancePendingForecastValidations } from './forecast-validation.js';
 
 export const NPC_EXPERT_DATASET_VERSION = 4;
@@ -142,6 +142,8 @@ export function collectNpcExpertEpisode({
   const pendingForecasts = [];
   let completedForecastValidationCount = 0;
   let candidateOverrideCount = 0;
+  let candidateOverrideContactReductionCount = 0;
+  let candidateOverrideOffroadReductionCount = 0;
   let npcOffroadSeconds = 0;
   let npcSpeedDistance = 0;
   let npcActiveTime = 0;
@@ -187,11 +189,13 @@ export function collectNpcExpertEpisode({
         }
         if (candidateOverrideCostLimit !== null && diagnostic.safeCandidateCount >= 2) {
           const evaluation = evaluateCandidateRollouts(diagnostic, { horizonSeconds: 1 });
-          if (evaluation.plannerChoiceSafetyDominated) {
-            const alternative = evaluation.safetyDominators[0];
-            if (alternative && alternative.plannerCostDelta <= candidateOverrideCostLimit) {
-              pendingCandidateOverride = alternative.targetOffset;
-            }
+          const alternative = selectSafetyImprovementCandidate(evaluation, {
+            maxPlannerCostDelta: candidateOverrideCostLimit
+          });
+          if (alternative) {
+            pendingCandidateOverride = alternative.targetOffset;
+            if (alternative.overrideReason === 'predicted-contact-reduction') candidateOverrideContactReductionCount++;
+            else candidateOverrideOffroadReductionCount++;
           }
         }
       };
@@ -283,6 +287,8 @@ export function collectNpcExpertEpisode({
     forecastValidationCount: completedForecastValidationCount,
     forecastValidationIncompleteCount: pendingForecasts.length,
     candidateOverrideCount,
+    candidateOverrideContactReductionCount,
+    candidateOverrideOffroadReductionCount,
     candidateOverrideCostLimit,
     npcTrafficContactCount: sim.racers.filter(racer => !racer.isPlayer)
       .reduce((sum, racer) => sum + (racer.contactedVehicles?.size ?? 0), 0),
