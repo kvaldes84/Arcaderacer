@@ -527,8 +527,10 @@ export class NpcPlanner {
                 (segment.nextLongitudinal - segment.priorLongitudinal) * longHigh;
               const closestLongitudinal = longAtLow * longAtHigh <= 0
                 ? 0 : Math.min(Math.abs(longAtLow), Math.abs(longAtHigh));
-              cost += this.config.trafficCollisionPenalty *
+              const sweptCollisionCost = this.config.trafficCollisionPenalty *
                 (1 - Math.min(1, closestLongitudinal / Math.max(0.1, segment.collisionDistance)));
+              cost += sweptCollisionCost;
+              if (costComponents) costComponents.trafficCollision += sweptCollisionCost;
             }
 
             if (segment.crossing !== null) {
