@@ -153,7 +153,8 @@ export function collectNpcExpertEpisode({
           onCandidateSet({
             ...diagnostic,
             context,
-            rolloutEvaluation: evaluateCandidateRollouts(diagnostic)
+            rolloutEvaluation: evaluateCandidateRollouts(diagnostic),
+            shortHorizonEvaluation: evaluateCandidateRollouts(diagnostic, { horizonSeconds: 0.5 })
           });
         }
         if (onForecastValidation &&
