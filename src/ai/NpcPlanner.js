@@ -65,12 +65,18 @@ export function predictNpcLateralPath(racer, targetOffset, horizonSeconds, react
 }
 
 const sampleNpcLateralPath = (path, time) => {
+  if (path.sampleAt) return path.sampleAt(time);
   const position = clamp(time / path.stepSeconds, 0, path.samples.length - 1);
   const lower = Math.floor(position);
   const upper = Math.min(path.samples.length - 1, lower + 1);
   const fraction = position - lower;
   return path.samples[lower] + (path.samples[upper] - path.samples[lower]) * fraction;
 };
+
+const createTrafficLateralPath = (current, target, horizonSeconds, reactionDelay) => ({
+  sampleAt: time => current + (target - current) *
+    clamp((time - reactionDelay) / (horizonSeconds * 0.45), 0, 1)
+});
 
 const relativeLateralAtTime = (
   segment, sampleTime, segmentStartTime, segmentDuration, ownPath
@@ -178,6 +184,7 @@ export class NpcPlanner {
     // This keeps the denser search affordable when the full field is active.
     const projectedTraffic = [];
     const projectedRacers = [];
+    const reactionDelay = state.racer.aiProfile?.reactionDelay || 0;
     const otherRacers = planningRacers.filter(item => item.alive && item.id !== state.racer.id);
     const createRacerLateralProjector = item => {
       const physics = item.physics;
@@ -363,12 +370,14 @@ export class NpcPlanner {
 
     const candidateTargets = [...candidateOffsets];
     for (const target of candidateTargets) {
-      const lateralPath = predictNpcLateralPath(
-        state.racer,
-        target,
-        this.config.lookaheadSeconds,
-        state.racer.aiProfile?.reactionGain ?? state.driver.profile?.reactionGain ?? 0.22
-      );
+      const lateralPath = trafficVehicle
+        ? createTrafficLateralPath(current, target, this.config.lookaheadSeconds, reactionDelay)
+        : predictNpcLateralPath(
+          state.racer,
+          target,
+          this.config.lookaheadSeconds,
+          state.racer.aiProfile?.reactionGain ?? state.driver.profile?.reactionGain ?? 0.22
+        );
       let cost = Math.abs(target - current) *
         this.config.lateralPenalty * (behavior.lateralChangeScale ?? 1);
       cost += Math.abs(target - state.driver.targetOffset) *
@@ -479,20 +488,42 @@ export class NpcPlanner {
             let lateralCollisionTime = Math.abs(previousSide) < segment.collisionLateral
               ? previousSampleTime : Infinity;
 
-            // Subdivide swept lateral checks so a fast maneuver cannot cross an
-            // obstacle envelope between the coarser longitudinal forecast frames.
-            while (previousSampleTime < collisionEndTime - 1e-9) {
-              const nextSampleTime = Math.min(collisionEndTime, previousSampleTime + 1 / 30);
-              const nextSide = relativeLateralAtTime(
-                segment, nextSampleTime, previous.time, segmentDuration, lateralPath
-              );
-              const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
-              if (sideEntry !== null) {
-                lateralCollisionTime = Math.min(lateralCollisionTime,
-                  previousSampleTime + (nextSampleTime - previousSampleTime) * sideEntry);
+            if (trafficVehicle) {
+              // Preserve the established civilian-traffic prediction exactly;
+              // this change is restricted to racing opponents.
+              const transitionEnd = reactionDelay + this.config.lookaheadSeconds * 0.45;
+              const splitTimes = [reactionDelay, transitionEnd, collisionEndTime]
+                .filter(time => time > previousSampleTime && time < collisionEndTime ||
+                  time === collisionEndTime)
+                .sort((a, b) => a - b);
+              for (const nextSampleTime of splitTimes) {
+                const nextSide = relativeLateralAtTime(
+                  segment, nextSampleTime, previous.time, segmentDuration, lateralPath
+                );
+                const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
+                if (sideEntry !== null) {
+                  lateralCollisionTime = Math.min(lateralCollisionTime,
+                    previousSampleTime + (nextSampleTime - previousSampleTime) * sideEntry);
+                }
+                previousSampleTime = nextSampleTime;
+                previousSide = nextSide;
               }
-              previousSampleTime = nextSampleTime;
-              previousSide = nextSide;
+            } else {
+              // Subdivide racing-NPC swept checks so a fast maneuver cannot cross
+              // an obstacle envelope between the coarser forecast frames.
+              while (previousSampleTime < collisionEndTime - 1e-9) {
+                const nextSampleTime = Math.min(collisionEndTime, previousSampleTime + 1 / 30);
+                const nextSide = relativeLateralAtTime(
+                  segment, nextSampleTime, previous.time, segmentDuration, lateralPath
+                );
+                const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
+                if (sideEntry !== null) {
+                  lateralCollisionTime = Math.min(lateralCollisionTime,
+                    previousSampleTime + (nextSampleTime - previousSampleTime) * sideEntry);
+                }
+                previousSampleTime = nextSampleTime;
+                previousSide = nextSide;
+              }
             }
 
             if (Number.isFinite(lateralCollisionTime)) {
