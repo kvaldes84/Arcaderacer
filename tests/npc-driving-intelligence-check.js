@@ -31,7 +31,14 @@ const makeTraffic = (id, lane, options = {}) => ({
 });
 
 function makePlanner() {
-  return new NpcPlanner({ risk: 0.4 });
+  return new NpcPlanner({ risk: 0.4, physicsConsistentPrediction: true });
+}
+
+function testPhysicsPredictionIsOptIn() {
+  assert.equal(new NpcPlanner().physicsConsistentPrediction, false,
+    'production NPC prediction must remain on the established path unless explicitly enabled');
+  assert.equal(new NpcPlanner({ physicsConsistentPrediction: true }).physicsConsistentPrediction, true,
+    'the experimental path must be explicitly selectable for isolated validation');
 }
 
 function testCandidatePathMatchesProductionPhysics() {
@@ -415,6 +422,7 @@ function testUrgentReplanForNearbyLaneChange() {
     'urgent replanning should use a short cooldown rather than running the full planner every render frame');
 }
 
+testPhysicsPredictionIsOptIn();
 testCandidatePathMatchesProductionPhysics();
 testFindsNarrowUsableCorridor();
 testDoesNotCommitToBlockedPass();
