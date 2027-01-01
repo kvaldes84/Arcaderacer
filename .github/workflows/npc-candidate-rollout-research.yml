@@ -22,6 +22,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
+ # Stage 9B Pareto evaluation
 permissions:
   contents: read
 
