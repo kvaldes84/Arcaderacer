@@ -215,11 +215,13 @@ export function selectSafetyImprovementCandidate(evaluation, {
 
 export function selectOffroadImprovementCandidate(evaluation, {
   maxPlannerCostDelta = 20,
-  minOffroadReductionSeconds = 0.05
+  minOffroadReductionSeconds = 0.05,
+  minPlannerOffroadSeconds = 0.63
 } = {}) {
   if (!evaluation?.plannerChoice || !evaluation.plannerChoiceSafetyDominated ||
       !Array.isArray(evaluation.safetyDominators)) return null;
   const planner = evaluation.plannerChoice;
+  if (planner.offroadSeconds < minPlannerOffroadSeconds) return null;
   const alternative = evaluation.safetyDominators
     .filter(candidate => candidate.plannerCostDelta <= maxPlannerCostDelta &&
       candidate.offroadSeconds <= planner.offroadSeconds - minOffroadReductionSeconds)
