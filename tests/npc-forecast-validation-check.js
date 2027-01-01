@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { parseNpcCollectionArgs } from '../training/npc-headless/collect-expert.js';
 import {
   createPendingForecastValidation,
   advancePendingForecastValidations
@@ -32,4 +33,17 @@ assert.equal(completed[0].missingActorCount, 0);
 assert.equal(completed[0].meanAbsLongitudinalError, 0);
 assert.equal(completed[0].meanAbsLateralError, 0.5);
 assert.throws(() => createPendingForecastValidation({}, context, 0), /forecast diagnostic/);
+const parsed = parseNpcCollectionArgs([
+  '--seeds=7', '--difficulties=NORMAL', '--environments=0',
+  '--scenarios=baseline', '--seconds=8',
+  '--forecast-validation-output=artifacts/forecast.jsonl',
+  '--forecast-validation-every=4'
+]);
+assert.equal(parsed.forecastValidationOutput, 'artifacts/forecast.jsonl');
+assert.equal(parsed.forecastValidationEvery, 4);
+assert.throws(() => parseNpcCollectionArgs([
+  '--forecast-validation-output=artifacts/forecast.jsonl',
+  '--forecast-validation-every=0'
+]), /positive integer/);
+
 console.log('NPC forecast validation checks passed.');
