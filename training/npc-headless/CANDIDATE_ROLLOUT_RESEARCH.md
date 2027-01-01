@@ -15,7 +15,7 @@ This stage tests that question before any neural model is considered.
 5. Longitudinal speed is held constant and obstacle forecasts are frozen. This isolates the lateral target choice and keeps the experiment deterministic.
 6. Candidate outcomes are kept as separate metrics: forecast contacts, barrier impacts, off-road time, minimum clearance, steering effort, settling error, and the planner's existing strategic cost. A candidate is reported as safety-dominating only if it is no worse on forecast contacts, barrier impacts, and off-road time, and strictly better on at least one safety measure (including minimum clearance). The alternative's increase in the planner's existing strategic cost is reported separately. This deliberately exposes the safety-versus-positioning trade-off instead of hiding it in an arbitrary weighted sum.
 
-The evaluator never considers a candidate rejected by the planner. It does not feed its result back into gameplay.
+The evaluator never considers a candidate rejected by the planner. It reports traffic and racing-NPC collision/clearance outcomes separately; overall safety dominance requires no regression in either actor group. It does not feed its result back into gameplay.
 
 ## Known limitations
 
@@ -37,7 +37,7 @@ If the deterministic rollout does not expose a repeatable, practically meaningfu
 
 ## Stage 9C — observed forecast validation
 
-The collector can optionally sample a planner forecast and compare it with the continuing production RaceSim episode at later sample frames. It records absolute lateral and world-longitudinal prediction errors separately for traffic and racing NPCs, missing actors, traffic respawns, and sample-time offsets. Respawned traffic is excluded from ordinary prediction-error statistics rather than counted as a large forecast miss. The comparison accounts for RaceSim's update order: traffic is advanced before racing-NPC planning, while racing NPCs move afterward, so racer forecasts are sampled one fixed step ahead of traffic forecasts. Sampling is opt-in through `--forecast-validation-output`; `--forecast-validation-every` controls the decision sampling interval. No candidate is forced and the live planner continues to control the NPC normally.
+The collector can optionally sample a planner forecast and compare it with the continuing production RaceSim episode at later sample frames. It records absolute lateral and world-longitudinal prediction errors separately for traffic and racing NPCs, by forecast horizon interval, plus missing actors, traffic respawns, and sample-time offsets. Respawned traffic is excluded from ordinary prediction-error statistics rather than counted as a large forecast miss. The comparison accounts for RaceSim's update order: traffic is advanced before racing-NPC planning, while racing NPCs move afterward, so racer forecasts are sampled one fixed step ahead of traffic forecasts. Sampling is opt-in through `--forecast-validation-output`; `--forecast-validation-every` controls the decision sampling interval. No candidate is forced and the live planner continues to control the NPC normally.
 
 This validates the quality of the planner's obstacle forecasts under actual actor responses. It does not validate alternative candidate outcomes, because the NPC follows its ordinary replanning policy and other actors respond normally. A safety-dominance opportunity is actionable only if forecast errors are small enough in the relevant scenarios and separate controlled RaceSim experiments confirm the candidate's effect.
 
