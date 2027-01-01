@@ -217,9 +217,13 @@ export function collectNpcExpertEpisode({
           onCandidateEvaluation({ diagnostic, context, evaluation: oneSecondEvaluation });
         }
         if (candidateOverrideCostLimit !== null && oneSecondEvaluation) {
-          const alternative = selectSafetyImprovementCandidate(oneSecondEvaluation, {
-            maxPlannerCostDelta: candidateOverrideCostLimit
-          });
+          const alternative = candidateOverrideMode === 'offroad'
+            ? selectOffroadImprovementCandidate(oneSecondEvaluation, {
+                maxPlannerCostDelta: candidateOverrideCostLimit
+              })
+            : selectSafetyImprovementCandidate(oneSecondEvaluation, {
+                maxPlannerCostDelta: candidateOverrideCostLimit
+              });
           if (alternative) {
             pendingCandidateOverride = alternative.targetOffset;
             pendingCandidateOverrideContext = context;
