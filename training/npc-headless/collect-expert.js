@@ -308,6 +308,22 @@ export function collectNpcExpertEpisode({
       npcSpeedDistance += racer.physics.speed * dt;
       if (racer.physics.result.offroad) npcOffroadSeconds += dt;
     }
+    if (stepMetrics) {
+      stepMetrics.push({
+        time: Number(sim.clock.toFixed(4)),
+        npcTrafficContactCount: sim.racers.filter(racer => !racer.isPlayer)
+          .reduce((sum, racer) => sum + (racer.contactedVehicles?.size ?? 0), 0),
+        npcTrafficCollisionEvents,
+        npcPlayerContactEvents,
+        npcBarrierImpactCount: sim.racers.filter(racer => !racer.isPlayer)
+          .reduce((sum, racer) => sum + racer.physics.barrierImpactSerial, 0),
+        npcOffroadSeconds: Number(npcOffroadSeconds.toFixed(4)),
+        npcSpeedDistance: Number(npcSpeedDistance.toFixed(5)),
+        npcActiveTime: Number(npcActiveTime.toFixed(5)),
+        npcTotalDistance: Number(sim.racers.filter(racer => !racer.isPlayer)
+          .reduce((sum, racer) => sum + racer.distance - (initialNpcDistances.get(racer.id) ?? racer.distance), 0).toFixed(5))
+      });
+    }
     if (onForecastValidation) {
       refreshTrafficResetEpochs();
       completedForecastValidationCount += advancePendingForecastValidations(
@@ -332,6 +348,8 @@ export function collectNpcExpertEpisode({
     candidateOverrideContactReductionCount,
     candidateOverrideOffroadReductionCount,
     candidateOverrideCostLimit,
+    candidateOverrideAppliedAt,
+    stepMetrics,
     npcTrafficContactCount: sim.racers.filter(racer => !racer.isPlayer)
       .reduce((sum, racer) => sum + (racer.contactedVehicles?.size ?? 0), 0),
     npcTrafficCollisionEvents,
