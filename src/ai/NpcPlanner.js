@@ -216,6 +216,7 @@ export class NpcPlanner {
         const otherZ = item.z + item.speed * time;
         const lateral = predict ? predict(time) : item.lane;
         return {
+          id: item.id,
           longitudinal: otherZ - ownDistance,
           lateral,
           speed: item.speed,
@@ -227,6 +228,7 @@ export class NpcPlanner {
         const otherZ = item.distance + item.physics.speed * time;
         const lateral = predict(time);
         return {
+          id: item.id,
           longitudinal: otherZ - ownDistance,
           lateral,
           speed: item.physics.speed,
@@ -613,6 +615,21 @@ export class NpcPlanner {
         bestSafeTargetOffset: bestSafe?.targetOffset ?? null,
         bestAnyTargetOffset: bestAny?.targetOffset ?? null,
         candidates: candidateDiagnostics,
+        ego: {
+          speed: state.racer.physics.speed,
+          lateral: state.racer.lateral,
+          steer: state.racer.physics.steer || 0,
+          lateralVelocity: state.racer.physics.lateralVelocity || 0,
+          impactLateralVelocity: state.racer.physics.impactLateralVelocity || 0,
+          spin: state.racer.physics.spin || 0,
+          halfWidth: ownHalfWidth,
+          halfLength: ownHalfLength,
+          usableHalfWidth: half,
+          barrierLimit: CONFIG.ROAD.BARRIER_CENTER - CONFIG.ROAD.BARRIER_THICKNESS / 2 - ownHalfWidth,
+          reactionGain: state.racer.aiProfile?.reactionGain ?? state.driver?.profile?.reactionGain ?? 0.22,
+          reactionDelay
+        },
+        forecastFrames: projectedTraffic,
         plannerOutput: { ...result }
       });
     }
