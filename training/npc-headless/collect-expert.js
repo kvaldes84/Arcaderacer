@@ -240,7 +240,7 @@ export function parseNpcCollectionArgs(argv = []) {
   if (!environments.length || environments.some(value => !Number.isInteger(value) || value < 0 || value >= CONFIG.ENVIRONMENTS.length)) throw new TypeError('invalid environment list');
   if (!scenarios.length || scenarios.some(value => !NPC_SCENARIO_FAMILIES.includes(value))) throw new TypeError('invalid scenario list');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
-  return { seeds, difficulties, environments, scenarios, seconds, output, candidateOutput };
+  return { seeds, difficulties, environments, scenarios, seconds, output, ...(candidateOutput ? { candidateOutput } : {}) };
 }
 
 export function collectNpcExpertDataset(options, onSample, onCandidateSet = null) {
