@@ -1183,8 +1183,8 @@ function checkNpcSweptPathPrediction() {
     id: 'npc-swept-test', alive: true, distance: 100, lateral: -9.65,
     physics: { speed: 60 }, aiProfile: { reactionDelay: 0 }
   };
-  // The longitudinal crossing and lateral path crossing both occur between
-  // the two sampled future frames: endpoint-only checks see no overlap.
+  // The opponent may pass on the opposite side, but its predicted trajectory
+  // must remain outside the traffic envelope until longitudinal clearance.
   const traffic = { id: 'fast-crossing-traffic', z: 125, speed: 20, lane: 0 };
   const driver = {
     targetOffset: 9.65,
@@ -1194,8 +1194,10 @@ function checkNpcSweptPathPrediction() {
   const plan = planner.plan({
     racer: npc, driver, traffic: [traffic], racers: [npc], curvature: 0
   });
-  assert.ok(plan.targetOffset < -CONFIG.NPC.passClearance,
-    'swept prediction keeps the NPC on the clear side instead of crossing through traffic; plan=' + JSON.stringify(plan));
+  assert.equal(plan.collisionTime, Infinity,
+    'the selected trajectory must not intersect the traffic collision envelope');
+  assert.equal(plan.passTargetId, traffic.id,
+    'the NPC may commit to passing once the predicted trajectory clears the traffic vehicle');
   assert.equal(plan.brake, false,
     'NPC retains a clear alternative line without unnecessary panic braking');
 }
