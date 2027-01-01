@@ -57,7 +57,7 @@ export function runCandidatePolicyComparison(options, {
           const pair = {
             schemaVersion: 1,
             evaluation: 'paired-racesim-baseline-vs-one-second-safe-candidate-override',
-            context: { ...episode, candidateCostLimit: options.candidateCostLimit },
+            context: { ...episode, candidateCostLimit: options.candidateCostLimit, minOffroadReductionSeconds: 0.05 },
             baseline,
             treatment,
             deltas
@@ -92,6 +92,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (Number.isFinite(pair.deltas[key])) sum[key] = (sum[key] ?? 0) + pair.deltas[key];
     }
     sum.candidateOverrideCount = (sum.candidateOverrideCount ?? 0) + pair.treatment.candidateOverrideCount;
+    sum.candidateOverrideContactReductionCount = (sum.candidateOverrideContactReductionCount ?? 0) + pair.treatment.candidateOverrideContactReductionCount;
+    sum.candidateOverrideOffroadReductionCount = (sum.candidateOverrideOffroadReductionCount ?? 0) + pair.treatment.candidateOverrideOffroadReductionCount;
     return sum;
   }, {});
   console.log(JSON.stringify({
