@@ -154,6 +154,7 @@ export function collectNpcExpertEpisode({
             ...diagnostic,
             context,
             rolloutEvaluation: evaluateCandidateRollouts(diagnostic),
+            oneSecondEvaluation: evaluateCandidateRollouts(diagnostic, { horizonSeconds: 1 }),
             shortHorizonEvaluation: evaluateCandidateRollouts(diagnostic, { horizonSeconds: 0.5 })
           });
         }
