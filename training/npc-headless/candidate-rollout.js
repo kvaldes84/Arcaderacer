@@ -224,8 +224,8 @@ export function selectOffroadImprovementCandidate(evaluation, {
     .filter(candidate => candidate.plannerCostDelta <= maxPlannerCostDelta &&
       candidate.offroadSeconds <= planner.offroadSeconds - minOffroadReductionSeconds)
     .sort((a, b) =>
-      (planner.offroadSeconds - b.offroadSeconds) - (planner.offroadSeconds - a.offroadSeconds) ||
       a.plannerCostDelta - b.plannerCostDelta ||
+      (planner.offroadSeconds - b.offroadSeconds) - (planner.offroadSeconds - a.offroadSeconds) ||
       a.targetOffset - b.targetOffset
     )[0] ?? null;
   return alternative ? { ...alternative, overrideReason: 'predicted-offroad-reduction' } : null;
