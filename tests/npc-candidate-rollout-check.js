@@ -28,8 +28,8 @@ const diagnostic = {
   },
   selectedTargetOffset: -1,
   candidates: [
-    { targetOffset: -1, cost: 2, safe: true },
-    { targetOffset: 1, cost: 1, safe: true },
+    { targetOffset: -1, cost: 1, safe: true },
+    { targetOffset: 1, cost: 2, safe: true },
     { targetOffset: 3, cost: 0, safe: false }
   ],
   forecastFrames: [obstacleFrame(0), obstacleFrame(0.8)]
@@ -42,9 +42,10 @@ assert.equal(first.safeCandidateCount, 2);
 assert.equal(first.rolloutChoice.targetOffset, 1,
   'the rollout should prefer the candidate moving away from the frozen obstacle');
 assert.equal(first.plannerChoice.targetOffset, -1);
-assert.equal(first.plannerChoiceDominated, true, 'a strictly better safe alternative should dominate the planner choice');
-assert.deepEqual(first.dominators, [1]);
-assert.ok(first.paretoFrontTargetOffsets.includes(1));
+assert.equal(first.plannerChoiceSafetyDominated, true, 'a strictly safer candidate should dominate on safety metrics');
+assert.deepEqual(first.safetyDominators.map(item => item.targetOffset), [1]);
+assert.ok(first.safetyDominators[0].plannerCostDelta > 0, 'the safety improvement should expose its strategic-cost tradeoff');
+assert.ok(first.safetyParetoFrontTargetOffsets.includes(1));
 assert.deepEqual(first, second, 'candidate rollouts must be deterministic');
 assert.ok(first.candidates.every(candidate => candidate.plannerSafe));
 assert.ok(first.candidates.every(candidate => Number.isFinite(candidate.steeringEffort)));
