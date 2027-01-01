@@ -1177,6 +1177,7 @@ function checkNpcSweptPathPrediction() {
   const planner = new NpcPlanner({
     roadXAt: () => 0,
     risk: 0.4,
+    physicsConsistentPrediction: true,
     config: { ...CONFIG.NPC, candidateCount: 3, lookaheadSteps: 2 }
   });
   const npc = {
