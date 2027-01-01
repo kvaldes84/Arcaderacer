@@ -7,10 +7,12 @@ on:
       - 'src/ai/NpcPlanner.js'
       - 'training/npc-headless/candidate-rollout.js'
       - 'training/npc-headless/forecast-validation.js'
+      - 'training/npc-headless/compare-candidate-policy.js'
       - 'training/npc-headless/collect-expert.js'
       - 'training/npc-headless/CANDIDATE_ROLLOUT_RESEARCH.md'
       - 'tests/npc-candidate-rollout-check.js'
       - 'tests/npc-forecast-validation-check.js'
+      - 'tests/npc-candidate-policy-comparison-check.js'
       - 'package.json'
       - '.github/workflows/npc-candidate-rollout-research.yml'
   push:
@@ -27,7 +29,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9C horizon-resolved forecast validation and 0.5/1-second candidate sensitivity — regression fix
+# Stage 9D paired baseline-versus-candidate RaceSim comparison
 permissions:
   contents: read
 
@@ -44,6 +46,7 @@ jobs:
           node --check src/ai/NpcPlanner.js
           node --check training/npc-headless/candidate-rollout.js
           node --check training/npc-headless/forecast-validation.js
+          node --check training/npc-headless/compare-candidate-policy.js
           node --check training/npc-headless/collect-expert.js
           node --check tests/npc-candidate-rollout-check.js
           node --check tests/npc-forecast-validation-check.js
@@ -55,6 +58,9 @@ jobs:
       - name: Collect actual RaceSim forecast validation
         run: |
           npm run collect:npc-expert -- --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --seconds=8 --output=artifacts/npc-expert-validation.jsonl --forecast-validation-output=artifacts/npc-forecast-validation.jsonl --forecast-validation-every=8
+      - name: Compare baseline planner with restricted candidate override
+        run: |
+          node training/npc-headless/compare-candidate-policy.js --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=traffic-lane-change,dense-traffic --seconds=8 --candidate-cost-limit=20 --output=artifacts/npc-candidate-policy-pairs.jsonl
       - name: Upload research-only diagnostic artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -64,4 +70,5 @@ jobs:
             artifacts/npc-candidate-rollouts.jsonl
             artifacts/npc-expert-validation.jsonl
             artifacts/npc-forecast-validation.jsonl
+            artifacts/npc-candidate-policy-pairs.jsonl
           if-no-files-found: warn
