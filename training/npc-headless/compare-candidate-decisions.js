@@ -105,6 +105,10 @@ export function runSingleDecisionCandidateComparison(options, {
                 plannerCostDelta: alternative.plannerCostDelta,
                 predictedContactReduction: planner.collisionCount - alternative.collisionCount,
                 predictedOffroadReduction: Number((planner.offroadSeconds - alternative.offroadSeconds).toFixed(5)),
+                predictedPlannerOffroadSeconds: planner.offroadSeconds,
+                egoLateral: diagnostic.ego.lateral,
+                egoUsableHalfWidth: diagnostic.ego.usableHalfWidth,
+                egoLateralRatio: Number((Math.abs(diagnostic.ego.lateral) / diagnostic.ego.usableHalfWidth).toFixed(5)),
                 overrideReason: alternative.overrideReason
               });
             }
