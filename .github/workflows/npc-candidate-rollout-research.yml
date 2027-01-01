@@ -31,7 +31,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9D targeted-risk paired RaceSim comparison — selector fix
+# Stage 9D expanded six-seed targeted-risk paired RaceSim comparison
 permissions:
   contents: read
 
@@ -55,23 +55,12 @@ jobs:
           node --check tests/npc-candidate-policy-comparison-check.js
       - name: Run full repository test suite
         run: npm test
-      - name: Collect multi-scenario candidate rollout pilot
-        run: |
-          npm run collect:npc-expert -- --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --seconds=3 --output=artifacts/npc-expert-smoke.jsonl --candidate-output=artifacts/npc-candidate-rollouts.jsonl
-      - name: Collect actual RaceSim forecast validation
-        run: |
-          npm run collect:npc-expert -- --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=baseline,player-feint,traffic-lane-change,dense-traffic --seconds=8 --output=artifacts/npc-expert-validation.jsonl --forecast-validation-output=artifacts/npc-forecast-validation.jsonl --forecast-validation-every=8
       - name: Compare baseline planner with restricted candidate override
         run: |
-          node training/npc-headless/compare-candidate-policy.js --seeds=77,91 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=traffic-lane-change,dense-traffic --seconds=8 --candidate-cost-limit=20 --output=artifacts/npc-candidate-policy-pairs.jsonl
+          node training/npc-headless/compare-candidate-policy.js --seeds=77,91,101,202,303,404 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=traffic-lane-change,dense-traffic --seconds=8 --candidate-cost-limit=20 --output=artifacts/npc-candidate-policy-pairs.jsonl
       - name: Upload research-only diagnostic artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: npc-candidate-rollout-and-forecast-validation
-          path: |
-            artifacts/npc-expert-smoke.jsonl
-            artifacts/npc-candidate-rollouts.jsonl
-            artifacts/npc-expert-validation.jsonl
-            artifacts/npc-forecast-validation.jsonl
-            artifacts/npc-candidate-policy-pairs.jsonl
+          name: npc-targeted-paired-candidate-policy-validation
+          path: artifacts/npc-candidate-policy-pairs.jsonl
           if-no-files-found: warn
