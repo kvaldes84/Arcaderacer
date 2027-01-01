@@ -114,6 +114,17 @@ export function collectNpcExpertEpisode({
     racer.aiProfile.personality = NPC_PERSONALITIES[(personalityOffset + index) % NPC_PERSONALITIES.length];
   });
   configureScenario(sim, scenarioFamily);
+  const trafficResetEpochs = new Map(sim.traffic.map(traffic => [traffic.id, 0]));
+  const lastTrafficPositions = new Map(sim.traffic.map(traffic => [traffic.id, traffic.z]));
+  const refreshTrafficResetEpochs = () => {
+    for (const traffic of sim.traffic) {
+      const previousZ = lastTrafficPositions.get(traffic.id);
+      if (Number.isFinite(previousZ) && Math.abs(traffic.z - previousZ) > 5) {
+        trafficResetEpochs.set(traffic.id, (trafficResetEpochs.get(traffic.id) ?? 0) + 1);
+      }
+      lastTrafficPositions.set(traffic.id, traffic.z);
+    }
+  };
 
   const episodeKey = [seed, difficulty, environmentIndex, scenarioFamily].join(':');
   const maneuverCounts = { follow: 0, pass: 0, defend: 0, yield: 0 };
@@ -148,7 +159,8 @@ export function collectNpcExpertEpisode({
         if (onForecastValidation &&
             Number.isInteger(context.decisionIndex) &&
             context.decisionIndex % forecastValidationEvery === 0) {
-          pendingForecasts.push(createPendingForecastValidation(diagnostic, context, sim.clock));
+          refreshTrafficResetEpochs();
+          pendingForecasts.push(createPendingForecastValidation(diagnostic, context, sim.clock, trafficResetEpochs));
         }
       };
     }
@@ -208,8 +220,9 @@ export function collectNpcExpertEpisode({
     sim.step(dt, playerControlsFor(scenarioFamily, elapsed));
     stepsExecuted++;
     if (onForecastValidation) {
+      refreshTrafficResetEpochs();
       completedForecastValidationCount += advancePendingForecastValidations(
-        pendingForecasts, sim, sim.clock, onForecastValidation
+        pendingForecasts, sim, sim.clock, onForecastValidation, trafficResetEpochs
       );
     }
   }
