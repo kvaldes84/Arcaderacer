@@ -80,10 +80,19 @@ function testDiagnosticParityForBrakingAndPassCommitment() {
   const committedPassState = makeState();
   committedPassState.driver.passTargetId = 'slow-traffic';
   committedPassState.driver.passOffset = 4;
+  const racerCollisionState = makeState();
+  const rival = {
+    id: 'near-rival', alive: true, isPlayer: false, isTrafficVehicle: false,
+    distance: 103, lateral: 0, halfWidth: 1.075, halfLength: 2.1,
+    aiProfile: { reactionDelay: 0, personality: 'balanced' },
+    physics: { speed: 50, steer: 0, lateralVelocity: 0, spin: 0 }
+  };
+  racerCollisionState.racers.push(rival);
 
   for (const [label, state] of [
     ['braking', brakingState],
-    ['pass commitment', committedPassState]
+    ['pass commitment', committedPassState],
+    ['racer collision', racerCollisionState]
   ]) {
     const ordinary = new NpcPlanner({ risk: 0.4 }).plan(state);
     let report = null;
@@ -105,6 +114,11 @@ function testDiagnosticParityForBrakingAndPassCommitment() {
     if (label === 'pass commitment') {
       assert.equal(ordinary.passTargetId, 'slow-traffic',
         'the parity fixture must exercise the committed-pass decision path');
+    }
+    if (label === 'racer collision') {
+      assert.ok(report.candidates.some(candidate =>
+        candidate.collision && candidate.costComponents.racerCollision > 0),
+      'swept racer contacts must be attributed to racer-collision cost, not traffic cost');
     }
   }
 }
