@@ -100,3 +100,13 @@ The next paired experiment applies the offroad-only selector at every eligible N
 The offroad-only repeated policy without a cooldown applied 108 overrides across 18 paired dense-traffic episodes. Actual traffic contacts and collision events increased by 2, off-road time increased by 0.05 seconds, average speed fell by 20.93 m/s in aggregate, and total NPC distance fell by 668.97 m. Most overrides clustered in two episodes and caused substantial pace regressions. This shows that repeatedly applying a locally beneficial lateral correction can destabilize the wider multi-NPC behavior.
 
 The follow-up reduces intervention strength in two ways: choose the lowest-strategic-cost qualifying offroad candidate, and impose a two-second per-NPC cooldown between overrides. This is still research-only; the repeated-policy result does not justify production activation.
+
+### Stage 9G repeated offroad policy results
+
+The correctly wired offroad-only repeated policy without a cooldown applied 108 overrides across 18 paired dense-traffic episodes. Actual traffic contacts/collision events increased by 2, off-road time increased by 0.05 seconds, average speed fell by 20.93 m/s in aggregate, and total NPC distance fell by 668.97 m.
+
+A second version chose the lowest-cost qualifying offroad candidate and added a two-second per-NPC cooldown. It reduced interventions to 11, but actual traffic contacts/collision events increased by 4, off-road time increased by 0.50 seconds, average speed fell by 3.76 m/s in aggregate, and distance fell by 121.82 m. Neither repeated policy is acceptable; the local single-decision benefit does not transfer to repeated use.
+
+## Stage 9H — current-edge gating analysis
+
+The next analysis records the NPC's current lateral position relative to its usable road half-width and the planner's predicted off-road time for each single-decision target. It tests whether the successful one-shot corrections can be distinguished from false-positive opportunities by current edge proximity and absolute predicted risk. No repeated override policy will be advanced unless a selective gate avoids the observed interaction regressions.
