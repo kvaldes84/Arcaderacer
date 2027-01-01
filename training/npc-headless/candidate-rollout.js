@@ -212,3 +212,21 @@ export function selectSafetyImprovementCandidate(evaluation, {
       ? 'predicted-contact-reduction' : 'predicted-offroad-reduction'
   };
 }
+
+export function selectOffroadImprovementCandidate(evaluation, {
+  maxPlannerCostDelta = 20,
+  minOffroadReductionSeconds = 0.05
+} = {}) {
+  if (!evaluation?.plannerChoice || !evaluation.plannerChoiceSafetyDominated ||
+      !Array.isArray(evaluation.safetyDominators)) return null;
+  const planner = evaluation.plannerChoice;
+  const alternative = evaluation.safetyDominators
+    .filter(candidate => candidate.plannerCostDelta <= maxPlannerCostDelta &&
+      candidate.offroadSeconds <= planner.offroadSeconds - minOffroadReductionSeconds)
+    .sort((a, b) =>
+      (planner.offroadSeconds - b.offroadSeconds) - (planner.offroadSeconds - a.offroadSeconds) ||
+      a.plannerCostDelta - b.plannerCostDelta ||
+      a.targetOffset - b.targetOffset
+    )[0] ?? null;
+  return alternative ? { ...alternative, overrideReason: 'predicted-offroad-reduction' } : null;
+}
