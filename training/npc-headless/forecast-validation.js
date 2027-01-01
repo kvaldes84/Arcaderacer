@@ -1,3 +1,5 @@
+import { CONFIG } from '../../src/config.js';
+
 const percentile = (values, fraction) => {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -9,8 +11,28 @@ const mean = values => values.length
   ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(5))
   : null;
 
+function forecastGroupAt(frames, group, time) {
+  if (time < 0 || time > frames[frames.length - 1].time + 1e-9) return [];
+  if (time <= frames[0].time) return frames[0][group];
+  let upperIndex = 1;
+  while (upperIndex < frames.length && frames[upperIndex].time < time) upperIndex++;
+  if (upperIndex >= frames.length) return frames[frames.length - 1][group];
+  const a = frames[upperIndex - 1];
+  const b = frames[upperIndex];
+  const blend = (time - a.time) / Math.max(1e-9, b.time - a.time);
+  return a[group].map((item, index) => {
+    const next = b[group][index];
+    return {
+      id: item.id,
+      longitudinal: item.longitudinal + (next.longitudinal - item.longitudinal) * blend,
+      lateral: item.lateral + (next.lateral - item.lateral) * blend
+    };
+  });
+}
+
 export function createPendingForecastValidation(diagnostic, context, startTime) {
   if (!diagnostic?.ego || !Number.isFinite(diagnostic.ego.distance) ||
+      !Number.isFinite(diagnostic.ego.speed) ||
       !Array.isArray(diagnostic.forecastFrames) || diagnostic.forecastFrames.length < 2) {
     throw new TypeError('A forecast diagnostic with ego distance and multiple frames is required');
   }
@@ -19,8 +41,11 @@ export function createPendingForecastValidation(diagnostic, context, startTime) 
     context,
     racerId: context.racerId,
     startTime,
+    startEgoDistance: diagnostic.ego.distance,
+    startEgoSpeed: diagnostic.ego.speed,
+    fixedStep: CONFIG.GAME.FIXED_STEP,
     frames: diagnostic.forecastFrames,
-    nextFrameIndex: 1,
+    nextFrameIndex: 0,
     lateralErrors: [],
     longitudinalErrors: [],
     actorObservationCount: 0,
@@ -36,7 +61,7 @@ function summarize(record) {
     evaluation: 'observed-racesim-vs-planner-frozen-forecast',
     context: record.context,
     horizonSeconds,
-    forecastFramesCompared: record.nextFrameIndex - 1,
+    forecastFramesCompared: record.nextFrameIndex,
     actorObservationCount: record.actorObservationCount,
     missingActorCount: record.missingActorCount,
     meanAbsLateralError: mean(record.lateralErrors),
@@ -51,9 +76,10 @@ function summarize(record) {
 }
 
 /**
- * Compare the planner's frozen obstacle forecast with actual actors in the
- * continuing production RaceSim episode. The ego follows its normal planner;
- * this validates forecast accuracy, not counterfactual candidate outcomes.
+ * Compare frozen obstacle forecasts with observed production RaceSim actors.
+ * RaceSim updates traffic before the racing-NPC planning call but moves racing
+ * NPCs afterward. Sampling accounts for that one-fixed-step phase difference:
+ * traffic is compared at t, while racer forecasts are compared at t + fixedStep.
  */
 export function advancePendingForecastValidations(pending, sim, currentTime, onComplete) {
   if (!Array.isArray(pending) || typeof onComplete !== 'function') {
@@ -67,29 +93,32 @@ export function advancePendingForecastValidations(pending, sim, currentTime, onC
         elapsed + 1e-9 >= record.frames[record.nextFrameIndex].time) {
       const frame = record.frames[record.nextFrameIndex];
       const ego = sim.racers.find(item => item.id === record.racerId);
-      if (ego) {
-        for (const group of ['traffic', 'racers']) {
-          for (const forecast of frame[group]) {
-            const actor = group === 'traffic'
-              ? sim.traffic.find(item => item.id === forecast.id)
-              : sim.racers.find(item => item.id === forecast.id);
-            if (!actor || (group === 'racers' && actor.alive === false)) {
-              record.missingActorCount++;
-              continue;
-            }
-            const actualDistance = group === 'traffic' ? actor.z : actor.distance;
-            const actualLateral = group === 'traffic' ? actor.lane : actor.lateral;
-            if (!Number.isFinite(actualDistance) || !Number.isFinite(actualLateral)) {
-              record.missingActorCount++;
-              continue;
-            }
-            record.longitudinalErrors.push(Math.abs(
-              (actualDistance - ego.distance) - forecast.longitudinal
-            ));
-            record.lateralErrors.push(Math.abs(actualLateral - forecast.lateral));
-            record.actorObservationCount++;
+      const compareGroup = (group, predictionTime) => {
+        const forecasts = forecastGroupAt(record.frames, group, predictionTime);
+        for (const forecast of forecasts) {
+          const actor = group === 'traffic'
+            ? sim.traffic.find(item => item.id === forecast.id)
+            : sim.racers.find(item => item.id === forecast.id);
+          if (!actor || (group === 'racers' && actor.alive === false)) {
+            record.missingActorCount++;
+            continue;
           }
+          const actualDistance = group === 'traffic' ? actor.z : actor.distance;
+          const actualLateral = group === 'traffic' ? actor.lane : actor.lateral;
+          if (!Number.isFinite(actualDistance) || !Number.isFinite(actualLateral)) {
+            record.missingActorCount++;
+            continue;
+          }
+          const predictedWorldDistance = record.startEgoDistance +
+            record.startEgoSpeed * predictionTime + forecast.longitudinal;
+          record.longitudinalErrors.push(Math.abs(actualDistance - predictedWorldDistance));
+          record.lateralErrors.push(Math.abs(actualLateral - forecast.lateral));
+          record.actorObservationCount++;
         }
+      };
+      if (ego) {
+        compareGroup('traffic', frame.time);
+        compareGroup('racers', frame.time + record.fixedStep);
       } else {
         record.missingActorCount += frame.traffic.length + frame.racers.length;
       }
