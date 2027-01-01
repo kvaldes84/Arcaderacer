@@ -13,7 +13,7 @@ This stage tests that question before any neural model is considered.
 3. The headless collector selects decision points with at least two planner-safe candidates.
 4. Each safe candidate is evaluated independently using the production `Physics` class at the configured fixed timestep. Steering uses the same target-offset/reaction-gain relationship as `NpcDriver`.
 5. Longitudinal speed is held constant and obstacle forecasts are frozen. This isolates the lateral target choice and keeps the experiment deterministic.
-6. Candidate ranking is reported using forecast contacts, barrier impacts, off-road time, minimum clearance, steering effort, and settling error.
+6. Candidate outcomes are kept as separate metrics: forecast contacts, barrier impacts, off-road time, minimum clearance, steering effort, settling error, and the planner's existing strategic cost. A candidate is considered a genuine improvement only if it Pareto-dominates the planner's choice across these measures; no arbitrary weighted sum is used to force a winner.
 
 The evaluator never considers a candidate rejected by the planner. It does not feed its result back into gameplay.
 
@@ -28,7 +28,7 @@ The first dataset is a smoke/diagnostic sample, not evidence of generalization. 
 - Full repository tests and the focused rollout regression test pass.
 - The opt-in collector produces reproducible candidate records; default collection remains unchanged and does not invoke rollout evaluation.
 - Held-out RaceSim episodes are used to compare predicted contacts/clearances with actual short-horizon outcomes.
-- Ranking gaps are summarized per episode/seed and stratified by environment and scenario, not treated as independent per-frame observations.
+- Pareto-dominance rates are summarized per episode/seed and stratified by environment and scenario, not treated as independent per-frame observations.
 - Any future ranker must be compared with the planner and deterministic rollout baseline on untouched seeds, with separate safety non-regression gates. A statistically ambiguous result is a no-go.
 
 ## Decision policy
