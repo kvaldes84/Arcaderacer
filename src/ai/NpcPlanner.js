@@ -492,21 +492,37 @@ export class NpcPlanner {
               // Preserve the established civilian-traffic prediction exactly;
               // this change is restricted to racing opponents.
               const transitionEnd = reactionDelay + this.config.lookaheadSeconds * 0.45;
-              const splitTimes = [reactionDelay, transitionEnd, collisionEndTime]
-                .filter(time => time > previousSampleTime && time < collisionEndTime ||
-                  time === collisionEndTime)
-                .sort((a, b) => a - b);
-              for (const nextSampleTime of splitTimes) {
+              if (reactionDelay > previousSampleTime && reactionDelay < collisionEndTime) {
                 const nextSide = relativeLateralAtTime(
-                  segment, nextSampleTime, previous.time, segmentDuration, lateralPath
+                  segment, reactionDelay, previous.time, segmentDuration, lateralPath
                 );
                 const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
                 if (sideEntry !== null) {
                   lateralCollisionTime = Math.min(lateralCollisionTime,
-                    previousSampleTime + (nextSampleTime - previousSampleTime) * sideEntry);
+                    previousSampleTime + (reactionDelay - previousSampleTime) * sideEntry);
                 }
-                previousSampleTime = nextSampleTime;
+                previousSampleTime = reactionDelay;
                 previousSide = nextSide;
+              }
+              if (transitionEnd > previousSampleTime && transitionEnd < collisionEndTime) {
+                const nextSide = relativeLateralAtTime(
+                  segment, transitionEnd, previous.time, segmentDuration, lateralPath
+                );
+                const sideEntry = firstBandEntry(previousSide, nextSide, segment.collisionLateral);
+                if (sideEntry !== null) {
+                  lateralCollisionTime = Math.min(lateralCollisionTime,
+                    previousSampleTime + (transitionEnd - previousSampleTime) * sideEntry);
+                }
+                previousSampleTime = transitionEnd;
+                previousSide = nextSide;
+              }
+              const endSide = relativeLateralAtTime(
+                segment, collisionEndTime, previous.time, segmentDuration, lateralPath
+              );
+              const sideEntry = firstBandEntry(previousSide, endSide, segment.collisionLateral);
+              if (sideEntry !== null) {
+                lateralCollisionTime = Math.min(lateralCollisionTime,
+                  previousSampleTime + (collisionEndTime - previousSampleTime) * sideEntry);
               }
             } else {
               // Subdivide racing-NPC swept checks so a fast maneuver cannot cross
