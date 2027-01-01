@@ -5,6 +5,7 @@ import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
 import { evaluateCandidateRollouts } from './candidate-rollout.js';
+import { createPendingForecastValidation, advancePendingForecastValidations } from './forecast-validation.js';
 
 export const NPC_EXPERT_DATASET_VERSION = 4;
 export const NPC_SCENARIO_FAMILIES = Object.freeze([
@@ -85,7 +86,9 @@ export function collectNpcExpertEpisode({
   environmentIndex = 0,
   scenarioFamily = 'baseline',
   onSample = () => {},
-  onCandidateSet = null
+  onCandidateSet = null,
+  onForecastValidation = null,
+  forecastValidationEvery = 8
 } = {}) {
   if (!Number.isInteger(seed) || seed < 0) throw new TypeError('seed must be a non-negative integer');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
@@ -94,6 +97,8 @@ export function collectNpcExpertEpisode({
   }
   if (typeof onSample !== 'function') throw new TypeError('onSample must be a function');
   if (onCandidateSet !== null && typeof onCandidateSet !== 'function') throw new TypeError('onCandidateSet must be a function or null');
+  if (onForecastValidation !== null && typeof onForecastValidation !== 'function') throw new TypeError('onForecastValidation must be a function or null');
+  if (!Number.isInteger(forecastValidationEvery) || forecastValidationEvery < 1) throw new RangeError('forecastValidationEvery must be a positive integer');
 
   const road = new RoadPatternEngine({ seed, environmentIndex });
   const sim = new RaceSim({
@@ -119,23 +124,31 @@ export function collectNpcExpertEpisode({
   let maxAbsRawTargetOffsetFraction = 0;
   let sampleCount = 0;
   let decisionIndex = 0;
+  const pendingForecasts = [];
+  let completedForecastValidationCount = 0;
 
   for (const racer of sim.racers) {
     if (racer.isPlayer || !racer.driver?.planner) continue;
     const planner = racer.driver.planner;
     const originalPlan = planner.plan.bind(planner);
-    if (onCandidateSet) {
+    if (onCandidateSet || onForecastValidation) {
       planner.onCandidateDiagnostics = diagnostic => {
-        if (diagnostic.safeCandidateCount >= 2) {
+        const context = {
+          ...(diagnostic.context || {}),
+          episodeKey, seed, difficulty: sim.difficulty,
+          environmentIndex, scenarioFamily, racerId: racer.id
+        };
+        if (onCandidateSet && diagnostic.safeCandidateCount >= 2) {
           onCandidateSet({
             ...diagnostic,
-            context: {
-              ...(diagnostic.context || {}),
-              episodeKey, seed, difficulty: sim.difficulty,
-              environmentIndex, scenarioFamily, racerId: racer.id
-            },
+            context,
             rolloutEvaluation: evaluateCandidateRollouts(diagnostic)
           });
+        }
+        if (onForecastValidation &&
+            Number.isInteger(context.decisionIndex) &&
+            context.decisionIndex % forecastValidationEvery === 0) {
+          pendingForecasts.push(createPendingForecastValidation(diagnostic, context, sim.clock));
         }
       };
     }
@@ -194,6 +207,11 @@ export function collectNpcExpertEpisode({
     const elapsed = stepsExecuted * dt;
     sim.step(dt, playerControlsFor(scenarioFamily, elapsed));
     stepsExecuted++;
+    if (onForecastValidation) {
+      completedForecastValidationCount += advancePendingForecastValidations(
+        pendingForecasts, sim, sim.clock, onForecastValidation
+      );
+    }
   }
 
   return {
@@ -206,6 +224,8 @@ export function collectNpcExpertEpisode({
     simulatedSeconds: Number((stepsExecuted * dt).toFixed(4)),
     finishedEarly: sim.finished,
     sampleCount,
+    forecastValidationCount: completedForecastValidationCount,
+    forecastValidationIncompleteCount: pendingForecasts.length,
     maneuverCounts,
     personalityCounts,
     clampedTargetCount,
@@ -235,15 +255,22 @@ export function parseNpcCollectionArgs(argv = []) {
   const seconds = Number(options.seconds ?? 30);
   const output = options.output ?? 'artifacts/npc-expert-data.jsonl';
   const candidateOutput = options['candidate-output'] ?? null;
+  const forecastValidationOutput = options['forecast-validation-output'] ?? null;
+  const forecastValidationEvery = Number(options['forecast-validation-every'] ?? 8);
   if (!seeds.length || seeds.some(seed => !Number.isInteger(seed) || seed < 0)) throw new TypeError('seeds must be non-negative integers');
   if (!difficulties.length || difficulties.some(value => !['EASY', 'NORMAL', 'HARD'].includes(value))) throw new TypeError('invalid difficulty list');
   if (!environments.length || environments.some(value => !Number.isInteger(value) || value < 0 || value >= CONFIG.ENVIRONMENTS.length)) throw new TypeError('invalid environment list');
   if (!scenarios.length || scenarios.some(value => !NPC_SCENARIO_FAMILIES.includes(value))) throw new TypeError('invalid scenario list');
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) throw new RangeError('seconds must be > 0 and <= 300');
-  return { seeds, difficulties, environments, scenarios, seconds, output, ...(candidateOutput ? { candidateOutput } : {}) };
+  if (forecastValidationOutput && (!Number.isInteger(forecastValidationEvery) || forecastValidationEvery < 1)) throw new RangeError('forecast-validation-every must be a positive integer');
+  return {
+    seeds, difficulties, environments, scenarios, seconds, output,
+    ...(candidateOutput ? { candidateOutput } : {}),
+    ...(forecastValidationOutput ? { forecastValidationOutput, forecastValidationEvery } : {})
+  };
 }
 
-export function collectNpcExpertDataset(options, onSample, onCandidateSet = null) {
+export function collectNpcExpertDataset(options, onSample, onCandidateSet = null, onForecastValidation = null) {
   const summaries = [];
   for (const seed of options.seeds) {
     for (const difficulty of options.difficulties) {
@@ -251,7 +278,8 @@ export function collectNpcExpertDataset(options, onSample, onCandidateSet = null
         for (const scenarioFamily of options.scenarios) {
           summaries.push(collectNpcExpertEpisode({
             seed, difficulty, environmentIndex, scenarioFamily,
-            seconds: options.seconds, onSample, onCandidateSet
+            seconds: options.seconds, onSample, onCandidateSet,
+            onForecastValidation, forecastValidationEvery: options.forecastValidationEvery ?? 8
           }));
         }
       }
@@ -267,16 +295,23 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   if (options.candidateOutput) fs.mkdirSync(path.dirname(path.resolve(options.candidateOutput)), { recursive: true });
   const candidateStream = options.candidateOutput
     ? fs.createWriteStream(options.candidateOutput, { encoding: 'utf8' }) : null;
+  if (options.forecastValidationOutput) fs.mkdirSync(path.dirname(path.resolve(options.forecastValidationOutput)), { recursive: true });
+  const forecastValidationStream = options.forecastValidationOutput
+    ? fs.createWriteStream(options.forecastValidationOutput, { encoding: 'utf8' }) : null;
   let totalSamples = 0;
   let candidateSetCount = 0;
+  let forecastValidationCount = 0;
   const summaries = collectNpcExpertDataset(options, record => {
     stream.write(JSON.stringify(record) + '\n');
     totalSamples++;
   }, candidateStream ? record => {
     candidateStream.write(JSON.stringify(record) + '\n');
     candidateSetCount++;
+  } : null, forecastValidationStream ? record => {
+    forecastValidationStream.write(JSON.stringify(record) + '\n');
+    forecastValidationCount++;
   } : null);
-  await Promise.all([stream, ...(candidateStream ? [candidateStream] : [])].map(outputStream =>
+  await Promise.all([stream, ...(candidateStream ? [candidateStream] : []), ...(forecastValidationStream ? [forecastValidationStream] : [])].map(outputStream =>
     new Promise((resolve, reject) => {
       outputStream.once('error', reject);
       outputStream.end(resolve);
@@ -289,6 +324,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
     totalSamples,
     candidateSetCount,
     candidateOutput: options.candidateOutput ? path.resolve(options.candidateOutput) : null,
+    forecastValidationOutput: options.forecastValidationOutput ? path.resolve(options.forecastValidationOutput) : null,
+    forecastValidationCount,
     maneuverCounts: summaries.reduce((totals, item) => {
       for (const [key, value] of Object.entries(item.maneuverCounts)) totals[key] += value;
       return totals;
