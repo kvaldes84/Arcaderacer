@@ -8,11 +8,13 @@ on:
       - 'training/npc-headless/candidate-rollout.js'
       - 'training/npc-headless/forecast-validation.js'
       - 'training/npc-headless/compare-candidate-policy.js'
+      - 'training/npc-headless/compare-candidate-decisions.js'
       - 'training/npc-headless/collect-expert.js'
       - 'training/npc-headless/CANDIDATE_ROLLOUT_RESEARCH.md'
       - 'tests/npc-candidate-rollout-check.js'
       - 'tests/npc-forecast-validation-check.js'
       - 'tests/npc-candidate-policy-comparison-check.js'
+      - 'tests/npc-candidate-decision-comparison-check.js'
       - 'package.json'
       - '.github/workflows/npc-candidate-rollout-research.yml'
   push:
@@ -31,7 +33,7 @@ on:
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
-# Stage 9D expanded six-seed targeted-risk paired RaceSim comparison — refresh
+# Stage 9D isolated single-decision paired RaceSim counterfactuals
 permissions:
   contents: read
 
@@ -49,18 +51,20 @@ jobs:
           node --check training/npc-headless/candidate-rollout.js
           node --check training/npc-headless/forecast-validation.js
           node --check training/npc-headless/compare-candidate-policy.js
+          node --check training/npc-headless/compare-candidate-decisions.js
           node --check training/npc-headless/collect-expert.js
           node --check tests/npc-candidate-rollout-check.js
           node --check tests/npc-forecast-validation-check.js
           node --check tests/npc-candidate-policy-comparison-check.js
+          node --check tests/npc-candidate-decision-comparison-check.js
       - name: Run full repository test suite
         run: npm test
-      - name: Compare baseline planner with restricted candidate override
+      - name: Compare single decisions in paired RaceSim episodes
         run: |
-          node training/npc-headless/compare-candidate-policy.js --seeds=77,91,101,202,303,404 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=traffic-lane-change,dense-traffic --seconds=8 --candidate-cost-limit=20 --output=artifacts/npc-candidate-policy-pairs.jsonl
+          node training/npc-headless/compare-candidate-decisions.js --seeds=77,91,101,202,303,404 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=traffic-lane-change,dense-traffic --seconds=8 --candidate-cost-limit=20 --output=artifacts/npc-candidate-decision-pairs.jsonl
       - name: Upload research-only diagnostic artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: npc-targeted-paired-candidate-policy-validation
-          path: artifacts/npc-candidate-policy-pairs.jsonl
+          name: npc-single-decision-paired-racesim-validation
+          path: artifacts/npc-candidate-decision-pairs.jsonl
           if-no-files-found: warn
