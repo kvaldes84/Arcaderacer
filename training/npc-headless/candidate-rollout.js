@@ -59,6 +59,10 @@ export function evaluateCandidateRollouts(diagnostic, {
     let steeringEffort = 0;
     let minimumClearance = Infinity;
     let forecastContacts = 0;
+    const groupMetrics = {
+      traffic: { collisionCount: 0, forecastContacts: 0, minimumClearance: Infinity },
+      racers: { collisionCount: 0, forecastContacts: 0, minimumClearance: Infinity }
+    };
     const steps = Math.ceil(horizon / fixedStep);
     const neutralThrottle = CONFIG.CAR.DRAG /
       (CONFIG.CAR.ACCELERATION + CONFIG.CAR.DRAG);
@@ -74,16 +78,21 @@ export function evaluateCandidateRollouts(diagnostic, {
       steeringEffort += steer * steer * dt;
       if (Math.abs(physics.lateral) > ego.usableHalfWidth) offroadSeconds += dt;
       const frame = forecastAt(frames, Math.min(horizon, step * fixedStep));
-      for (const obstacle of [...frame.traffic, ...frame.racers]) {
-        const longitudinalGap = Math.abs(obstacle.longitudinal) -
-          (ego.halfLength + obstacle.halfLength);
-        const lateralGap = Math.abs(obstacle.lateral - physics.lateral) -
-          (ego.halfWidth + obstacle.halfWidth);
-        const clearance = Math.hypot(Math.max(0, longitudinalGap), Math.max(0, lateralGap));
-        minimumClearance = Math.min(minimumClearance, clearance);
-        if (longitudinalGap < 0 && lateralGap < 0) {
-          collisionCount++;
-          forecastContacts++;
+      for (const group of ['traffic', 'racers']) {
+        for (const obstacle of frame[group]) {
+          const longitudinalGap = Math.abs(obstacle.longitudinal) -
+            (ego.halfLength + obstacle.halfLength);
+          const lateralGap = Math.abs(obstacle.lateral - physics.lateral) -
+            (ego.halfWidth + obstacle.halfWidth);
+          const clearance = Math.hypot(Math.max(0, longitudinalGap), Math.max(0, lateralGap));
+          minimumClearance = Math.min(minimumClearance, clearance);
+          groupMetrics[group].minimumClearance = Math.min(groupMetrics[group].minimumClearance, clearance);
+          if (longitudinalGap < 0 && lateralGap < 0) {
+            collisionCount++;
+            forecastContacts++;
+            groupMetrics[group].collisionCount++;
+            groupMetrics[group].forecastContacts++;
+          }
         }
       }
     }
@@ -95,6 +104,10 @@ export function evaluateCandidateRollouts(diagnostic, {
       plannerSafe: true,
       collisionCount,
       forecastContacts,
+      trafficCollisionCount: groupMetrics.traffic.collisionCount,
+      racerCollisionCount: groupMetrics.racers.collisionCount,
+      trafficMinimumClearance: Number.isFinite(groupMetrics.traffic.minimumClearance) ? Number(groupMetrics.traffic.minimumClearance.toFixed(5)) : null,
+      racerMinimumClearance: Number.isFinite(groupMetrics.racers.minimumClearance) ? Number(groupMetrics.racers.minimumClearance.toFixed(5)) : null,
       barrierImpacts,
       offroadSeconds: Number(offroadSeconds.toFixed(5)),
       minimumClearance: Number.isFinite(minimumClearance) ? Number(minimumClearance.toFixed(5)) : null,
@@ -103,20 +116,35 @@ export function evaluateCandidateRollouts(diagnostic, {
     };
   });
   const clearance = candidate => candidate.minimumClearance ?? Infinity;
+  const groupClearance = (candidate, group) => candidate[`${group}MinimumClearance`] ?? Infinity;
   const safetyDominates = (a, b) => {
-    const lowerIsBetter = ['collisionCount', 'barrierImpacts', 'offroadSeconds'];
+    const lowerIsBetter = ['trafficCollisionCount', 'racerCollisionCount', 'barrierImpacts', 'offroadSeconds'];
     let strictlyBetter = false;
     for (const key of lowerIsBetter) {
       if (a[key] > b[key] + 1e-8) return false;
       if (a[key] < b[key] - 1e-8) strictlyBetter = true;
     }
-    if (clearance(a) < clearance(b) - 1e-8) return false;
-    if (clearance(a) > clearance(b) + 1e-8) strictlyBetter = true;
+    for (const group of ['traffic', 'racers']) {
+      if (groupClearance(a, group) < groupClearance(b, group) - 1e-8) return false;
+      if (groupClearance(a, group) > groupClearance(b, group) + 1e-8) strictlyBetter = true;
+    }
+    return strictlyBetter;
+  };
+  const groupDominates = (a, b, group) => {
+    const collisionKey = group === 'traffic' ? 'trafficCollisionCount' : 'racerCollisionCount';
+    const lowerIsBetter = [collisionKey, 'barrierImpacts', 'offroadSeconds'];
+    let strictlyBetter = false;
+    for (const key of lowerIsBetter) {
+      if (a[key] > b[key] + 1e-8) return false;
+      if (a[key] < b[key] - 1e-8) strictlyBetter = true;
+    }
+    if (groupClearance(a, group) < groupClearance(b, group) - 1e-8) return false;
+    if (groupClearance(a, group) > groupClearance(b, group) + 1e-8) strictlyBetter = true;
     return strictlyBetter;
   };
   const plannerChoice = results.find(item => item.targetOffset === diagnostic.selectedTargetOffset) ?? null;
-  const safetyDominators = plannerChoice
-    ? results.filter(item => item !== plannerChoice && safetyDominates(item, plannerChoice))
+  const makeDominators = predicate => plannerChoice
+    ? results.filter(item => item !== plannerChoice && predicate(item, plannerChoice))
       .map(item => ({
         ...item,
         plannerCostDelta: Number((item.plannerCost - plannerChoice.plannerCost).toFixed(5)),
@@ -125,6 +153,9 @@ export function evaluateCandidateRollouts(diagnostic, {
       .sort((a, b) => a.plannerCostDelta - b.plannerCostDelta ||
         b.clearanceGain - a.clearanceGain || a.targetOffset - b.targetOffset)
     : [];
+  const safetyDominators = makeDominators(safetyDominates);
+  const trafficSafetyDominators = makeDominators((a, b) => groupDominates(a, b, 'traffic'));
+  const racerSafetyDominators = makeDominators((a, b) => groupDominates(a, b, 'racers'));
   const safetyParetoFront = results.filter(candidate =>
     !results.some(other => other !== candidate && safetyDominates(other, candidate))
   );
@@ -143,7 +174,11 @@ export function evaluateCandidateRollouts(diagnostic, {
     evaluatedCandidateCount: results.length,
     plannerChoice,
     plannerChoiceSafetyDominated: safetyDominators.length > 0,
+    plannerChoiceTrafficSafetyDominated: trafficSafetyDominators.length > 0,
+    plannerChoiceRacerSafetyDominated: racerSafetyDominators.length > 0,
     safetyDominators,
+    trafficSafetyDominators,
+    racerSafetyDominators,
     safetyParetoFrontTargetOffsets: safetyParetoFront.map(item => item.targetOffset),
     rolloutChoice,
     candidates: results
