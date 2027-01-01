@@ -94,3 +94,9 @@ Across both independent six-seed cohorts, the offroad-only single-decision test 
 ## Stage 9G — repeated off-road-only policy validation
 
 The next paired experiment applies the offroad-only selector at every eligible NPC decision, rather than once per episode, using the independent second seed cohort and dense-traffic scenario. It tests whether the local off-road benefit persists when multiple NPCs repeatedly use the correction and interact with each other. The same hard-safety dominance requirement and 20-unit planner-cost cap remain in force.
+
+### Stage 9G initial repeated-policy result
+
+The offroad-only repeated policy without a cooldown applied 108 overrides across 18 paired dense-traffic episodes. Actual traffic contacts and collision events increased by 2, off-road time increased by 0.05 seconds, average speed fell by 20.93 m/s in aggregate, and total NPC distance fell by 668.97 m. Most overrides clustered in two episodes and caused substantial pace regressions. This shows that repeatedly applying a locally beneficial lateral correction can destabilize the wider multi-NPC behavior.
+
+The follow-up reduces intervention strength in two ways: choose the lowest-strategic-cost qualifying offroad candidate, and impose a two-second per-NPC cooldown between overrides. This is still research-only; the repeated-policy result does not justify production activation.
