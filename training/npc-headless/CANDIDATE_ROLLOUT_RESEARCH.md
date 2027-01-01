@@ -110,3 +110,11 @@ A second version chose the lowest-cost qualifying offroad candidate and added a 
 ## Stage 9H — current-edge gating analysis
 
 The next analysis records the NPC's current lateral position relative to its usable road half-width and the planner's predicted off-road time for each single-decision target. It tests whether the successful one-shot corrections can be distinguished from false-positive opportunities by current edge proximity and absolute predicted risk. No repeated override policy will be advanced unless a selective gate avoids the observed interaction regressions.
+
+### Stage 9H edge-risk analysis
+
+Across the 23 exploratory single-decision targets, current lateral ratio alone did not separate actual off-road events reliably. The planner's absolute predicted off-road time was more informative: a threshold of 0.633 seconds or greater identified 10 of 11 actual off-road windows, with one false positive and one missed event (91% precision and 91% recall in this small exploratory sample). This threshold was selected from the exploratory data and is not considered validated.
+
+## Stage 9I — held-out absolute-risk gate
+
+The held-out validation uses six new seeds (1111, 1212, 1313, 1414, 1515, 1616). Both single-decision and repeated-policy comparisons require the planner's predicted one-second off-road time to be at least 0.63 s, a candidate reduction of at least 0.05 s, no regression in either actor group, and planner-cost increase no greater than 20. The repeated policy also retains the two-second per-NPC cooldown and least-cost candidate selection. This test determines whether the apparent off-road signal generalizes and whether a repeated correction can avoid the earlier interaction regressions.
