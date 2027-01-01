@@ -7,9 +7,12 @@ export function parseCandidatePolicyComparisonArgs(argv = []) {
   const costArg = argv.find(arg => arg.startsWith('--candidate-cost-limit='));
   const modeArg = argv.find(arg => arg.startsWith('--candidate-mode='));
   const cooldownArg = argv.find(arg => arg.startsWith('--candidate-cooldown='));
+  const riskArg = argv.find(arg => arg.startsWith('--candidate-min-predicted-offroad='));
   const candidateCostLimit = Number(costArg?.split('=')[1] ?? 20);
   const candidateMode = modeArg?.split('=')[1] ?? 'best';
   const candidateCooldownSeconds = Number(cooldownArg?.split('=')[1] ?? 0);
+  const candidateMinPredictedOffroadSeconds = Number(riskArg?.split('=')[1] ?? 0.63);
+  if (!Number.isFinite(candidateMinPredictedOffroadSeconds) || candidateMinPredictedOffroadSeconds < 0) throw new RangeError('candidate-min-predicted-offroad must be non-negative');
   if (!Number.isFinite(candidateCooldownSeconds) || candidateCooldownSeconds < 0) throw new RangeError('candidate-cooldown must be non-negative');
   if (!['best', 'offroad'].includes(candidateMode)) throw new RangeError('candidate-mode must be best or offroad');
   if (!Number.isFinite(candidateCostLimit) || candidateCostLimit < 0) {
@@ -17,10 +20,10 @@ export function parseCandidatePolicyComparisonArgs(argv = []) {
   }
   const collectionArgs = argv.filter(arg =>
     !arg.startsWith('--candidate-cost-limit=') && !arg.startsWith('--candidate-mode=') &&
-    !arg.startsWith('--candidate-cooldown=')
+    !arg.startsWith('--candidate-cooldown=') && !arg.startsWith('--candidate-min-predicted-offroad=')
   );
   const options = parseNpcCollectionArgs(collectionArgs);
-  return { ...options, candidateCostLimit, candidateMode, candidateCooldownSeconds };
+  return { ...options, candidateCostLimit, candidateMode, candidateCooldownSeconds, candidateMinPredictedOffroadSeconds };
 }
 
 const summarize = result => ({
@@ -55,7 +58,8 @@ export function runCandidatePolicyComparison(options, {
             onSample: () => {},
             candidateOverrideCostLimit: options.candidateCostLimit,
             candidateOverrideMode: options.candidateMode ?? 'best',
-            candidateOverrideCooldownSeconds: options.candidateCooldownSeconds ?? 0
+            candidateOverrideCooldownSeconds: options.candidateCooldownSeconds ?? 0,
+            candidateOverrideMinPredictedOffroadSeconds: options.candidateMinPredictedOffroadSeconds ?? 0.63
           }));
           const deltas = {};
           for (const key of [
@@ -68,7 +72,7 @@ export function runCandidatePolicyComparison(options, {
           const pair = {
             schemaVersion: 1,
             evaluation: 'paired-racesim-baseline-vs-one-second-safe-candidate-override',
-            context: { ...episode, candidateCostLimit: options.candidateCostLimit, candidateMode: options.candidateMode ?? 'best', candidateCooldownSeconds: options.candidateCooldownSeconds ?? 0, minOffroadReductionSeconds: 0.05 },
+            context: { ...episode, candidateCostLimit: options.candidateCostLimit, candidateMode: options.candidateMode ?? 'best', candidateCooldownSeconds: options.candidateCooldownSeconds ?? 0, candidateMinPredictedOffroadSeconds: options.candidateMinPredictedOffroadSeconds ?? 0.63, minOffroadReductionSeconds: 0.05 },
             baseline,
             treatment,
             deltas
@@ -112,6 +116,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     candidateCostLimit: result.candidateCostLimit,
     candidateMode: options.candidateMode,
     candidateCooldownSeconds: options.candidateCooldownSeconds,
+    candidateMinPredictedOffroadSeconds: options.candidateMinPredictedOffroadSeconds,
     totals,
     output: path.resolve(options.output)
   }, null, 2));
