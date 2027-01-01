@@ -34,3 +34,9 @@ The expanded pilot contains 120 short three-second episodes: two seeds, five env
 ## Decision policy
 
 If the deterministic rollout does not expose a repeatable, practically meaningful ranking gap, stop this neural candidate-ranking path. If it does, first determine whether the rollout can be used directly at runtime. A learned ranker is justified only if the deterministic rollout is too costly or too approximate and the learned model can reproduce its useful ranking without weakening the planner's safety filter.
+
+## Stage 9C — observed forecast validation
+
+The collector can optionally sample a planner forecast and compare it with the continuing production RaceSim episode at the forecast's later sample frames. It records absolute lateral and relative-longitudinal prediction errors, missing actors, and sample-time offsets. Sampling is opt-in through `--forecast-validation-output`; `--forecast-validation-every` controls the decision sampling interval. No candidate is forced and the live planner continues to control the NPC normally.
+
+This validates the quality of the planner's obstacle forecasts under actual actor responses. It does not validate alternative candidate outcomes, because the NPC follows its ordinary replanning policy and other actors respond normally. A safety-dominance opportunity is actionable only if forecast errors are small enough in the relevant scenarios and separate controlled RaceSim experiments confirm the candidate's effect.
