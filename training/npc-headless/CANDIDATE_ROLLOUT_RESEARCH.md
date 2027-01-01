@@ -48,3 +48,11 @@ The first actor-separated validation run produced 761 complete forecast records 
 Across the 761 records, the median per-record mean absolute traffic error was 0.35 m laterally and 0.53 m longitudinally. For racing-NPC obstacles, the corresponding medians were 0.97 m laterally and 9.01 m longitudinally. Racing-NPC prediction error is therefore materially worse than traffic prediction error, particularly for longitudinal position.
 
 This is not a pass for candidate ranking. The Stage 9B median clearance gain (0.057 m) is smaller than the observed median traffic lateral forecast error (0.35 m), and racer forecasts are substantially less reliable. The current frozen-forecast ranking signal is therefore below the measured forecast uncertainty. Do not train a neural ranker from these results. Improve or bound forecast uncertainty and validate dense-traffic cases before considering a controlled candidate-selection experiment.
+
+## Stage 9D — paired RaceSim intervention
+
+A restricted research-only intervention now applies the least-cost candidate that safety-dominates the planner choice on both traffic and racing-NPC forecast metrics, but only when its 1.0-second planner-cost increase is at most 20 units. The intervention changes only the selected lateral target for that decision; it does not bypass the planner's safe-candidate filter or change speed/braking/pass decisions.
+
+The paired harness runs baseline and treatment episodes from identical seeds, difficulty, environment, and scenario settings. The pilot focuses on traffic-lane-change and dense-traffic scenarios, where Stage 9B found most forecast safety issues. It compares actual NPC traffic contacts and collision events, barrier impacts, off-road seconds, average speed, and distance. This is a headless NPC-policy experiment, not a substitute for required player gameplay testing.
+
+A positive result requires repeatable paired reductions in actual contacts/barrier/off-road outcomes without material speed or distance loss, across both seeds and difficulty settings. Predicted rollout metrics alone are not sufficient. The experiment remains research-only and does not alter the production planner.
