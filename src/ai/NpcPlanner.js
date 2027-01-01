@@ -629,7 +629,7 @@ export class NpcPlanner {
           reactionGain: state.racer.aiProfile?.reactionGain ?? state.driver?.profile?.reactionGain ?? 0.22,
           reactionDelay
         },
-        forecastFrames: projectedTraffic,
+        forecastFrames: [initialFrame, ...projectedTraffic],
         plannerOutput: { ...result }
       });
     }
