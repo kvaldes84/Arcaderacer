@@ -18,13 +18,16 @@ on:
     paths:
       - 'src/ai/NpcPlanner.js'
       - 'training/npc-headless/candidate-rollout.js'
+      - 'training/npc-headless/forecast-validation.js'
       - 'training/npc-headless/collect-expert.js'
+      - 'training/npc-headless/CANDIDATE_ROLLOUT_RESEARCH.md'
       - 'tests/npc-candidate-rollout-check.js'
+      - 'tests/npc-forecast-validation-check.js'
       - 'package.json'
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
 
- # Stage 9C observed RaceSim forecast validation
+# Stage 9C observed RaceSim forecast validation
 permissions:
   contents: read
 
