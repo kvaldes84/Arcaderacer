@@ -23,6 +23,23 @@ const firstBandEntry = (start, end, limit) => {
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+const stableConfigIdentity = config => {
+  const canonical = value => {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+    }
+    return value;
+  };
+  const source = JSON.stringify(canonical(config));
+  let hash = 2166136261;
+  for (let index = 0; index < source.length; index++) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+};
+
 const relativeLateralAtTime = (
   segment, sampleTime, segmentStartTime, segmentDuration,
   current, target, reactionDelay, transitionDuration
@@ -36,13 +53,18 @@ const relativeLateralAtTime = (
 };
 
 export class NpcPlanner {
-  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true } = {}) {
+  constructor({ roadXAt, config = CONFIG.NPC, risk = 0.4, allowDefense = true, onCandidateDiagnostics = null } = {}) {
     // roadXAt remains accepted for caller compatibility. Planning is performed
     // entirely in route-local station/lateral coordinates; world X is not a
     // valid lateral axis once the generated road turns geographically.
     this.config = config;
+    this.configIdentity = stableConfigIdentity(config);
     this.risk = risk;
     this.allowDefense = allowDefense;
+    // Research-only observer. When absent, candidate diagnostics allocate no records
+    // and the planner's decision path and return shape remain unchanged.
+    this.onCandidateDiagnostics = typeof onCandidateDiagnostics === 'function'
+      ? onCandidateDiagnostics : null;
   }
 
   plan(state) {
@@ -240,6 +262,7 @@ export class NpcPlanner {
           const crossing = prior.longitudinal > 0 && delta < -1e-9
             ? prior.longitudinal / -delta : null;
           segments.push({
+            racerObstacle: racerObstacles,
             priorLateral: prior.lateral,
             nextLateral: next.lateral,
             priorLongitudinal: prior.longitudinal,
@@ -316,19 +339,31 @@ export class NpcPlanner {
     }
 
     const candidateTargets = [...candidateOffsets];
+    const candidateDiagnostics = this.onCandidateDiagnostics ? [] : null;
     for (const target of candidateTargets) {
+      const costComponents = candidateDiagnostics ? {
+        positioning: 0, defense: 0, passCommitment: 0, passCoordination: 0,
+        passOpportunity: 0, offroad: 0, trafficCollision: 0,
+        trafficProximity: 0, racerCollision: 0, racerProximity: 0
+      } : null;
       let cost = Math.abs(target - current) *
         this.config.lateralPenalty * (behavior.lateralChangeScale ?? 1);
       cost += Math.abs(target - state.driver.targetOffset) *
         this.config.hysteresis * (behavior.lateralChangeScale ?? 1);
       cost += Math.abs(target - preferred) *
         linePreferencePenalty * (behavior.linePreferenceScale ?? 1);
+      if (costComponents) costComponents.positioning = cost;
+      const defenseCostBefore = cost;
       if (defending && Number.isFinite(defenseTarget)) {
         cost += Math.abs(target - defenseTarget) * this.config.defensePenalty * defenseStrength;
       }
+      if (costComponents) costComponents.defense = cost - defenseCostBefore;
+      const passCommitmentCostBefore = cost;
       if (committed && Number.isFinite(state.driver.passOffset)) {
         cost += Math.abs(target - state.driver.passOffset) * this.config.passCommitPenalty;
       }
+      if (costComponents) costComponents.passCommitment = cost - passCommitmentCostBefore;
+      const passCoordinationCostBefore = cost;
       // Nearby committed passing corridors are shared as a precomputed snapshot.
       // This avoids both update-order bias and repeated per-candidate object allocation.
       for (const commitment of otherPassCommitments) {
@@ -339,6 +374,8 @@ export class NpcPlanner {
           cost += this.config.passCoordinationPenalty * proximity * distanceWeight;
         }
       }
+      if (costComponents) costComponents.passCoordination = cost - passCoordinationCostBefore;
+      const passOpportunityCostBefore = cost;
       if (passTarget && passTarget.distance > state.racer.distance &&
           passTarget.distance - state.racer.distance < passLookahead) {
         const requiredPassClearance = Math.max(
@@ -351,6 +388,7 @@ export class NpcPlanner {
           cost -= (this.config.passOpportunityReward ?? 0) * (behavior.passBias ?? 1);
         }
       }
+      if (costComponents) costComponents.passOpportunity = cost - passOpportunityCostBefore;
       let minTtc = Infinity;
       let collisionTime = Infinity;
       let collision = false;
@@ -362,7 +400,10 @@ export class NpcPlanner {
         const blend = Math.min(1, activeTime / (this.config.lookaheadSeconds * 0.45));
         const lateral = current + (target - current) * blend;
         const ownDistance = state.racer.distance + state.racer.physics.speed * time;
-        if (Math.abs(lateral) > half) cost += this.config.offroadPenalty;
+        if (Math.abs(lateral) > half) {
+          cost += this.config.offroadPenalty;
+          if (costComponents) costComponents.offroad += this.config.offroadPenalty;
+        }
         for (const obstacle of frame.traffic) {
           const { longitudinal } = obstacle;
           const side = Math.abs(obstacle.lateral - lateral);
@@ -371,11 +412,15 @@ export class NpcPlanner {
           if (Math.abs(longitudinal) < collisionDistance && side < collisionLateral) {
             collision = true;
             collisionTime = Math.min(collisionTime, time);
-            cost += this.config.trafficCollisionPenalty *
+            const collisionCost = this.config.trafficCollisionPenalty *
               (1 - Math.abs(longitudinal) / Math.max(0.1, collisionDistance));
+            cost += collisionCost;
+            if (costComponents) costComponents.trafficCollision += collisionCost;
           } else if (Math.abs(longitudinal) < collisionDistance + this.config.proximityWindow &&
               side < collisionLateral + 2.2) {
-            cost += (collisionLateral + 2.2 - side) * this.risk * 5;
+            const proximityCost = (collisionLateral + 2.2 - side) * this.risk * 5;
+            cost += proximityCost;
+            if (costComponents) costComponents.trafficProximity += proximityCost;
           }
           const closing = longitudinal >= 0
             ? state.racer.physics.speed - obstacle.speed
@@ -397,13 +442,17 @@ export class NpcPlanner {
               side < collisionLateral) {
             collision = true;
             collisionTime = Math.min(collisionTime, time);
-            cost += this.config.trafficCollisionPenalty *
+            const collisionCost = this.config.trafficCollisionPenalty *
               (1 - Math.abs(longitudinal) / collisionDistance);
+            cost += collisionCost;
+            if (costComponents) costComponents.racerCollision += collisionCost;
           } else if (Math.abs(longitudinal) < this.config.proximityWindow &&
               side < collisionLateral + 2 &&
               (!state.racer.isTrafficVehicle ||
                 side > collisionLateral + CONFIG.TIME.CLOSE_CALL_CLEARANCE)) {
-            cost += this.config.racerSoftPenalty * 0.15;
+            const proximityCost = this.config.racerSoftPenalty * 0.15;
+            cost += proximityCost;
+            if (costComponents) costComponents.racerProximity += proximityCost;
           }
           const closing = longitudinal >= 0
             ? state.racer.physics.speed - obstacle.speed
@@ -479,8 +528,13 @@ export class NpcPlanner {
                 (segment.nextLongitudinal - segment.priorLongitudinal) * longHigh;
               const closestLongitudinal = longAtLow * longAtHigh <= 0
                 ? 0 : Math.min(Math.abs(longAtLow), Math.abs(longAtHigh));
-              cost += this.config.trafficCollisionPenalty *
+              const sweptCollisionCost = this.config.trafficCollisionPenalty *
                 (1 - Math.min(1, closestLongitudinal / Math.max(0.1, segment.collisionDistance)));
+              cost += sweptCollisionCost;
+              if (costComponents) {
+                const component = segment.racerObstacle ? 'racerCollision' : 'trafficCollision';
+                costComponents[component] += sweptCollisionCost;
+              }
             }
 
             if (segment.crossing !== null) {
@@ -498,8 +552,12 @@ export class NpcPlanner {
         previous = frame;
         frameIndex++;
       }
-      const safe = !collision && minTtc >= effectiveMinTtc;
       const candidate = { targetOffset: target, cost, minTtc, collision, collisionTime };
+      const safe = !collision && minTtc >= effectiveMinTtc;
+      if (candidateDiagnostics) candidateDiagnostics.push({
+        targetOffset: target, cost, costComponents, minTtc, minimumTtcThreshold: effectiveMinTtc,
+        collision, collisionTime, safe
+      });
       if (!bestAny || candidate.cost < bestAny.cost) bestAny = candidate;
       if (safe && (!bestSafe || candidate.cost < bestSafe.cost)) bestSafe = candidate;
     }
@@ -529,7 +587,7 @@ export class NpcPlanner {
     const passCorridorClear = !!bestSafe && !!passTarget &&
       Math.abs(chosen.targetOffset - passTarget.lateral) >= requiredPassClearance;
     const committedPass = passCorridorClear ? passTarget : null;
-    return {
+    const result = {
       targetOffset: chosen.targetOffset,
       usableHalfWidth: half,
       brake: brakeAmount > 0.001,
@@ -543,5 +601,21 @@ export class NpcPlanner {
       maneuver: committedPass ? 'pass' : defending ? 'defend' : bestSafe ? 'follow' : 'yield',
       passOffset: committedPass ? chosen.targetOffset : null
     };
+    if (candidateDiagnostics) {
+      this.onCandidateDiagnostics({
+        schemaVersion: 1,
+        plannerVersion: 'npc-planner-candidate-diagnostics-v2',
+        configIdentity: this.configIdentity,
+        context: state.diagnosticContext ?? null,
+        candidateCount: candidateDiagnostics.length,
+        safeCandidateCount: candidateDiagnostics.filter(candidate => candidate.safe).length,
+        selectedTargetOffset: chosen.targetOffset,
+        bestSafeTargetOffset: bestSafe?.targetOffset ?? null,
+        bestAnyTargetOffset: bestAny?.targetOffset ?? null,
+        candidates: candidateDiagnostics,
+        plannerOutput: { ...result }
+      });
+    }
+    return result;
   }
 }

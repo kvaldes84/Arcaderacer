@@ -1,0 +1,75 @@
+name: NPC Candidate Rollout Research (Research Only)
+
+on:
+  pull_request:
+    branches: [research/npc-candidate-diagnostics]
+    paths:
+      - 'src/ai/NpcPlanner.js'
+      - 'training/npc-headless/candidate-rollout.js'
+      - 'training/npc-headless/forecast-validation.js'
+      - 'training/npc-headless/compare-candidate-policy.js'
+      - 'training/npc-headless/compare-candidate-decisions.js'
+      - 'training/npc-headless/collect-expert.js'
+      - 'training/npc-headless/CANDIDATE_ROLLOUT_RESEARCH.md'
+      - 'tests/npc-candidate-rollout-check.js'
+      - 'tests/npc-forecast-validation-check.js'
+      - 'tests/npc-candidate-policy-comparison-check.js'
+      - 'tests/npc-candidate-decision-comparison-check.js'
+      - 'package.json'
+      - '.github/workflows/npc-candidate-rollout-research.yml'
+  push:
+    branches: [research/npc-candidate-rollout-evaluation]
+    paths:
+      - 'src/ai/NpcPlanner.js'
+      - 'training/npc-headless/candidate-rollout.js'
+      - 'training/npc-headless/forecast-validation.js'
+      - 'training/npc-headless/compare-candidate-policy.js'
+      - 'training/npc-headless/collect-expert.js'
+      - 'training/npc-headless/CANDIDATE_ROLLOUT_RESEARCH.md'
+      - 'tests/npc-candidate-rollout-check.js'
+      - 'tests/npc-forecast-validation-check.js'
+      - 'tests/npc-candidate-policy-comparison-check.js'
+      - 'package.json'
+      - '.github/workflows/npc-candidate-rollout-research.yml'
+  workflow_dispatch:
+
+# Stage 9F offroad-specific single-decision paired RaceSim counterfactuals
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/ai/NpcPlanner.js
+          node --check training/npc-headless/candidate-rollout.js
+          node --check training/npc-headless/forecast-validation.js
+          node --check training/npc-headless/compare-candidate-policy.js
+          node --check training/npc-headless/compare-candidate-decisions.js
+          node --check training/npc-headless/collect-expert.js
+          node --check tests/npc-candidate-rollout-check.js
+          node --check tests/npc-forecast-validation-check.js
+          node --check tests/npc-candidate-policy-comparison-check.js
+          node --check tests/npc-candidate-decision-comparison-check.js
+      - name: Run full repository test suite
+        run: npm test
+      - name: Compare single decisions in paired RaceSim episodes
+        run: |
+          node training/npc-headless/compare-candidate-decisions.js --seeds=1111,1212,1313,1414,1515,1616 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=traffic-lane-change,dense-traffic --seconds=8 --candidate-cost-limit=20 --candidate-target=offroad --candidate-min-predicted-offroad=0.63 --output=artifacts/npc-candidate-decision-pairs.jsonl
+      - name: Compare gated repeated offroad-only policy in paired RaceSim episodes
+        run: |
+          node training/npc-headless/compare-candidate-policy.js --seeds=1111,1212,1313,1414,1515,1616 --difficulties=EASY,NORMAL,HARD --environments=0 --scenarios=dense-traffic --seconds=8 --candidate-cost-limit=20 --candidate-mode=offroad --candidate-cooldown=2 --candidate-min-predicted-offroad=0.63 --output=artifacts/npc-offroad-policy-pairs.jsonl
+      - name: Upload research-only diagnostic artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: npc-offroad-absolute-risk-gated-validation
+          path: |
+            artifacts/npc-candidate-decision-pairs.jsonl
+            artifacts/npc-offroad-policy-pairs.jsonl
+          if-no-files-found: warn
