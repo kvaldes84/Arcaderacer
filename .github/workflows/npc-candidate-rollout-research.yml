@@ -21,10 +21,12 @@ on:
       - 'src/ai/NpcPlanner.js'
       - 'training/npc-headless/candidate-rollout.js'
       - 'training/npc-headless/forecast-validation.js'
+      - 'training/npc-headless/compare-candidate-policy.js'
       - 'training/npc-headless/collect-expert.js'
       - 'training/npc-headless/CANDIDATE_ROLLOUT_RESEARCH.md'
       - 'tests/npc-candidate-rollout-check.js'
       - 'tests/npc-forecast-validation-check.js'
+      - 'tests/npc-candidate-policy-comparison-check.js'
       - 'package.json'
       - '.github/workflows/npc-candidate-rollout-research.yml'
   workflow_dispatch:
@@ -50,6 +52,7 @@ jobs:
           node --check training/npc-headless/collect-expert.js
           node --check tests/npc-candidate-rollout-check.js
           node --check tests/npc-forecast-validation-check.js
+          node --check tests/npc-candidate-policy-comparison-check.js
       - name: Run full repository test suite
         run: npm test
       - name: Collect multi-scenario candidate rollout pilot
