@@ -5,13 +5,18 @@ import { collectNpcExpertEpisode, parseNpcCollectionArgs } from './collect-exper
 
 export function parseCandidatePolicyComparisonArgs(argv = []) {
   const costArg = argv.find(arg => arg.startsWith('--candidate-cost-limit='));
+  const modeArg = argv.find(arg => arg.startsWith('--candidate-mode='));
   const candidateCostLimit = Number(costArg?.split('=')[1] ?? 20);
+  const candidateMode = modeArg?.split('=')[1] ?? 'best';
+  if (!['best', 'offroad'].includes(candidateMode)) throw new RangeError('candidate-mode must be best or offroad');
   if (!Number.isFinite(candidateCostLimit) || candidateCostLimit < 0) {
     throw new RangeError('candidate-cost-limit must be a non-negative number');
   }
-  const collectionArgs = argv.filter(arg => !arg.startsWith('--candidate-cost-limit='));
+  const collectionArgs = argv.filter(arg =>
+    !arg.startsWith('--candidate-cost-limit=') && !arg.startsWith('--candidate-mode=')
+  );
   const options = parseNpcCollectionArgs(collectionArgs);
-  return { ...options, candidateCostLimit };
+  return { ...options, candidateCostLimit, candidateMode };
 }
 
 const summarize = result => ({
@@ -44,7 +49,8 @@ export function runCandidatePolicyComparison(options, {
           const treatment = summarize(runEpisode({
             ...episode,
             onSample: () => {},
-            candidateOverrideCostLimit: options.candidateCostLimit
+            candidateOverrideCostLimit: options.candidateCostLimit,
+            candidateOverrideMode: options.candidateMode ?? 'best'
           }));
           const deltas = {};
           for (const key of [
@@ -57,7 +63,7 @@ export function runCandidatePolicyComparison(options, {
           const pair = {
             schemaVersion: 1,
             evaluation: 'paired-racesim-baseline-vs-one-second-safe-candidate-override',
-            context: { ...episode, candidateCostLimit: options.candidateCostLimit, minOffroadReductionSeconds: 0.05 },
+            context: { ...episode, candidateCostLimit: options.candidateCostLimit, candidateMode: options.candidateMode ?? 'best', minOffroadReductionSeconds: 0.05 },
             baseline,
             treatment,
             deltas
@@ -99,6 +105,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log(JSON.stringify({
     pairCount: result.pairCount,
     candidateCostLimit: result.candidateCostLimit,
+    candidateMode: options.candidateMode,
     totals,
     output: path.resolve(options.output)
   }, null, 2));
