@@ -75,7 +75,9 @@ export function runSingleDecisionCandidateComparison(options, {
               });
             }
           });
-          const target = selectTarget(candidates);
+          const target = selectTarget(candidates.filter(candidate =>
+            candidate.context.simulationTimeSeconds <= options.seconds - 1.05
+          ));
           let treatmentResult = null;
           let baselineWindow = null;
           let treatmentWindow = null;
