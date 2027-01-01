@@ -271,8 +271,14 @@ export class NpcPlanner {
       return { time, traffic: trafficFrame, racers: racerFrame };
     };
     const initialFrame = projectFrame(0);
-    for (let step = 1; step <= this.config.lookaheadSteps; step++) {
-      const time = (this.config.lookaheadSeconds * step) / this.config.lookaheadSteps;
+    // Racing opponents need enough forecast resolution to preserve the timing
+    // of accelerating lane changes between physics samples. Keep the established
+    // lower-cost forecast cadence for civilian traffic.
+    const forecastSteps = trafficVehicle
+      ? this.config.lookaheadSteps
+      : Math.max(this.config.lookaheadSteps, Math.ceil(this.config.lookaheadSeconds * 30));
+    for (let step = 1; step <= forecastSteps; step++) {
+      const time = (this.config.lookaheadSeconds * step) / forecastSteps;
       projectedTraffic.push(projectFrame(time));
     }
     const sweptFrames = [initialFrame, ...projectedTraffic];
