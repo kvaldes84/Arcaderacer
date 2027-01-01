@@ -4,7 +4,7 @@ import { RaceSim } from '../../src/race/RaceSim.js';
 import { RoadPatternEngine } from '../../src/road/RoadPatternEngine.js';
 import { CONFIG } from '../../src/config.js';
 import { createNpcExpertAction, createNpcObservation, NPC_OBSERVATION_SCHEMA_VERSION, NPC_PERSONALITIES } from './observation.js';
-import { evaluateCandidateRollouts, selectSafetyImprovementCandidate } from './candidate-rollout.js';
+import { evaluateCandidateRollouts, selectSafetyImprovementCandidate, selectOffroadImprovementCandidate } from './candidate-rollout.js';
 import { createPendingForecastValidation, advancePendingForecastValidations } from './forecast-validation.js';
 
 export const NPC_EXPERT_DATASET_VERSION = 4;
@@ -90,6 +90,7 @@ export function collectNpcExpertEpisode({
   onForecastValidation = null,
   forecastValidationEvery = 8,
   candidateOverrideCostLimit = null,
+  candidateOverrideMode = 'best',
   candidateOverrideAt = null,
   onCandidateEvaluation = null,
   captureStepMetrics = false
@@ -105,6 +106,9 @@ export function collectNpcExpertEpisode({
   if (!Number.isInteger(forecastValidationEvery) || forecastValidationEvery < 1) throw new RangeError('forecastValidationEvery must be a positive integer');
   if (candidateOverrideCostLimit !== null && (!Number.isFinite(candidateOverrideCostLimit) || candidateOverrideCostLimit < 0)) {
     throw new RangeError('candidateOverrideCostLimit must be null or a non-negative number');
+  }
+  if (!['best', 'offroad'].includes(candidateOverrideMode)) {
+    throw new RangeError('candidateOverrideMode must be best or offroad');
   }
   if (candidateOverrideAt !== null && (!candidateOverrideAt.racerId ||
       !Number.isInteger(candidateOverrideAt.decisionIndex) || !Number.isFinite(candidateOverrideAt.targetOffset))) {
@@ -348,6 +352,7 @@ export function collectNpcExpertEpisode({
     candidateOverrideContactReductionCount,
     candidateOverrideOffroadReductionCount,
     candidateOverrideCostLimit,
+    candidateOverrideMode,
     candidateOverrideAppliedAt,
     stepMetrics,
     npcTrafficContactCount: sim.racers.filter(racer => !racer.isPlayer)
