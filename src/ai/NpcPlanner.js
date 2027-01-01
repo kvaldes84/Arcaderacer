@@ -33,6 +33,7 @@ export function predictNpcLateralPath(racer, targetOffset, horizonSeconds, react
   const steps = Math.ceil(horizonSeconds / stepSeconds);
   const samples = new Float64Array(steps + 1);
   let lateral = racer.lateral;
+  samples[0] = lateral;
   let steer = racer.physics.steer || 0;
   let lateralVelocity = racer.physics.lateralVelocity || 0;
   let impactLateralVelocity = racer.physics.impactLateralVelocity || 0;
@@ -41,8 +42,7 @@ export function predictNpcLateralPath(racer, targetOffset, horizonSeconds, react
   const gain = Number.isFinite(reactionGain) ? reactionGain : 0.22;
 
   for (let index = 1; index <= steps; index++) {
-    const dt = Math.min(stepSeconds, horizonSeconds - (index - 1) * stepSeconds);
-    if (dt <= 0) break;
+    const dt = stepSeconds;
     const steeringTarget = clamp((targetOffset - lateral) * gain, -1, 1);
     steer += (steeringTarget - steer) * (1 - Math.exp(-8 * dt));
     const requestedLateralSpeed = steer * CONFIG.CAR.STEERING *
