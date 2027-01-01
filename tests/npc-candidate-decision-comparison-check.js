@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {
   extractOutcomeWindow,
-  runSingleDecisionCandidateComparison
+  runSingleDecisionCandidateComparison,
+  selectCandidateForTarget
 } from '../training/npc-headless/compare-candidate-decisions.js';
 
 const steps = [
@@ -26,6 +27,18 @@ const evaluation = {
     overrideReason: 'predicted-contact-reduction'
   }]
 };
+const modeEvaluation = {
+  plannerChoice: { collisionCount: 2, offroadSeconds: 0.2 },
+  plannerChoiceSafetyDominated: true,
+  safetyDominators: [
+    { targetOffset: 1, plannerCostDelta: 2, collisionCount: 1, offroadSeconds: 0.2 },
+    { targetOffset: 2, plannerCostDelta: 3, collisionCount: 2, offroadSeconds: 0.1 }
+  ]
+};
+assert.equal(selectCandidateForTarget(modeEvaluation, 'contact', 20).targetOffset, 1);
+assert.equal(selectCandidateForTarget(modeEvaluation, 'offroad', 20).targetOffset, 2);
+assert.equal(selectCandidateForTarget(modeEvaluation, 'offroad', 2), null);
+
 const context = { racerId: 'npc-1', decisionIndex: 5, simulationTimeSeconds: 0.2 };
 const options = {
   seeds: [7], difficulties: ['NORMAL'], environments: [0],
