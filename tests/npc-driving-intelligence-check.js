@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { NpcPlanner } from '../src/ai/NpcPlanner.js';
+import { NpcPlanner, predictNpcLateralPath } from '../src/ai/NpcPlanner.js';
+import { Physics } from '../src/physics.js';
 import { NpcDriver } from '../src/ai/NpcDriver.js';
 import { RaceSim } from '../src/race/RaceSim.js';
 
@@ -31,6 +32,38 @@ const makeTraffic = (id, lane, options = {}) => ({
 
 function makePlanner() {
   return new NpcPlanner({ risk: 0.4 });
+}
+
+function testCandidatePathMatchesProductionPhysics() {
+  const racer = makeRacer('trajectory-parity', 100, 0.5);
+  racer.physics.steer = -0.1;
+  racer.physics.lateralVelocity = 0.4;
+  racer.physics.impactLateralVelocity = -0.15;
+  racer.physics.spin = 0.2;
+  racer.aiProfile.reactionGain = 0.24;
+  const targetOffset = 4.25;
+  const horizon = 2.8;
+  const path = predictNpcLateralPath(
+    racer, targetOffset, horizon, racer.aiProfile.reactionGain
+  );
+  const physics = new Physics();
+  physics.speed = racer.physics.speed;
+  physics.lateral = racer.lateral;
+  physics.steer = racer.physics.steer;
+  physics.lateralVelocity = racer.physics.lateralVelocity;
+  physics.impactLateralVelocity = racer.physics.impactLateralVelocity;
+  physics.spin = racer.physics.spin;
+  const dt = 1 / 60;
+
+  for (let index = 1; index < path.samples.length; index++) {
+    const steer = Math.max(-1, Math.min(1,
+      (targetOffset - physics.lateral) * racer.aiProfile.reactionGain));
+    physics.update(dt, {
+      steer, throttle: 1, brake: 0, maxSpeed: racer.physics.speed
+    });
+    assert.ok(Math.abs(path.samples[index] - physics.lateral) < 1e-9,
+      'predicted NPC lateral position must match production Physics at every fixed step');
+  }
 }
 
 function testFindsNarrowUsableCorridor() {
@@ -380,6 +413,7 @@ function testUrgentReplanForNearbyLaneChange() {
     'urgent replanning should use a short cooldown rather than running the full planner every render frame');
 }
 
+testCandidatePathMatchesProductionPhysics();
 testFindsNarrowUsableCorridor();
 testDoesNotCommitToBlockedPass();
 testBrakingScalesWithConflictHorizon();
