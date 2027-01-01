@@ -21,7 +21,7 @@ The evaluator never considers a candidate rejected by the planner. It does not f
 
 This is not a full independent `RaceSim` rollout. Other vehicles do not react to the candidate ego trajectory. The obstacle forecasts themselves are predictions made by the planner, not observed future truth. The model therefore cannot establish that a candidate is truly safer in interactive traffic.
 
-The first dataset is a smoke/diagnostic sample, not evidence of generalization. No neural model should be trained from it.
+The initial smoke sample used one seed, one environment, and the baseline scenario. The expanded pilot uses two seeds across all five environments, all four existing scenario families, and all three difficulties, with short three-second episodes. These records remain a diagnostic pilot, not evidence of generalization. No neural model should be trained from them.
 
 ## Acceptance gates
 
