@@ -54,7 +54,9 @@ export function createPendingForecastValidation(diagnostic, context, startTime, 
     startEgoDistance: diagnostic.ego.distance,
     startEgoSpeed: diagnostic.ego.speed,
     fixedStep: CONFIG.GAME.FIXED_STEP,
-    trafficResetEpochs: Object.fromEntries(trafficResetEpochs ?? []),
+    trafficResetEpochs: Object.fromEntries(diagnostic.forecastFrames[0].traffic.map(item => [
+      item.id, trafficResetEpochs?.get(item.id) ?? 0
+    ])),
     frames: diagnostic.forecastFrames,
     nextFrameIndex: 0,
     errors: {
