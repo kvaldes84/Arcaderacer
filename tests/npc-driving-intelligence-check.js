@@ -367,7 +367,7 @@ function testSideBySideLaneChangeDoesNotGetIgnored() {
     traffic: [adjacentChanger], racers: [racer], curvature: 0
   });
   assert.ok(plan.targetOffset < -2,
-    'an opponent already alongside a lane-changing vehicle should choose the open side before lateral envelopes overlap');
+    'an opponent already alongside a lane-changing vehicle should choose the open side before lateral envelopes overlap; plan=' + JSON.stringify(plan));
   assert.equal(plan.brake, false,
     'the adjacent conflict should be handled by the viable lateral corridor rather than avoidable braking');
   assert.equal(plan.collisionTime, Infinity,
